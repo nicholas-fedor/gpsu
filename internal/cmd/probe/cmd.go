@@ -11,24 +11,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
-	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 )
-
-// Prober logs in to a BMC and describes it.
-type Prober interface {
-	// Probe opens a session, reads what the BMC reports, and closes the
-	// session.
-	//
-	// Parameters:
-	//   - ctx: cancellation and deadline.
-	//   - cfg: the BMC to probe and how to log in.
-	//
-	// Returns:
-	//   - probe.Report: what the BMC reported.
-	//   - error: a login or read failure.
-	Probe(ctx context.Context, cfg lanplus.Config) (probe.Report, error)
-}
 
 // NewCommand returns the probe command.
 //
@@ -42,7 +26,7 @@ type Prober interface {
 // Returns:
 //   - *cobra.Command: the probe command.
 func NewCommand(
-	ctx context.Context, stdout io.Writer, prober Prober, lookupEnv options.LookupEnv, readFile options.ReadFile,
+	ctx context.Context, stdout io.Writer, prober probe.Prober, lookupEnv options.LookupEnv, readFile options.ReadFile,
 ) *cobra.Command {
 	var flags options.BMCFlags
 

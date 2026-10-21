@@ -52,7 +52,7 @@ Prefer the standard library and small code written here over a dependency that d
 
 ## Layout
 
-- `internal/cmd/<name>` defines one command: its flags, bound and resolved through `internal/cmd/options`, one call to an injected use case through a consumer-side interface, and writing the result. No domain logic lives there.
+- `internal/cmd/<name>` defines one command: its flags, bound and resolved through `internal/cmd/options`, one call to an injected use case, and writing the result. The use case's interface, such as `probe.Prober`, belongs to its domain package, not to the command. No domain logic or interfaces live in `internal/cmd`.
 - Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, their types, and how their results render. They never import `internal/cmd`.
 - `internal/app` only wires dependencies and maps errors to exit codes. It holds no use-case logic.
 

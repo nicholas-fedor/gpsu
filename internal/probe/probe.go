@@ -59,8 +59,26 @@ type Sensor struct {
 	Valid bool
 }
 
+// Prober logs in to a BMC and describes it. [Service] implements it, and the
+// probe command takes it, so the command can be tested with a fake.
+type Prober interface {
+	// Probe opens a session, reads what the BMC reports, and closes the
+	// session.
+	//
+	// Parameters:
+	//   - ctx: cancellation and deadline.
+	//   - cfg: the BMC to probe and how to log in.
+	//
+	// Returns:
+	//   - Report: what the BMC reported.
+	//   - error: a login or read failure.
+	Probe(ctx context.Context, cfg lanplus.Config) (Report, error)
+}
+
 // Service probes BMCs over lanplus sessions.
 type Service struct{}
+
+var _ Prober = Service{}
 
 // New returns a probe service.
 //
