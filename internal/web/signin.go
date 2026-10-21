@@ -218,15 +218,27 @@ func (s *App) logout(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// record appends a user's action to the audit log, logging a failure.
+// record appends a user's sign-in or sign-out to the audit log.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - principal: the user.
 //   - action: what they did.
 func (s *App) record(ctx context.Context, principal auth.Principal, action string) {
+	s.recordOn(ctx, principal.Subject, action, "", principal.Name)
+}
+
+// recordOn appends a user's action to the audit log, logging a failure.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the user's subject.
+//   - action: what they did.
+//   - server: the server it concerns, or "".
+//   - detail: context for it.
+func (s *App) recordOn(ctx context.Context, actor, action, server, detail string) {
 	err := s.deps.History.Audit(ctx, store.Event{
-		Time: s.now(), Actor: principal.Subject, Action: action, Server: "", Detail: principal.Name,
+		Time: s.now(), Actor: actor, Action: action, Server: server, Detail: detail,
 	})
 	if err != nil {
 		s.deps.Log.Warn(ctx, "Recording an audit event failed", keyError, err)

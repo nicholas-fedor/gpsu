@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/sse"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -38,6 +39,9 @@ type Me struct {
 type ServerStatus struct {
 	// Latest is the latest sample, or nil before the first tick.
 	Latest *Sample `json:"latest"`
+
+	// Override is the active override, or nil for none.
+	Override *control.Override `json:"override"`
 
 	// Server is the server.
 	Server Server `json:"server"`
@@ -295,7 +299,7 @@ func (*App) now() time.Time {
 // Returns:
 //   - ServerStatus: its status.
 func (s *App) status(server Server) ServerStatus {
-	status := ServerStatus{Server: server, Latest: nil}
+	status := ServerStatus{Latest: nil, Override: s.deps.Overrides.Get(server.Name), Server: server}
 
 	if latest, ok := s.deps.Live.Latest(server.Name); ok {
 		status.Latest = &latest

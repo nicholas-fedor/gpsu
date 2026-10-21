@@ -145,7 +145,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	defer past.close(ctx)
 
-	site, err := s.openSite(ctx, cfg, past)
+	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
+
+	site, err := s.openSite(ctx, cfg, past, book)
 	if err != nil {
 		return err
 	}
@@ -159,6 +161,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	if err != nil {
 		return err
 	}
+
+	book.controllers = controllers
+	book.restore(ctx, s.log)
 
 	listener, err := s.listen(ctx, "tcp", cfg.MetricsListen)
 	if err != nil {

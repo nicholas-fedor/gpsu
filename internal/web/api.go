@@ -122,6 +122,9 @@ type Deps struct {
 	// History is the stored history.
 	History History
 
+	// Overrides sets and clears overrides.
+	Overrides Overrides
+
 	// Sessions keeps web sessions.
 	Sessions fiber.Storage
 
@@ -366,4 +369,6 @@ func (s *App) routes() {
 	v1.Get("/servers/:name/history", s.history)
 	v1.Get("/events", s.events())
 	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
+	v1.Put("/servers/:name/override", requireRole(auth.RoleAdmin), s.setOverride)
+	v1.Delete("/servers/:name/override", requireRole(auth.RoleAdmin), s.clearOverride)
 }

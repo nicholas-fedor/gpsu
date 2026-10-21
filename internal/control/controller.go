@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/dell"
@@ -102,6 +103,9 @@ type Sample struct {
 	// Power is the DCMI power reading, or nil.
 	Power *dcmi.PowerReading
 
+	// Override is the override applied, or nil.
+	Override *Override
+
 	// Mode is the mode in effect after the tick. In observe mode, it is the
 	// mode gpsu would have set.
 	Mode Mode
@@ -145,6 +149,9 @@ type Controller struct {
 	// sensors are the discovered sensors, or nil until discovery succeeds.
 	sensors *discovery
 
+	// override is the active override, or nil.
+	override atomic.Pointer[Override]
+
 	// cfg is the configuration.
 	cfg Config
 }
@@ -158,6 +165,7 @@ const (
 	keyControl = "control_temp"
 	keyError   = "error"
 	keyObserve = "observe"
+	keyActor   = "actor"
 )
 
 // releaseTimeout bounds the handoff sent when the controller stops.
@@ -194,6 +202,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
+		override: atomic.Pointer[Override]{},
 		session:  session,
 		log:      log,
 		recorder: recorder,
@@ -201,6 +210,21 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		sensors:  nil,
 		cfg:      *cfg,
 	}, nil
+}
+
+// Override returns the active override.
+//
+// Returns:
+//   - *Override: a copy of the override, or nil for none.
+func (c *Controller) Override() *Override {
+	override := c.override.Load()
+	if override == nil {
+		return nil
+	}
+
+	copied := *override
+
+	return &copied
 }
 
 // Run ticks until ctx ends, then gives fan control back to the iDRAC and
@@ -234,6 +258,31 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
+// SetOverride replaces the override, taking effect at the next tick.
+//
+// Parameters:
+//   - override: the override, or nil to clear it.
+//
+// Returns:
+//   - error: [ErrOverride] for an override that cannot be applied.
+func (c *Controller) SetOverride(override *Override) error {
+	if override == nil {
+		c.override.Store(nil)
+
+		return nil
+	}
+
+	err := override.Validate()
+	if err != nil {
+		return err
+	}
+
+	copied := *override
+	c.override.Store(&copied)
+
+	return nil
+}
+
 // Tick runs one control step: read, decide, govern, and send.
 //
 // When ctx ends during the read, the tick stops there without sending or
@@ -248,8 +297,8 @@ func (c *Controller) Run(ctx context.Context) {
 func (c *Controller) Tick(ctx context.Context) Sample {
 	sample := Sample{
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, Fans: nil, Temperatures: nil,
-		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Sent: false,
-		Observe: c.cfg.Observe,
+		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil,
+		Sent: false, Observe: c.cfg.Observe,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
@@ -261,6 +310,12 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
 		sample.Decision = c.cfg.Policy.Decide(sample.Readings)
+
+		if override := c.activeOverride(ctx, sample.Time); override != nil {
+			sample.Decision = override.apply(sample.Decision)
+			sample.Override = override
+		}
+
 		sample.Command = c.governor.Govern(sample.Decision, sample.Time)
 	}
 
@@ -305,6 +360,32 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 			keyPercent, command.Percent, keyReason, string(command.Reason), keyControl, sample.Decision.ControlTemp,
 			keyObserve, c.cfg.Observe)
 	}
+}
+
+// activeOverride returns the override in effect, clearing one that has
+// expired.
+//
+// Parameters:
+//   - ctx: for logging.
+//   - now: the tick's time.
+//
+// Returns:
+//   - *Override: the override, or nil for none.
+func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Override {
+	override := c.override.Load()
+	if override == nil {
+		return nil
+	}
+
+	if now.Before(override.Expires) {
+		return override
+	}
+
+	if c.override.CompareAndSwap(override, nil) {
+		c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
+	}
+
+	return nil
 }
 
 // read discovers the sensors when needed and reads them into the sample.

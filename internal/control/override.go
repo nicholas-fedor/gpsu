@@ -1,0 +1,91 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package control
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Override replaces the policy's fan speed, or hands control to the iDRAC,
+// until it expires. It never bypasses the governor: a fixed speed is still
+// kept within the hard limits and slew limit, and a handoff the policy
+// decides still happens.
+type Override struct {
+	// Expires is when the override ends.
+	Expires time.Time `json:"expires"`
+
+	// Actor is who set it.
+	Actor string `json:"actor"`
+
+	// Kind is what the override does.
+	Kind OverrideKind `json:"kind"`
+
+	// Percent is the fixed speed, for [OverrideFixed].
+	Percent float64 `json:"percent,omitempty"`
+}
+
+// OverrideKind is what an override does.
+type OverrideKind string
+
+// Override kinds.
+const (
+	// OverrideFixed sets a fixed fan speed.
+	OverrideFixed OverrideKind = "fixed"
+
+	// OverrideAuto hands fan control to the iDRAC, so it shares the name of
+	// the mode it sets.
+	OverrideAuto = OverrideKind(ModeAuto)
+)
+
+// ReasonOverride means an override decided the speed or the handoff.
+const ReasonOverride Reason = "override"
+
+// ErrOverride reports an override that cannot be applied.
+var ErrOverride = errors.New("control: invalid override")
+
+// Validate checks an override.
+//
+// Returns:
+//   - error: [ErrOverride] describing the first problem.
+func (o *Override) Validate() error {
+	switch {
+	case o.Kind != OverrideFixed && o.Kind != OverrideAuto:
+		return fmt.Errorf("%w: kind %q, want fixed or auto", ErrOverride, o.Kind)
+	case o.Kind == OverrideFixed && (o.Percent < 0 || o.Percent > maxPercent):
+		return fmt.Errorf("%w: percent %g is outside 0 to 100", ErrOverride, o.Percent)
+	case o.Expires.IsZero():
+		return fmt.Errorf("%w: no expiry", ErrOverride)
+	default:
+		return nil
+	}
+}
+
+// apply replaces a decision's speed or hands control off. A decision that
+// already hands off is kept, so an override never holds fans down past a
+// handoff limit.
+//
+// Parameters:
+//   - decision: the policy's decision.
+//
+// Returns:
+//   - Decision: the decision with the override applied.
+func (o *Override) apply(decision Decision) Decision {
+	if decision.Handoff {
+		return decision
+	}
+
+	decision.Reason = ReasonOverride
+
+	if o.Kind == OverrideAuto {
+		decision.Handoff = true
+
+		return decision
+	}
+
+	decision.Percent = o.Percent
+
+	return decision
+}

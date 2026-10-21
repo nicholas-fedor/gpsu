@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -43,6 +44,74 @@ type reply struct {
 
 	// StatusCode is the status code.
 	StatusCode int
+}
+
+// book is an in-memory override book.
+type book struct {
+	// overrides are the overrides, by server.
+	overrides map[string]control.Override
+
+	// mu guards overrides.
+	mu sync.Mutex
+}
+
+// Clear ends a server's override.
+//
+// Parameters:
+//   - ctx: unused.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: always nil.
+func (b *book) Clear(_ context.Context, server string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	delete(b.overrides, server)
+
+	return nil
+}
+
+// Get returns a server's override.
+//
+// Parameters:
+//   - server: the server's name.
+//
+// Returns:
+//   - *control.Override: the override, or nil.
+func (b *book) Get(server string) *control.Override {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	override, ok := b.overrides[server]
+	if !ok {
+		return nil
+	}
+
+	return &override
+}
+
+// Set replaces a server's override after validating it.
+//
+// Parameters:
+//   - ctx: unused.
+//   - server: the server's name.
+//   - override: the override.
+//
+// Returns:
+//   - error: [control.ErrOverride] for an invalid override.
+func (b *book) Set(_ context.Context, server string, override *control.Override) error {
+	err := override.Validate()
+	if err != nil {
+		return err
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.overrides[server] = *override
+
+	return nil
 }
 
 // fixture is an API over a test provider, a temporary store, and one server.
@@ -118,7 +187,8 @@ func newFixture(t *testing.T) *fixture {
 				CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
 				Roles:       auth.Roles{Admins: []string{"admins"}, Viewers: []string{"viewers"}},
 			}),
-			History: history, Sessions: store.NewSessions(history), Log: discard{}, Live: live,
+			History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
+			Sessions: store.NewSessions(history), Log: discard{}, Live: live,
 			PublicURL: public, TrustedProxies: nil,
 		}),
 		provider: provider, history: history, cookies: make(map[string]string),

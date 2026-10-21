@@ -46,11 +46,14 @@ type site struct {
 //   - cfg: the daemon's configuration. Without its API settings, there is
 //     no API.
 //   - past: the history the API reads, and where sessions live.
+//   - overrides: sets and clears overrides.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
-func (s *Service) openSite(ctx context.Context, cfg config.Serve, past *history) (*site, error) {
+func (s *Service) openSite(
+	ctx context.Context, cfg config.Serve, past *history, overrides web.Overrides,
+) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
@@ -74,8 +77,9 @@ func (s *Service) openSite(ctx context.Context, cfg config.Serve, past *history)
 	return &site{
 		log: s.log,
 		app: web.New(web.Deps{
-			Auth: auth.New(cfg.API.Auth), History: past.store, Sessions: store.NewSessions(past.store),
-			Log: s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+			Auth: auth.New(cfg.API.Auth), History: past.store, Overrides: overrides,
+			Sessions: store.NewSessions(past.store),
+			Log:      s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 		}),
 		live: live, listener: listener, done: sync.WaitGroup{}, started: false,
 	}, nil

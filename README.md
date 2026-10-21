@@ -66,6 +66,8 @@ Browsers sign in at `/auth/login` through the confidential `oidc` client, whose 
 
 The API serves `/api/v1/me`, `/api/v1/servers`, `/api/v1/servers/{name}`, `/api/v1/servers/{name}/history`, the live event stream `/api/v1/events`, and, for admins, `/api/v1/audit`.
 
+An admin can override a server for up to a day with `PUT /api/v1/servers/{name}/override`, sending `{"kind": "fixed", "percent": 40, "duration": "2h"}` for a fixed speed or `{"kind": "auto", "duration": "30m"}` to hand control to the iDRAC, and end it early with `DELETE`. A fixed speed still stays within the server's hard limits, and a temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire, and every change is recorded in the audit log.
+
 The metrics listener serves Prometheus metrics at `/metrics`, liveness at `/healthz`, and readiness at `/readyz`. `$GPSU_LOG_LEVEL` (`debug`, `info`, `warn`) and `$GPSU_LOG_FORMAT` (`text`, `json`) set the log output.
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select, and `gpsu handoff` gives fan control back to the iDRAC at once.

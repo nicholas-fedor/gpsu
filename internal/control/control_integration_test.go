@@ -350,3 +350,101 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 		require.ErrorIs(t, err, control.ErrConfig, name)
 	}
 }
+
+// TestOverrideFixed covers a fixed override: the speed replaces the curve's
+// and is still kept within the hard limits.
+func TestOverrideFixed(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	expires := time.Now().Add(time.Hour)
+
+	require.NoError(t, controller.SetOverride(&control.Override{
+		Expires: expires, Actor: "admin", Kind: control.OverrideFixed, Percent: 30,
+	}))
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, control.ReasonOverride, sample.Decision.Reason)
+	assert.Equal(t, uint8(30), sample.Command.Percent)
+	require.NotNil(t, sample.Override)
+	assert.Equal(t, "admin", sample.Override.Actor)
+	assert.Equal(t, uint8(30), link.Fans().Speed)
+
+	require.NoError(t, controller.SetOverride(&control.Override{
+		Expires: expires, Actor: "admin", Kind: control.OverrideFixed, Percent: 0,
+	}))
+
+	sample = controller.Tick(t.Context())
+	assert.Equal(t, uint8(25), sample.Command.Percent, "the slew limit holds the fall to 5 points")
+
+	for range 10 {
+		sample = controller.Tick(t.Context())
+	}
+
+	assert.Equal(t, uint8(10), sample.Command.Percent, "the minimum holds")
+}
+
+// TestOverrideAuto covers handing off by override, and a fixed override
+// never holding the fans down past a handoff limit.
+func TestOverrideAuto(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	expires := time.Now().Add(time.Hour)
+
+	require.NoError(t, controller.SetOverride(&control.Override{
+		Expires: expires, Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
+	}))
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, control.ModeAuto, sample.Mode)
+	assert.Equal(t, control.ReasonOverride, sample.Command.Reason)
+
+	require.NoError(t, controller.SetOverride(&control.Override{
+		Expires: expires, Actor: "admin", Kind: control.OverrideFixed, Percent: 10,
+	}))
+	link.SetReading(fakebmc.R730xdCPU1, 75, false)
+
+	sample = controller.Tick(t.Context())
+	assert.Equal(t, control.ReasonControlTemp, sample.Command.Reason)
+	assert.False(t, link.Fans().Manual)
+}
+
+// TestOverrideExpires covers an override past its expiry: it is cleared and
+// the policy decides again.
+func TestOverrideExpires(t *testing.T) {
+	t.Parallel()
+
+	controller, _, _ := newController(t, fakebmc.Config{}, false)
+
+	require.NoError(t, controller.SetOverride(&control.Override{
+		Expires: time.Now().Add(-time.Second), Actor: "admin", Kind: control.OverrideFixed, Percent: 50,
+	}))
+	require.NotNil(t, controller.Override())
+
+	sample := controller.Tick(t.Context())
+	assert.Nil(t, sample.Override)
+	assert.Equal(t, uint8(11), sample.Command.Percent)
+	assert.Nil(t, controller.Override())
+
+	require.NoError(t, controller.SetOverride(nil))
+}
+
+// TestOverrideValidate covers each override refused.
+func TestOverrideValidate(t *testing.T) {
+	t.Parallel()
+
+	controller, _, _ := newController(t, fakebmc.Config{}, false)
+	expires := time.Now().Add(time.Hour)
+
+	for _, override := range []control.Override{
+		{Expires: expires, Actor: "a", Kind: "loud", Percent: 0},
+		{Expires: expires, Actor: "a", Kind: control.OverrideFixed, Percent: 101},
+		{Expires: expires, Actor: "a", Kind: control.OverrideFixed, Percent: -1},
+		{Expires: time.Time{}, Actor: "a", Kind: control.OverrideAuto, Percent: 0},
+	} {
+		require.ErrorIs(t, controller.SetOverride(&override), control.ErrOverride)
+	}
+
+	assert.Nil(t, controller.Override())
+}
