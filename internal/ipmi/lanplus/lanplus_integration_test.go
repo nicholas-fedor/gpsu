@@ -318,6 +318,32 @@ func TestClientReconnects(t *testing.T) {
 	require.NoError(t, client.Close(t.Context()), "closing an idle client is harmless")
 }
 
+// TestClientClosesFailedSession covers a request cut short by its context:
+// the client closes its session on the BMC rather than leaving it open, and
+// the next request opens a new one.
+func TestClientClosesFailedSession(t *testing.T) {
+	t.Parallel()
+
+	server := startBMC(t, fakebmc.Config{})
+	client := lanplus.NewClient(adminConfig(server))
+	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.Equal(t, 1, server.ActiveSessions())
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err = ipmi.GetDeviceID(ctx, client)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Zero(t, server.ActiveSessions(), "the session is closed, not dropped")
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Equal(t, 1, server.ActiveSessions())
+}
+
 // TestClientOpenFailure covers a client whose login fails: the error reaches
 // the caller and nothing is left open.
 func TestClientOpenFailure(t *testing.T) {

@@ -140,21 +140,7 @@ func (s *Session) Close(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.closed {
-		return nil
-	}
-
-	s.closed = true
-
-	if s.keys != nil {
-		closeCtx, cancel := context.WithTimeout(ctx, closeTimeout)
-
-		_, _ = s.roundTrip(closeCtx, ipmi.CloseSessionRequest(s.bmcID)) //nolint:errcheck // Best effort, see above.
-
-		cancel()
-	}
-
-	return s.transport.close()
+	return s.closeLocked(ctx)
 }
 
 // Privilege returns the session's current privilege level.
@@ -188,8 +174,9 @@ func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 
 	resp, err := s.roundTrip(ctx, req)
 	if err != nil {
-		s.closed = true
-		_ = s.transport.close()
+		// The BMC may still hold the session, and an iDRAC holds only a few,
+		// so it is closed there too, even when ctx ended.
+		_ = s.closeLocked(context.WithoutCancel(ctx)) //nolint:errcheck // Best effort, the request's error matters.
 
 		return ipmi.Response{}, err
 	}
@@ -287,4 +274,31 @@ func (s *Session) roundTrip(ctx context.Context, req ipmi.Request) (ipmi.Respons
 	}
 
 	return resp, nil
+}
+
+// closeLocked sends Close Session (IPMI v2.0 rev 1.1 §22.19) as a best
+// effort, then closes the socket. The caller holds s.mu.
+//
+// Parameters:
+//   - ctx: cancellation for the Close Session request, which also has a
+//     short deadline of its own.
+//
+// Returns:
+//   - error: a failure to close the socket.
+func (s *Session) closeLocked(ctx context.Context) error {
+	if s.closed {
+		return nil
+	}
+
+	s.closed = true
+
+	if s.keys != nil {
+		closeCtx, cancel := context.WithTimeout(ctx, closeTimeout)
+
+		_, _ = s.roundTrip(closeCtx, ipmi.CloseSessionRequest(s.bmcID)) //nolint:errcheck // Best effort.
+
+		cancel()
+	}
+
+	return s.transport.close()
 }
