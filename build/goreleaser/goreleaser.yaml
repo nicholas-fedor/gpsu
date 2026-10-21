@@ -80,6 +80,34 @@ archives:
       mtime: "{{ .CommitDate }}"
 
 ################################################################################
+# Container image: a multi-platform manifest running "gpsu serve" as nobody
+################################################################################
+dockers_v2:
+  - id: "gpsu-manifest"
+    ids: ["gpsu-binary"]
+    images:
+      - "nickfedor/gpsu"
+      - "ghcr.io/nicholas-fedor/gpsu"
+    tags:
+      - "{{ .Major }}"
+      - "{{ .Major }}.{{ .Minor }}"
+      - "{{ .Version }}"
+      - "latest"
+    dockerfile: build/docker/Dockerfile
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.title: "gpsu"
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.source: "{{ .GitURL }}"
+      org.opencontainers.image.description: "Fan control for Dell PowerEdge servers over IPMI."
+      org.opencontainers.image.licenses: "AGPL-3.0-or-later"
+      org.opencontainers.image.documentation: "https://github.com/nicholas-fedor/gpsu"
+
+################################################################################
 # Linux Distro Packages (nFPM)
 # https://goreleaser.com/customization/package/nfpm/
 #
