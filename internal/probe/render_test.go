@@ -4,10 +4,13 @@
 package probe
 
 import (
+	"bytes"
+	"io"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
@@ -81,4 +84,31 @@ func TestRenderUnknownManufacturer(t *testing.T) {
 	report.Device.ManufacturerID = 7154
 
 	assert.Contains(t, Render(report), "Manufacturer  7154\n")
+}
+
+// TestWrite covers the rendered report reaching the stream, and a broken
+// stream being reported.
+func TestWrite(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+
+	require.NoError(t, Write(&out, iDRAC8))
+	assert.Equal(t, Render(iDRAC8), out.String())
+	require.Error(t, Write(failingWriter{}, iDRAC8))
+}
+
+// failingWriter rejects every write.
+type failingWriter struct{}
+
+// Write fails without writing.
+//
+// Parameters:
+//   - p: ignored bytes.
+//
+// Returns:
+//   - int: always 0.
+//   - error: always io.ErrClosedPipe.
+func (failingWriter) Write(_ []byte) (int, error) {
+	return 0, io.ErrClosedPipe
 }

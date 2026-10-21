@@ -52,10 +52,3 @@ func TestWriteDiagnostic(t *testing.T) {
 
 	assert.NotPanics(t, func() { writeDiagnostic(failingWriter{}, "lost\n") })
 }
-
-// TestNewVersion checks the version command always has something to report.
-func TestNewVersion(t *testing.T) {
-	t.Parallel()
-
-	assert.NotEmpty(t, newVersion())
-}

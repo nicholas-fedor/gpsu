@@ -14,10 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
 // errBoom is a generic failure for exit code mapping.
@@ -33,10 +34,10 @@ func TestCodeFor(t *testing.T) {
 		name string
 		want int
 	}{
-		{name: "invalid setting", err: options.ErrInvalidSetting, want: exitInvalidSetting},
+		{name: "invalid setting", err: config.ErrInvalidSetting, want: exitInvalidSetting},
 		{
 			name: "wrapped invalid setting",
-			err:  fmt.Errorf("interval: %w", options.ErrInvalidSetting),
+			err:  fmt.Errorf("interval: %w", config.ErrInvalidSetting),
 			want: exitInvalidSetting,
 		},
 		{name: "other failure", err: errBoom, want: exitFailure},
@@ -67,7 +68,7 @@ func TestRun(t *testing.T) {
 			name:       "version",
 			args:       []string{"version"},
 			wantCode:   exitOK,
-			wantStdout: options.Name + " ",
+			wantStdout: version.Name + " ",
 		},
 		{
 			name:       "no arguments prints help",

@@ -3,7 +3,11 @@
 
 package version
 
-import "runtime/debug"
+import (
+	"fmt"
+	"io"
+	"runtime/debug"
+)
 
 // Info is the build metadata for this binary.
 type Info struct {
@@ -16,6 +20,9 @@ type Info struct {
 	// BuildTime is the UTC timestamp stamped at link time.
 	BuildTime string
 }
+
+// Name is the program name, as the command tree and the version line show it.
+const Name = "gpsu"
 
 const (
 	// devVersion is the unstamped Version value.
@@ -72,4 +79,20 @@ func GetVersion() string {
 	}
 
 	return info.Main.Version
+}
+
+// Write writes the version line, such as "gpsu v1.2.3".
+//
+// Parameters:
+//   - out: the stream to write to.
+//
+// Returns:
+//   - error: a failure to write.
+func Write(out io.Writer) error {
+	_, err := fmt.Fprintf(out, "%s %s\n", Name, GetVersion())
+	if err != nil {
+		return fmt.Errorf("write version: %w", err)
+	}
+
+	return nil
 }

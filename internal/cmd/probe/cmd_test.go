@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/probe/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
 // errRefused stands in for a failed login.
@@ -32,9 +32,9 @@ var errRefused = errors.New("refused")
 //   - bool: whether it is set.
 func env(key string) (string, bool) {
 	value, ok := map[string]string{
-		options.EnvBMCHost:     "idrac.example",
-		options.EnvBMCUsername: "gpsu",
-		options.EnvBMCPassword: "calvin",
+		config.EnvBMCHost:     "idrac.example",
+		config.EnvBMCUsername: "gpsu",
+		config.EnvBMCPassword: "calvin",
 	}[key]
 
 	return value, ok
@@ -75,7 +75,7 @@ func TestProbeCommandInvalidSetting(t *testing.T) {
 	command.SetArgs([]string{"--timeout", "-1s"})
 	command.SilenceErrors, command.SilenceUsage = true, true
 
-	require.ErrorIs(t, command.ExecuteContext(t.Context()), options.ErrInvalidSetting)
+	require.ErrorIs(t, command.ExecuteContext(t.Context()), config.ErrInvalidSetting)
 }
 
 // TestProbeCommandFailure covers a failed probe, whose error names the BMC.

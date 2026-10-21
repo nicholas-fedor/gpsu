@@ -4,9 +4,12 @@
 package version
 
 import (
+	"bytes"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // stampForTest sets the link-time variables and restores them after the test.
@@ -71,4 +74,31 @@ func TestUnstampedDefaultsAreVisible(t *testing.T) {
 
 	assert.Equal(t, unknown, info.CommitSHA)
 	assert.Equal(t, unknown, info.BuildTime)
+}
+
+// TestWrite checks the version line names the program and its version, and
+// that a broken stream is reported.
+func TestWrite(t *testing.T) {
+	stampForTest(t, "v1.2.3", unknown, unknown)
+
+	var out bytes.Buffer
+
+	require.NoError(t, Write(&out))
+	assert.Equal(t, "gpsu v1.2.3\n", out.String())
+	require.Error(t, Write(failingWriter{}))
+}
+
+// failingWriter rejects every write.
+type failingWriter struct{}
+
+// Write fails without writing.
+//
+// Parameters:
+//   - p: ignored bytes.
+//
+// Returns:
+//   - int: always 0.
+//   - error: always io.ErrClosedPipe.
+func (failingWriter) Write(_ []byte) (int, error) {
+	return 0, io.ErrClosedPipe
 }

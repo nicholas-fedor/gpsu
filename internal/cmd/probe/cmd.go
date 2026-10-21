@@ -10,8 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/settings/flags"
 )
 
 // NewCommand returns the probe command.
@@ -26,9 +27,9 @@ import (
 // Returns:
 //   - *cobra.Command: the probe command.
 func NewCommand(
-	ctx context.Context, stdout io.Writer, prober probe.Prober, lookupEnv options.LookupEnv, readFile options.ReadFile,
+	ctx context.Context, stdout io.Writer, prober probe.Prober, lookupEnv config.LookupEnv, readFile config.ReadFile,
 ) *cobra.Command {
-	var flags options.BMCFlags
+	bmcFlags := &flags.BMC{}
 
 	command := &cobra.Command{
 		Use:   "probe",
@@ -47,8 +48,8 @@ gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idr
 # The same, with settings from the environment.
 GPSU_BMC_HOST=idrac.example GPSU_BMC_USERNAME=gpsu GPSU_BMC_PASSWORD_FILE=/run/secrets/idrac gpsu probe`,
 		Args: cobra.NoArgs,
-		RunE: func(command *cobra.Command, _ []string) error {
-			cfg, err := options.ResolveBMC(command.Flags(), lookupEnv, readFile)
+		RunE: func(*cobra.Command, []string) error {
+			cfg, err := bmcFlags.Resolve(lookupEnv, readFile)
 			if err != nil {
 				return fmt.Errorf("probe: %w", err)
 			}
@@ -58,10 +59,10 @@ GPSU_BMC_HOST=idrac.example GPSU_BMC_USERNAME=gpsu GPSU_BMC_PASSWORD_FILE=/run/s
 				return fmt.Errorf("probe %s: %w", cfg.Address, err)
 			}
 
-			return options.WriteString(stdout, probe.Render(report))
+			return probe.Write(stdout, report)
 		},
 	}
-	options.BindBMC(command, &flags)
+	bmcFlags.Bind(command.Flags())
 
 	return command
 }

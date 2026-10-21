@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	"github.com/nicholas-fedor/gpsu/internal/cmd/version"
 )
@@ -31,7 +30,7 @@ import (
 //   - *cobra.Command: the root command.
 func NewRoot(ctx context.Context, deps Dependencies) *cobra.Command {
 	root := &cobra.Command{
-		Use:   options.Name,
+		Use:   "gpsu",
 		Short: "Fan control for Dell PowerEdge servers over IPMI",
 		Long: `gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
 their own temperature sensors. It talks to each server's iDRAC over
@@ -51,7 +50,7 @@ gpsu version`,
 	silence(root)
 
 	root.AddCommand(probe.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
-	root.AddCommand(version.NewCommand(deps.Stdout, deps.Version))
+	root.AddCommand(version.NewCommand(deps.Stdout))
 
 	return root
 }
@@ -75,7 +74,6 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Prober:    nil,
 		LookupEnv: nil,
 		ReadFile:  nil,
-		Version:   "",
 	})
 }
 
@@ -90,7 +88,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 func runHelp(command *cobra.Command, _ []string) error {
 	err := command.Help()
 	if err != nil {
-		return fmt.Errorf("%w: %w", options.ErrWriteOutput, err)
+		return fmt.Errorf("write help: %w", err)
 	}
 
 	return nil

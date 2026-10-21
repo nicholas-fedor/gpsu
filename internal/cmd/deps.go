@@ -6,8 +6,8 @@ package cmd
 import (
 	"io"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
 // Dependencies are the process inputs the command tree needs.
@@ -26,11 +26,8 @@ type Dependencies struct {
 	Prober probe.Prober
 
 	// LookupEnv reads environment variables.
-	LookupEnv options.LookupEnv
+	LookupEnv config.LookupEnv
 
 	// ReadFile reads files named by settings, such as a password file.
-	ReadFile options.ReadFile
-
-	// Version is the version string the version command reports.
-	Version string
+	ReadFile config.ReadFile
 }

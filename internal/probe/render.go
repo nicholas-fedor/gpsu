@@ -5,6 +5,7 @@ package probe
 
 import (
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -19,6 +20,23 @@ const tabPadding = 2
 // manufacturers names the IANA enterprise numbers gpsu knows.
 var manufacturers = map[uint32]string{
 	ipmi.ManufacturerDell: "Dell Inc.",
+}
+
+// Write renders a report and writes it.
+//
+// Parameters:
+//   - out: the stream to write to.
+//   - report: the probe report.
+//
+// Returns:
+//   - error: a failure to write.
+func Write(out io.Writer, report Report) error {
+	_, err := io.WriteString(out, Render(report))
+	if err != nil {
+		return fmt.Errorf("write probe report: %w", err)
+	}
+
+	return nil
 }
 
 // Render formats a report as aligned label and value lines, then the sensor

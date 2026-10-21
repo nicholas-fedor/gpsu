@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
 // TestNewRoot checks the tree is silenced and carries every subcommand.
@@ -21,9 +21,9 @@ import (
 func TestNewRoot(t *testing.T) {
 	t.Parallel()
 
-	root := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Version: "v1.0.0"})
+	root := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, LookupEnv: nil, ReadFile: nil})
 
-	assert.Equal(t, options.Name, root.Use)
+	assert.Equal(t, version.Name, root.Use, "the command tree and the version line name the program alike")
 	assert.True(t, root.SilenceUsage)
 	assert.True(t, root.SilenceErrors)
 
@@ -37,7 +37,7 @@ func TestNewRoot(t *testing.T) {
 func TestDocRoot(t *testing.T) {
 	t.Parallel()
 
-	shipped := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Version: "v1.0.0"})
+	shipped := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, LookupEnv: nil, ReadFile: nil})
 	documented := DocRoot(t.Context())
 
 	names := func(root interface{ Commands() []*cobra.Command }) []string {
@@ -58,7 +58,7 @@ func TestRunHelp(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root := NewRoot(t.Context(), Dependencies{Stdout: &out, Stderr: &out, Version: "v1.0.0"})
+	root := NewRoot(t.Context(), Dependencies{Stdout: &out, Stderr: &out, Prober: nil, LookupEnv: nil, ReadFile: nil})
 	root.SetOut(&out)
 
 	require.NoError(t, runHelp(root, nil))

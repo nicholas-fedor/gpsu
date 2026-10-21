@@ -4,27 +4,22 @@
 package version
 
 import (
-	"fmt"
 	"io"
 
 	"github.com/spf13/cobra"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
 // NewCommand returns the version command.
 //
-// The value is a string rather than the whole build metadata because the
-// version line is the only thing this command reports.
-//
 // Parameters:
 //   - stdout: stream the version line is written to.
-//   - version: stamped version, or the module version for a dev build.
 //
 // Returns:
 //   - *cobra.Command: the version command.
-func NewCommand(stdout io.Writer, version string) *cobra.Command {
-	command := &cobra.Command{
+func NewCommand(stdout io.Writer) *cobra.Command {
+	return &cobra.Command{
 		Use:   "version",
 		Short: "Print version",
 		Long: `Print the version of the installed binary.
@@ -34,12 +29,8 @@ stamped reports Go's module version instead, such as a pseudo-version or
 (devel), which means the binary came from go install or a local build rather
 than a release.`,
 		Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			line := fmt.Sprintf("%s %s\n", options.Name, version)
-
-			return options.WriteString(stdout, line)
+		RunE: func(*cobra.Command, []string) error {
+			return version.Write(stdout)
 		},
 	}
-
-	return command
 }

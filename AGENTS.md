@@ -52,8 +52,10 @@ Prefer the standard library and small code written here over a dependency that d
 
 ## Layout
 
-- `internal/cmd/<name>` defines one command: its flags, bound and resolved through `internal/cmd/options`, one call to an injected use case, and writing the result. The use case's interface, such as `probe.Prober`, belongs to its domain package, not to the command. No domain logic or interfaces live in `internal/cmd`.
-- Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, their types, and how their results render. They never import `internal/cmd`.
+- `internal/cmd/<name>` holds only a command definition: its cobra command, its flags bound through `internal/settings/flags`, one call to an injected use case, and the call that writes the result. No domain logic, interfaces, settings resolution, or output formatting lives in `internal/cmd`.
+- `internal/settings/config` holds settings, their environment variables and defaults, and their validation. `internal/settings/flags` binds flags and applies them over `config`. Every invalid value wraps `config.ErrInvalidSetting`.
+- Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, the interfaces they are injected through (such as `probe.Prober`), their types, and how their results render and write. They never import `internal/cmd`.
+- `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
 - `internal/app` only wires dependencies and maps errors to exit codes. It holds no use-case logic.
 
 ## Domain

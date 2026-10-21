@@ -9,8 +9,8 @@ import (
 	"os"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
 const (
@@ -48,7 +48,7 @@ func Run(ctx context.Context) int {
 //
 // Returns:
 //   - int: 0 on success, 2 for an invalid setting, otherwise 1.
-func execute(ctx context.Context, args []string, out Output, lookupEnv options.LookupEnv) int {
+func execute(ctx context.Context, args []string, out Output, lookupEnv config.LookupEnv) int {
 	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv))
 	root.SetArgs(args)
 	root.SetOut(out.Stdout)
@@ -72,14 +72,13 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv options.L
 //
 // Returns:
 //   - cmd.Dependencies: wired command inputs.
-func dependencies(out Output, lookupEnv options.LookupEnv) cmd.Dependencies {
+func dependencies(out Output, lookupEnv config.LookupEnv) cmd.Dependencies {
 	return cmd.Dependencies{
 		Stdout:    out.Stdout,
 		Stderr:    out.Stderr,
 		Prober:    probe.New(),
 		LookupEnv: lookupEnv,
 		ReadFile:  os.ReadFile,
-		Version:   newVersion(),
 	}
 }
 
@@ -91,7 +90,7 @@ func dependencies(out Output, lookupEnv options.LookupEnv) cmd.Dependencies {
 // Returns:
 //   - int: 2 for an invalid setting, otherwise 1.
 func codeFor(err error) int {
-	if errors.Is(err, options.ErrInvalidSetting) {
+	if errors.Is(err, config.ErrInvalidSetting) {
 		return exitInvalidSetting
 	}
 
