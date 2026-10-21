@@ -1402,8 +1402,10 @@ linters:
         - directive
         # Report passing non-pointer or non-error values to errors.As.
         - errorsas
-        # Find structs that would use less memory if their fields were sorted.
-        - fieldalignment
+        # fieldalignment stays off: its fix deletes struct field comments, and
+        # issues.fix applies it. betteralign checks alignment instead and keeps
+        # comments (see the fmt and lint tasks).
+        # - fieldalignment
         # Find calls to a particular function.
         - findcall
         # Report assembly that clobbers the frame pointer before saving it.
@@ -1475,7 +1477,10 @@ linters:
       # ).
       # Run `GL_DEBUG=govet golangci-lint run --enable=govet` to see default, all available analyzers, and enabled analyzers.
       # Default: []
-      # disable:
+      # fieldalignment stays off even with enable-all: issues.fix would apply its
+      # fix, which deletes struct field comments. betteralign checks alignment.
+      disable:
+        - fieldalignment
       #     - appends
       #     - asmdecl
       #     - assign
