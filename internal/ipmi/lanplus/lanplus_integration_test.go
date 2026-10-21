@@ -257,7 +257,7 @@ func TestCompletionCodesKeepTheSession(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
 
-	_, err = ipmi.Do(t.Context(), session, ipmi.Request{Data: []byte{0x01, 0x00}, NetFn: ipmi.NetFnOEM, Command: 0x30})
+	_, err = ipmi.Do(t.Context(), session, ipmi.Request{Data: nil, NetFn: ipmi.NetFnChassis, Command: 0x01})
 	require.ErrorIs(t, err, ipmi.ErrCompletionCode)
 
 	_, err = ipmi.GetDeviceID(t.Context(), session)

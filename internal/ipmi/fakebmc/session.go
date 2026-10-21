@@ -86,6 +86,10 @@ func (s *Server) respond(id uint32, sess *session, req ipmi.Request) ipmi.Respon
 		}
 	}
 
+	if req.NetFn == ipmi.NetFnOEM {
+		return s.dell(req, sess.privilege)
+	}
+
 	if resp, ok := s.builtin(req); ok {
 		return resp
 	}

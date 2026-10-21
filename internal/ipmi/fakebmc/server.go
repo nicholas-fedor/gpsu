@@ -40,6 +40,9 @@ type Server struct {
 	// opened counts sessions that completed RAKP Message 4.
 	opened int
 
+	// fans is the fan control state that Dell's OEM commands change.
+	fans FanState
+
 	// reservation is the current SDR repository reservation ID.
 	reservation uint16
 }
@@ -114,6 +117,7 @@ func Start(cfg Config) (*Server, error) {
 		mu:          sync.Mutex{},
 		drop:        0,
 		opened:      0,
+		fans:        FanState{Speed: 0, Manual: false, PCIeCooling: true},
 		reservation: 0,
 	}
 

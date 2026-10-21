@@ -307,3 +307,27 @@ func TestSensorReadingEdges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ipmi.CompletionOK, resp.Code)
 }
+
+// TestDellEdges covers Dell OEM requests a well-behaved client never sends: a
+// speed above 100 percent, a wrong fan selector, a wrong length, an unknown
+// OEM command, and a malformed cooling response request.
+func TestDellEdges(t *testing.T) {
+	t.Parallel()
+
+	session, server := openSession(t)
+
+	send := func(command byte, data ...byte) ipmi.CompletionCode {
+		resp, err := session.Send(t.Context(), ipmi.Request{Data: data, NetFn: ipmi.NetFnOEM, Command: command})
+		require.NoError(t, err)
+
+		return resp.Code
+	}
+
+	assert.Equal(t, ipmi.CompletionInvalidDataField, send(0x30, 0x02, 0xFF, 101))
+	assert.Equal(t, ipmi.CompletionInvalidDataField, send(0x30, 0x02, 0x01, 30))
+	assert.Equal(t, ipmi.CompletionInvalidDataField, send(0x30, 0x01, 0x07))
+	assert.Equal(t, ipmi.CompletionRequestLengthInvalid, send(0x30, 0x01))
+	assert.Equal(t, ipmi.CompletionInvalidCommand, send(0x31))
+	assert.Equal(t, ipmi.CompletionInvalidDataField, send(0xCE, 0x01, 0x16))
+	assert.Equal(t, fakebmc.FanState{Speed: 0, Manual: false, PCIeCooling: true}, server.Fans(), "nothing changed")
+}

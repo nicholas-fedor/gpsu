@@ -44,8 +44,9 @@ const (
 )
 
 // TestIpmitool covers ipmitool's lanplus interface against the fake BMC, for
-// both cipher suites: Get Device ID through "mc info", the Dell manual fan
-// command through "raw", a wrong password, and a closed session afterwards.
+// both cipher suites: Get Device ID through "mc info", Dell's manual fan
+// control and fan speed commands through "raw", a wrong password, and a closed
+// session afterwards.
 func TestIpmitool(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker is not installed")
@@ -53,17 +54,8 @@ func TestIpmitool(t *testing.T) {
 
 	for _, suite := range []string{"3", "17"} {
 		t.Run("cipher suite "+suite, func(t *testing.T) {
-			var handled []ipmi.Request
-
 			server, err := fakebmc.Start(fakebmc.Config{
-				Handler: func(req ipmi.Request, privilege ipmi.Privilege) ipmi.Response {
-					handled = append(handled, req)
-					if req.NetFn == ipmi.NetFnOEM {
-						return ipmi.Response{Data: nil, Code: ipmi.CompletionOK}
-					}
-
-					return fakebmc.DefaultHandler(req, privilege)
-				},
+				Handler:         nil,
 				ListenAddress:   "127.0.0.1:0",
 				BMCKey:          "",
 				Users:           []fakebmc.User{{Name: username, Password: password, Privilege: ipmi.PrivilegeAdministrator}},
@@ -80,6 +72,7 @@ func TestIpmitool(t *testing.T) {
 			output, err := runIpmitool(t, port, suite, password,
 				"mc info",
 				"raw 0x30 0x30 0x01 0x00",
+				"raw 0x30 0x30 0x02 0xff 0x1e",
 			)
 			require.NoError(t, err, output)
 
@@ -87,17 +80,15 @@ func TestIpmitool(t *testing.T) {
 			assert.Contains(t, output, "Manufacturer ID           : 674")
 			assert.Contains(t, output, "IPMI Version              : 2.0")
 
-			// ipmitool also probes for PICMG and VITA support on every run, so
-			// only the last request is pinned: the Dell command, byte for byte.
-			require.NotEmpty(t, handled, output)
-			assert.Equal(t,
-				ipmi.Request{Data: []byte{0x01, 0x00}, NetFn: ipmi.NetFnOEM, Command: 0x30},
-				handled[len(handled)-1])
+			assert.Equal(t, fakebmc.FanState{Speed: 30, Manual: true, PCIeCooling: true}, server.Fans(),
+				"ipmitool's raw Dell commands reach the fake BMC byte for byte")
 			assert.Zero(t, server.ActiveSessions(), "ipmitool closes its sessions")
+
+			opened := server.Opened()
 
 			output, err = runIpmitool(t, port, suite, "wrong", "mc info")
 			require.Error(t, err, output)
-			assert.Equal(t, 2, server.Opened(), "a wrong password opens no session")
+			assert.Equal(t, opened, server.Opened(), "a wrong password opens no session")
 		})
 	}
 }

@@ -88,6 +88,10 @@ type Config struct {
 
 	// DisableRMCPPlus makes the channel report IPMI v1.5 support only.
 	DisableRMCPPlus bool
+
+	// RejectDellCommands makes Dell's OEM commands fail with "invalid
+	// command", as iDRAC9 firmware from 3.30.30.30 onward is reported to.
+	RejectDellCommands bool
 }
 
 // DeviceIDResponse is the Get Device ID data [DefaultHandler] returns, shaped
