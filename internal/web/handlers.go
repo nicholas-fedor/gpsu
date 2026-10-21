@@ -1,0 +1,329 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/gofiber/fiber/v3/middleware/sse"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// Me is the signed-in user as /api/v1/me shows them.
+type Me struct {
+	// Subject is the provider's identifier of the user.
+	Subject string `json:"subject"`
+
+	// Name is the display name.
+	Name string `json:"name"`
+
+	// Email is the email address.
+	Email string `json:"email"`
+
+	// Role is what the user may do.
+	Role auth.Role `json:"role"`
+
+	// CSRFToken is the token a browser sends with requests that change
+	// something, or "" for a bearer token.
+	CSRFToken string `json:"csrfToken,omitempty"`
+}
+
+// ServerStatus is a server and its latest sample.
+type ServerStatus struct {
+	// Latest is the latest sample, or nil before the first tick.
+	Latest *Sample `json:"latest"`
+
+	// Server is the server.
+	Server Server `json:"server"`
+}
+
+// HistoryPage is a server's history over a span.
+type HistoryPage struct {
+	// From is the span's start.
+	From time.Time `json:"from"`
+
+	// To is the span's end.
+	To time.Time `json:"to"`
+
+	// Resolution is "raw" for every tick, or "5m" for five-minute summaries.
+	Resolution string `json:"resolution"`
+
+	// Points are the history, oldest first.
+	Points []store.Point `json:"points"`
+}
+
+// History resolutions.
+const (
+	// resolutionRaw is every tick.
+	resolutionRaw = "raw"
+
+	// resolutionRollup is five-minute summaries.
+	resolutionRollup = "5m"
+)
+
+// History limits.
+const (
+	// defaultSpan is the history shown without from and to.
+	defaultSpan = time.Hour
+
+	// rawSpanLimit is the longest span read from raw ticks by default.
+	rawSpanLimit = 24 * time.Hour
+
+	// pointLimit is the most points one response returns.
+	pointLimit = 10000
+
+	// streamRetry is how long a browser waits to reconnect a dropped event
+	// stream.
+	streamRetry = 3 * time.Second
+
+	// defaultAuditLimit is how many audit events a response returns by
+	// default.
+	defaultAuditLimit = 100
+
+	// maxAuditLimit is the most audit events one response returns.
+	maxAuditLimit = 1000
+)
+
+// Responses of bad requests.
+var (
+	// errUnknownServer is a server gpsu does not control.
+	errUnknownServer = fiber.NewError(fiber.StatusNotFound, "unknown server")
+
+	// errBadSpan is a history span that does not parse or is backwards.
+	errBadSpan = fiber.NewError(fiber.StatusBadRequest, "from and to must be RFC 3339 times, from before to")
+
+	// errBadResolution is a resolution other than raw or 5m.
+	errBadResolution = fiber.NewError(fiber.StatusBadRequest, "resolution must be raw or 5m")
+
+	// errClosing is an event stream opened while the server shuts down.
+	errClosing = fiber.NewError(fiber.StatusServiceUnavailable, "shutting down")
+)
+
+// auditLog serves the newest audit events. ?limit= sets how many.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *App) auditLog(c fiber.Ctx) error {
+	limit := min(max(fiber.Query(c, "limit", defaultAuditLimit), 1), maxAuditLimit)
+
+	events, err := s.deps.History.Events(c.Context(), limit)
+	if err != nil {
+		return fmt.Errorf("read audit log: %w", err)
+	}
+
+	return c.JSON(events)
+}
+
+// events returns the handler of the live event stream: every sample, as an
+// event named "sample".
+//
+// Returns:
+//   - fiber.Handler: the handler.
+func (s *App) events() fiber.Handler {
+	// The retry hint is the stream's first frame, which also sends the
+	// response headers at once rather than with the first heartbeat.
+	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
+		samples, unsubscribe, ok := s.deps.Live.Subscribe()
+		if !ok {
+			return nil
+		}
+
+		defer unsubscribe()
+
+		for {
+			select {
+			case sample, open := <-samples:
+				if !open {
+					return nil
+				}
+
+				err := stream.Event(sse.Event{Name: "sample", Data: sample, ID: "", Retry: 0})
+				if err != nil {
+					return err
+				}
+			case <-stream.Done():
+				return nil
+			}
+		}
+	}})
+
+	return func(c fiber.Ctx) error {
+		if s.deps.Live.Closed() {
+			return errClosing
+		}
+
+		return stream(c)
+	}
+}
+
+// history serves a server's history. ?from= and ?to= (RFC 3339) set the
+// span, the last hour by default. ?resolution= is raw or 5m, raw by default
+// for a span up to a day and 5m beyond.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 or 404 for a bad request, or a failed query.
+func (s *App) history(c fiber.Ctx) error {
+	span, resolution, err := s.spanOf(c)
+	if err != nil {
+		return err
+	}
+
+	var points []store.Point
+
+	switch resolution {
+	case resolutionRaw:
+		points, err = s.deps.History.Samples(c.Context(), span)
+	case resolutionRollup:
+		points, err = s.deps.History.Rollups(c.Context(), span)
+	default:
+		return errBadResolution
+	}
+
+	if err != nil {
+		return fmt.Errorf("read history: %w", err)
+	}
+
+	return c.JSON(HistoryPage{From: span.From, To: span.To, Resolution: resolution, Points: points})
+}
+
+// me serves the signed-in user, with the CSRF token of a browser session.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write.
+func (s *App) me(c fiber.Ctx) error {
+	principal := principalOf(c)
+
+	return c.JSON(Me{
+		Subject: principal.Subject, Name: principal.Name, Email: principal.Email, Role: principal.Role,
+		CSRFToken: csrf.TokenFromContext(c),
+	})
+}
+
+// server serves one server's status.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a server gpsu does not control.
+func (s *App) server(c fiber.Ctx) error {
+	server, ok := s.deps.Live.Server(c.Params("name"))
+	if !ok {
+		return errUnknownServer
+	}
+
+	return c.JSON(s.status(server))
+}
+
+// servers serves every server's status.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write.
+func (s *App) servers(c fiber.Ctx) error {
+	statuses := make([]ServerStatus, 0, len(s.deps.Live.Servers()))
+	for _, server := range s.deps.Live.Servers() {
+		statuses = append(statuses, s.status(server))
+	}
+
+	return c.JSON(statuses)
+}
+
+// spanOf reads a history request's server, span, and resolution.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - store.Span: the server and span.
+//   - string: the resolution.
+//   - error: a 400 or 404 for a bad request.
+func (s *App) spanOf(c fiber.Ctx) (store.Span, string, error) {
+	name := c.Params("name")
+	if _, ok := s.deps.Live.Server(name); !ok {
+		return store.Span{}, "", errUnknownServer
+	}
+
+	to, err := queryTime(c, "to", s.now())
+	if err != nil {
+		return store.Span{}, "", errBadSpan
+	}
+
+	from, err := queryTime(c, "from", to.Add(-defaultSpan))
+	if err != nil || !from.Before(to) {
+		return store.Span{}, "", errBadSpan
+	}
+
+	resolution := c.Query("resolution", resolutionRaw)
+	if c.Query("resolution") == "" && to.Sub(from) > rawSpanLimit {
+		resolution = resolutionRollup
+	}
+
+	return store.Span{From: from, To: to, Server: name, Limit: pointLimit}, resolution, nil
+}
+
+// now returns the current time.
+//
+// Returns:
+//   - [time.Time]: the time.
+func (*App) now() time.Time {
+	return time.Now()
+}
+
+// status pairs a server with its latest sample.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - ServerStatus: its status.
+func (s *App) status(server Server) ServerStatus {
+	status := ServerStatus{Server: server, Latest: nil}
+
+	if latest, ok := s.deps.Live.Latest(server.Name); ok {
+		status.Latest = &latest
+	}
+
+	return status
+}
+
+// queryTime reads an RFC 3339 time from the query.
+//
+// Parameters:
+//   - c: the request.
+//   - key: the parameter.
+//   - fallback: the time when the parameter is absent.
+//
+// Returns:
+//   - [time.Time]: the time.
+//   - error: a time that does not parse.
+func queryTime(c fiber.Ctx, key string, fallback time.Time) (time.Time, error) {
+	value := c.Query(key)
+	if value == "" {
+		return fallback, nil
+	}
+
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s: %w", key, err)
+	}
+
+	return parsed, nil
+}

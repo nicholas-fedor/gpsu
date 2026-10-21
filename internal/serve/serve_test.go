@@ -9,8 +9,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +20,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
@@ -134,7 +138,8 @@ type fixture struct {
 	// service is the daemon.
 	service *Service
 
-	// address is the metrics listener's address once it listens.
+	// address receives each listener's address once it listens: the API's
+	// first when there is one, then the metrics listener's.
 	address chan string
 }
 
@@ -152,7 +157,7 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	policy, err := control.Template(control.TemplateLegacy)
 	require.NoError(t, err)
 
-	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 1)}
+	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 2)}
 	cfg := config.Serve{
 		MetricsListen: "127.0.0.1:0",
 		Store: config.Store{
@@ -389,4 +394,75 @@ func TestRecordersFanOut(t *testing.T) {
 
 	assert.Contains(t, first.lastSuccess, "a")
 	assert.Contains(t, second.lastSuccess, "a")
+}
+
+// TestServeAPI covers the API served beside the controllers: a bearer token
+// reads the servers' live state, and on stop the API closes after the fans
+// are handed back.
+func TestServeAPI(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	provider := authtest.New(t)
+	public, err := url.Parse("http://gpsu.example")
+	require.NoError(t, err)
+
+	cfg.API = &config.API{
+		PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil,
+		Auth: auth.Config{
+			Web:         auth.Client{Issuer: provider.Issuer(), ID: "web", Secret: "secret"},
+			RedirectURL: "http://gpsu.example/auth/callback",
+			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: "cli", Secret: ""}},
+			Roles:       auth.Roles{Admins: nil, Viewers: []string{"viewers"}},
+		},
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	result := fix.start(ctx, cfg)
+	apiAddress := <-fix.address
+	<-fix.address
+
+	token := provider.Sign(t, map[string]any{"sub": "u", "aud": "cli", "groups": []string{"viewers"}})
+
+	require.Eventually(t, func() bool {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
+			"http://"+apiAddress+"/api/v1/servers/a", http.NoBody)
+		if err != nil {
+			return false
+		}
+
+		request.Host = "gpsu.example"
+		request.Header.Set("Authorization", "Bearer "+token)
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			return false
+		}
+
+		defer response.Body.Close()
+
+		body, err := io.ReadAll(response.Body)
+
+		return err == nil && response.StatusCode == http.StatusOK && strings.Contains(string(body), `"mode":"manual"`)
+	}, 5*time.Second, 10*time.Millisecond)
+
+	cancel()
+	require.NoError(t, <-result)
+	assert.False(t, fix.manual("a"))
+}
+
+// TestServeAPIListenFails covers an API listener that cannot bind: Serve
+// fails before any fan is touched.
+func TestServeAPIListenFails(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	public, err := url.Parse("http://gpsu.example")
+	require.NoError(t, err)
+
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: auth.Config{}}
+
+	err = fix.service.Serve(t.Context(), cfg)
+	require.Error(t, err)
+	assert.Zero(t, fix.sessions["a"].sends.Load())
 }

@@ -1,0 +1,143 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"sync"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/web"
+)
+
+// site is the API for the daemon's lifetime. A nil *site is no API, and
+// every method does nothing.
+type site struct {
+	// log records failures.
+	log control.Logger
+
+	// app serves the API.
+	app *web.App
+
+	// live is the servers' live state.
+	live *web.Live
+
+	// listener is the API's bound listener.
+	listener net.Listener
+
+	// done waits for the server.
+	done sync.WaitGroup
+
+	// started reports that start ran.
+	started bool
+}
+
+// openSite builds the API and binds its listener, before any controller
+// starts, so a taken port stops gpsu before it touches a fan.
+//
+// Parameters:
+//   - ctx: cancellation for binding.
+//   - cfg: the daemon's configuration. Without its API settings, there is
+//     no API.
+//   - past: the history the API reads, and where sessions live.
+//
+// Returns:
+//   - *site: the API, or nil for none.
+//   - error: a listener that cannot bind.
+func (s *Service) openSite(ctx context.Context, cfg config.Serve, past *history) (*site, error) {
+	if cfg.API == nil {
+		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
+	}
+
+	listener, err := s.listen(ctx, "tcp", cfg.API.Listen)
+	if err != nil {
+		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
+	}
+
+	servers := make([]web.Server, 0, len(cfg.Targets))
+	for i := range cfg.Targets {
+		target := &cfg.Targets[i].Control
+
+		servers = append(servers, web.Server{
+			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
+		})
+	}
+
+	live := web.NewLive(servers)
+
+	return &site{
+		log: s.log,
+		app: web.New(web.Deps{
+			Auth: auth.New(cfg.API.Auth), History: past.store, Sessions: store.NewSessions(past.store),
+			Log: s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+		}),
+		live: live, listener: listener, done: sync.WaitGroup{}, started: false,
+	}, nil
+}
+
+// close shuts the API down: its event streams end, then its server, waiting
+// briefly for open requests. Before start, it only closes the listener.
+//
+// Parameters:
+//   - ctx: the daemon's context, for logging.
+func (w *site) close(ctx context.Context) {
+	if w == nil {
+		return
+	}
+
+	if !w.started {
+		err := w.listener.Close()
+		if err != nil {
+			w.log.Warn(ctx, "Closing the API listener failed", keyError, err)
+		}
+
+		return
+	}
+
+	err := w.app.Shutdown()
+	if err != nil {
+		w.log.Warn(ctx, "Closing the API failed", keyError, err)
+	}
+
+	w.done.Wait()
+}
+
+// recorders adds the API's live state to the recorders.
+//
+// Parameters:
+//   - record: the other recorders.
+//
+// Returns:
+//   - recorders: the recorders, with the live state when there is an API.
+func (w *site) recorders(record recorders) recorders {
+	if w == nil {
+		return record
+	}
+
+	return append(record, w.live)
+}
+
+// start serves the API. A server that fails stops the daemon.
+//
+// Parameters:
+//   - stop: stops the daemon with a cause.
+func (w *site) start(stop context.CancelCauseFunc) {
+	if w == nil {
+		return
+	}
+
+	w.started = true
+
+	w.done.Go(func() {
+		err := w.app.Serve(w.listener)
+		if err != nil {
+			stop(fmt.Errorf("%w: %w", ErrListener, err))
+		}
+	})
+}

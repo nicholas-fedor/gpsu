@@ -18,6 +18,8 @@ import (
 
 // Serve is the resolved configuration of the serve command.
 type Serve struct {
+	// API is the API's configuration, or nil for no API.
+	API *API
 	// MetricsListen is the metrics and health listener's address.
 	MetricsListen string
 

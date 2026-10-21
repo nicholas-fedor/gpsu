@@ -1,0 +1,128 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+)
+
+// Sample is a control tick as the API shows it.
+type Sample struct {
+	// Time is when the tick ran.
+	Time time.Time `json:"time"`
+
+	// ControlTemp is the temperature the curve was read at, when the sensors
+	// read.
+	ControlTemp *float64 `json:"controlTemp"`
+
+	// PolicyPercent is the speed the curve gave, before the hard limits.
+	PolicyPercent *float64 `json:"policyPercent"`
+
+	// CommandPercent is the speed gpsu set, while it controls the fans.
+	CommandPercent *uint8 `json:"commandPercent"`
+
+	// PowerWatts is the system power, when the BMC reports it.
+	PowerWatts *uint16 `json:"powerWatts"`
+
+	// Server is the server's name.
+	Server string `json:"server"`
+
+	// Mode is who controls the fans.
+	Mode control.Mode `json:"mode"`
+
+	// Reason explains a handoff to the iDRAC.
+	Reason control.Reason `json:"reason,omitempty"`
+
+	// ReadError is why the sensors could not be read, or "".
+	ReadError string `json:"readError,omitempty"`
+
+	// SendError is why the fan command failed, or "".
+	SendError string `json:"sendError,omitempty"`
+
+	// Temperatures are the selected temperatures.
+	Temperatures []Temperature `json:"temperatures"`
+
+	// Fans are the fan speeds.
+	Fans []Fan `json:"fans"`
+
+	// Sent reports that a command reached the BMC in this tick.
+	Sent bool `json:"sent"`
+
+	// Observe reports a tick that sent nothing by design.
+	Observe bool `json:"observe"`
+}
+
+// Temperature is one temperature reading.
+type Temperature struct {
+	// Name is the sensor's name.
+	Name string `json:"name"`
+
+	// Role is what the sensor measures.
+	Role control.Role `json:"role"`
+
+	// Celsius is the reading.
+	Celsius float64 `json:"celsius"`
+
+	// Number is the sensor number.
+	Number uint8 `json:"number"`
+}
+
+// Fan is one fan's speed.
+type Fan struct {
+	// Name is the fan's name.
+	Name string `json:"name"`
+
+	// RPM is its speed.
+	RPM float64 `json:"rpm"`
+}
+
+// sampleOf converts a controller's sample.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the sample.
+//
+// Returns:
+//   - Sample: the sample as the API shows it.
+func sampleOf(server string, sample *control.Sample) Sample {
+	converted := Sample{
+		Time: sample.Time, ControlTemp: nil, PolicyPercent: nil, CommandPercent: nil, PowerWatts: nil,
+		Server: server, Mode: sample.Mode, Reason: sample.Command.Reason, ReadError: "", SendError: "",
+		Temperatures: make([]Temperature, 0, len(sample.Temperatures)), Fans: make([]Fan, 0, len(sample.Fans)),
+		Sent: sample.Sent, Observe: sample.Observe,
+	}
+
+	if sample.ReadErr != nil {
+		converted.ReadError = sample.ReadErr.Error()
+	} else {
+		converted.ControlTemp = new(sample.Decision.ControlTemp)
+		converted.PolicyPercent = new(sample.Decision.Percent)
+	}
+
+	if sample.SendErr != nil {
+		converted.SendError = sample.SendErr.Error()
+	}
+
+	if sample.Mode == control.ModeManual {
+		converted.CommandPercent = new(sample.Command.Percent)
+	}
+
+	if sample.Power != nil {
+		converted.PowerWatts = new(sample.Power.Current)
+	}
+
+	for _, temperature := range sample.Temperatures {
+		converted.Temperatures = append(converted.Temperatures, Temperature{
+			Name: temperature.Name, Role: temperature.Role, Celsius: temperature.Celsius, Number: temperature.Number,
+		})
+	}
+
+	for _, fan := range sample.Fans {
+		converted.Fans = append(converted.Fans, Fan{Name: fan.Name, RPM: fan.RPM})
+	}
+
+	return converted
+}

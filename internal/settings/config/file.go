@@ -25,6 +25,9 @@ type File struct {
 	// Store configures the database of samples and events.
 	Store StoreSettings `json:"store" yaml:"store"`
 
+	// API configures the API and sign-in. Without it, gpsu serves no API.
+	API *APISettings `json:"api,omitempty" yaml:"api,omitempty"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -205,7 +208,18 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	serve := Serve{MetricsListen: f.Metrics.Listen, Store: storeSettings, Targets: make([]Target, 0, len(f.Servers))}
+	var api *API
+
+	if f.API != nil {
+		api, err = f.API.Resolve(readFile)
+		if err != nil {
+			return Serve{}, err
+		}
+	}
+
+	serve := Serve{
+		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
+	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
 	}

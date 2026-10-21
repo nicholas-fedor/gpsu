@@ -44,6 +44,28 @@ gpsu keeps every tick's sample for two weeks, five-minute summaries for 400 days
 - SQLite, the default, keeps a local file at `path` (default `/var/lib/gpsu/gpsu.db`). The file needs local block storage, such as a ReadWriteOnce volume, because SQLite's write-ahead log does not work on network file systems.
 - PostgreSQL, with `driver: postgres`, reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
 
+The `api` block turns on the JSON API and browser sign-in, which always require OpenID Connect:
+
+```yaml
+api:
+  listen: ":8080"
+  publicURL: https://gpsu.example.com
+  oidc:
+    issuer: https://auth.example.com/application/o/gpsu/
+    clientID: gpsu-web
+    clientSecretFile: /run/secrets/oidc/client-secret
+    cli:
+      - issuer: https://auth.example.com/application/o/gpsu-cli/
+        clientID: gpsu-cli
+  roles:
+    admins: [gpsu-admins]
+    viewers: [gpsu-viewers]
+```
+
+Browsers sign in at `/auth/login` through the confidential `oidc` client, whose redirect URI is `<publicURL>/auth/callback`. Command-line tools send access tokens from the public `cli` clients as bearer tokens. The `groups` claim decides each user's role, and a user in no listed group is refused. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header names the client.
+
+The API serves `/api/v1/me`, `/api/v1/servers`, `/api/v1/servers/{name}`, `/api/v1/servers/{name}/history`, the live event stream `/api/v1/events`, and, for admins, `/api/v1/audit`.
+
 The metrics listener serves Prometheus metrics at `/metrics`, liveness at `/healthz`, and readiness at `/readyz`. `$GPSU_LOG_LEVEL` (`debug`, `info`, `warn`) and `$GPSU_LOG_FORMAT` (`text`, `json`) set the log output.
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select, and `gpsu handoff` gives fan control back to the iDRAC at once.

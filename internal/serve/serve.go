@@ -120,10 +120,11 @@ func New(log control.Logger) *Service {
 	}
 }
 
-// Serve runs one controller per target and serves /metrics, /healthz, and
-// /readyz, until ctx ends or a controller panics. The history database is
-// opened before anything else, and closed after every controller has handed
-// its fans back.
+// Serve runs one controller per target, serves /metrics, /healthz, and
+// /readyz, and serves the API when it is configured, until ctx ends or a
+// controller panics. The history database is opened and both listeners bound
+// before any controller starts. On stop, every controller hands its fans back
+// before the API, the listeners, and the database close.
 //
 // Parameters:
 //   - ctx: ends the daemon.
@@ -134,12 +135,7 @@ func New(log control.Logger) *Service {
 //     controller configuration, a listener that cannot start, [ErrPanic], or
 //     [ErrListener]. Nil when ctx ended.
 func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
-	registry := prometheus.NewRegistry()
-	registry.MustRegister(
-		collectors.NewGoCollector(),
-		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-	)
-
+	registry := newRegistry()
 	health := newHealth(s.now)
 
 	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry)
@@ -149,8 +145,15 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	defer past.close(ctx)
 
+	site, err := s.openSite(ctx, cfg, past)
+	if err != nil {
+		return err
+	}
+
+	defer site.close(ctx)
+
 	controllers, err := s.controllers(cfg.Targets, monitors{
-		record: recorders{metrics.New(registry), health, past.writer},
+		record: site.recorders(recorders{metrics.New(registry), health, past.writer}),
 		health: health, ipmi: metrics.NewInstruments(registry),
 	})
 	if err != nil {
@@ -167,18 +170,12 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	server := &http.Server{Handler: handler(registry, health), ReadHeaderTimeout: readHeaderTimeout}
+	stopMetrics := s.serveMetrics(ctx, listener, handler(registry, health), cancel)
 
-	var listenerDone, controllersDone sync.WaitGroup
-
-	listenerDone.Go(func() {
-		serveErr := server.Serve(listener)
-		if !errors.Is(serveErr, http.ErrServerClosed) {
-			cancel(fmt.Errorf("%w: %w", ErrListener, serveErr))
-		}
-	})
-
+	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, listener.Addr().String(), keyServers, len(controllers))
+
+	var controllersDone sync.WaitGroup
 
 	for name, controller := range controllers {
 		controllersDone.Go(func() { s.run(runCtx, cancel, name, controller) })
@@ -186,8 +183,7 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	<-runCtx.Done()
 	controllersDone.Wait()
-	s.shutdown(ctx, server)
-	listenerDone.Wait()
+	stopMetrics()
 
 	cause := context.Cause(runCtx)
 	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
@@ -264,18 +260,56 @@ func (s *Service) run(
 	controller.Run(ctx)
 }
 
-// shutdown closes the metrics listener, with its own deadline since ctx has
-// usually ended.
+// serveMetrics serves the metrics and health checks on a bound listener. A
+// listener that fails stops the daemon.
 //
 // Parameters:
 //   - ctx: the daemon's context, whose values are kept.
-//   - server: the metrics server.
-func (s *Service) shutdown(ctx context.Context, server *http.Server) {
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-	defer cancel()
+//   - listener: the bound listener.
+//   - routes: the metrics and health handler.
+//   - stop: stops the daemon with a cause.
+//
+// Returns:
+//   - func(): closes the listener, waiting at most a few seconds for open
+//     requests, and returns once it has stopped.
+func (s *Service) serveMetrics(
+	ctx context.Context, listener net.Listener, routes http.Handler, stop context.CancelCauseFunc,
+) func() {
+	server := &http.Server{Handler: routes, ReadHeaderTimeout: readHeaderTimeout}
 
-	err := server.Shutdown(shutdownCtx)
-	if err != nil {
-		s.log.Warn(ctx, "Closing the metrics listener failed", keyError, err)
+	var done sync.WaitGroup
+
+	done.Go(func() {
+		err := server.Serve(listener)
+		if !errors.Is(err, http.ErrServerClosed) {
+			stop(fmt.Errorf("%w: %w", ErrListener, err))
+		}
+	})
+
+	return func() {
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+		defer cancel()
+
+		err := server.Shutdown(shutdownCtx)
+		if err != nil {
+			s.log.Warn(ctx, "Closing the metrics listener failed", keyError, err)
+		}
+
+		done.Wait()
 	}
+}
+
+// newRegistry returns a metrics registry with the Go runtime and process
+// collectors.
+//
+// Returns:
+//   - *prometheus.Registry: the registry.
+func newRegistry() *prometheus.Registry {
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+	)
+
+	return registry
 }

@@ -303,6 +303,9 @@ linters:
         - '.*/oauth2\.Token$'
         - '.*/http\.Client$'
         - '.*/http\.Server$'
+        # Fiber's app and middleware configs document a default for every field
+        # left out, and set only what differs.
+        - '.*/gofiber/fiber/v3(/middleware/\w+)?\.(Config|ListenConfig|CrossOriginConfig|TestConfig)$'
         - 'syscall\.SysProcAttr$'
       # Zero-value returns are idiomatic. Partial literals of ignored types stay legal.
       allow-empty: true
@@ -1642,6 +1645,9 @@ linters:
           alias: ${1}Cmd
         - pkg: github.com/gofiber/fiber/v3
           alias: fiber
+        # Fiber's recover middleware would otherwise shadow the builtin.
+        - pkg: github.com/gofiber/fiber/v3/middleware/recover
+          alias: recoverer
         - pkg: github.com/mdp/qrterminal/v3
           alias: qrterminal
         # The path ends in v2 but the package clause is json, so the alias
@@ -3732,6 +3738,8 @@ linters:
       # Default: []
       ignore-decls:
         - t testing.T
+        # Fiber's documentation names every handler's context c.
+        - c fiber.Ctx
         - e error
         - i int
         - const C
@@ -3762,6 +3770,19 @@ linters:
       # If this set, it will override the default set of ignored signatures.
       # See https://github.com/tomarrell/wrapcheck#configuration for more information.
       # Default: [".Errorf(", "errors.New(", "errors.Unwrap(", "errors.Join(", ".Wrap(", ".Wrapf(", ".WithMessage(", ".WithMessagef(", ".WithStack("]
+      # Fiber's responses, middleware chaining, and session changes are what
+      # a handler returns as they are. The error handler logs and answers them.
+      extra-ignore-sigs:
+        - .NewError(
+        - .JSON(
+        - .Next(
+        - .SendStatus(
+        - .To(
+        - .Regenerate(
+        - .Destroy(
+        - .DeleteToken(
+        - .Event(
+
       ignore-sigs:
         - .Errorf(
         - errors.New(
