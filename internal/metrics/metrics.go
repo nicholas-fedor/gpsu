@@ -1,0 +1,249 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package metrics
+
+import (
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+)
+
+// Recorder turns control samples into Prometheus metrics.
+type Recorder struct {
+	// temperature is gpsu_temperature_celsius.
+	temperature *prometheus.GaugeVec
+
+	// fanRPM is gpsu_fan_rpm.
+	fanRPM *prometheus.GaugeVec
+
+	// powerWatts is gpsu_power_watts.
+	powerWatts *prometheus.GaugeVec
+
+	// controlTemp is gpsu_control_temperature_celsius.
+	controlTemp *prometheus.GaugeVec
+
+	// policyPercent is gpsu_policy_percent.
+	policyPercent *prometheus.GaugeVec
+
+	// targetPercent is gpsu_fan_target_percent.
+	targetPercent *prometheus.GaugeVec
+
+	// mode is gpsu_mode.
+	mode *prometheus.GaugeVec
+
+	// observe is gpsu_observe.
+	observe *prometheus.GaugeVec
+
+	// readErrors is gpsu_read_errors_total.
+	readErrors *prometheus.CounterVec
+
+	// sendErrors is gpsu_send_errors_total.
+	sendErrors *prometheus.CounterVec
+
+	// handoffs is gpsu_handoffs_total.
+	handoffs *prometheus.CounterVec
+
+	// lastTick is gpsu_last_tick_timestamp_seconds.
+	lastTick *prometheus.GaugeVec
+
+	// lastSuccess is gpsu_last_control_success_timestamp_seconds.
+	lastSuccess *prometheus.GaugeVec
+
+	// modes are the modes last recorded, by server.
+	modes map[string]control.Mode
+
+	// mu guards modes and serializes each sample's updates.
+	mu sync.Mutex
+}
+
+// Label names.
+const (
+	labelServer = "server"
+	labelRole   = "role"
+	labelSensor = "sensor"
+	labelNumber = "number"
+	labelFan    = "fan"
+	labelMode   = "mode"
+	labelReason = "reason"
+)
+
+// namespace prefixes every metric name.
+const namespace = "gpsu"
+
+var _ control.Recorder = (*Recorder)(nil)
+
+// modes are every mode, so gpsu_mode has a series for each.
+var modes = []control.Mode{control.ModeUnknown, control.ModeManual, control.ModeAuto}
+
+// New returns a recorder whose metrics are registered with registerer.
+//
+// Parameters:
+//   - registerer: where to register the metrics.
+//
+// Returns:
+//   - *Recorder: the recorder.
+func New(registerer prometheus.Registerer) *Recorder {
+	factory := func(name, help string, labels ...string) *prometheus.GaugeVec {
+		gauge := prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace, Subsystem: "", Name: name, Help: help, Unit: "", ConstLabels: nil,
+		}, labels)
+		registerer.MustRegister(gauge)
+
+		return gauge
+	}
+	counter := func(name, help string, labels ...string) *prometheus.CounterVec {
+		vec := prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Subsystem: "", Name: name, Help: help, Unit: "", ConstLabels: nil,
+		}, labels)
+		registerer.MustRegister(vec)
+
+		return vec
+	}
+
+	return &Recorder{
+		temperature: factory("temperature_celsius", "Temperature a selected sensor reads.",
+			labelServer, labelRole, labelSensor, labelNumber),
+		fanRPM:     factory("fan_rpm", "Fan speed a fan sensor reads.", labelServer, labelFan),
+		powerWatts: factory("power_watts", "System power the DCMI power reading reports.", labelServer),
+		controlTemp: factory("control_temperature_celsius",
+			"Temperature the policy's curve is read at, after aggregation and the inlet offset.", labelServer),
+		policyPercent: factory("policy_percent",
+			"Fan speed the policy's curve gives, before the hard limits.", labelServer),
+		targetPercent: factory("fan_target_percent",
+			"Fan speed gpsu sets while it controls the fans.", labelServer),
+		mode: factory("mode", "1 for who controls the fans: gpsu (manual), the iDRAC (auto), or unknown.",
+			labelServer, labelMode),
+		observe: factory("observe", "1 when the server is in observe mode and no fan command is sent.",
+			labelServer),
+		readErrors: counter("read_errors_total", "Control ticks whose sensors could not be read.", labelServer),
+		sendErrors: counter("send_errors_total", "Fan commands the BMC did not accept.", labelServer),
+		handoffs: counter("handoffs_total", "Times fan control went to the iDRAC, by reason.",
+			labelServer, labelReason),
+		lastTick: factory("last_tick_timestamp_seconds", "When the last control tick ran.", labelServer),
+		lastSuccess: factory("last_control_success_timestamp_seconds",
+			"When a control tick last read the sensors and sent any due command.", labelServer),
+		modes: make(map[string]control.Mode),
+		mu:    sync.Mutex{},
+	}
+}
+
+// Handler returns the handler that serves a gatherer's metrics.
+//
+// Parameters:
+//   - gatherer: the metrics to serve.
+//
+// Returns:
+//   - [http.Handler]: the handler.
+func Handler(gatherer prometheus.Gatherer) http.Handler {
+	return promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{})
+}
+
+// Record updates the metrics from one sample. Sensors and fans that did not
+// read in this sample lose their series.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+func (r *Recorder) Record(server string, sample *control.Sample) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	labels := prometheus.Labels{labelServer: server}
+	timestamp := float64(sample.Time.UnixNano()) / float64(time.Second)
+
+	r.lastTick.With(labels).Set(timestamp)
+	r.observe.With(labels).Set(boolValue(sample.Observe))
+
+	if sample.ReadErr != nil {
+		r.readErrors.With(labels).Inc()
+	} else {
+		r.recordReadings(server, sample)
+	}
+
+	if sample.SendErr != nil {
+		r.sendErrors.With(labels).Inc()
+	} else if sample.ReadErr == nil {
+		r.lastSuccess.With(labels).Set(timestamp)
+	}
+
+	r.recordMode(server, sample)
+}
+
+// recordMode updates the mode, target speed, and handoff count.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+func (r *Recorder) recordMode(server string, sample *control.Sample) {
+	labels := prometheus.Labels{labelServer: server}
+
+	for _, mode := range modes {
+		r.mode.WithLabelValues(server, string(mode)).Set(boolValue(mode == sample.Mode))
+	}
+
+	if sample.Mode == control.ModeManual {
+		r.targetPercent.With(labels).Set(float64(sample.Command.Percent))
+	} else {
+		r.targetPercent.Delete(labels)
+	}
+
+	previous := r.modes[server]
+	if sample.Mode == control.ModeAuto && previous != control.ModeAuto {
+		r.handoffs.WithLabelValues(server, string(sample.Command.Reason)).Inc()
+	}
+
+	r.modes[server] = sample.Mode
+}
+
+// recordReadings replaces the server's readings with a sample's.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: a sample whose sensors read.
+func (r *Recorder) recordReadings(server string, sample *control.Sample) {
+	labels := prometheus.Labels{labelServer: server}
+
+	r.temperature.DeletePartialMatch(labels)
+
+	for _, temperature := range sample.Temperatures {
+		r.temperature.WithLabelValues(server, string(temperature.Role), temperature.Name,
+			strconv.Itoa(int(temperature.Number))).Set(temperature.Celsius)
+	}
+
+	r.fanRPM.DeletePartialMatch(labels)
+
+	for _, fan := range sample.Fans {
+		r.fanRPM.WithLabelValues(server, fan.Name).Set(fan.RPM)
+	}
+
+	if sample.Power != nil {
+		r.powerWatts.With(labels).Set(float64(sample.Power.Current))
+	} else {
+		r.powerWatts.Delete(labels)
+	}
+
+	r.controlTemp.With(labels).Set(sample.Decision.ControlTemp)
+	r.policyPercent.With(labels).Set(sample.Decision.Percent)
+}
+
+// boolValue returns 1 for true and 0 for false.
+//
+// Parameters:
+//   - value: the value.
+//
+// Returns:
+//   - float64: 1 or 0.
+func boolValue(value bool) float64 { //nolint:revive // Converts a value; it selects no behavior.
+	if value {
+		return 1
+	}
+
+	return 0
+}

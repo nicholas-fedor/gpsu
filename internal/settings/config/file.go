@@ -1,0 +1,375 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package config
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/util"
+)
+
+// File is the configuration file of the serve command.
+type File struct {
+	// Metrics configures the metrics and health listener.
+	Metrics Metrics `json:"metrics" yaml:"metrics"`
+
+	// Servers are the servers to control.
+	Servers []Server `json:"servers" yaml:"servers"`
+}
+
+// Metrics configures the metrics and health listener.
+type Metrics struct {
+	// Listen is the address to listen on, such as ":9465".
+	Listen string `json:"listen" yaml:"listen"`
+}
+
+// Server is one server's entry in the configuration file. Fields left out take
+// their defaults.
+type Server struct {
+	// Limits override the default hard limits field by field.
+	Limits LimitOverrides `json:"limits" yaml:"limits"`
+
+	// Timeout bounds one attempt of one exchange with the BMC.
+	Timeout *time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
+
+	// Policy is a custom policy, in place of a template.
+	Policy *control.Policy `json:"policy,omitempty" yaml:"policy,omitempty"`
+
+	// Sensors select the temperatures. When set, it replaces the defaults
+	// as a whole.
+	Sensors *control.Sensors `json:"sensors,omitempty" yaml:"sensors,omitempty"`
+
+	// Interval is the time between control ticks.
+	Interval *time.Duration `json:"interval,omitempty" yaml:"interval,omitempty"`
+
+	// Name identifies the server in logs and metrics.
+	Name string `json:"name" yaml:"name"`
+
+	// Host is the BMC's address, with an optional port.
+	Host string `json:"host" yaml:"host"`
+
+	// Username is the BMC user name.
+	Username string `json:"username" yaml:"username"`
+
+	// PasswordFile is the file holding the BMC password.
+	PasswordFile string `json:"passwordFile" yaml:"passwordFile"`
+
+	// Template names a built-in policy, in place of a custom one.
+	Template string `json:"template,omitempty" yaml:"template,omitempty"`
+
+	// CipherSuites are the cipher suites to propose, most preferred first.
+	CipherSuites []uint8 `json:"cipherSuites,omitempty" yaml:"cipherSuites,omitempty"`
+
+	// Observe decides and records without sending any fan command.
+	Observe bool `json:"observe" yaml:"observe"`
+}
+
+// LimitOverrides override the default hard limits field by field.
+type LimitOverrides struct {
+	// ReassertEvery overrides [control.Limits.ReassertEvery].
+	ReassertEvery *time.Duration `json:"reassertEvery,omitempty" yaml:"reassertEvery,omitempty"`
+
+	// HandoffHold overrides [control.Limits.HandoffHold].
+	HandoffHold *time.Duration `json:"handoffHold,omitempty" yaml:"handoffHold,omitempty"`
+
+	// MinPercent overrides [control.Limits.MinPercent].
+	MinPercent *float64 `json:"minPercent,omitempty" yaml:"minPercent,omitempty"`
+
+	// MaxPercent overrides [control.Limits.MaxPercent].
+	MaxPercent *float64 `json:"maxPercent,omitempty" yaml:"maxPercent,omitempty"`
+
+	// MaxStepDown overrides [control.Limits.MaxStepDown].
+	MaxStepDown *float64 `json:"maxStepDown,omitempty" yaml:"maxStepDown,omitempty"`
+
+	// ReturnMargin overrides [control.Limits.ReturnMargin].
+	ReturnMargin *float64 `json:"returnMargin,omitempty" yaml:"returnMargin,omitempty"`
+}
+
+// Default hard limits.
+const (
+	// defaultReassertEvery resends the current command every minute.
+	defaultReassertEvery = time.Minute
+
+	// defaultHandoffHold keeps control with the iDRAC for two minutes after a
+	// handoff.
+	defaultHandoffHold = 2 * time.Minute
+
+	// defaultMinPercent is the lowest fan speed gpsu sets.
+	defaultMinPercent = 10
+
+	// defaultMaxPercent is the highest fan speed gpsu sets.
+	defaultMaxPercent = 100
+
+	// defaultMaxStepDown is the most the fan speed falls in one step.
+	defaultMaxStepDown = 5
+
+	// defaultReturnMargin is how far below the handoff temperature control
+	// returns, in degrees.
+	defaultReturnMargin = 3
+)
+
+// Serve configuration errors.
+var (
+	// errNoServers reports a configuration with nothing to control.
+	errNoServers = errors.New("no servers configured")
+
+	// errDuplicateName reports two servers with the same name.
+	errDuplicateName = errors.New("server name is used twice")
+
+	// errPolicyChoice reports a server with both or neither of a template and
+	// a policy.
+	errPolicyChoice = errors.New("set exactly one of template and policy")
+
+	// errNoInletSensor reports a policy that requires an inlet sensor the
+	// selectors cannot find.
+	errNoInletSensor = errors.New("the policy requires an inlet temperature, but no inlet sensor is selected")
+)
+
+// DefaultLimits returns the hard limits a server has unless its configuration
+// overrides them.
+//
+// Returns:
+//   - control.Limits: the limits.
+func DefaultLimits() control.Limits {
+	return control.Limits{
+		ReassertEvery: defaultReassertEvery,
+		HandoffHold:   defaultHandoffHold,
+		MinPercent:    defaultMinPercent,
+		MaxPercent:    defaultMaxPercent,
+		MaxStepDown:   defaultMaxStepDown,
+		ReturnMargin:  defaultReturnMargin,
+	}
+}
+
+// Resolve applies the defaults, validates every server, and reads the
+// password files.
+//
+// Parameters:
+//   - readFile: reads the password files.
+//
+// Returns:
+//   - Serve: the resolved configuration.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (f File) Resolve(readFile ReadFile) (Serve, error) {
+	if len(f.Servers) == 0 {
+		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
+	}
+
+	serve := Serve{MetricsListen: f.Metrics.Listen, Targets: make([]Target, 0, len(f.Servers))}
+	if serve.MetricsListen == "" {
+		serve.MetricsListen = DefaultMetricsListen
+	}
+
+	names := make([]string, 0, len(f.Servers))
+
+	for i, server := range f.Servers {
+		if slices.Contains(names, server.Name) {
+			return Serve{}, fmt.Errorf("%w: servers[%d]: %w: %q", ErrInvalidSetting, i, errDuplicateName, server.Name)
+		}
+
+		names = append(names, server.Name)
+
+		target, err := server.Resolve(readFile)
+		if err != nil {
+			return Serve{}, fmt.Errorf("servers[%d] %q: %w", i, server.Name, err)
+		}
+
+		serve.Targets = append(serve.Targets, target)
+	}
+
+	return serve, nil
+}
+
+// Resolve applies the defaults to one server, validates it, and reads its
+// password file.
+//
+// Parameters:
+//   - readFile: reads the password file.
+//
+// Returns:
+//   - Target: the server to control.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s *Server) Resolve(readFile ReadFile) (Target, error) {
+	if s.Name == "" {
+		return Target{}, fmt.Errorf("%w: name: %w", ErrInvalidSetting, errMissing)
+	}
+
+	session, err := s.session(readFile)
+	if err != nil {
+		return Target{}, err
+	}
+
+	policy, err := s.policy()
+	if err != nil {
+		return Target{}, err
+	}
+
+	cfg, err := s.control(policy)
+	if err != nil {
+		return Target{}, err
+	}
+
+	return Target{Session: session, Control: cfg}, nil
+}
+
+// Apply overrides limits with every field that is set.
+//
+// Parameters:
+//   - limits: the limits to override.
+//
+// Returns:
+//   - control.Limits: the overridden limits.
+func (o LimitOverrides) Apply(limits control.Limits) control.Limits {
+	for _, duration := range []struct {
+		override *time.Duration
+		target   *time.Duration
+	}{
+		{override: o.ReassertEvery, target: &limits.ReassertEvery},
+		{override: o.HandoffHold, target: &limits.HandoffHold},
+	} {
+		if duration.override != nil {
+			*duration.target = *duration.override
+		}
+	}
+
+	for _, value := range []struct {
+		override *float64
+		target   *float64
+	}{
+		{override: o.MinPercent, target: &limits.MinPercent},
+		{override: o.MaxPercent, target: &limits.MaxPercent},
+		{override: o.MaxStepDown, target: &limits.MaxStepDown},
+		{override: o.ReturnMargin, target: &limits.ReturnMargin},
+	} {
+		if value.override != nil {
+			*value.target = *value.override
+		}
+	}
+
+	return limits
+}
+
+// control resolves the controller configuration around a policy.
+//
+// Parameters:
+//   - policy: the server's policy.
+//
+// Returns:
+//   - control.Config: the controller configuration.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s *Server) control(policy control.Policy) (control.Config, error) {
+	sensors := control.DefaultSensors()
+	if s.Sensors != nil {
+		sensors = *s.Sensors
+	}
+
+	if policy.RequireInlet && sensors.Inlet.IsZero() {
+		return control.Config{}, fmt.Errorf("%w: sensors: %w", ErrInvalidSetting, errNoInletSensor)
+	}
+
+	interval := DefaultInterval
+	if s.Interval != nil {
+		interval = *s.Interval
+	}
+
+	cfg := control.Config{
+		Name: s.Name, Sensors: sensors, Policy: policy, Limits: s.Limits.Apply(DefaultLimits()),
+		Interval: interval, Observe: s.Observe,
+	}
+
+	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate())
+	if err == nil && cfg.Interval <= 0 {
+		err = fmt.Errorf("interval: %w: %s", util.ErrNotPositiveDuration, cfg.Interval)
+	}
+
+	if err != nil {
+		return control.Config{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
+	}
+
+	return cfg, nil
+}
+
+// policy resolves the server's template or custom policy.
+//
+// Returns:
+//   - control.Policy: the policy.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s *Server) policy() (control.Policy, error) {
+	if (s.Template == "") == (s.Policy == nil) {
+		return control.Policy{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errPolicyChoice)
+	}
+
+	if s.Policy != nil {
+		err := s.Policy.Validate()
+		if err != nil {
+			return control.Policy{}, fmt.Errorf("%w: policy: %w", ErrInvalidSetting, err)
+		}
+
+		return *s.Policy, nil
+	}
+
+	policy, err := control.Template(s.Template)
+	if err != nil {
+		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
+	}
+
+	return policy, nil
+}
+
+// session resolves how to log in to the server's BMC.
+//
+// Parameters:
+//   - readFile: reads the password file.
+//
+// Returns:
+//   - lanplus.Config: the session configuration.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
+	suites := s.CipherSuites
+	if suites == nil {
+		suites = slices.Clone(defaultSuites)
+	}
+
+	for _, suite := range suites {
+		if !slices.Contains(supportedSuites, suite) {
+			return lanplus.Config{}, fmt.Errorf("%w: cipherSuites: %w: %d",
+				ErrInvalidSetting, errUnsupportedSuite, suite)
+		}
+	}
+
+	timeout := DefaultTimeout
+	if s.Timeout != nil {
+		timeout = *s.Timeout
+	}
+
+	if timeout <= 0 {
+		return lanplus.Config{}, fmt.Errorf("%w: timeout: %w: %s",
+			ErrInvalidSetting, util.ErrNotPositiveDuration, timeout)
+	}
+
+	for _, required := range []struct {
+		key   string
+		value string
+	}{
+		{key: "host", value: s.Host},
+		{key: "username", value: s.Username},
+		{key: "passwordFile", value: s.PasswordFile},
+	} {
+		if required.value == "" {
+			return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
+		}
+	}
+
+	bmc := BMC{
+		Host: s.Host, Username: s.Username, Password: "", PasswordFile: s.PasswordFile,
+		CipherSuites: suites, Timeout: timeout,
+	}
+
+	return bmc.Session(readFile)
+}

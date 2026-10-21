@@ -11,6 +11,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/serve"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
@@ -50,12 +51,19 @@ func Run(ctx context.Context) int {
 // Returns:
 //   - int: 0 on success, 2 for an invalid setting, otherwise 1.
 func execute(ctx context.Context, args []string, out Output, lookupEnv config.LookupEnv) int {
-	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv))
+	logSettings, err := config.LoadLog(lookupEnv)
+	if err != nil {
+		writeDiagnostic(out.Stderr, err.Error()+"\n")
+
+		return codeFor(err)
+	}
+
+	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv, newLogger(out.Stderr, logSettings)))
 	root.SetArgs(args)
 	root.SetOut(out.Stdout)
 	root.SetErr(out.Stderr)
 
-	err := root.ExecuteContext(ctx)
+	err = root.ExecuteContext(ctx)
 	if err != nil {
 		writeDiagnostic(out.Stderr, err.Error()+"\n")
 
@@ -70,15 +78,17 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv config.Lo
 // Parameters:
 //   - out: process streams.
 //   - lookupEnv: reads environment variables.
+//   - log: records what the daemon does.
 //
 // Returns:
 //   - cmd.Dependencies: wired command inputs.
-func dependencies(out Output, lookupEnv config.LookupEnv) cmd.Dependencies {
+func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Dependencies {
 	return cmd.Dependencies{
 		Stdout:    out.Stdout,
 		Stderr:    out.Stderr,
 		Prober:    probe.New(),
 		Handoffer: handoff.New(),
+		Daemon:    serve.New(log),
 		LookupEnv: lookupEnv,
 		ReadFile:  os.ReadFile,
 	}

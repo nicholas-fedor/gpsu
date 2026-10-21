@@ -11,6 +11,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
+	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
 	versionCmd "github.com/nicholas-fedor/gpsu/internal/cmd/version"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 )
@@ -47,6 +48,9 @@ gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/i
 # Log in to an iDRAC and report what it is.
 gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
+# Control the fans of every server in /etc/gpsu/config.yaml.
+gpsu serve
+
 # Report the build metadata of the installed binary.
 gpsu version`,
 		Args: cobra.NoArgs,
@@ -56,6 +60,7 @@ gpsu version`,
 
 	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
+	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
 	return root
@@ -79,6 +84,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Stderr:    nil,
 		Prober:    nil,
 		Handoffer: nil,
+		Daemon:    nil,
 		LookupEnv: nil,
 		ReadFile:  nil,
 	})

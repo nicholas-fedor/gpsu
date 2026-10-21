@@ -294,13 +294,15 @@ linters:
     exhaustruct_v5:
       # Each pattern must match the full type name, including the package path.
       # oauth2.Config is ignored so empty Config literals stay legal without a
-      # global allow-empty (v5 defaults that to false).
+      # global allow-empty (v5 defaults that to false). http.Server is ignored
+      # because most of its fields keep their defaults.
       ignore-patterns:
         - '.+/cobra\.Command$'
         - '.*/oauth2\.Config$'
         - '.*/oauth2\.Endpoint$'
         - '.*/oauth2\.Token$'
         - '.*/http\.Client$'
+        - '.*/http\.Server$'
         - 'syscall\.SysProcAttr$'
       # Zero-value returns are idiomatic. Partial literals of ignored types stay legal.
       allow-empty: true

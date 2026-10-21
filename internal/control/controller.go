@@ -59,12 +59,12 @@ type Logger interface {
 
 // Recorder receives every tick's sample, such as for metrics.
 type Recorder interface {
-	// Record takes one sample.
+	// Record takes one sample. It must not keep the pointer.
 	//
 	// Parameters:
 	//   - server: the server's name.
 	//   - sample: the tick's sample.
-	Record(server string, sample Sample)
+	Record(server string, sample *Sample)
 }
 
 // Config is one server's controller configuration.
@@ -102,11 +102,18 @@ type Sample struct {
 	// Power is the DCMI power reading, or nil.
 	Power *dcmi.PowerReading
 
+	// Mode is the mode in effect after the tick. In observe mode, it is the
+	// mode gpsu would have set.
+	Mode Mode
+
 	// Command is the governor's command.
 	Command Command
 
 	// Fans are the fan speeds that read.
 	Fans []Fan
+
+	// Temperatures are the selected temperatures that read.
+	Temperatures []Temperature
 
 	// Decision is the policy's decision.
 	Decision Decision
@@ -150,6 +157,7 @@ const (
 	keyReason  = "reason"
 	keyControl = "control_temp"
 	keyError   = "error"
+	keyObserve = "observe"
 )
 
 // releaseTimeout bounds the handoff sent when the controller stops.
@@ -235,8 +243,9 @@ func (c *Controller) Run(ctx context.Context) {
 //   - Sample: what the tick saw and did.
 func (c *Controller) Tick(ctx context.Context) Sample {
 	sample := Sample{
-		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, Fans: nil, Readings: Readings{},
-		Decision: Decision{}, Command: Command{}, Sent: false, Observe: c.cfg.Observe,
+		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, Fans: nil, Temperatures: nil,
+		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Sent: false,
+		Observe: c.cfg.Observe,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
@@ -248,7 +257,9 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	}
 
 	c.act(ctx, &sample)
-	c.recorder.Record(c.cfg.Name, sample)
+
+	sample.Mode = c.governor.Mode()
+	c.recorder.Record(c.cfg.Name, &sample)
 
 	return sample
 }
@@ -283,7 +294,8 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 
 	if changed {
 		c.log.Info(ctx, "Fan control changed", keyServer, c.cfg.Name, keyMode, string(command.Mode),
-			keyPercent, command.Percent, keyReason, string(command.Reason), keyControl, sample.Decision.ControlTemp)
+			keyPercent, command.Percent, keyReason, string(command.Reason), keyControl, sample.Decision.ControlTemp,
+			keyObserve, c.cfg.Observe)
 	}
 }
 
@@ -306,14 +318,12 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 		c.sensors = sensors
 	}
 
-	readings, fans, power, err := c.sensors.read(ctx, c.session)
+	err := c.sensors.read(ctx, c.session, sample)
 	if err != nil {
 		c.sensors = nil
 
 		return err
 	}
-
-	sample.Readings, sample.Fans, sample.Power = readings, fans, power
 
 	return nil
 }

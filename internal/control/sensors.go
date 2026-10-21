@@ -42,6 +42,25 @@ type Sensors struct {
 	CPUs []Selector `json:"cpus" yaml:"cpus"` //nolint:tagliatelle // "cpus" is the plural of the initialism.
 }
 
+// Temperature is one temperature sensor's reading.
+type Temperature struct {
+	// Name is the sensor's ID string.
+	Name string
+
+	// Role is what the sensor measures for the policy.
+	Role Role
+
+	// Celsius is the reading in degrees Celsius.
+	Celsius float64
+
+	// Number is the sensor number, which tells apart sensors that share a
+	// name, such as an R730xd's two "Temp" processor sensors.
+	Number uint8
+}
+
+// Role is what a temperature sensor measures for the policy.
+type Role string
+
 // Fan is one fan's speed.
 type Fan struct {
 	// Name is the fan sensor's ID string.
@@ -68,6 +87,18 @@ type discovery struct {
 	// hasPower reports a BMC that answers the DCMI power reading.
 	hasPower bool
 }
+
+// Temperature roles. They are metric label values, so the set is fixed.
+const (
+	// RoleCPU is a processor temperature.
+	RoleCPU Role = "cpu"
+
+	// RoleInlet is the inlet air temperature.
+	RoleInlet Role = "inlet"
+
+	// RoleExhaust is the exhaust air temperature.
+	RoleExhaust Role = "exhaust"
+)
 
 // Default sensor names of a 13th generation PowerEdge.
 const (
@@ -202,45 +233,67 @@ func (d *discovery) add(sensor *sdr.FullSensor, selectors Sensors) {
 	}
 }
 
-// read reads the selected temperatures, the fans, and the power.
+// read reads the selected temperatures, the fans, and the power into a sample.
+// The sample is left unchanged on failure.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - sender: the session.
+//   - sample: the sample to fill. A temperature whose reading is unavailable
+//     is left out.
 //
 // Returns:
-//   - Readings: the temperatures. A CPU whose reading is unavailable is left
-//     out.
-//   - []Fan: the fans whose speed reads.
-//   - *dcmi.PowerReading: the power reading, or nil.
 //   - error: a failure to read a temperature.
-func (d *discovery) read(ctx context.Context, sender ipmi.Sender) (Readings, []Fan, *dcmi.PowerReading, error) {
-	var readings Readings
+func (d *discovery) read(ctx context.Context, sender ipmi.Sender, sample *Sample) error {
+	var (
+		readings     Readings
+		temperatures []Temperature
+	)
 
 	for _, cpu := range d.cpus {
 		value, ok, err := readValue(ctx, sender, cpu)
 		if err != nil {
-			return Readings{}, nil, nil, err
+			return err
 		}
 
 		if ok {
 			readings.CPUs = append(readings.CPUs, value)
+			temperatures = append(temperatures,
+				Temperature{Name: cpu.Name, Role: RoleCPU, Celsius: value, Number: cpu.Number})
 		}
 	}
 
-	var err error
+	for _, optional := range []struct {
+		sensor *sdr.FullSensor
+		value  *float64
+		valid  *bool
+		role   Role
+	}{
+		{sensor: d.inlet, value: &readings.Inlet, valid: &readings.HasInlet, role: RoleInlet},
+		{sensor: d.exhaust, value: &readings.Exhaust, valid: &readings.HasExhaust, role: RoleExhaust},
+	} {
+		if optional.sensor == nil {
+			continue
+		}
 
-	readings.Inlet, readings.HasInlet, err = readOptional(ctx, sender, d.inlet)
-	if err != nil {
-		return Readings{}, nil, nil, err
+		value, ok, err := readValue(ctx, sender, *optional.sensor)
+		if err != nil {
+			return err
+		}
+
+		if ok {
+			*optional.value, *optional.valid = value, true
+			temperatures = append(temperatures,
+				Temperature{
+					Name: optional.sensor.Name, Role: optional.role, Celsius: value, Number: optional.sensor.Number,
+				})
+		}
 	}
 
-	readings.Exhaust, readings.HasExhaust, err = readOptional(ctx, sender, d.exhaust)
-	if err != nil {
-		return Readings{}, nil, nil, err
-	}
+	sample.Readings, sample.Temperatures = readings, temperatures
+	sample.Fans, sample.Power = d.readFans(ctx, sender), d.readPower(ctx, sender)
 
-	return readings, d.readFans(ctx, sender), d.readPower(ctx, sender), nil
+	return nil
 }
 
 // readFans reads every fan, skipping any that fails.
@@ -284,25 +337,6 @@ func (d *discovery) readPower(ctx context.Context, sender ipmi.Sender) *dcmi.Pow
 	}
 
 	return &power
-}
-
-// readOptional reads a sensor that may be absent.
-//
-// Parameters:
-//   - ctx: cancellation and deadline.
-//   - sender: the session.
-//   - sensor: the sensor, or nil.
-//
-// Returns:
-//   - float64: the value.
-//   - bool: true for a valid reading.
-//   - error: a failure to read.
-func readOptional(ctx context.Context, sender ipmi.Sender, sensor *sdr.FullSensor) (float64, bool, error) {
-	if sensor == nil {
-		return 0, false, nil
-	}
-
-	return readValue(ctx, sender, *sensor)
 }
 
 // readValue reads one sensor and converts its reading.

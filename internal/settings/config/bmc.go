@@ -87,6 +87,9 @@ var (
 	errUnsupportedSuite = errors.New("cipher suite is not one of 3 or 17")
 )
 
+// defaultSuites are the cipher suites [DefaultCipherSuites] lists.
+var defaultSuites = []uint8{17, 3}
+
 // supportedSuites are the cipher suite IDs gpsu implements.
 var supportedSuites = []uint8{3, 17}
 

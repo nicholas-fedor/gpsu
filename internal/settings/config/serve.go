@@ -1,0 +1,86 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/util"
+)
+
+// Serve is the resolved configuration of the serve command.
+type Serve struct {
+	// MetricsListen is the metrics and health listener's address.
+	MetricsListen string
+
+	// Targets are the servers to control.
+	Targets []Target
+}
+
+// Target is one server to control: how to reach its BMC, and how to control
+// it.
+type Target struct {
+	// Session is how to log in to the BMC.
+	Session lanplus.Config
+
+	// Control is the controller's configuration.
+	Control control.Config
+}
+
+// Environment variables of the serve command.
+const (
+	// EnvConfig names the configuration file.
+	EnvConfig = "GPSU_CONFIG"
+)
+
+// Defaults of the serve command.
+const (
+	// DefaultConfigFile is the configuration file read when none is named.
+	DefaultConfigFile = "/etc/gpsu/config.yaml"
+
+	// DefaultMetricsListen is the metrics and health listener's address.
+	DefaultMetricsListen = ":9465"
+
+	// DefaultInterval is the time between control ticks.
+	DefaultInterval = 10 * time.Second
+)
+
+// LoadServe reads, decodes, and resolves a configuration file.
+//
+// Parameters:
+//   - path: the configuration file.
+//   - readFile: reads the configuration and password files.
+//
+// Returns:
+//   - Serve: the resolved configuration.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func LoadServe(path string, readFile ReadFile) (Serve, error) {
+	data, err := readFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Serve{}, fmt.Errorf("%w: configuration file %s does not exist", ErrInvalidSetting, path)
+	}
+
+	if err != nil {
+		return Serve{}, fmt.Errorf("%w: read configuration file: %w", ErrInvalidSetting, err)
+	}
+
+	var file File
+
+	err = util.DecodeYAML(data, &file)
+	if err != nil {
+		return Serve{}, fmt.Errorf("%w: configuration file %s: %w", ErrInvalidSetting, path, err)
+	}
+
+	serve, err := file.Resolve(readFile)
+	if err != nil {
+		return Serve{}, fmt.Errorf("configuration file %s: %w", path, err)
+	}
+
+	return serve, nil
+}

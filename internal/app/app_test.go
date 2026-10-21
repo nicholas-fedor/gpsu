@@ -5,11 +5,13 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -203,4 +205,66 @@ func TestHandoffEndToEnd(t *testing.T) {
 	require.Equal(t, exitOK, code, stderr.String())
 	assert.Contains(t, stdout.String(), "controls the fans again")
 	assert.False(t, server.Fans().Manual)
+}
+
+// TestServeEndToEnd covers gpsu serve through the real command tree, a
+// lanplus session, and a fake BMC: the fans are taken over, and on stop handed
+// back and the session closed before execute returns.
+func TestServeEndToEnd(t *testing.T) {
+	t.Parallel()
+
+	server := startBMC(t)
+	dir := t.TempDir()
+	passwordFile := filepath.Join(dir, "password")
+	configFile := filepath.Join(dir, "config.yaml")
+
+	require.NoError(t, os.WriteFile(passwordFile, []byte("calvin\n"), 0o600))
+	require.NoError(t, os.WriteFile(configFile, []byte(`metrics:
+  listen: 127.0.0.1:0
+servers:
+  - name: r730xd
+    host: `+server.Addr()+`
+    username: gpsu
+    passwordFile: `+passwordFile+`
+    template: r730xd-legacy
+    interval: 1h
+`), 0o600))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	result := make(chan int, 1)
+
+	var stdout, stderr bytes.Buffer
+
+	go func() {
+		result <- execute(ctx, []string{"serve", "--config", configFile}, Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
+	}()
+
+	require.Eventually(t, func() bool { return server.Fans().Manual }, 10*time.Second, 5*time.Millisecond)
+
+	cancel()
+	require.Equal(t, exitOK, <-result, stderr.String())
+	assert.False(t, server.Fans().Manual)
+	assert.Zero(t, server.ActiveSessions())
+	assert.Contains(t, stderr.String(), "msg=\"Fan control handed back on stop\" server=r730xd")
+}
+
+// TestServeExitCodes covers invalid settings exiting with code 2 before
+// anything runs: a log level, and a missing configuration file.
+func TestServeExitCodes(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+
+	badLevel := func(key string) (string, bool) {
+		return map[string]string{"GPSU_LOG_LEVEL": "loud"}[key], key == "GPSU_LOG_LEVEL"
+	}
+
+	code := execute(t.Context(), []string{"serve"}, Output{Stdout: &stdout, Stderr: &stderr}, badLevel)
+	assert.Equal(t, exitInvalidSetting, code)
+	assert.Contains(t, stderr.String(), "GPSU_LOG_LEVEL")
+
+	code = execute(t.Context(), []string{"serve", "--config", filepath.Join(t.TempDir(), "missing.yaml")},
+		Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
+	assert.Equal(t, exitInvalidSetting, code)
+	assert.Contains(t, stderr.String(), "does not exist")
 }

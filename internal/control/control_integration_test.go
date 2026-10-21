@@ -55,11 +55,11 @@ type recorder struct {
 // Parameters:
 //   - server: unused.
 //   - sample: the sample.
-func (r *recorder) Record(_ string, sample control.Sample) {
+func (r *recorder) Record(_ string, sample *control.Sample) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.samples = append(r.samples, sample)
+	r.samples = append(r.samples, *sample)
 
 	if len(r.samples) == r.panicAt {
 		panic("recorder failure")
@@ -161,6 +161,13 @@ func TestTickControls(t *testing.T) {
 	require.NoError(t, sample.SendErr)
 
 	assert.Equal(t, []float64{40, 42}, sample.Readings.CPUs)
+	assert.Equal(t, []control.Temperature{
+		{Name: "Temp", Role: control.RoleCPU, Celsius: 40, Number: fakebmc.R730xdCPU1},
+		{Name: "Temp", Role: control.RoleCPU, Celsius: 42, Number: fakebmc.R730xdCPU2},
+		{Name: "Inlet Temp", Role: control.RoleInlet, Celsius: 22, Number: fakebmc.R730xdInlet},
+		{Name: "Exhaust Temp", Role: control.RoleExhaust, Celsius: 31, Number: fakebmc.R730xdExhaust},
+	}, sample.Temperatures)
+	assert.Equal(t, control.ModeManual, sample.Mode)
 	assert.InDelta(t, 22, sample.Readings.Inlet, 0)
 	assert.InDelta(t, 31, sample.Readings.Exhaust, 0)
 	assert.Len(t, sample.Fans, 6)

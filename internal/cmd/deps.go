@@ -8,6 +8,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/serve"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
@@ -28,6 +29,9 @@ type Dependencies struct {
 
 	// Handoffer gives fan control back to a BMC for the handoff command.
 	Handoffer handoff.Handoffer
+
+	// Daemon runs the controllers for the serve command.
+	Daemon serve.Daemon
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

@@ -1,0 +1,346 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+)
+
+// session adapts an in-process fake BMC to [control.Session]. It can hold a
+// panic for the first fan command until a condition holds.
+type session struct {
+	*fakebmc.Server
+
+	// panicWhen, when set, makes the first fan command panic once it returns
+	// true.
+	panicWhen func() bool
+
+	// closed reports a closed session.
+	closed atomic.Bool
+
+	// panicked reports that the panic happened.
+	panicked atomic.Bool
+
+	// sends counts the requests sent.
+	sends atomic.Int32
+}
+
+// logger discards every message.
+type logger struct{}
+
+// failingListener is a listener whose Accept fails at once.
+type failingListener struct {
+	net.Listener
+}
+
+// errAccept is the failingListener's Accept error.
+var errAccept = errors.New("accept failed")
+
+// Send passes a request to the fake BMC, panicking first where configured.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response.
+//   - error: the fake BMC's error.
+func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	s.sends.Add(1)
+
+	if s.panicWhen != nil && req.NetFn == ipmi.NetFnOEM && !s.panicked.Load() {
+		for !s.panicWhen() {
+			time.Sleep(time.Millisecond)
+		}
+
+		s.panicked.Store(true)
+		panic("session failure")
+	}
+
+	return s.Server.Send(ctx, req)
+}
+
+// Close records that the controller closed its session.
+//
+// Parameters:
+//   - ctx: unused.
+//
+// Returns:
+//   - error: always nil.
+func (s *session) Close(context.Context) error {
+	s.closed.Store(true)
+
+	return nil
+}
+
+// Debug discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Warn(context.Context, string, ...any) {}
+
+// Accept fails.
+//
+// Returns:
+//   - net.Conn: always nil.
+//   - error: errAccept.
+func (failingListener) Accept() (net.Conn, error) {
+	return nil, errAccept
+}
+
+// fixture is a daemon over in-process fake BMCs, one per server name.
+type fixture struct {
+	// sessions are the servers' sessions, by name.
+	sessions map[string]*session
+
+	// service is the daemon.
+	service *Service
+
+	// address is the metrics listener's address once it listens.
+	address chan string
+}
+
+// newFixture returns a daemon over R730xd-like fake BMCs for each name.
+//
+// Parameters:
+//   - names: the server names.
+//
+// Returns:
+//   - *fixture: the fixture.
+//   - config.Serve: a configuration for the servers, ticking once an hour.
+func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
+	t.Helper()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 1)}
+	cfg := config.Serve{MetricsListen: "127.0.0.1:0", Targets: nil}
+
+	for _, name := range names {
+		fix.sessions[name] = &session{Server: fakebmc.New(fakebmc.Config{
+			Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(),
+		})}
+		cfg.Targets = append(cfg.Targets, config.Target{
+			Session: lanplus.Config{Address: name},
+			Control: control.Config{
+				Name: name, Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
+				Interval: time.Hour, Observe: false,
+			},
+		})
+	}
+
+	fix.service.dial = func(cfg lanplus.Config) control.Session { return fix.sessions[cfg.Address] }
+	listen := fix.service.listen
+	fix.service.listen = func(ctx context.Context, network, address string) (net.Listener, error) {
+		listener, err := listen(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+
+		fix.address <- listener.Addr().String()
+
+		return listener, nil
+	}
+
+	return fix, cfg
+}
+
+// start runs the daemon in the background.
+//
+// Parameters:
+//   - ctx: ends the daemon.
+//   - cfg: the configuration.
+//
+// Returns:
+//   - chan error: receives Serve's result.
+func (f *fixture) start(ctx context.Context, cfg config.Serve) chan error {
+	result := make(chan error, 1)
+
+	go func() { result <- f.service.Serve(ctx, cfg) }()
+
+	return result
+}
+
+// manual reports whether a server's fans are in manual mode.
+//
+// Parameters:
+//   - name: the server.
+//
+// Returns:
+//   - bool: true in manual mode.
+func (f *fixture) manual(name string) bool {
+	return f.sessions[name].Fans().Manual
+}
+
+// get fetches a path from the metrics listener.
+//
+// Parameters:
+//   - t: the test.
+//   - address: the listener's address.
+//   - path: the path.
+//
+// Returns:
+//   - int: the status code.
+//   - string: the body.
+func get(t *testing.T, address, path string) (int, string) {
+	t.Helper()
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+path, http.NoBody)
+	require.NoError(t, err)
+
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+
+	return response.StatusCode, string(body)
+}
+
+// TestServeControlsAndReleases covers the daemon's life: every server taken
+// over, the endpoints served, and on stop every server handed back and its
+// session closed before Serve returns.
+func TestServeControlsAndReleases(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a", "b")
+	ctx, cancel := context.WithCancel(t.Context())
+	result := fix.start(ctx, cfg)
+	address := <-fix.address
+
+	require.Eventually(t, func() bool { return fix.manual("a") && fix.manual("b") }, 5*time.Second, time.Millisecond)
+
+	code, body := get(t, address, pathHealth)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "ok\n", body)
+
+	require.Eventually(t, func() bool {
+		code, _ := get(t, address, pathReady)
+
+		return code == http.StatusOK
+	}, 5*time.Second, time.Millisecond)
+
+	_, body = get(t, address, pathMetrics)
+	assert.Contains(t, body, `gpsu_mode{mode="manual",server="a"} 1`)
+	assert.Contains(t, body, `gpsu_mode{mode="manual",server="b"} 1`)
+	assert.Contains(t, body, "go_goroutines")
+
+	cancel()
+	require.NoError(t, <-result)
+
+	for name, link := range fix.sessions {
+		assert.False(t, fix.manual(name), name)
+		assert.True(t, link.closed.Load(), name)
+	}
+}
+
+// TestServePanicReleasesEveryServer covers one controller panicking while
+// another holds its fans: both end in auto mode, and Serve reports the panic.
+func TestServePanicReleasesEveryServer(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a", "b")
+	fix.sessions["a"].panicWhen = func() bool { return fix.manual("b") }
+
+	err := <-fix.start(t.Context(), cfg)
+	require.ErrorIs(t, err, ErrPanic)
+
+	assert.True(t, fix.sessions["a"].panicked.Load())
+	assert.False(t, fix.manual("a"))
+	assert.False(t, fix.manual("b"))
+	assert.True(t, fix.sessions["b"].closed.Load())
+}
+
+// TestServeListenFails covers a listener that cannot start: Serve fails
+// before any fan is touched.
+func TestServeListenFails(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	cfg.MetricsListen = "127.0.0.1:-1"
+
+	err := fix.service.Serve(t.Context(), cfg)
+	require.Error(t, err)
+	assert.Zero(t, fix.sessions["a"].sends.Load())
+}
+
+// TestServeListenerFails covers a listener that fails while serving: every
+// controller stops and hands back, and Serve reports it.
+func TestServeListenerFails(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	fix.service.listen = func(ctx context.Context, network, address string) (net.Listener, error) {
+		listener, err := (&net.ListenConfig{}).Listen(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+
+		return failingListener{Listener: listener}, nil
+	}
+
+	err := fix.service.Serve(t.Context(), cfg)
+	require.ErrorIs(t, err, ErrListener)
+	require.ErrorIs(t, err, errAccept)
+	assert.False(t, fix.manual("a"))
+}
+
+// TestServeInvalidController covers a configuration the controller rejects.
+func TestServeInvalidController(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	cfg.Targets[0].Control.Interval = 0
+
+	err := fix.service.Serve(t.Context(), cfg)
+	require.ErrorIs(t, err, control.ErrConfig)
+}
+
+// TestRecordersFanOut covers every recorder receiving each sample.
+func TestRecordersFanOut(t *testing.T) {
+	t.Parallel()
+
+	first, second := newHealth(time.Now), newHealth(time.Now)
+	recorders{first, second}.Record("a", &control.Sample{})
+
+	assert.Contains(t, first.lastSuccess, "a")
+	assert.Contains(t, second.lastSuccess, "a")
+}

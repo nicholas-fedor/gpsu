@@ -1,0 +1,27 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package config
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// TestLimitOverridesApply covers that only the fields set change.
+func TestLimitOverridesApply(t *testing.T) {
+	t.Parallel()
+
+	step, reassert := 10.0, 30*time.Second
+	limits := LimitOverrides{
+		ReassertEvery: &reassert, HandoffHold: nil, MinPercent: nil, MaxPercent: nil, MaxStepDown: &step,
+		ReturnMargin: nil,
+	}.Apply(DefaultLimits())
+
+	want := DefaultLimits()
+	want.ReassertEvery, want.MaxStepDown = reassert, step
+
+	assert.Equal(t, want, limits)
+}

@@ -13,7 +13,7 @@
 gpsu keeps PowerEdge servers quiet by setting their fan speed from their own temperature sensors. It talks to each server's iDRAC over IPMI-over-LAN, so it runs anywhere that can reach the iDRAC, such as a container in a Kubernetes cluster. It replaces [PowerEdge-shutup](https://github.com/White-Raven/PowerEdge-shutup)'s `fancontrol.sh`.
 
 > [!WARNING]
-> gpsu is in early development and does not control fans yet. Until it does, keep using your existing fan control.
+> gpsu is in early development and has not yet controlled real hardware. Run it with `--observe` beside your existing fan control until it has.
 
 ## What it does
 
@@ -21,6 +21,27 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
 - **Shows you what is happening.** A web UI, Prometheus metrics, and a CLI, all behind sign-in with your identity provider.
 - **Covers several servers.** One instance controls any number of iDRACs, each with its own curve and credentials.
+
+## Usage
+
+`gpsu serve` controls every server in `/etc/gpsu/config.yaml`, or the file named by `--config` or `$GPSU_CONFIG`:
+
+```yaml
+metrics:
+  listen: ":9465"
+servers:
+  - name: r730xd
+    host: idrac.example
+    username: gpsu
+    passwordFile: /run/secrets/idrac/password
+    template: balanced
+```
+
+Each server takes a `template` (`quiet`, `balanced`, `performance`, or `r730xd-legacy`) or its own `policy`. It may also set `interval` (default `10s`), `limits`, `sensors`, `cipherSuites`, `timeout`, and `observe`. The iDRAC user needs the Administrator privilege for IPMI over LAN.
+
+The metrics listener serves Prometheus metrics at `/metrics`, liveness at `/healthz`, and readiness at `/readyz`. `$GPSU_LOG_LEVEL` (`debug`, `info`, `warn`) and `$GPSU_LOG_FORMAT` (`text`, `json`) set the log output.
+
+`gpsu probe` lists a server's sensors with the numbers, names, and entities to select, and `gpsu handoff` gives fan control back to the iDRAC at once.
 
 ## Supported hardware
 
