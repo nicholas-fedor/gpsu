@@ -1,0 +1,31 @@
+# Binaries
+/gpsu
+bin/
+dist/
+*.exe
+*.test
+
+# Coverage
+coverage.out
+*.out
+
+# Go workspace file
+go.work
+
+# IDE files
+.vscode/
+.idea/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary and log files
+*.tmp
+*.log
+
+# Local runtime data, such as a development SQLite store
+data/
+
+# Local reference material, such as specifications and upstream sources
+References/

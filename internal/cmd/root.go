@@ -1,0 +1,100 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package cmd
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+	"github.com/nicholas-fedor/gpsu/internal/cmd/version"
+)
+
+// NewRoot returns the gpsu command tree wired to deps.
+//
+// SilenceUsage and SilenceErrors are set so the caller owns usage and error
+// text. Cobra honors the root values for every subcommand. Every command uses
+// RunE and returns errors instead of exiting.
+//
+// Each subcommand lives in its own package under internal/cmd and exposes a
+// single constructor, so the tree is assembled here and nowhere else.
+//
+// Parameters:
+//   - ctx: cancellation and deadline for every subcommand.
+//   - deps: process dependencies, including streams.
+//
+// Returns:
+//   - *cobra.Command: the root command.
+func NewRoot(_ context.Context, deps Dependencies) *cobra.Command {
+	root := &cobra.Command{
+		Use:   options.Name,
+		Short: "Fan control for Dell PowerEdge servers over IPMI",
+		Long: `gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
+their own temperature sensors. It talks to each server's iDRAC over
+IPMI-over-LAN, so it runs anywhere that can reach the iDRAC, such as a
+container.
+
+When gpsu cannot read the sensors, or a temperature crosses a configured
+limit, it hands fan control back to the iDRAC.`,
+		Example: `# Report the build metadata of the installed binary.
+gpsu version`,
+		Args: cobra.NoArgs,
+		RunE: runHelp,
+	}
+	silence(root)
+
+	root.AddCommand(version.NewCommand(deps.Stdout, deps.Version))
+
+	return root
+}
+
+// DocRoot returns the command tree for documentation generation.
+//
+// The documentation generator reads command metadata only, so the tree carries
+// no dependencies: every run function is closed over but never invoked.
+// Building the real tree here keeps the documented surface identical to the
+// shipped one.
+//
+// Parameters:
+//   - ctx: context for the tree. The generator never executes it.
+//
+// Returns:
+//   - *cobra.Command: the root command, safe to introspect.
+func DocRoot(ctx context.Context) *cobra.Command {
+	return NewRoot(ctx, Dependencies{
+		Stdout:  nil,
+		Stderr:  nil,
+		Version: "",
+	})
+}
+
+// runHelp writes command help when no subcommand is given.
+//
+// Parameters:
+//   - command: root command whose help text is written.
+//   - args: unused positional arguments.
+//
+// Returns:
+//   - error: non-nil when help cannot be written.
+func runHelp(command *cobra.Command, _ []string) error {
+	err := command.Help()
+	if err != nil {
+		return fmt.Errorf("%w: %w", options.ErrWriteOutput, err)
+	}
+
+	return nil
+}
+
+// silence stops cobra from printing usage or errors on failure.
+//
+// Cobra checks the root value for every subcommand, so this is set once.
+//
+// Parameters:
+//   - command: command that should stay quiet on error.
+func silence(command *cobra.Command) {
+	command.SilenceUsage = true
+	command.SilenceErrors = true
+}

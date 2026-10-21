@@ -1,0 +1,93 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package app
+
+import (
+	"context"
+	"errors"
+	"os"
+
+	"github.com/nicholas-fedor/gpsu/internal/cmd"
+	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+)
+
+const (
+	// exitOK is a successful command.
+	exitOK = 0
+
+	// exitFailure is a usage or runtime failure.
+	exitFailure = 1
+
+	// exitInvalidSetting is a setting that failed validation.
+	exitInvalidSetting = 2
+)
+
+// Run executes one gpsu invocation with the process arguments.
+//
+// Parameters:
+//   - ctx: cancellation and deadline, including signal shutdown.
+//
+// Returns:
+//   - int: process status code.
+func Run(ctx context.Context) int {
+	return execute(ctx, os.Args[1:], stdStreams())
+}
+
+// execute runs one gpsu invocation with explicit arguments and streams.
+//
+// Run passes the process values. Tests pass their own, so the command tree
+// never sees the test binary's flags.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - args: command-line arguments without the program name.
+//   - out: process streams.
+//
+// Returns:
+//   - int: 0 on success, 2 for an invalid setting, otherwise 1.
+func execute(ctx context.Context, args []string, out Output) int {
+	root := cmd.NewRoot(ctx, dependencies(out))
+	root.SetArgs(args)
+	root.SetOut(out.Stdout)
+	root.SetErr(out.Stderr)
+
+	err := root.ExecuteContext(ctx)
+	if err != nil {
+		writeDiagnostic(out.Stderr, err.Error()+"\n")
+
+		return codeFor(err)
+	}
+
+	return exitOK
+}
+
+// dependencies assembles the command tree inputs.
+//
+// Parameters:
+//   - out: process streams.
+//
+// Returns:
+//   - cmd.Dependencies: wired command inputs.
+func dependencies(out Output) cmd.Dependencies {
+	return cmd.Dependencies{
+		Stdout:  out.Stdout,
+		Stderr:  out.Stderr,
+		Version: newVersion(),
+	}
+}
+
+// codeFor maps a command error to a process status.
+//
+// Parameters:
+//   - err: error returned by the command tree.
+//
+// Returns:
+//   - int: 2 for an invalid setting, otherwise 1.
+func codeFor(err error) int {
+	if errors.Is(err, options.ErrInvalidSetting) {
+		return exitInvalidSetting
+	}
+
+	return exitFailure
+}

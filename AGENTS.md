@@ -1,0 +1,56 @@
+# gpsu
+
+Fan control for Dell PowerEdge servers over IPMI. Go 1.27, Cobra, its own IPMI 2.0 client. App code lives under `internal/` (no `pkg/`). Composition root: `internal/app`. CLI: `internal/cmd`. Entrypoint: `main.go`.
+
+## Commands
+
+Taskfile, not Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
+
+```bash
+task check          # fmt, vet, modernize, test, lint, vuln: run before every commit
+task build          # static binary in bin/gpsu
+task test           # -race over every package, then the 80% coverage gate
+task lint           # golangci-lint run, then the betteralign check
+task fmt            # golangci-lint fmt, then betteralign -apply
+task modernize      # fails when go fix would change code; FIX=true applies it
+task fuzz           # every Fuzz target for 30s; FUZZTIME overrides
+task mocks          # regenerate mockery mocks
+task changelog      # regenerate CHANGELOG.md with git-cliff
+```
+
+Single package: `go test ./internal/cmd -run TestNewRoot`.
+
+## Generated code
+
+Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
+
+## Test tiers
+
+Keep a test in the lowest tier that can prove the thing.
+
+- **Unit (white-box):** `package foo`, `<file>_test.go`, beside the code. testify, `t.Parallel()` unless the test touches package globals or uses `t.Setenv`. Most tests live here.
+- **Integration (black-box):** `package foo_test`, `<package>_integration_test.go`. No build tag, so it runs in `go test ./...`. Exercises a package's exported surface against real collaborators, and never contacts real hardware or an external service.
+- **Fuzz:** `<package>_fuzz_test.go`, with regression seeds under `testdata/fuzz/`. Every decoder of bytes from the network gets one.
+
+Anything driven by time uses `testing/synctest`.
+
+## Doc comments
+
+Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections, omitting a section with nothing in it. Comments describe what the code does now and why, never its history. Every `//nolint` names the linter and gives a reason.
+
+## Docs
+
+No Markdown file is hard-wrapped. Every paragraph and list item is one line. Code blocks, tables, and the centered HTML header keep their own lines.
+
+`docs/` is reserved for the documentation site. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
+
+## Dependencies
+
+Prefer the standard library and small code written here over a dependency that does not fit. Before adding a module, review its whole module graph (`go mod graph`, `go mod why -m`) for who maintains each module. gpsu has no IPMI library dependency. The IPMI client is written here from the specifications.
+
+## Domain
+
+- **Safety first.** Any failure to read sensors, a stale reading, or a temperature past a configured limit hands fan control back to the iDRAC (Dell auto mode). Shutdown stops the control loop, then restores auto mode, then closes the session.
+- **Hard limits come from configuration only.** Minimum and maximum speed, the slew limit, and the handoff temperatures are never changed by learning.
+- **A completion code other than 0x00 is an error,** never a silent success.
+- **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
