@@ -192,6 +192,33 @@ func (s *Session) Suite() rmcpplus.CipherSuite {
 	return s.suite
 }
 
+// closeLocked sends Close Session (IPMI v2.0 rev 1.1 §22.19) as a best
+// effort, then closes the socket. The caller holds s.mu.
+//
+// Parameters:
+//   - ctx: cancellation for the Close Session request, which also has a
+//     short deadline of its own.
+//
+// Returns:
+//   - error: a failure to close the socket.
+func (s *Session) closeLocked(ctx context.Context) error {
+	if s.closed {
+		return nil
+	}
+
+	s.closed = true
+
+	if s.keys != nil {
+		closeCtx, cancel := context.WithTimeout(ctx, closeTimeout)
+
+		_, _ = s.roundTrip(closeCtx, ipmi.CloseSessionRequest(s.bmcID)) //nolint:errcheck // Best effort.
+
+		cancel()
+	}
+
+	return s.transport.close()
+}
+
 // isSessionReply reports whether a decoded packet is an IPMI reply in this
 // session: authenticated and encrypted, as the negotiated suite requires, and
 // addressed to the remote console's session ID.
@@ -274,31 +301,4 @@ func (s *Session) roundTrip(ctx context.Context, req ipmi.Request) (ipmi.Respons
 	}
 
 	return resp, nil
-}
-
-// closeLocked sends Close Session (IPMI v2.0 rev 1.1 §22.19) as a best
-// effort, then closes the socket. The caller holds s.mu.
-//
-// Parameters:
-//   - ctx: cancellation for the Close Session request, which also has a
-//     short deadline of its own.
-//
-// Returns:
-//   - error: a failure to close the socket.
-func (s *Session) closeLocked(ctx context.Context) error {
-	if s.closed {
-		return nil
-	}
-
-	s.closed = true
-
-	if s.keys != nil {
-		closeCtx, cancel := context.WithTimeout(ctx, closeTimeout)
-
-		_, _ = s.roundTrip(closeCtx, ipmi.CloseSessionRequest(s.bmcID)) //nolint:errcheck // Best effort.
-
-		cancel()
-	}
-
-	return s.transport.close()
 }
