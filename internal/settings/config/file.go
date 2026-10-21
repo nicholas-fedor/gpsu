@@ -12,6 +12,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -42,9 +44,17 @@ type StoreSettings struct {
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
 
-	// Path is the database file. It must be on local block storage, since
-	// the database's write-ahead log does not work on network file systems.
-	Path string `json:"path" yaml:"path"`
+	// Driver is "sqlite", the default, for a local database file, or
+	// "postgres" for a remote database.
+	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
+
+	// Path is the SQLite database file. It must be on local block storage,
+	// since SQLite's write-ahead log does not work on network file systems.
+	Path string `json:"path,omitempty" yaml:"path,omitempty"`
+
+	// URIFile is the file holding the PostgreSQL connection URI, such as the
+	// uri key of a CloudNativePG application secret.
+	URIFile string `json:"uriFile,omitempty" yaml:"uriFile,omitempty"`
 }
 
 // Server is one server's entry in the configuration file. Fields left out take
@@ -148,6 +158,13 @@ var (
 	// the driver's connection parameters.
 	errQueryInPath = errors.New("path must not contain \"?\"")
 
+	// errEmptyFile reports a file that holds nothing.
+	errEmptyFile = errors.New("file is empty")
+
+	// errOtherDriver reports a store setting that belongs to the driver not
+	// selected.
+	errOtherDriver = errors.New("set for the other driver")
+
 	// errNoInletSensor reports a policy that requires an inlet sensor the
 	// selectors cannot find.
 	errNoInletSensor = errors.New("the policy requires an inlet temperature, but no inlet sensor is selected")
@@ -183,12 +200,12 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
 	}
 
-	store, err := f.Store.Resolve()
+	storeSettings, err := f.Store.Resolve(readFile)
 	if err != nil {
 		return Serve{}, err
 	}
 
-	serve := Serve{MetricsListen: f.Metrics.Listen, Store: store, Targets: make([]Target, 0, len(f.Servers))}
+	serve := Serve{MetricsListen: f.Metrics.Listen, Store: storeSettings, Targets: make([]Target, 0, len(f.Servers))}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
 	}
@@ -213,20 +230,35 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	return serve, nil
 }
 
-// Resolve applies the defaults to the store settings and validates them.
+// Resolve applies the defaults to the store settings, validates them, and
+// reads the PostgreSQL URI file.
+//
+// Parameters:
+//   - readFile: reads the URI file.
 //
 // Returns:
 //   - Store: the store settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s StoreSettings) Resolve() (Store, error) {
-	store := Store{Path: s.Path, RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention}
-
-	if store.Path == "" {
-		store.Path = DefaultStorePath
+func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
+	resolved := Store{
+		Driver: store.Driver(s.Driver), Path: s.Path, URI: "",
+		RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 	}
 
-	if strings.ContainsRune(store.Path, '?') {
-		return Store{}, fmt.Errorf("%w: store.path: %w: %q", ErrInvalidSetting, errQueryInPath, store.Path)
+	var err error
+
+	switch resolved.Driver {
+	case "", store.DriverSQLite:
+		resolved.Driver = store.DriverSQLite
+		resolved.Path, err = sqlitePath(s.Path, s.URIFile)
+	case store.DriverPostgres:
+		resolved.URI, err = postgresURI(s.Path, s.URIFile, readFile)
+	default:
+		err = fmt.Errorf("store.driver: %w %q, want sqlite or postgres", errUnknownValue, s.Driver)
+	}
+
+	if err != nil {
+		return Store{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
 	}
 
 	for _, retention := range []struct {
@@ -234,8 +266,8 @@ func (s StoreSettings) Resolve() (Store, error) {
 		target   *time.Duration
 		key      string
 	}{
-		{override: s.RawRetention, target: &store.RawRetention, key: "rawRetention"},
-		{override: s.RollupRetention, target: &store.RollupRetention, key: "rollupRetention"},
+		{override: s.RawRetention, target: &resolved.RawRetention, key: "rawRetention"},
+		{override: s.RollupRetention, target: &resolved.RollupRetention, key: "rollupRetention"},
 	} {
 		if retention.override == nil {
 			continue
@@ -249,7 +281,7 @@ func (s StoreSettings) Resolve() (Store, error) {
 		*retention.target = *retention.override
 	}
 
-	return store, nil
+	return resolved, nil
 }
 
 // Resolve applies the defaults to one server, validates it, and reads its
@@ -438,4 +470,58 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 	}
 
 	return bmc.Session(readFile)
+}
+
+// postgresURI reads the PostgreSQL connection URI.
+//
+// Parameters:
+//   - path: the SQLite path, which must not be set.
+//   - uriFile: the file holding the URI.
+//   - readFile: reads the file.
+//
+// Returns:
+//   - secret.Secret: the URI.
+//   - error: a missing, unreadable, or empty file, or a SQLite path.
+func postgresURI(path, uriFile string, readFile ReadFile) (secret.Secret, error) {
+	switch {
+	case path != "":
+		return "", fmt.Errorf("store.path: %w", errOtherDriver)
+	case uriFile == "":
+		return "", fmt.Errorf("store.uriFile: %w", errMissing)
+	default:
+	}
+
+	contents, err := readFile(uriFile)
+	if err != nil {
+		return "", fmt.Errorf("store.uriFile: %w", err)
+	}
+
+	uri := strings.TrimSpace(string(contents))
+	if uri == "" {
+		return "", fmt.Errorf("store.uriFile: %w: %s", errEmptyFile, uriFile)
+	}
+
+	return secret.Secret(uri), nil
+}
+
+// sqlitePath resolves the SQLite database file.
+//
+// Parameters:
+//   - path: the file, or "" for the default.
+//   - uriFile: the PostgreSQL URI file, which must not be set.
+//
+// Returns:
+//   - string: the file.
+//   - error: a path with a "?", or a URI file.
+func sqlitePath(path, uriFile string) (string, error) {
+	switch {
+	case uriFile != "":
+		return "", fmt.Errorf("store.uriFile: %w", errOtherDriver)
+	case path == "":
+		return DefaultStorePath, nil
+	case strings.ContainsRune(path, '?'):
+		return "", fmt.Errorf("store.path: %w: %q", errQueryInPath, path)
+	default:
+		return path, nil
+	}
 }

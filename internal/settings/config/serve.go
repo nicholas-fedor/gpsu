@@ -11,6 +11,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -28,8 +30,14 @@ type Serve struct {
 
 // Store is the resolved configuration of the database of samples and events.
 type Store struct {
-	// Path is the database file.
+	// Driver is the database.
+	Driver store.Driver
+
+	// Path is the SQLite database file.
 	Path string
+
+	// URI is the PostgreSQL connection URI.
+	URI secret.Secret
 
 	// RawRetention is how long every tick's sample is kept.
 	RawRetention time.Duration
@@ -65,7 +73,7 @@ const (
 	// DefaultInterval is the time between control ticks.
 	DefaultInterval = 10 * time.Second
 
-	// DefaultStorePath is the database file, on the persistent volume.
+	// DefaultStorePath is the SQLite database file, on the persistent volume.
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
 
 	// DefaultRawRetention keeps every tick's sample for two weeks.

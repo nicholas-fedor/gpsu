@@ -61,7 +61,12 @@ func openHistory(
 	ctx context.Context, settings config.Store, log control.Logger, now func() time.Time,
 	registerer prometheus.Registerer,
 ) (*history, error) {
-	database, err := store.Open(ctx, settings.Path)
+	source := settings.Path
+	if settings.Driver == store.DriverPostgres {
+		source = string(settings.URI)
+	}
+
+	database, err := store.Open(ctx, settings.Driver, source)
 	if err != nil {
 		return nil, fmt.Errorf("open history: %w", err)
 	}

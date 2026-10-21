@@ -294,7 +294,7 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 		return fmt.Errorf("store: begin: %w", err)
 	}
 
-	err = insertRows(ctx, tx, rows)
+	err = s.insertRows(ctx, tx, rows)
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -315,11 +315,12 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 //
 // Returns:
 //   - error: a failed statement.
-func insertRows(ctx context.Context, tx *sql.Tx, rows []sampleRow) error {
-	statement, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO samples (
+func (s *Store) insertRows(ctx context.Context, tx *sql.Tx, rows []sampleRow) error {
+	statement, err := tx.PrepareContext(ctx, s.dialect.rebind(`INSERT INTO samples (
 		server, time_ms, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm, control_temp,
 		policy_percent, command_percent, mode, reason, read_ok, send_ok, sent, observe
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	ON CONFLICT DO NOTHING`))
 	if err != nil {
 		return fmt.Errorf("prepare: %w", err)
 	}

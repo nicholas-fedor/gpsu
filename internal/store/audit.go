@@ -48,8 +48,8 @@ const (
 // Returns:
 //   - error: a failed insert.
 func (s *Store) Audit(ctx context.Context, event Event) error {
-	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO audit (time_ms, actor, action, server, detail) VALUES (?, ?, ?, ?, ?)",
+	err := s.exec(ctx, s.db,
+		"INSERT INTO audit (time_ms, actor, action, server, detail) VALUES ($1, $2, $3, $4, $5)",
 		event.Time.UnixMilli(), event.Actor, event.Action, event.Server, event.Detail)
 	if err != nil {
 		return fmt.Errorf("store: audit %s: %w", event.Action, err)
@@ -68,8 +68,9 @@ func (s *Store) Audit(ctx context.Context, event Event) error {
 //   - []Event: the events.
 //   - error: a failed query.
 func (s *Store) Events(ctx context.Context, limit int) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx,
-		"SELECT time_ms, actor, action, server, detail FROM audit ORDER BY time_ms DESC, id DESC LIMIT ?", limit)
+	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(
+		"SELECT time_ms, actor, action, server, detail FROM audit ORDER BY time_ms DESC, id DESC LIMIT $1",
+	), limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: query audit: %w", err)
 	}

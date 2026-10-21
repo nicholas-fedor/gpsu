@@ -39,7 +39,10 @@ servers:
 
 Each server takes a `template` (`quiet`, `balanced`, `performance`, or `r730xd-legacy`) or its own `policy`. It may also set `interval` (default `10s`), `limits`, `sensors`, `cipherSuites`, `timeout`, and `observe`. The iDRAC user needs the Administrator privilege for IPMI over LAN.
 
-gpsu keeps every tick's sample for two weeks, five-minute summaries for 400 days, and an audit log in a SQLite database at `/var/lib/gpsu/gpsu.db`. The `store` block sets its `path`, `rawRetention`, and `rollupRetention`. The database needs local block storage, such as a ReadWriteOnce volume, because its write-ahead log does not work on network file systems.
+gpsu keeps every tick's sample for two weeks, five-minute summaries for 400 days, and an audit log in a database. The `store` block sets `rawRetention` and `rollupRetention`, and the database:
+
+- SQLite, the default, keeps a local file at `path` (default `/var/lib/gpsu/gpsu.db`). The file needs local block storage, such as a ReadWriteOnce volume, because SQLite's write-ahead log does not work on network file systems.
+- PostgreSQL, with `driver: postgres`, reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
 
 The metrics listener serves Prometheus metrics at `/metrics`, liveness at `/healthz`, and readiness at `/readyz`. `$GPSU_LOG_LEVEL` (`debug`, `info`, `warn`) and `$GPSU_LOG_FORMAT` (`text`, `json`) set the log output.
 

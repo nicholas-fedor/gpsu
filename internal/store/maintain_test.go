@@ -52,40 +52,47 @@ func count(t *testing.T, store *Store, table string) int {
 func TestMaintainRollsUp(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	retention := Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	insert(t, store,
-		rowOf("r730xd", manualSample(1*minute)),
-		rowOf("r730xd", failedSample(2*minute)),
-		rowOf("r730xd", manualSample(6*minute)),
-		rowOf("r720", manualSample(1*minute)),
-	)
+			store := storeOf(t, database)
 
-	require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(7*minute), retention))
-	assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes is not finished")
+			retention := Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}
 
-	var (
-		samples, manual, failed int
-		cpuMax, command         sql.NullFloat64
-	)
+			insert(t, store,
+				rowOf("r730xd", manualSample(1*minute)),
+				rowOf("r730xd", failedSample(2*minute)),
+				rowOf("r730xd", manualSample(6*minute)),
+				rowOf("r720", manualSample(1*minute)),
+			)
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(), `SELECT samples, manual_ticks, failed_ticks, cpu_max,
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(7*minute), retention))
+			assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes is not finished")
+
+			var (
+				samples, manual, failed int
+				cpuMax, command         sql.NullFloat64
+			)
+
+			require.NoError(t, store.db.QueryRowContext(t.Context(), `SELECT samples, manual_ticks, failed_ticks, cpu_max,
 		command_percent FROM sample_rollups WHERE server = 'r730xd' AND bucket_ms = 0`).
-		Scan(&samples, &manual, &failed, &cpuMax, &command))
-	assert.Equal(t, 2, samples)
-	assert.Equal(t, 1, manual)
-	assert.Equal(t, 1, failed)
-	assert.InDelta(t, 42, cpuMax.Float64, 0)
-	assert.InDelta(t, 12, command.Float64, 0, "the auto tick has no command")
+				Scan(&samples, &manual, &failed, &cpuMax, &command))
+			assert.Equal(t, 2, samples)
+			assert.Equal(t, 1, manual)
+			assert.Equal(t, 1, failed)
+			assert.InDelta(t, 42, cpuMax.Float64, 0)
+			assert.InDelta(t, 12, command.Float64, 0, "the auto tick has no command")
 
-	insert(t, store, rowOf("r730xd", manualSample(3*minute)))
-	require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(11*minute), retention))
+			insert(t, store, rowOf("r730xd", manualSample(3*minute)))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(11*minute), retention))
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(),
-		"SELECT samples FROM sample_rollups WHERE server = 'r730xd' AND bucket_ms = 0").Scan(&samples))
-	assert.Equal(t, 2, samples, "a summarized bucket is not summarized again")
-	assert.Equal(t, 3, count(t, store, "sample_rollups"))
+			require.NoError(t, store.db.QueryRowContext(t.Context(),
+				"SELECT samples FROM sample_rollups WHERE server = 'r730xd' AND bucket_ms = 0").Scan(&samples))
+			assert.Equal(t, 2, samples, "a summarized bucket is not summarized again")
+			assert.Equal(t, 3, count(t, store, "sample_rollups"))
+		})
+	}
 }
 
 // TestMaintainDeletesOld covers retention: samples and summaries older than
@@ -93,31 +100,45 @@ func TestMaintainRollsUp(t *testing.T) {
 func TestMaintainDeletesOld(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	retention := Retention{Raw: 10 * time.Minute, Rollup: 30 * time.Minute}
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	insert(t, store, rowOf("r730xd", manualSample(1*minute)), rowOf("r730xd", manualSample(21*minute)))
-	require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention))
+			store := storeOf(t, database)
 
-	assert.Equal(t, 1, count(t, store, "samples"))
-	assert.Equal(t, 2, count(t, store, "sample_rollups"))
+			retention := Retention{Raw: 10 * time.Minute, Rollup: 30 * time.Minute}
 
-	require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention))
-	assert.Equal(t, 0, count(t, store, "samples"))
-	assert.Equal(t, 1, count(t, store, "sample_rollups"), "the bucket at 0 is past 30 minutes")
+			insert(t, store, rowOf("r730xd", manualSample(1*minute)), rowOf("r730xd", manualSample(21*minute)))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention))
+
+			assert.Equal(t, 1, count(t, store, "samples"))
+			assert.Equal(t, 2, count(t, store, "sample_rollups"))
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention))
+			assert.Equal(t, 0, count(t, store, "samples"))
+			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the bucket at 0 is past 30 minutes")
+		})
+	}
 }
 
 // TestMaintainFails covers a canceled and a closed database.
 func TestMaintainFails(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	retention := Retention{Raw: time.Hour, Rollup: time.Hour}
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	require.Error(t, store.Maintain(ctx, time.UnixMilli(0), retention))
+			store := storeOf(t, database)
 
-	require.NoError(t, store.db.Close())
-	require.Error(t, store.Maintain(t.Context(), time.UnixMilli(0), retention))
+			retention := Retention{Raw: time.Hour, Rollup: time.Hour}
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			require.Error(t, store.Maintain(ctx, time.UnixMilli(0), retention))
+
+			require.NoError(t, store.db.Close())
+			require.Error(t, store.Maintain(t.Context(), time.UnixMilli(0), retention))
+		})
+	}
 }

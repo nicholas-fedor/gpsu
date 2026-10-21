@@ -12,67 +12,114 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// openTemp opens a store in a new directory under the test's temporary
-// directory, and closes it when the test ends.
+// backend is a database the store tests run against.
+type backend struct {
+	// source returns the source of a new, empty database.
+	source func(t *testing.T) string
+
+	// driver is the database.
+	driver Driver
+}
+
+// backends are the databases the store tests run against. SQLite always runs.
+// The e2e build adds PostgreSQL in a container.
+var backends = []backend{{driver: DriverSQLite, source: sqliteSource}}
+
+// sqliteSource returns a database file in a directory that does not exist
+// yet, under the test's temporary directory.
 //
 // Parameters:
 //   - t: the test.
 //
 // Returns:
-//   - *Store: the store.
-//   - string: the database file.
-func openTemp(t *testing.T) (*Store, string) {
+//   - string: the file.
+func sqliteSource(t *testing.T) string {
 	t.Helper()
 
-	file := filepath.Join(t.TempDir(), "data", "gpsu.db")
+	return filepath.Join(t.TempDir(), "data", "gpsu.db")
+}
 
-	store, err := Open(t.Context(), file)
+// storeOf opens and migrates a new database on a backend, closed when the
+// test ends.
+//
+// Parameters:
+//   - t: the test.
+//   - database: the backend.
+//
+// Returns:
+//   - *Store: the store.
+func storeOf(t *testing.T, database backend) *Store {
+	t.Helper()
+
+	return openStore(t, database.driver, database.source(t))
+}
+
+// openStore opens and migrates a database, and closes it when the test ends.
+//
+// Parameters:
+//   - t: the test.
+//   - driver: the database.
+//   - source: its source.
+//
+// Returns:
+//   - *Store: the store.
+func openStore(t *testing.T, driver Driver, source string) *Store {
+	t.Helper()
+
+	store, err := Open(t.Context(), driver, source)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 
-	return store, file
+	return store
 }
 
-// TestOpenMigrates covers a new database: its directory is created with
-// owner-only permissions, every migration runs, and the connection settings
-// apply.
+// TestOpenMigrates covers a new database: every migration runs and is
+// recorded once.
 func TestOpenMigrates(t *testing.T) {
 	t.Parallel()
 
-	store, file := openTemp(t)
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	info, err := os.Stat(filepath.Dir(file))
-	require.NoError(t, err)
-	assert.Equal(t, dirMode, info.Mode().Perm())
+			store := storeOf(t, database)
 
-	migrations, err := loadMigrations()
-	require.NoError(t, err)
+			migrations, err := loadMigrations(store.dialect.migrationDir)
+			require.NoError(t, err)
 
-	var (
-		version     int
-		journalMode string
-		foreignKeys int
-	)
+			var applied, version int
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version))
-	require.NoError(t, store.db.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&journalMode))
-	require.NoError(t, store.db.QueryRowContext(t.Context(), "PRAGMA foreign_keys").Scan(&foreignKeys))
-
-	assert.Equal(t, len(migrations), version)
-	assert.Equal(t, "wal", journalMode)
-	assert.Equal(t, 1, foreignKeys)
+			require.NoError(t, store.db.QueryRowContext(t.Context(),
+				"SELECT count(*), max(version) FROM schema_migrations").Scan(&applied, &version))
+			assert.Equal(t, len(migrations), applied)
+			assert.Equal(t, len(migrations), version)
+		})
+	}
 }
 
 // TestOpenAgain covers opening a migrated database: nothing runs twice.
 func TestOpenAgain(t *testing.T) {
 	t.Parallel()
 
-	store, file := openTemp(t)
-	require.NoError(t, store.Close())
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	again, err := Open(t.Context(), file)
-	require.NoError(t, err)
-	require.NoError(t, again.Close())
+			driver, source := database.driver, database.source(t)
+
+			first, err := Open(t.Context(), driver, source)
+			require.NoError(t, err)
+			require.NoError(t, first.Close())
+
+			again := openStore(t, driver, source)
+
+			var applied int
+
+			require.NoError(t, again.db.QueryRowContext(t.Context(), "SELECT count(*) FROM schema_migrations").
+				Scan(&applied))
+			assert.Equal(t, 1, applied)
+		})
+	}
 }
 
 // TestOpenRefusesNewerSchema covers a database migrated by a newer gpsu: it is
@@ -80,30 +127,93 @@ func TestOpenAgain(t *testing.T) {
 func TestOpenRefusesNewerSchema(t *testing.T) {
 	t.Parallel()
 
-	store, file := openTemp(t)
-	_, err := store.db.ExecContext(t.Context(), "PRAGMA user_version = 99")
-	require.NoError(t, err)
-	require.NoError(t, store.Close())
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	_, err = Open(t.Context(), file)
-	require.ErrorIs(t, err, ErrNewerSchema)
+			driver, source := database.driver, database.source(t)
+
+			store, err := Open(t.Context(), driver, source)
+			require.NoError(t, err)
+			require.NoError(t, store.exec(t.Context(), store.db,
+				"INSERT INTO schema_migrations (version, applied_ms) VALUES (99, 0)"))
+			require.NoError(t, store.Close())
+
+			_, err = Open(t.Context(), driver, source)
+			require.ErrorIs(t, err, ErrNewerSchema)
+		})
+	}
 }
 
-// TestOpenFails covers a directory that cannot be created and a file that is
-// not a database.
-func TestOpenFails(t *testing.T) {
+// TestOpenUnknownDriver covers a driver gpsu does not support.
+func TestOpenUnknownDriver(t *testing.T) {
+	t.Parallel()
+
+	_, err := Open(t.Context(), "mysql", "")
+	require.ErrorIs(t, err, ErrDriver)
+}
+
+// TestOpenSQLite covers what is particular to SQLite: its directory is
+// created with owner-only permissions, and the connection settings apply.
+func TestOpenSQLite(t *testing.T) {
+	t.Parallel()
+
+	file := sqliteSource(t)
+	store := openStore(t, DriverSQLite, file)
+
+	info, err := os.Stat(filepath.Dir(file))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(dirMode), info.Mode().Perm())
+
+	var (
+		journalMode string
+		foreignKeys int
+	)
+
+	require.NoError(t, store.db.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&journalMode))
+	require.NoError(t, store.db.QueryRowContext(t.Context(), "PRAGMA foreign_keys").Scan(&foreignKeys))
+	assert.Equal(t, "wal", journalMode)
+	assert.Equal(t, 1, foreignKeys)
+}
+
+// TestOpenSQLiteFails covers a directory that cannot be created and a file
+// that is not a database.
+func TestOpenSQLiteFails(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "file")
 	require.NoError(t, os.WriteFile(blocker, []byte("not a directory"), 0o600))
 
-	_, err := Open(t.Context(), filepath.Join(blocker, "gpsu.db"))
+	_, err := Open(t.Context(), DriverSQLite, filepath.Join(blocker, "gpsu.db"))
 	require.Error(t, err)
 
 	garbage := filepath.Join(dir, "garbage.db")
 	require.NoError(t, os.WriteFile(garbage, []byte("this is not a SQLite database, not even close"), 0o600))
 
-	_, err = Open(t.Context(), garbage)
+	_, err = Open(t.Context(), DriverSQLite, garbage)
 	require.Error(t, err)
+}
+
+// TestOpenPostgresFails covers a URI that does not parse and a server that
+// does not answer. The password never appears in the error.
+func TestOpenPostgresFails(t *testing.T) {
+	t.Parallel()
+
+	_, err := Open(t.Context(), DriverPostgres, "postgres://gpsu:hunter2@[::1")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "hunter2")
+
+	_, err = Open(t.Context(), DriverPostgres, "postgres://gpsu:hunter2@127.0.0.1:1/gpsu?connect_timeout=1")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "hunter2")
+}
+
+// TestRebind covers the placeholder rewriting of each database.
+func TestRebind(t *testing.T) {
+	t.Parallel()
+
+	query := "SELECT $1, $2, $1, $10"
+	assert.Equal(t, "SELECT ?1, ?2, ?1, ?10", dialects[DriverSQLite].rebind(query))
+	assert.Equal(t, query, dialects[DriverPostgres].rebind(query))
 }

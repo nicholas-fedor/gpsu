@@ -134,43 +134,51 @@ func runWriter(t *testing.T, store *Store) (*Writer, logger) {
 func TestWriterStores(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	writer, _ := runWriter(t, store)
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	writer.Record("r730xd", manualSample(1000))
-	writer.Record("r730xd", failedSample(2000))
-	require.NoError(t, writer.Flush(t.Context()))
+			store := storeOf(t, database)
 
-	var (
-		cpuMax, cpuAvg, inlet, power, rpm, policy sql.NullFloat64
-		command                                   sql.NullInt64
-		mode                                      string
-		readOK, sent                              bool
-	)
+			writer, _ := runWriter(t, store)
 
-	query := `SELECT cpu_max, cpu_avg, inlet, power_watts, fan_rpm, policy_percent, command_percent, mode, read_ok, sent
-		FROM samples WHERE server = 'r730xd' AND time_ms = ?`
+			writer.Record("r730xd", manualSample(1000))
+			writer.Record("r730xd", failedSample(2000))
+			require.NoError(t, writer.Flush(t.Context()))
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(), query, 1000).
-		Scan(&cpuMax, &cpuAvg, &inlet, &power, &rpm, &policy, &command, &mode, &readOK, &sent))
-	assert.InDelta(t, 42, cpuMax.Float64, 0)
-	assert.InDelta(t, 41, cpuAvg.Float64, 0)
-	assert.InDelta(t, 22, inlet.Float64, 0)
-	assert.InDelta(t, 112, power.Float64, 0)
-	assert.InDelta(t, 3540, rpm.Float64, 0)
-	assert.InDelta(t, 11, policy.Float64, 0)
-	assert.Equal(t, sql.NullInt64{Int64: 12, Valid: true}, command)
-	assert.Equal(t, "manual", mode)
-	assert.True(t, readOK)
-	assert.True(t, sent)
+			var (
+				cpuMax, cpuAvg, inlet, power, rpm, policy sql.NullFloat64
+				command                                   sql.NullInt64
+				mode                                      string
+				readOK, sent                              bool
+			)
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(), query, 2000).
-		Scan(&cpuMax, &cpuAvg, &inlet, &power, &rpm, &policy, &command, &mode, &readOK, &sent))
-	assert.False(t, cpuMax.Valid)
-	assert.False(t, policy.Valid)
-	assert.False(t, command.Valid)
-	assert.Equal(t, "auto", mode)
-	assert.False(t, readOK)
+			query := store.dialect.rebind(`SELECT cpu_max, cpu_avg, inlet, power_watts, fan_rpm, policy_percent,
+			command_percent, mode, read_ok, sent
+		FROM samples WHERE server = 'r730xd' AND time_ms = $1`)
+
+			require.NoError(t, store.db.QueryRowContext(t.Context(), query, 1000).
+				Scan(&cpuMax, &cpuAvg, &inlet, &power, &rpm, &policy, &command, &mode, &readOK, &sent))
+			assert.InDelta(t, 42, cpuMax.Float64, 0)
+			assert.InDelta(t, 41, cpuAvg.Float64, 0)
+			assert.InDelta(t, 22, inlet.Float64, 0)
+			assert.InDelta(t, 112, power.Float64, 0)
+			assert.InDelta(t, 3540, rpm.Float64, 0)
+			assert.InDelta(t, 11, policy.Float64, 0)
+			assert.Equal(t, sql.NullInt64{Int64: 12, Valid: true}, command)
+			assert.Equal(t, "manual", mode)
+			assert.True(t, readOK)
+			assert.True(t, sent)
+
+			require.NoError(t, store.db.QueryRowContext(t.Context(), query, 2000).
+				Scan(&cpuMax, &cpuAvg, &inlet, &power, &rpm, &policy, &command, &mode, &readOK, &sent))
+			assert.False(t, cpuMax.Valid)
+			assert.False(t, policy.Valid)
+			assert.False(t, command.Valid)
+			assert.Equal(t, "auto", mode)
+			assert.False(t, readOK)
+		})
+	}
 }
 
 // TestWriterDrops covers a full queue: Record drops and counts the sample
@@ -178,14 +186,21 @@ func TestWriterStores(t *testing.T) {
 func TestWriterDrops(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	for i := range queueSize + 2 {
-		writer.Record("r730xd", manualSample(int64(i)))
+			store := storeOf(t, database)
+
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+
+			for i := range queueSize + 2 {
+				writer.Record("r730xd", manualSample(int64(i)))
+			}
+
+			assert.Equal(t, uint64(2), writer.Dropped())
+		})
 	}
-
-	assert.Equal(t, uint64(2), writer.Dropped())
 }
 
 // TestWriterFails covers a failed write: the samples are counted as lost and
@@ -193,40 +208,54 @@ func TestWriterDrops(t *testing.T) {
 func TestWriterFails(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	log := logger{warnings: make(chan string, 2)}
-	writer := NewWriter(store, log, Retention{Raw: time.Hour, Rollup: time.Hour})
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	require.NoError(t, store.db.Close())
-	writer.Record("r730xd", manualSample(1000))
+			store := storeOf(t, database)
 
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	writer.Run(ctx)
+			log := logger{warnings: make(chan string, 2)}
+			writer := NewWriter(store, log, Retention{Raw: time.Hour, Rollup: time.Hour})
 
-	assert.Equal(t, uint64(1), writer.Failed())
-	assert.Equal(t, "Store maintenance failed", <-log.warnings)
-	assert.Equal(t, "Writing samples failed", <-log.warnings)
+			require.NoError(t, store.db.Close())
+			writer.Record("r730xd", manualSample(1000))
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			writer.Run(ctx)
+
+			assert.Equal(t, uint64(1), writer.Failed())
+			assert.Equal(t, "Store maintenance failed", <-log.warnings)
+			assert.Equal(t, "Writing samples failed", <-log.warnings)
+		})
+	}
 }
 
 // TestFlushFails covers a flush whose write fails returning the failure.
 func TestFlushFails(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	writer, _ := runWriter(t, store)
-	require.NoError(t, writer.Flush(t.Context()), "the writer has started")
-	require.NoError(t, store.db.Close())
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	for {
-		writer.Record("r730xd", manualSample(1000))
+			store := storeOf(t, database)
 
-		if writer.Flush(t.Context()) != nil {
-			break
-		}
+			writer, _ := runWriter(t, store)
+			require.NoError(t, writer.Flush(t.Context()), "the writer has started")
+			require.NoError(t, store.db.Close())
+
+			for {
+				writer.Record("r730xd", manualSample(1000))
+
+				if writer.Flush(t.Context()) != nil {
+					break
+				}
+			}
+
+			assert.Positive(t, writer.Failed())
+		})
 	}
-
-	assert.Positive(t, writer.Failed())
 }
 
 // TestWriterFinalWrite covers stopping: what is still queued is written, even
@@ -234,30 +263,44 @@ func TestFlushFails(t *testing.T) {
 func TestWriterFinalWrite(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
-	writer.now = func() time.Time { return time.UnixMilli(0) }
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	writer.Record("r730xd", manualSample(1000))
+			store := storeOf(t, database)
 
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	writer.Run(ctx)
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+			writer.now = func() time.Time { return time.UnixMilli(0) }
 
-	var count int
+			writer.Record("r730xd", manualSample(1000))
 
-	require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM samples").Scan(&count))
-	assert.Equal(t, 1, count)
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			writer.Run(ctx)
+
+			var count int
+
+			require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM samples").Scan(&count))
+			assert.Equal(t, 1, count)
+		})
+	}
 }
 
 // TestFlushStopped covers a flush no writer answers.
 func TestFlushStopped(t *testing.T) {
 	t.Parallel()
 
-	store, _ := openTemp(t)
-	writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	require.ErrorIs(t, writer.Flush(ctx), errStopped)
+			store := storeOf(t, database)
+
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			require.ErrorIs(t, writer.Flush(ctx), errStopped)
+		})
+	}
 }

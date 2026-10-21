@@ -13,6 +13,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // TestLoadServeMinimal covers a file that sets only what has no default: the
@@ -39,7 +41,8 @@ func TestLoadServeMinimal(t *testing.T) {
 	assert.Equal(t, Serve{
 		MetricsListen: DefaultMetricsListen,
 		Store: Store{
-			Path: DefaultStorePath, RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
+			Driver: store.DriverSQLite, Path: DefaultStorePath, URI: "",
+			RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 		},
 		Targets: []Target{{
 			Session: lanplus.Config{
@@ -99,8 +102,10 @@ servers:
 	limits.MinPercent, limits.HandoffHold = 20, 5*time.Minute
 
 	assert.Equal(t, "127.0.0.1:9000", serve.MetricsListen)
-	assert.Equal(t, Store{Path: "/data/gpsu.db", RawRetention: 72 * time.Hour, RollupRetention: 8760 * time.Hour},
-		serve.Store)
+	assert.Equal(t, Store{
+		Driver: store.DriverSQLite, Path: "/data/gpsu.db", URI: "",
+		RawRetention: 72 * time.Hour, RollupRetention: 8760 * time.Hour,
+	}, serve.Store)
 	assert.Equal(t, []uint8{3}, target.Session.CipherSuites)
 	assert.Equal(t, 5*time.Second, target.Session.Timeout)
 	assert.Equal(t, 30*time.Second, target.Control.Interval)
@@ -134,6 +139,12 @@ func TestLoadServeRejects(t *testing.T) {
 		{name: "no servers", config: "servers: []\n"},
 		{name: "query in store path", config: "store: {path: 'gpsu.db?mode=ro'}\nservers:" + server},
 		{name: "zero retention", config: "store: {rawRetention: 0s}\nservers:" + server},
+		{name: "unknown driver", config: "store: {driver: mysql}\nservers:" + server},
+		{name: "sqlite with a URI file", config: "store: {uriFile: password}\nservers:" + server},
+		{name: "postgres without a URI file", config: "store: {driver: postgres}\nservers:" + server},
+		{name: "postgres with a path", config: "store: {driver: postgres, path: x, uriFile: password}\nservers:" + server},
+		{name: "missing URI file", config: "store: {driver: postgres, uriFile: missing}\nservers:" + server},
+		{name: "empty URI file", config: "store: {driver: postgres, uriFile: empty}\nservers:" + server},
 		{name: "unknown key", config: "servers:" + server + "    color: blue\n"},
 		{name: "duplicate name", config: "servers:" + server + server},
 		{name: "no name", config: "servers:\n  - {host: h, username: u, passwordFile: password, template: quiet}\n"},
@@ -158,10 +169,35 @@ func TestLoadServeRejects(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": test.config, "password": "p"}))
+			_, err := LoadServe("config.yaml", filesOf(map[string]string{
+				"config.yaml": test.config, "password": "p", "empty": "\n",
+			}))
 			require.ErrorIs(t, err, ErrInvalidSetting)
 		})
 	}
+}
+
+// TestLoadServePostgres covers a PostgreSQL store: the URI is read from its
+// file, trimmed, and kept secret.
+func TestLoadServePostgres(t *testing.T) {
+	t.Parallel()
+
+	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
+		"config.yaml": `store:
+  driver: postgres
+  uriFile: /run/secrets/db/uri
+servers:
+  - {name: r730xd, host: h, username: u, passwordFile: password, template: quiet}
+`,
+		"/run/secrets/db/uri": "postgres://gpsu:hunter2@gpsu-db-rw:5432/gpsu\n",
+		"password":            "p",
+	}))
+	require.NoError(t, err)
+
+	assert.Equal(t, store.DriverPostgres, serve.Store.Driver)
+	assert.Equal(t, secret.Secret("postgres://gpsu:hunter2@gpsu-db-rw:5432/gpsu"), serve.Store.URI)
+	assert.Empty(t, serve.Store.Path)
+	assert.NotContains(t, serve.Store.URI.String(), "hunter2")
 }
 
 // TestLoadServeFileErrors covers a missing file and one that cannot be read.

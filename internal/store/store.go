@@ -9,91 +9,77 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
-	"net/url"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-
-	// The pure Go SQLite driver registers itself as "sqlite".
-	_ "modernc.org/sqlite"
+	"time"
 )
 
 // Store is an open, migrated database.
 type Store struct {
-	// db is the database, with one connection so writes never wait on each
-	// other.
+	// db is the database.
 	db *sql.DB
+
+	// dialect is what differs for the database.
+	dialect dialect
 }
 
-// driverName is the modernc SQLite driver's name.
-const driverName = "sqlite"
-
-// migrationDir holds the numbered migrations.
-const migrationDir = "migrations"
-
-// Store directory and file permissions: the owner only, since the audit log
-// names users.
-const (
-	dirMode fs.FileMode = 0o700
-)
+// createMigrations creates the table of applied migrations. Both databases
+// accept it as it is.
+const createMigrations = `CREATE TABLE IF NOT EXISTS schema_migrations (
+	version    INTEGER PRIMARY KEY,
+	applied_ms BIGINT  NOT NULL
+)`
 
 // Store errors.
 var (
 	// ErrNewerSchema reports a database migrated by a newer gpsu.
 	ErrNewerSchema = errors.New("store: database schema is newer than this gpsu")
 
+	// ErrDriver reports a driver gpsu does not support.
+	ErrDriver = errors.New("store: unknown driver")
+
 	// errMigrationName reports a migration file not named NNNN_name.sql.
 	errMigrationName = errors.New("migration file name must start with its number")
+
+	// errURI reports a PostgreSQL URI that does not parse. The URI holds
+	// credentials, so the error never includes it.
+	errURI = errors.New("invalid connection URI")
 )
 
-// migrationFiles are the embedded migrations.
+// migrationFiles are the embedded migrations of every database.
 //
-//go:embed migrations/*.sql
+//go:embed migrations
 var migrationFiles embed.FS
 
-// connectionPragmas apply to every connection: wait for a lock rather than
-// fail, enforce foreign keys, log ahead, and sync at checkpoints only, which
-// the write-ahead log keeps safe.
-var connectionPragmas = []string{
-	"busy_timeout(5000)",
-	"foreign_keys(1)",
-	"journal_mode(WAL)",
-	"synchronous(NORMAL)",
-}
-
-// Open opens or creates a database, creating its directory, and migrates it.
+// Open opens a database and migrates it.
 //
 // Parameters:
-//   - ctx: cancellation for opening and migrating.
-//   - file: the database file.
+//   - ctx: cancellation for connecting and migrating.
+//   - driver: the database.
+//   - source: the SQLite file, or the PostgreSQL connection URI.
 //
 // Returns:
 //   - *Store: the store.
-//   - error: a failure to create, open, or migrate, or [ErrNewerSchema].
-func Open(ctx context.Context, file string) (*Store, error) {
-	err := os.MkdirAll(filepath.Dir(file), dirMode)
-	if err != nil {
-		return nil, fmt.Errorf("store: create directory: %w", err)
+//   - error: [ErrDriver], a failure to open, connect, or migrate, or
+//     [ErrNewerSchema].
+func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
+	dialect, ok := dialects[driver]
+	if !ok {
+		return nil, fmt.Errorf("%w: %q", ErrDriver, driver)
 	}
 
-	query := url.Values{"_pragma": connectionPragmas, "_txlock": {"immediate"}}
-
-	db, err := sql.Open(driverName, file+"?"+query.Encode())
+	db, err := dialect.open(ctx, source)
 	if err != nil {
-		return nil, fmt.Errorf("store: open %s: %w", file, err)
+		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
 	}
 
-	db.SetMaxOpenConns(1)
-
-	store := &Store{db: db}
+	store := &Store{db: db, dialect: dialect}
 
 	err = store.migrate(ctx)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("store: %s: %w", file, err), db.Close())
+		return nil, errors.Join(fmt.Errorf("store: %s: %w", driver, err), db.Close())
 	}
 
 	return store, nil
@@ -112,39 +98,30 @@ func (s *Store) Close() error {
 	return nil
 }
 
-// apply runs one migration and records its number, in one transaction.
+// exec runs a statement written with $1-style placeholders.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - number: the migration's number.
-//   - script: the migration's SQL.
+//   - execer: the database or a transaction.
+//   - query: the statement.
+//   - args: its arguments.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) apply(ctx context.Context, number int, script string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+func (s *Store) exec(ctx context.Context, execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, query string, args ...any,
+) error {
+	_, err := execer.ExecContext(ctx, s.dialect.rebind(query), args...)
 	if err != nil {
-		return fmt.Errorf("migration %d: begin: %w", number, err)
-	}
-
-	_, err = tx.ExecContext(ctx, script)
-	if err == nil {
-		// PRAGMA takes no parameters, and number is an int.
-		_, err = tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(number))
-	}
-
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("migration %d: %w", number, err), tx.Rollback())
+		return fmt.Errorf("exec: %w", err)
 	}
 
 	return nil
 }
 
-// migrate applies every migration the database has not run.
+// migrate applies every migration the database has not run, in one
+// transaction that holds the migration lock.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -152,14 +129,53 @@ func (s *Store) apply(ctx context.Context, number int, script string) error {
 // Returns:
 //   - error: a failed migration, or [ErrNewerSchema].
 func (s *Store) migrate(ctx context.Context) error {
-	migrations, err := loadMigrations()
+	migrations, err := loadMigrations(s.dialect.migrationDir)
 	if err != nil {
 		return err
 	}
 
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("migrate: begin: %w", err)
+	}
+
+	err = s.migrateIn(ctx, tx, migrations)
+	if err == nil {
+		err = tx.Commit()
+	}
+
+	if err != nil {
+		return errors.Join(fmt.Errorf("migrate: %w", err), tx.Rollback())
+	}
+
+	return nil
+}
+
+// migrateIn applies the pending migrations within a transaction.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - migrations: every migration's SQL, the first at index 0.
+//
+// Returns:
+//   - error: a failed statement, or [ErrNewerSchema].
+func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) error {
+	if s.dialect.lock != "" {
+		err := s.exec(ctx, tx, s.dialect.lock)
+		if err != nil {
+			return fmt.Errorf("lock: %w", err)
+		}
+	}
+
+	err := s.exec(ctx, tx, createMigrations)
+	if err != nil {
+		return fmt.Errorf("create schema_migrations: %w", err)
+	}
+
 	var version int
 
-	err = s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+	err = tx.QueryRowContext(ctx, "SELECT coalesce(max(version), 0) FROM schema_migrations").Scan(&version)
 	if err != nil {
 		return fmt.Errorf("read schema version: %w", err)
 	}
@@ -169,23 +185,52 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 
 	for i := version; i < len(migrations); i++ {
-		err = s.apply(ctx, i+1, migrations[i])
+		err = s.exec(ctx, tx, migrations[i])
+		if err == nil {
+			err = s.exec(ctx, tx, "INSERT INTO schema_migrations (version, applied_ms) VALUES ($1, $2)",
+				i+1, time.Now().UnixMilli())
+		}
+
 		if err != nil {
-			return err
+			return fmt.Errorf("migration %d: %w", i+1, err)
 		}
 	}
 
 	return nil
 }
 
-// loadMigrations reads the embedded migrations in order, checking that they
-// are numbered 1, 2, 3, and so on.
+// closeIfOpen closes a database that opened, for cleaning up after a later
+// failure.
+//
+// Parameters:
+//   - db: the database, or nil.
+//
+// Returns:
+//   - error: a failure to close.
+func closeIfOpen(db *sql.DB) error {
+	if db == nil {
+		return nil
+	}
+
+	err := db.Close()
+	if err != nil {
+		return fmt.Errorf("close: %w", err)
+	}
+
+	return nil
+}
+
+// loadMigrations reads a database's embedded migrations in order, checking
+// that they are numbered 1, 2, 3, and so on.
+//
+// Parameters:
+//   - dir: the database's migration directory.
 //
 // Returns:
 //   - []string: the migrations' SQL, the first at index 0.
 //   - error: a misnamed or missing migration.
-func loadMigrations() ([]string, error) {
-	entries, err := migrationFiles.ReadDir(migrationDir)
+func loadMigrations(dir string) ([]string, error) {
+	entries, err := migrationFiles.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
@@ -207,7 +252,7 @@ func loadMigrations() ([]string, error) {
 			return nil, fmt.Errorf("%w: %s", errMigrationName, name)
 		}
 
-		script, err := migrationFiles.ReadFile(path.Join(migrationDir, name))
+		script, err := migrationFiles.ReadFile(path.Join(dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("read migration %s: %w", name, err)
 		}

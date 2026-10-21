@@ -156,7 +156,8 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	cfg := config.Serve{
 		MetricsListen: "127.0.0.1:0",
 		Store: config.Store{
-			Path: filepath.Join(t.TempDir(), "gpsu.db"), RawRetention: time.Hour, RollupRetention: time.Hour,
+			Driver: store.DriverSQLite, Path: filepath.Join(t.TempDir(), "gpsu.db"), URI: "",
+			RawRetention: time.Hour, RollupRetention: time.Hour,
 		},
 		Targets: nil,
 	}
@@ -282,7 +283,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 		assert.True(t, link.closed.Load(), name)
 	}
 
-	past, err := store.Open(t.Context(), cfg.Store.Path)
+	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, past.Close()) })
 
@@ -323,7 +324,7 @@ func TestServeListenFails(t *testing.T) {
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 
-	past, err := store.Open(t.Context(), cfg.Store.Path)
+	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, past.Close()) })
 
