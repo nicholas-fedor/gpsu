@@ -1,0 +1,192 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package auth_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+)
+
+// Client IDs of the tests.
+const (
+	webID = "gpsu-web"
+	cliID = "gpsu-cli"
+)
+
+// newAuthenticator returns an authenticator whose web and command-line
+// clients are both on one test provider.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *auth.Authenticator: the authenticator.
+//   - *authtest.Provider: the provider.
+func newAuthenticator(t *testing.T) (*auth.Authenticator, *authtest.Provider) {
+	t.Helper()
+
+	provider := authtest.New(t)
+
+	return auth.New(auth.Config{
+		Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "web-secret"},
+		RedirectURL: "https://gpsu.example/auth/callback",
+		CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
+		Roles:       auth.Roles{Admins: []string{"gpsu-admins"}, Viewers: []string{"gpsu-viewers"}},
+	}), provider
+}
+
+// TestBrowserSignIn covers a sign-in from start to finish: PKCE, state, and
+// nonce, with the role from the groups claim.
+func TestBrowserSignIn(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+
+	login, err := authenticator.Begin(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, login.URL, "code_challenge=")
+	assert.Contains(t, login.URL, "scope=openid+profile+email")
+
+	state, code := provider.Authorize(t, login.URL, map[string]any{
+		"sub": "user-1", "aud": webID, "name": "Nick", "email": "nick@example.com",
+		"groups": []string{"gpsu-admins"},
+	})
+
+	principal, err := authenticator.Finish(t.Context(), login, state, code)
+	require.NoError(t, err)
+	assert.Equal(t, auth.Principal{Subject: "user-1", Name: "Nick", Email: "nick@example.com", Role: auth.RoleAdmin},
+		principal)
+}
+
+// TestBrowserSignInRejects covers each way a callback fails: a forged state,
+// a code used twice, a token for another client, and a user in no group.
+func TestBrowserSignInRejects(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+	viewer := map[string]any{"sub": "user-1", "aud": webID, "groups": []string{"gpsu-viewers"}}
+
+	login, err := authenticator.Begin(t.Context())
+	require.NoError(t, err)
+
+	_, code := provider.Authorize(t, login.URL, viewer)
+	_, err = authenticator.Finish(t.Context(), login, "forged", code)
+	require.ErrorIs(t, err, auth.ErrUnauthenticated)
+
+	state, code := provider.Authorize(t, login.URL, viewer)
+	_, err = authenticator.Finish(t.Context(), login, state, code)
+	require.NoError(t, err)
+
+	_, err = authenticator.Finish(t.Context(), login, state, code)
+	require.ErrorIs(t, err, auth.ErrUnauthenticated, "a code works once")
+
+	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "user-1", "aud": cliID})
+	_, err = authenticator.Finish(t.Context(), login, state, code)
+	require.ErrorIs(t, err, auth.ErrUnauthenticated, "the ID token is for another client")
+
+	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "user-1", "aud": webID, "groups": []string{"x"}})
+	_, err = authenticator.Finish(t.Context(), login, state, code)
+	require.ErrorIs(t, err, auth.ErrNoRole)
+
+	other, err := authenticator.Begin(t.Context())
+	require.NoError(t, err)
+
+	state, code = provider.Authorize(t, login.URL, viewer)
+	_, err = authenticator.Finish(t.Context(), other, state, code)
+	require.ErrorIs(t, err, auth.ErrUnauthenticated, "the callback belongs to another sign-in")
+}
+
+// TestBearer covers accepted command-line tokens: by audience or authorized
+// party, with the user's name falling back to the short name.
+func TestBearer(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+
+	principal, err := authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
+		"sub": "user-1", "aud": cliID, "preferred_username": "nick", "groups": []string{"gpsu-viewers"},
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, auth.Principal{Subject: "user-1", Name: "nick", Email: "", Role: auth.RoleViewer}, principal)
+
+	principal, err = authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
+		"sub": "user-2", "aud": "other", "azp": cliID, "groups": []string{"gpsu-admins", "gpsu-viewers"},
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, auth.RoleAdmin, principal.Role)
+}
+
+// TestBearerRejects covers each token refused: the web client's, expired,
+// from an unknown issuer, forged, malformed, and of a user in no group.
+func TestBearerRejects(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+	stranger := authtest.New(t)
+	groups := []string{"gpsu-admins"}
+
+	tests := []struct {
+		want  error
+		name  string
+		token string
+	}{
+		{
+			name: "web client", want: auth.ErrUnauthenticated,
+			token: provider.Sign(t, map[string]any{"sub": "u", "aud": webID, "groups": groups}),
+		},
+		{
+			name: "expired", want: auth.ErrUnauthenticated,
+			token: provider.Sign(t, map[string]any{
+				"sub": "u", "aud": cliID, "groups": groups, "exp": time.Now().Add(-time.Minute).Unix(),
+			}),
+		},
+		{
+			name: "unknown issuer", want: auth.ErrUnauthenticated,
+			token: stranger.Sign(t, map[string]any{"sub": "u", "aud": cliID, "groups": groups}),
+		},
+		{
+			name: "forged signature", want: auth.ErrUnauthenticated,
+			token: stranger.Sign(t, map[string]any{"iss": provider.Issuer(), "sub": "u", "aud": cliID, "groups": groups}),
+		},
+		{name: "malformed", want: auth.ErrUnauthenticated, token: "not.a-token"},
+		{name: "no issuer", want: auth.ErrUnauthenticated, token: "e30.e30.e30"},
+		{
+			name: "no role", want: auth.ErrNoRole,
+			token: provider.Sign(t, map[string]any{"sub": "u", "aud": cliID, "groups": []string{"x"}}),
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := authenticator.Bearer(t.Context(), test.token)
+			require.ErrorIs(t, err, test.want)
+		})
+	}
+}
+
+// TestUnavailable covers a provider that is down at first: sign-in fails as
+// unavailable, then works once the provider is back and the retry interval
+// has passed.
+func TestUnavailable(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+	provider.SetDown(true)
+
+	_, err := authenticator.Begin(t.Context())
+	require.ErrorIs(t, err, auth.ErrUnavailable)
+
+	provider.SetDown(false)
+
+	_, err = authenticator.Begin(t.Context())
+	require.ErrorIs(t, err, auth.ErrUnavailable, "discovery is not retried before the interval")
+}

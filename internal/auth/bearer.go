@@ -1,0 +1,130 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package auth
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+)
+
+// jwtParts is how many dot-separated parts a signed JWT has (RFC 7519 §3).
+const jwtParts = 3
+
+// errMalformed reports a bearer token that is not a signed JWT.
+var errMalformed = errors.New("token is not a signed JWT")
+
+// errIssuer reports a bearer token from an issuer no command-line client
+// uses.
+var errIssuer = errors.New("token issuer is not trusted")
+
+// errAudience reports a bearer token issued to no command-line client.
+var errAudience = errors.New("token was not issued to a command-line client")
+
+// Bearer verifies a command-line client's access token.
+//
+// The token's issuer, read before verification, only picks which provider's
+// keys to verify it with. The signature, issuer, expiry, and audience are then
+// all checked.
+//
+// Parameters:
+//   - ctx: carries values. Key requests have their own deadline.
+//   - raw: the token.
+//
+// Returns:
+//   - Principal: the token's user.
+//   - error: [ErrUnauthenticated] for a token that does not verify,
+//     [ErrNoRole], or [ErrUnavailable].
+func (a *Authenticator) Bearer(ctx context.Context, raw string) (Principal, error) {
+	issuer, err := unverifiedIssuer(raw)
+	if err != nil {
+		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
+	}
+
+	var clientIDs []string
+
+	for _, client := range a.cfg.CLI {
+		if client.Issuer == issuer {
+			clientIDs = append(clientIDs, client.ID)
+		}
+	}
+
+	if len(clientIDs) == 0 {
+		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errIssuer)
+	}
+
+	discovered, err := a.provider(ctx, issuer)
+	if err != nil {
+		return Principal{}, err
+	}
+
+	requestCtx, cancel := a.requestContext(ctx)
+	defer cancel()
+
+	// The audience is checked below against every command-line client of
+	// the issuer, since the verifier checks a single client ID.
+	verifier := discovered.Verifier(&oidc.Config{
+		ClientID: "", SupportedSigningAlgs: nil, SkipClientIDCheck: true, SkipExpiryCheck: false,
+		SkipIssuerCheck: false, InsecureSkipSignatureCheck: false, Now: a.now,
+	})
+
+	token, err := verifier.Verify(requestCtx, raw)
+	if err != nil {
+		return Principal{}, fmt.Errorf("%w: verify token: %w", ErrUnauthenticated, err)
+	}
+
+	var tokenClaims claims
+
+	err = token.Claims(&tokenClaims)
+	if err != nil {
+		return Principal{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
+	}
+
+	issuedTo := func(id string) bool {
+		return slices.Contains(token.Audience, id) || tokenClaims.AuthorizedParty == id
+	}
+
+	if !slices.ContainsFunc(clientIDs, issuedTo) {
+		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errAudience)
+	}
+
+	return a.cfg.principal(token.Subject, &tokenClaims)
+}
+
+// unverifiedIssuer reads a JWT's issuer without verifying it.
+//
+// Parameters:
+//   - raw: the token.
+//
+// Returns:
+//   - string: the iss claim.
+//   - error: errMalformed for a token that is not a JWT.
+func unverifiedIssuer(raw string) (string, error) {
+	parts := strings.Split(raw, ".")
+	if len(parts) != jwtParts {
+		return "", errMalformed
+	}
+
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errMalformed, err)
+	}
+
+	var claims struct {
+		Issuer string `json:"iss"` //nolint:tagliatelle // RFC 7519 §4.1.1.
+	}
+
+	err = json.Unmarshal(payload, &claims)
+	if err != nil || claims.Issuer == "" {
+		return "", errMalformed
+	}
+
+	return claims.Issuer, nil
+}
