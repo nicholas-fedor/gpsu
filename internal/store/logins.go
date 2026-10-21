@@ -1,0 +1,253 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Login is a browser session or a command-line sign-in.
+type Login struct {
+	// Created is when it began.
+	Created time.Time
+
+	// LastSeen is when it was last used, to within a minute.
+	LastSeen time.Time
+
+	// Expires is when it ends.
+	Expires time.Time
+
+	// ID identifies it. It is random, and is not the session cookie.
+	ID string
+
+	// Subject is the user.
+	Subject string
+
+	// Kind is [LoginBrowser] or [LoginCLI].
+	Kind string
+
+	// Issuer is the issuer that vouched for the user.
+	Issuer string
+
+	// LoginKey groups a command-line sign-in's refreshed tokens.
+	LoginKey string
+
+	// UserAgent is the client's User-Agent when it began.
+	UserAgent string
+
+	// Address is the client's address when it began.
+	Address string
+
+	// Revoked reports a login ended by the user or an admin.
+	Revoked bool
+}
+
+// Login kinds.
+const (
+	// LoginBrowser is a browser session.
+	LoginBrowser = "browser"
+
+	// LoginCLI is a command-line sign-in.
+	LoginCLI = "cli"
+)
+
+// loginColumns are a login's columns, in Login's scan order.
+const loginColumns = `id, subject, kind, issuer, login_key, user_agent, address, created_ms, last_seen_ms,
+	expires_ms, revoked`
+
+// CLILogin records a command-line sign-in when its token is used: it creates
+// the login on first sight and otherwise extends its expiry to the token's.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - login: the login, with a fresh ID used only when it is new.
+//   - now: the current time.
+//
+// Returns:
+//   - Login: the login as stored, which may be revoked.
+//   - error: a failed statement.
+func (s *Store) CLILogin(ctx context.Context, login *Login, now time.Time) (Login, error) {
+	err := s.exec(ctx, s.db, `INSERT INTO logins (id, subject, kind, issuer, login_key, user_agent, address,
+		created_ms, last_seen_ms, expires_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9)
+		ON CONFLICT DO NOTHING`,
+		login.ID, login.Subject, LoginCLI, login.Issuer, login.LoginKey, login.UserAgent, login.Address,
+		now.UnixMilli(), login.Expires.UnixMilli())
+	if err != nil {
+		return Login{}, fmt.Errorf("store: create login: %w", err)
+	}
+
+	err = s.exec(ctx, s.db, `UPDATE logins SET last_seen_ms = $5,
+			expires_ms = CASE WHEN expires_ms < $6 THEN $6 ELSE expires_ms END
+		WHERE subject = $1 AND issuer = $2 AND login_key = $3 AND kind = $4
+			AND (last_seen_ms < $7 OR expires_ms < $6)`,
+		login.Subject, login.Issuer, login.LoginKey, LoginCLI, now.UnixMilli(), login.Expires.UnixMilli(),
+		now.Add(-seenEvery).UnixMilli())
+	if err != nil {
+		return Login{}, fmt.Errorf("store: refresh login: %w", err)
+	}
+
+	stored, err := scanLogin(s.db.QueryRowContext(ctx, s.dialect.rebind("SELECT "+loginColumns+
+		" FROM logins WHERE subject = $1 AND issuer = $2 AND login_key = $3 AND kind = $4"),
+		login.Subject, login.Issuer, login.LoginKey, LoginCLI))
+	if err != nil {
+		return Login{}, fmt.Errorf("store: read login: %w", err)
+	}
+
+	return stored, nil
+}
+
+// CreateLogin records a new browser session.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - login: the login.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) CreateLogin(ctx context.Context, login *Login) error {
+	err := s.exec(ctx, s.db, `INSERT INTO logins (id, subject, kind, issuer, login_key, user_agent, address,
+		created_ms, last_seen_ms, expires_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9)`,
+		login.ID, login.Subject, login.Kind, login.Issuer, login.LoginKey, login.UserAgent, login.Address,
+		login.Created.UnixMilli(), login.Expires.UnixMilli())
+	if err != nil {
+		return fmt.Errorf("store: create login: %w", err)
+	}
+
+	return nil
+}
+
+// Login returns a login.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - id: the login's ID.
+//
+// Returns:
+//   - Login: the login, which may be revoked or expired.
+//   - bool: false when there is no such login.
+//   - error: a failed query.
+func (s *Store) Login(ctx context.Context, id string) (Login, bool, error) {
+	login, err := scanLogin(s.db.QueryRowContext(ctx, s.dialect.rebind(
+		"SELECT "+loginColumns+" FROM logins WHERE id = $1",
+	), id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Login{}, false, nil
+	}
+
+	if err != nil {
+		return Login{}, false, fmt.Errorf("store: read login: %w", err)
+	}
+
+	return login, true, nil
+}
+
+// Logins returns a user's logins that are neither revoked nor expired,
+// newest first.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - now: the current time.
+//
+// Returns:
+//   - []Login: the logins.
+//   - error: a failed query.
+func (s *Store) Logins(ctx context.Context, subject string, now time.Time) ([]Login, error) {
+	rows, err := s.db.QueryContext(ctx, s.dialect.rebind("SELECT "+loginColumns+
+		" FROM logins WHERE subject = $1 AND NOT revoked AND expires_ms > $2 ORDER BY created_ms DESC"),
+		subject, now.UnixMilli())
+	if err != nil {
+		return nil, fmt.Errorf("store: query logins: %w", err)
+	}
+
+	defer rows.Close()
+
+	logins := []Login{}
+
+	for rows.Next() {
+		login, scanErr := scanLogin(rows)
+		if scanErr != nil {
+			return nil, fmt.Errorf("store: read logins: %w", scanErr)
+		}
+
+		logins = append(logins, login)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("store: read logins: %w", err)
+	}
+
+	return logins, nil
+}
+
+// RevokeLogin ends a login.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - id: the login's ID.
+//
+// Returns:
+//   - error: [ErrNotFound], or a failed statement.
+func (s *Store) RevokeLogin(ctx context.Context, id string) error {
+	result, err := s.db.ExecContext(ctx, s.dialect.rebind("UPDATE logins SET revoked = TRUE WHERE id = $1"), id)
+	if err == nil {
+		err = requireRow(result)
+	}
+
+	if err != nil {
+		return fmt.Errorf("store: revoke login: %w", err)
+	}
+
+	return nil
+}
+
+// TouchLogin records that a login was used, at most once per minute.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - id: the login's ID.
+//   - now: the current time.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) TouchLogin(ctx context.Context, id string, now time.Time) error {
+	err := s.exec(ctx, s.db, "UPDATE logins SET last_seen_ms = $2 WHERE id = $1 AND last_seen_ms < $3",
+		id, now.UnixMilli(), now.Add(-seenEvery).UnixMilli())
+	if err != nil {
+		return fmt.Errorf("store: touch login: %w", err)
+	}
+
+	return nil
+}
+
+// scanLogin reads a login's columns.
+//
+// Parameters:
+//   - row: the row, from a query selecting loginColumns.
+//
+// Returns:
+//   - Login: the login.
+//   - error: a failed scan.
+func scanLogin(row interface{ Scan(dest ...any) error }) (Login, error) {
+	var (
+		login                            Login
+		createdMS, lastSeenMS, expiresMS int64
+	)
+
+	err := row.Scan(&login.ID, &login.Subject, &login.Kind, &login.Issuer, &login.LoginKey, &login.UserAgent,
+		&login.Address, &createdMS, &lastSeenMS, &expiresMS, &login.Revoked)
+	if err != nil {
+		return Login{}, err //nolint:wrapcheck // Callers add the context.
+	}
+
+	login.Created, login.LastSeen = time.UnixMilli(createdMS), time.UnixMilli(lastSeenMS)
+	login.Expires = time.UnixMilli(expiresMS)
+
+	return login, nil
+}

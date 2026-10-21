@@ -120,6 +120,30 @@ func (s *Store) exec(ctx context.Context, execer interface {
 	return nil
 }
 
+// lock takes an advisory lock for the rest of a transaction, where the
+// database needs one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - key: the lock's key.
+//
+// Returns:
+//   - error: a failure to take the lock.
+func (s *Store) lock(ctx context.Context, tx *sql.Tx, key int64) error {
+	statement := s.dialect.lock(key)
+	if statement == "" {
+		return nil
+	}
+
+	err := s.exec(ctx, tx, statement)
+	if err != nil {
+		return fmt.Errorf("lock: %w", err)
+	}
+
+	return nil
+}
+
 // migrate applies every migration the database has not run, in one
 // transaction that holds the migration lock.
 //
@@ -161,14 +185,12 @@ func (s *Store) migrate(ctx context.Context) error {
 // Returns:
 //   - error: a failed statement, or [ErrNewerSchema].
 func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) error {
-	if s.dialect.lock != "" {
-		err := s.exec(ctx, tx, s.dialect.lock)
-		if err != nil {
-			return fmt.Errorf("lock: %w", err)
-		}
+	err := s.lock(ctx, tx, migrationLockKey)
+	if err != nil {
+		return err
 	}
 
-	err := s.exec(ctx, tx, createMigrations)
+	err = s.exec(ctx, tx, createMigrations)
 	if err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}

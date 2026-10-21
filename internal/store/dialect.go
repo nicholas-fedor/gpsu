@@ -30,12 +30,13 @@ type dialect struct {
 	// rebind rewrites a query's placeholders for the database.
 	rebind func(query string) string
 
+	// lock returns a statement that takes an advisory lock for the rest of
+	// the transaction, serializing it across processes, or "" when the
+	// transaction alone does.
+	lock func(key int64) string
+
 	// migrationDir holds the database's numbered migrations.
 	migrationDir string
-
-	// lock is a statement that serializes migrations across processes, or
-	// "" when the transaction alone does.
-	lock string
 }
 
 // Drivers.
@@ -60,9 +61,14 @@ const (
 	postgresConnections = 4
 )
 
-// migrationLockKey identifies gpsu's migration lock among PostgreSQL advisory
-// locks: "gpsu" in ASCII.
-const migrationLockKey = 0x67707375
+// Advisory lock keys of PostgreSQL transactions that must not run at once.
+const (
+	// migrationLockKey serializes migrations: "gpsu" in ASCII.
+	migrationLockKey int64 = 0x67707375
+
+	// usersLockKey serializes changes to users' roles: "gpsu" "usr" in ASCII.
+	usersLockKey int64 = 0x67707375_757372
+)
 
 // placeholder matches a $1-style placeholder.
 var placeholder = regexp.MustCompile(`\$(\d+)`)
@@ -84,13 +90,15 @@ var dialects = map[Driver]dialect{
 		// SQLite numbers its placeholders ?1, ?2, and so on.
 		rebind:       func(query string) string { return placeholder.ReplaceAllString(query, "?$1") },
 		migrationDir: "migrations/sqlite",
-		lock:         "",
+		// Every SQLite write transaction begins immediate and holds the
+		// database's write lock, so it needs no advisory lock.
+		lock: func(int64) string { return "" },
 	},
 	DriverPostgres: {
 		open:         openPostgres,
 		rebind:       func(query string) string { return query },
 		migrationDir: "migrations/postgres",
-		lock:         fmt.Sprintf("SELECT pg_advisory_xact_lock(%d)", migrationLockKey),
+		lock:         func(key int64) string { return fmt.Sprintf("SELECT pg_advisory_xact_lock(%d)", key) },
 	},
 }
 
