@@ -50,6 +50,12 @@ No Markdown file is hard-wrapped. Every paragraph and list item is one line. Cod
 
 Prefer the standard library and small code written here over a dependency that does not fit. Before adding a module, review its whole module graph (`go mod graph`, `go mod why -m`) for who maintains each module. gpsu has no IPMI library dependency. The IPMI client is written here from the specifications.
 
+## Layout
+
+- `internal/cmd/<name>` defines one command: its flags, bound and resolved through `internal/cmd/options`, one call to an injected use case through a consumer-side interface, and writing the result. No domain logic lives there.
+- Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, their types, and how their results render. They never import `internal/cmd`.
+- `internal/app` only wires dependencies and maps errors to exit codes. It holds no use-case logic.
+
 ## Domain
 
 - **Safety first.** Any failure to read sensors, a stale reading, or a temperature past a configured limit hands fan control back to the iDRAC (Dell auto mode). Shutdown stops the control loop, then restores auto mode, then closes the session.

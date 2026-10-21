@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
@@ -26,9 +27,9 @@ import (
 //   - files: the readable files and their contents.
 //
 // Returns:
-//   - BMC: the resolved settings.
+//   - lanplus.Config: the resolved settings.
 //   - error: the resolution error.
-func resolveWith(t *testing.T, args []string, env, files map[string]string) (BMC, error) {
+func resolveWith(t *testing.T, args []string, env, files map[string]string) (lanplus.Config, error) {
 	t.Helper()
 
 	command := &cobra.Command{Use: "probe"}
@@ -69,12 +70,15 @@ func TestResolveBMC(t *testing.T) {
 		files)
 	require.NoError(t, err)
 
-	assert.Equal(t, BMC{
+	assert.Equal(t, lanplus.Config{
 		Address:      "flag-host",
 		Username:     "gpsu",
 		Password:     secret.Secret("calvin"),
+		BMCKey:       "",
 		CipherSuites: []uint8{3},
 		Timeout:      5 * time.Second,
+		Retries:      0,
+		Privilege:    0,
 	}, bmc)
 
 	bmc, err = resolveWith(t, nil,

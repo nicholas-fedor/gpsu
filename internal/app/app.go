@@ -10,6 +10,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
 	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+	"github.com/nicholas-fedor/gpsu/internal/probe"
 )
 
 const (
@@ -75,7 +76,7 @@ func dependencies(out Output, lookupEnv options.LookupEnv) cmd.Dependencies {
 	return cmd.Dependencies{
 		Stdout:    out.Stdout,
 		Stderr:    out.Stderr,
-		Prober:    bmcProber{},
+		Prober:    probe.New(),
 		LookupEnv: lookupEnv,
 		ReadFile:  os.ReadFile,
 		Version:   newVersion(),

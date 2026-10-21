@@ -1,45 +1,94 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package app
+package probe
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
-	"github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
-// bmcProber implements [probe.Prober] over a lanplus session.
-type bmcProber struct{}
+// Report is what a probe found.
+type Report struct {
+	// Power is the DCMI power reading, or nil when the BMC has no DCMI.
+	Power *dcmi.PowerReading
 
-var _ probe.Prober = bmcProber{}
+	// Address is the BMC that was probed.
+	Address string
+
+	// Sensors are the BMC's analog sensors and their readings.
+	Sensors []Sensor
+
+	// Device is the BMC's Get Device ID response.
+	Device ipmi.DeviceID
+
+	// CipherSuite is the negotiated cipher suite ID.
+	CipherSuite uint8
+
+	// Privilege is the session's privilege level.
+	Privilege ipmi.Privilege
+}
+
+// Sensor is one analog sensor and its reading.
+type Sensor struct {
+	// Name is the sensor ID string.
+	Name string
+
+	// Value is the reading in Unit, valid when Valid is true.
+	Value float64
+
+	// Number is the sensor number.
+	Number uint8
+
+	// Entity is the monitored entity.
+	Entity sdr.EntityID
+
+	// Instance is the entity instance.
+	Instance uint8
+
+	// Unit is the reading's unit.
+	Unit sdr.Unit
+
+	// Valid reports a reading that is available and converts.
+	Valid bool
+}
+
+// Service probes BMCs over lanplus sessions.
+type Service struct{}
+
+// New returns a probe service.
+//
+// Returns:
+//   - Service: the service.
+func New() Service {
+	return Service{}
+}
 
 // Probe opens a session, reads the Device ID, the sensors, and the DCMI power
 // reading, and closes the session.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
-//   - bmc: the BMC to probe.
+//   - cfg: the BMC to probe and how to log in.
 //
 // Returns:
-//   - probe.Report: what the BMC reported.
-//   - error: a login, exchange, or close failure.
-func (bmcProber) Probe(ctx context.Context, bmc options.BMC) (probe.Report, error) {
-	session, err := lanplus.Open(ctx, lanplusConfig(bmc))
+//   - Report: what the BMC reported.
+//   - error: a login, read, or close failure.
+func (Service) Probe(ctx context.Context, cfg lanplus.Config) (Report, error) {
+	session, err := lanplus.Open(ctx, cfg)
 	if err != nil {
-		return probe.Report{}, fmt.Errorf("open session: %w", err)
+		return Report{}, fmt.Errorf("open session: %w", err)
 	}
 
 	report, err := describe(ctx, session)
 
-	report.Address = bmc.Address
+	report.Address = cfg.Address
 	report.CipherSuite = session.Suite().ID
 	report.Privilege = session.Privilege()
 
@@ -49,38 +98,38 @@ func (bmcProber) Probe(ctx context.Context, bmc options.BMC) (probe.Report, erro
 	}
 
 	if err != nil {
-		return probe.Report{}, errors.Join(err, closeErr)
+		return Report{}, errors.Join(err, closeErr)
 	}
 
 	return report, closeErr
 }
 
-// describe reads everything a probe reports.
+// describe reads the device, sensors, and power reading.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - sender: the open session.
 //
 // Returns:
-//   - probe.Report: the device, sensors, and power reading.
+//   - Report: the device, sensors, and power reading.
 //   - error: a read failure. A BMC without DCMI is not a failure.
-func describe(ctx context.Context, sender ipmi.Sender) (probe.Report, error) {
+func describe(ctx context.Context, sender ipmi.Sender) (Report, error) {
 	device, err := ipmi.GetDeviceID(ctx, sender)
 	if err != nil {
-		return probe.Report{}, fmt.Errorf("read device ID: %w", err)
+		return Report{}, fmt.Errorf("read device ID: %w", err)
 	}
 
 	sensors, err := readSensors(ctx, sender)
 	if err != nil {
-		return probe.Report{}, err
+		return Report{}, err
 	}
 
 	power, err := readPower(ctx, sender)
 	if err != nil {
-		return probe.Report{}, err
+		return Report{}, err
 	}
 
-	return probe.Report{
+	return Report{
 		Power: power, Address: "", Sensors: sensors, Device: device, CipherSuite: 0, Privilege: 0,
 	}, nil
 }
@@ -115,59 +164,39 @@ func readPower(ctx context.Context, sender ipmi.Sender) (*dcmi.PowerReading, err
 //   - sender: the open session.
 //
 // Returns:
-//   - []probe.SensorReport: the sensors in repository order.
+//   - []Sensor: the sensors in repository order.
 //   - error: a repository read failure. A sensor that cannot be read is
 //     reported as unavailable instead.
-func readSensors(ctx context.Context, sender ipmi.Sender) ([]probe.SensorReport, error) {
+func readSensors(ctx context.Context, sender ipmi.Sender) ([]Sensor, error) {
 	records, err := sdr.ReadRepository(ctx, sender)
 	if err != nil {
 		return nil, fmt.Errorf("read SDR repository: %w", err)
 	}
 
-	sensors, err := sdr.FullSensors(records)
+	full, err := sdr.FullSensors(records)
 	if err != nil {
 		return nil, fmt.Errorf("parse SDR repository: %w", err)
 	}
 
-	reports := make([]probe.SensorReport, 0, len(sensors))
+	sensors := make([]Sensor, 0, len(full))
 
-	for _, sensor := range sensors {
-		if sensor.Factors.Format == sdr.FormatNone {
+	for _, record := range full {
+		if record.Factors.Format == sdr.FormatNone {
 			continue
 		}
 
-		report := probe.SensorReport{
-			Name: sensor.Name, Value: 0, Number: sensor.Number, Entity: sensor.Entity,
-			Instance: sensor.EntityInstance, Unit: sensor.Unit, Valid: false,
+		sensor := Sensor{
+			Name: record.Name, Value: 0, Number: record.Number, Entity: record.Entity,
+			Instance: record.EntityInstance, Unit: record.Unit, Valid: false,
 		}
 
-		reading, readErr := sdr.GetSensorReading(ctx, sender, sensor.Number)
+		reading, readErr := sdr.GetSensorReading(ctx, sender, record.Number)
 		if readErr == nil {
-			report.Value, report.Valid = sensor.Value(reading)
+			sensor.Value, sensor.Valid = record.Value(reading)
 		}
 
-		reports = append(reports, report)
+		sensors = append(sensors, sensor)
 	}
 
-	return reports, nil
-}
-
-// lanplusConfig converts resolved BMC settings to a session configuration.
-//
-// Parameters:
-//   - bmc: the resolved settings.
-//
-// Returns:
-//   - lanplus.Config: the session configuration.
-func lanplusConfig(bmc options.BMC) lanplus.Config {
-	return lanplus.Config{
-		Address:      bmc.Address,
-		Username:     bmc.Username,
-		Password:     bmc.Password,
-		BMCKey:       "",
-		CipherSuites: bmc.CipherSuites,
-		Timeout:      bmc.Timeout,
-		Retries:      0,
-		Privilege:    ipmi.PrivilegeAdministrator,
-	}
+	return sensors, nil
 }

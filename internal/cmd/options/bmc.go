@@ -14,27 +14,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
-
-// BMC is how to reach and log in to one BMC, resolved from flags and the
-// environment.
-type BMC struct {
-	// Address is the BMC's host, with an optional port.
-	Address string
-
-	// Username is the BMC user name.
-	Username string
-
-	// Password is the user's password.
-	Password secret.Secret
-
-	// CipherSuites are the cipher suite IDs to propose, most preferred first.
-	CipherSuites []uint8
-
-	// Timeout bounds one attempt of one exchange.
-	Timeout time.Duration
-}
 
 // BMCFlags holds the BMC flag values of one command execution.
 type BMCFlags struct {
@@ -135,8 +117,10 @@ func BindBMC(command *cobra.Command, flags *BMCFlags) {
 		"timeout for one attempt of one exchange ($"+EnvBMCTimeout+")")
 }
 
-// ResolveBMC resolves the BMC settings: a flag wins over its environment
-// variable, which wins over the default.
+// ResolveBMC resolves the BMC settings into a session configuration: a flag
+// wins over its environment variable, which wins over the default. Settings
+// without a flag, such as the retry count and privilege level, keep the
+// session's defaults.
 //
 // Parameters:
 //   - flags: the command's parsed flags.
@@ -144,40 +128,51 @@ func BindBMC(command *cobra.Command, flags *BMCFlags) {
 //   - readFile: reads the password file.
 //
 // Returns:
-//   - BMC: the validated settings.
+//   - lanplus.Config: the validated session configuration.
 //   - error: [ErrInvalidSetting] for a missing or invalid value.
-func ResolveBMC(flags *pflag.FlagSet, lookupEnv LookupEnv, readFile ReadFile) (BMC, error) {
+func ResolveBMC(flags *pflag.FlagSet, lookupEnv LookupEnv, readFile ReadFile) (lanplus.Config, error) {
 	host, _ := pick(flags, lookupEnv, flagHost, EnvBMCHost)
 	if host == "" {
-		return BMC{}, fmt.Errorf("%w: BMC host: %w (--%s or $%s)", ErrInvalidSetting, errMissing, flagHost, EnvBMCHost)
+		return lanplus.Config{}, fmt.Errorf("%w: BMC host: %w (--%s or $%s)",
+			ErrInvalidSetting, errMissing, flagHost, EnvBMCHost)
 	}
 
 	username, _ := pick(flags, lookupEnv, flagUsername, EnvBMCUsername)
 	if username == "" {
-		return BMC{}, fmt.Errorf("%w: BMC user name: %w (--%s or $%s)",
+		return lanplus.Config{}, fmt.Errorf("%w: BMC user name: %w (--%s or $%s)",
 			ErrInvalidSetting, errMissing, flagUsername, EnvBMCUsername)
 	}
 
 	password, err := resolvePassword(flags, lookupEnv, readFile)
 	if err != nil {
-		return BMC{}, err
+		return lanplus.Config{}, err
 	}
 
 	suiteList, suitesSource := pick(flags, lookupEnv, flagCipherSuites, EnvBMCCipherSuites)
 
 	suites, err := parseSuites(suiteList)
 	if err != nil {
-		return BMC{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, suitesSource, err)
+		return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, suitesSource, err)
 	}
 
 	timeoutText, timeoutSource := pick(flags, lookupEnv, flagTimeout, EnvBMCTimeout)
 
 	timeout, err := time.ParseDuration(timeoutText)
 	if err != nil || timeout <= 0 {
-		return BMC{}, fmt.Errorf("%w: %s: %q is not a positive duration", ErrInvalidSetting, timeoutSource, timeoutText)
+		return lanplus.Config{}, fmt.Errorf("%w: %s: %q is not a positive duration",
+			ErrInvalidSetting, timeoutSource, timeoutText)
 	}
 
-	return BMC{Address: host, Username: username, Password: password, CipherSuites: suites, Timeout: timeout}, nil
+	return lanplus.Config{
+		Address:      host,
+		Username:     username,
+		Password:     password,
+		BMCKey:       "",
+		CipherSuites: suites,
+		Timeout:      timeout,
+		Retries:      0,
+		Privilege:    0,
+	}, nil
 }
 
 // resolvePassword reads the password from the password file, or from the
