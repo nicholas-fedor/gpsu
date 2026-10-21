@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	versionCmd "github.com/nicholas-fedor/gpsu/internal/cmd/version"
 	"github.com/nicholas-fedor/gpsu/internal/version"
@@ -40,7 +41,10 @@ container.
 
 When gpsu cannot read the sensors, or a temperature crosses a configured
 limit, it hands fan control back to the iDRAC.`,
-		Example: `# Log in to an iDRAC and report what it is.
+		Example: `# Give fan control back to the iDRAC at once.
+gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac
+
+# Log in to an iDRAC and report what it is.
 gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
 # Report the build metadata of the installed binary.
@@ -50,6 +54,7 @@ gpsu version`,
 	}
 	silence(root)
 
+	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
@@ -73,6 +78,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Stdout:    nil,
 		Stderr:    nil,
 		Prober:    nil,
+		Handoffer: nil,
 		LookupEnv: nil,
 		ReadFile:  nil,
 	})

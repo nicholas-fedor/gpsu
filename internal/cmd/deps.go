@@ -6,6 +6,7 @@ package cmd
 import (
 	"io"
 
+	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
@@ -24,6 +25,9 @@ type Dependencies struct {
 
 	// Prober logs in to a BMC for the probe command.
 	Prober probe.Prober
+
+	// Handoffer gives fan control back to a BMC for the handoff command.
+	Handoffer handoff.Handoffer
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

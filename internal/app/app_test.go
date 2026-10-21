@@ -183,3 +183,24 @@ func TestProbeExitCodes(t *testing.T) {
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr.String(), "authentication failed")
 }
+
+// TestHandoffEndToEnd covers gpsu handoff through the real command tree and
+// fake BMC: fans held manually are given back to the iDRAC.
+func TestHandoffEndToEnd(t *testing.T) {
+	t.Parallel()
+
+	server := startBMC(t)
+	env := func(key string) (string, bool) {
+		return map[string]string{"GPSU_BMC_PASSWORD": "calvin"}[key], key == "GPSU_BMC_PASSWORD"
+	}
+
+	var stdout, stderr bytes.Buffer
+
+	code := execute(t.Context(),
+		[]string{"handoff", "--host", server.Addr(), "--username", "gpsu"},
+		Output{Stdout: &stdout, Stderr: &stderr}, env)
+
+	require.Equal(t, exitOK, code, stderr.String())
+	assert.Contains(t, stdout.String(), "controls the fans again")
+	assert.False(t, server.Fans().Manual)
+}

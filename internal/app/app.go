@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
+	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
@@ -77,6 +78,7 @@ func dependencies(out Output, lookupEnv config.LookupEnv) cmd.Dependencies {
 		Stdout:    out.Stdout,
 		Stderr:    out.Stderr,
 		Prober:    probe.New(),
+		Handoffer: handoff.New(),
 		LookupEnv: lookupEnv,
 		ReadFile:  os.ReadFile,
 	}

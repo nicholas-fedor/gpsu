@@ -21,7 +21,7 @@ import (
 func TestNewRoot(t *testing.T) {
 	t.Parallel()
 
-	root := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, LookupEnv: nil, ReadFile: nil})
+	root := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, Handoffer: nil, LookupEnv: nil, ReadFile: nil})
 
 	assert.Equal(t, version.Name, root.Use)
 	assert.True(t, root.SilenceUsage)
@@ -37,7 +37,7 @@ func TestNewRoot(t *testing.T) {
 func TestDocRoot(t *testing.T) {
 	t.Parallel()
 
-	shipped := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, LookupEnv: nil, ReadFile: nil})
+	shipped := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, Handoffer: nil, LookupEnv: nil, ReadFile: nil})
 	documented := DocRoot(t.Context())
 
 	names := func(root interface{ Commands() []*cobra.Command }) []string {
@@ -58,7 +58,7 @@ func TestRunHelp(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root := NewRoot(t.Context(), Dependencies{Stdout: &out, Stderr: &out, Prober: nil, LookupEnv: nil, ReadFile: nil})
+	root := NewRoot(t.Context(), Dependencies{Stdout: &out, Stderr: &out, Prober: nil, Handoffer: nil, LookupEnv: nil, ReadFile: nil})
 	root.SetOut(&out)
 
 	require.NoError(t, runHelp(root, nil))
