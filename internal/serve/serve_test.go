@@ -262,6 +262,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 	assert.Contains(t, body, `gpsu_mode{mode="manual",server="a"} 1`)
 	assert.Contains(t, body, `gpsu_mode{mode="manual",server="b"} 1`)
 	assert.Contains(t, body, "go_goroutines")
+	assert.Contains(t, body, `gpsu_ipmi_request_duration_seconds_count{command="0x30/0x30",server="a"}`)
 
 	cancel()
 	require.NoError(t, <-result)

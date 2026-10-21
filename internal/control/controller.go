@@ -236,6 +236,10 @@ func (c *Controller) Run(ctx context.Context) {
 
 // Tick runs one control step: read, decide, govern, and send.
 //
+// When ctx ends during the read, the tick stops there without sending or
+// recording anything. The controller is stopping, and the failed read is not a
+// reason to hand off.
+//
 // Parameters:
 //   - ctx: cancellation and deadline.
 //
@@ -249,6 +253,10 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
+	if ctx.Err() != nil {
+		return sample
+	}
+
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {

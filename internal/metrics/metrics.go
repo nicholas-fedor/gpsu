@@ -240,7 +240,7 @@ func (r *Recorder) recordReadings(server string, sample *control.Sample) {
 //
 // Returns:
 //   - float64: 1 or 0.
-func boolValue(value bool) float64 { //nolint:revive // Converts a value; it selects no behavior.
+func boolValue(value bool) float64 { //nolint:revive // Converts a value and selects no behavior.
 	if value {
 		return 1
 	}

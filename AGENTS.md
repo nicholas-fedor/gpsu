@@ -13,8 +13,8 @@ task test           # -race over every package, then the 80% coverage gate
 task test:e2e       # ipmitool in Docker against the fake BMC
 task lint           # golangci-lint run, then the betteralign check
 task fmt            # golangci-lint fmt, then betteralign -apply
-task modernize      # fails when go fix would change code; FIX=true applies it
-task fuzz           # every Fuzz target for 30s; FUZZTIME overrides
+task modernize      # fails when go fix would change code, and FIX=true applies it
+task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task changelog      # regenerate CHANGELOG.md with git-cliff
 ```

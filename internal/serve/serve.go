@@ -56,6 +56,18 @@ type Service struct {
 // recorders passes every sample to each recorder.
 type recorders []control.Recorder
 
+// monitors are what observe the controllers.
+type monitors struct {
+	// record receives every sample.
+	record control.Recorder
+
+	// health tracks each server's health.
+	health *health
+
+	// ipmi measures each server's IPMI requests.
+	ipmi *metrics.Instruments
+}
+
 // Log keys.
 const (
 	keyServer  = "server"
@@ -127,7 +139,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	health := newHealth(s.now)
 
-	controllers, err := s.controllers(cfg.Targets, recorders{metrics.New(registry), health}, health)
+	controllers, err := s.controllers(cfg.Targets, monitors{
+		record: recorders{metrics.New(registry), health}, health: health, ipmi: metrics.NewInstruments(registry),
+	})
 	if err != nil {
 		return err
 	}
@@ -181,31 +195,32 @@ func (r recorders) Record(server string, sample *control.Sample) {
 	}
 }
 
-// controllers builds one controller per target and watches its health.
+// controllers builds one controller per target, with its session measured and
+// its health watched.
 //
 // Parameters:
 //   - targets: the servers.
-//   - record: receives every controller's samples.
-//   - health: tracks each server's health.
+//   - watch: what observes the controllers.
 //
 // Returns:
 //   - map[string]*control.Controller: the controllers, by server name.
 //   - error: a configuration a controller rejects.
-func (s *Service) controllers(
-	targets []config.Target, record control.Recorder, health *health,
-) (map[string]*control.Controller, error) {
+func (s *Service) controllers(targets []config.Target, watch monitors) (map[string]*control.Controller, error) {
 	controllers := make(map[string]*control.Controller, len(targets))
 
 	for i := range targets {
 		target := &targets[i]
 
-		controller, err := control.New(&target.Control, s.dial(target.Session), s.log, record)
+		name := target.Control.Name
+		session := watch.ipmi.Instrument(name, s.dial(target.Session))
+
+		controller, err := control.New(&target.Control, session, s.log, watch.record)
 		if err != nil {
-			return nil, fmt.Errorf("server %s: %w", target.Control.Name, err)
+			return nil, fmt.Errorf("server %s: %w", name, err)
 		}
 
-		controllers[target.Control.Name] = controller
-		health.watch(target.Control.Name, target.Control.Interval)
+		controllers[name] = controller
+		watch.health.watch(name, target.Control.Interval)
 	}
 
 	return controllers, nil

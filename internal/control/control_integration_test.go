@@ -264,6 +264,22 @@ func TestRefusedCommand(t *testing.T) {
 	assert.True(t, second.Command.Send, "a command that failed is sent again")
 }
 
+// TestTickStopping covers a tick whose context ended: nothing is sent or
+// recorded, since the controller is stopping.
+func TestTickStopping(t *testing.T) {
+	t.Parallel()
+
+	controller, link, samples := newController(t, fakebmc.Config{}, false)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	sample := controller.Tick(ctx)
+	assert.False(t, sample.Sent)
+	assert.Zero(t, samples.count())
+	assert.False(t, link.Fans().Manual)
+}
+
 // TestRunTicksAndReleases covers the loop on a fake clock: a tick at start and
 // one per interval, and on stop the fans handed back and the session closed.
 func TestRunTicksAndReleases(t *testing.T) {
