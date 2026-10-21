@@ -10,6 +10,7 @@ Taskfile, not Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
 task check          # fmt, vet, modernize, test, lint, vuln: run before every commit
 task build          # static binary in bin/gpsu
 task test           # -race over every package, then the 80% coverage gate
+task test:e2e       # ipmitool in Docker against the fake BMC
 task lint           # golangci-lint run, then the betteralign check
 task fmt            # golangci-lint fmt, then betteralign -apply
 task modernize      # fails when go fix would change code; FIX=true applies it
@@ -31,6 +32,7 @@ Keep a test in the lowest tier that can prove the thing.
 - **Unit (white-box):** `package foo`, `<file>_test.go`, beside the code. testify, `t.Parallel()` unless the test touches package globals or uses `t.Setenv`. Most tests live here.
 - **Integration (black-box):** `package foo_test`, `<package>_integration_test.go`. No build tag, so it runs in `go test ./...`. Exercises a package's exported surface against real collaborators, and never contacts real hardware or an external service.
 - **Fuzz:** `<package>_fuzz_test.go`, with regression seeds under `testdata/fuzz/`. Every decoder of bytes from the network gets one.
+- **E2E:** `//go:build e2e` under `testing/e2e/<area>/`. Not in `go test ./...`. Needs Docker. It runs ipmitool, an independent IPMI implementation, against the fake BMC in `internal/ipmi/fakebmc`, because the lanplus client and the fake BMC share `internal/ipmi/rmcpplus` and cannot catch a mistake they share.
 
 Anything driven by time uses `testing/synctest`.
 
@@ -54,3 +56,4 @@ Prefer the standard library and small code written here over a dependency that d
 - **Hard limits come from configuration only.** Minimum and maximum speed, the slew limit, and the handoff temperatures are never changed by learning.
 - **A completion code other than 0x00 is an error,** never a silent success.
 - **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
+- **A failed login closes what it opened.** Once RAKP Message 4 is verified the BMC holds a session, and an iDRAC has only a few, so every error path after that sends Close Session.

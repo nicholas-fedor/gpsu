@@ -198,6 +198,24 @@ func PeekFormat(packet []byte) (Format, error) {
 	}
 }
 
+// PeekSessionID returns the session ID of a received RMCP+ packet without
+// checking its integrity, so a BMC can find the session whose keys verify it.
+//
+// Parameters:
+//   - packet: the received bytes, starting with the RMCP header.
+//
+// Returns:
+//   - uint32: the session ID field.
+//   - error: [ErrMalformedPacket] for a packet that is not RMCP+.
+func PeekSessionID(packet []byte) (uint32, error) {
+	header, _, err := decodeHeader(packet)
+	if err != nil {
+		return 0, err
+	}
+
+	return header.SessionID, nil
+}
+
 // EncodeV15 wraps an IPMI message in an RMCP header and an IPMI v1.5 session
 // header with authentication type none, session ID zero, and sequence number
 // zero, as sent outside a session.

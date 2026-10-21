@@ -106,10 +106,16 @@ tasks:
               }
               printf "coverage %.1f%% meets the %s%% gate\n", $3, min }'
 
+  test:e2e:
+    desc: "Run the e2e tests, which run ipmitool in Docker against the fake BMC"
+    cmds:
+      - go test -tags e2e -count=1 ./testing/e2e/...
+
   lint:
     desc: "Run golangci-lint and the betteralign struct alignment check"
     cmds:
       - golangci-lint run --config build/golangci-lint/golangci-lint.yaml ./...
+      - golangci-lint run --build-tags e2e --config build/golangci-lint/golangci-lint.yaml ./testing/...
       - betteralign ./...
 
   bench:
