@@ -322,6 +322,14 @@ func TestServeListenFails(t *testing.T) {
 	err := fix.service.Serve(t.Context(), cfg)
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
+
+	past, err := store.Open(t.Context(), cfg.Store.Path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, past.Close()) })
+
+	events, err := past.Events(t.Context(), 10)
+	require.NoError(t, err)
+	assert.Empty(t, events, "nothing started, so nothing stopped")
 }
 
 // TestServeHistoryFails covers a history database that cannot be opened:

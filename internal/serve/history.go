@@ -36,6 +36,9 @@ type history struct {
 
 	// done waits for the writer.
 	done sync.WaitGroup
+
+	// started reports that start ran, so close records the stop.
+	started bool
 }
 
 // auditTimeout bounds writing one audit event.
@@ -81,6 +84,7 @@ func openHistory(
 
 	return &history{
 		log: log, now: now, store: database, writer: writer, stop: func() {}, done: sync.WaitGroup{},
+		started: false,
 	}, nil
 }
 
@@ -102,8 +106,9 @@ func (h *history) audit(ctx context.Context, action, detail string) {
 	}
 }
 
-// close stops the writer once it has written the queue, records the stop, and
-// closes the database. Call it only after every controller has stopped.
+// close stops the writer once it has written the queue, records the stop if
+// the start was recorded, and closes the database. Call it only after every
+// controller has stopped.
 //
 // Parameters:
 //   - ctx: the daemon's context, whose values are kept.
@@ -111,7 +116,9 @@ func (h *history) close(ctx context.Context) {
 	h.stop()
 	h.done.Wait()
 
-	h.audit(ctx, store.ActionStop, "")
+	if h.started {
+		h.audit(ctx, store.ActionStop, "")
+	}
 
 	err := h.store.Close()
 	if err != nil {
@@ -132,4 +139,6 @@ func (h *history) start(ctx context.Context, servers int) {
 
 	h.done.Go(func() { h.writer.Run(writerCtx) })
 	h.audit(ctx, store.ActionStart, strconv.Itoa(servers)+" servers")
+
+	h.started = true
 }
