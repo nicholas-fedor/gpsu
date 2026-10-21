@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // session adapts an in-process fake BMC to [control.Session]. It can hold a
@@ -150,7 +153,13 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	require.NoError(t, err)
 
 	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 1)}
-	cfg := config.Serve{MetricsListen: "127.0.0.1:0", Targets: nil}
+	cfg := config.Serve{
+		MetricsListen: "127.0.0.1:0",
+		Store: config.Store{
+			Path: filepath.Join(t.TempDir(), "gpsu.db"), RawRetention: time.Hour, RollupRetention: time.Hour,
+		},
+		Targets: nil,
+	}
 
 	for _, name := range names {
 		fix.sessions[name] = &session{Server: fakebmc.New(fakebmc.Config{
@@ -262,6 +271,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 	assert.Contains(t, body, `gpsu_mode{mode="manual",server="a"} 1`)
 	assert.Contains(t, body, `gpsu_mode{mode="manual",server="b"} 1`)
 	assert.Contains(t, body, "go_goroutines")
+	assert.Contains(t, body, "gpsu_store_dropped_samples_total 0")
 	assert.Contains(t, body, `gpsu_ipmi_request_duration_seconds_count{command="0x30/0x30",server="a"}`)
 
 	cancel()
@@ -271,6 +281,17 @@ func TestServeControlsAndReleases(t *testing.T) {
 		assert.False(t, fix.manual(name), name)
 		assert.True(t, link.closed.Load(), name)
 	}
+
+	past, err := store.Open(t.Context(), cfg.Store.Path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, past.Close()) })
+
+	events, err := past.Events(t.Context(), 10)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.Equal(t, store.ActionStop, events[0].Action)
+	assert.Equal(t, store.ActionStart, events[1].Action)
+	assert.Equal(t, "2 servers", events[1].Detail)
 }
 
 // TestServePanicReleasesEveryServer covers one controller panicking while
@@ -297,6 +318,21 @@ func TestServeListenFails(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 	cfg.MetricsListen = "127.0.0.1:-1"
+
+	err := fix.service.Serve(t.Context(), cfg)
+	require.Error(t, err)
+	assert.Zero(t, fix.sessions["a"].sends.Load())
+}
+
+// TestServeHistoryFails covers a history database that cannot be opened:
+// Serve fails before any fan is touched.
+func TestServeHistoryFails(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+	cfg.Store.Path = filepath.Join(blocker, "gpsu.db")
 
 	err := fix.service.Serve(t.Context(), cfg)
 	require.Error(t, err)

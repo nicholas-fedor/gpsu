@@ -1,0 +1,135 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// history keeps the samples and the audit log for the daemon's lifetime.
+type history struct {
+	// log records failures.
+	log control.Logger
+
+	// now returns the current time, for audit events.
+	now func() time.Time
+
+	// store is the database.
+	store *store.Store
+
+	// writer stores the samples.
+	writer *store.Writer
+
+	// stop ends the writer.
+	stop context.CancelFunc
+
+	// done waits for the writer.
+	done sync.WaitGroup
+}
+
+// auditTimeout bounds writing one audit event.
+const auditTimeout = 5 * time.Second
+
+// openHistory opens and migrates the database, and registers the writer's
+// counters.
+//
+// Parameters:
+//   - ctx: cancellation for opening and migrating.
+//   - settings: the database settings.
+//   - log: records failures.
+//   - now: returns the current time.
+//   - registerer: where to register the counters.
+//
+// Returns:
+//   - *history: the history, not yet writing.
+//   - error: a database that cannot be opened or migrated.
+func openHistory(
+	ctx context.Context, settings config.Store, log control.Logger, now func() time.Time,
+	registerer prometheus.Registerer,
+) (*history, error) {
+	database, err := store.Open(ctx, settings.Path)
+	if err != nil {
+		return nil, fmt.Errorf("open history: %w", err)
+	}
+
+	writer := store.NewWriter(database, log,
+		store.Retention{Raw: settings.RawRetention, Rollup: settings.RollupRetention})
+
+	registerer.MustRegister(
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Namespace: "gpsu", Subsystem: "store", Name: "dropped_samples_total", Unit: "",
+			Help:        "Samples not stored because the write queue was full.",
+			ConstLabels: nil,
+		}, func() float64 { return float64(writer.Dropped()) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Namespace: "gpsu", Subsystem: "store", Name: "failed_samples_total", Unit: "",
+			Help:        "Samples lost to a failed write.",
+			ConstLabels: nil,
+		}, func() float64 { return float64(writer.Failed()) }),
+	)
+
+	return &history{
+		log: log, now: now, store: database, writer: writer, stop: func() {}, done: sync.WaitGroup{},
+	}, nil
+}
+
+// audit records a daemon event, logging a failure.
+//
+// Parameters:
+//   - ctx: the daemon's context, whose values are kept.
+//   - action: what happened.
+//   - detail: context for it.
+func (h *history) audit(ctx context.Context, action, detail string) {
+	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditTimeout)
+	defer cancel()
+
+	err := h.store.Audit(auditCtx, store.Event{
+		Time: h.now(), Actor: store.ActorDaemon, Action: action, Server: "", Detail: detail,
+	})
+	if err != nil {
+		h.log.Warn(ctx, "Recording an audit event failed", keyError, err)
+	}
+}
+
+// close stops the writer once it has written the queue, records the stop, and
+// closes the database. Call it only after every controller has stopped.
+//
+// Parameters:
+//   - ctx: the daemon's context, whose values are kept.
+func (h *history) close(ctx context.Context) {
+	h.stop()
+	h.done.Wait()
+
+	h.audit(ctx, store.ActionStop, "")
+
+	err := h.store.Close()
+	if err != nil {
+		h.log.Warn(ctx, "Closing the history failed", keyError, err)
+	}
+}
+
+// start runs the writer and records the start.
+//
+// Parameters:
+//   - ctx: the daemon's context, whose values are kept. The writer runs until
+//     close.
+//   - servers: how many servers are controlled.
+func (h *history) start(ctx context.Context, servers int) {
+	writerCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
+
+	h.stop = stop
+
+	h.done.Go(func() { h.writer.Run(writerCtx) })
+	h.audit(ctx, store.ActionStart, strconv.Itoa(servers)+" servers")
+}

@@ -221,6 +221,8 @@ func TestServeEndToEnd(t *testing.T) {
 	require.NoError(t, os.WriteFile(passwordFile, []byte("calvin\n"), 0o600))
 	require.NoError(t, os.WriteFile(configFile, []byte(`metrics:
   listen: 127.0.0.1:0
+store:
+  path: `+filepath.Join(dir, "gpsu.db")+`
 servers:
   - name: r730xd
     host: `+server.Addr()+`

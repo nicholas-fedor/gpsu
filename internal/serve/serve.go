@@ -121,15 +121,18 @@ func New(log control.Logger) *Service {
 }
 
 // Serve runs one controller per target and serves /metrics, /healthz, and
-// /readyz, until ctx ends or a controller panics.
+// /readyz, until ctx ends or a controller panics. The history database is
+// opened before anything else, and closed after every controller has handed
+// its fans back.
 //
 // Parameters:
 //   - ctx: ends the daemon.
 //   - cfg: the servers and the listener.
 //
 // Returns:
-//   - error: an invalid controller configuration, a listener that cannot
-//     start, [ErrPanic], or [ErrListener]. Nil when ctx ended.
+//   - error: a history database that cannot be opened, an invalid
+//     controller configuration, a listener that cannot start, [ErrPanic], or
+//     [ErrListener]. Nil when ctx ended.
 func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(
@@ -139,8 +142,16 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	health := newHealth(s.now)
 
+	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry)
+	if err != nil {
+		return err
+	}
+
+	defer past.close(ctx)
+
 	controllers, err := s.controllers(cfg.Targets, monitors{
-		record: recorders{metrics.New(registry), health}, health: health, ipmi: metrics.NewInstruments(registry),
+		record: recorders{metrics.New(registry), health, past.writer},
+		health: health, ipmi: metrics.NewInstruments(registry),
 	})
 	if err != nil {
 		return err
@@ -150,6 +161,8 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	if err != nil {
 		return fmt.Errorf("listen for metrics on %s: %w", cfg.MetricsListen, err)
 	}
+
+	past.start(ctx, len(controllers))
 
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

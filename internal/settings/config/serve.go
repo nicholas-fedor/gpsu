@@ -21,6 +21,21 @@ type Serve struct {
 
 	// Targets are the servers to control.
 	Targets []Target
+
+	// Store is the database of samples and events.
+	Store Store
+}
+
+// Store is the resolved configuration of the database of samples and events.
+type Store struct {
+	// Path is the database file.
+	Path string
+
+	// RawRetention is how long every tick's sample is kept.
+	RawRetention time.Duration
+
+	// RollupRetention is how long the five-minute summaries are kept.
+	RollupRetention time.Duration
 }
 
 // Target is one server to control: how to reach its BMC, and how to control
@@ -49,6 +64,16 @@ const (
 
 	// DefaultInterval is the time between control ticks.
 	DefaultInterval = 10 * time.Second
+
+	// DefaultStorePath is the database file, on the persistent volume.
+	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
+
+	// DefaultRawRetention keeps every tick's sample for two weeks.
+	DefaultRawRetention = 14 * 24 * time.Hour
+
+	// DefaultRollupRetention keeps the five-minute summaries for 400 days,
+	// so a year can be compared with the one before.
+	DefaultRollupRetention = 400 * 24 * time.Hour
 )
 
 // LoadServe reads, decodes, and resolves a configuration file.

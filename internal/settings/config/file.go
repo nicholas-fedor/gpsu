@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -19,6 +20,9 @@ type File struct {
 	// Metrics configures the metrics and health listener.
 	Metrics Metrics `json:"metrics" yaml:"metrics"`
 
+	// Store configures the database of samples and events.
+	Store StoreSettings `json:"store" yaml:"store"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -27,6 +31,20 @@ type File struct {
 type Metrics struct {
 	// Listen is the address to listen on, such as ":9465".
 	Listen string `json:"listen" yaml:"listen"`
+}
+
+// StoreSettings configure the database of samples and events. Fields left out
+// take their defaults.
+type StoreSettings struct {
+	// RawRetention is how long every tick's sample is kept.
+	RawRetention *time.Duration `json:"rawRetention,omitempty" yaml:"rawRetention,omitempty"`
+
+	// RollupRetention is how long the five-minute summaries are kept.
+	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
+
+	// Path is the database file. It must be on local block storage, since
+	// the database's write-ahead log does not work on network file systems.
+	Path string `json:"path" yaml:"path"`
 }
 
 // Server is one server's entry in the configuration file. Fields left out take
@@ -126,6 +144,10 @@ var (
 	// a policy.
 	errPolicyChoice = errors.New("set exactly one of template and policy")
 
+	// errQueryInPath reports a database path with a "?", which would start
+	// the driver's connection parameters.
+	errQueryInPath = errors.New("path must not contain \"?\"")
+
 	// errNoInletSensor reports a policy that requires an inlet sensor the
 	// selectors cannot find.
 	errNoInletSensor = errors.New("the policy requires an inlet temperature, but no inlet sensor is selected")
@@ -161,7 +183,12 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
 	}
 
-	serve := Serve{MetricsListen: f.Metrics.Listen, Targets: make([]Target, 0, len(f.Servers))}
+	store, err := f.Store.Resolve()
+	if err != nil {
+		return Serve{}, err
+	}
+
+	serve := Serve{MetricsListen: f.Metrics.Listen, Store: store, Targets: make([]Target, 0, len(f.Servers))}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
 	}
@@ -184,6 +211,45 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	}
 
 	return serve, nil
+}
+
+// Resolve applies the defaults to the store settings and validates them.
+//
+// Returns:
+//   - Store: the store settings.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s StoreSettings) Resolve() (Store, error) {
+	store := Store{Path: s.Path, RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention}
+
+	if store.Path == "" {
+		store.Path = DefaultStorePath
+	}
+
+	if strings.ContainsRune(store.Path, '?') {
+		return Store{}, fmt.Errorf("%w: store.path: %w: %q", ErrInvalidSetting, errQueryInPath, store.Path)
+	}
+
+	for _, retention := range []struct {
+		override *time.Duration
+		target   *time.Duration
+		key      string
+	}{
+		{override: s.RawRetention, target: &store.RawRetention, key: "rawRetention"},
+		{override: s.RollupRetention, target: &store.RollupRetention, key: "rollupRetention"},
+	} {
+		if retention.override == nil {
+			continue
+		}
+
+		if *retention.override <= 0 {
+			return Store{}, fmt.Errorf("%w: store.%s: %w: %s",
+				ErrInvalidSetting, retention.key, util.ErrNotPositiveDuration, *retention.override)
+		}
+
+		*retention.target = *retention.override
+	}
+
+	return store, nil
 }
 
 // Resolve applies the defaults to one server, validates it, and reads its

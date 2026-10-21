@@ -38,6 +38,9 @@ func TestLoadServeMinimal(t *testing.T) {
 
 	assert.Equal(t, Serve{
 		MetricsListen: DefaultMetricsListen,
+		Store: Store{
+			Path: DefaultStorePath, RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
+		},
 		Targets: []Target{{
 			Session: lanplus.Config{
 				Address: "idrac.example", Username: "gpsu", Password: "hunter2", BMCKey: "",
@@ -59,6 +62,10 @@ func TestLoadServeFull(t *testing.T) {
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
 		"config.yaml": `metrics:
   listen: 127.0.0.1:9000
+store:
+  path: /data/gpsu.db
+  rawRetention: 72h
+  rollupRetention: 8760h
 servers:
   - name: lab
     host: 192.0.2.10:6230
@@ -92,6 +99,8 @@ servers:
 	limits.MinPercent, limits.HandoffHold = 20, 5*time.Minute
 
 	assert.Equal(t, "127.0.0.1:9000", serve.MetricsListen)
+	assert.Equal(t, Store{Path: "/data/gpsu.db", RawRetention: 72 * time.Hour, RollupRetention: 8760 * time.Hour},
+		serve.Store)
 	assert.Equal(t, []uint8{3}, target.Session.CipherSuites)
 	assert.Equal(t, 5*time.Second, target.Session.Timeout)
 	assert.Equal(t, 30*time.Second, target.Control.Interval)
@@ -123,6 +132,8 @@ func TestLoadServeRejects(t *testing.T) {
 		config string
 	}{
 		{name: "no servers", config: "servers: []\n"},
+		{name: "query in store path", config: "store: {path: 'gpsu.db?mode=ro'}\nservers:" + server},
+		{name: "zero retention", config: "store: {rawRetention: 0s}\nservers:" + server},
 		{name: "unknown key", config: "servers:" + server + "    color: blue\n"},
 		{name: "duplicate name", config: "servers:" + server + server},
 		{name: "no name", config: "servers:\n  - {host: h, username: u, passwordFile: password, template: quiet}\n"},
