@@ -73,8 +73,8 @@ func (k *SessionKeys) authCode(data []byte) []byte {
 // decrypt reverses encrypt and checks the confidentiality pad.
 //
 // IPMI v2.0 rev 1.1 Table 13-20 gives a pad length of 0 to 15, but a BMC
-// whose AES-CBC implementation always pads, as OpenSSL does, sends 16 when the
-// payload is already aligned. A pad of 16 is accepted, and every pad byte is
+// whose AES-CBC implementation always pads sends 16 when the payload is
+// already aligned. A pad of 16 is accepted, and every pad byte is
 // still checked.
 //
 // Parameters:

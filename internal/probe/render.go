@@ -88,7 +88,7 @@ func Render(report Report) string {
 }
 
 // renderSensors formats the sensor table: number, name, entity, and reading,
-// the way ipmitool's "sdr elist" identifies them.
+// the fields that identify a sensor in the configuration.
 //
 // Parameters:
 //   - sensors: the sensors.

@@ -110,7 +110,7 @@ func (s *Session) checkChannel(ctx context.Context, privilege ipmi.Privilege) er
 // IPMI v2.0 rev 1.1 §13.17 and §13.18.
 //
 // An administrator session asks for the highest privilege that matches the
-// proposal, as ipmitool does, and Set Session Privilege Level raises it after
+// proposal, as common IPMI clients do, and Set Session Privilege Level raises it after
 // authentication. Any other level is asked for by name.
 //
 // Parameters:

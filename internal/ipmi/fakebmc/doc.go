@@ -11,6 +11,6 @@
 // packets and expire sessions to exercise retries and reconnects.
 //
 // It shares the rmcpplus package with the client, so the two cannot catch a
-// mistake they share. The e2e tests run ipmitool against it, an independent
-// implementation, to rule that out.
+// mistake they share. The e2e tests run an independent IPMI implementation
+// against it to rule that out.
 package fakebmc

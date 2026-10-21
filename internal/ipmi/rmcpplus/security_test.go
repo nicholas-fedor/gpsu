@@ -31,8 +31,8 @@ func keysWithAES(t *testing.T, key []byte) *SessionKeys {
 }
 
 // TestDecryptKnownAnswers covers AES-CBC-128 payloads encrypted by another
-// implementation. The vectors come from the gebn/bmc test suite. One has a
-// 16-byte pad, which an OpenSSL-based BMC sends for an aligned payload.
+// implementation. One has a 16-byte pad, which a BMC whose AES-CBC always pads
+// sends for an aligned payload.
 func TestDecryptKnownAnswers(t *testing.T) {
 	t.Parallel()
 

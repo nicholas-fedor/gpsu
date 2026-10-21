@@ -11,8 +11,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
-// Sensor numbers of the R730xd-like profile. They follow the numbers ipmitool
-// shows for a 13th generation PowerEdge, such as "Inlet Temp | 04h".
+// Sensor numbers of the R730xd-like profile. They follow the numbers a 13th
+// generation PowerEdge reports, such as 04h for the inlet temperature.
 const (
 	// R730xdExhaust is the exhaust temperature sensor.
 	R730xdExhaust uint8 = 0x01
@@ -84,8 +84,8 @@ const (
 // temperatures, inlet and exhaust temperatures, six fans, and power
 // consumption, at idle readings.
 //
-// The names, numbers, and entities follow what ipmitool shows for a 13th
-// generation PowerEdge. The conversion factors and thresholds are plausible
+// The names, numbers, and entities follow what a 13th generation PowerEdge
+// reports. The conversion factors and thresholds are plausible
 // stand-ins, not copied from a real repository.
 //
 // Returns:

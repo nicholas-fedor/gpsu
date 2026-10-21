@@ -38,7 +38,7 @@ Anything driven by time uses `testing/synctest`.
 
 ## Doc comments
 
-Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections, omitting a section with nothing in it. Comments describe what the code does now and why, never its history. Every `//nolint` names the linter and gives a reason.
+Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections, omitting a section with nothing in it. Comments describe what the code does now and why, never its history. They cite specifications by name, version, section, and table, and never mention other projects or their files. A test that runs another tool may name the tool it runs. Every `//nolint` names the linter and gives a reason.
 
 ## Docs
 

@@ -1,8 +1,8 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package lanplus is gpsu's IPMI v2.0 RMCP+ client, the "lanplus" interface
-// of ipmitool.
+// Package lanplus is gpsu's IPMI v2.0 RMCP+ client, the interface commonly
+// called "lanplus".
 //
 // [Open] establishes one authenticated, encrypted session with a BMC over
 // UDP:

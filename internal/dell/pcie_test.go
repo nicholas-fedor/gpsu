@@ -15,8 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/mocks"
 )
 
-// TestPCIeCoolingQuery covers the query bytes and both answers, as
-// PowerEdge-IPMItools documents them.
+// TestPCIeCoolingQuery covers the query bytes and both answers.
 func TestPCIeCoolingQuery(t *testing.T) {
 	t.Parallel()
 
