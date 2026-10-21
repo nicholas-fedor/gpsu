@@ -9,8 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nicholas-fedor/gpsu/internal/cmd/probe"
-	"github.com/nicholas-fedor/gpsu/internal/cmd/version"
+	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
+	versionCmd "github.com/nicholas-fedor/gpsu/internal/cmd/version"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
 // NewRoot returns the gpsu command tree wired to deps.
@@ -30,7 +31,7 @@ import (
 //   - *cobra.Command: the root command.
 func NewRoot(ctx context.Context, deps Dependencies) *cobra.Command {
 	root := &cobra.Command{
-		Use:   "gpsu",
+		Use:   version.Name,
 		Short: "Fan control for Dell PowerEdge servers over IPMI",
 		Long: `gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
 their own temperature sensors. It talks to each server's iDRAC over
@@ -49,8 +50,8 @@ gpsu version`,
 	}
 	silence(root)
 
-	root.AddCommand(probe.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
-	root.AddCommand(version.NewCommand(deps.Stdout))
+	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
+	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
 	return root
 }

@@ -23,7 +23,7 @@ func TestNewRoot(t *testing.T) {
 
 	root := NewRoot(t.Context(), Dependencies{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Prober: nil, LookupEnv: nil, ReadFile: nil})
 
-	assert.Equal(t, version.Name, root.Use, "the command tree and the version line name the program alike")
+	assert.Equal(t, version.Name, root.Use)
 	assert.True(t, root.SilenceUsage)
 	assert.True(t, root.SilenceErrors)
 

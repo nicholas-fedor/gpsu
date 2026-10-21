@@ -1633,6 +1633,11 @@ linters:
         #     # Multiple packages can use an empty alias.
         #     - pkg: errors
         #       alias: ""
+        # A command package shares its name with the domain package it calls,
+        # such as internal/cmd/version and internal/version, so a file that
+        # needs both aliases the command package as <name>Cmd.
+        - pkg: github.com/nicholas-fedor/gpsu/internal/cmd/(\w+)
+          alias: ${1}Cmd
         - pkg: github.com/gofiber/fiber/v3
           alias: fiber
         - pkg: github.com/mdp/qrterminal/v3
@@ -2052,6 +2057,11 @@ linters:
         # default arm matches the safe case on purpose.
         - name: identical-switch-branches
           disabled: true
+        # Allows the <name>Cmd aliases importas requires for command packages,
+        # such as probeCmd.
+        - name: import-alias-naming
+          arguments:
+            - "^[a-z][a-zA-Z0-9]*$"
         - name: cognitive-complexity
           arguments: [20]
         - name: cyclomatic
