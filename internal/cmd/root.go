@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
+	"github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	"github.com/nicholas-fedor/gpsu/internal/cmd/version"
 )
 
@@ -28,7 +29,7 @@ import (
 //
 // Returns:
 //   - *cobra.Command: the root command.
-func NewRoot(_ context.Context, deps Dependencies) *cobra.Command {
+func NewRoot(ctx context.Context, deps Dependencies) *cobra.Command {
 	root := &cobra.Command{
 		Use:   options.Name,
 		Short: "Fan control for Dell PowerEdge servers over IPMI",
@@ -39,13 +40,17 @@ container.
 
 When gpsu cannot read the sensors, or a temperature crosses a configured
 limit, it hands fan control back to the iDRAC.`,
-		Example: `# Report the build metadata of the installed binary.
+		Example: `# Log in to an iDRAC and report what it is.
+gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
+
+# Report the build metadata of the installed binary.
 gpsu version`,
 		Args: cobra.NoArgs,
 		RunE: runHelp,
 	}
 	silence(root)
 
+	root.AddCommand(probe.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(version.NewCommand(deps.Stdout, deps.Version))
 
 	return root
@@ -65,9 +70,12 @@ gpsu version`,
 //   - *cobra.Command: the root command, safe to introspect.
 func DocRoot(ctx context.Context) *cobra.Command {
 	return NewRoot(ctx, Dependencies{
-		Stdout:  nil,
-		Stderr:  nil,
-		Version: "",
+		Stdout:    nil,
+		Stderr:    nil,
+		Prober:    nil,
+		LookupEnv: nil,
+		ReadFile:  nil,
+		Version:   "",
 	})
 }
 

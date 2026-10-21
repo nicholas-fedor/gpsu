@@ -31,7 +31,7 @@ const (
 // Returns:
 //   - int: process status code.
 func Run(ctx context.Context) int {
-	return execute(ctx, os.Args[1:], stdStreams())
+	return execute(ctx, os.Args[1:], stdStreams(), os.LookupEnv)
 }
 
 // execute runs one gpsu invocation with explicit arguments and streams.
@@ -43,11 +43,12 @@ func Run(ctx context.Context) int {
 //   - ctx: cancellation and deadline.
 //   - args: command-line arguments without the program name.
 //   - out: process streams.
+//   - lookupEnv: reads environment variables.
 //
 // Returns:
 //   - int: 0 on success, 2 for an invalid setting, otherwise 1.
-func execute(ctx context.Context, args []string, out Output) int {
-	root := cmd.NewRoot(ctx, dependencies(out))
+func execute(ctx context.Context, args []string, out Output, lookupEnv options.LookupEnv) int {
+	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv))
 	root.SetArgs(args)
 	root.SetOut(out.Stdout)
 	root.SetErr(out.Stderr)
@@ -66,14 +67,18 @@ func execute(ctx context.Context, args []string, out Output) int {
 //
 // Parameters:
 //   - out: process streams.
+//   - lookupEnv: reads environment variables.
 //
 // Returns:
 //   - cmd.Dependencies: wired command inputs.
-func dependencies(out Output) cmd.Dependencies {
+func dependencies(out Output, lookupEnv options.LookupEnv) cmd.Dependencies {
 	return cmd.Dependencies{
-		Stdout:  out.Stdout,
-		Stderr:  out.Stderr,
-		Version: newVersion(),
+		Stdout:    out.Stdout,
+		Stderr:    out.Stderr,
+		Prober:    bmcProber{},
+		LookupEnv: lookupEnv,
+		ReadFile:  os.ReadFile,
+		Version:   newVersion(),
 	}
 }
 

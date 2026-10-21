@@ -83,11 +83,23 @@ func TestRun(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 
-			code := execute(t.Context(), test.args, Output{Stdout: &stdout, Stderr: &stderr})
+			code := execute(t.Context(), test.args, Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
 
 			assert.Equal(t, test.wantCode, code)
 			assert.Contains(t, stdout.String(), test.wantStdout)
 			assert.Contains(t, stderr.String(), test.wantStderr)
 		})
 	}
+}
+
+// noEnv is an empty environment, so tests never read the real one.
+//
+// Parameters:
+//   - key: unused.
+//
+// Returns:
+//   - string: always empty.
+//   - bool: always false.
+func noEnv(_ string) (string, bool) {
+	return "", false
 }
