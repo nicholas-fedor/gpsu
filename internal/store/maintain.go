@@ -14,7 +14,8 @@ import (
 const bucket = 5 * time.Minute
 
 // Maintain rolls every finished five-minute bucket not yet summarized up into
-// a summary, then deletes samples and summaries past their retention.
+// a summary, then deletes samples and summaries past their retention and
+// sessions past their expiry.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -54,6 +55,10 @@ func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention
 	if err == nil {
 		err = s.exec(ctx, tx, "DELETE FROM sample_rollups WHERE bucket_ms < $1",
 			now.Add(-retention.Rollup).UnixMilli())
+	}
+
+	if err == nil {
+		err = s.exec(ctx, tx, "DELETE FROM sessions WHERE expires_ms > 0 AND expires_ms <= $1", now.UnixMilli())
 	}
 
 	if err == nil {

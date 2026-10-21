@@ -113,11 +113,14 @@ func TestOpenAgain(t *testing.T) {
 
 			again := openStore(t, driver, source)
 
+			migrations, err := loadMigrations(again.dialect.migrationDir)
+			require.NoError(t, err)
+
 			var applied int
 
 			require.NoError(t, again.db.QueryRowContext(t.Context(), "SELECT count(*) FROM schema_migrations").
 				Scan(&applied))
-			assert.Equal(t, 1, applied)
+			assert.Len(t, migrations, applied)
 		})
 	}
 }
