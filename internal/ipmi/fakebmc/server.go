@@ -86,6 +86,39 @@ var errListen = errors.New("fakebmc: listen")
 //   - *Server: the running server.
 //   - error: a failure to listen.
 func Start(cfg Config) (*Server, error) {
+	server := New(cfg)
+
+	if server.cfg.ListenAddress == "" {
+		server.cfg.ListenAddress = localhost
+	}
+
+	address, err := net.ResolveUDPAddr("udp", server.cfg.ListenAddress)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errListen, err)
+	}
+
+	server.conn, err = net.ListenUDP("udp", address)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errListen, err)
+	}
+
+	server.done = make(chan struct{})
+
+	go server.serve()
+
+	return server, nil
+}
+
+// New returns a fake BMC that only answers in process, through
+// [Server.Send]. It opens no socket, so tests driven by [testing/synctest]
+// can use it.
+//
+// Parameters:
+//   - cfg: the fake BMC's configuration.
+//
+// Returns:
+//   - *Server: the fake BMC.
+func New(cfg Config) *Server {
 	if cfg.Handler == nil {
 		cfg.Handler = DefaultHandler
 	}
@@ -94,24 +127,10 @@ func Start(cfg Config) (*Server, error) {
 		cfg.Suites = []rmcpplus.CipherSuite{rmcpplus.Suite3, rmcpplus.Suite17}
 	}
 
-	if cfg.ListenAddress == "" {
-		cfg.ListenAddress = localhost
-	}
-
-	address, err := net.ResolveUDPAddr("udp", cfg.ListenAddress)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errListen, err)
-	}
-
-	conn, err := net.ListenUDP("udp", address)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errListen, err)
-	}
-
-	server := &Server{
-		conn:        conn,
+	return &Server{
+		conn:        nil,
 		sessions:    map[uint32]*session{},
-		done:        make(chan struct{}),
+		done:        nil,
 		handled:     nil,
 		cfg:         cfg,
 		mu:          sync.Mutex{},
@@ -120,10 +139,6 @@ func Start(cfg Config) (*Server, error) {
 		fans:        FanState{Speed: 0, Manual: false, PCIeCooling: true},
 		reservation: 0,
 	}
-
-	go server.serve()
-
-	return server, nil
 }
 
 // ActiveSessions returns how many sessions are active now.
@@ -148,8 +163,12 @@ func (s *Server) ActiveSessions() int {
 // Addr returns the address the server listens on.
 //
 // Returns:
-//   - string: the host and port.
+//   - string: the host and port, or empty for an in-process server.
 func (s *Server) Addr() string {
+	if s.conn == nil {
+		return ""
+	}
+
 	return s.conn.LocalAddr().String()
 }
 
@@ -158,6 +177,10 @@ func (s *Server) Addr() string {
 // Returns:
 //   - error: a failure to close the socket.
 func (s *Server) Close() error {
+	if s.conn == nil {
+		return nil
+	}
+
 	err := s.conn.Close()
 	<-s.done
 

@@ -1,0 +1,329 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package control_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
+)
+
+// session adapts an in-process fake BMC to [control.Session].
+type session struct {
+	*fakebmc.Server
+
+	// closed reports a closed session.
+	closed bool
+}
+
+// Close records that the controller closed its session.
+//
+// Parameters:
+//   - ctx: unused.
+//
+// Returns:
+//   - error: always nil.
+func (s *session) Close(context.Context) error {
+	s.closed = true
+
+	return nil
+}
+
+// recorder keeps every sample, and panics on demand.
+type recorder struct {
+	// samples are the recorded samples.
+	samples []control.Sample
+
+	// mu guards samples.
+	mu sync.Mutex
+
+	// panicAt panics on this sample number, from 1, when set.
+	panicAt int
+}
+
+// Record keeps a sample.
+//
+// Parameters:
+//   - server: unused.
+//   - sample: the sample.
+func (r *recorder) Record(_ string, sample control.Sample) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.samples = append(r.samples, sample)
+
+	if len(r.samples) == r.panicAt {
+		panic("recorder failure")
+	}
+}
+
+// count returns how many samples were recorded.
+//
+// Returns:
+//   - int: the count.
+func (r *recorder) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return len(r.samples)
+}
+
+// logger discards every message.
+type logger struct{}
+
+// Debug discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Warn(context.Context, string, ...any) {}
+
+// testLimits keep speeds within 10 to 100 percent and reassert every minute.
+var testLimits = control.Limits{
+	ReassertEvery: time.Minute, HandoffHold: time.Minute,
+	MinPercent: 10, MaxPercent: 100, MaxStepDown: 5, ReturnMargin: 3,
+}
+
+// newController builds a controller for an R730xd-like fake BMC with the
+// legacy template.
+//
+// Parameters:
+//   - t: the test.
+//   - bmc: the fake BMC's settings. Sensors and Power default to the
+//     R730xd profile.
+//   - observe: whether to run in observe mode.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - *session: its session.
+//   - *recorder: its recorder.
+func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Controller, *session, *recorder) {
+	t.Helper()
+
+	if bmc.Sensors == nil {
+		bmc.Sensors = fakebmc.R730xdSensors()
+	}
+
+	if bmc.Power == nil {
+		bmc.Power = fakebmc.R730xdPowerReading()
+	}
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	link := &session{Server: fakebmc.New(bmc), closed: false}
+	samples := &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0}
+
+	controller, err := control.New(&control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: 10 * time.Second, Observe: observe,
+	}, link, logger{}, samples)
+	require.NoError(t, err)
+
+	return controller, link, samples
+}
+
+// TestTickControls covers a normal tick: the readings, the legacy decision,
+// and the fans taken over at that speed.
+func TestTickControls(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+	sample := controller.Tick(t.Context())
+	require.NoError(t, sample.ReadErr)
+	require.NoError(t, sample.SendErr)
+
+	assert.Equal(t, []float64{40, 42}, sample.Readings.CPUs)
+	assert.InDelta(t, 22, sample.Readings.Inlet, 0)
+	assert.InDelta(t, 31, sample.Readings.Exhaust, 0)
+	assert.Len(t, sample.Fans, 6)
+	assert.InDelta(t, 3600, sample.Fans[0].RPM, 0)
+	require.NotNil(t, sample.Power)
+	assert.Equal(t, uint16(112), sample.Power.Current)
+
+	assert.InDelta(t, 56, sample.Decision.ControlTemp, 0, "an average of 41 plus 15 for a 22-degree inlet")
+	assert.Equal(t, control.Command{Mode: control.ModeManual, Percent: 11, Send: true}, sample.Command)
+	assert.True(t, sample.Sent)
+	assert.Equal(t, fakebmc.FanState{Speed: 11, Manual: true, PCIeCooling: true}, link.Fans())
+}
+
+// TestTickHandsOff covers a hot CPU handing control to the iDRAC.
+func TestTickHandsOff(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	controller.Tick(t.Context())
+
+	link.SetReading(fakebmc.R730xdCPU1, 75, false)
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, control.ReasonControlTemp, sample.Command.Reason)
+	assert.False(t, link.Fans().Manual)
+}
+
+// TestObserve covers observe mode: decisions are made and recorded, and the
+// fans are never touched, not even on stop.
+func TestObserve(t *testing.T) {
+	t.Parallel()
+
+	controller, link, samples := newController(t, fakebmc.Config{}, true)
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, uint8(11), sample.Command.Percent)
+	assert.False(t, sample.Sent)
+	assert.True(t, sample.Observe)
+	assert.False(t, link.Fans().Manual)
+	assert.Equal(t, 1, samples.count())
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	controller.Run(ctx)
+
+	assert.Zero(t, link.Fans().Speed, "no command was ever sent")
+	assert.True(t, link.closed)
+}
+
+// TestReadFailure covers a failed read handing control to the iDRAC, and the
+// next tick discovering the sensors again and taking control back.
+func TestReadFailure(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	controller.Tick(t.Context())
+
+	link.Drop(1)
+
+	failed := controller.Tick(t.Context())
+	require.ErrorIs(t, failed.ReadErr, fakebmc.ErrDropped)
+	assert.Equal(t, control.ReasonReadFailed, failed.Command.Reason)
+	assert.False(t, link.Fans().Manual)
+
+	recovered := controller.Tick(t.Context())
+	require.NoError(t, recovered.ReadErr)
+	assert.Equal(t, control.ModeAuto, recovered.Command.Mode, "the handoff holds for a minute")
+}
+
+// TestNoCPUSensor covers a repository without the selected CPU sensors: the
+// read fails and control stays with the iDRAC.
+func TestNoCPUSensor(t *testing.T) {
+	t.Parallel()
+
+	controller, _, _ := newController(t, fakebmc.Config{Sensors: fakebmc.R730xdSensors()[:2]}, false)
+
+	sample := controller.Tick(t.Context())
+	require.ErrorIs(t, sample.ReadErr, control.ErrNoCPUSensor)
+	assert.Equal(t, control.ModeAuto, sample.Command.Mode)
+}
+
+// TestRefusedCommand covers an iDRAC that rejects Dell's commands: the
+// failure is recorded and the command stays due.
+func TestRefusedCommand(t *testing.T) {
+	t.Parallel()
+
+	controller, _, _ := newController(t, fakebmc.Config{RejectDellCommands: true}, false)
+
+	first := controller.Tick(t.Context())
+	require.Error(t, first.SendErr)
+	assert.False(t, first.Sent)
+
+	second := controller.Tick(t.Context())
+	assert.True(t, second.Command.Send, "a command that failed is sent again")
+}
+
+// TestRunTicksAndReleases covers the loop on a fake clock: a tick at start and
+// one per interval, and on stop the fans handed back and the session closed.
+func TestRunTicksAndReleases(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, samples := newController(t, fakebmc.Config{}, false)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			controller.Run(ctx)
+		}()
+
+		time.Sleep(25 * time.Second)
+		synctest.Wait()
+
+		assert.Equal(t, 3, samples.count(), "ticks at 0, 10, and 20 seconds")
+		assert.True(t, link.Fans().Manual)
+
+		cancel()
+		<-done
+
+		assert.False(t, link.Fans().Manual)
+		assert.True(t, link.closed)
+	})
+}
+
+// TestRunReleasesOnPanic covers a panic during a tick: the fans are handed
+// back and the session closed before the panic continues.
+func TestRunReleasesOnPanic(t *testing.T) {
+	t.Parallel()
+
+	controller, link, samples := newController(t, fakebmc.Config{}, false)
+	samples.panicAt = 1
+
+	assert.Panics(t, func() { controller.Run(t.Context()) })
+	assert.False(t, link.Fans().Manual)
+	assert.True(t, link.closed)
+}
+
+// TestNewRejectsInvalidConfig covers each part of the configuration New
+// checks.
+func TestNewRejectsInvalidConfig(t *testing.T) {
+	t.Parallel()
+
+	policy, err := control.Template(control.TemplateQuiet)
+	require.NoError(t, err)
+
+	valid := control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: time.Second, Observe: false,
+	}
+
+	for name, change := range map[string]func(*control.Config){
+		"policy":   func(c *control.Config) { c.Policy.Curve = nil },
+		"limits":   func(c *control.Config) { c.Limits.MaxStepDown = 0 },
+		"sensors":  func(c *control.Config) { c.Sensors.CPUs = nil },
+		"interval": func(c *control.Config) { c.Interval = 0 },
+	} {
+		cfg := valid
+		change(&cfg)
+
+		_, err := control.New(&cfg, &session{Server: fakebmc.New(fakebmc.Config{}), closed: false}, logger{}, &recorder{})
+		require.ErrorIs(t, err, control.ErrConfig, name)
+	}
+}

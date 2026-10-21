@@ -1,0 +1,376 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package control
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+)
+
+// Session carries a controller's requests to one BMC and closes when the
+// controller stops. A reconnecting lanplus client implements it.
+type Session interface {
+	ipmi.Sender
+
+	// Close ends the session.
+	//
+	// Parameters:
+	//   - ctx: cancellation for the Close Session request.
+	//
+	// Returns:
+	//   - error: a failure to close.
+	Close(ctx context.Context) error
+}
+
+// Logger records what a controller does. Messages are static, and args are
+// key-value pairs.
+type Logger interface {
+	// Debug records detail useful when diagnosing a problem.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Debug(ctx context.Context, msg string, args ...any)
+
+	// Info records a change worth knowing about, such as a mode change.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Info(ctx context.Context, msg string, args ...any)
+
+	// Warn records a failure the controller recovers from.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Warn(ctx context.Context, msg string, args ...any)
+}
+
+// Recorder receives every tick's sample, such as for metrics.
+type Recorder interface {
+	// Record takes one sample.
+	//
+	// Parameters:
+	//   - server: the server's name.
+	//   - sample: the tick's sample.
+	Record(server string, sample Sample)
+}
+
+// Config is one server's controller configuration.
+type Config struct {
+	// Name identifies the server in logs and metrics.
+	Name string
+
+	// Sensors select the temperatures the policy reads.
+	Sensors Sensors
+
+	// Policy decides the fan speed.
+	Policy Policy
+
+	// Limits are the hard limits.
+	Limits Limits
+
+	// Interval is the time between ticks.
+	Interval time.Duration
+
+	// Observe decides and records without sending any fan command.
+	Observe bool
+}
+
+// Sample is what one tick saw and did.
+type Sample struct {
+	// Time is when the tick ran.
+	Time time.Time
+
+	// ReadErr is the read failure, or nil.
+	ReadErr error
+
+	// SendErr is the failure to send the command, or nil.
+	SendErr error
+
+	// Power is the DCMI power reading, or nil.
+	Power *dcmi.PowerReading
+
+	// Command is the governor's command.
+	Command Command
+
+	// Fans are the fan speeds that read.
+	Fans []Fan
+
+	// Decision is the policy's decision.
+	Decision Decision
+
+	// Readings are the temperatures.
+	Readings Readings
+
+	// Sent reports that the command reached the BMC.
+	Sent bool
+
+	// Observe reports a tick that sent nothing by design.
+	Observe bool
+}
+
+// Controller runs one server's control loop.
+type Controller struct {
+	// session carries requests to the BMC.
+	session Session
+
+	// log records what the controller does.
+	log Logger
+
+	// recorder receives every sample.
+	recorder Recorder
+
+	// governor applies the hard limits.
+	governor *Governor
+
+	// sensors are the discovered sensors, or nil until discovery succeeds.
+	sensors *discovery
+
+	// cfg is the configuration.
+	cfg Config
+}
+
+// Log keys.
+const (
+	keyServer  = "server"
+	keyMode    = "mode"
+	keyPercent = "percent"
+	keyReason  = "reason"
+	keyControl = "control_temp"
+	keyError   = "error"
+)
+
+// releaseTimeout bounds the handoff sent when the controller stops.
+const releaseTimeout = 10 * time.Second
+
+// Controller errors.
+var (
+	// ErrConfig reports a controller configuration that cannot run.
+	ErrConfig = errors.New("control: invalid configuration")
+
+	// errInterval reports a tick interval that is not positive.
+	errInterval = errors.New("interval is not positive")
+)
+
+// New returns a controller for one server.
+//
+// Parameters:
+//   - cfg: the server's configuration, copied into the controller.
+//   - session: the session to the server's BMC.
+//   - log: records what the controller does.
+//   - recorder: receives every sample.
+//
+// Returns:
+//   - *Controller: the controller.
+//   - error: [ErrConfig] for an invalid configuration.
+func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controller, error) {
+	err := errors.Join(cfg.Policy.Validate(), cfg.Limits.Validate(), cfg.Sensors.Validate())
+	if err == nil && cfg.Interval <= 0 {
+		err = fmt.Errorf("%w: %s", errInterval, cfg.Interval)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrConfig, cfg.Name, err)
+	}
+
+	return &Controller{
+		session:  session,
+		log:      log,
+		recorder: recorder,
+		governor: NewGovernor(cfg.Limits, cfg.Policy.HandoffControlTemp),
+		sensors:  nil,
+		cfg:      *cfg,
+	}, nil
+}
+
+// Run ticks until ctx ends, then gives fan control back to the iDRAC and
+// closes the session. A panic during a tick also gives control back before it
+// continues.
+//
+// Parameters:
+//   - ctx: cancellation for the loop.
+func (c *Controller) Run(ctx context.Context) {
+	defer func() {
+		recovered := recover()
+
+		c.release(ctx)
+
+		if recovered != nil {
+			panic(recovered)
+		}
+	}()
+
+	ticker := time.NewTicker(c.cfg.Interval)
+	defer ticker.Stop()
+
+	for {
+		c.Tick(ctx)
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Tick runs one control step: read, decide, govern, and send.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//
+// Returns:
+//   - Sample: what the tick saw and did.
+func (c *Controller) Tick(ctx context.Context) Sample {
+	sample := Sample{
+		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, Fans: nil, Readings: Readings{},
+		Decision: Decision{}, Command: Command{}, Sent: false, Observe: c.cfg.Observe,
+	}
+
+	sample.ReadErr = c.read(ctx, &sample)
+	if sample.ReadErr != nil {
+		sample.Command = c.governor.ReadFailed(sample.Time)
+	} else {
+		sample.Decision = c.cfg.Policy.Decide(sample.Readings)
+		sample.Command = c.governor.Govern(sample.Decision, sample.Time)
+	}
+
+	c.act(ctx, &sample)
+	c.recorder.Record(c.cfg.Name, sample)
+
+	return sample
+}
+
+// act sends a due command, or only records it in observe mode.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - sample: the sample whose command to send.
+func (c *Controller) act(ctx context.Context, sample *Sample) {
+	command := sample.Command
+	if !command.Send {
+		return
+	}
+
+	changed := command.Mode != c.governor.Mode()
+
+	if !c.cfg.Observe {
+		sample.SendErr = c.send(ctx, command)
+	}
+
+	if sample.SendErr != nil {
+		c.log.Warn(ctx, "Fan command failed",
+			keyServer, c.cfg.Name, keyMode, string(command.Mode), keyError, sample.SendErr)
+
+		return
+	}
+
+	c.governor.Sent(command, sample.Time)
+
+	sample.Sent = !c.cfg.Observe
+
+	if changed {
+		c.log.Info(ctx, "Fan control changed", keyServer, c.cfg.Name, keyMode, string(command.Mode),
+			keyPercent, command.Percent, keyReason, string(command.Reason), keyControl, sample.Decision.ControlTemp)
+	}
+}
+
+// read discovers the sensors when needed and reads them into the sample.
+// After a failure, the next tick discovers the sensors again.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - sample: the sample to fill.
+//
+// Returns:
+//   - error: a discovery or read failure.
+func (c *Controller) read(ctx context.Context, sample *Sample) error {
+	if c.sensors == nil {
+		sensors, err := discover(ctx, c.session, c.cfg.Sensors)
+		if err != nil {
+			return err
+		}
+
+		c.sensors = sensors
+	}
+
+	readings, fans, power, err := c.sensors.read(ctx, c.session)
+	if err != nil {
+		c.sensors = nil
+
+		return err
+	}
+
+	sample.Readings, sample.Fans, sample.Power = readings, fans, power
+
+	return nil
+}
+
+// release gives fan control back to the iDRAC unless observing, then closes
+// the session. It runs with its own deadline, since ctx has usually ended.
+//
+// Parameters:
+//   - ctx: the loop's context, whose values are kept.
+func (c *Controller) release(ctx context.Context) {
+	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+
+	if !c.cfg.Observe {
+		err := dell.SetAuto(releaseCtx, c.session)
+		if err != nil {
+			c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, err)
+		} else {
+			c.log.Info(ctx, "Fan control handed back on stop", keyServer, c.cfg.Name)
+		}
+	}
+
+	err := c.session.Close(releaseCtx)
+	if err != nil {
+		c.log.Warn(ctx, "Closing the session failed", keyServer, c.cfg.Name, keyError, err)
+	}
+}
+
+// send gives fan control to the iDRAC, or takes it and sets the speed.
+// Taking control is sent with every speed, so a BMC that reset is taken over
+// again.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - command: the command.
+//
+// Returns:
+//   - error: a send or completion code error.
+func (c *Controller) send(ctx context.Context, command Command) error {
+	if command.Mode == ModeAuto {
+		err := dell.SetAuto(ctx, c.session)
+		if err != nil {
+			return fmt.Errorf("set auto mode: %w", err)
+		}
+
+		return nil
+	}
+
+	err := dell.SetManual(ctx, c.session)
+	if err != nil {
+		return fmt.Errorf("set manual mode: %w", err)
+	}
+
+	err = dell.SetSpeed(ctx, c.session, command.Percent)
+	if err != nil {
+		return fmt.Errorf("set fan speed: %w", err)
+	}
+
+	return nil
+}

@@ -1,0 +1,137 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package control
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// testLimits keep speeds within 10 to 90 percent, fall at most 5 percent per
+// command, reassert every minute, hold a handoff for two minutes, and return
+// 3 degrees below a handoff temperature of 75.
+var testLimits = Limits{
+	ReassertEvery: time.Minute, HandoffHold: 2 * time.Minute,
+	MinPercent: 10, MaxPercent: 90, MaxStepDown: 5, ReturnMargin: 3,
+}
+
+// start is an arbitrary instant the governor tests count from.
+var start = time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
+
+// speed returns a decision for a manual speed at a control temperature.
+//
+// Parameters:
+//   - percent: the policy's speed.
+//   - temp: the control temperature.
+//
+// Returns:
+//   - Decision: the decision.
+func speed(percent, temp float64) Decision {
+	return Decision{Reason: "", ControlTemp: temp, Percent: percent, Handoff: false}
+}
+
+// govern runs one decision and records the command as sent when it is due.
+//
+// Parameters:
+//   - governor: the governor.
+//   - decision: the decision.
+//   - at: seconds after start.
+//
+// Returns:
+//   - Command: the command.
+func govern(governor *Governor, decision Decision, at int) Command {
+	now := start.Add(time.Duration(at) * time.Second)
+
+	command := governor.Govern(decision, now)
+	if command.Send {
+		governor.Sent(command, now)
+	}
+
+	return command
+}
+
+// TestGovernSpeeds covers clamping, an immediate rise, a limited fall, and a
+// command that is not resent until it is due.
+func TestGovernSpeeds(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+	assert.Equal(t, ModeUnknown, governor.Mode())
+
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 10, Send: true}, govern(governor, speed(2, 50), 0), "clamped up")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 90, Send: true}, govern(governor, speed(100, 70), 10), "rises at once, clamped down")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 85, Send: true}, govern(governor, speed(20, 60), 20), "falls by 5")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 80, Send: true}, govern(governor, speed(20, 60), 30))
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 40), "rounded up")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: false}, govern(governor, speed(80.2, 60), 50), "unchanged, not due")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 100), "reasserted after a minute")
+}
+
+// TestGovernHandoff covers a handoff taking effect at once, holding for its
+// time, being reasserted like any command, waiting for the margin, and then
+// returning.
+func TestGovernHandoff(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+	govern(governor, speed(30, 60), 0)
+
+	handoff := Decision{Reason: ReasonControlTemp, ControlTemp: 76, Percent: 0, Handoff: true}
+
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeAuto, Send: true}, govern(governor, handoff, 10))
+	assert.Equal(t, ModeAuto, governor.Mode())
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeAuto, Send: false}, govern(governor, speed(30, 60), 60), "held")
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeAuto, Send: true}, govern(governor, speed(30, 73), 200),
+		"within the margin, so auto stays, reasserted after a minute")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 30, Send: true}, govern(governor, speed(30, 72), 210), "returns")
+}
+
+// TestGovernResendsAfterFailure covers a command that never reached the BMC:
+// it stays due until it is sent.
+func TestGovernResendsAfterFailure(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+
+	first := governor.Govern(speed(30, 60), start)
+	require.True(t, first.Send)
+
+	again := governor.Govern(speed(30, 60), start.Add(time.Second))
+	assert.True(t, again.Send, "nothing was recorded as sent")
+}
+
+// TestReadFailed covers a failed read handing control to the iDRAC.
+func TestReadFailed(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+	govern(governor, speed(30, 60), 0)
+
+	command := governor.ReadFailed(start.Add(time.Second))
+	assert.Equal(t, Command{Reason: ReasonReadFailed, Mode: ModeAuto, Send: true}, command)
+}
+
+// TestLimitsValidate covers valid limits and each rejection.
+func TestLimitsValidate(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, testLimits.Validate())
+
+	for name, change := range map[string]func(*Limits){
+		"min above max":   func(l *Limits) { l.MinPercent = 95 },
+		"max above 100":   func(l *Limits) { l.MaxPercent = 101 },
+		"negative min":    func(l *Limits) { l.MinPercent = -1 },
+		"no step":         func(l *Limits) { l.MaxStepDown = 0 },
+		"no reassert":     func(l *Limits) { l.ReassertEvery = 0 },
+		"negative hold":   func(l *Limits) { l.HandoffHold = -time.Second },
+		"negative margin": func(l *Limits) { l.ReturnMargin = -1 },
+	} {
+		limits := testLimits
+		change(&limits)
+		require.ErrorIs(t, limits.Validate(), ErrLimits, name)
+	}
+}
