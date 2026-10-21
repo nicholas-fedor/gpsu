@@ -1,0 +1,243 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package control
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/nicholas-fedor/gpsu/internal/curve"
+)
+
+// Policy decides a fan speed from one set of readings.
+//
+// The control temperature is the CPU aggregate plus the inlet offset. The
+// speed is the curve at that temperature. Control goes back to the iDRAC when
+// the control temperature, the inlet, or the exhaust reaches its handoff
+// limit, or when a required reading is missing.
+type Policy struct {
+	// Aggregate combines the CPU temperatures.
+	Aggregate Aggregate `json:"aggregate" yaml:"aggregate"`
+
+	// Curve maps the control temperature to a fan speed.
+	Curve curve.Curve `json:"curve" yaml:"curve"`
+
+	// InletOffsets add degrees to the control temperature by inlet
+	// temperature.
+	InletOffsets curve.Steps `json:"inletOffsets" yaml:"inletOffsets"`
+
+	// SpreadLimit switches an average to the hottest CPU when the CPUs differ
+	// by more than this many degrees. Zero never switches.
+	SpreadLimit float64 `json:"spreadLimit" yaml:"spreadLimit"`
+
+	// HandoffControlTemp hands control to the iDRAC at or above this control
+	// temperature.
+	HandoffControlTemp float64 `json:"handoffControlTemp" yaml:"handoffControlTemp"`
+
+	// HandoffInlet hands control to the iDRAC at or above this inlet
+	// temperature. Zero means no limit.
+	HandoffInlet float64 `json:"handoffInlet" yaml:"handoffInlet"`
+
+	// HandoffExhaust hands control to the iDRAC at or above this exhaust
+	// temperature. Zero means no limit.
+	HandoffExhaust float64 `json:"handoffExhaust" yaml:"handoffExhaust"`
+
+	// RequireInlet hands control to the iDRAC when the inlet reading is
+	// missing.
+	RequireInlet bool `json:"requireInlet" yaml:"requireInlet"`
+
+	// TruncateAverage drops the fraction of an average, as an integer
+	// division does.
+	TruncateAverage bool `json:"truncateAverage" yaml:"truncateAverage"`
+}
+
+// Aggregate is how CPU temperatures combine into one.
+type Aggregate string
+
+// Readings are one sample of the temperatures a policy uses, in degrees
+// Celsius.
+type Readings struct {
+	// CPUs are the processor temperatures.
+	CPUs []float64
+
+	// Inlet is the inlet temperature, valid when HasInlet is true.
+	Inlet float64
+
+	// Exhaust is the exhaust temperature, valid when HasExhaust is true.
+	Exhaust float64
+
+	// HasInlet reports a valid inlet reading.
+	HasInlet bool
+
+	// HasExhaust reports a valid exhaust reading.
+	HasExhaust bool
+}
+
+// Decision is what a policy decided for one set of readings.
+type Decision struct {
+	// Reason explains a handoff. It is empty when the policy set a speed.
+	Reason Reason
+
+	// ControlTemp is the control temperature, when the CPUs were read.
+	ControlTemp float64
+
+	// Percent is the fan speed, when Handoff is false.
+	Percent float64
+
+	// Handoff reports that control goes back to the iDRAC.
+	Handoff bool
+}
+
+// Reason explains why a policy handed control to the iDRAC.
+type Reason string
+
+// CPU aggregates.
+const (
+	// AggregateMax uses the hottest CPU.
+	AggregateMax Aggregate = "max"
+
+	// AggregateAverage uses the average of the CPUs, or the hottest when they
+	// differ by more than the spread limit.
+	AggregateAverage Aggregate = "average"
+)
+
+// Handoff reasons. They are metric label values, so the set is fixed.
+const (
+	// ReasonNoCPU means no CPU temperature was read.
+	ReasonNoCPU Reason = "no_cpu_reading"
+
+	// ReasonNoInlet means a required inlet temperature was not read.
+	ReasonNoInlet Reason = "no_inlet_reading"
+
+	// ReasonControlTemp means the control temperature reached its limit.
+	ReasonControlTemp Reason = "control_temperature"
+
+	// ReasonInlet means the inlet temperature reached its limit.
+	ReasonInlet Reason = "inlet_temperature"
+
+	// ReasonExhaust means the exhaust temperature reached its limit.
+	ReasonExhaust Reason = "exhaust_temperature"
+)
+
+// Decide returns the fan speed for one set of readings, or a handoff.
+//
+// Parameters:
+//   - readings: the sample.
+//
+// Returns:
+//   - Decision: the speed, or the handoff and its reason.
+func (p Policy) Decide(readings Readings) Decision {
+	if reason, handoff := p.checkInputs(readings); handoff {
+		return Decision{Reason: reason, ControlTemp: 0, Percent: 0, Handoff: true}
+	}
+
+	control := p.cpuTemp(readings.CPUs)
+	if readings.HasInlet {
+		control += p.InletOffsets.Offset(readings.Inlet)
+	}
+
+	if control >= p.HandoffControlTemp {
+		return Decision{Reason: ReasonControlTemp, ControlTemp: control, Percent: 0, Handoff: true}
+	}
+
+	return Decision{Reason: "", ControlTemp: control, Percent: p.Curve.Percent(control), Handoff: false}
+}
+
+// Validate checks the policy's curve, steps, aggregate, and limits.
+//
+// Returns:
+//   - error: [curve.ErrInvalid] describing the first problem.
+func (p Policy) Validate() error {
+	err := p.Curve.Validate()
+	if err != nil {
+		return fmt.Errorf("curve: %w", err)
+	}
+
+	err = p.InletOffsets.Validate()
+	if err != nil {
+		return fmt.Errorf("inlet offsets: %w", err)
+	}
+
+	switch {
+	case p.Aggregate != AggregateMax && p.Aggregate != AggregateAverage:
+		return fmt.Errorf("%w: aggregate %q is not %q or %q",
+			curve.ErrInvalid, p.Aggregate, AggregateMax, AggregateAverage)
+	case p.HandoffControlTemp <= p.Curve[0].Temp:
+		return fmt.Errorf("%w: the handoff temperature %g is not above the curve's first point",
+			curve.ErrInvalid, p.HandoffControlTemp)
+	case p.SpreadLimit < 0 || p.HandoffInlet < 0 || p.HandoffExhaust < 0:
+		return fmt.Errorf("%w: limits cannot be negative", curve.ErrInvalid)
+	default:
+		return nil
+	}
+}
+
+// checkInputs finds a missing reading or an inlet or exhaust at its limit.
+//
+// Parameters:
+//   - readings: the sample.
+//
+// Returns:
+//   - Reason: why control goes to the iDRAC.
+//   - bool: true for a handoff.
+func (p Policy) checkInputs(readings Readings) (Reason, bool) {
+	switch {
+	case len(readings.CPUs) == 0:
+		return ReasonNoCPU, true
+	case p.RequireInlet && !readings.HasInlet:
+		return ReasonNoInlet, true
+	case atLimit(readings.HasInlet, readings.Inlet, p.HandoffInlet):
+		return ReasonInlet, true
+	case atLimit(readings.HasExhaust, readings.Exhaust, p.HandoffExhaust):
+		return ReasonExhaust, true
+	default:
+		return "", false
+	}
+}
+
+// cpuTemp combines the CPU temperatures with the policy's aggregate.
+//
+// Parameters:
+//   - cpus: at least one CPU temperature.
+//
+// Returns:
+//   - float64: the combined temperature.
+func (p Policy) cpuTemp(cpus []float64) float64 {
+	hottest := slices.Max(cpus)
+	if p.Aggregate == AggregateMax {
+		return hottest
+	}
+
+	if p.SpreadLimit > 0 && hottest-slices.Min(cpus) > p.SpreadLimit {
+		return hottest
+	}
+
+	var sum float64
+
+	for _, temp := range cpus {
+		sum += temp
+	}
+
+	average := sum / float64(len(cpus))
+	if p.TruncateAverage {
+		return math.Trunc(average)
+	}
+
+	return average
+}
+
+// atLimit reports a valid reading at or above a limit. A zero limit never
+// triggers.
+//
+// Parameters:
+//   - valid: whether the reading is valid.
+//   - reading: the reading.
+//   - limit: the limit, or zero for none.
+//
+// Returns:
+//   - bool: true when the reading reaches the limit.
+func atLimit(valid bool, reading, limit float64) bool {
+	return valid && limit > 0 && reading >= limit
+}

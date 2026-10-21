@@ -1,0 +1,15 @@
+# Favors silence, letting the CPUs run warm. The hottest CPU sets the speed.
+# Control goes to the iDRAC at 85 degrees, an inlet of 35, or an exhaust of
+# 70, and whenever the inlet cannot be read.
+aggregate: max
+requireInlet: true
+handoffControlTemp: 85
+handoffInlet: 35
+handoffExhaust: 70
+curve:
+  - {temp: 50, percent: 10}
+  - {temp: 60, percent: 15}
+  - {temp: 65, percent: 25}
+  - {temp: 70, percent: 40}
+  - {temp: 75, percent: 60}
+  - {temp: 80, percent: 80}

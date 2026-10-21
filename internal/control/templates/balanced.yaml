@@ -1,0 +1,14 @@
+# Trades noise and temperature evenly. The hottest CPU sets the speed.
+# Control goes to the iDRAC at 85 degrees, an inlet of 35, or an exhaust of
+# 70, and whenever the inlet cannot be read.
+aggregate: max
+requireInlet: true
+handoffControlTemp: 85
+handoffInlet: 35
+handoffExhaust: 70
+curve:
+  - {temp: 45, percent: 15}
+  - {temp: 55, percent: 20}
+  - {temp: 65, percent: 35}
+  - {temp: 72, percent: 60}
+  - {temp: 78, percent: 85}

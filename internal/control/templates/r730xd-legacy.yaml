@@ -1,0 +1,37 @@
+# The tuned fan control script the R730xd ran before gpsu, reproduced
+# exactly. The control temperature is the integer average of the CPUs, or the
+# hotter CPU when they differ by more than 15 degrees, plus an offset for a
+# warm inlet. Each point is a speed the script's step table reached.
+aggregate: average
+spreadLimit: 15
+truncateAverage: true
+requireInlet: false
+handoffControlTemp: 75
+handoffInlet: 26
+handoffExhaust: 65
+inletOffsets:
+  - {upTo: 20, add: 0}
+  - {upTo: 21, add: 10}
+  - {upTo: 24, add: 15}
+  - {upTo: 26, add: 20}
+curve:
+  - {temp: 55, percent: 10}
+  - {temp: 56, percent: 11}
+  - {temp: 57, percent: 12}
+  - {temp: 58, percent: 14}
+  - {temp: 59, percent: 15}
+  - {temp: 60, percent: 17}
+  - {temp: 61, percent: 19}
+  - {temp: 62, percent: 22}
+  - {temp: 63, percent: 24}
+  - {temp: 64, percent: 27}
+  - {temp: 65, percent: 30}
+  - {temp: 66, percent: 34}
+  - {temp: 67, percent: 38}
+  - {temp: 68, percent: 43}
+  - {temp: 69, percent: 48}
+  - {temp: 70, percent: 54}
+  - {temp: 71, percent: 60}
+  - {temp: 72, percent: 67}
+  - {temp: 73, percent: 75}
+  - {temp: 74, percent: 85}
