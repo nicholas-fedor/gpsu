@@ -217,3 +217,93 @@ func TestListenFailure(t *testing.T) {
 	})
 	require.Error(t, err)
 }
+
+// openSession starts a fake BMC with the R730xd profile and DCMI, and opens a
+// session with it until the test ends.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *lanplus.Session: the session.
+//   - *fakebmc.Server: the fake BMC.
+func openSession(t *testing.T) (*lanplus.Session, *fakebmc.Server) {
+	t.Helper()
+
+	server, err := fakebmc.Start(fakebmc.Config{
+		Power:   fakebmc.R730xdPowerReading(),
+		Sensors: fakebmc.R730xdSensors(),
+		Records: [][]byte{{0, 0, 0x51, 0x12, 0}},
+		Users:   []fakebmc.User{{Name: "gpsu", Password: "calvin", Privilege: ipmi.PrivilegeAdministrator}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+
+	session, err := lanplus.Open(t.Context(), lanplus.Config{
+		Address: server.Addr(), Username: "gpsu", Password: secret.Secret("calvin"), BMCKey: "",
+		CipherSuites: nil, Timeout: replyTimeout, Retries: 0, Privilege: 0,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+
+	return session, server
+}
+
+// TestGetSDREdges covers the Get SDR requests the sdr package never sends: a
+// wrong length, an unknown record, an out-of-range read, a stale reservation,
+// and a whole-record read.
+func TestGetSDREdges(t *testing.T) {
+	t.Parallel()
+
+	session, _ := openSession(t)
+
+	getSDR := func(data ...byte) ipmi.Response {
+		resp, err := session.Send(t.Context(), ipmi.Request{Data: data, NetFn: ipmi.NetFnStorage, Command: 0x23})
+		require.NoError(t, err)
+
+		return resp
+	}
+
+	assert.Equal(t, ipmi.CompletionRequestLengthInvalid, getSDR(0, 0).Code)
+	assert.Equal(t, ipmi.CompletionNotPresent, getSDR(0, 0, 0x99, 0, 0, 5).Code)
+	assert.Equal(t, ipmi.CompletionReservationInvalid, getSDR(0x55, 0, 1, 0, 5, 5).Code)
+	assert.Equal(t, ipmi.CompletionParameterOutOfRange, getSDR(0, 0, 1, 0, 0, 0xFE).Code)
+
+	whole := getSDR(0, 0, 1, 0, 0, 0xFF)
+	require.Equal(t, ipmi.CompletionOK, whole.Code)
+	assert.Equal(t, []byte{2, 0}, whole.Data[:2], "the next record ID follows record 1")
+
+	last := getSDR(0, 0, 12, 0, 0, 0xFF)
+	require.Equal(t, ipmi.CompletionOK, last.Code)
+	assert.Equal(t, []byte{0xFF, 0xFF}, last.Data[:2], "the last record points past the end")
+}
+
+// TestSensorReadingEdges covers a reading the test changes, an unknown sensor,
+// a wrong request length, and the DCMI power reading.
+func TestSensorReadingEdges(t *testing.T) {
+	t.Parallel()
+
+	session, server := openSession(t)
+
+	read := func(data ...byte) ipmi.Response {
+		resp, err := session.Send(t.Context(), ipmi.Request{Data: data, NetFn: ipmi.NetFnSensorEvent, Command: 0x2D})
+		require.NoError(t, err)
+
+		return resp
+	}
+
+	server.SetReading(fakebmc.R730xdInlet, 27, false)
+	assert.Equal(t, []byte{27, 0xC0, 0x00}, read(fakebmc.R730xdInlet).Data)
+
+	server.SetReading(fakebmc.R730xdInlet, 0, true)
+	assert.Equal(t, byte(0xE0), read(fakebmc.R730xdInlet).Data[1])
+
+	assert.Equal(t, ipmi.CompletionNotPresent, read(0xEE).Code)
+	assert.Equal(t, ipmi.CompletionRequestLengthInvalid, read().Code)
+
+	resp, err := session.Send(t.Context(), ipmi.Request{
+		Data: []byte{0xDC, 0x01, 0x00, 0x00}, NetFn: ipmi.NetFnGroupExtension, Command: 0x02,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, ipmi.CompletionOK, resp.Code)
+}

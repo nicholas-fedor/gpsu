@@ -5,7 +5,9 @@ package fakebmc
 
 import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
 // User is a BMC account.
@@ -18,6 +20,19 @@ type User struct {
 
 	// Privilege is the highest privilege level the user may reach.
 	Privilege ipmi.Privilege
+}
+
+// Sensor is one sensor of the fake BMC: its Full Sensor Record and its
+// current reading.
+type Sensor struct {
+	// Record is the sensor's Full Sensor Record.
+	Record sdr.FullSensor
+
+	// Raw is the raw reading Get Sensor Reading returns.
+	Raw uint8
+
+	// Unavailable marks the reading as unavailable.
+	Unavailable bool
 }
 
 // Handler answers a request the fake BMC does not handle itself.
@@ -48,6 +63,25 @@ type Config struct {
 
 	// Suites are the cipher suites offered. Empty means suites 3 and 17.
 	Suites []rmcpplus.CipherSuite
+
+	// Power is the DCMI power reading. Nil means the BMC does not support
+	// DCMI.
+	Power *dcmi.PowerReading
+
+	// Sensors are the sensors the SDR repository describes and Get Sensor
+	// Reading answers for.
+	Sensors []Sensor
+
+	// Records are more SDRs, of any type, placed after the sensors' records.
+	Records [][]byte
+
+	// MaxSDRRead is the most bytes one Get SDR returns. A larger request gets
+	// [ipmi.CompletionCannotReturnBytes]. Zero means no limit.
+	MaxSDRRead int
+
+	// ReservationCancels is how many partial Get SDR reads find their
+	// reservation canceled, as when the repository changes during a walk.
+	ReservationCancels int
 
 	// GUID is the managed system GUID sent in RAKP Message 2.
 	GUID [rmcpplus.GUIDLength]byte

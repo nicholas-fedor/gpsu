@@ -86,6 +86,10 @@ func (s *Server) respond(id uint32, sess *session, req ipmi.Request) ipmi.Respon
 		}
 	}
 
+	if resp, ok := s.builtin(req); ok {
+		return resp
+	}
+
 	s.handled = append(s.handled, req)
 
 	return s.cfg.Handler(req, sess.privilege)

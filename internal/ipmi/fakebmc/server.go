@@ -39,6 +39,9 @@ type Server struct {
 
 	// opened counts sessions that completed RAKP Message 4.
 	opened int
+
+	// reservation is the current SDR repository reservation ID.
+	reservation uint16
 }
 
 // session is one session, pending until RAKP Message 3 is verified.
@@ -103,14 +106,15 @@ func Start(cfg Config) (*Server, error) {
 	}
 
 	server := &Server{
-		conn:     conn,
-		sessions: map[uint32]*session{},
-		done:     make(chan struct{}),
-		handled:  nil,
-		cfg:      cfg,
-		mu:       sync.Mutex{},
-		drop:     0,
-		opened:   0,
+		conn:        conn,
+		sessions:    map[uint32]*session{},
+		done:        make(chan struct{}),
+		handled:     nil,
+		cfg:         cfg,
+		mu:          sync.Mutex{},
+		drop:        0,
+		opened:      0,
+		reservation: 0,
 	}
 
 	go server.serve()
