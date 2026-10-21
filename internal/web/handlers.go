@@ -11,28 +11,22 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/csrf"
 	"github.com/gofiber/fiber/v3/middleware/sse"
 
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
 // Me is the signed-in user as /api/v1/me shows them.
 type Me struct {
-	// Subject is the provider's identifier of the user.
-	Subject string `json:"subject"`
-
-	// Name is the display name.
-	Name string `json:"name"`
-
-	// Email is the email address.
-	Email string `json:"email"`
-
-	// Role is what the user may do.
-	Role auth.Role `json:"role"`
+	// Via is how the request authenticated.
+	Via users.Via `json:"via"`
 
 	// CSRFToken is the token a browser sends with requests that change
 	// something, or "" for a bearer token.
 	CSRFToken string `json:"csrfToken,omitempty"`
+
+	// User is the user.
+	User users.User `json:"user"`
 }
 
 // ServerStatus is a server and its latest sample.
@@ -135,8 +129,10 @@ func (s *App) auditLog(c fiber.Ctx) error {
 func (s *App) events() fiber.Handler {
 	// The retry hint is the stream's first frame, which also sends the
 	// response headers at once rather than with the first heartbeat.
-	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
-		samples, unsubscribe, ok := s.deps.Live.Subscribe()
+	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
+		subject := callerOf(c).User.Subject
+
+		samples, unsubscribe, ok := s.deps.Live.Subscribe(subject)
 		if !ok {
 			return nil
 		}
@@ -210,12 +206,9 @@ func (s *App) history(c fiber.Ctx) error {
 // Returns:
 //   - error: a failure to write.
 func (s *App) me(c fiber.Ctx) error {
-	principal := principalOf(c)
+	caller := callerOf(c)
 
-	return c.JSON(Me{
-		Subject: principal.Subject, Name: principal.Name, Email: principal.Email, Role: principal.Role,
-		CSRFToken: csrf.TokenFromContext(c),
-	})
+	return c.JSON(Me{User: caller.User, Via: caller.Via, CSRFToken: csrf.TokenFromContext(c)})
 }
 
 // server serves one server's status.

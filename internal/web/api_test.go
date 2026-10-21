@@ -25,6 +25,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
 // Test clients and site.
@@ -185,9 +186,12 @@ func newFixture(t *testing.T) *fixture {
 				Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
 				RedirectURL: siteURL + "/auth/callback",
 				CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
-				Roles:       auth.Roles{Admins: []string{"admins"}, Viewers: []string{"viewers"}},
+				Roles: auth.Roles{
+					Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
+				},
 			}),
 			History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
+			Users:    users.New(users.Config{Store: history, Now: time.Now, SessionLifetime: SessionLifetime}),
 			Sessions: store.NewSessions(history), Log: discard{}, Live: live,
 			PublicURL: public, TrustedProxies: nil,
 		}),
@@ -246,9 +250,27 @@ func (f *fixture) do(t *testing.T, method, target string, header http.Header) (r
 func (f *fixture) bearer(t *testing.T, groups ...string) http.Header {
 	t.Helper()
 
-	token := f.provider.Sign(t, map[string]any{"sub": "cli-user", "aud": cliID, "name": "CLI", "groups": groups})
+	f.register(t, "cli-user")
+
+	token := f.provider.Sign(t, map[string]any{
+		"sub": "cli-user", "aud": cliID, "name": "CLI", "groups": groups, "sid": "cli-session",
+	})
 
 	return http.Header{"Authorization": {"Bearer " + token}}
+}
+
+// register records a user as a browser sign-in would, so their command-line
+// tokens are accepted.
+//
+// Parameters:
+//   - t: the test.
+//   - subject: the user.
+func (f *fixture) register(t *testing.T, subject string) {
+	t.Helper()
+
+	_, _, err := f.history.SeeUser(t.Context(),
+		store.Sighting{Subject: subject, Name: subject, Email: "", GroupRole: ""}, time.Now())
+	require.NoError(t, err)
 }
 
 // signIn signs the browser in through the provider as a member of groups.
@@ -325,8 +347,8 @@ func TestBrowserSession(t *testing.T) {
 	var me Me
 
 	decode(t, body, &me)
-	assert.Equal(t, "web-user", me.Subject)
-	assert.Equal(t, auth.RoleAdmin, me.Role)
+	assert.Equal(t, "web-user", me.User.Subject)
+	assert.Equal(t, auth.RoleAdmin, me.User.Role)
 	require.NotEmpty(t, me.CSRFToken)
 
 	refused, _ := fix.do(t, http.MethodPost, "/auth/logout", http.Header{"Origin": {siteURL}})
@@ -341,10 +363,14 @@ func TestBrowserSession(t *testing.T) {
 
 	events, err := fix.history.Events(t.Context(), 10)
 	require.NoError(t, err)
-	require.Len(t, events, 2)
-	assert.Equal(t, actionSignOut, events[0].Action)
-	assert.Equal(t, actionSignIn, events[1].Action)
-	assert.Equal(t, "web-user", events[1].Actor)
+
+	actions := make([]string, 0, len(events))
+	for _, event := range events {
+		actions = append(actions, event.Action)
+		assert.Equal(t, "web-user", event.Actor)
+	}
+
+	assert.Equal(t, []string{actionSignOut, "login-revoked", actionSignIn, "user-created"}, actions)
 }
 
 // TestSignInRedirects covers where a sign-in lands: a path on this site, and
@@ -410,7 +436,13 @@ func TestBearer(t *testing.T) {
 
 	response, body := fix.do(t, http.MethodGet, "/api/v1/me", fix.bearer(t, "viewers"))
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
-	assert.JSONEq(t, `{"subject":"cli-user","name":"CLI","email":"","role":"viewer"}`, body)
+	var me Me
+
+	decode(t, body, &me)
+	assert.Equal(t, "cli-user", me.User.Subject)
+	assert.Equal(t, auth.RoleViewer, me.User.Role)
+	assert.Equal(t, users.ViaCLI, me.Via)
+	assert.Empty(t, me.CSRFToken)
 	assert.Empty(t, fix.cookies, "a bearer request starts no session")
 
 	response, _ = fix.do(t, http.MethodGet, "/api/v1/audit", fix.bearer(t, "viewers"))

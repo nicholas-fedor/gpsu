@@ -62,10 +62,14 @@ type CLIClient struct {
 	ClientID string `json:"clientID" yaml:"clientID"` //nolint:tagliatelle // "ID" is an initialism.
 }
 
-// RoleSettings map groups to roles.
+// RoleSettings map groups to the role a user starts with. An admin may set a
+// different role for a user in gpsu.
 type RoleSettings struct {
 	// Admins are the groups whose members administer gpsu.
 	Admins []string `json:"admins,omitempty" yaml:"admins,omitempty"`
+
+	// Operators are the groups whose members may also override fans.
+	Operators []string `json:"operators,omitempty" yaml:"operators,omitempty"`
 
 	// Viewers are the groups whose members may only look.
 	Viewers []string `json:"viewers,omitempty" yaml:"viewers,omitempty"`
@@ -135,7 +139,7 @@ func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
 		return nil, err
 	}
 
-	if len(s.Roles.Admins) == 0 && len(s.Roles.Viewers) == 0 {
+	if len(s.Roles.Admins) == 0 && len(s.Roles.Operators) == 0 && len(s.Roles.Viewers) == 0 {
 		return nil, fmt.Errorf("%w: api.roles: %w", ErrInvalidSetting, errNoGroups)
 	}
 
@@ -148,7 +152,7 @@ func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
 		PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies,
 		Auth: auth.Config{
 			Web: web, RedirectURL: publicURL.String() + CallbackPath, CLI: cli,
-			Roles: auth.Roles{Admins: s.Roles.Admins, Viewers: s.Roles.Viewers},
+			Roles: auth.Roles{Admins: s.Roles.Admins, Operators: s.Roles.Operators, Viewers: s.Roles.Viewers},
 		},
 	}, nil
 }

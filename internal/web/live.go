@@ -15,8 +15,9 @@ type Live struct {
 	// latest is each server's latest sample.
 	latest map[string]Sample
 
-	// subscribers are the event streams' channels.
-	subscribers map[chan Sample]struct{}
+	// subscribers are the event streams' channels, with the user each stream
+	// belongs to.
+	subscribers map[chan Sample]string
 
 	// servers are the controlled servers, in configuration order.
 	servers []Server
@@ -56,7 +57,7 @@ var _ control.Recorder = (*Live)(nil)
 func NewLive(servers []Server) *Live {
 	return &Live{
 		latest:      make(map[string]Sample, len(servers)),
-		subscribers: make(map[chan Sample]struct{}),
+		subscribers: make(map[chan Sample]string),
 		servers:     servers,
 		mu:          sync.RWMutex{},
 		closed:      false,
@@ -90,6 +91,23 @@ func (l *Live) Closed() bool {
 	defer l.mu.RUnlock()
 
 	return l.closed
+}
+
+// Disconnect ends every event stream of a user, whose access just changed. A
+// stream of a user who still has access reconnects.
+//
+// Parameters:
+//   - subject: the user.
+func (l *Live) Disconnect(subject string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	for subscriber, owner := range l.subscribers {
+		if owner == subject {
+			close(subscriber)
+			delete(l.subscribers, subscriber)
+		}
+	}
 }
 
 // Latest returns a server's latest sample.
@@ -158,13 +176,16 @@ func (l *Live) Servers() []Server {
 }
 
 // Subscribe opens an event stream's channel of samples. The channel closes
-// when Live closes.
+// when Live closes, or when the stream's user is disconnected.
+//
+// Parameters:
+//   - subject: the stream's user.
 //
 // Returns:
 //   - <-chan Sample: the samples.
 //   - func(): ends the subscription.
 //   - bool: false once Live has closed.
-func (l *Live) Subscribe() (<-chan Sample, func(), bool) {
+func (l *Live) Subscribe(subject string) (<-chan Sample, func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -174,7 +195,7 @@ func (l *Live) Subscribe() (<-chan Sample, func(), bool) {
 
 	subscriber := make(chan Sample, subscriberBuffer)
 
-	l.subscribers[subscriber] = struct{}{}
+	l.subscribers[subscriber] = subject
 
 	return subscriber, func() {
 		l.mu.Lock()

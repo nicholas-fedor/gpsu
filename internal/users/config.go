@@ -1,0 +1,35 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// Config configures the service.
+type Config struct {
+	// Store keeps the users.
+	Store *store.Store
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Log records failures to write the audit log.
+	Log control.Logger
+
+	// SessionLifetime is how long a browser session lasts.
+	SessionLifetime time.Duration
+}
+
+// Client is what a request says about its client.
+type Client struct {
+	// UserAgent is the User-Agent header.
+	UserAgent string
+
+	// Address is the client's address.
+	Address string
+}

@@ -39,13 +39,13 @@ var errAudience = errors.New("token was not issued to a command-line client")
 //   - raw: the token.
 //
 // Returns:
-//   - Principal: the token's user.
-//   - error: [ErrUnauthenticated] for a token that does not verify,
-//     [ErrNoRole], or [ErrUnavailable].
-func (a *Authenticator) Bearer(ctx context.Context, raw string) (Principal, error) {
+//   - Identity: the token's user.
+//   - error: [ErrUnauthenticated] for a token that does not verify, or
+//     [ErrUnavailable].
+func (a *Authenticator) Bearer(ctx context.Context, raw string) (Identity, error) {
 	issuer, err := unverifiedIssuer(raw)
 	if err != nil {
-		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
 	}
 
 	var clientIDs []string
@@ -57,12 +57,12 @@ func (a *Authenticator) Bearer(ctx context.Context, raw string) (Principal, erro
 	}
 
 	if len(clientIDs) == 0 {
-		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errIssuer)
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errIssuer)
 	}
 
 	discovered, err := a.provider(ctx, issuer)
 	if err != nil {
-		return Principal{}, err
+		return Identity{}, err
 	}
 
 	requestCtx, cancel := a.requestContext(ctx)
@@ -77,14 +77,14 @@ func (a *Authenticator) Bearer(ctx context.Context, raw string) (Principal, erro
 
 	token, err := verifier.Verify(requestCtx, raw)
 	if err != nil {
-		return Principal{}, fmt.Errorf("%w: verify token: %w", ErrUnauthenticated, err)
+		return Identity{}, fmt.Errorf("%w: verify token: %w", ErrUnauthenticated, err)
 	}
 
 	var tokenClaims claims
 
 	err = token.Claims(&tokenClaims)
 	if err != nil {
-		return Principal{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
+		return Identity{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
 	}
 
 	issuedTo := func(id string) bool {
@@ -92,10 +92,10 @@ func (a *Authenticator) Bearer(ctx context.Context, raw string) (Principal, erro
 	}
 
 	if !slices.ContainsFunc(clientIDs, issuedTo) {
-		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errAudience)
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errAudience)
 	}
 
-	return a.cfg.principal(token.Subject, &tokenClaims)
+	return a.cfg.identity(token, &tokenClaims), nil
 }
 
 // unverifiedIssuer reads a JWT's issuer without verifying it.

@@ -26,6 +26,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
 // Authenticator signs users in and verifies bearer tokens. [auth.Authenticator]
@@ -50,10 +51,9 @@ type Authenticator interface {
 	//   - code: the callback's authorization code.
 	//
 	// Returns:
-	//   - auth.Principal: the user.
-	//   - error: [auth.ErrUnauthenticated], [auth.ErrNoRole], or
-	//     [auth.ErrUnavailable].
-	Finish(ctx context.Context, login auth.Login, state, code string) (auth.Principal, error)
+	//   - auth.Identity: the user's identity.
+	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
+	Finish(ctx context.Context, login auth.Login, state, code string) (auth.Identity, error)
 
 	// Bearer verifies a command-line client's access token.
 	//
@@ -62,10 +62,9 @@ type Authenticator interface {
 	//   - raw: the token.
 	//
 	// Returns:
-	//   - auth.Principal: the user.
-	//   - error: [auth.ErrUnauthenticated], [auth.ErrNoRole], or
-	//     [auth.ErrUnavailable].
-	Bearer(ctx context.Context, raw string) (auth.Principal, error)
+	//   - auth.Identity: the user's identity.
+	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
+	Bearer(ctx context.Context, raw string) (auth.Identity, error)
 }
 
 // History reads and appends the stored history. [store.Store] implements it.
@@ -124,6 +123,9 @@ type Deps struct {
 
 	// Overrides sets and clears overrides.
 	Overrides Overrides
+
+	// Users decides access and manages users.
+	Users users.Manager
 
 	// Sessions keeps web sessions.
 	Sessions fiber.Storage
@@ -184,8 +186,8 @@ const (
 	// sessionIdle ends a session unused this long.
 	sessionIdle = 12 * time.Hour
 
-	// sessionAbsolute ends a session this long after it began.
-	sessionAbsolute = 7 * 24 * time.Hour
+	// SessionLifetime ends a session this long after it began.
+	SessionLifetime = 7 * 24 * time.Hour
 
 	// signInLimit is how many sign-in requests one client may make per
 	// signInWindow.
@@ -342,7 +344,7 @@ func (s *App) routes() {
 		CookieSameSite:  fiber.CookieSameSiteLaxMode,
 		CookiePath:      "/",
 		IdleTimeout:     sessionIdle,
-		AbsoluteTimeout: sessionAbsolute,
+		AbsoluteTimeout: SessionLifetime,
 	})
 
 	forgery := csrf.New(csrf.Config{
@@ -369,6 +371,17 @@ func (s *App) routes() {
 	v1.Get("/servers/:name/history", s.history)
 	v1.Get("/events", s.events())
 	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
-	v1.Put("/servers/:name/override", requireRole(auth.RoleAdmin), s.setOverride)
-	v1.Delete("/servers/:name/override", requireRole(auth.RoleAdmin), s.clearOverride)
+	v1.Put("/servers/:name/override", requireRole(auth.RoleOperator), s.setOverride)
+	v1.Delete("/servers/:name/override", requireRole(auth.RoleOperator), s.clearOverride)
+
+	admin, interactive := requireRole(auth.RoleAdmin), requireInteractive
+	v1.Get("/users", admin, s.listUsers)
+	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)
+	v1.Patch("/users/:subject", admin, interactive, s.changeUser)
+	v1.Get("/users/:subject/logins", s.selfOrAdmin, s.listLogins)
+	v1.Delete("/users/:subject/logins/:id", s.selfOrAdmin, interactive, s.revokeLogin)
+	v1.Post("/users/:subject/sign-out", s.selfOrAdmin, interactive, s.signOutEverywhere)
+	v1.Get("/users/:subject/tokens", s.selfOrAdmin, s.listTokens)
+	v1.Post("/users/:subject/tokens", s.self, interactive, s.createToken)
+	v1.Delete("/users/:subject/tokens/:id", s.selfOrAdmin, interactive, s.deleteToken)
 }

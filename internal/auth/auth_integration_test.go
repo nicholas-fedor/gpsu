@@ -38,7 +38,9 @@ func newAuthenticator(t *testing.T) (*auth.Authenticator, *authtest.Provider) {
 		Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "web-secret"},
 		RedirectURL: "https://gpsu.example/auth/callback",
 		CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
-		Roles:       auth.Roles{Admins: []string{"gpsu-admins"}, Viewers: []string{"gpsu-viewers"}},
+		Roles: auth.Roles{
+			Admins: []string{"gpsu-admins"}, Operators: []string{"gpsu-operators"}, Viewers: []string{"gpsu-viewers"},
+		},
 	}), provider
 }
 
@@ -56,13 +58,18 @@ func TestBrowserSignIn(t *testing.T) {
 
 	state, code := provider.Authorize(t, login.URL, map[string]any{
 		"sub": "user-1", "aud": webID, "name": "Nick", "email": "nick@example.com",
-		"groups": []string{"gpsu-admins"},
+		"groups": []string{"gpsu-viewers", "gpsu-admins"}, "sid": "abc",
 	})
 
-	principal, err := authenticator.Finish(t.Context(), login, state, code)
+	identity, err := authenticator.Finish(t.Context(), login, state, code)
 	require.NoError(t, err)
-	assert.Equal(t, auth.Principal{Subject: "user-1", Name: "Nick", Email: "nick@example.com", Role: auth.RoleAdmin},
-		principal)
+	assert.Equal(t, "user-1", identity.Subject)
+	assert.Equal(t, provider.Issuer(), identity.Issuer)
+	assert.Equal(t, "Nick", identity.Name)
+	assert.Equal(t, "nick@example.com", identity.Email)
+	assert.Equal(t, auth.RoleAdmin, identity.GroupRole, "the highest role of the user's groups")
+	assert.Equal(t, "sid:abc", identity.LoginKey)
+	assert.WithinDuration(t, time.Now().Add(time.Hour), identity.Expires, time.Minute)
 }
 
 // TestBrowserSignInRejects covers each way a callback fails: a forged state,
@@ -92,8 +99,9 @@ func TestBrowserSignInRejects(t *testing.T) {
 	require.ErrorIs(t, err, auth.ErrUnauthenticated, "the ID token is for another client")
 
 	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "user-1", "aud": webID, "groups": []string{"x"}})
-	_, err = authenticator.Finish(t.Context(), login, state, code)
-	require.ErrorIs(t, err, auth.ErrNoRole)
+	identity, err := authenticator.Finish(t.Context(), login, state, code)
+	require.NoError(t, err, "a user in no mapped group is still identified")
+	assert.Empty(t, identity.GroupRole)
 
 	other, err := authenticator.Begin(t.Context())
 	require.NoError(t, err)
@@ -110,17 +118,21 @@ func TestBearer(t *testing.T) {
 
 	authenticator, provider := newAuthenticator(t)
 
-	principal, err := authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
-		"sub": "user-1", "aud": cliID, "preferred_username": "nick", "groups": []string{"gpsu-viewers"},
+	identity, err := authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
+		"sub": "user-1", "aud": cliID, "preferred_username": "nick", "groups": []string{"gpsu-operators"},
+		"auth_time": 1000,
 	}))
 	require.NoError(t, err)
-	assert.Equal(t, auth.Principal{Subject: "user-1", Name: "nick", Email: "", Role: auth.RoleViewer}, principal)
+	assert.Equal(t, "nick", identity.Name, "the name falls back to the short name")
+	assert.Equal(t, auth.RoleOperator, identity.GroupRole)
+	assert.Equal(t, "auth_time:1000", identity.LoginKey)
 
-	principal, err = authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
+	identity, err = authenticator.Bearer(t.Context(), provider.Sign(t, map[string]any{
 		"sub": "user-2", "aud": "other", "azp": cliID, "groups": []string{"gpsu-admins", "gpsu-viewers"},
 	}))
 	require.NoError(t, err)
-	assert.Equal(t, auth.RoleAdmin, principal.Role)
+	assert.Equal(t, auth.RoleAdmin, identity.GroupRole)
+	assert.Empty(t, identity.LoginKey, "the token names no sign-in")
 }
 
 // TestBearerRejects covers each token refused: the web client's, expired,
@@ -157,10 +169,6 @@ func TestBearerRejects(t *testing.T) {
 		},
 		{name: "malformed", want: auth.ErrUnauthenticated, token: "not.a-token"},
 		{name: "no issuer", want: auth.ErrUnauthenticated, token: "e30.e30.e30"},
-		{
-			name: "no role", want: auth.ErrNoRole,
-			token: provider.Sign(t, map[string]any{"sub": "u", "aud": cliID, "groups": []string{"x"}}),
-		},
 	}
 
 	for _, test := range tests {

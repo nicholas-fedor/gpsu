@@ -7,9 +7,12 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
 
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
@@ -26,7 +29,7 @@ type Config struct {
 	// tokens.
 	CLI []Client
 
-	// Roles map groups to roles.
+	// Roles map groups to the role a user starts with.
 	Roles Roles
 }
 
@@ -42,20 +45,33 @@ type Client struct {
 	Secret secret.Secret
 }
 
-// Roles map groups to roles. A user in an admin group is an admin, whatever
-// else they are in.
+// Roles map groups to the role a user starts with. A user in several mapped
+// groups gets the highest of their roles.
 type Roles struct {
 	// Admins are the groups whose members administer gpsu.
 	Admins []string
+
+	// Operators are the groups whose members may also override fans.
+	Operators []string
 
 	// Viewers are the groups whose members may only look.
 	Viewers []string
 }
 
-// Principal is a signed-in user.
-type Principal struct {
+// Identity is who a sign-in or token proves the user to be. It decides
+// nothing about access, which the user's record in gpsu decides.
+type Identity struct {
+	// IssuedAt is when the token was issued.
+	IssuedAt time.Time
+
+	// Expires is when the token expires.
+	Expires time.Time
+
 	// Subject is the provider's stable identifier of the user.
 	Subject string
+
+	// Issuer is the issuer that vouched for the user.
+	Issuer string
 
 	// Name is the user's display name, or "" when the provider gives none.
 	Name string
@@ -63,8 +79,12 @@ type Principal struct {
 	// Email is the user's email address, or "".
 	Email string
 
-	// Role is what the user may do.
-	Role Role
+	// GroupRole is the role the user's groups map to, or "" for none.
+	GroupRole Role
+
+	// LoginKey identifies the provider sign-in the token comes from, the same
+	// across the tokens it refreshes into, or "" when the token names none.
+	LoginKey string
 }
 
 // Role is what a user may do.
@@ -102,16 +122,25 @@ type claims struct {
 	// AuthorizedParty is the client the token was issued to.
 	AuthorizedParty string `json:"azp"` //nolint:tagliatelle // OpenID Connect Core 1.0 §2.
 
+	// SessionID is a hash of the provider's session the token comes from.
+	SessionID string `json:"sid"` //nolint:tagliatelle // OpenID Connect Front-Channel Logout 1.0 §3.
+
 	// Groups are the user's groups.
 	Groups []string `json:"groups"`
+
+	// AuthTime is when the user authenticated, in Unix seconds.
+	AuthTime int64 `json:"auth_time"` //nolint:tagliatelle // OpenID Connect Core 1.0 §2.
 }
 
-// Roles.
+// Roles, from the least to the most a user may do.
 const (
 	// RoleViewer may see status and history.
 	RoleViewer Role = "viewer"
 
-	// RoleAdmin may also change modes, overrides, and curves.
+	// RoleOperator may also override fans.
+	RoleOperator Role = "operator"
+
+	// RoleAdmin may also manage users and read the audit log.
 	RoleAdmin Role = "admin"
 )
 
@@ -131,9 +160,6 @@ var (
 
 	// ErrUnauthenticated reports a sign-in or token that did not verify.
 	ErrUnauthenticated = errors.New("auth: not authenticated")
-
-	// ErrNoRole reports a user in no mapped group.
-	ErrNoRole = errors.New("auth: no role for this user")
 )
 
 // New returns an authenticator. It contacts no provider until it is used.
@@ -159,60 +185,97 @@ func New(cfg Config) *Authenticator {
 //   - need: the role required.
 //
 // Returns:
-//   - bool: true when r is need or above it.
+//   - bool: true when r ranks at or above need. An unknown role allows
+//     nothing and is allowed nothing.
 func (r Role) Allows(need Role) bool {
-	switch r {
-	case RoleAdmin:
-		return true
-	case RoleViewer:
-		return need == RoleViewer
-	default:
-		return false
-	}
+	have, needed := r.rank(), need.rank()
+
+	return have > 0 && needed > 0 && have >= needed
 }
 
-// principal builds the principal of verified claims.
-//
-// Parameters:
-//   - subject: the token's subject.
-//   - token: the token's claims.
+// Valid reports a known role.
 //
 // Returns:
-//   - Principal: the user.
-//   - error: [ErrNoRole] for a user in no mapped group.
-func (c *Config) principal(subject string, token *claims) (Principal, error) {
-	role, err := c.roleOf(token.Groups)
-	if err != nil {
-		return Principal{}, err
-	}
-
-	name := strings.TrimSpace(token.Name)
-	if name == "" {
-		name = token.PreferredUsername
-	}
-
-	return Principal{Subject: subject, Name: name, Email: token.Email, Role: role}, nil
+//   - bool: true for viewer, operator, or admin.
+func (r Role) Valid() bool {
+	return r.rank() > 0
 }
 
-// roleOf maps a user's groups to a role.
+// rank orders the roles.
+//
+// Returns:
+//   - int: 1 to 3 from viewer to admin, or 0 for an unknown role.
+func (r Role) rank() int {
+	switch r {
+	case RoleViewer:
+		return 1
+	case RoleOperator:
+		return 2 //nolint:mnd // The middle of three ranks.
+	case RoleAdmin:
+		return 3 //nolint:mnd // The highest of three ranks.
+	default:
+		return 0
+	}
+}
+
+// identity builds the identity of a verified token.
+//
+// Parameters:
+//   - token: the verified token.
+//   - tokenClaims: its claims.
+//
+// Returns:
+//   - Identity: the user's identity.
+func (c *Config) identity(token *oidc.IDToken, tokenClaims *claims) Identity {
+	name := strings.TrimSpace(tokenClaims.Name)
+	if name == "" {
+		name = tokenClaims.PreferredUsername
+	}
+
+	return Identity{
+		IssuedAt: token.IssuedAt, Expires: token.Expiry, Subject: token.Subject, Issuer: token.Issuer,
+		Name: name, Email: tokenClaims.Email, GroupRole: c.roleOf(tokenClaims.Groups),
+		LoginKey: tokenClaims.loginKey(),
+	}
+}
+
+// roleOf maps a user's groups to the highest role they map to.
 //
 // Parameters:
 //   - groups: the user's groups.
 //
 // Returns:
-//   - Role: the role.
-//   - error: [ErrNoRole] for a user in no mapped group.
-func (c *Config) roleOf(groups []string) (Role, error) {
+//   - Role: the role, or "" when no group maps to one.
+func (c *Config) roleOf(groups []string) Role {
 	inAny := func(mapped []string) bool {
 		return slices.ContainsFunc(groups, func(group string) bool { return slices.Contains(mapped, group) })
 	}
 
 	switch {
 	case inAny(c.Roles.Admins):
-		return RoleAdmin, nil
+		return RoleAdmin
+	case inAny(c.Roles.Operators):
+		return RoleOperator
 	case inAny(c.Roles.Viewers):
-		return RoleViewer, nil
+		return RoleViewer
 	default:
-		return "", ErrNoRole
+		return ""
+	}
+}
+
+// loginKey identifies the provider sign-in a token comes from: its session
+// when the token names one, and its authentication time otherwise. Both stay
+// the same across refreshed tokens.
+//
+// Returns:
+//   - string: the key, or "" when the token names neither.
+func (c *claims) loginKey() string {
+	switch {
+	case c.SessionID != "":
+		return "sid:" + c.SessionID
+	case c.AuthTime != 0:
+		return "auth_time:" + strconv.FormatInt(c.AuthTime, 10)
+	default:
+		return ""
 	}
 }

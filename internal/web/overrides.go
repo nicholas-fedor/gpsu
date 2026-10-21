@@ -4,9 +4,7 @@
 package web
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -95,7 +93,7 @@ func (s *App) clearOverride(c fiber.Ctx) error {
 		return fmt.Errorf("clear override: %w", err)
 	}
 
-	s.recordOn(c.Context(), principalOf(c).Subject, actionOverrideClear, name, "")
+	s.recordOn(c.Context(), callerOf(c).User.Subject, actionOverrideClear, name, "")
 
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -115,10 +113,7 @@ func (s *App) setOverride(c fiber.Ctx) error {
 
 	var request OverrideRequest
 
-	decoder := json.NewDecoder(bytes.NewReader(c.Body()))
-	decoder.DisallowUnknownFields()
-
-	err := decoder.Decode(&request)
+	err := decodeStrict(c.Body(), &request)
 	if err != nil {
 		return errBadOverride
 	}
@@ -128,9 +123,9 @@ func (s *App) setOverride(c fiber.Ctx) error {
 		return errBadOverride
 	}
 
-	principal := principalOf(c)
+	actor := callerOf(c).User.Subject
 	override := control.Override{
-		Expires: s.now().Add(duration), Actor: principal.Subject, Kind: request.Kind, Percent: request.Percent,
+		Expires: s.now().Add(duration), Actor: actor, Kind: request.Kind, Percent: request.Percent,
 	}
 
 	err = s.deps.Overrides.Set(c.Context(), name, &override)
@@ -142,7 +137,7 @@ func (s *App) setOverride(c fiber.Ctx) error {
 		return fmt.Errorf("set override: %w", err)
 	}
 
-	s.recordOn(c.Context(), principal.Subject, actionOverrideSet, name,
+	s.recordOn(c.Context(), actor, actionOverrideSet, name,
 		fmt.Sprintf("%s %g%% for %s", override.Kind, override.Percent, duration))
 
 	return c.JSON(override)

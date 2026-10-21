@@ -1,0 +1,372 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+)
+
+// LoginView is a login as its user or an admin sees it.
+type LoginView struct {
+	// Created is when it began.
+	Created time.Time `json:"created"`
+
+	// LastSeen is when it was last used.
+	LastSeen time.Time `json:"lastSeen"`
+
+	// Expires is when it ends.
+	Expires time.Time `json:"expires"`
+
+	// ID identifies it, to revoke it.
+	ID string `json:"id"`
+
+	// Kind is "browser" or "cli".
+	Kind string `json:"kind"`
+
+	// UserAgent is the client's User-Agent when it began.
+	UserAgent string `json:"userAgent"`
+
+	// Address is the client's address when it began.
+	Address string `json:"address"`
+
+	// Current reports the login this request came with.
+	Current bool `json:"current"`
+}
+
+// UserChangeRequest is the body of a request to change a user. A field left
+// out is left as it is.
+type UserChangeRequest struct {
+	// Role is "viewer", "operator", or "admin" to set the role in gpsu, or ""
+	// to use the user's group role again.
+	Role *auth.Role `json:"role"`
+
+	// Disabled blocks or unblocks the user.
+	Disabled *bool `json:"disabled"`
+}
+
+// TokenRequest is the body of a request to create a personal API token.
+type TokenRequest struct {
+	// Name is what the owner calls the token.
+	Name string `json:"name"`
+
+	// Duration is how long it lasts, such as "720h", at most a year.
+	Duration string `json:"duration"`
+}
+
+// CreatedToken is a new token with its secret, shown only once.
+type CreatedToken struct {
+	// Secret is the whole token to send as a bearer token.
+	Secret string `json:"secret"`
+
+	// Token is the token.
+	Token users.Token `json:"token"`
+}
+
+// me stands for the caller's own subject in a user's path.
+const me = "me"
+
+// Responses of user management.
+var (
+	// errUnknownUser is a user, login, or token that does not exist.
+	errUnknownUser = fiber.NewError(fiber.StatusNotFound, "not found")
+
+	// errLastAdmin is a change that would leave no enabled admin.
+	errLastAdmin = fiber.NewError(fiber.StatusConflict, "the change would leave no enabled admin")
+
+	// errBadUserChange is a user change that cannot be applied.
+	errBadUserChange = fiber.NewError(fiber.StatusBadRequest,
+		`the body must be {"role": "viewer", "operator", "admin", or "", "disabled": true or false}`)
+
+	// errBadToken request is a token request that cannot be applied.
+	errBadTokenRequest = fiber.NewError(fiber.StatusBadRequest,
+		`the body must be {"name": 1 to 100 characters, "duration": up to "8784h"}`)
+)
+
+// changeUser applies an admin's change to a user, and ends the user's event
+// streams so they reconnect under the change.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400, 404, or 409 for a change that fails.
+func (s *App) changeUser(c fiber.Ctx) error {
+	var request UserChangeRequest
+
+	err := decodeStrict(c.Body(), &request)
+	if err != nil || (request.Role == nil && request.Disabled == nil) {
+		return errBadUserChange
+	}
+
+	subject := subjectOf(c)
+
+	user, err := s.deps.Users.Change(c.Context(), callerOf(c).User.Subject, subject,
+		users.Change{Role: request.Role, Disabled: request.Disabled})
+	if err != nil {
+		return userError(err, errBadUserChange)
+	}
+
+	s.deps.Live.Disconnect(subject)
+
+	return c.JSON(user)
+}
+
+// createToken creates a personal API token for the caller.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for a request that cannot be applied.
+func (s *App) createToken(c fiber.Ctx) error {
+	var request TokenRequest
+
+	err := decodeStrict(c.Body(), &request)
+	if err != nil {
+		return errBadTokenRequest
+	}
+
+	lifetime, err := time.ParseDuration(request.Duration)
+	if err != nil {
+		return errBadTokenRequest
+	}
+
+	token, secret, err := s.deps.Users.CreateToken(c.Context(), subjectOf(c), request.Name, lifetime)
+	if err != nil {
+		return userError(err, errBadTokenRequest)
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(CreatedToken{Secret: secret, Token: token})
+}
+
+// deleteToken deletes one of a user's tokens.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a token that is not the user's.
+func (s *App) deleteToken(c fiber.Ctx) error {
+	err := s.deps.Users.DeleteToken(c.Context(), callerOf(c).User.Subject, subjectOf(c), c.Params("id"))
+	if err != nil {
+		return userError(err, errUnknownUser)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// getUser serves a user.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a user that does not exist.
+func (s *App) getUser(c fiber.Ctx) error {
+	user, err := s.deps.Users.Get(c.Context(), subjectOf(c))
+	if err != nil {
+		return userError(err, errUnknownUser)
+	}
+
+	return c.JSON(user)
+}
+
+// listLogins serves a user's active logins.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *App) listLogins(c fiber.Ctx) error {
+	logins, err := s.deps.Users.Logins(c.Context(), subjectOf(c))
+	if err != nil {
+		return fmt.Errorf("list logins: %w", err)
+	}
+
+	current := callerOf(c).LoginID
+	views := make([]LoginView, 0, len(logins))
+
+	for i := range logins {
+		login := &logins[i]
+
+		views = append(views, LoginView{
+			Created: login.Created, LastSeen: login.LastSeen, Expires: login.Expires, ID: login.ID,
+			Kind: login.Kind, UserAgent: login.UserAgent, Address: login.Address, Current: login.ID == current,
+		})
+	}
+
+	return c.JSON(views)
+}
+
+// listTokens serves a user's personal API tokens, without their secrets.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *App) listTokens(c fiber.Ctx) error {
+	tokens, err := s.deps.Users.Tokens(c.Context(), subjectOf(c))
+	if err != nil {
+		return fmt.Errorf("list tokens: %w", err)
+	}
+
+	return c.JSON(tokens)
+}
+
+// listUsers serves every user.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *App) listUsers(c fiber.Ctx) error {
+	listed, err := s.deps.Users.List(c.Context())
+	if err != nil {
+		return fmt.Errorf("list users: %w", err)
+	}
+
+	return c.JSON(listed)
+}
+
+// revokeLogin ends one of a user's logins, and their event streams.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a login that is not the user's.
+func (s *App) revokeLogin(c fiber.Ctx) error {
+	subject := subjectOf(c)
+
+	err := s.deps.Users.RevokeLogin(c.Context(), callerOf(c).User.Subject, subject, c.Params("id"))
+	if err != nil {
+		return userError(err, errUnknownUser)
+	}
+
+	s.deps.Live.Disconnect(subject)
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// self refuses a request about another user, even from an admin.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for another user.
+func (*App) self(c fiber.Ctx) error {
+	if subjectOf(c) != callerOf(c).User.Subject {
+		return errForbidden
+	}
+
+	return c.Next()
+}
+
+// selfOrAdmin refuses a request about another user unless the caller is an
+// admin.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for another user.
+func (*App) selfOrAdmin(c fiber.Ctx) error {
+	caller := callerOf(c)
+	if subjectOf(c) != caller.User.Subject && !caller.User.Role.Allows(auth.RoleAdmin) {
+		return errForbidden
+	}
+
+	return c.Next()
+}
+
+// signOutEverywhere ends every login and token of a user, and their event
+// streams.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a user that does not exist.
+func (s *App) signOutEverywhere(c fiber.Ctx) error {
+	subject := subjectOf(c)
+
+	err := s.deps.Users.SignOutEverywhere(c.Context(), callerOf(c).User.Subject, subject)
+	if err != nil {
+		return userError(err, errUnknownUser)
+	}
+
+	s.deps.Live.Disconnect(subject)
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// decodeStrict decodes a JSON body, refusing unknown fields.
+//
+// Parameters:
+//   - body: the body.
+//   - value: where to decode it.
+//
+// Returns:
+//   - error: a body that does not decode.
+func decodeStrict(body []byte, value any) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(value)
+	if err != nil {
+		return fmt.Errorf("decode body: %w", err)
+	}
+
+	return nil
+}
+
+// subjectOf returns the user a path names, with "me" for the caller.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - string: the user's subject.
+func subjectOf(c fiber.Ctx) string {
+	subject := c.Params("subject")
+	if subject == me {
+		return callerOf(c).User.Subject
+	}
+
+	return subject
+}
+
+// userError maps a user management error to its response.
+//
+// Parameters:
+//   - err: the error.
+//   - invalid: the response for an invalid request.
+//
+// Returns:
+//   - error: the response's error.
+func userError(err, invalid error) error {
+	switch {
+	case errors.Is(err, users.ErrNotFound):
+		return errUnknownUser
+	case errors.Is(err, users.ErrLastAdmin):
+		return errLastAdmin
+	case errors.Is(err, users.ErrInvalid):
+		return invalid
+	default:
+		return err
+	}
+}

@@ -71,36 +71,36 @@ func (a *Authenticator) Begin(ctx context.Context) (Login, error) {
 //   - code: the callback's authorization code.
 //
 // Returns:
-//   - Principal: the signed-in user.
+//   - Identity: the signed-in user's identity.
 //   - error: [ErrUnauthenticated] for a callback or token that does not
-//     verify, [ErrNoRole], or [ErrUnavailable].
-func (a *Authenticator) Finish(ctx context.Context, login Login, state, code string) (Principal, error) {
+//     verify, or [ErrUnavailable].
+func (a *Authenticator) Finish(ctx context.Context, login Login, state, code string) (Identity, error) {
 	if login.State == "" || subtle.ConstantTimeCompare([]byte(login.State), []byte(state)) != 1 {
-		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errMismatch)
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errMismatch)
 	}
 
 	config, err := a.webConfig(ctx)
 	if err != nil {
-		return Principal{}, err
+		return Identity{}, err
 	}
 
 	idToken, err := a.exchange(ctx, config, login, code)
 	if err != nil {
-		return Principal{}, err
+		return Identity{}, err
 	}
 
 	if subtle.ConstantTimeCompare([]byte(idToken.Nonce), []byte(login.Nonce)) != 1 {
-		return Principal{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errMismatch)
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errMismatch)
 	}
 
 	var tokenClaims claims
 
 	err = idToken.Claims(&tokenClaims)
 	if err != nil {
-		return Principal{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
+		return Identity{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
 	}
 
-	return a.cfg.principal(idToken.Subject, &tokenClaims)
+	return a.cfg.identity(idToken, &tokenClaims), nil
 }
 
 // exchange trades an authorization code for its ID token and verifies it.

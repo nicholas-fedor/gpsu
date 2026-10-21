@@ -8,8 +8,7 @@
 // through the web client: [Authenticator.Begin] builds the authorization URL
 // with a random state, nonce, and code verifier, and [Authenticator.Finish]
 // checks the state, exchanges the code, verifies the ID token and its nonce,
-// and returns the [Principal]. The web layer keeps the principal in a
-// server-side session.
+// and returns the user's [Identity].
 //
 // A command-line client signs in with the device authorization grant (RFC
 // 8628) through its own public client and sends its access token as a bearer
@@ -19,9 +18,10 @@
 // accepted as bearer tokens, since the web client's tokens stay on the
 // server.
 //
-// Roles come from the token's groups claim, mapped by configuration. A user in
-// no mapped group is refused. Roles are taken at sign-in, so a change of
-// groups takes effect at the next sign-in or token.
+// Authentication here only proves who the user is: [Identity] carries the
+// role the user's groups map to, which gpsu uses as the user's starting role.
+// Whether the user may do anything, and what, is decided by the user's record
+// in gpsu on every request.
 //
 // Discovery runs on first use rather than at startup, and a failure is
 // retried on a later request, so an identity provider that starts after gpsu

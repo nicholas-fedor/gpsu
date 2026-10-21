@@ -36,6 +36,7 @@ func TestLoadServeAPI(t *testing.T) {
       - {issuer: https://auth.example/application/o/gpsu-cli/, clientID: cli}
   roles:
     admins: [gpsu-admins]
+    operators: [gpsu-operators]
     viewers: [gpsu-viewers]
 ` + apiServers,
 		"/run/secrets/oidc": "s3cret\n",
@@ -53,7 +54,9 @@ func TestLoadServeAPI(t *testing.T) {
 		},
 		RedirectURL: "https://gpsu.example/auth/callback",
 		CLI:         []auth.Client{{Issuer: "https://auth.example/application/o/gpsu-cli/", ID: "cli", Secret: ""}},
-		Roles:       auth.Roles{Admins: []string{"gpsu-admins"}, Viewers: []string{"gpsu-viewers"}},
+		Roles: auth.Roles{
+			Admins: []string{"gpsu-admins"}, Operators: []string{"gpsu-operators"}, Viewers: []string{"gpsu-viewers"},
+		},
 	}, serve.API.Auth)
 }
 

@@ -59,14 +59,19 @@ api:
         clientID: gpsu-cli
   roles:
     admins: [gpsu-admins]
+    operators: [gpsu-operators]
     viewers: [gpsu-viewers]
 ```
 
-Browsers sign in at `/auth/login` through the confidential `oidc` client, whose redirect URI is `<publicURL>/auth/callback`. Command-line tools send access tokens from the public `cli` clients as bearer tokens. The `groups` claim decides each user's role, and a user in no listed group is refused. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header names the client.
+Browsers sign in at `/auth/login` through the confidential `oidc` client, whose redirect URI is `<publicURL>/auth/callback`. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header names the client.
 
-The API serves `/api/v1/me`, `/api/v1/servers`, `/api/v1/servers/{name}`, `/api/v1/servers/{name}/history`, the live event stream `/api/v1/events`, and, for admins, `/api/v1/audit`.
+gpsu records each user at their first browser sign-in. The `roles` block maps the identity provider's `groups` claim to the role a user starts with: viewers see status and history, operators may also override fans, and admins may also manage users and read the audit log. An admin can then set a different role for a user in gpsu, which wins over their groups, or disable them, and every change applies to the user's next request. gpsu refuses any change that would leave no enabled admin.
 
-An admin can override a server for up to a day with `PUT /api/v1/servers/{name}/override`, sending `{"kind": "fixed", "percent": 40, "duration": "2h"}` for a fixed speed or `{"kind": "auto", "duration": "30m"}` to hand control to the iDRAC, and end it early with `DELETE`. A fixed speed still stays within the server's hard limits, and a temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire, and every change is recorded in the audit log.
+Command-line tools sign in with the device flow through the public `cli` clients and send their access tokens as bearer tokens, once the user has signed in with a browser at least once. Each user can also create personal API tokens, which act with the user's current role, for scripts. A token's secret is shown once, it expires within a year, and it cannot create tokens or change users. Users can see and end each of their logins, or sign out everywhere, which ends every login and token issued before it.
+
+The API serves `/api/v1/me`, `/api/v1/servers`, `/api/v1/servers/{name}`, `/api/v1/servers/{name}/history`, the live event stream `/api/v1/events`, and, for admins, `/api/v1/audit` and `/api/v1/users`. `/api/v1/users/{subject}` and its `logins`, `sign-out`, and `tokens` routes serve each user, with `me` standing for the caller.
+
+An operator can override a server for up to a day with `PUT /api/v1/servers/{name}/override`, sending `{"kind": "fixed", "percent": 40, "duration": "2h"}` for a fixed speed or `{"kind": "auto", "duration": "30m"}` to hand control to the iDRAC, and end it early with `DELETE`. A fixed speed still stays within the server's hard limits, and a temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire, and every change is recorded in the audit log.
 
 The metrics listener serves Prometheus metrics at `/metrics`, liveness at `/healthz`, and readiness at `/readyz`. `$GPSU_LOG_LEVEL` (`debug`, `info`, `warn`) and `$GPSU_LOG_FORMAT` (`text`, `json`) set the log output.
 

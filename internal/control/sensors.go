@@ -37,6 +37,7 @@ type Sensors struct {
 
 	// Exhaust selects the exhaust temperature. A zero selector reads none.
 	Exhaust Selector `json:"exhaust" yaml:"exhaust"`
+
 	// CPUs select the processor temperatures. Each selector may match several
 	// sensors.
 	CPUs []Selector `json:"cpus" yaml:"cpus"` //nolint:tagliatelle // "cpus" is the plural of the initialism.

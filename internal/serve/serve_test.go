@@ -413,9 +413,18 @@ func TestServeAPI(t *testing.T) {
 			Web:         auth.Client{Issuer: provider.Issuer(), ID: "web", Secret: "secret"},
 			RedirectURL: "http://gpsu.example/auth/callback",
 			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: "cli", Secret: ""}},
-			Roles:       auth.Roles{Admins: nil, Viewers: []string{"viewers"}},
+			Roles:       auth.Roles{Admins: nil, Operators: nil, Viewers: []string{"viewers"}},
 		},
 	}
+
+	// The user signed in with a browser before, which command-line tokens
+	// require.
+	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+
+	_, _, err = past.SeeUser(t.Context(), store.Sighting{Subject: "u", Name: "", Email: "", GroupRole: ""}, time.Now())
+	require.NoError(t, err)
+	require.NoError(t, past.Close())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)

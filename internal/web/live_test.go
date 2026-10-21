@@ -26,7 +26,7 @@ func TestLive(t *testing.T) {
 	_, ok := live.Latest("r730xd")
 	assert.False(t, ok)
 
-	samples, unsubscribe, ok := live.Subscribe()
+	samples, unsubscribe, ok := live.Subscribe("u")
 	require.True(t, ok)
 
 	for i := range subscriberBuffer + 5 {
@@ -41,7 +41,7 @@ func TestLive(t *testing.T) {
 	unsubscribe()
 	unsubscribe()
 
-	other, _, ok := live.Subscribe()
+	other, _, ok := live.Subscribe("v")
 	require.True(t, ok)
 
 	live.Close()
@@ -51,7 +51,7 @@ func TestLive(t *testing.T) {
 	_, open := <-other
 	assert.False(t, open, "Close ends every stream")
 
-	_, _, ok = live.Subscribe()
+	_, _, ok = live.Subscribe("v")
 	assert.False(t, ok, "no stream starts after Close")
 }
 
@@ -87,4 +87,27 @@ func TestSampleOf(t *testing.T) {
 	assert.Nil(t, failed.CommandPercent)
 	assert.Equal(t, "timed out", failed.ReadError)
 	assert.Equal(t, control.ReasonReadFailed, failed.Reason)
+}
+
+// TestLiveDisconnect covers ending one user's streams, leaving others open.
+func TestLiveDisconnect(t *testing.T) {
+	t.Parallel()
+
+	live := NewLive(nil)
+
+	mine, _, ok := live.Subscribe("u")
+	require.True(t, ok)
+
+	theirs, unsubscribe, ok := live.Subscribe("v")
+	require.True(t, ok)
+
+	live.Disconnect("u")
+
+	_, open := <-mine
+	assert.False(t, open)
+
+	live.Record("r730xd", &control.Sample{Time: time.Unix(0, 0), Mode: control.ModeAuto})
+	assert.Len(t, theirs, 1)
+
+	unsubscribe()
 }

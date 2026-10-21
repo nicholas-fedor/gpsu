@@ -51,22 +51,22 @@ func (_m *MockAuthenticator) EXPECT() *MockAuthenticator_Expecter {
 }
 
 // Bearer provides a mock function for the type MockAuthenticator
-func (_mock *MockAuthenticator) Bearer(ctx context.Context, raw string) (auth.Principal, error) {
+func (_mock *MockAuthenticator) Bearer(ctx context.Context, raw string) (auth.Identity, error) {
 	ret := _mock.Called(ctx, raw)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Bearer")
 	}
 
-	var r0 auth.Principal
+	var r0 auth.Identity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (auth.Principal, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (auth.Identity, error)); ok {
 		return returnFunc(ctx, raw)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) auth.Principal); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) auth.Identity); ok {
 		r0 = returnFunc(ctx, raw)
 	} else {
-		r0 = ret.Get(0).(auth.Principal)
+		r0 = ret.Get(0).(auth.Identity)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, raw)
@@ -106,12 +106,12 @@ func (_c *MockAuthenticator_Bearer_Call) Run(run func(ctx context.Context, raw s
 	return _c
 }
 
-func (_c *MockAuthenticator_Bearer_Call) Return(principal auth.Principal, err error) *MockAuthenticator_Bearer_Call {
-	_c.Call.Return(principal, err)
+func (_c *MockAuthenticator_Bearer_Call) Return(identity auth.Identity, err error) *MockAuthenticator_Bearer_Call {
+	_c.Call.Return(identity, err)
 	return _c
 }
 
-func (_c *MockAuthenticator_Bearer_Call) RunAndReturn(run func(ctx context.Context, raw string) (auth.Principal, error)) *MockAuthenticator_Bearer_Call {
+func (_c *MockAuthenticator_Bearer_Call) RunAndReturn(run func(ctx context.Context, raw string) (auth.Identity, error)) *MockAuthenticator_Bearer_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -177,22 +177,22 @@ func (_c *MockAuthenticator_Begin_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // Finish provides a mock function for the type MockAuthenticator
-func (_mock *MockAuthenticator) Finish(ctx context.Context, login auth.Login, state string, code string) (auth.Principal, error) {
+func (_mock *MockAuthenticator) Finish(ctx context.Context, login auth.Login, state string, code string) (auth.Identity, error) {
 	ret := _mock.Called(ctx, login, state, code)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Finish")
 	}
 
-	var r0 auth.Principal
+	var r0 auth.Identity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.Login, string, string) (auth.Principal, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.Login, string, string) (auth.Identity, error)); ok {
 		return returnFunc(ctx, login, state, code)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.Login, string, string) auth.Principal); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.Login, string, string) auth.Identity); ok {
 		r0 = returnFunc(ctx, login, state, code)
 	} else {
-		r0 = ret.Get(0).(auth.Principal)
+		r0 = ret.Get(0).(auth.Identity)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, auth.Login, string, string) error); ok {
 		r1 = returnFunc(ctx, login, state, code)
@@ -244,12 +244,12 @@ func (_c *MockAuthenticator_Finish_Call) Run(run func(ctx context.Context, login
 	return _c
 }
 
-func (_c *MockAuthenticator_Finish_Call) Return(principal auth.Principal, err error) *MockAuthenticator_Finish_Call {
-	_c.Call.Return(principal, err)
+func (_c *MockAuthenticator_Finish_Call) Return(identity auth.Identity, err error) *MockAuthenticator_Finish_Call {
+	_c.Call.Return(identity, err)
 	return _c
 }
 
-func (_c *MockAuthenticator_Finish_Call) RunAndReturn(run func(ctx context.Context, login auth.Login, state string, code string) (auth.Principal, error)) *MockAuthenticator_Finish_Call {
+func (_c *MockAuthenticator_Finish_Call) RunAndReturn(run func(ctx context.Context, login auth.Login, state string, code string) (auth.Identity, error)) *MockAuthenticator_Finish_Call {
 	_c.Call.Return(run)
 	return _c
 }

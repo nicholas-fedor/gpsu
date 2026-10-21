@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 )
 
@@ -78,6 +79,9 @@ func (s *Service) openSite(
 		log: s.log,
 		app: web.New(web.Deps{
 			Auth: auth.New(cfg.API.Auth), History: past.store, Overrides: overrides,
+			Users: users.New(users.Config{
+				Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
+			}),
 			Sessions: store.NewSessions(past.store),
 			Log:      s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 		}),
