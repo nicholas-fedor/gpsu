@@ -15,6 +15,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
 // Prober logs in to a BMC and describes it.
@@ -34,8 +36,14 @@ type Prober interface {
 
 // Report is what a probe found.
 type Report struct {
+	// Power is the DCMI power reading, or nil when the BMC has no DCMI.
+	Power *dcmi.PowerReading
+
 	// Address is the BMC that was probed.
 	Address string
+
+	// Sensors are the BMC's analog sensors and their readings.
+	Sensors []SensorReport
 
 	// Device is the BMC's Get Device ID response.
 	Device ipmi.DeviceID
@@ -45,6 +53,30 @@ type Report struct {
 
 	// Privilege is the session's privilege level.
 	Privilege ipmi.Privilege
+}
+
+// SensorReport is one sensor and its reading.
+type SensorReport struct {
+	// Name is the sensor ID string.
+	Name string
+
+	// Value is the reading in Unit, valid when Valid is true.
+	Value float64
+
+	// Number is the sensor number.
+	Number uint8
+
+	// Entity is the monitored entity.
+	Entity sdr.EntityID
+
+	// Instance is the entity instance.
+	Instance uint8
+
+	// Unit is the reading's unit.
+	Unit sdr.Unit
+
+	// Valid reports a reading that is available and converts.
+	Valid bool
 }
 
 // tabPadding is the space between a report label and its value.
@@ -73,13 +105,15 @@ func NewCommand(
 
 	command := &cobra.Command{
 		Use:   "probe",
-		Short: "Log in to a BMC and report what it is",
-		Long: `Log in to a BMC over IPMI-over-LAN, read its Device ID, and log out.
+		Short: "Log in to a BMC and report what it is and what its sensors read",
+		Long: `Log in to a BMC over IPMI-over-LAN, read its Device ID, every analog sensor,
+and its DCMI power reading, and log out.
 
 The probe changes nothing on the BMC. Use it to check the address,
-credentials, and cipher suites before running the controller. The user needs
-the Administrator privilege level for IPMI over LAN, as Dell's fan commands
-require it.`,
+credentials, and cipher suites before running the controller, and to find the
+sensor numbers, names, and entities to select in the configuration. The user
+needs the Administrator privilege level for IPMI over LAN, as Dell's fan
+commands require it.`,
 		Example: `# Probe an iDRAC with the password in a file.
 gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
@@ -134,11 +168,65 @@ func Format(report Report) string {
 		{"Device SDRs", strconv.FormatBool(device.ProvidesDeviceSDRs)},
 	}
 
+	if report.Power != nil {
+		rows = append(rows, [2]string{"DCMI power", formatPower(*report.Power)})
+	}
+
 	for _, row := range rows {
 		_, _ = fmt.Fprintf(table, "%s\t%s\n", row[0], row[1])
 	}
 
 	_ = table.Flush()
 
+	if len(report.Sensors) > 0 {
+		out.WriteString("\n")
+		out.WriteString(formatSensors(report.Sensors))
+	}
+
 	return out.String()
+}
+
+// formatSensors renders the sensor table: number, name, entity, and reading,
+// the way ipmitool's "sdr elist" identifies them.
+//
+// Parameters:
+//   - sensors: the sensors.
+//
+// Returns:
+//   - string: the rendered table.
+func formatSensors(sensors []SensorReport) string {
+	var out strings.Builder
+
+	table := tabwriter.NewWriter(&out, 0, 0, tabPadding, ' ', 0)
+
+	_, _ = fmt.Fprintln(table, "Number\tName\tEntity\tReading")
+
+	for _, sensor := range sensors {
+		reading := "unavailable"
+		if sensor.Valid {
+			reading = strconv.FormatFloat(sensor.Value, 'f', -1, 64) + " " + sensor.Unit.String()
+		}
+
+		_, _ = fmt.Fprintf(table, "0x%02X\t%s\t%d.%d\t%s\n",
+			sensor.Number, sensor.Name, uint8(sensor.Entity), sensor.Instance, strings.TrimSpace(reading))
+	}
+
+	_ = table.Flush()
+
+	return out.String()
+}
+
+// formatPower renders the DCMI power reading.
+//
+// Parameters:
+//   - power: the reading.
+//
+// Returns:
+//   - string: such as "112 W now, 115 W average over 1h0m0s".
+func formatPower(power dcmi.PowerReading) string {
+	if !power.Active {
+		return "no measurement available"
+	}
+
+	return fmt.Sprintf("%d W now, %d W average over %s", power.Current, power.Average, power.Period)
 }

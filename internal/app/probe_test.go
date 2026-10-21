@@ -31,6 +31,7 @@ func startBMC(t *testing.T) *fakebmc.Server {
 		Handler: nil, ListenAddress: "", BMCKey: "",
 		Users:  []fakebmc.User{{Name: "gpsu", Password: "calvin", Privilege: ipmi.PrivilegeAdministrator}},
 		Suites: nil, GUID: [rmcpplus.GUIDLength]byte{}, DisableRMCPPlus: false,
+		Power: fakebmc.R730xdPowerReading(), Sensors: fakebmc.R730xdSensors(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, server.Close()) })
@@ -59,6 +60,10 @@ func TestProbeEndToEnd(t *testing.T) {
 	assert.Contains(t, stdout.String(), "Manufacturer  Dell Inc. (674)")
 	assert.Contains(t, stdout.String(), "Firmware      2.86")
 	assert.Contains(t, stdout.String(), "Session       cipher suite 17, administrator privilege")
+	assert.Contains(t, stdout.String(), "DCMI power    112 W now, 115 W average over 1h0m0s")
+	assert.Contains(t, stdout.String(), "0x0E    Temp             3.1     40 degrees C")
+	assert.Contains(t, stdout.String(), "0x30    Fan1 RPM         29.1    3600 RPM")
+	assert.Contains(t, stdout.String(), "0x77    Pwr Consumption  7.1     112 Watts")
 	assert.Zero(t, server.ActiveSessions())
 }
 

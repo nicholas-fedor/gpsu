@@ -8,12 +8,15 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/options"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
 // errRefused stands in for a failed login.
@@ -132,4 +135,37 @@ func TestFormatUnknownManufacturer(t *testing.T) {
 	report.Device.ManufacturerID = 7154
 
 	assert.Contains(t, Format(report), "Manufacturer  7154\n")
+}
+
+// TestFormatSensorsAndPower covers the sensor table, an unavailable reading,
+// and both power states.
+func TestFormatSensorsAndPower(t *testing.T) {
+	t.Parallel()
+
+	report := iDRAC8
+	report.Power = &dcmi.PowerReading{
+		Period: time.Hour, Timestamp: 0, Current: 112, Minimum: 98, Maximum: 180, Average: 115, Active: true,
+	}
+	report.Sensors = []SensorReport{
+		{Name: "Inlet Temp", Value: 22, Number: 0x04, Entity: sdr.EntitySystemBoard, Instance: 1, Unit: sdr.UnitCelsius, Valid: true},
+		{Name: "Fan1 RPM", Value: 0, Number: 0x30, Entity: sdr.EntityFan, Instance: 1, Unit: sdr.UnitRPM, Valid: false},
+	}
+
+	assert.Equal(t, `BMC           idrac.example
+Session       cipher suite 17, administrator privilege
+Manufacturer  Dell Inc. (674)
+Product ID    256 (0x0100)
+Device ID     32, revision 1
+Firmware      2.86
+IPMI version  2.0
+Device SDRs   true
+DCMI power    112 W now, 115 W average over 1h0m0s
+
+Number  Name        Entity  Reading
+0x04    Inlet Temp  7.1     22 degrees C
+0x30    Fan1 RPM    29.1    unavailable
+`, Format(report))
+
+	report.Power.Active = false
+	assert.Contains(t, Format(report), "DCMI power    no measurement available\n")
 }
