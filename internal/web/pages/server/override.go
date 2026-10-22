@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -22,7 +23,7 @@ import (
 )
 
 // errBadOverride says an override form cannot be read.
-var errBadOverride = errors.New("choose a hand-off or a fixed speed, for up to a day")
+var errBadOverride = errors.New("choose a hand-off or a fixed speed, and a duration from the list")
 
 // activeOverride describes a server's override in effect, with who set it
 // for a role that may see that.
@@ -96,7 +97,16 @@ func (s *Page) reviewOverride(c fiber.Ctx) error {
 		return err
 	}
 
+	choices, err := s.deps.Defaults.Overrides(c.Context())
+	if err != nil {
+		return fmt.Errorf("read override choices: %w", err)
+	}
+
 	request, err := requestOf(c.Query("kind"), c.Query("percent"), c.Query("duration"))
+	if err == nil && request.Duration > choices.Longest {
+		err = errBadOverride
+	}
+
 	if err != nil {
 		server.Error = err.Error()
 	} else {
@@ -166,13 +176,16 @@ func (s *Page) setOverride(c fiber.Ctx) error {
 //   - caller: the signed-in user.
 //   - server: the server's name.
 //   - config: the server's configuration.
+//   - choices: the durations it offers.
 //
 // Returns:
 //   - *serverUI.OverrideForm: the form.
-func overrideForm(caller *users.Caller, server string, config *control.Config) *serverUI.OverrideForm {
+func overrideForm(
+	caller *users.Caller, server string, config *control.Config, choices *defaults.Overrides,
+) *serverUI.OverrideForm {
 	form := &serverUI.OverrideForm{
 		Server: server, Percent: "40", MinPercent: strconv.FormatFloat(config.Limits.MinPercent, 'f', -1, 64),
-		Durations: make([]serverUI.DurationOption, 0, len(overrides.Presets)),
+		Durations: make([]serverUI.DurationOption, 0, len(choices.Presets)),
 		CanFixed:  caller.User.Role.Allows(auth.RoleOperator), CanHandOff: caller.Access.Can(access.HandToIDRAC),
 	}
 
@@ -180,9 +193,9 @@ func overrideForm(caller *users.Caller, server string, config *control.Config) *
 		return nil
 	}
 
-	for _, duration := range overrides.Presets {
+	for _, duration := range choices.Presets {
 		form.Durations = append(form.Durations, serverUI.DurationOption{
-			Value: duration.String(), Label: durationLabel(duration), Selected: duration == overrides.DefaultDuration,
+			Value: duration.String(), Label: defaults.Label(duration), Selected: duration == choices.Start,
 		})
 	}
 
@@ -206,7 +219,7 @@ func confirmOf(
 	until := preferences.ClockTime(now.Add(request.Duration))
 	confirm := &serverUI.OverrideConfirm{
 		Question: fmt.Sprintf("Run %s's fans at %g%% for %s?",
-			server, request.Percent, durationLabel(request.Duration)),
+			server, request.Percent, defaults.Label(request.Duration)),
 		Detail: fmt.Sprintf("gpsu holds this speed within the hard limits until %s, and still hands off to the "+
 			"iDRAC past a hand-off temperature.", until),
 		Kind: string(request.Kind), Percent: strconv.FormatFloat(request.Percent, 'f', -1, 64),
@@ -214,7 +227,7 @@ func confirmOf(
 	}
 
 	if request.Kind == control.OverrideAuto {
-		confirm.Question = fmt.Sprintf("Hand %s's fans to the iDRAC for %s?", server, durationLabel(request.Duration))
+		confirm.Question = fmt.Sprintf("Hand %s's fans to the iDRAC for %s?", server, defaults.Label(request.Duration))
 		confirm.Detail = fmt.Sprintf("The iDRAC runs the fans at its own, higher speed until %s, when gpsu takes "+
 			"them back.", until)
 		confirm.Action = "Hand to iDRAC"
@@ -224,7 +237,8 @@ func confirmOf(
 }
 
 // requestOf reads an override's kind and duration from a form. A fixed
-// override also has a speed.
+// override also has a speed. The overrides service decides how long an
+// override may last.
 //
 // Parameters:
 //   - kind: "fixed" or "auto".
@@ -240,7 +254,7 @@ func requestOf(kind, percent, duration string) (overrides.Request, error) {
 	var err error
 
 	request.Duration, err = time.ParseDuration(duration)
-	if err != nil || request.Duration <= 0 || request.Duration > overrides.Longest {
+	if err != nil || request.Duration <= 0 {
 		return overrides.Request{}, errBadOverride
 	}
 
@@ -269,22 +283,4 @@ func actorOf(c fiber.Ctx) overrides.Actor {
 	caller := authz.CallerOf(c)
 
 	return overrides.Actor{Access: caller.Access, Subject: caller.User.Subject, Role: caller.User.Role}
-}
-
-// durationLabel names a duration, such as "30 minutes" or "2 hours".
-//
-// Parameters:
-//   - duration: the duration.
-//
-// Returns:
-//   - string: its name.
-func durationLabel(duration time.Duration) string {
-	switch {
-	case duration < time.Hour:
-		return fmt.Sprintf("%d minutes", int(duration.Minutes()))
-	case duration == time.Hour:
-		return "1 hour"
-	default:
-		return strconv.FormatFloat(duration.Hours(), 'f', -1, 64) + " hours"
-	}
 }

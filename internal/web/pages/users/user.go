@@ -127,6 +127,11 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		return fmt.Errorf("read access: %w", err)
 	}
 
+	choices, err := s.deps.Defaults.Tokens(c.Context())
+	if err != nil {
+		return fmt.Errorf("read token choices: %w", err)
+	}
+
 	role, roleTone := roleOf(user.Role)
 	userStatus, statusTone := statusOf(&user)
 	group, _ := roleOf(user.GroupRole)
@@ -136,8 +141,9 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		FirstSeen: user.Created.In(view.Preferences.Location()).Format(time.DateOnly),
 		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenAccess(policy),
 		Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
-		Logins: credentials.Logins(logins, "", &view.Preferences, s.now()),
-		Tokens: credentials.Tokens(tokens, &view.Preferences, s.now()), RoleTone: roleTone, StatusTone: statusTone,
+		Logins:   credentials.Logins(logins, "", &view.Preferences, s.now()),
+		Tokens:   credentials.Tokens(tokens, &view.Preferences, s.now(), choices.Warning),
+		RoleTone: roleTone, StatusTone: statusTone,
 		Disabled: user.Disabled,
 	}
 

@@ -54,7 +54,10 @@ func actorAs(role auth.Role) Actor {
 	return Actor{Access: access.DefaultPolicy(role), Subject: string(role), Role: role}
 }
 
-// newService returns a service over mocks.
+// longest is the longest an override may last in the tests.
+const longest = 24 * time.Hour
+
+// newService returns a service over mocks. Its overrides last up to a day.
 //
 // Parameters:
 //   - t: the test.
@@ -68,8 +71,11 @@ func newService(t *testing.T) (*Service, *mocks.MockBook, *mocks.MockAuditor, lo
 	t.Helper()
 
 	book, audit, log := mocks.NewMockBook(t), mocks.NewMockAuditor(t), logger{warnings: make(chan string, 2)}
+	bounds := mocks.NewMockBounds(t)
+	bounds.EXPECT().LongestOverride(mock.Anything).Return(longest, nil).Maybe()
 
-	return New(Config{Book: book, Audit: audit, Log: log, Now: func() time.Time { return now }}), book, audit, log
+	return New(Config{Book: book, Bounds: bounds, Audit: audit, Log: log, Now: func() time.Time { return now }}),
+		book, audit, log
 }
 
 // TestSet covers setting overrides. Operators may set a fixed speed. Roles
@@ -108,11 +114,26 @@ func TestSet(t *testing.T) {
 	_, err = service.Set(t.Context(), viewer, "r730xd", handOff)
 	require.NoError(t, err)
 
-	for _, duration := range []time.Duration{0, -time.Minute, Longest + time.Second} {
+	for _, duration := range []time.Duration{0, -time.Minute, longest + time.Second} {
 		_, err = service.Set(t.Context(), actorAs(auth.RoleAdmin), "r730xd",
 			Request{Kind: control.OverrideFixed, Duration: duration, Percent: 40})
 		require.ErrorIs(t, err, ErrInvalid, "%+v", duration)
 	}
+}
+
+// TestSetBoundsFail covers bounds that cannot be read. Nothing is set.
+func TestSetBoundsFail(t *testing.T) {
+	t.Parallel()
+
+	bounds := mocks.NewMockBounds(t)
+	bounds.EXPECT().LongestOverride(mock.Anything).Return(0, errors.New("database gone"))
+
+	service := New(Config{Book: mocks.NewMockBook(t), Bounds: bounds, Audit: nil, Log: nil, Now: time.Now})
+
+	_, err := service.Set(t.Context(), actorAs(auth.RoleAdmin), "r730xd",
+		Request{Kind: control.OverrideFixed, Duration: time.Hour, Percent: 40})
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrInvalid)
 }
 
 // TestSetFailures covers an override the controller refuses, and one the

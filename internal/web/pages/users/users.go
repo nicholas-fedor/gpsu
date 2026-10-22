@@ -17,6 +17,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -26,6 +27,19 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
+
+// Defaults are the choices of an API token's lifetime.
+type Defaults interface {
+	// Tokens returns the API token choices that apply now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - defaults.Tokens: the choices.
+	//   - error: a failed query.
+	Tokens(ctx context.Context) (defaults.Tokens, error)
+}
 
 // Users reads and changes users for an admin.
 type Users interface {
@@ -146,6 +160,9 @@ type Deps struct {
 
 	// Access reads what each role's tokens may do.
 	Access Access
+
+	// Defaults are the choices of an API token's lifetime.
+	Defaults Defaults
 
 	// Live ends a user's live streams when their access changes.
 	Live *live.Hub

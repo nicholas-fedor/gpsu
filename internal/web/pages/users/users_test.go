@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -48,6 +49,22 @@ var people = []users.User{
 	{Subject: "morgan", Name: "Morgan Chen", Role: auth.RoleOperator, GroupRole: auth.RoleOperator, Disabled: true},
 }
 
+// choices returns the built-in API token choices.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *mocks.MockDefaults: the choices.
+func choices(t *testing.T) *mocks.MockDefaults {
+	t.Helper()
+
+	choices := mocks.NewMockDefaults(t)
+	choices.EXPECT().Tokens(mock.Anything).Return(defaults.Builtin(24*time.Hour).Tokens, nil).Maybe()
+
+	return choices
+}
+
 // newFixture returns the pages for a caller of a role. Every user has one
 // login and no tokens.
 //
@@ -75,7 +92,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		func(_ context.Context, role auth.Role) (access.Policy, error) { return access.DefaultPolicy(role), nil },
 	).Maybe()
 
-	New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Live: h.page.Hub}).Register(h.page.Router())
+	New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 	return h
 }
@@ -142,7 +159,7 @@ func TestListFailures(t *testing.T) {
 	} {
 		h := &fixture{page: pagetest.New(t, auth.RoleAdmin), users: mocks.NewMockUsers(t), access: mocks.NewMockAccess(t)}
 		fail(h)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Live: h.page.Hub}).Register(h.page.Router())
+		New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 		assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/users").Status, name)
 	}

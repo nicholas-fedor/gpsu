@@ -49,7 +49,8 @@ func TestLoadServeMinimal(t *testing.T) {
 			Driver: store.DriverSQLite, Path: DefaultStorePath, URI: "",
 			RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 		},
-		Backups: Backups{Dir: DefaultBackupDir, Hour: 3, Minute: 0, Keep: DefaultBackupKeep, Scheduled: true},
+		Backups:         Backups{Dir: DefaultBackupDir, Hour: 3, Minute: 0, Keep: DefaultBackupKeep, Scheduled: true},
+		LongestOverride: DefaultLongestOverride,
 		Targets: []Target{{
 			Session: lanplus.Config{
 				Address: "idrac.example", Username: "gpsu", Password: "hunter2", BMCKey: "",

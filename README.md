@@ -134,7 +134,14 @@ The API serves these routes under `/api/v1`:
 
 Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices, such as the theme, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
 
-An operator can override a server for up to a day with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC.
+An operator can override a server with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC.
+
+An override lasts up to a day. The `overrides` block sets another limit, from `1h` to `168h`. Admins may lower it on the Settings page but never raise it.
+
+```yaml
+overrides:
+  longest: 24h
+```
 
 A fixed speed still stays within the server's hard limits. A temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire. The audit log records every change.
 

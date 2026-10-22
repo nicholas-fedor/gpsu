@@ -34,6 +34,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -200,6 +201,7 @@ func newSite(t *testing.T) *site {
 
 	provider := authtest.New(t)
 	roles := access.New(access.Config{Store: database, Now: time.Now, Log: discard{}})
+	choices := defaults.New(defaults.Config{Store: database, Now: time.Now, Log: discard{}, Longest: 24 * time.Hour})
 	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
 
@@ -222,8 +224,11 @@ func newSite(t *testing.T) *site {
 		Dashboards: dashboards.New(dashboards.Config{
 			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
 		}),
-		History:   database,
-		Overrides: overrides.New(overrides.Config{Book: kept, Audit: database, Log: discard{}, Now: time.Now}),
+		History: database,
+		Overrides: overrides.New(overrides.Config{
+			Book: kept, Bounds: choices, Audit: database, Log: discard{}, Now: time.Now,
+		}),
+		Defaults: choices,
 		Users: users.New(users.Config{
 			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
 		}),
@@ -239,7 +244,7 @@ func newSite(t *testing.T) *site {
 		}},
 		Backups: backup.New(backup.Config{
 			Store: database, Audit: database, Log: discard{}, Now: time.Now, Dir: t.TempDir(), Version: "test",
-			Caches: []backup.Cache{roles}, Keep: 5,
+			Caches: []backup.Cache{roles, choices}, Keep: 5,
 		}),
 		PublicURL: public, TrustedProxies: nil,
 	})

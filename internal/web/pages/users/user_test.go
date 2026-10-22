@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users/mocks"
@@ -95,10 +96,29 @@ func TestShowFailures(t *testing.T) {
 	} {
 		h := &fixture{page: pagetest.New(t, auth.RoleAdmin), users: mocks.NewMockUsers(t), access: mocks.NewMockAccess(t)}
 		fail(h)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Live: h.page.Hub}).Register(h.page.Router())
+		New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 		assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/users/jordan").Status, name)
 	}
+}
+
+// TestTokenChoicesFail covers token choices that cannot be read. A user's
+// page is not drawn.
+func TestTokenChoicesFail(t *testing.T) {
+	t.Parallel()
+
+	h := &fixture{page: pagetest.New(t, auth.RoleAdmin), users: mocks.NewMockUsers(t), access: mocks.NewMockAccess(t)}
+	h.users.EXPECT().Get(mock.Anything, "jordan").Return(people[1], nil)
+	h.users.EXPECT().Logins(mock.Anything, "jordan").Return(nil, nil)
+	h.users.EXPECT().Tokens(mock.Anything, "jordan").Return(nil, nil)
+	h.access.EXPECT().Policy(mock.Anything, mock.Anything).Return(access.DefaultPolicy(auth.RoleOperator), nil)
+
+	failing := mocks.NewMockDefaults(t)
+	failing.EXPECT().Tokens(mock.Anything).Return(defaults.Tokens{}, errors.New("gone"))
+	New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: failing, Live: h.page.Hub}).
+		Register(h.page.Router())
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/users/jordan").Status)
 }
 
 // TestSetRole covers setting a role in gpsu or handing it back to the

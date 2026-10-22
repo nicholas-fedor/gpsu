@@ -17,9 +17,6 @@ const (
 	// activeWithin is how recently a login was used to show as active now.
 	activeWithin = 2 * time.Minute
 
-	// soon is how close to its end a token stands out.
-	soon = 7 * 24 * time.Hour
-
 	// DateLayout formats a token's dates.
 	DateLayout = time.DateOnly
 )
@@ -97,17 +94,18 @@ func Stamp(at time.Time, preferences *users.Preferences) string {
 	return local.Format("01-02") + " " + preferences.ClockTime(local)
 }
 
-// Tokens returns the rows of a user's API tokens. A token that ends within a
-// week is marked.
+// Tokens returns the rows of a user's API tokens. A token that ends within
+// the warning is marked.
 //
 // Parameters:
 //   - tokens: the tokens, newest first.
 //   - preferences: the viewer's preferences.
 //   - now: the current time.
+//   - warning: how close to its end a token stands out.
 //
 // Returns:
 //   - []ui.Token: the rows.
-func Tokens(tokens []users.Token, preferences *users.Preferences, now time.Time) []ui.Token {
+func Tokens(tokens []users.Token, preferences *users.Preferences, now time.Time, warning time.Duration) []ui.Token {
 	rows := make([]ui.Token, 0, len(tokens))
 
 	for i := range tokens {
@@ -120,7 +118,7 @@ func Tokens(tokens []users.Token, preferences *users.Preferences, now time.Time)
 
 		rows = append(rows, ui.Token{
 			ID: token.ID, Name: token.Name, LastUsed: lastUsed, Expires: token.Expires.Format(DateLayout),
-			Soon: token.Expires.Sub(now) < soon,
+			Soon: token.Expires.Sub(now) < warning,
 		})
 	}
 

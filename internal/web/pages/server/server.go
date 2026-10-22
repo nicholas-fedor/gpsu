@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -63,6 +64,19 @@ type Overrides interface {
 	Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)
 }
 
+// Defaults are the choices an override form offers.
+type Defaults interface {
+	// Overrides returns the override choices that apply now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - defaults.Overrides: the choices.
+	//   - error: a failed query.
+	Overrides(ctx context.Context) (defaults.Overrides, error)
+}
+
 // Deps are what a server's page draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -70,6 +84,9 @@ type Deps struct {
 
 	// Overrides reads, sets, and ends overrides.
 	Overrides Overrides
+
+	// Defaults are the choices an override form offers.
+	Defaults Defaults
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -262,6 +279,11 @@ func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 		latest = &sample
 	}
 
+	choices, err := s.deps.Defaults.Overrides(c.Context())
+	if err != nil {
+		return frame.Page{}, serverUI.View{}, fmt.Errorf("read override choices: %w", err)
+	}
+
 	degrees, convert := view.Preferences.Degrees()
 
 	server := serverUI.View{
@@ -269,7 +291,8 @@ func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 		Summary: summaryOf(&config, degrees, convert),
 		Control: s.deps.Frame.Control(name).View(name),
 		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
-		Ranges: nil, Override: overrideForm(&view.Caller, name, &config), Active: s.activeOverride(&view, name),
+		Ranges: nil, Override: overrideForm(&view.Caller, name, &config, &choices),
+		Active:  s.activeOverride(&view, name),
 		Confirm: nil, Error: "", CSRFToken: view.Shell.CSRFToken,
 	}
 

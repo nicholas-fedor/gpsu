@@ -61,10 +61,26 @@ type Auditor interface {
 	Audit(ctx context.Context, event store.Event) error
 }
 
+// Bounds says how long an override may last.
+type Bounds interface {
+	// LongestOverride returns the longest an override may last now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - [time.Duration]: the longest.
+	//   - error: a failed query.
+	LongestOverride(ctx context.Context) (time.Duration, error)
+}
+
 // Config is what a [Service] needs.
 type Config struct {
 	// Book keeps the overrides.
 	Book Book
+
+	// Bounds says how long an override may last.
+	Bounds Bounds
 
 	// Audit records every change.
 	Audit Auditor
@@ -115,22 +131,8 @@ const (
 	ActionClear = "override-clear"
 )
 
-// Durations of overrides.
-const (
-	// Longest is the longest an override may last, so a forgotten one ends.
-	Longest = 24 * time.Hour
-
-	// DefaultDuration is the duration an override form starts with.
-	DefaultDuration = 2 * time.Hour
-)
-
 // keyError is the log key of an error.
 const keyError = "error"
-
-// Presets are the durations an override form offers.
-var Presets = []time.Duration{
-	30 * time.Minute, time.Hour, DefaultDuration, 4 * time.Hour, 8 * time.Hour, Longest,
-}
 
 // Errors.
 var (
@@ -144,7 +146,7 @@ var (
 // New returns a service.
 //
 // Parameters:
-//   - cfg: the book, audit log, logger, and clock.
+//   - cfg: the book and its bounds, the audit log, the logger, and the clock.
 //
 // Returns:
 //   - *Service: the service.
@@ -198,10 +200,17 @@ func (s *Service) Get(server string) *control.Override {
 //
 // Returns:
 //   - control.Override: the override set.
-//   - error: [ErrInvalid], [ErrForbidden], or a failure to store it.
+//   - error: [ErrInvalid] for an override that cannot apply, such as one
+//     longer than the longest allowed. [ErrForbidden], or a failure to read
+//     the bounds or store the override.
 func (s *Service) Set(ctx context.Context, actor Actor, server string, request Request) (control.Override, error) {
-	if request.Duration <= 0 || request.Duration > Longest {
-		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid, Longest)
+	longest, err := s.cfg.Bounds.LongestOverride(ctx)
+	if err != nil {
+		return control.Override{}, fmt.Errorf("overrides: %w", err)
+	}
+
+	if request.Duration <= 0 || request.Duration > longest {
+		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid, longest)
 	}
 
 	allowed := actor.Role.Allows(auth.RoleOperator)
@@ -217,7 +226,7 @@ func (s *Service) Set(ctx context.Context, actor Actor, server string, request R
 		Expires: s.cfg.Now().Add(request.Duration), Actor: actor.Subject, Kind: request.Kind, Percent: request.Percent,
 	}
 
-	err := s.cfg.Book.Set(ctx, server, &override)
+	err = s.cfg.Book.Set(ctx, server, &override)
 	if errors.Is(err, control.ErrOverride) {
 		return control.Override{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

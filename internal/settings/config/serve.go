@@ -36,6 +36,9 @@ type Serve struct {
 
 	// Backups configures the backups.
 	Backups Backups
+
+	// LongestOverride is the longest an override may last.
+	LongestOverride time.Duration
 }
 
 // Store is the resolved configuration of the database of samples and events.

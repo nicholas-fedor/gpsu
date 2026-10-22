@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account/mocks"
@@ -35,6 +36,22 @@ type fixture struct {
 
 	// boards is the dashboards.
 	boards *mocks.MockDashboards
+}
+
+// choices returns the built-in API token choices.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *mocks.MockDefaults: the choices.
+func choices(t *testing.T) *mocks.MockDefaults {
+	t.Helper()
+
+	choices := mocks.NewMockDefaults(t)
+	choices.EXPECT().Tokens(mock.Anything).Return(defaults.Builtin(24*time.Hour).Tokens, nil).Maybe()
+
+	return choices
 }
 
 // newFixture returns the page for a caller of a role. The user has one login
@@ -64,7 +81,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		{ID: "fleet", Name: "Fleet", Shared: true},
 	}, nil).Maybe()
 
-	New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Live: h.page.Hub}).Register(h.page.Router())
+	New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 	return h
 }
@@ -134,10 +151,29 @@ func TestShowFailures(t *testing.T) {
 			page: pagetest.New(t, auth.RoleViewer), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t),
 		}
 		fail(h)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Live: h.page.Hub}).Register(h.page.Router())
+		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 		assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/account").Status, name)
 	}
+}
+
+// TestTokenChoicesFail covers token choices that cannot be read. A user
+// with a token gets no page.
+func TestTokenChoicesFail(t *testing.T) {
+	t.Parallel()
+
+	h := &fixture{page: pagetest.New(t, auth.RoleViewer), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t)}
+	h.users.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam"}, nil)
+	h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
+	h.users.EXPECT().Tokens(mock.Anything, "viewer").Return([]users.Token{{ID: "A", Name: "cron"}}, nil)
+
+	failing := mocks.NewMockDefaults(t)
+	failing.EXPECT().Tokens(mock.Anything).Return(defaults.Tokens{}, errors.New("gone"))
+	New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: failing, Live: h.page.Hub}).
+		Register(h.page.Router())
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/account").Status)
 }
 
 // TestAbilitiesOf covers what a page says a role may do. A viewer charts up

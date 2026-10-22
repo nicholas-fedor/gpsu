@@ -31,6 +31,9 @@ type File struct {
 	// Backups configures the backups.
 	Backups BackupSettings `json:"backups" yaml:"backups"`
 
+	// Overrides configures the overrides users set.
+	Overrides OverrideSettings `json:"overrides" yaml:"overrides"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -211,7 +214,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	backups, err := f.Backups.Resolve()
+	backups, longest, err := f.resolveSafeguards()
 	if err != nil {
 		return Serve{}, err
 	}
@@ -227,7 +230,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
-		Backups: backups, Source: "",
+		Backups: backups, LongestOverride: longest, Source: "",
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
@@ -251,6 +254,27 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	}
 
 	return serve, nil
+}
+
+// resolveSafeguards resolves the settings that protect what users set: the
+// backups and the longest override.
+//
+// Returns:
+//   - Backups: the backups.
+//   - [time.Duration]: the longest an override may last.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (f File) resolveSafeguards() (Backups, time.Duration, error) {
+	backups, err := f.Backups.Resolve()
+	if err != nil {
+		return Backups{}, 0, err
+	}
+
+	longest, err := f.Overrides.Resolve()
+	if err != nil {
+		return Backups{}, 0, err
+	}
+
+	return backups, longest, nil
 }
 
 // Resolve applies the defaults to the store settings and validates them. It

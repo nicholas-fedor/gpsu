@@ -50,7 +50,7 @@ func TestLogins(t *testing.T) {
 }
 
 // TestTokens covers the rows of a user's tokens. A token never used says so.
-// A token that ends within a week is marked.
+// A token that ends within the warning is marked.
 func TestTokens(t *testing.T) {
 	t.Parallel()
 
@@ -58,7 +58,7 @@ func TestTokens(t *testing.T) {
 	rows := Tokens([]users.Token{
 		{ID: "A", Name: "cron", Expires: now.Add(72 * time.Hour), LastUsed: &used},
 		{ID: "B", Name: "ha", Expires: now.Add(60 * 24 * time.Hour)},
-	}, viewer(), now)
+	}, viewer(), now, 7*24*time.Hour)
 
 	require.Len(t, rows, 2)
 	assert.Equal(t, "10-21 1:30 PM", rows[0].LastUsed)

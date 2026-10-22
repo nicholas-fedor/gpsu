@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -92,6 +93,9 @@ func (s *Service) openSite(
 
 	hub := live.New(servers)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
+	choices := defaults.New(defaults.Config{
+		Store: past.store, Now: s.now, Log: s.log, Longest: cfg.LongestOverride,
+	})
 	boards := dashboards.New(dashboards.Config{
 		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: names,
 	})
@@ -103,12 +107,15 @@ func (s *Service) openSite(
 		log: s.log,
 		app: web.New(&web.Deps{
 			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards, History: past.store,
-			Overrides: overrides.New(overrides.Config{Book: book, Audit: past.store, Log: s.log, Now: s.now}),
+			Overrides: overrides.New(overrides.Config{
+				Book: book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
+			}),
+			Defaults: choices,
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
-			Status: s.statusOf(cfg, past, tracker), Backups: s.backups(cfg, past, []backup.Cache{roles}),
+			Status: s.statusOf(cfg, past, tracker), Backups: s.backups(cfg, past, []backup.Cache{roles, choices}),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,

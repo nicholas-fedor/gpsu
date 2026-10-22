@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -39,8 +40,11 @@ type fixture struct {
 	charts *widgetsMocks.MockCharts
 }
 
+// longest is the longest an override may last in the tests.
+const longest = 24 * time.Hour
+
 // newFixture returns the server page for a caller of a role. r730xd has no
-// override.
+// override. Override forms offer the built-in presets.
 //
 // Parameters:
 //   - t: the test.
@@ -56,8 +60,11 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 
 	h := &fixture{page: pagetest.NewWith(t, role, overrides), overrides: overrides, charts: widgetsMocks.NewMockCharts(t)}
 
+	choices := mocks.NewMockDefaults(t)
+	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(longest).Overrides, nil).Maybe()
+
 	New(Deps{
-		Frame: h.page.Frame, Overrides: overrides, Live: h.page.Hub, Configs: h.page.Configs,
+		Frame: h.page.Frame, Overrides: overrides, Defaults: choices, Live: h.page.Hub, Configs: h.page.Configs,
 		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Events: nil},
 	}).Register(h.page.Router())
 

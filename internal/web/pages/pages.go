@@ -50,6 +50,13 @@ type Status interface {
 	status.Reporter
 }
 
+// Defaults are the choices forms offer and start with.
+type Defaults interface {
+	server.Defaults
+	account.Defaults
+	users.Defaults
+}
+
 // Backups keeps the backups and restores them.
 type Backups interface {
 	settings.Backups
@@ -77,6 +84,9 @@ type Deps struct {
 
 	// Overrides reads, sets, and ends overrides.
 	Overrides server.Overrides
+
+	// Defaults are the choices forms offer and start with.
+	Defaults Defaults
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -130,13 +140,16 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Servers: names,
 	}).Register(routes)
 	server.New(server.Deps{
-		Frame: shared, Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
+		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Live: s.deps.Live,
+		Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
 	stream.New(stream.Deps{Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs}).Register(routes)
 	account.New(account.Deps{
-		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Live: s.deps.Live,
+		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Defaults: s.deps.Defaults, Live: s.deps.Live,
 	}).Register(routes)
-	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
+	users.New(users.Deps{
+		Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Defaults: s.deps.Defaults, Live: s.deps.Live,
+	}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Backups: s.deps.Backups, Live: s.deps.Live, Plan: s.deps.BackupPlan,

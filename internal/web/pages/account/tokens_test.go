@@ -89,7 +89,7 @@ func TestTokensCard(t *testing.T) {
 		h.users.EXPECT().Logins(mock.Anything, string(role)).Return(nil, nil)
 		h.users.EXPECT().Tokens(mock.Anything, string(role)).Return(tokens, nil)
 		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Live: h.page.Hub}).Register(h.page.Router())
+		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
 
 		body := h.page.Get(t, "/account").Body
 		assert.Contains(t, body, "id A", "%+v", role)

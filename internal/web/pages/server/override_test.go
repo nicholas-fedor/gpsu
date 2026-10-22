@@ -19,7 +19,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/server/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 )
 
 // post submits a form.
@@ -76,7 +80,8 @@ func TestOverrideControls(t *testing.T) {
 
 // TestReviewOverride covers the review of an override. The review asks a
 // question that says what the override does, and holds the override to
-// confirm. A form that cannot be read is explained.
+// confirm. A form that cannot be read is explained, as is a duration past
+// the longest allowed.
 func TestReviewOverride(t *testing.T) {
 	t.Parallel()
 
@@ -93,10 +98,34 @@ func TestReviewOverride(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, "Hand r730xd&#39;s fans to the iDRAC for 1 hour?")
 
-	code, body = h.get(t, "/servers/r730xd/override?kind=fixed&percent=x&duration=1h0m0s")
-	require.Equal(t, http.StatusOK, code)
-	assert.Contains(t, body, `role="alert"`)
-	assert.NotContains(t, body, `role="alertdialog"`)
+	for _, query := range []string{"kind=fixed&percent=x&duration=1h0m0s", "kind=fixed&percent=40&duration=25h0m0s"} {
+		code, body = h.get(t, "/servers/r730xd/override?"+query)
+		require.Equal(t, http.StatusOK, code)
+		assert.Contains(t, body, `role="alert"`, query)
+		assert.NotContains(t, body, `role="alertdialog"`, query)
+	}
+}
+
+// TestOverrideChoicesFail covers override choices that cannot be read. The
+// server's page and the review fail.
+func TestOverrideChoicesFail(t *testing.T) {
+	t.Parallel()
+
+	overrides := mocks.NewMockOverrides(t)
+	overrides.EXPECT().Get(pagetest.Server).Return(nil).Maybe()
+
+	page := pagetest.NewWith(t, auth.RoleOperator, overrides)
+	choices := mocks.NewMockDefaults(t)
+	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errors.New("database gone"))
+
+	New(Deps{
+		Frame: page.Frame, Overrides: overrides, Defaults: choices, Live: page.Hub, Configs: page.Configs,
+		Widgets: widgets.Deps{Frame: page.Frame, Charts: nil, Events: nil},
+	}).Register(page.Router())
+
+	for _, target := range []string{"/servers/r730xd", "/servers/r730xd/override?kind=auto&duration=1h0m0s"} {
+		assert.Equal(t, http.StatusInternalServerError, page.Get(t, target).Status, target)
+	}
 }
 
 // TestSetOverridePage covers confirming an override. The override is set as
@@ -180,7 +209,7 @@ func TestActiveOverride(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestOverrideHelpers covers reading an override form and naming durations.
+// TestOverrideHelpers covers reading an override form.
 func TestOverrideHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -188,11 +217,8 @@ func TestOverrideHelpers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, overrides.Request{Kind: control.OverrideAuto, Duration: 30 * time.Minute, Percent: 0}, request)
 
-	for _, form := range [][3]string{{"fixed", "40", "25h"}, {"fixed", "40", "0s"}, {"fixed", "40", "x"}} {
+	for _, form := range [][3]string{{"fixed", "40", "0s"}, {"fixed", "40", "x"}, {"fast", "40", "1h"}} {
 		_, err = requestOf(form[0], form[1], form[2])
 		require.ErrorIs(t, err, errBadOverride, "%+v", form)
 	}
-
-	assert.Equal(t, "30 minutes", durationLabel(30*time.Minute))
-	assert.Equal(t, "24 hours", durationLabel(24*time.Hour))
 }

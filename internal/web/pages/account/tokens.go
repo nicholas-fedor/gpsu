@@ -11,32 +11,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
-
-// Token lifetimes.
-const (
-	// day is 24 hours.
-	day = 24 * time.Hour
-
-	// defaultLifetime is a new token's lifetime unless the user picks another.
-	defaultLifetime = 90 * day
-)
-
-// lifetimes are the lifetimes a new token may have, from the shortest.
-var lifetimes = []struct {
-	// length is the lifetime.
-	length time.Duration
-
-	// label names it.
-	label string
-}{
-	{7 * day, "7 days"}, {30 * day, "30 days"}, {90 * day, "90 days"}, {365 * day, "1 year"},
-}
 
 // errNoTokens refuses a token to a role that may not create one.
 var errNoTokens = fiber.NewError(fiber.StatusForbidden, "your role may not create API tokens")
@@ -117,18 +98,22 @@ func (s *Page) tokens(c fiber.Ctx, view *frame.Page) (*accountUI.Tokens, error) 
 		return nil, nil //nolint:nilnil // No card is not an error.
 	}
 
-	card := &accountUI.Tokens{
-		Access: accessOf(view.Caller.Access), Lifetime: defaultLifetime.String(), List: nil, Lifetimes: nil,
-		CanCreate: allowed,
+	choices, err := s.deps.Defaults.Tokens(c.Context())
+	if err != nil {
+		return nil, fmt.Errorf("read token choices: %w", err)
 	}
 
-	for _, lifetime := range lifetimes {
+	card := &accountUI.Tokens{
+		Access: accessOf(view.Caller.Access), Lifetime: choices.Start.String(),
+		List:      credentials.Tokens(stored, &view.Preferences, s.now(), choices.Warning),
+		Lifetimes: make([]accountUI.Option, 0, len(choices.Lifetimes)), CanCreate: allowed,
+	}
+
+	for _, lifetime := range choices.Lifetimes {
 		card.Lifetimes = append(card.Lifetimes, accountUI.Option{
-			Value: lifetime.length.String(), Label: lifetime.label,
+			Value: lifetime.String(), Label: defaults.Label(lifetime),
 		})
 	}
-
-	card.List = credentials.Tokens(stored, &view.Preferences, s.now())
 
 	return card, nil
 }
