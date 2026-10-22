@@ -178,6 +178,53 @@ func TestOpenWithUpgrade(t *testing.T) {
 	}
 }
 
+// TestSnapshotBeforeUpgrade covers a backup taken by the upgrade hook, from
+// a database one migration behind. A schema at or above MinSnapshotSchema is
+// snapshotted for real, so a migration that changes a table a backup reads
+// fails here and not on a live upgrade. Below it, the hook skips the
+// snapshot as the daemon does.
+func TestSnapshotBeforeUpgrade(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			driver, source := database.driver, database.source(t)
+
+			fresh, err := Open(t.Context(), driver, source)
+			require.NoError(t, err)
+			assert.LessOrEqual(t, MinSnapshotSchema, fresh.Schema())
+
+			_, err = fresh.Snapshot(t.Context())
+			require.NoError(t, err, "the newest schema can be backed up")
+
+			for _, statement := range []string{
+				"DROP TABLE dashboards", "DROP TABLE preferences", "DROP TABLE settings",
+				"DELETE FROM schema_migrations WHERE version = 6",
+			} {
+				require.NoError(t, fresh.exec(t.Context(), fresh.db, statement))
+			}
+
+			require.NoError(t, fresh.Close())
+
+			snapshot := func(ctx context.Context, store *Store, upgrade Upgrade) error {
+				if upgrade.From < MinSnapshotSchema {
+					return nil
+				}
+
+				_, snapshotErr := store.Snapshot(ctx)
+
+				return snapshotErr
+			}
+
+			upgraded, err := OpenWith(t.Context(), driver, source, snapshot)
+			require.NoError(t, err)
+			require.NoError(t, upgraded.Close())
+		})
+	}
+}
+
 // TestOpenRefusesNewerSchema covers a database migrated by a newer gpsu: it is
 // refused and left as it is.
 func TestOpenRefusesNewerSchema(t *testing.T) {

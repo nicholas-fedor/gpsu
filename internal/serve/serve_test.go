@@ -501,8 +501,8 @@ func TestBackups(t *testing.T) {
 }
 
 // TestBeforeUpgrade covers the hook that backs the database up before its
-// schema is upgraded. It writes a before-upgrade backup. A backup that
-// cannot be written stops the upgrade.
+// schema is upgraded. It writes a before-upgrade backup. A schema too old to
+// back up gets none. A backup that cannot be written stops the upgrade.
 func TestBeforeUpgrade(t *testing.T) {
 	t.Parallel()
 
@@ -512,13 +512,20 @@ func TestBeforeUpgrade(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	upgrade := store.Upgrade{From: 5, To: 6}
+	upgrade := store.Upgrade{From: store.MinSnapshotSchema, To: store.MinSnapshotSchema + 1}
 	require.NoError(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, upgrade))
 
 	entries, err := os.ReadDir(cfg.Backups.Dir)
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	assert.Contains(t, entries[0].Name(), "-before-upgrade")
+
+	old := store.Upgrade{From: store.MinSnapshotSchema - 1, To: store.MinSnapshotSchema}
+	require.NoError(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, old))
+
+	entries, err = os.ReadDir(cfg.Backups.Dir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1, "a schema too old to back up gets no backup")
 
 	blocker := filepath.Join(t.TempDir(), "file")
 	require.NoError(t, os.WriteFile(blocker, nil, 0o600))

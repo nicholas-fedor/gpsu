@@ -149,7 +149,7 @@ The metrics listener serves Prometheus metrics at `/metrics`. It also serves liv
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select them by. `gpsu handoff` gives fan control back to the iDRAC at once.
 
-`gpsu login` signs the command line in to a running gpsu. It prints a link and a code. Open the link on any device and approve the sign-in there. The identity provider needs a public client for the command line with the device code flow turned on. Its ID goes in the `cli` list of the `api` block. A user signs in with a browser once before the command line works.
+`gpsu login` signs the command line in to a running gpsu. It prints a link and a code. Open the link on any device and approve the sign-in there. The identity provider needs a public client for the command line with the device code flow turned on. Its ID goes in the `cli` list of the `api` block. gpsu names that client and its issuer at `GET /auth/cli`, which needs no sign-in. A user signs in with a browser once before the command line works.
 
 `gpsu status` then asks gpsu who controls each server's fans. It also shows the latest readings. `--server` or `$GPSU_SERVER` names another server. A personal API token from My account in `$GPSU_TOKEN` takes the place of a sign-in. `gpsu logout` forgets the sign-in.
 

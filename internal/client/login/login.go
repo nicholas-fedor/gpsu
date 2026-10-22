@@ -91,13 +91,14 @@ var _ Loginer = (*Service)(nil)
 //
 // Parameters:
 //   - store: keeps the sign-in.
-//   - httpClient: sends every request, or nil for the default client.
+//   - httpClient: sends every request, or nil for one with a 30-second
+//     timeout on each request. The wait for the user is many requests.
 //
 // Returns:
 //   - *Service: the service.
 func New(store *credentials.Store, httpClient *http.Client) *Service {
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = &http.Client{Timeout: timeout}
 	}
 
 	return &Service{store: store, http: httpClient}

@@ -74,6 +74,10 @@ type Sections struct {
 	Tokens bool
 }
 
+// MinSnapshotSchema is the oldest schema [Store.Snapshot] can read. Below
+// it, the tables a backup holds do not all exist yet.
+const MinSnapshotSchema = 6
+
 // Snapshot reads the state a backup keeps, consistently.
 //
 // Parameters:
