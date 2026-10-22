@@ -100,9 +100,9 @@ func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 	return OpenWith(ctx, driver, source, nil)
 }
 
-// OpenWith opens a database and migrates it. When an existing database has
-// migrations to run, before runs first, with the store still at its old
-// schema. A failure there leaves the database as it was.
+// OpenWith opens a database and migrates it. An existing database with
+// migrations to run calls before first. The store is still at its old
+// schema then. A failure there leaves the database as it was.
 //
 // Parameters:
 //   - ctx: cancellation for connecting and migrating.
