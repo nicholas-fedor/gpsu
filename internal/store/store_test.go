@@ -6,9 +6,13 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,7 +90,7 @@ func TestOpenMigrates(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			migrations, err := loadMigrations(store.dialect.migrationDir)
+			migrations, err := loadMigrations(store.migrations)
 			require.NoError(t, err)
 
 			var applied, version int
@@ -115,7 +119,7 @@ func TestOpenAgain(t *testing.T) {
 
 			again := openStore(t, driver, source)
 
-			migrations, err := loadMigrations(again.dialect.migrationDir)
+			migrations, err := loadMigrations(again.migrations)
 			require.NoError(t, err)
 
 			var applied int
@@ -127,26 +131,54 @@ func TestOpenAgain(t *testing.T) {
 	}
 }
 
-// oneBehind undoes the newest migration, so the database is one migration
-// behind. It follows the newest migration and changes with it.
+// upgradeOf returns a database's migrations before and after an upgrade.
+// The newer set is gpsu's own. The older one leaves out its newest
+// migration. While gpsu has a single migration, the newer set adds a small
+// one of the test's own instead.
 //
 // Parameters:
 //   - t: the test.
-//   - store: the store, at the newest schema.
-func oneBehind(t *testing.T, store *Store) {
+//   - driver: the database.
+//
+// Returns:
+//   - older: the migrations before the upgrade.
+//   - newer: the migrations after it.
+//
+
+func upgradeOf(t *testing.T, driver Driver) (older, newer fs.FS) {
 	t.Helper()
 
-	for _, statement := range []string{
-		"DROP TABLE curve_states", "DROP TABLE curve_revisions", "DELETE FROM schema_migrations WHERE version = 7",
-	} {
-		require.NoError(t, store.exec(t.Context(), store.db, statement))
+	own, err := fs.Sub(migrationFiles, dialects[driver].migrationDir)
+	require.NoError(t, err)
+
+	entries, err := fs.ReadDir(own, ".")
+	require.NoError(t, err)
+
+	files := fstest.MapFS{}
+
+	for _, entry := range entries {
+		data, err := fs.ReadFile(own, entry.Name())
+		require.NoError(t, err)
+
+		files[entry.Name()] = &fstest.MapFile{Data: data}
 	}
+
+	if len(entries) > 1 {
+		delete(files, entries[len(entries)-1].Name())
+
+		return files, own
+	}
+
+	extended := maps.Clone(files)
+	extended["0002_upgrade.sql"] = &fstest.MapFile{Data: []byte("CREATE TABLE upgrade_check (id INTEGER PRIMARY KEY);")}
+
+	return files, extended
 }
 
 // TestOpenWithUpgrade covers the hook that runs before an upgrade. A new
 // database runs no hook. An existing one a migration behind runs it with
 // the store at its old schema. A hook that fails stops the upgrade and
-// leaves the database as it was. Without a hook, the upgrade runs.
+// leaves the database as it was. Then the upgrade runs.
 func TestOpenWithUpgrade(t *testing.T) {
 	t.Parallel()
 
@@ -155,6 +187,7 @@ func TestOpenWithUpgrade(t *testing.T) {
 			t.Parallel()
 
 			driver, source := database.driver, database.source(t)
+			older, newer := upgradeOf(t, driver)
 
 			var upgrades []Upgrade
 
@@ -166,34 +199,31 @@ func TestOpenWithUpgrade(t *testing.T) {
 				return nil
 			}
 
-			fresh, err := OpenWith(t.Context(), driver, source, record)
+			fresh, err := openMigrating(t.Context(), driver, source, record, older)
 			require.NoError(t, err)
 			assert.Empty(t, upgrades, "a new database is not upgraded")
 
-			latest := fresh.Schema()
-			oneBehind(t, fresh)
-
+			before := fresh.Schema()
 			require.NoError(t, fresh.Close())
 
 			refusing := func(context.Context, *Store, Upgrade) error { return errors.New("no room") }
 
-			_, err = OpenWith(t.Context(), driver, source, refusing)
-			require.ErrorContains(t, err, "before upgrading from schema 6: no room")
+			_, err = openMigrating(t.Context(), driver, source, refusing, newer)
+			require.ErrorContains(t, err, fmt.Sprintf("before upgrading from schema %d: no room", before))
 
-			upgraded, err := OpenWith(t.Context(), driver, source, record)
+			upgraded, err := openMigrating(t.Context(), driver, source, record, newer)
 			require.NoError(t, err)
-			assert.Equal(t, []Upgrade{{From: latest - 1, To: latest}}, upgrades)
-			assert.Equal(t, latest, upgraded.Schema())
+			assert.Equal(t, []Upgrade{{From: before, To: before + 1}}, upgrades)
+			assert.Equal(t, before+1, upgraded.Schema())
 			require.NoError(t, upgraded.Close())
 		})
 	}
 }
 
 // TestSnapshotBeforeUpgrade covers a backup taken by the upgrade hook, from
-// a database one migration behind. A schema at or above MinSnapshotSchema is
-// snapshotted for real, so a migration that changes a table a backup reads
-// fails here and not on a live upgrade. Below it, the hook skips the
-// snapshot as the daemon does.
+// a database one migration behind. The old schema is snapshotted for real,
+// so a migration that changes a table a backup reads fails here and not on a
+// live upgrade.
 func TestSnapshotBeforeUpgrade(t *testing.T) {
 	t.Parallel()
 
@@ -202,33 +232,40 @@ func TestSnapshotBeforeUpgrade(t *testing.T) {
 			t.Parallel()
 
 			driver, source := database.driver, database.source(t)
+			older, newer := upgradeOf(t, driver)
 
-			fresh, err := Open(t.Context(), driver, source)
+			fresh, err := openMigrating(t.Context(), driver, source, nil, older)
 			require.NoError(t, err)
-			assert.LessOrEqual(t, MinSnapshotSchema, fresh.Schema())
-
-			_, err = fresh.Snapshot(t.Context())
-			require.NoError(t, err, "the newest schema can be backed up")
-
-			oneBehind(t, fresh)
-
 			require.NoError(t, fresh.Close())
 
-			snapshot := func(ctx context.Context, store *Store, upgrade Upgrade) error {
-				if upgrade.From < MinSnapshotSchema {
-					return nil
-				}
-
+			snapshot := func(ctx context.Context, store *Store, _ Upgrade) error {
 				_, snapshotErr := store.Snapshot(ctx)
 
 				return snapshotErr
 			}
 
-			upgraded, err := OpenWith(t.Context(), driver, source, snapshot)
+			upgraded, err := openMigrating(t.Context(), driver, source, snapshot, newer)
 			require.NoError(t, err)
 			require.NoError(t, upgraded.Close())
 		})
 	}
+}
+
+// TestLoadMigrations covers migrations that are misnumbered or missing,
+// which are refused.
+func TestLoadMigrations(t *testing.T) {
+	t.Parallel()
+
+	for name, files := range map[string]fstest.MapFS{
+		"unnumbered": {"schema.sql": {Data: []byte("")}},
+		"gap":        {"0001_a.sql": {Data: []byte("")}, "0003_b.sql": {Data: []byte("")}},
+	} {
+		_, err := loadMigrations(files)
+		require.ErrorIs(t, err, errMigrationName, name)
+	}
+
+	_, err := loadMigrations(fstest.MapFS{"0001_a.sql": {Data: []byte(""), Mode: fs.ModeDir}})
+	require.Error(t, err)
 }
 
 // TestOpenRefusesNewerSchema covers a database migrated by a newer gpsu: it is

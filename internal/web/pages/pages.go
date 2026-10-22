@@ -50,7 +50,7 @@ type Status interface {
 	status.Reporter
 }
 
-// Overrides reads, sets, and ends overrides.
+// Overrides reads and changes overrides.
 type Overrides interface {
 	server.Overrides
 }
@@ -94,7 +94,7 @@ type Deps struct {
 	// History reads the audit log.
 	History History
 
-	// Overrides reads, sets, and ends overrides.
+	// Overrides reads and changes overrides.
 	Overrides Overrides
 
 	// Defaults are the choices forms offer and start with.

@@ -307,8 +307,8 @@ func visibility(value, label string, chosen, disabled bool) templ.Component {
 	})
 }
 
-// editCard draws one widget with the controls that move, size, edit, and
-// remove it.
+// editCard draws one widget with the controls that change it. They move it
+// and size it. They also edit it and remove it.
 func editCard(card Card) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

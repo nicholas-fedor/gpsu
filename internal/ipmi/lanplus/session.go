@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
 )
 
-// Session is an active, authenticated, and encrypted RMCP+ session with one
-// BMC. It sends one request at a time and is safe for concurrent use.
+// Session is an authenticated and encrypted RMCP+ session with one BMC. It
+// sends one request at a time and is safe for concurrent use.
 type Session struct {
 	// transport carries the session's datagrams.
 	transport *transport

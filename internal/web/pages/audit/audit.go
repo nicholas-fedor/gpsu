@@ -221,8 +221,8 @@ func (s *Page) paging(
 	return newer, older
 }
 
-// show draws the page. The filters, ?before= and ?after= page through the
-// events, and ?event= shows one event's details.
+// show draws the page. The filters narrow the events. ?before= and ?after=
+// page through them. ?event= shows one event's details.
 //
 // Parameters:
 //   - c: the request.

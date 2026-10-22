@@ -42,7 +42,7 @@ func listed(kind backup.Kind) backup.Backup {
 		ID: backupID, Size: 2560, Users: 2, Dashboards: 1, Tokens: 0,
 		Header: backup.Header{
 			Created: time.Date(2026, time.October, 21, 10, 0, 0, 0, time.UTC), Kind: kind, Version: "v0.4.0",
-			Format: 1, Schema: 6,
+			Format: 1, Schema: 1,
 		},
 	}
 }
@@ -182,8 +182,8 @@ func TestCreateBackup(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/backups", url.Values{}).Status)
 }
 
-// TestDownloadBackup covers downloading a backup as an attachment, a backup
-// that does not exist, and one that cannot be read.
+// TestDownloadBackup covers downloading a backup as an attachment. A backup
+// that does not exist is not found. One that cannot be read is an error.
 func TestDownloadBackup(t *testing.T) {
 	t.Parallel()
 

@@ -54,8 +54,8 @@ func open(t *testing.T, cfg fakebmc.Config, privilege ipmi.Privilege) (*lanplus.
 	return session, server
 }
 
-// TestFanControl covers the round trip an administrator session makes: take
-// control, set a speed, and give control back.
+// TestFanControl covers the round trip an administrator session makes. It
+// takes control and sets a speed. Then it gives control back.
 func TestFanControl(t *testing.T) {
 	t.Parallel()
 

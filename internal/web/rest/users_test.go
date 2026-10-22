@@ -18,8 +18,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
-// TestUserRoutes covers managing users. Admins list, read, and change them,
-// and each failure is mapped. Other roles are refused.
+// TestUserRoutes covers managing users. Admins list and read them. Admins
+// also change them. Each failure is mapped. Other roles are refused.
 func TestUserRoutes(t *testing.T) {
 	t.Parallel()
 

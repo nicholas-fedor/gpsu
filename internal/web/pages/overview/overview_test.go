@@ -112,7 +112,8 @@ func TestFleet(t *testing.T) {
 }
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the
-// one named, or else the user's start dashboard, or else the first. A named
+// one named. Without a name it draws the user's start dashboard. Without
+// one of those it draws the first. A named
 // one the user cannot see is refused.
 func TestOverviewPicks(t *testing.T) {
 	t.Parallel()

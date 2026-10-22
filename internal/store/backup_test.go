@@ -185,20 +185,6 @@ func TestRestoreCurves(t *testing.T) {
 	}
 }
 
-// TestSnapshotWithoutCurves covers a snapshot of a schema older than curve
-// revisions, such as before an upgrade. It holds no curves.
-func TestSnapshotWithoutCurves(t *testing.T) {
-	t.Parallel()
-
-	store := storeOf(t, backends[0])
-	oneBehind(t, store)
-	store.schema = curvesSchema - 1
-
-	snapshot, err := store.Snapshot(t.Context())
-	require.NoError(t, err)
-	assert.Nil(t, snapshot.Curves)
-}
-
 // TestRestoreOwnerless covers dashboards and tokens whose owner does not
 // exist. They are left out rather than failing the restore.
 func TestRestoreOwnerless(t *testing.T) {

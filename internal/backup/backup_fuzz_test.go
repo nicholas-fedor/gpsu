@@ -13,9 +13,9 @@ import (
 
 // FuzzDecode covers backup files that admins upload.
 //
-// The seed corpus is a backup of one of each thing it holds, and the files
-// TestDecodeRefuses covers: plain JSON, garbled JSON, an unknown field, and
-// a newer format. Decoding must never panic. Every failure must wrap
+// The seed corpus is a backup of one of each thing it holds. It also holds
+// the files TestDecodeRefuses covers: plain JSON, garbled JSON, an unknown
+// field, and a newer format. Decoding must never panic. Every failure must wrap
 // [ErrUnreadable]. A decoded backup must encode and decode to itself.
 func FuzzDecode(f *testing.F) {
 	file := testFile()

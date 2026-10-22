@@ -16,8 +16,8 @@ import (
 // nothing short-lived. Sessions, logins, overrides, readings, and the audit
 // log stay out.
 type Snapshot struct {
-	// Curves are the curve revisions and states, or nil for a snapshot of a
-	// schema that has none.
+	// Curves are the curve revisions and states, or nil for a backup made
+	// before gpsu kept curves.
 	Curves *Curves
 	// Users are every user.
 	Users []User
@@ -82,17 +82,6 @@ type Sections struct {
 	Curves bool
 }
 
-// Schemas a snapshot depends on.
-const (
-	// MinSnapshotSchema is the oldest schema [Store.Snapshot] can read. Below
-	// it, the tables a backup holds do not all exist yet.
-	MinSnapshotSchema = 6
-
-	// curvesSchema is the first schema with curve revisions. A snapshot of
-	// an older one holds no curves.
-	curvesSchema = 7
-)
-
 // Snapshot reads the state a backup keeps, consistently.
 //
 // Parameters:
@@ -108,15 +97,9 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	snapshot := Snapshot{Users: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil, Curves: nil}
-	reads := []func(context.Context, *sql.Tx, *Snapshot) error{
-		readUsers, readPreferences, readSettings, readDashboards, readTokens,
-	}
-
-	if s.schema >= curvesSchema {
-		reads = append(reads, readCurves)
-	}
-
-	for _, read := range reads {
+	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
+		readUsers, readPreferences, readSettings, readDashboards, readTokens, readCurves,
+	} {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
 			break

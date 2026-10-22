@@ -30,7 +30,7 @@ func revisionAt(minutes int64) Revision {
 
 // TestRevisions covers storing and reading curve revisions. Each gets a
 // larger ID than the one before. A server's revisions come newest first, up
-// to the limit, and never another server's. One revision reads by its ID,
+// to the limit. They never include another server's. One revision reads by its ID,
 // and an unknown ID is not found.
 func TestRevisions(t *testing.T) {
 	t.Parallel()

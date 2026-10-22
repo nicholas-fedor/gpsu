@@ -100,7 +100,7 @@ const (
 	DefaultRollupRetention = 400 * 24 * time.Hour
 )
 
-// LoadServe reads, decodes, and resolves a configuration file.
+// LoadServe loads a configuration file and resolves its settings.
 //
 // Parameters:
 //   - path: the configuration file.

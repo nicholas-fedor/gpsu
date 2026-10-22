@@ -25,7 +25,7 @@ func testFile() File {
 	at := time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC)
 
 	return File{
-		header: Header{Created: at, Kind: KindScheduled, Version: "v0.4.0", Format: format, Schema: 6},
+		header: Header{Created: at, Kind: KindScheduled, Version: "v0.4.0", Format: format, Schema: 1},
 		snapshot: store.Snapshot{
 			Users:       []store.User{{Created: at, LastSeen: at, Subject: "nick", Name: "Nick", GroupRole: "admin"}},
 			Preferences: []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},

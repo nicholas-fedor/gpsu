@@ -41,7 +41,7 @@ func TestServeRestoresOverride(t *testing.T) {
 	require.NoError(t, <-result)
 }
 
-// TestOverrideBook covers setting, reading, and clearing an override. It also
+// TestOverrideBook covers setting an override, reading it, and clearing it. It also
 // covers refusing one for an unknown server or one that cannot apply.
 func TestOverrideBook(t *testing.T) {
 	t.Parallel()

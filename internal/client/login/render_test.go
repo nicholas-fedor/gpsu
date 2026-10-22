@@ -39,8 +39,8 @@ func TestWriteSignedIn(t *testing.T) {
 	require.Error(t, WriteSignedIn(failing{}, Session{}))
 }
 
-// TestWriteSignedOut covers signing out of a server, signing out without a
-// sign-in, and a stream that fails.
+// TestWriteSignedOut covers what signing out writes. It covers signing out of
+// a server and signing out without a sign-in. A stream that fails is an error.
 func TestWriteSignedOut(t *testing.T) {
 	t.Parallel()
 

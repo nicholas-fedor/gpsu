@@ -184,8 +184,8 @@ func (s *Service) Logout() (string, error) {
 	return signedIn.Server, nil
 }
 
-// approve starts a device sign-in, tells the user what to open and enter,
-// and waits for them to approve it.
+// approve starts a device sign-in and tells the user what to open and enter.
+// It then waits for them to approve it.
 //
 // Parameters:
 //   - ctx: cancellation, with the HTTP client.

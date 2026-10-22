@@ -198,8 +198,8 @@ func TestRevoke(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/users/jordan/sign-out", url.Values{}).Status)
 }
 
-// TestUserHelpers covers counting, the effect of disabling, and what a
-// role's tokens may do.
+// TestUserHelpers covers the helpers of a user's page. They count and say
+// what disabling does. They also say what a role's tokens may do.
 func TestUserHelpers(t *testing.T) {
 	t.Parallel()
 

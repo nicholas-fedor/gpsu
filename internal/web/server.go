@@ -33,7 +33,7 @@ type Access interface {
 	pages.Access
 }
 
-// Overrides reads, sets, and ends overrides, for the API and the pages.
+// Overrides reads and changes overrides for the API and the pages.
 type Overrides interface {
 	rest.Overrides
 	pages.Overrides

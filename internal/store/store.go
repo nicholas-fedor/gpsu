@@ -9,7 +9,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"path"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,6 +42,9 @@ type BeforeMigrate func(ctx context.Context, store *Store, upgrade Upgrade) erro
 type Store struct {
 	// db is the database.
 	db *sql.DB
+
+	// migrations are the database's migration files.
+	migrations fs.FS
 
 	// series caches the IDs of series already stored, so a tick's readings
 	// need no lookups.
@@ -120,19 +123,12 @@ func OpenWith(ctx context.Context, driver Driver, source string, before BeforeMi
 		return nil, fmt.Errorf("%w: %q", ErrDriver, driver)
 	}
 
-	db, err := dialect.open(ctx, source)
+	migrations, err := fs.Sub(migrationFiles, dialect.migrationDir)
 	if err != nil {
-		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
+		return nil, fmt.Errorf("store: %s: migrations: %w", driver, err)
 	}
 
-	store := &Store{db: db, dialect: dialect, series: map[seriesRef]seriesEntry{}, seriesMu: sync.Mutex{}, schema: 0}
-
-	err = store.upgrade(ctx, before)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("store: %s: %w", driver, err), db.Close())
-	}
-
-	return store, nil
+	return openMigrating(ctx, driver, source, before, migrations)
 }
 
 // Close closes the database.
@@ -228,7 +224,7 @@ func (s *Store) lock(ctx context.Context, tx *sql.Tx, key int64) error {
 // Returns:
 //   - error: a failed migration, or [ErrNewerSchema].
 func (s *Store) migrate(ctx context.Context) error {
-	migrations, err := loadMigrations(s.dialect.migrationDir)
+	migrations, err := loadMigrations(s.migrations)
 	if err != nil {
 		return err
 	}
@@ -317,7 +313,7 @@ func (s *Store) upgrade(ctx context.Context, before BeforeMigrate) error {
 		return err
 	}
 
-	migrations, err := loadMigrations(s.dialect.migrationDir)
+	migrations, err := loadMigrations(s.migrations)
 	if err != nil {
 		return err
 	}
@@ -381,17 +377,53 @@ func closeIfOpen(db *sql.DB) error {
 	return nil
 }
 
-// loadMigrations reads a database's embedded migrations in order. It checks
-// that they are numbered 1, 2, 3, and so on.
+// openMigrating opens a database and migrates it with the migrations given.
 //
 // Parameters:
-//   - dir: the database's migration directory.
+//   - ctx: cancellation for connecting and migrating.
+//   - driver: the database, which has a dialect.
+//   - source: the SQLite file, or the PostgreSQL connection URI.
+//   - before: runs before an upgrade, or nil.
+//   - migrations: the database's migration files.
+//
+// Returns:
+//   - *Store: the store.
+//   - error: [ErrNewerSchema], a failure in before, or a failure to open,
+//     connect, or migrate.
+func openMigrating(
+	ctx context.Context, driver Driver, source string, before BeforeMigrate, migrations fs.FS,
+) (*Store, error) {
+	dialect := dialects[driver]
+
+	db, err := dialect.open(ctx, source)
+	if err != nil {
+		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
+	}
+
+	store := &Store{
+		db: db, dialect: dialect, migrations: migrations, series: map[seriesRef]seriesEntry{},
+		seriesMu: sync.Mutex{}, schema: 0,
+	}
+
+	err = store.upgrade(ctx, before)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("store: %s: %w", driver, err), db.Close())
+	}
+
+	return store, nil
+}
+
+// loadMigrations reads a database's migrations in order. It checks that
+// they are numbered from 1 with none missing.
+//
+// Parameters:
+//   - migrations: the database's migration files.
 //
 // Returns:
 //   - []string: the migrations' SQL, the first at index 0.
 //   - error: a misnamed or missing migration.
-func loadMigrations(dir string) ([]string, error) {
-	entries, err := migrationFiles.ReadDir(dir)
+func loadMigrations(migrations fs.FS) ([]string, error) {
+	entries, err := fs.ReadDir(migrations, ".")
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
@@ -413,7 +445,7 @@ func loadMigrations(dir string) ([]string, error) {
 			return nil, fmt.Errorf("%w: %s", errMigrationName, name)
 		}
 
-		script, err := migrationFiles.ReadFile(path.Join(dir, name))
+		script, err := fs.ReadFile(migrations, name)
 		if err != nil {
 			return nil, fmt.Errorf("read migration %s: %w", name, err)
 		}

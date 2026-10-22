@@ -234,8 +234,7 @@ func (s *Service) backups(cfg config.Serve, database *store.Store, caches []back
 
 // beforeUpgrade returns the hook that backs the database up before its
 // schema is upgraded. A backup that fails stops the upgrade, and gpsu does
-// not start. The iDRAC keeps the fans meanwhile. A schema too old to back up
-// holds nothing a backup keeps, so it is upgraded without one.
+// not start. The iDRAC keeps the fans meanwhile.
 //
 // Parameters:
 //   - cfg: the backups' configuration.
@@ -244,12 +243,6 @@ func (s *Service) backups(cfg config.Serve, database *store.Store, caches []back
 //   - store.BeforeMigrate: the hook.
 func (s *Service) beforeUpgrade(cfg config.Serve) store.BeforeMigrate {
 	return func(ctx context.Context, database *store.Store, upgrade store.Upgrade) error {
-		if upgrade.From < store.MinSnapshotSchema {
-			s.log.Info(ctx, "Upgrading a database too old to back up", keyFrom, upgrade.From, keyTo, upgrade.To)
-
-			return nil
-		}
-
 		made, err := s.backups(cfg, database, nil).Create(ctx, backup.KindBeforeUpgrade)
 		if err != nil {
 			return fmt.Errorf("back up the database: %w", err)

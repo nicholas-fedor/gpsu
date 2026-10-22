@@ -105,10 +105,9 @@ func TestSaveCurve(t *testing.T) {
 	}
 }
 
-// TestRollbackAndPin covers rolling back, pinning, and turning learning on
-// and off. Each reaches the curves with the caller and answers without a
-// body. A revision
-// that does not exist is not found. A bad revision never reaches the curves.
+// TestRollbackAndPin covers rolling back and pinning. It also covers turning
+// learning on and off. Each reaches the curves with the caller and answers
+// without a body. A revision that does not exist is not found. A bad revision never reaches the curves.
 func TestRollbackAndPin(t *testing.T) {
 	t.Parallel()
 

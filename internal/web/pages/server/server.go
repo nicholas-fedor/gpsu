@@ -28,7 +28,7 @@ import (
 	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
 )
 
-// Overrides reads, sets, and ends the servers' overrides.
+// Overrides reads and changes the servers' overrides.
 type Overrides interface {
 	// Clear ends a server's override early.
 	//
@@ -169,7 +169,7 @@ type Deps struct {
 	// Frame builds the page's shell.
 	Frame *frame.Frame
 
-	// Overrides reads, sets, and ends overrides.
+	// Overrides reads and changes overrides.
 	Overrides Overrides
 
 	// Defaults are the choices an override form offers.
@@ -347,7 +347,8 @@ func (s *Page) server(c fiber.Ctx) error {
 
 // serverView builds the page of the server a request names. The page shows who
 // controls its fans and the latest readings. It also shows the curve, the
-// limits, and the history, and the override controls the caller's role allows.
+// limits, and the history. The caller's role decides which override controls
+// it shows.
 //
 // Parameters:
 //   - c: the request.

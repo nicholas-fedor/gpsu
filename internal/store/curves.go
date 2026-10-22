@@ -97,8 +97,7 @@ func (s *Store) AddRevision(ctx context.Context, revision *Revision) error {
 }
 
 // CurveState returns how a server's curve may change. A server never
-// changed has the default state: the configured curve, unpinned, and not
-// learning.
+// changed runs its configured curve. It is not pinned and not learning.
 //
 // Parameters:
 //   - ctx: cancellation.

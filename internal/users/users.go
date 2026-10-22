@@ -345,7 +345,8 @@ func (s *Service) SignIn(ctx context.Context, identity *auth.Identity, client Cl
 // Returns:
 //   - User: the user.
 //   - error: [ErrNoAccess] or a failed query. [ErrNoAccess] covers a user
-//     who does not exist, is disabled, or has no role.
+//     who does not exist or is disabled. It also covers a user with no
+//     role.
 func (s *Service) allowed(ctx context.Context, subject string) (User, error) {
 	stored, found, err := s.cfg.Store.User(ctx, subject)
 	if err != nil {

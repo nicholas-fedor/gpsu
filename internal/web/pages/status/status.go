@@ -238,7 +238,8 @@ func sessionOf(connection *status.Connection) (string, ui.Tone) {
 	}
 }
 
-// summaryOf says gpsu's version, how long it has run, and when it started.
+// summaryOf says gpsu's version and when it started. It also says how long
+// it has run.
 //
 // Parameters:
 //   - info: what gpsu knows about itself.

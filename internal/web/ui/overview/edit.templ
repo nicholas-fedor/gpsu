@@ -82,8 +82,8 @@ templ visibility(value, label string, chosen, disabled bool) {
 	</label>
 }
 
-// editCard draws one widget with the controls that move, size, edit, and
-// remove it.
+// editCard draws one widget with the controls that change it. They move it
+// and size it. They also edit it and remove it.
 templ editCard(card Card) {
 	<section
 		id={ "widget-" + card.Widget.ID }

@@ -212,7 +212,8 @@ func roleOf(user *store.User) string {
 	return user.GroupRole
 }
 
-// settingsChanged names the settings a restore would add, change, or drop.
+// settingsChanged names the settings a restore would change. That includes
+// settings it would add or drop.
 //
 // Parameters:
 //   - current: the settings now.

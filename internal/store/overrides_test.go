@@ -13,7 +13,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// TestOverrides covers saving, replacing, expiring, and clearing overrides.
+// TestOverrides covers an override's life. It is saved and replaced. It
+// expires or is cleared.
 func TestOverrides(t *testing.T) {
 	t.Parallel()
 

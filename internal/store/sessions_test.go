@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSessions covers the storage interface. A session is stored, replaced,
-// expires, and is deleted. Empty keys and values are ignored.
+// TestSessions covers the storage interface. A session is stored and replaced.
+// It expires or is deleted. Empty keys and values are ignored.
 func TestSessions(t *testing.T) {
 	t.Parallel()
 

@@ -176,9 +176,9 @@ func New(cfg Config) *Service {
 	return &Service{cfg: cfg}
 }
 
-// Create makes a backup of the current state, writes it whole, and reads it
-// back before it counts. It then deletes the oldest backups past the number
-// kept.
+// Create makes a backup of the current state and writes it whole. The backup
+// counts only once it reads back. Create then deletes the oldest backups past
+// the number kept.
 //
 // Parameters:
 //   - ctx: cancellation.

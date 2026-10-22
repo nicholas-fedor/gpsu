@@ -112,8 +112,9 @@ func TestCreate(t *testing.T) {
 	assert.Equal(t, []Backup{made}, listed)
 }
 
-// TestListAndPrune covers the newest backups first, files that are not
-// backups left out, and the oldest deleted past the number kept.
+// TestListAndPrune covers listing and pruning backups. The newest come first.
+// Files that are not backups are left out. The oldest past the number kept are
+// deleted.
 func TestListAndPrune(t *testing.T) {
 	t.Parallel()
 
@@ -161,7 +162,7 @@ func TestLoad(t *testing.T) {
 }
 
 // TestRestore covers a restore. It backs up the state it replaces first. It
-// undoes a change, drops the caches, and records itself in the audit log.
+// undoes a change and drops the caches. It records itself in the audit log.
 func TestRestore(t *testing.T) {
 	t.Parallel()
 
