@@ -75,12 +75,35 @@ type SteadyRules struct {
 	WattsSpread float64
 }
 
-// span is a window being collected.
+// span is a window being collected. It keeps the range of its readings as
+// it grows, so a long one costs no more per tick than a short one.
 type span struct {
 	// fanSince is when its fan speed began.
 	fanSince time.Time
+
 	// ticks are its ticks.
 	ticks []Tick
+
+	// cpu is the hottest CPU's range.
+	cpu extent
+
+	// inlet is the inlet's range.
+	inlet extent
+
+	// watts is the power's range.
+	watts extent
+
+	// wattsSum is the power's sum.
+	wattsSum float64
+}
+
+// extent is the lowest and highest of a reading.
+type extent struct {
+	// low is the lowest.
+	low float64
+
+	// high is the highest.
+	high float64
 }
 
 // Steady finds the windows where the fan speed held and the readings
@@ -98,16 +121,15 @@ func Steady(ticks []Tick, rules *SteadyRules) []Window {
 	sorted := slices.Clone(ticks)
 	slices.SortFunc(sorted, func(a, b Tick) int { return a.Time.Compare(b.Time) })
 
-	var (
-		windows []Window
-		current span
-	)
+	var windows []Window
+
+	current := newSpan(time.Time{})
 
 	for i, tick := range sorted {
 		restart := i == 0 || tick.Fan != sorted[i-1].Fan || tick.Time.Sub(sorted[i-1].Time) > rules.Gap
 		if restart {
 			windows = current.close(windows, rules)
-			current = span{ticks: nil, fanSince: tick.Time}
+			current = newSpan(tick.Time)
 		}
 
 		if tick.Time.Sub(current.fanSince) < rules.Settle {
@@ -116,13 +138,26 @@ func Steady(ticks []Tick, rules *SteadyRules) []Window {
 
 		if !current.fits(tick, rules) {
 			windows = current.close(windows, rules)
-			current = span{ticks: nil, fanSince: current.fanSince}
+			current = newSpan(current.fanSince)
 		}
 
-		current.ticks = append(current.ticks, tick)
+		current.add(tick)
 	}
 
 	return current.close(windows, rules)
+}
+
+// add adds a tick to the span.
+//
+// Parameters:
+//   - tick: the tick.
+func (s *span) add(tick Tick) {
+	s.cpu, s.inlet, s.watts = s.cpu.with(tick.CPU, len(s.ticks)), s.inlet.with(tick.Inlet, len(s.ticks)),
+		s.watts.with(tick.Watts, len(s.ticks))
+
+	s.wattsSum += tick.Watts
+
+	s.ticks = append(s.ticks, tick)
 }
 
 // close adds the span as a window when it lasted long enough.
@@ -171,20 +206,40 @@ func (s *span) fits(tick Tick, rules *SteadyRules) bool {
 		return true
 	}
 
-	cpuLow, cpuHigh := tick.CPU, tick.CPU
-	inletLow, inletHigh := tick.Inlet, tick.Inlet
-	wattsLow, wattsHigh, wattsSum := tick.Watts, tick.Watts, tick.Watts
+	cpu, inlet, watts := s.cpu.with(tick.CPU, 1), s.inlet.with(tick.Inlet, 1), s.watts.with(tick.Watts, 1)
+	wattsMean := (s.wattsSum + tick.Watts) / float64(len(s.ticks)+1)
 
-	for _, held := range s.ticks {
-		cpuLow, cpuHigh = min(cpuLow, held.CPU), max(cpuHigh, held.CPU)
-		inletLow, inletHigh = min(inletLow, held.Inlet), max(inletHigh, held.Inlet)
-		wattsLow, wattsHigh = min(wattsLow, held.Watts), max(wattsHigh, held.Watts)
+	return cpu.high-cpu.low <= rules.CPUSpread && inlet.high-inlet.low <= rules.InletSpread &&
+		watts.high-watts.low <= rules.WattsSpread*wattsMean
+}
 
-		wattsSum += held.Watts
+// newSpan returns an empty span whose fan speed began at a time.
+//
+// Parameters:
+//   - fanSince: when the fan speed began.
+//
+// Returns:
+//   - span: the span.
+func newSpan(fanSince time.Time) span {
+	return span{
+		fanSince: fanSince, ticks: nil, cpu: extent{low: 0, high: 0}, inlet: extent{low: 0, high: 0},
+		watts: extent{low: 0, high: 0}, wattsSum: 0,
+	}
+}
+
+// with returns the extent widened to a value. An empty extent is just the
+// value.
+//
+// Parameters:
+//   - value: the value.
+//   - count: how many values the extent holds.
+//
+// Returns:
+//   - extent: the widened extent.
+func (e extent) with(value float64, count int) extent {
+	if count == 0 {
+		return extent{low: value, high: value}
 	}
 
-	wattsMean := wattsSum / float64(len(s.ticks)+1)
-
-	return cpuHigh-cpuLow <= rules.CPUSpread && inletHigh-inletLow <= rules.InletSpread &&
-		wattsHigh-wattsLow <= rules.WattsSpread*wattsMean
+	return extent{low: min(e.low, value), high: max(e.high, value)}
 }
