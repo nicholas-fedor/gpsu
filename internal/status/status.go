@@ -1,0 +1,150 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package status
+
+import (
+	"context"
+	"time"
+)
+
+// Database is the database the status checks.
+type Database interface {
+	// Ping checks that the database answers.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - error: why it does not answer.
+	Ping(ctx context.Context) error
+}
+
+// Info is what gpsu knows about itself when it starts.
+type Info struct {
+	// Started is when gpsu started.
+	Started time.Time
+
+	// Version is gpsu's version.
+	Version string
+
+	// Commit is the commit gpsu was built from.
+	Commit string
+
+	// MetricsListen is the address of the metrics and health checks.
+	MetricsListen string
+
+	// Driver names the database, such as "sqlite".
+	Driver string
+
+	// Issuer is the identity provider's issuer, or "" without sign-in.
+	Issuer string
+
+	// Config is the configuration file as gpsu read it, as YAML.
+	Config string
+
+	// RawRetention is how long every tick's readings are kept.
+	RawRetention time.Duration
+
+	// RollupRetention is how long the five-minute summaries are kept.
+	RollupRetention time.Duration
+}
+
+// Server is a server gpsu controls and how its BMC answers.
+type Server struct {
+	// Name is the server's name.
+	Name string
+
+	// Address is its BMC's address.
+	Address string
+
+	// Connection is how its BMC has answered over the last hour. The report
+	// fills it in.
+	Connection Connection
+
+	// Observe reports a server whose fans gpsu only watches.
+	Observe bool
+}
+
+// Report is how gpsu is doing now.
+type Report struct {
+	// DatabaseError says why the database does not answer, or is "".
+	DatabaseError string
+
+	// Servers are the servers with how their BMCs answer, by name.
+	Servers []Server
+
+	// Stale are the servers too long without a successful tick.
+	Stale []string
+
+	// Info is what gpsu knows about itself.
+	Info Info
+
+	// DatabaseLatency is how long the database took to answer.
+	DatabaseLatency time.Duration
+}
+
+// Config is what a Service reports from.
+type Config struct {
+	// Tracker records each server's ticks.
+	Tracker *Tracker
+
+	// Database is the database to check.
+	Database Database
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Servers are the servers gpsu controls, by name.
+	Servers []Server
+
+	// Info is what gpsu knows about itself.
+	Info Info
+}
+
+// Service reports how gpsu is doing.
+type Service struct {
+	// cfg is what it reports from.
+	cfg Config
+}
+
+// New returns a service.
+//
+// Parameters:
+//   - cfg: what it reports from.
+//
+// Returns:
+//   - *Service: the service.
+func New(cfg Config) *Service {
+	return &Service{cfg: cfg}
+}
+
+// Report checks the database and summarizes each server.
+//
+// Parameters:
+//   - ctx: cancellation, which also bounds the database check.
+//
+// Returns:
+//   - Report: how gpsu is doing.
+func (s *Service) Report(ctx context.Context) Report {
+	report := Report{
+		Info: s.cfg.Info, DatabaseError: "", Servers: make([]Server, 0, len(s.cfg.Servers)),
+		Stale: s.cfg.Tracker.Stale(), DatabaseLatency: 0,
+	}
+
+	start := s.cfg.Now()
+
+	err := s.cfg.Database.Ping(ctx)
+	if err != nil {
+		report.DatabaseError = err.Error()
+	}
+
+	report.DatabaseLatency = s.cfg.Now().Sub(start)
+
+	for _, server := range s.cfg.Servers {
+		server.Connection = s.cfg.Tracker.Connection(server.Name)
+		report.Servers = append(report.Servers, server)
+	}
+
+	return report
+}

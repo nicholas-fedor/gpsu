@@ -27,6 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -389,11 +390,13 @@ func TestServeInvalidController(t *testing.T) {
 func TestRecordersFanOut(t *testing.T) {
 	t.Parallel()
 
-	first, second := newHealth(time.Now), newHealth(time.Now)
+	first, second := status.NewTracker(time.Now), status.NewTracker(time.Now)
+	first.Watch("a", time.Second)
+	second.Watch("a", time.Second)
 	recorders{first, second}.Record("a", &control.Sample{})
 
-	assert.Contains(t, first.lastSuccess, "a")
-	assert.Contains(t, second.lastSuccess, "a")
+	assert.Empty(t, first.Stale())
+	assert.Empty(t, second.Stale())
 }
 
 // TestServeAPI covers the API served beside the controllers: a bearer token

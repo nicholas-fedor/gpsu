@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/status"
 )
 
 // Daemon runs the controllers and the metrics listener until the context ends.
@@ -61,8 +62,8 @@ type monitors struct {
 	// record receives every sample.
 	record control.Recorder
 
-	// health tracks each server's health.
-	health *health
+	// tracker records each server's ticks for readiness and status.
+	tracker *status.Tracker
 
 	// ipmi measures each server's IPMI requests.
 	ipmi *metrics.Instruments
@@ -136,7 +137,7 @@ func New(log control.Logger) *Service {
 //     [ErrListener]. Nil when ctx ended.
 func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	registry := newRegistry()
-	health := newHealth(s.now)
+	tracker := status.NewTracker(s.now)
 
 	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry)
 	if err != nil {
@@ -155,8 +156,8 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	defer site.close(ctx)
 
 	controllers, err := s.controllers(cfg.Targets, monitors{
-		record: site.recorders(recorders{metrics.New(registry), health, past.writer}),
-		health: health, ipmi: metrics.NewInstruments(registry),
+		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer}),
+		tracker: tracker, ipmi: metrics.NewInstruments(registry),
 	})
 	if err != nil {
 		return err
@@ -175,7 +176,7 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	stopMetrics := s.serveMetrics(ctx, listener, handler(registry, health), cancel)
+	stopMetrics := s.serveMetrics(ctx, listener, handler(registry, tracker), cancel)
 
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, listener.Addr().String(), keyServers, len(controllers))
@@ -210,7 +211,7 @@ func (r recorders) Record(server string, sample *control.Sample) {
 }
 
 // controllers builds one controller per target, with its session measured and
-// its health watched.
+// its ticks tracked.
 //
 // Parameters:
 //   - targets: the servers.
@@ -234,7 +235,7 @@ func (s *Service) controllers(targets []config.Target, watch monitors) (map[stri
 		}
 
 		controllers[name] = controller
-		watch.health.watch(name, target.Control.Interval)
+		watch.tracker.Watch(name, target.Control.Interval)
 	}
 
 	return controllers, nil
