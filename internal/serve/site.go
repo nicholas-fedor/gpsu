@@ -115,7 +115,7 @@ func (s *Service) openSite(
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
-			Status: s.statusOf(cfg, past, tracker), Backups: s.backups(cfg, past, []backup.Cache{roles, choices}),
+			Status: s.statusOf(cfg, past, tracker), Backups: s.backups(cfg, past.store, []backup.Cache{roles, choices}),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,

@@ -17,6 +17,27 @@ import (
 	"time"
 )
 
+// Upgrade is a database's pending migration from one schema to another.
+type Upgrade struct {
+	// From is the schema the database has.
+	From int
+
+	// To is the schema this gpsu migrates it to.
+	To int
+}
+
+// BeforeMigrate runs before an existing database is migrated, with the
+// store still at its old schema.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - store: the store, at the old schema.
+//   - upgrade: the schemas it moves between.
+//
+// Returns:
+//   - error: a failure that stops the upgrade.
+type BeforeMigrate func(ctx context.Context, store *Store, upgrade Upgrade) error
+
 // Store is an open, migrated database.
 type Store struct {
 	// db is the database.
@@ -76,6 +97,24 @@ var migrationFiles embed.FS
 //   - error: [ErrDriver], [ErrNewerSchema], or a failure to open, connect,
 //     or migrate.
 func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
+	return OpenWith(ctx, driver, source, nil)
+}
+
+// OpenWith opens a database and migrates it. When an existing database has
+// migrations to run, before runs first, with the store still at its old
+// schema. A failure there leaves the database as it was.
+//
+// Parameters:
+//   - ctx: cancellation for connecting and migrating.
+//   - driver: the database.
+//   - source: the SQLite file, or the PostgreSQL connection URI.
+//   - before: runs before an upgrade, such as to back up, or nil.
+//
+// Returns:
+//   - *Store: the store.
+//   - error: [ErrDriver], [ErrNewerSchema], a failure in before, or a
+//     failure to open, connect, or migrate.
+func OpenWith(ctx context.Context, driver Driver, source string, before BeforeMigrate) (*Store, error) {
 	dialect, ok := dialects[driver]
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrDriver, driver)
@@ -88,7 +127,7 @@ func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 
 	store := &Store{db: db, dialect: dialect, series: map[seriesRef]seriesEntry{}, seriesMu: sync.Mutex{}, schema: 0}
 
-	err = store.migrate(ctx)
+	err = store.upgrade(ctx, before)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("store: %s: %w", driver, err), db.Close())
 	}
@@ -257,6 +296,68 @@ func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) 
 	s.schema = len(migrations)
 
 	return nil
+}
+
+// upgrade runs before when an existing database has migrations to run,
+// then migrates.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - before: runs before an upgrade, or nil.
+//
+// Returns:
+//   - error: a failure in before, a failed migration, or [ErrNewerSchema].
+func (s *Store) upgrade(ctx context.Context, before BeforeMigrate) error {
+	if before == nil {
+		return s.migrate(ctx)
+	}
+
+	current, err := s.version(ctx)
+	if err != nil {
+		return err
+	}
+
+	migrations, err := loadMigrations(s.dialect.migrationDir)
+	if err != nil {
+		return err
+	}
+
+	if current == 0 || current >= len(migrations) {
+		return s.migrate(ctx)
+	}
+
+	s.schema = current
+
+	err = before(ctx, s, Upgrade{From: current, To: len(migrations)})
+	if err != nil {
+		return fmt.Errorf("before upgrading from schema %d: %w", current, err)
+	}
+
+	return s.migrate(ctx)
+}
+
+// version reads the schema version the database has, or 0 for a new one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - int: the version.
+//   - error: a failed query.
+func (s *Store) version(ctx context.Context) (int, error) {
+	err := s.exec(ctx, s.db, createMigrations)
+	if err != nil {
+		return 0, fmt.Errorf("create schema_migrations: %w", err)
+	}
+
+	var version int
+
+	err = s.db.QueryRowContext(ctx, "SELECT coalesce(max(version), 0) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("read schema version: %w", err)
+	}
+
+	return version, nil
 }
 
 // closeIfOpen closes a database that opened, for cleaning up after a later

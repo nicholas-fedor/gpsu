@@ -489,13 +489,40 @@ func TestBackups(t *testing.T) {
 
 	fix, cfg := newFixture(t)
 
-	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry())
+	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry(), nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	made, err := fix.service.backups(cfg, past, nil).Create(t.Context(), backup.KindManual)
+	made, err := fix.service.backups(cfg, past.store, nil).Create(t.Context(), backup.KindManual)
 	require.NoError(t, err)
 
 	_, err = os.Stat(filepath.Join(cfg.Backups.Dir, made.ID+".gpsu"))
 	require.NoError(t, err)
+}
+
+// TestBeforeUpgrade covers the hook that backs the database up before its
+// schema is upgraded. It writes a before-upgrade backup. A backup that
+// cannot be written stops the upgrade.
+func TestBeforeUpgrade(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t)
+
+	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry(), nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
+
+	upgrade := store.Upgrade{From: 5, To: 6}
+	require.NoError(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, upgrade))
+
+	entries, err := os.ReadDir(cfg.Backups.Dir)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Contains(t, entries[0].Name(), "-before-upgrade")
+
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+
+	cfg.Backups.Dir = filepath.Join(blocker, "backups")
+	require.Error(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, upgrade))
 }

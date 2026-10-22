@@ -56,6 +56,10 @@ const (
 
 	// KindUploaded is a backup an admin uploaded.
 	KindUploaded Kind = "uploaded"
+
+	// KindBeforeUpgrade is the state an upgrade of the database's schema
+	// replaced.
+	KindBeforeUpgrade Kind = "before-upgrade"
 )
 
 // File format.

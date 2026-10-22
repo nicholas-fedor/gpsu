@@ -53,20 +53,22 @@ const auditTimeout = 5 * time.Second
 //   - log: records failures.
 //   - now: returns the current time.
 //   - registerer: where to register the counters.
+//   - before: runs before the database's schema is upgraded, or nil.
 //
 // Returns:
 //   - *history: the history, not yet writing.
-//   - error: a database that cannot be opened or migrated.
+//   - error: a database that cannot be opened or migrated, or a failure in
+//     before.
 func openHistory(
 	ctx context.Context, settings config.Store, log control.Logger, now func() time.Time,
-	registerer prometheus.Registerer,
+	registerer prometheus.Registerer, before store.BeforeMigrate,
 ) (*history, error) {
 	source := settings.Path
 	if settings.Driver == store.DriverPostgres {
 		source = string(settings.URI)
 	}
 
-	database, err := store.Open(ctx, settings.Driver, source)
+	database, err := store.OpenWith(ctx, settings.Driver, source, before)
 	if err != nil {
 		return nil, fmt.Errorf("open history: %w", err)
 	}

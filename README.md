@@ -73,7 +73,7 @@ backups:
   keep: 14
 ```
 
-`at: "off"` turns the daily backup off. Admins manage backups on the Backups tab of Settings. A restore starts from a listed backup or an uploaded file. It shows what would change and lets the admin choose what to restore. Every restore first backs up the state it replaces.
+`at: "off"` turns the daily backup off. Admins manage backups on the Backups tab of Settings. A restore starts from a listed backup or an uploaded file. It shows what would change and lets the admin choose what to restore. Every restore first backs up the state it replaces. So does every upgrade of gpsu that changes the database. When that backup cannot be written, gpsu does not start and leaves the database as it was.
 
 The `api` block turns on the JSON API and browser sign-in, which always require OpenID Connect:
 

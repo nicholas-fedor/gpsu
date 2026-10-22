@@ -146,6 +146,7 @@ var kindNames = map[backup.Kind]struct {
 	backup.KindManual:        {"Manual", ui.ToneNormal},
 	backup.KindBeforeRestore: {"Before restore", ui.ToneInfo},
 	backup.KindUploaded:      {"Uploaded", ui.ToneWarn},
+	backup.KindBeforeUpgrade: {"Before upgrade", ui.ToneInfo},
 }
 
 // createBackup makes a backup now.

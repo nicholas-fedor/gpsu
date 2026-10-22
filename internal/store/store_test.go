@@ -4,6 +4,8 @@
 package store
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -121,6 +123,57 @@ func TestOpenAgain(t *testing.T) {
 			require.NoError(t, again.db.QueryRowContext(t.Context(), "SELECT count(*) FROM schema_migrations").
 				Scan(&applied))
 			assert.Len(t, migrations, applied)
+		})
+	}
+}
+
+// TestOpenWithUpgrade covers the hook that runs before an upgrade. A new
+// database runs no hook. An existing one a migration behind runs it with
+// the store at its old schema. A hook that fails stops the upgrade and
+// leaves the database as it was. Without a hook, the upgrade runs.
+func TestOpenWithUpgrade(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			driver, source := database.driver, database.source(t)
+
+			var upgrades []Upgrade
+
+			record := func(_ context.Context, store *Store, upgrade Upgrade) error {
+				assert.Equal(t, upgrade.From, store.Schema(), "the hook sees the old schema")
+
+				upgrades = append(upgrades, upgrade)
+
+				return nil
+			}
+
+			fresh, err := OpenWith(t.Context(), driver, source, record)
+			require.NoError(t, err)
+			assert.Empty(t, upgrades, "a new database is not upgraded")
+
+			latest := fresh.Schema()
+			for _, statement := range []string{
+				"DROP TABLE dashboards", "DROP TABLE preferences", "DROP TABLE settings",
+				"DELETE FROM schema_migrations WHERE version = 6",
+			} {
+				require.NoError(t, fresh.exec(t.Context(), fresh.db, statement))
+			}
+
+			require.NoError(t, fresh.Close())
+
+			refusing := func(context.Context, *Store, Upgrade) error { return errors.New("no room") }
+
+			_, err = OpenWith(t.Context(), driver, source, refusing)
+			require.ErrorContains(t, err, "before upgrading from schema 5: no room")
+
+			upgraded, err := OpenWith(t.Context(), driver, source, record)
+			require.NoError(t, err)
+			assert.Equal(t, []Upgrade{{From: 5, To: latest}}, upgrades)
+			assert.Equal(t, latest, upgraded.Schema())
+			require.NoError(t, upgraded.Close())
 		})
 	}
 }

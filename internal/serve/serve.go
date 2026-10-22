@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
@@ -78,6 +79,9 @@ const (
 	keyListen  = "listen"
 	keyPanic   = "panic"
 	keyError   = "error"
+	keyBackup  = "backup"
+	keyFrom    = "from"
+	keyTo      = "to"
 )
 
 // Timeouts of the metrics listener.
@@ -141,7 +145,7 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	registry := newRegistry()
 	tracker := status.NewTracker(s.now)
 
-	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry)
+	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry, s.beforeUpgrade(cfg))
 	if err != nil {
 		return err
 	}
@@ -212,16 +216,39 @@ func (r recorders) Record(server string, sample *control.Sample) {
 //
 // Parameters:
 //   - cfg: the backups' configuration.
-//   - past: the database the backups hold.
+//   - database: the database the backups hold.
 //   - caches: hold stored state in memory, which a restore drops.
 //
 // Returns:
 //   - *backup.Service: the service.
-func (s *Service) backups(cfg config.Serve, past *history, caches []backup.Cache) *backup.Service {
+func (s *Service) backups(cfg config.Serve, database *store.Store, caches []backup.Cache) *backup.Service {
 	return backup.New(backup.Config{
-		Store: past.store, Audit: past.store, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
+		Store: database, Audit: database, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
 		Caches: caches, Keep: cfg.Backups.Keep,
 	})
+}
+
+// beforeUpgrade returns the hook that backs the database up before its
+// schema is upgraded. A backup that fails stops the upgrade, and gpsu does
+// not start. The iDRAC keeps the fans meanwhile.
+//
+// Parameters:
+//   - cfg: the backups' configuration.
+//
+// Returns:
+//   - store.BeforeMigrate: the hook.
+func (s *Service) beforeUpgrade(cfg config.Serve) store.BeforeMigrate {
+	return func(ctx context.Context, database *store.Store, upgrade store.Upgrade) error {
+		made, err := s.backups(cfg, database, nil).Create(ctx, backup.KindBeforeUpgrade)
+		if err != nil {
+			return fmt.Errorf("back up the database: %w", err)
+		}
+
+		s.log.Info(ctx, "Backed up the database before upgrading it", keyBackup, made.ID, keyFrom, upgrade.From,
+			keyTo, upgrade.To)
+
+		return nil
+	}
 }
 
 // controllers builds one controller per target, with its session measured and
@@ -302,7 +329,7 @@ func (s *Service) runAll(
 	}
 
 	if cfg.Backups.Scheduled {
-		backups := s.backups(cfg, past, nil)
+		backups := s.backups(cfg, past.store, nil)
 
 		running.Go(func() { backups.Run(ctx, cfg.Backups.Hour, cfg.Backups.Minute, time.Local) })
 	}
