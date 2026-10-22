@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -59,8 +60,8 @@ type OverrideRequest struct {
 	// iDRAC.
 	Kind control.OverrideKind `json:"kind"`
 
-	// Duration is how long the override lasts, such as "30m". It is at most a
-	// day.
+	// Duration is how long the override lasts, such as "30m". It is at most
+	// the longest an override may last, which is a day unless changed.
 	Duration string `json:"duration"`
 
 	// Percent is the fixed speed.
@@ -69,7 +70,7 @@ type OverrideRequest struct {
 
 // errBadOverride is an override request that cannot be applied.
 var errBadOverride = fiber.NewError(fiber.StatusBadRequest,
-	`the body must be {"kind": "fixed" or "auto", "percent": 0 to 100, "duration": up to "24h"}`)
+	`the body must be {"kind": "fixed" or "auto", "percent": 0 to 100, "duration": such as "2h"}`)
 
 // clearOverride ends a server's override.
 //
@@ -142,7 +143,8 @@ func actorOf(c fiber.Ctx) overrides.Actor {
 	return overrides.Actor{Access: caller.Access, Subject: caller.User.Subject, Role: caller.User.Role}
 }
 
-// overrideError maps an override failure to its response.
+// overrideError maps an override failure to its response. A refusal says
+// why, such as the longest an override may last.
 //
 // Parameters:
 //   - err: the failure.
@@ -152,7 +154,9 @@ func actorOf(c fiber.Ctx) overrides.Actor {
 func overrideError(err error) error {
 	switch {
 	case errors.Is(err, overrides.ErrInvalid):
-		return errBadOverride
+		reason := strings.TrimPrefix(err.Error(), overrides.ErrInvalid.Error()+": ")
+
+		return fiber.NewError(fiber.StatusBadRequest, reason)
 	case errors.Is(err, overrides.ErrForbidden):
 		return authz.ErrForbidden
 	default:

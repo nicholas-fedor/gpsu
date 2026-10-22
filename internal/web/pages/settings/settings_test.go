@@ -23,6 +23,9 @@ type fixture struct {
 	// access is what each role may do.
 	access *mocks.MockAccess
 
+	// defaults are the choices forms offer and start with.
+	defaults *mocks.MockDefaults
+
 	// backups keeps the backups and restores them.
 	backups *mocks.MockBackups
 }
@@ -38,9 +41,12 @@ type fixture struct {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
-	h := &fixture{page: pagetest.New(t, role), access: mocks.NewMockAccess(t), backups: mocks.NewMockBackups(t)}
+	h := &fixture{
+		page: pagetest.New(t, role), access: mocks.NewMockAccess(t), defaults: mocks.NewMockDefaults(t),
+		backups: mocks.NewMockBackups(t),
+	}
 	New(Deps{
-		Frame: h.page.Frame, Access: h.access, Backups: h.backups, Live: h.page.Hub,
+		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
 		Plan: Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
 	}).Register(h.page.Router())
 
@@ -57,7 +63,7 @@ func TestFirst(t *testing.T) {
 	assert.Equal(t, "/settings/access", reply.Header.Get("Location"))
 
 	operator := newFixture(t, auth.RoleOperator)
-	for _, target := range []string{"/settings", "/settings/access", "/settings/backups"} {
+	for _, target := range []string{"/settings", "/settings/access", "/settings/defaults", "/settings/backups"} {
 		assert.Equal(t, http.StatusForbidden, operator.page.Get(t, target).Status, target)
 	}
 }
@@ -70,5 +76,5 @@ func TestTabsOf(t *testing.T) {
 	assert.Equal(t, "/settings/access", shown[0].Href)
 	assert.True(t, shown[0].Active)
 	assert.False(t, tabsOf("other")[0].Active)
-	assert.True(t, tabsOf("backups")[1].Active)
+	assert.True(t, tabsOf("backups")[2].Active)
 }

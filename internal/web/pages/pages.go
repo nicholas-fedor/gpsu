@@ -55,6 +55,7 @@ type Defaults interface {
 	server.Defaults
 	account.Defaults
 	users.Defaults
+	settings.Defaults
 }
 
 // Backups keeps the backups and restores them.
@@ -152,7 +153,8 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{
-		Frame: shared, Access: s.deps.Access, Backups: s.deps.Backups, Live: s.deps.Live, Plan: s.deps.BackupPlan,
+		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
+		Plan: s.deps.BackupPlan,
 	}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: names,

@@ -4,6 +4,8 @@
 package settings
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
@@ -20,6 +22,9 @@ type Deps struct {
 
 	// Access reads and changes what each role may do.
 	Access Access
+
+	// Defaults reads and changes the choices forms offer and start with.
+	Defaults Defaults
 
 	// Backups keeps the backups and restores them.
 	Backups Backups
@@ -47,7 +52,9 @@ type tab struct {
 }
 
 // tabs are the Settings pages, in order.
-var tabs = []tab{{key: "access", label: "Access"}, {key: "backups", label: "Backups"}}
+var tabs = []tab{
+	{key: "access", label: "Access"}, {key: "defaults", label: "Defaults"}, {key: "backups", label: "Backups"},
+}
 
 // New returns the Settings pages.
 //
@@ -71,6 +78,9 @@ func (s *Page) Register(router frame.Router) {
 	admins.Get("/settings/access", s.showAccess)
 	admins.Post("/settings/access", s.saveAccess)
 	admins.Post("/settings/access/reset", s.resetAccess)
+	admins.Get("/settings/defaults", s.showDefaults)
+	admins.Post("/settings/defaults", s.saveDefaults)
+	admins.Post("/settings/defaults/reset", s.resetDefaults)
 	admins.Get("/settings/backups", s.showBackups)
 	admins.Post("/settings/backups", s.createBackup)
 	admins.Post("/settings/backups/upload", s.uploadBackup)
@@ -106,4 +116,19 @@ func tabsOf(active string) []settingsUI.Tab {
 	}
 
 	return shown
+}
+
+// sentence turns a service's refusal into a sentence for the page.
+//
+// Parameters:
+//   - err: the refusal.
+//   - sentinel: the service's error for a refusal, which the sentence leaves
+//     out.
+//
+// Returns:
+//   - string: the reason.
+func sentence(err, sentinel error) string {
+	reason := strings.TrimPrefix(err.Error(), sentinel.Error()+": ")
+
+	return strings.ToUpper(reason[:1]) + reason[1:] + "."
 }

@@ -175,7 +175,7 @@ func (s *Page) saveAccess(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, errBadAccess) || errors.Is(err, access.ErrInvalid) {
-		return s.drawAccess(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err))
+		return s.drawAccess(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, access.ErrInvalid))
 	}
 
 	if err != nil {
@@ -299,19 +299,6 @@ func rangeRow(viewer, operator *access.Policy) settingsUI.Row {
 		Viewer:   choice("viewer.range", string(viewer.LongestRange), options),
 		Operator: choice("operator.range", string(operator.LongestRange), options),
 	}
-}
-
-// sentence turns a refusal into a sentence for the page.
-//
-// Parameters:
-//   - err: the refusal.
-//
-// Returns:
-//   - string: the reason.
-func sentence(err error) string {
-	reason := strings.TrimPrefix(err.Error(), access.ErrInvalid.Error()+": ")
-
-	return strings.ToUpper(reason[:1]) + reason[1:] + "."
 }
 
 // settingsOf reads the Access form. A switch left off is sent as nothing, so

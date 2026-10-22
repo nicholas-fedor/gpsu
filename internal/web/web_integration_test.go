@@ -682,6 +682,50 @@ func TestIntegrationBackups(t *testing.T) {
 	assert.Contains(t, body, "Uploaded")
 }
 
+// TestIntegrationDefaults covers the defaults against the real services.
+// Presets saved on the Defaults page are what the server page offers. The
+// longest saved bounds the API. Restoring a backup made before the change
+// brings the built-in presets back at once.
+func TestIntegrationDefaults(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	csrf := admin.csrf(t)
+	eightHours := `<option value="8h0m0s"`
+
+	response, _ := admin.send(t, http.MethodPost, "/settings/backups", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body := admin.send(t, http.MethodGet, "/settings/backups", "", nil)
+	made := regexp.MustCompile(`/settings/backups/([^/"]+)/download`).FindStringSubmatch(body)
+	require.Len(t, made, 2, body)
+
+	response, body = admin.send(t, http.MethodPost, "/settings/defaults", url.Values{
+		"_csrf": {csrf}, "presets": {"1h0m0s", "4h0m0s"}, "start": {"1h0m0s"}, "longest": {"4h0m0s"},
+		"lifetimes": {"168h0m0s"}, "lifetime": {"168h0m0s"}, "warning": {"72h0m0s"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode, body)
+
+	_, body = admin.send(t, http.MethodGet, "/servers/r730xd", "", nil)
+	assert.Contains(t, body, `<option value="4h0m0s"`)
+	assert.NotContains(t, body, eightHours)
+
+	response, body = admin.send(t, http.MethodPut, "/api/v1/servers/r730xd/override",
+		`{"kind":"fixed","percent":40,"duration":"5h"}`, http.Header{"X-Csrf-Token": {csrf}, "Origin": {site.base}})
+	assert.Equal(t, http.StatusBadRequest, response.StatusCode, "an override past the longest is refused")
+	assert.Contains(t, body, "an override lasts up to 4h0m0s")
+
+	response, _ = admin.send(t, http.MethodPost, "/settings/backups/"+made[1]+"/restore", url.Values{
+		"_csrf": {csrf}, "settings": {"on"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = admin.send(t, http.MethodGet, "/servers/r730xd", "", nil)
+	assert.Contains(t, body, eightHours, "the restore drops the cached defaults")
+}
+
 // TestIntegrationEditDashboard covers building a dashboard on its pages
 // against the real services. A new dashboard opens for editing. A widget
 // added and saved shows on the Overview.

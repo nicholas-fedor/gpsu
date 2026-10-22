@@ -18,8 +18,9 @@ import (
 )
 
 // TestSetOverride covers setting an override. The request reaches the
-// overrides with the caller. Each failure maps to its status. Bad requests and
-// unknown servers are refused before they reach the overrides.
+// overrides with the caller. Each failure maps to its status, and a refusal
+// says why. Bad requests and unknown servers are refused before they reach
+// the overrides.
 func TestSetOverride(t *testing.T) {
 	t.Parallel()
 
@@ -40,8 +41,12 @@ func TestSetOverride(t *testing.T) {
 	for _, want := range []int{
 		http.StatusOK, http.StatusBadRequest, http.StatusForbidden, http.StatusInternalServerError,
 	} {
-		code, _ := h.do(t, http.MethodPut, "/api/v1/servers/r730xd/override", fixed)
+		code, body := h.do(t, http.MethodPut, "/api/v1/servers/r730xd/override", fixed)
 		assert.Equal(t, want, code)
+
+		if want == http.StatusBadRequest {
+			assert.Equal(t, "too long", body)
+		}
 	}
 
 	for body, want := range map[string]int{

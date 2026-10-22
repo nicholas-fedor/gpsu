@@ -1,0 +1,70 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// DefaultsPage draws the Defaults settings page.
+templ DefaultsPage(view Defaults) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	<form method="post" action="/settings/defaults" class="flex flex-col gap-6">
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		if view.Changed {
+			<p class="self-start rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text">Changed from the defaults</p>
+		}
+		<div class="grid grid-cols-12 gap-6">
+			for _, card := range view.Cards {
+				@defaultsCard(card)
+			}
+		</div>
+		<div class="flex justify-end gap-3">
+			<a href="/settings/defaults" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Discard</a>
+			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save defaults</button>
+		</div>
+	</form>
+	<form method="post" action="/settings/defaults/reset" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-surface p-5">
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		<p class="text-text-muted">Resetting drops every change above. Each choice goes back to its built-in value.</p>
+		<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Reset to built-in defaults</button>
+	</form>
+}
+
+// defaultsCard draws one group of defaults. Its picks offer sets of choices.
+// Its fields each make one choice.
+templ defaultsCard(card Card) {
+	<section class="col-span-12 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-5 xl:col-span-6" aria-labelledby={ card.ID + "-title" }>
+		<h2 id={ card.ID + "-title" } class="text-base font-semibold">{ card.Title }</h2>
+		for _, pick := range card.Picks {
+			<fieldset class="flex flex-col gap-2">
+				<legend class="mb-2 text-xs font-medium text-text-muted">{ pick.Label }</legend>
+				<div class="flex flex-wrap gap-2">
+					for _, choice := range pick.Choices {
+						<label class="cursor-pointer">
+							<input type="checkbox" name={ pick.Name } value={ choice.Value } checked?={ choice.Chosen } class="peer sr-only"/>
+							<span class="inline-flex rounded-full border border-border-strong px-3 py-1 text-text-muted peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+						</label>
+					}
+				</div>
+			</fieldset>
+		}
+		<div class="flex flex-wrap gap-4">
+			for _, field := range card.Fields {
+				<div class="flex flex-col gap-1.5">
+					<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
+						<label for={ "field-" + field.Name }>{ field.Label }</label>
+						if field.Tip != "" {
+							@ui.InfoTip("tip-"+field.Name, field.Tip)
+						}
+					</span>
+					<select id={ "field-" + field.Name } name={ field.Name } class="w-44 rounded-md border border-border-strong bg-surface px-3 py-2">
+						for _, option := range field.Options {
+							<option value={ option.Value } selected?={ option.Value == field.Value }>{ option.Label }</option>
+						}
+					</select>
+				</div>
+			}
+		</div>
+	</section>
+}
