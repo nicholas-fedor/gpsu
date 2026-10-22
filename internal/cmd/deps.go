@@ -6,6 +6,8 @@ package cmd
 import (
 	"io"
 
+	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
@@ -36,6 +38,13 @@ type Dependencies struct {
 
 	// Reporter reads a running gpsu's servers for the status command.
 	Reporter status.Reporter
+
+	// Credentials keeps the command line's sign-in to a gpsu server.
+	Credentials *credentials.Store
+
+	// Loginer signs the command line in and out for the login and logout
+	// commands.
+	Loginer login.Loginer
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

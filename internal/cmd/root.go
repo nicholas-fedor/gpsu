@@ -10,6 +10,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
+	loginCmd "github.com/nicholas-fedor/gpsu/internal/cmd/login"
+	logoutCmd "github.com/nicholas-fedor/gpsu/internal/cmd/logout"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
 	statusCmd "github.com/nicholas-fedor/gpsu/internal/cmd/status"
@@ -52,8 +54,9 @@ gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idr
 # Control the fans of every server in /etc/gpsu/config.yaml.
 gpsu serve
 
-# Show who controls each server's fans on a running gpsu.
-GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
+# Sign in to a running gpsu, then show who controls each server's fans.
+gpsu login --server https://gpsu.example
+gpsu status
 
 # Report the build metadata of the installed binary.
 gpsu version`,
@@ -63,9 +66,11 @@ gpsu version`,
 	silence(root)
 
 	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
+	root.AddCommand(loginCmd.NewCommand(ctx, deps.Stdout, deps.Stderr, deps.Loginer, deps.LookupEnv, deps.Credentials))
+	root.AddCommand(logoutCmd.NewCommand(deps.Stdout, deps.Loginer))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
-	root.AddCommand(statusCmd.NewCommand(ctx, deps.Stdout, deps.Reporter, deps.LookupEnv))
+	root.AddCommand(statusCmd.NewCommand(ctx, deps.Stdout, deps.Reporter, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
 	return root
@@ -85,14 +90,16 @@ gpsu version`,
 //   - *cobra.Command: the root command, safe to introspect.
 func DocRoot(ctx context.Context) *cobra.Command {
 	return NewRoot(ctx, Dependencies{
-		Stdout:    nil,
-		Stderr:    nil,
-		Prober:    nil,
-		Handoffer: nil,
-		Daemon:    nil,
-		Reporter:  nil,
-		LookupEnv: nil,
-		ReadFile:  nil,
+		Stdout:      nil,
+		Stderr:      nil,
+		Prober:      nil,
+		Handoffer:   nil,
+		Daemon:      nil,
+		Reporter:    nil,
+		Credentials: nil,
+		Loginer:     nil,
+		LookupEnv:   nil,
+		ReadFile:    nil,
 	})
 }
 

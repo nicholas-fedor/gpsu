@@ -9,6 +9,7 @@ import (
 	"net/url"
 
 	"github.com/nicholas-fedor/gpsu/internal/client"
+	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
@@ -38,7 +39,7 @@ var (
 	errServerURL = errors.New("must be an http or https URL such as https://gpsu.example")
 
 	// errNoToken reports a command with nothing to authenticate with.
-	errNoToken = errors.New("set $" + EnvToken + " to a personal API token from My account")
+	errNoToken = errors.New("sign in with gpsu login, or set $" + EnvToken + " to a personal API token")
 )
 
 // LoadClient returns the client settings from the environment.
@@ -62,25 +63,81 @@ func LoadClient(lookupEnv LookupEnv) ClientSettings {
 	return settings
 }
 
-// Resolve checks the client settings.
+// Resolve checks the client settings. The server comes from the settings,
+// or else from the stored sign-in. A personal API token wins over the
+// stored sign-in, which only applies to its own server.
+//
+// Parameters:
+//   - store: keeps the sign-in.
 //
 // Returns:
 //   - client.Config: the server and the token.
 //   - error: [ErrInvalidSetting] for a missing or malformed server, or no
-//     token.
-func (s ClientSettings) Resolve() (client.Config, error) {
-	if s.Server == "" {
-		return client.Config{}, fmt.Errorf("%w: server: %w", ErrInvalidSetting, errMissing)
+//     token. A stored sign-in that cannot be read is an error too.
+func (s ClientSettings) Resolve(store *credentials.Store) (client.Config, error) {
+	stored, err := store.Load()
+	if errors.Is(err, credentials.ErrSignedOut) {
+		stored = credentials.Credentials{}
+	} else if err != nil {
+		return client.Config{}, fmt.Errorf("read the sign-in: %w", err)
 	}
 
-	server, err := url.Parse(s.Server)
-	if err != nil || (server.Scheme != "http" && server.Scheme != "https") || server.Host == "" {
-		return client.Config{}, fmt.Errorf("%w: server %q %w", ErrInvalidSetting, s.Server, errServerURL)
+	server, err := s.server(stored.Server)
+	if err != nil {
+		return client.Config{}, err
 	}
 
-	if s.Token == "" {
+	switch {
+	case s.Token != "":
+		return client.Config{Server: server, Tokens: client.Static(s.Token)}, nil
+	case stored.Server != "" && stored.Server == server.String():
+		return client.Config{Server: server, Tokens: credentials.NewSource(store, &stored, nil)}, nil
+	default:
 		return client.Config{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoToken)
 	}
+}
 
-	return client.Config{Server: server, Token: s.Token}, nil
+// ResolveServer checks the server of a command that signs in. It comes from
+// the settings, or else from the stored sign-in.
+//
+// Parameters:
+//   - store: keeps the sign-in.
+//
+// Returns:
+//   - *[url.URL]: the server.
+//   - error: [ErrInvalidSetting] for a missing or malformed server.
+func (s ClientSettings) ResolveServer(store *credentials.Store) (*url.URL, error) {
+	stored, err := store.Load()
+	if err != nil {
+		stored = credentials.Credentials{}
+	}
+
+	return s.server(stored.Server)
+}
+
+// server parses the server's URL. It falls back to the stored server when
+// the settings name none.
+//
+// Parameters:
+//   - fallback: the stored server, or "".
+//
+// Returns:
+//   - *[url.URL]: the server.
+//   - error: [ErrInvalidSetting] for a missing or malformed server.
+func (s ClientSettings) server(fallback string) (*url.URL, error) {
+	raw := s.Server
+	if raw == "" {
+		raw = fallback
+	}
+
+	if raw == "" {
+		return nil, fmt.Errorf("%w: server: %w", ErrInvalidSetting, errMissing)
+	}
+
+	server, err := url.Parse(raw)
+	if err != nil || (server.Scheme != "http" && server.Scheme != "https") || server.Host == "" {
+		return nil, fmt.Errorf("%w: server %q %w", ErrInvalidSetting, raw, errServerURL)
+	}
+
+	return server, nil
 }

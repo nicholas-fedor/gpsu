@@ -57,6 +57,13 @@ type Authenticator interface {
 	//   - auth.Identity: the user's identity.
 	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
 	Bearer(ctx context.Context, raw string) (auth.Identity, error)
+
+	// CLIClients returns the public clients the command line signs in
+	// through.
+	//
+	// Returns:
+	//   - []auth.Client: the clients, which hold no secret.
+	CLIClients() []auth.Client
 }
 
 // Users decides who gets in and records their sign-ins. It also ends a login
@@ -198,11 +205,14 @@ func (s *Authn) Forgery() fiber.Handler {
 	return s.forgery
 }
 
-// Register installs the sign-in routes, rate limited per client.
+// Register installs the sign-in routes, rate limited per client. How the
+// command line signs in comes first, outside the sessions and the CSRF
+// guard, since a command has neither.
 //
 // Parameters:
 //   - router: where the routes go, such as /auth.
 func (s *Authn) Register(router fiber.Router) {
+	router.Get("/cli", s.cli)
 	router.Use(limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}), s.sessions, s.forgery)
 	router.Get("/login", s.login)
 	router.Get("/callback", s.callback)

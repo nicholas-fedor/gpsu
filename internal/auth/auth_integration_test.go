@@ -184,6 +184,16 @@ func TestBearerRejects(t *testing.T) {
 	}
 }
 
+// TestCLIClients covers the public clients the command line signs in
+// through. Each keeps its issuer and ID.
+func TestCLIClients(t *testing.T) {
+	t.Parallel()
+
+	authenticator, provider := newAuthenticator(t)
+
+	assert.Equal(t, []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}}, authenticator.CLIClients())
+}
+
 // TestUnavailable covers a provider that is down at first. Sign-in fails as
 // unavailable. It works once the provider is back and the retry interval has
 // passed.

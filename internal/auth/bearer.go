@@ -28,6 +28,19 @@ var errIssuer = errors.New("token issuer is not trusted")
 // errAudience reports a bearer token issued to no command-line client.
 var errAudience = errors.New("token was not issued to a command-line client")
 
+// CLIClients returns the public clients the command line signs in through.
+//
+// Returns:
+//   - []Client: the clients, which hold no secret.
+func (a *Authenticator) CLIClients() []Client {
+	clients := make([]Client, 0, len(a.cfg.CLI))
+	for _, client := range a.cfg.CLI {
+		clients = append(clients, Client{Issuer: client.Issuer, ID: client.ID, Secret: ""})
+	}
+
+	return clients
+}
+
 // Bearer verifies a command-line client's access token.
 //
 // The token's issuer is read before verification. It only picks which

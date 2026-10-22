@@ -22,9 +22,25 @@ type Config struct {
 	// Server is the server's base URL, such as https://gpsu.example.
 	Server *url.URL
 
-	// Token is the bearer token sent with every request.
-	Token secret.Secret
+	// Tokens give the bearer token sent with each request.
+	Tokens TokenSource
 }
+
+// TokenSource gives the bearer token for a request.
+type TokenSource interface {
+	// Token returns a token that is valid now.
+	//
+	// Parameters:
+	//   - ctx: cancellation of any refresh.
+	//
+	// Returns:
+	//   - secret.Secret: the token.
+	//   - error: a token that cannot be had, such as a sign-in that ended.
+	Token(ctx context.Context) (secret.Secret, error)
+}
+
+// Static is a token that never changes, such as a personal API token.
+type Static secret.Secret
 
 // Client calls one gpsu server's JSON API.
 type Client struct {
@@ -99,7 +115,8 @@ func New(cfg Config, httpClient *http.Client) *Client {
 //
 // Returns:
 //   - error: [ErrUnreachable], [ErrUnauthorized], [ErrForbidden],
-//     [ErrNotFound], or [ErrRefused].
+//     [ErrNotFound], or [ErrRefused]. A token that cannot be had wraps
+//     [ErrUnauthorized].
 func (c *Client) Do(ctx context.Context, method, path string, body, into any) error {
 	request, err := c.request(ctx, method, path, body)
 	if err != nil {
@@ -134,6 +151,15 @@ func (c *Client) Do(ctx context.Context, method, path string, body, into any) er
 	return nil
 }
 
+// Token returns the token.
+//
+// Returns:
+//   - secret.Secret: the token.
+//   - error: nil.
+func (s Static) Token(context.Context) (secret.Secret, error) {
+	return secret.Secret(s), nil
+}
+
 // Server returns the server's base URL.
 //
 // Returns:
@@ -152,7 +178,8 @@ func (c *Client) Server() *url.URL {
 //
 // Returns:
 //   - *[http.Request]: the request.
-//   - error: a body that does not encode.
+//   - error: a body that does not encode, or [ErrUnauthorized] for a token
+//     that cannot be had.
 func (c *Client) request(ctx context.Context, method, path string, body any) (*http.Request, error) {
 	var reader io.Reader = http.NoBody
 
@@ -170,8 +197,13 @@ func (c *Client) request(ctx context.Context, method, path string, body any) (*h
 		return nil, fmt.Errorf("client: build the request: %w", err)
 	}
 
+	token, err := c.cfg.Tokens.Token(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnauthorized, err)
+	}
+
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("Authorization", "Bearer "+c.cfg.Token.Reveal())
+	request.Header.Set("Authorization", "Bearer "+token.Reveal())
 
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")

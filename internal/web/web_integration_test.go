@@ -33,12 +33,14 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/client"
+	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
-	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -474,13 +476,76 @@ func TestIntegrationClientStatus(t *testing.T) {
 	base, err := url.Parse(site.base)
 	require.NoError(t, err)
 
-	report, err := statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Token: secret.Secret(created.Secret)})
+	report, err := statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Tokens: client.Static(created.Secret)})
 	require.NoError(t, err)
 	require.Len(t, report.Servers, 1)
 	assert.Equal(t, "r730xd", report.Servers[0].Server.Name)
 
-	_, err = statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Token: "gpsu_unknown"})
+	_, err = statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Tokens: client.Static("gpsu_unknown")})
 	require.ErrorIs(t, err, client.ErrUnauthorized)
+}
+
+// prompted is a writer that says when it is first written to.
+type prompted struct {
+	// written closes on the first write.
+	written chan struct{}
+
+	// once closes written once.
+	once sync.Once
+}
+
+// Write says the prompt was written.
+//
+// Parameters:
+//   - data: the prompt.
+//
+// Returns:
+//   - int: its length.
+//   - error: nil.
+func (p *prompted) Write(data []byte) (int, error) {
+	p.once.Do(func() { close(p.written) })
+
+	return len(data), nil
+}
+
+// TestIntegrationLogin covers the login command's device sign-in against
+// the real server and provider. The user has signed in with a browser
+// before, as gpsu requires. The server names the provider and the client.
+// Once the user approves, the server accepts the tokens. The status
+// command's client then reads the servers with the kept sign-in.
+func TestIntegrationLogin(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	site.browserFor(t, "lena").signIn(t, "operators")
+
+	store := credentials.NewStore(filepath.Join(t.TempDir(), "credentials.json"))
+
+	base, err := url.Parse(site.base)
+	require.NoError(t, err)
+
+	prompt := &prompted{written: make(chan struct{}), once: sync.Once{}}
+	done := make(chan error, 1)
+
+	go func() {
+		session, signInErr := login.New(store, nil).Login(t.Context(), base, prompt)
+		assert.Equal(t, auth.RoleOperator, session.Role)
+
+		done <- signInErr
+	}()
+
+	<-prompt.written
+	site.provider.ApproveDevices(map[string]any{
+		"sub": "lena", "aud": cliID, "name": "Lena", "groups": []string{"operators"}, "sid": "lena-cli",
+	})
+	require.NoError(t, <-done)
+
+	cfg, err := config.ClientSettings{Server: "", Token: ""}.Resolve(store)
+	require.NoError(t, err)
+
+	report, err := statusClient.New(nil).Report(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Len(t, report.Servers, 1)
 }
 
 // TestIntegrationOverride covers an override end to end. It is set over the

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 
+	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
@@ -84,15 +86,19 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv config.Lo
 // Returns:
 //   - cmd.Dependencies: wired command inputs.
 func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Dependencies {
+	store := credentials.NewStore(credentials.DefaultPath())
+
 	return cmd.Dependencies{
-		Stdout:    out.Stdout,
-		Stderr:    out.Stderr,
-		Prober:    probe.New(),
-		Handoffer: handoff.New(),
-		Daemon:    serve.New(log),
-		Reporter:  status.New(nil),
-		LookupEnv: lookupEnv,
-		ReadFile:  os.ReadFile,
+		Stdout:      out.Stdout,
+		Stderr:      out.Stderr,
+		Prober:      probe.New(),
+		Handoffer:   handoff.New(),
+		Daemon:      serve.New(log),
+		Reporter:    status.New(nil),
+		Credentials: store,
+		Loginer:     login.New(store, nil),
+		LookupEnv:   lookupEnv,
+		ReadFile:    os.ReadFile,
 	}
 }
 

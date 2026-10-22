@@ -40,12 +40,12 @@ func TestReport(t *testing.T) {
 	service := New(server.Client())
 	service.now = func() time.Time { return at }
 
-	report, err := service.Report(t.Context(), client.Config{Server: base, Token: "gpsu_good"})
+	report, err := service.Report(t.Context(), client.Config{Server: base, Tokens: client.Static("gpsu_good")})
 	require.NoError(t, err)
 	assert.Equal(t, at, report.At)
 	require.Len(t, report.Servers, 1)
 	assert.Equal(t, "r730xd", report.Servers[0].Server.Name)
 
-	_, err = service.Report(t.Context(), client.Config{Server: base, Token: "gpsu_bad"})
+	_, err = service.Report(t.Context(), client.Config{Server: base, Tokens: client.Static("gpsu_bad")})
 	require.ErrorIs(t, err, client.ErrUnauthorized)
 }

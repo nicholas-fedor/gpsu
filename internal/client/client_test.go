@@ -4,7 +4,9 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +15,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
 // serve returns a client of a test server that answers with a handler.
@@ -32,7 +36,7 @@ func serve(t *testing.T, handler http.HandlerFunc) *Client {
 	base, err := url.Parse(server.URL + "/gpsu")
 	require.NoError(t, err)
 
-	return New(Config{Server: base, Token: "gpsu_secret"}, server.Client())
+	return New(Config{Server: base, Tokens: Static("gpsu_secret")}, server.Client())
 }
 
 // TestDo covers a request and its response. The path sits under the
@@ -104,8 +108,8 @@ func TestDoErrors(t *testing.T) {
 	require.ErrorIs(t, garbled.Do(t.Context(), http.MethodGet, "/servers", nil, &into), ErrRefused)
 }
 
-// TestDoUnreachable covers a server that does not answer, and a body that
-// cannot be encoded.
+// TestDoUnreachable covers a server that does not answer. It also covers a
+// body that cannot be encoded and a token that cannot be had.
 func TestDoUnreachable(t *testing.T) {
 	t.Parallel()
 
@@ -114,8 +118,23 @@ func TestDoUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	server.Close()
 
-	client := New(Config{Server: base, Token: "gpsu_secret"}, nil)
+	client := New(Config{Server: base, Tokens: Static("gpsu_secret")}, nil)
 	require.ErrorIs(t, client.Do(t.Context(), http.MethodGet, "/servers", nil, nil), ErrUnreachable)
 
 	require.Error(t, client.Do(t.Context(), http.MethodPut, "/servers", func() {}, nil))
+
+	expired := New(Config{Server: base, Tokens: failingTokens{}}, nil)
+	require.ErrorIs(t, expired.Do(t.Context(), http.MethodGet, "/servers", nil, nil), ErrUnauthorized)
+}
+
+// failingTokens is a token source whose sign-in ended.
+type failingTokens struct{}
+
+// Token fails.
+//
+// Returns:
+//   - secret.Secret: "".
+//   - error: always.
+func (failingTokens) Token(context.Context) (secret.Secret, error) {
+	return "", errors.New("sign in again")
 }

@@ -176,6 +176,52 @@ func (_c *MockAuthenticator_Begin_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// CLIClients provides a mock function for the type MockAuthenticator
+func (_mock *MockAuthenticator) CLIClients() []auth.Client {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for CLIClients")
+	}
+
+	var r0 []auth.Client
+	if returnFunc, ok := ret.Get(0).(func() []auth.Client); ok {
+		r0 = returnFunc()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]auth.Client)
+		}
+	}
+	return r0
+}
+
+// MockAuthenticator_CLIClients_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CLIClients'
+type MockAuthenticator_CLIClients_Call struct {
+	*mock.Call
+}
+
+// CLIClients is a helper method to define mock.On call
+func (_e *MockAuthenticator_Expecter) CLIClients() *MockAuthenticator_CLIClients_Call {
+	return &MockAuthenticator_CLIClients_Call{Call: _e.mock.On("CLIClients")}
+}
+
+func (_c *MockAuthenticator_CLIClients_Call) Run(run func()) *MockAuthenticator_CLIClients_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockAuthenticator_CLIClients_Call) Return(clients []auth.Client) *MockAuthenticator_CLIClients_Call {
+	_c.Call.Return(clients)
+	return _c
+}
+
+func (_c *MockAuthenticator_CLIClients_Call) RunAndReturn(run func() []auth.Client) *MockAuthenticator_CLIClients_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Finish provides a mock function for the type MockAuthenticator
 func (_mock *MockAuthenticator) Finish(ctx context.Context, login auth.Login, state string, code string) (auth.Identity, error) {
 	ret := _mock.Called(ctx, login, state, code)
