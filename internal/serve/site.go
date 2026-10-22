@@ -95,7 +95,7 @@ func (s *Service) openSite(
 
 	return &site{
 		log: s.log,
-		app: web.New(web.Deps{
+		app: web.New(web.Deps{ //nolint:contextcheck // Each page stream uses its own request's context.
 			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards,
 			History:   past.store,
 			Overrides: overrides.New(overrides.Config{Book: book, Audit: past.store, Log: s.log, Now: s.now}),

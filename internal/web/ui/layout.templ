@@ -26,6 +26,7 @@ templ Page(shell Shell) {
 			<div class="flex min-h-screen">
 				@sidebar(shell)
 				<main class="min-w-0 flex-1 px-8 py-7">
+					@liveBar(shell)
 					{ children... }
 				</main>
 			</div>
@@ -48,17 +49,14 @@ templ sidebar(shell Shell) {
 			for _, server := range shell.Servers {
 				<a
 					href={ templ.SafeURL("/servers/" + server.Name) }
+					data-nav-status={ server.Name }
 					class={ "flex items-center justify-between rounded-md px-3 py-2 hover:bg-nav-active",
 						templ.KV("bg-nav-active font-semibold text-white", shell.Active == server.Name) }
 					if shell.Active == server.Name {
 						aria-current="page"
 					}
 				>
-					<span class="flex items-center gap-2">
-						<span class={ "size-1.5 rounded-full", dotClass(server.Tone) } aria-hidden="true"></span>
-						{ server.Name }
-					</span>
-					<span class="font-mono text-xs text-text-subtle">{ server.Status }</span>
+					@NavStatus(server)
 				</a>
 			}
 			if shell.IsAdmin() {
@@ -83,6 +81,39 @@ templ sidebar(shell Shell) {
 			</div>
 		</div>
 	</nav>
+}
+
+// NavStatus is a server's sidebar entry: its name and who controls its
+// fans, which live updates replace.
+templ NavStatus(server NavServer) {
+	<span class="flex items-center gap-2">
+		<span class={ "size-1.5 rounded-full", dotClass(server.Tone) } aria-hidden="true"></span>
+		{ server.Name }
+	</span>
+	<span class="font-mono text-xs text-text-subtle">{ server.Status }</span>
+}
+
+// liveBar says whether the page updates live and as of when, with a way to
+// pause or resume, and follows the live stream.
+templ liveBar(shell Shell) {
+	if shell.Stream != "" || shell.Resume != "" {
+		<div class="mb-2 flex items-center justify-end gap-3 text-xs text-text-muted">
+			if shell.Stream != "" {
+				<span class="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">
+					<span class="size-1.5 rounded-full bg-ok" aria-hidden="true"></span>
+					Live
+				</span>
+				<span data-as-of class="font-mono">{ shell.AsOf }</span>
+				<a href={ templ.SafeURL(shell.Pause) } class="hover:text-text">Pause</a>
+				<div hx-sse:connect={ shell.Stream } hx-target="#live-sink" hx-swap="innerHTML"></div>
+				<div id="live-sink" hidden></div>
+			} else {
+				<span class="font-semibold">Paused</span>
+				<span class="font-mono">{ shell.AsOf }</span>
+				<a href={ templ.SafeURL(shell.Resume) } class="hover:text-text">Resume</a>
+			}
+		</div>
+	}
 }
 
 // navItem is one sidebar link.

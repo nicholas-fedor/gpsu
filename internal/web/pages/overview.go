@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
@@ -92,7 +93,7 @@ func (s *Pages) board(
 	}
 
 	builder := widgetBuilder{
-		app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view),
+		app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view.preferences),
 		preferences: view.preferences, policy: view.caller.Access, now: s.now(),
 	}
 
@@ -112,20 +113,20 @@ func (s *Pages) board(
 	return board, nil
 }
 
-// locationOf returns the time zone a page shows times in: the caller's, or
-// the server's when they follow their browser.
+// locationOf returns the time zone a user sees times in: theirs, or the
+// server's when they follow their browser or name one that no longer loads.
 //
 // Parameters:
-//   - view: the page.
+//   - preferences: the user's preferences.
 //
 // Returns:
 //   - *[time.Location]: the time zone.
-func locationOf(view *page) *time.Location {
-	if view.preferences.TimeZone == "" {
+func locationOf(preferences users.Preferences) *time.Location {
+	if preferences.TimeZone == "" {
 		return time.Local
 	}
 
-	location, err := time.LoadLocation(view.preferences.TimeZone)
+	location, err := time.LoadLocation(preferences.TimeZone)
 	if err != nil {
 		return time.Local
 	}

@@ -203,7 +203,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	router.Get("/dashboards/:id", overview[0], overview[1:]...)
 
 	for path, handler := range map[string]fiber.Handler{
-		"/servers/:name": s.server, "/servers/:name/override": s.reviewOverride,
+		"/servers/:name": s.server, "/servers/:name/override": s.reviewOverride, "/live": s.liveStream(),
 	} {
 		chain := append(slices.Clone(guards), handler)
 		router.Get(path, chain[0], chain[1:]...)

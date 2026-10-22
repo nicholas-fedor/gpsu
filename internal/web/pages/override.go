@@ -67,7 +67,7 @@ func (s *Pages) reviewOverride(c fiber.Ctx) error {
 	if err != nil {
 		server.Error = err.Error()
 	} else {
-		server.Confirm = confirmOf(server.Name, request, s.now().In(locationOf(&view)), view.preferences)
+		server.Confirm = confirmOf(server.Name, request, s.now().In(locationOf(view.preferences)), view.preferences)
 	}
 
 	return render(c, view.shell, ui.Server(server))
@@ -143,7 +143,7 @@ func (s *Pages) activeOverride(view *page, server string) *ui.ActiveOverride {
 
 	active := &ui.ActiveOverride{
 		Label: "Fixed at " + strconv.FormatFloat(override.Percent, 'f', 0, 64) + "%",
-		Ends:  "Ends at " + clockTime(override.Expires.In(locationOf(view)), view.preferences) + ".",
+		Ends:  "Ends at " + clockTime(override.Expires.In(locationOf(view.preferences)), view.preferences) + ".",
 		By:    "", CanEnd: view.caller.User.Role.Allows(auth.RoleOperator),
 	}
 

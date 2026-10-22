@@ -5,6 +5,7 @@ package pages
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 
 	"github.com/a-h/templ"
@@ -73,7 +74,17 @@ func (s *Pages) pageOf(c fiber.Ctx, title, active string) (page, error) {
 	shell := ui.Shell{
 		Title: title, Version: version.Version, Theme: theme, Active: active, UserName: caller.User.Name,
 		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
-		Servers: make([]ui.NavServer, 0, len(s.deps.Live.Servers())),
+		Servers: make([]ui.NavServer, 0, len(s.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
+		Resume: "", AsOf: "As of " + s.now().In(locationOf(preferences)).Format(asOfLayout),
+	}
+
+	if c.Query("live") == "off" {
+		shell.Resume = c.Path()
+	} else {
+		shell.Stream = "/live"
+		if _, ok := s.deps.Configs[active]; ok {
+			shell.Stream += "?server=" + url.QueryEscape(active)
+		}
 	}
 
 	for _, server := range s.deps.Live.Servers() {

@@ -93,14 +93,20 @@ templ valueBody(value ValueView) {
 	}
 }
 
-// controlBody draws who controls a server's fans.
+// controlBody draws who controls a server's fans, which live updates
+// replace.
 templ controlBody(control ControlView) {
-	<div class="flex flex-col gap-1 rounded-lg border border-border p-3">
-		<span class={ "self-start rounded px-2 py-0.5 text-xs font-semibold", badgeClass(control.Tone) }>{ control.Label }</span>
-		if control.Detail != "" {
-			<span class="text-xs text-text-muted">{ control.Detail }</span>
-		}
+	<div data-control={ control.Server } class="flex flex-col gap-1 rounded-lg border border-border p-3">
+		@ControlInner(control)
 	</div>
+}
+
+// ControlInner is who controls a server's fans: a badge and a detail.
+templ ControlInner(control ControlView) {
+	<span class={ "self-start rounded px-2 py-0.5 text-xs font-semibold", badgeClass(control.Tone) }>{ control.Label }</span>
+	if control.Detail != "" {
+		<span class="text-xs text-text-muted">{ control.Detail }</span>
+	}
 }
 
 // eventsBody lists a server's events, newest first.

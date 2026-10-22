@@ -18,19 +18,10 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
 // now is the fixed current time of the widget tests.
 var now = time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
-
-// emptyShell returns a shell with nothing in it.
-//
-// Returns:
-//   - ui.Shell: the shell.
-func emptyShell() ui.Shell {
-	return ui.Shell{}
-}
 
 // builderFor returns a widget builder for a role over a harness's mocks.
 //

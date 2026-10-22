@@ -144,7 +144,9 @@ func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (u
 	case dashboards.WidgetControl, dashboards.WidgetServer:
 		state := b.app.controlOf(widget.Server)
 
-		view.Control = &ui.ControlView{Label: state.label, Detail: state.detail, Tone: state.tone}
+		view.Control = &ui.ControlView{
+			Server: widget.Server, Label: state.label, Detail: state.detail, Tone: state.tone,
+		}
 
 		view.Title = titleOr(widget.Title, widget.Server)
 		if widget.Type == dashboards.WidgetControl {

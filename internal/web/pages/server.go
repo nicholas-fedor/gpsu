@@ -103,7 +103,7 @@ func (s *Pages) serverView(c fiber.Ctx) (page, ui.ServerPage, error) {
 	server := ui.ServerPage{
 		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
 		Summary: summaryOf(&config, degrees, convert),
-		Control: ui.ControlView{Label: state.label, Detail: state.detail, Tone: state.tone},
+		Control: ui.ControlView{Server: name, Label: state.label, Detail: state.detail, Tone: state.tone},
 		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
 		Ranges: nil, Override: overrideForm(&view.caller, name, &config), Active: s.activeOverride(&view, name),
 		Confirm: nil, Error: "", CSRFToken: view.shell.CSRFToken,
@@ -168,7 +168,7 @@ func (s *Pages) history(c fiber.Ctx, view *page, name string, span access.Range)
 	}
 
 	builder := widgetBuilder{
-		now: s.now(), app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view),
+		now: s.now(), app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view.preferences),
 		policy: view.caller.Access, preferences: view.preferences,
 	}
 

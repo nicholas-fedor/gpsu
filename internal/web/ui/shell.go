@@ -32,6 +32,19 @@ type Shell struct {
 	// Role is the signed-in user's role.
 	Role auth.Role
 
+	// Stream is the live stream the page follows, or "" when paused or not
+	// live.
+	Stream string
+
+	// Pause links to the page without the live stream.
+	Pause string
+
+	// Resume links to the page with the live stream, when paused.
+	Resume string
+
+	// AsOf says when the page's readings are from.
+	AsOf string
+
 	// Servers are the servers in the sidebar.
 	Servers []NavServer
 }

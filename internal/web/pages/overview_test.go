@@ -54,12 +54,12 @@ func TestOverviewPicks(t *testing.T) {
 func TestLocationOf(t *testing.T) {
 	t.Parallel()
 
-	view := page{preferences: users.DefaultPreferences(), shell: emptyShell(), caller: users.Caller{}}
-	assert.Equal(t, time.Local, locationOf(&view))
+	preferences := users.DefaultPreferences()
+	assert.Equal(t, time.Local, locationOf(preferences))
 
-	view.preferences.TimeZone = "Europe/Berlin"
-	assert.Equal(t, "Europe/Berlin", locationOf(&view).String())
+	preferences.TimeZone = "Europe/Berlin"
+	assert.Equal(t, "Europe/Berlin", locationOf(preferences).String())
 
-	view.preferences.TimeZone = "Mars/Olympus"
-	assert.Equal(t, time.Local, locationOf(&view))
+	preferences.TimeZone = "Mars/Olympus"
+	assert.Equal(t, time.Local, locationOf(preferences))
 }

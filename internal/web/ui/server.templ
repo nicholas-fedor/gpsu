@@ -15,7 +15,9 @@ templ Server(page ServerPage) {
 		<a href="/" class="text-text-muted hover:text-text">Servers</a>
 		<div class="flex items-center gap-3">
 			<h1 class="text-2xl font-semibold">{ page.Name }</h1>
-			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", badgeClass(page.Control.Tone) }>{ page.Control.Label }</span>
+			<span data-control-badge={ page.Name }>
+				@ControlBadge(page.Control)
+			</span>
 			if page.Override != nil && page.Override.CanHandOff {
 				<a
 					href={ templ.SafeURL("/servers/" + page.Name + "/override?kind=auto&duration=1h0m0s") }
@@ -31,25 +33,13 @@ templ Server(page ServerPage) {
 		@confirmDialog(page.Name, *page.Confirm, page.CSRFToken)
 	}
 	<section class="mb-5 rounded-xl border border-border bg-surface px-4 py-3" aria-label="Who controls the fans">
-		<p class="font-semibold">{ page.Control.Label }</p>
-		<p class="text-text-muted">{ page.Control.Detail } { page.Summary }</p>
+		<div data-control={ page.Name } class="flex flex-col gap-1">
+			@ControlInner(page.Control)
+		</div>
+		<p class="mt-1 text-text-muted">{ page.Summary }</p>
 	</section>
-	<section class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7" aria-label="Latest readings">
-		for _, tile := range page.Tiles {
-			<div class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
-				<span class="text-xs text-text-muted">{ tile.Label }</span>
-				<span class="flex items-baseline gap-1">
-					<span class="font-mono text-2xl">{ tile.Value }</span>
-					<span class="font-mono text-text-muted">{ tile.Unit }</span>
-				</span>
-				if tile.Gauge != nil {
-					@gauge(*tile.Gauge)
-				}
-				if tile.Note != "" {
-					<span class="text-xs text-text-subtle">{ tile.Note }</span>
-				}
-			</div>
-		}
+	<section data-tiles={ page.Name } class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7" aria-label="Latest readings">
+		@Tiles(page.Tiles)
 	</section>
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex flex-col gap-6 xl:col-span-8">
@@ -101,6 +91,30 @@ templ Server(page ServerPage) {
 			</section>
 		</aside>
 	</div>
+}
+
+// ControlBadge is who controls a server's fans, as a badge.
+templ ControlBadge(control ControlView) {
+	<span class={ "rounded px-2 py-0.5 text-xs font-semibold", badgeClass(control.Tone) }>{ control.Label }</span>
+}
+
+// Tiles are a server's latest readings, which live updates replace.
+templ Tiles(tiles []Tile) {
+	for _, tile := range tiles {
+		<div class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+			<span class="text-xs text-text-muted">{ tile.Label }</span>
+			<span class="flex items-baseline gap-1">
+				<span class="font-mono text-2xl">{ tile.Value }</span>
+				<span class="font-mono text-text-muted">{ tile.Unit }</span>
+			</span>
+			if tile.Gauge != nil {
+				@gauge(*tile.Gauge)
+			}
+			if tile.Note != "" {
+				<span class="text-xs text-text-subtle">{ tile.Note }</span>
+			}
+		</div>
+	}
 }
 
 // gauge draws a reading's place against its hand-off limit.

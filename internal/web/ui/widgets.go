@@ -22,6 +22,9 @@ type ValueView struct {
 
 // ControlView is who controls a server's fans.
 type ControlView struct {
+	// Server is the server's name.
+	Server string
+
 	// Label says who, such as "Curve · 11%".
 	Label string
 
