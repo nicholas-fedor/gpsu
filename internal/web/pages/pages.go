@@ -55,6 +55,11 @@ type Overrides interface {
 	server.Overrides
 }
 
+// Curves reads and changes which curve each server runs.
+type Curves interface {
+	server.Curves
+}
+
 // Defaults are the choices forms offer and start with.
 type Defaults interface {
 	overview.Defaults
@@ -94,6 +99,9 @@ type Deps struct {
 
 	// Defaults are the choices forms offer and start with.
 	Defaults Defaults
+
+	// Curves reads and changes which curve each server runs.
+	Curves Curves
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -148,8 +156,8 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Servers: names,
 	}).Register(routes)
 	server.New(server.Deps{
-		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Live: s.deps.Live,
-		Configs: s.deps.Configs, Widgets: drawn,
+		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
+		Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
 	stream.New(stream.Deps{Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs}).Register(routes)
 	account.New(account.Deps{

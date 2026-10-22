@@ -42,12 +42,9 @@ templ Page(page View) {
 	</section>
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex flex-col gap-6 xl:col-span-8">
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="curve-title">
-				<h2 id="curve-title" class="text-base font-semibold">Curve</h2>
-				if page.Curve != nil {
-					@chart.CurveSVG(*page.Curve, "Fan speed for each control temperature")
-				}
-			</section>
+			if page.Curve != nil {
+				@curveCard(*page.Curve, page.Name, page.CSRFToken)
+			}
 			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="history-title">
 				<header class="flex items-center justify-between gap-3">
 					<h2 id="history-title" class="text-base font-semibold">History</h2>

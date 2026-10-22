@@ -120,7 +120,7 @@ func TestOverrideChoicesFail(t *testing.T) {
 	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errors.New("database gone"))
 
 	New(Deps{
-		Frame: page.Frame, Overrides: overrides, Defaults: choices, Live: page.Hub, Configs: page.Configs,
+		Frame: page.Frame, Overrides: overrides, Defaults: choices, Curves: nil, Live: page.Hub, Configs: page.Configs,
 		Widgets: widgets.Deps{Frame: page.Frame, Charts: nil, Events: nil},
 	}).Register(page.Router())
 

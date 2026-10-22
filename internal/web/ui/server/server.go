@@ -14,8 +14,8 @@ type View struct {
 	// History is its history chart, or nil without readings.
 	History *chart.Chart
 
-	// Curve is its fan curve.
-	Curve *chart.Curve
+	// Curve is the curve it runs, with its revisions.
+	Curve *CurveCard
 
 	// Override is the override form, or nil for a role that may not set
 	// one.

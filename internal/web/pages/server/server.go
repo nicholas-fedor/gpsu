@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
@@ -90,6 +91,55 @@ type Defaults interface {
 	Overrides(ctx context.Context) (defaults.Overrides, error)
 }
 
+// Curves reads and changes which curve each server runs.
+type Curves interface {
+	// Get returns a server's curve and its history.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - curves.View: the curve and its history.
+	//   - error: [curves.ErrUnknownServer], or a failed query.
+	Get(ctx context.Context, server string) (curves.View, error)
+
+	// Pin keeps a server's curve as it is.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], or a failed statement.
+	Pin(ctx context.Context, actor curves.Actor, server string) error
+
+	// Rollback runs an earlier revision, or the configured curve.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//   - revisionID: the revision, or 0 for the configured curve.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], [curves.ErrNotFound],
+	//     [curves.ErrInvalid], or a failed statement.
+	Rollback(ctx context.Context, actor curves.Actor, server string, revisionID int64) error
+
+	// Unpin lets learning propose revisions again.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], or a failed statement.
+	Unpin(ctx context.Context, actor curves.Actor, server string) error
+}
+
 // Deps are what a server's page draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -100,6 +150,9 @@ type Deps struct {
 
 	// Defaults are the choices an override form offers.
 	Defaults Defaults
+
+	// Curves reads and changes which curve each server runs.
+	Curves Curves
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -179,6 +232,9 @@ func Tiles(config *control.Config, latest *live.Sample, preferences *users.Prefe
 //   - router: where the routes go, behind the sign-in handlers.
 func (s *Page) Register(router frame.Router) {
 	router.Post("/servers/hand-all", s.handAll)
+	router.Post("/servers/:name/curve/rollback", s.rollbackCurve)
+	router.Post("/servers/:name/curve/pin", s.pinCurve)
+	router.Post("/servers/:name/curve/unpin", s.unpinCurve)
 	router.Get("/servers/:name", s.server)
 	router.Get("/servers/:name/override", s.reviewOverride)
 	router.Post("/servers/:name/override", s.setOverride)
@@ -301,13 +357,18 @@ func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 	degrees, convert := view.Preferences.Degrees()
 
 	server := serverUI.View{
-		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
+		History: nil, Curve: nil, Name: name,
 		Summary: summaryOf(&config, degrees, convert),
 		Control: s.deps.Frame.Control(name).View(name),
 		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
 		Ranges: nil, Override: overrideForm(&view.Caller, name, &config, &choices),
 		Active:  s.activeOverride(&view, name),
 		Confirm: nil, Error: "", CSRFToken: view.Shell.CSRFToken,
+	}
+
+	server.Curve, err = s.curveCard(c.Context(), &view, &config, latest)
+	if err != nil {
+		return frame.Page{}, serverUI.View{}, err
 	}
 
 	span := s.historyRange(&view, c.Query("range"))
@@ -429,36 +490,6 @@ func sensorTile(
 	}
 
 	return tile
-}
-
-// curveOf returns a server's fan curve with its operating point.
-//
-// Parameters:
-//   - config: the server's configuration.
-//   - latest: its latest sample, or nil before its first.
-//   - degrees: the temperature unit.
-//   - convert: converts a Celsius temperature to it.
-//
-// Returns:
-//   - *chart.Curve: the curve.
-func curveOf(
-	config *control.Config, latest *live.Sample, degrees string, convert func(float64) float64,
-) *chart.Curve {
-	curve := &chart.Curve{
-		Now: nil, Unit: degrees, Points: make([]chart.CurvePoint, 0, len(config.Policy.Curve)),
-		Handoff: convert(config.Policy.HandoffControlTemp), MinPercent: config.Limits.MinPercent,
-		Width: curveWidth, Height: curveHeight,
-	}
-
-	for _, point := range config.Policy.Curve {
-		curve.Points = append(curve.Points, chart.CurvePoint{Temp: convert(point.Temp), Percent: point.Percent})
-	}
-
-	if latest != nil && latest.ControlTemp != nil && latest.PolicyPercent != nil {
-		curve.Now = &chart.CurvePoint{Temp: convert(*latest.ControlTemp), Percent: *latest.PolicyPercent}
-	}
-
-	return curve
 }
 
 // limitsOf returns a server's policy and limits.

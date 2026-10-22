@@ -99,7 +99,26 @@ func TestCurveSVG(t *testing.T) {
 	assert.Equal(t, 3, strings.Count(svg, `r="3.5"`))
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
+	assert.NotContains(t, svg, `stroke-dasharray="6 4"`, "the configured curve runs, so none is drawn beneath")
+
 	bare := uitest.Render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
 	assert.NotContains(t, bare, "stroke-critical")
 	assert.NotContains(t, bare, "now ")
+}
+
+// TestCurveSVGConfigured covers a revision that runs. The configured curve
+// is drawn dashed beneath it, and the temperature axis covers both.
+func TestCurveSVGConfigured(t *testing.T) {
+	t.Parallel()
+
+	curve := testCurve()
+	curve.Configured = []CurvePoint{{Temp: 30, Percent: 20}, {Temp: 90, Percent: 80}}
+
+	svg := uitest.Render(t, CurveSVG(curve, "Fan speed"))
+	assert.Contains(t, svg, `stroke-dasharray="6 4"`)
+	assert.Equal(t, 1, strings.Count(svg, `stroke-text-subtle"></path>`))
+
+	low, high := curve.extent()
+	assert.InDelta(t, 30, low, 0)
+	assert.InDelta(t, 90, high, 0)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -38,13 +39,30 @@ type fixture struct {
 
 	// charts is the history's series and readings.
 	charts *widgetsMocks.MockCharts
+
+	// curves are the servers' curves.
+	curves *mocks.MockCurves
 }
 
 // longest is the longest an override may last in the tests.
 const longest = 24 * time.Hour
 
+// configuredView returns r730xd running its configured curve, without
+// revisions.
+//
+// Returns:
+//   - curves.View: the view.
+func configuredView() curves.View {
+	configured := pagetest.Config().Policy.Curve
+
+	return curves.View{
+		State: store.CurveState{Server: pagetest.Server}, Active: configured, Configured: configured, Revisions: nil,
+	}
+}
+
 // newFixture returns the server page for a caller of a role. r730xd has no
-// override. Override forms offer the built-in presets.
+// override, and it runs its configured curve. Override forms offer the
+// built-in presets.
 //
 // Parameters:
 //   - t: the test.
@@ -55,16 +73,39 @@ const longest = 24 * time.Hour
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
+	return newFixtureWith(t, role, configuredView(), nil)
+}
+
+// newFixtureWith returns the server page for a caller of a role, with the
+// curve r730xd runs. r730xd has no override. Override forms offer the
+// built-in presets.
+//
+// Parameters:
+//   - t: the test.
+//   - role: the caller's role.
+//   - running: the curve r730xd runs and its history.
+//   - err: the error reading the curve, or nil.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureWith(t *testing.T, role auth.Role, running curves.View, err error) *fixture {
+	t.Helper()
+
 	overrides := mocks.NewMockOverrides(t)
 	overrides.EXPECT().Get(pagetest.Server).Return(nil).Maybe()
 
-	h := &fixture{page: pagetest.NewWith(t, role, overrides), overrides: overrides, charts: widgetsMocks.NewMockCharts(t)}
+	h := &fixture{
+		page: pagetest.NewWith(t, role, overrides), overrides: overrides, charts: widgetsMocks.NewMockCharts(t),
+		curves: mocks.NewMockCurves(t),
+	}
+	h.curves.EXPECT().Get(mock.Anything, pagetest.Server).Return(running, err).Maybe()
 
 	choices := mocks.NewMockDefaults(t)
 	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(longest).Overrides, nil).Maybe()
 
 	New(Deps{
-		Frame: h.page.Frame, Overrides: overrides, Defaults: choices, Live: h.page.Hub, Configs: h.page.Configs,
+		Frame: h.page.Frame, Overrides: overrides, Defaults: choices, Curves: h.curves, Live: h.page.Hub,
+		Configs: h.page.Configs,
 		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Events: nil},
 	}).Register(h.page.Router())
 

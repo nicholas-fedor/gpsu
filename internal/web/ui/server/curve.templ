@@ -1,0 +1,96 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package server
+
+import (
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+)
+
+// curveCard draws the curve a server runs and its revisions. An admin may
+// roll back to a revision or the configured curve, and pin the curve.
+templ curveCard(card CurveCard, name, csrf string) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="curve-title">
+		<header class="flex flex-wrap items-start justify-between gap-3">
+			<div class="flex flex-col gap-0.5">
+				<h2 id="curve-title" class="text-base font-semibold">Curve</h2>
+				<p class="text-text-muted">
+					{ card.Running }
+					if card.Pinned {
+						<span class="ml-1 rounded bg-info-soft px-1.5 py-0.5 text-xs font-semibold text-info-text">Pinned</span>
+					}
+				</p>
+			</div>
+			if card.CanChange {
+				<div class="flex flex-wrap gap-2">
+					if !card.Configured {
+						@curveForm(name, "/rollback", csrf, "0", "Use configured curve")
+					}
+					if card.Pinned {
+						@curveForm(name, "/unpin", csrf, "", "Unpin")
+					} else {
+						@curveForm(name, "/pin", csrf, "", "Pin")
+					}
+				</div>
+			}
+		</header>
+		if card.Chart != nil {
+			@chart.CurveSVG(*card.Chart, "Fan speed for each control temperature")
+			<p class="flex flex-wrap gap-4 text-xs text-text-muted">
+				<span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent" aria-hidden="true"></span>Runs</span>
+				if !card.Configured {
+					<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Configured</span>
+				}
+				<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-critical" aria-hidden="true"></span>Hand-off</span>
+			</p>
+		}
+		<h3 class="mt-2 text-sm font-semibold">Revisions</h3>
+		if len(card.Revisions) == 0 {
+			<p class="text-text-muted">No revisions yet. The configured curve runs until one is saved.</p>
+		} else {
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-3 py-2">Rev</th>
+							<th class="px-3 py-2">Date</th>
+							<th class="px-3 py-2">Reason</th>
+							<th class="px-3 py-2">By</th>
+							<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, revision := range card.Revisions {
+							<tr class="border-t border-border">
+								<td class="px-3 py-2 font-mono">{ revision.ID }</td>
+								<td class="whitespace-nowrap px-3 py-2 font-mono">{ revision.Date }</td>
+								<td class="px-3 py-2">{ revision.Reason }</td>
+								<td class="px-3 py-2">{ revision.Author }</td>
+								<td class="px-3 py-2 text-right">
+									if revision.Running {
+										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Runs</span>
+									} else if card.CanChange {
+										@curveForm(name, "/rollback", csrf, revision.ID, "Roll back")
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// curveForm is a button that changes the curve. A rollback sends its
+// revision.
+templ curveForm(name, path, csrf, revision, label string) {
+	<form method="post" action={ templ.SafeURL("/servers/" + name + "/curve" + path) }>
+		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+		if revision != "" {
+			<input type="hidden" name="revision" value={ revision }/>
+		}
+		<button type="submit" class="whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">{ label }</button>
+	</form>
+}

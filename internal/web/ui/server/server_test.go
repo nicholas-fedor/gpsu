@@ -42,7 +42,10 @@ func TestPage(t *testing.T) {
 	page := View{
 		Name: "r730xd", Summary: "Curve r730xd-legacy, read every 10 s.", Error: "the BMC refused the command",
 		CSRFToken: "token", History: testHistory(),
-		Curve:    &chart.Curve{Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Width: 600, Height: 240},
+		Curve: &CurveCard{
+			Chart:   &chart.Curve{Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Width: 600, Height: 240},
+			Running: "The configured curve runs.", Configured: true,
+		},
 		Override: &OverrideForm{Server: "r730xd", CanFixed: true, CanHandOff: true},
 		Active:   &ActiveOverride{Label: "Fixed at 30%", Ends: "Ends at 13:00"},
 		Confirm:  &OverrideConfirm{Question: "Set r730xd to 30% for 1 hour?", Kind: "fixed", Action: "Set 30%"},

@@ -5,6 +5,7 @@ package chart
 
 import (
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -19,6 +20,10 @@ type Curve struct {
 
 	// Points are the curve's points, by temperature.
 	Points []CurvePoint
+
+	// Configured is the configured curve, drawn beneath when another runs.
+	// It is nil when the configured curve runs.
+	Configured []CurvePoint
 
 	// Handoff is the temperature that hands off to the iDRAC, or 0 for none.
 	Handoff float64
@@ -49,6 +54,9 @@ type curvePlot struct {
 
 	// path is the curve's line.
 	path string
+
+	// configured is the configured curve's line, or "".
+	configured string
 
 	// temps are the temperature labels.
 	temps []label
@@ -111,8 +119,8 @@ const (
 func (c *Curve) extent() (low, high float64) {
 	low, high = math.Inf(1), math.Inf(-1)
 
-	temps := make([]float64, 0, len(c.Points)+halves)
-	for _, point := range c.Points {
+	temps := make([]float64, 0, len(c.Points)+len(c.Configured)+halves)
+	for _, point := range append(slices.Clone(c.Points), c.Configured...) {
 		temps = append(temps, point.Temp)
 	}
 
@@ -141,7 +149,7 @@ func (c *Curve) extent() (low, high float64) {
 //   - curvePlot: the geometry.
 func (c *Curve) layout() curvePlot {
 	geometry := curvePlot{
-		path: "", temps: nil, percents: nil, grid: nil, dots: nil, floor: 0, handoff: 0, now: nil,
+		path: "", configured: "", temps: nil, percents: nil, grid: nil, dots: nil, floor: 0, handoff: 0, now: nil,
 		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
 		width: c.Width, height: c.Height,
 	}
@@ -168,21 +176,12 @@ func (c *Curve) layout() curvePlot {
 			label{text: FormatValue(percent) + "%", x: geometry.left - labelGap, y: down(percent) + labelBaseline})
 	}
 
-	var path strings.Builder
-
-	for i, point := range c.Points {
-		if i == 0 {
-			path.WriteString("M")
-		} else {
-			path.WriteString("L")
-		}
-
-		path.WriteString(coordinates(across(point.Temp), down(point.Percent)))
-
+	for _, point := range c.Points {
 		geometry.dots = append(geometry.dots, label{text: "", x: across(point.Temp), y: down(point.Percent)})
 	}
 
-	geometry.path = path.String()
+	geometry.path = linePath(c.Points, across, down)
+	geometry.configured = linePath(c.Configured, across, down)
 	geometry.floor = down(c.MinPercent)
 
 	if c.Handoff > 0 {
@@ -196,4 +195,29 @@ func (c *Curve) layout() curvePlot {
 	}
 
 	return geometry
+}
+
+// linePath draws a line through a curve's points.
+//
+// Parameters:
+//   - points: the points, by temperature.
+//   - across: maps a temperature to its x position.
+//   - down: maps a speed to its y position.
+//
+// Returns:
+//   - string: the SVG path, or "" for no points.
+func linePath(points []CurvePoint, across, down func(float64) float64) string {
+	var path strings.Builder
+
+	for i, point := range points {
+		if i == 0 {
+			path.WriteString("M")
+		} else {
+			path.WriteString("L")
+		}
+
+		path.WriteString(coordinates(across(point.Temp), down(point.Percent)))
+	}
+
+	return path.String()
 }

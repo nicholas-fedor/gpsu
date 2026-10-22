@@ -39,6 +39,13 @@ type Overrides interface {
 	pages.Overrides
 }
 
+// Curves reads and changes which curve each server runs, for the API and
+// the pages.
+type Curves interface {
+	rest.Curves
+	pages.Curves
+}
+
 // Defaults are the choices forms offer and start with, for the API and the
 // pages.
 type Defaults interface {
@@ -76,7 +83,7 @@ type Deps struct {
 	Defaults Defaults
 
 	// Curves reads and changes which curve each server runs.
-	Curves rest.Curves
+	Curves Curves
 
 	// Users decides access and manages users.
 	Users users.Manager
@@ -294,8 +301,8 @@ func (s *App) routes() {
 	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
-		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Live: s.deps.Live,
-		Status:  s.deps.Status,
-		Backups: s.deps.Backups, Configs: s.deps.Configs, BackupPlan: s.deps.BackupPlan,
+		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
+		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
+		BackupPlan: s.deps.BackupPlan,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

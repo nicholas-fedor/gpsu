@@ -1,0 +1,57 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package server
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
+)
+
+// TestCurveCard covers the curve a server runs with its revisions. The
+// revision that runs is marked. An admin may roll back to each other one.
+// An admin may also go back to the configured curve and pin. The configured
+// curve shows beneath a revision.
+func TestCurveCard(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, curveCard(CurveCard{
+		Chart: &chart.Curve{
+			Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Configured: []chart.CurvePoint{{Temp: 40, Percent: 20}},
+			Width: 600, Height: 240,
+		},
+		Running: "Revision 3 runs.", CanChange: true,
+		Revisions: []Revision{
+			{ID: "3", Date: "2026-10-22 09:00", Reason: "quieter", Author: "nick", Running: true},
+			{ID: "2", Date: "2026-10-21 09:00", Reason: "first", Author: "nick"},
+		},
+	}, "r730xd", "token"))
+
+	for _, part := range []string{
+		"Revision 3 runs.", `action="/servers/r730xd/curve/rollback"`, `name="revision" value="0"`,
+		"Use configured curve", `name="revision" value="2"`, "Roll back", `action="/servers/r730xd/curve/pin"`,
+		">Runs</span>", `stroke-dasharray="6 4"`, "Configured</span>", `name="_csrf" value="token"`,
+	} {
+		assert.Contains(t, html, part)
+	}
+
+	assert.NotContains(t, html, `name="revision" value="3"`, "the running revision has no rollback")
+}
+
+// TestCurveCardReadOnly covers a pinned curve for a caller who may not
+// change it, before any revision. Nothing offers a change.
+func TestCurveCardReadOnly(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, curveCard(CurveCard{
+		Running: "The configured curve runs.", Pinned: true, Configured: true,
+	}, "r730xd", "token"))
+
+	assert.Contains(t, html, "Pinned")
+	assert.Contains(t, html, "No revisions yet.")
+	assert.NotContains(t, html, "<form")
+}

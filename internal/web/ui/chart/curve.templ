@@ -30,6 +30,9 @@ templ CurveSVG(curve Curve, title string) {
 		if p.handoff > 0 {
 			<line x1={ number(p.handoff) } y1={ number(p.top) } x2={ number(p.handoff) } y2={ number(p.bottom) } stroke-dasharray="4 4" class="stroke-critical"></line>
 		}
+		if p.configured != "" {
+			<path d={ p.configured } fill="none" stroke-width="1.5" stroke-dasharray="6 4" stroke-linejoin="round" class="stroke-text-subtle"></path>
+		}
 		<path d={ p.path } fill="none" stroke-width="2" stroke-linejoin="round" class="stroke-accent"></path>
 		for _, dot := range p.dots {
 			<circle cx={ number(dot.x) } cy={ number(dot.y) } r="3.5" stroke-width="1.5" class="fill-surface stroke-accent"></circle>

@@ -672,10 +672,11 @@ func TestIntegrationLogin(t *testing.T) {
 	assert.Len(t, report.Servers, 1)
 }
 
-// TestIntegrationCurves covers a server's curve over the API against the
-// real services. An admin saves a revision, which runs at once and shows in
+// TestIntegrationCurves covers a server's curve against the real services.
+// An admin saves a revision over the API, which runs at once and shows in
 // the history. Rolling back runs the configured curve again. A viewer may
-// read the curve but not change it.
+// read the curve but not change it. The server page pins it with the
+// session's CSRF token and shows the history.
 func TestIntegrationCurves(t *testing.T) {
 	t.Parallel()
 
@@ -699,6 +700,15 @@ func TestIntegrationCurves(t *testing.T) {
 	response, _ = admin.send(t, http.MethodPost, "/api/v1/servers/r730xd/curve/rollback", `{"revision":0}`, token)
 	require.Equal(t, http.StatusNoContent, response.StatusCode)
 	assert.Nil(t, site.running.runs("r730xd"))
+
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	response, _ = admin.send(t, http.MethodPost, "/servers/r730xd/curve/pin",
+		url.Values{"_csrf": {admin.csrf(t)}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, reply = admin.send(t, http.MethodGet, "/servers/r730xd", "", nil)
+	assert.Contains(t, reply, ">Pinned</span>")
+	assert.Contains(t, reply, ">quieter</td>")
 }
 
 // TestIntegrationOverride covers an override end to end. It is set over the

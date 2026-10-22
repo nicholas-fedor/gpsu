@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -82,10 +83,16 @@ func TestRegister(t *testing.T) {
 	choices := mocks.NewMockDefaults(t)
 	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil)
 
+	running := mocks.NewMockCurves(t)
+	running.EXPECT().Get(mock.Anything, pagetest.Server).Return(curves.View{
+		Active: pagetest.Config().Policy.Curve, Configured: pagetest.Config().Policy.Curve,
+	}, nil)
+
 	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
 	deps := Deps{
 		Users: people, Access: mocks.NewMockAccess(t), Status: mocks.NewMockStatus(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
 		Live: hub, Configs: map[string]control.Config{pagetest.Server: pagetest.Config()}, Defaults: choices,
+		Curves: running,
 	}
 	caller := users.Caller{
 		Access: access.DefaultPolicy(auth.RoleViewer), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
