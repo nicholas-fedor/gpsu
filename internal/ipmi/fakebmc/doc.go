@@ -4,11 +4,12 @@
 // Package fakebmc is an in-process BMC that speaks IPMI v2.0 RMCP+ over UDP,
 // for tests that must not touch real hardware.
 //
-// It implements the BMC side of what the lanplus client uses: Get Channel
-// Authentication Capabilities outside a session, the RMCP+ Open Session and
-// RAKP exchange for cipher suites 3 and 17, Set Session Privilege Level, and
-// Close Session. Every other request goes to a [Handler]. Tests can drop
-// packets and expire sessions to exercise retries and reconnects.
+// It implements the BMC side of what the lanplus client uses. It answers Get
+// Channel Authentication Capabilities outside a session. It runs the RMCP+
+// Open Session and RAKP exchange for cipher suites 3 and 17. It also answers
+// Set Session Privilege Level and Close Session. Every other request goes to
+// a [Handler]. Tests can drop packets and expire sessions to exercise retries
+// and reconnects.
 //
 // It shares the rmcpplus package with the client, so the two cannot catch a
 // mistake they share. The e2e tests run an independent IPMI implementation

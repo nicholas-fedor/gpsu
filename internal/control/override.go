@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// Override replaces the policy's fan speed, or hands control to the iDRAC,
-// until it expires. It never bypasses the governor: a fixed speed is still
-// kept within the hard limits and slew limit, and a handoff the policy
-// decides still happens.
+// Override replaces the policy's fan speed or hands control to the iDRAC
+// until it expires. It never bypasses the governor. A fixed speed is still
+// kept within the hard limits and slew limit. A handoff the policy decides
+// still happens.
 type Override struct {
 	// Expires is when the override ends.
 	Expires time.Time `json:"expires"`
@@ -64,8 +64,8 @@ func (o *Override) Validate() error {
 }
 
 // apply replaces a decision's speed or hands control off. A decision that
-// already hands off is kept, so an override never holds fans down past a
-// handoff limit.
+// already hands off is kept. An override therefore never holds fans down past
+// a handoff limit.
 //
 // Parameters:
 //   - decision: the policy's decision.

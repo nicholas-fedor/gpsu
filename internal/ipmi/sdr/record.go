@@ -230,8 +230,8 @@ func ParseFullSensor(record []byte) (FullSensor, error) {
 	}, nil
 }
 
-// Marshal returns the record bytes, header included, with an 8-bit ASCII ID
-// string. gpsu uses it to build the fake BMC's repository.
+// Marshal returns the record bytes with the header included. The ID string is
+// 8-bit ASCII. gpsu uses it to build the fake BMC's repository.
 //
 // Returns:
 //   - []byte: the record.

@@ -14,8 +14,8 @@ import (
 )
 
 // Selector picks temperature sensors by any combination of name, number,
-// entity, and entity instance, as the probe command lists them. Every field
-// that is set must match.
+// entity, and entity instance. The probe command lists these fields. Every
+// field that is set must match.
 type Selector struct {
 	// Number is the sensor number.
 	Number *uint8 `json:"number,omitempty" yaml:"number,omitempty"`
@@ -54,8 +54,8 @@ type Temperature struct {
 	// Celsius is the reading in degrees Celsius.
 	Celsius float64
 
-	// Number is the sensor number, which tells apart sensors that share a
-	// name, such as an R730xd's two "Temp" processor sensors.
+	// Number is the sensor number. It tells apart sensors that share a name,
+	// such as an R730xd's two "Temp" processor sensors.
 	Number uint8
 }
 
@@ -70,8 +70,7 @@ type Fan struct {
 	// RPM is the speed in revolutions per minute.
 	RPM float64
 
-	// Number is the sensor number, which tells apart sensors that share a
-	// name.
+	// Number is the sensor number. It tells apart sensors that share a name.
 	Number uint8
 }
 

@@ -33,8 +33,8 @@ var postgresServer string
 // databases numbers the databases created for tests.
 var databases atomic.Int64
 
-// TestMain starts a PostgreSQL container, adds it to the backends every store
-// test runs against, and removes it afterwards.
+// TestMain starts a PostgreSQL container and adds it to the backends every
+// store test runs against. It removes the container afterwards.
 //
 // Parameters:
 //   - m: the tests.

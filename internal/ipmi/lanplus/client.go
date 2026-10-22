@@ -14,7 +14,7 @@ import (
 // reopens after any failure.
 //
 // A BMC reset, a network outage, or an idle timeout ends a session without
-// notice. The request that finds out fails, and the next one opens a fresh
+// notice. The request that finds out fails. The next one opens a fresh
 // session, so a long-running controller heals without restarting.
 type Client struct {
 	// session is the current session, or nil when none is open.
@@ -74,7 +74,7 @@ func (c *Client) Close(ctx context.Context) error {
 // Returns:
 //   - ipmi.Response: the response, whatever its completion code.
 //   - error: a failure to open the session or to exchange the request. The
-//     session is dropped either way, and the next request opens a new one.
+//     session is dropped either way. The next request opens a new one.
 func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

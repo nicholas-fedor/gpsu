@@ -249,9 +249,9 @@ func openSession(t *testing.T) (*lanplus.Session, *fakebmc.Server) {
 	return session, server
 }
 
-// TestGetSDREdges covers the Get SDR requests the sdr package never sends: a
-// wrong length, an unknown record, an out-of-range read, a stale reservation,
-// and a whole-record read.
+// TestGetSDREdges covers the Get SDR requests the sdr package never sends.
+// They include a wrong length, an unknown record, and an out-of-range read.
+// They also include a stale reservation and a whole-record read.
 func TestGetSDREdges(t *testing.T) {
 	t.Parallel()
 
@@ -278,8 +278,8 @@ func TestGetSDREdges(t *testing.T) {
 	assert.Equal(t, []byte{0xFF, 0xFF}, last.Data[:2], "the last record points past the end")
 }
 
-// TestSensorReadingEdges covers a reading the test changes, an unknown sensor,
-// a wrong request length, and the DCMI power reading.
+// TestSensorReadingEdges covers a reading the test changes and an unknown
+// sensor. It also covers a wrong request length and the DCMI power reading.
 func TestSensorReadingEdges(t *testing.T) {
 	t.Parallel()
 
@@ -308,9 +308,10 @@ func TestSensorReadingEdges(t *testing.T) {
 	assert.Equal(t, ipmi.CompletionOK, resp.Code)
 }
 
-// TestDellEdges covers Dell OEM requests a well-behaved client never sends: a
-// speed above 100 percent, a wrong fan selector, a wrong length, an unknown
-// OEM command, and a malformed cooling response request.
+// TestDellEdges covers Dell OEM requests a well-behaved client never sends.
+// They include a speed above 100 percent, a wrong fan selector, and a wrong
+// length. They also include an unknown OEM command and a malformed cooling
+// response request.
 func TestDellEdges(t *testing.T) {
 	t.Parallel()
 

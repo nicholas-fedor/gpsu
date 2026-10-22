@@ -18,9 +18,9 @@ const apiServers = `servers:
   - {name: r730xd, host: h, username: u, passwordFile: password, template: quiet}
 `
 
-// TestLoadServeAPI covers an API block: the web client's secret is read,
-// the command-line clients and roles carried over, and the callback built on
-// the public URL.
+// TestLoadServeAPI covers an API block. The web client's secret is read. The
+// command-line clients and roles are carried over. The callback is built on the
+// public URL.
 func TestLoadServeAPI(t *testing.T) {
 	t.Parallel()
 

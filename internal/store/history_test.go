@@ -11,8 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSamplesAndRollups covers reading a server's history: only its own
-// points within the span, oldest first, limited, with unread values nil.
+// TestSamplesAndRollups covers reading a server's history. Only the server's
+// own points within the span come back. They come oldest first, up to the
+// limit. Unread values are nil.
 func TestSamplesAndRollups(t *testing.T) {
 	t.Parallel()
 

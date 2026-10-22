@@ -93,8 +93,8 @@ func DefaultPreferences() Preferences {
 	}
 }
 
-// Preferences returns a user's preferences. Stored preferences missing a
-// field, or holding one that is no longer valid, keep its default.
+// Preferences returns a user's preferences. A stored field that is missing
+// or no longer valid keeps its default.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -158,13 +158,21 @@ func (s *Service) SavePreferences(ctx context.Context, subject string, preferenc
 	return nil
 }
 
-// validChoices reports a known theme, temperature unit, and clock.
+// choiceError reports an unknown theme, temperature unit, or clock.
 //
 // Returns:
-//   - bool: true when all three are known.
-func (p *Preferences) validChoices() bool {
-	return (p.Theme == ThemeSystem || p.Theme == ThemeLight || p.Theme == ThemeDark) &&
-		(p.Temperature == Celsius || p.Temperature == Fahrenheit) && (p.Clock == Clock24 || p.Clock == Clock12)
+//   - error: [ErrInvalid] naming the first unknown choice, or nil.
+func (p *Preferences) choiceError() error {
+	switch {
+	case p.Theme != ThemeSystem && p.Theme != ThemeLight && p.Theme != ThemeDark:
+		return fmt.Errorf("%w: the theme must be system, light, or dark", ErrInvalid)
+	case p.Temperature != Celsius && p.Temperature != Fahrenheit:
+		return fmt.Errorf("%w: the temperature must be celsius or fahrenheit", ErrInvalid)
+	case p.Clock != Clock24 && p.Clock != Clock12:
+		return fmt.Errorf("%w: the clock must be 24h or 12h", ErrInvalid)
+	default:
+		return nil
+	}
 }
 
 // validate reports preferences gpsu cannot apply.
@@ -172,10 +180,12 @@ func (p *Preferences) validChoices() bool {
 // Returns:
 //   - error: [ErrInvalid] describing the first problem.
 func (p *Preferences) validate() error {
+	err := p.choiceError()
+	if err != nil {
+		return err
+	}
+
 	switch {
-	case !p.validChoices():
-		return fmt.Errorf("%w: the theme must be system, light, or dark, the temperature celsius or fahrenheit, "+
-			"and the clock 24h or 12h", ErrInvalid)
 	case !p.DefaultRange.Valid():
 		return fmt.Errorf("%w: unknown range %q", ErrInvalid, p.DefaultRange)
 	case utf8.RuneCountInString(p.StartDashboard) > maxStartDashboard:
@@ -183,7 +193,7 @@ func (p *Preferences) validate() error {
 	}
 
 	if p.TimeZone != "" {
-		_, err := time.LoadLocation(p.TimeZone)
+		_, err = time.LoadLocation(p.TimeZone)
 		if err != nil {
 			return fmt.Errorf("%w: unknown time zone %q", ErrInvalid, p.TimeZone)
 		}

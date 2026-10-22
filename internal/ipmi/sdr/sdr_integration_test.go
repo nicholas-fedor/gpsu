@@ -50,8 +50,8 @@ func session(t *testing.T, cfg fakebmc.Config) (*lanplus.Session, *fakebmc.Serve
 }
 
 // TestReadRepository covers the whole walk against a BMC that caps reads at
-// 16 bytes and cancels two reservations mid-walk: the reader shrinks its reads
-// and reserves again, and every record arrives intact.
+// 16 bytes and cancels two reservations mid-walk. The reader shrinks its reads
+// and reserves again. Every record arrives intact.
 func TestReadRepository(t *testing.T) {
 	t.Parallel()
 

@@ -61,7 +61,7 @@ type TokenRequest struct {
 	// Name is what the owner calls the token.
 	Name string `json:"name"`
 
-	// Duration is how long it lasts, such as "720h", at most a year.
+	// Duration is how long it lasts, such as "720h". It is at most a year.
 	Duration string `json:"duration"`
 }
 

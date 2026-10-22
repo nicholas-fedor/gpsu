@@ -15,9 +15,10 @@ import (
 )
 
 // TestEncodeV15Golden covers the pre-session Get Channel Authentication
-// Capabilities packet byte for byte: RMCP header, a v1.5 session header with
-// authentication type none, sequence zero, session ID zero, and the message
-// length, then the IPMI message. IPMI v2.0 rev 1.1 Table 13-8 and Table 22-15.
+// Capabilities packet byte for byte. The RMCP header comes first. A v1.5
+// session header follows. It has authentication type none, sequence zero,
+// session ID zero, and the message length. The IPMI message comes last. IPMI
+// v2.0 rev 1.1 Table 13-8 and Table 22-15.
 func TestEncodeV15Golden(t *testing.T) {
 	t.Parallel()
 
@@ -41,7 +42,7 @@ func TestEncodeV15Golden(t *testing.T) {
 }
 
 // TestPacketRoundTrip covers every combination of authentication and
-// encryption, for both suites: what one end encodes, the other decodes.
+// encryption for both suites. What one end encodes, the other decodes.
 func TestPacketRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -183,8 +184,8 @@ func TestPeekFormat(t *testing.T) {
 	assert.Equal(t, FormatRMCPPlus, format)
 }
 
-// payloadOf returns length bytes of 5Ah, or nil for zero, which is how
-// [Decode] reports an empty payload.
+// payloadOf returns length bytes of 5Ah. It returns nil for zero, which is
+// how [Decode] reports an empty payload.
 //
 // Parameters:
 //   - length: the payload length.

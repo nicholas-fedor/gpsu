@@ -39,10 +39,10 @@ var scriptSteps = [][2]int{
 }
 
 // scriptDecision reproduces the legacy script's CPU mode as the script computes
-// it, independently of [Policy]: an integer average of two CPUs that switches
-// to the hotter one past a 15-degree spread, an inlet modifier table whose
-// top step and an exhaust of 65 or more force the iDRAC, and the first step
-// at or above the result.
+// it, independently of [Policy]. It takes the integer average of two CPUs, or
+// the hotter one past a 15-degree spread. It adds a modifier from an inlet
+// table. The table's top step forces the iDRAC. An exhaust of 65 or more does
+// too. The speed is the first step at or above the result.
 //
 // Parameters:
 //   - cpu1, cpu2: the CPU temperatures.
@@ -93,8 +93,9 @@ func scriptDecision(cpu1, cpu2, inlet, exhaust int) int {
 }
 
 // TestLegacyMatchesScript covers the r730xd-legacy template against the
-// script's own lookup over every integer reading it sees in practice, so
-// observe mode beside the old timer shows no false differences.
+// script's own lookup. It checks every integer reading the script sees in
+// practice. Observe mode beside the old timer then shows no false
+// differences.
 func TestLegacyMatchesScript(t *testing.T) {
 	t.Parallel()
 

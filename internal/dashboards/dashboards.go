@@ -192,8 +192,8 @@ func (s *Service) Create(ctx context.Context, caller Caller, draft Draft) (Dashb
 	return s.view(caller, &stored)
 }
 
-// Delete deletes a dashboard its owner, or an admin for a shared one, may
-// change.
+// Delete deletes a dashboard the caller may change. Its owner may change it.
+// An admin may change a shared one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -220,8 +220,9 @@ func (s *Service) Delete(ctx context.Context, caller Caller, id string) error {
 	return nil
 }
 
-// Get returns a dashboard the caller may see: their own, a shared one when
-// their role may see shared dashboards, or the built-in one.
+// Get returns a dashboard the caller may see. The caller may see their own
+// and the built-in one. They may also see a shared one when their role may
+// see shared dashboards.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -252,9 +253,9 @@ func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard,
 	return s.view(caller, &stored)
 }
 
-// List returns the dashboards the caller may see: their own, then the shared
-// ones when their role may see them, or the built-in one when there are
-// none.
+// List returns the dashboards the caller may see. Their own come first. The
+// shared ones follow when their role may see them. When there are none, it
+// returns the built-in one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -300,8 +301,8 @@ func (s *Service) List(ctx context.Context, caller Caller) ([]Dashboard, error) 
 	return list, nil
 }
 
-// Update replaces a dashboard its owner, or an admin for a shared one, may
-// change. Its owner stays.
+// Update replaces a dashboard the caller may change. Its owner may change it.
+// An admin may change a shared one. The dashboard keeps its owner.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -381,8 +382,9 @@ func (s *Service) builtIn() Dashboard {
 	}
 }
 
-// editable returns a stored dashboard the caller may change: their own while
-// their role may build dashboards, or any shared one for an admin.
+// editable returns a stored dashboard the caller may change. A caller may
+// change their own while their role may build dashboards. An admin may change
+// any shared one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -446,8 +448,8 @@ func (s *Service) encode(draft *Draft, limits access.Limits) (string, error) {
 	return string(layout), nil
 }
 
-// limits returns the caller's limits: the access settings' for non-admins,
-// and wider bounds for admins.
+// limits returns the caller's limits. Non-admins get the access settings'
+// limits. Admins get wider bounds.
 //
 // Parameters:
 //   - ctx: cancellation.

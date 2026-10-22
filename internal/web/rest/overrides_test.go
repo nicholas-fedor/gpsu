@@ -17,9 +17,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 )
 
-// TestSetOverride covers setting an override: the request passed to the
-// overrides with the caller, each failure mapped to its status, and bad
-// requests and unknown servers refused before they reach the overrides.
+// TestSetOverride covers setting an override. The request reaches the
+// overrides with the caller. Each failure maps to its status. Bad requests and
+// unknown servers are refused before they reach the overrides.
 func TestSetOverride(t *testing.T) {
 	t.Parallel()
 
@@ -56,9 +56,9 @@ func TestSetOverride(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestClearOverride covers ending an override: the caller passed to the
-// overrides, a failure answered, an unknown server refused, and roles below
-// operator refused.
+// TestClearOverride covers ending an override. The caller reaches the
+// overrides, and a failure is answered. An unknown server is refused, and so
+// are roles below operator.
 func TestClearOverride(t *testing.T) {
 	t.Parallel()
 

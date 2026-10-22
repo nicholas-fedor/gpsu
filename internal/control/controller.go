@@ -30,7 +30,7 @@ type Session interface {
 	Close(ctx context.Context) error
 }
 
-// Logger records what a controller does. Messages are static, and args are
+// Logger records what a controller does. Messages are static. The args are
 // key-value pairs.
 type Logger interface {
 	// Debug records detail useful when diagnosing a problem.
@@ -230,9 +230,9 @@ func (c *Controller) Override() *Override {
 	return &copied
 }
 
-// Run ticks until ctx ends, then gives fan control back to the iDRAC and
-// closes the session. A panic during a tick also gives control back before it
-// continues.
+// Run ticks until ctx ends. It then gives fan control back to the iDRAC and
+// closes the session. A panic during a tick also gives control back before the
+// panic continues.
 //
 // Parameters:
 //   - ctx: cancellation for the loop.
@@ -286,7 +286,8 @@ func (c *Controller) SetOverride(override *Override) error {
 	return nil
 }
 
-// Tick runs one control step: read, decide, govern, and send.
+// Tick runs one control step. It reads the sensors and decides a speed. It
+// then governs the command and sends it.
 //
 // When ctx ends during the read, the tick stops there without sending or
 // recording anything. The controller is stopping, and the failed read is not a
@@ -422,8 +423,9 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 	return nil
 }
 
-// release gives fan control back to the iDRAC unless observing, then closes
-// the session. It runs with its own deadline, since ctx has usually ended.
+// release gives fan control back to the iDRAC unless observing. It then
+// closes the session. It runs with its own deadline, since ctx has usually
+// ended.
 //
 // Parameters:
 //   - ctx: the loop's context, whose values are kept.
@@ -447,8 +449,8 @@ func (c *Controller) release(ctx context.Context) {
 }
 
 // send gives fan control to the iDRAC, or takes it and sets the speed.
-// Taking control is sent with every speed, so a BMC that reset is taken over
-// again.
+// Taking control is sent with every speed. That way a BMC that reset is taken
+// over again.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

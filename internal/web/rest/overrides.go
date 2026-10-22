@@ -59,7 +59,8 @@ type OverrideRequest struct {
 	// iDRAC.
 	Kind control.OverrideKind `json:"kind"`
 
-	// Duration is how long the override lasts, such as "30m", at most a day.
+	// Duration is how long the override lasts, such as "30m". It is at most a
+	// day.
 	Duration string `json:"duration"`
 
 	// Percent is the fixed speed.

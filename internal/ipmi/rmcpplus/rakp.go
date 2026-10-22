@@ -13,7 +13,8 @@ import (
 //
 // See IPMI v2.0 rev 1.1 §13.20, Table 13-11.
 type RAKP1 struct {
-	// Username is the user name, up to 16 bytes, without NUL characters.
+	// Username is the user name. It holds up to 16 bytes and no NUL
+	// characters.
 	Username string
 
 	// ConsoleRandom is the remote console random number, RM.
@@ -95,8 +96,9 @@ const RoleNameOnlyLookup uint8 = 0x10
 
 // RAKP message layout. IPMI v2.0 rev 1.1 Tables 13-11 to 13-14.
 const (
-	// rakpHeaderLength is the tag, status or reserved byte, two reserved
-	// bytes, and a session ID, shared by every RAKP message.
+	// rakpHeaderLength is the length of the header every RAKP message shares.
+	// It holds the tag, the status or reserved byte, two reserved bytes, and a
+	// session ID.
 	rakpHeaderLength = 8
 
 	// rakp1RandomOffset is RM in RAKP Message 1.

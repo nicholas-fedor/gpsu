@@ -11,9 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// testLimits keep speeds within 10 to 90 percent, fall at most 5 percent per
-// command, reassert every minute, hold a handoff for two minutes, and return
-// 3 degrees below a handoff temperature of 75.
+// testLimits keep speeds within 10 to 90 percent. A speed falls at most 5
+// percent per command. A command is reasserted every minute. A handoff holds
+// for two minutes. Control returns 3 degrees below a handoff temperature of
+// 75.
 var testLimits = Limits{
 	ReassertEvery: time.Minute, HandoffHold: 2 * time.Minute,
 	MinPercent: 10, MaxPercent: 90, MaxStepDown: 5, ReturnMargin: 3,
@@ -54,8 +55,8 @@ func govern(governor *Governor, decision Decision, at int) Command {
 	return command
 }
 
-// TestGovernSpeeds covers clamping, an immediate rise, a limited fall, and a
-// command that is not resent until it is due.
+// TestGovernSpeeds covers clamping, an immediate rise, and a limited fall. It
+// also covers a command that is not resent until it is due.
 func TestGovernSpeeds(t *testing.T) {
 	t.Parallel()
 
@@ -71,9 +72,9 @@ func TestGovernSpeeds(t *testing.T) {
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 100), "reasserted after a minute")
 }
 
-// TestGovernHandoff covers a handoff taking effect at once, holding for its
-// time, being reasserted like any command, waiting for the margin, and then
-// returning.
+// TestGovernHandoff covers a handoff from start to end. It takes effect at
+// once and holds for its time. It is reasserted like any command. Control
+// waits for the margin and then returns.
 func TestGovernHandoff(t *testing.T) {
 	t.Parallel()
 

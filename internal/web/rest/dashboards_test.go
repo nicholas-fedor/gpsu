@@ -18,9 +18,9 @@ import (
 // draft is a dashboard body.
 const draft = `{"name":"Mine","shared":false,"layout":{"widgets":[]}}`
 
-// TestDashboardRoutes covers the dashboards: each route passing the caller
-// and draft through, each failure mapped to its status, and bad bodies
-// refused before they reach the dashboards.
+// TestDashboardRoutes covers the dashboards. Each route passes the caller and
+// draft through. Each failure maps to its status. Bad bodies are refused
+// before they reach the dashboards.
 func TestDashboardRoutes(t *testing.T) {
 	t.Parallel()
 

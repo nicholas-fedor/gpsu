@@ -32,8 +32,8 @@ type User struct {
 	// Email is the email address.
 	Email string `json:"email"`
 
-	// Role is what the user may do: the role set in gpsu when there is one,
-	// and the group role otherwise. "" is no access.
+	// Role is what the user may do. It is the role set in gpsu when there is
+	// one, and the group role otherwise. "" is no access.
 	Role auth.Role `json:"role"`
 
 	// GroupRole is the role the user's groups give, or "".
@@ -187,8 +187,8 @@ func (s *Service) Browser(ctx context.Context, loginID string) (Caller, error) {
 }
 
 // CLI decides a request that carries a command-line client's access token.
-// The token's user must have signed in with a browser before, and its
-// sign-in, when the token names one, must not be revoked.
+// The token's user must have signed in with a browser before. When the token
+// names its sign-in, that sign-in must not be revoked.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -291,8 +291,8 @@ func (s *Service) List(ctx context.Context) ([]User, error) {
 	return listed, nil
 }
 
-// SignIn records a browser sign-in: the user is created on first sign-in,
-// and a login is started for an allowed user.
+// SignIn records a browser sign-in. It creates the user on their first
+// sign-in. It starts a login for an allowed user.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -301,8 +301,8 @@ func (s *Service) List(ctx context.Context) ([]User, error) {
 //
 // Returns:
 //   - Caller: the signed-in user and their new login.
-//   - error: [ErrNoAccess] for a user who is disabled or has no role, who
-//     is recorded all the same, or a failed statement.
+//   - error: [ErrNoAccess] for a user who is disabled or has no role, or a
+//     failed statement. A user refused access is recorded all the same.
 func (s *Service) SignIn(ctx context.Context, identity *auth.Identity, client Client) (Caller, error) {
 	now := s.cfg.Now()
 
@@ -344,8 +344,8 @@ func (s *Service) SignIn(ctx context.Context, identity *auth.Identity, client Cl
 //
 // Returns:
 //   - User: the user.
-//   - error: [ErrNoAccess] for a user who does not exist, is disabled, or
-//     has no role, or a failed query.
+//   - error: [ErrNoAccess] or a failed query. [ErrNoAccess] covers a user
+//     who does not exist, is disabled, or has no role.
 func (s *Service) allowed(ctx context.Context, subject string) (User, error) {
 	stored, found, err := s.cfg.Store.User(ctx, subject)
 	if err != nil {
@@ -360,7 +360,8 @@ func (s *Service) allowed(ctx context.Context, subject string) (User, error) {
 	return user, nil
 }
 
-// audit records an action, logging a failure, which never undoes the action.
+// audit records an action. It logs a failure to record it, and the failure
+// never undoes the action.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -377,8 +378,8 @@ func (s *Service) audit(ctx context.Context, actor, action, subject, detail stri
 	}
 }
 
-// withAccess adds what the caller's role may do, and limits a personal API
-// token that may only read.
+// withAccess adds what the caller's role may do. It also limits a personal
+// API token that may only read.
 //
 // Parameters:
 //   - ctx: cancellation.

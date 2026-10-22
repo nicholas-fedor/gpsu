@@ -29,9 +29,9 @@ func chart(id string) Widget {
 	return chart
 }
 
-// TestDefault covers the built-in dashboard: a chart, values, fan control,
-// and events for one server, a card per server for more, and nothing
-// without servers. Each is a valid layout.
+// TestDefault covers the built-in dashboard. One server gets a chart, values,
+// fan control, and events. More servers get a card per server. Without
+// servers, there are no widgets. Each layout is valid.
 func TestDefault(t *testing.T) {
 	t.Parallel()
 

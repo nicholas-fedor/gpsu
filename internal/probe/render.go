@@ -87,8 +87,9 @@ func Render(report Report) string {
 	return out.String()
 }
 
-// renderSensors formats the sensor table: number, name, entity, and reading,
-// the fields that identify a sensor in the configuration.
+// renderSensors formats the sensor table. Its columns are the number, name,
+// entity, and reading. The number, name, and entity are the fields that
+// identify a sensor in the configuration.
 //
 // Parameters:
 //   - sensors: the sensors.

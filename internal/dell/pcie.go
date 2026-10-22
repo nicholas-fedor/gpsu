@@ -71,7 +71,7 @@ func PCIeCooling(ctx context.Context, sender ipmi.Sender) (bool, error) {
 }
 
 // DisablePCIeCooling turns off the iDRAC's default cooling response to
-// third-party PCIe cards, so an unrecognized card no longer raises fan speeds.
+// third-party PCIe cards. An unrecognized card then leaves fan speeds alone.
 // The request is NetFn 30h, command CEh, data 00h 16h 05h 00h 00h 00h 05h 00h
 // 01h 00h 00h.
 //

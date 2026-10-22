@@ -18,8 +18,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
-// TestUserRoutes covers managing users: admins list, read, and change them,
-// with each failure mapped, and other roles refused.
+// TestUserRoutes covers managing users. Admins list, read, and change them,
+// and each failure is mapped. Other roles are refused.
 func TestUserRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -66,8 +66,8 @@ func TestUserRoutes(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
-// TestLoginRoutes covers a user's logins: listed with the current one
-// marked, revoked one at a time, and all ended at once.
+// TestLoginRoutes covers a user's logins. They are listed with the current one
+// marked. They are revoked one at a time, or all ended at once.
 func TestLoginRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -94,8 +94,8 @@ func TestLoginRoutes(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, code)
 }
 
-// TestTokenRoutes covers personal tokens: created only by a role that may,
-// listed, and deleted, with bad requests refused.
+// TestTokenRoutes covers personal tokens. They are created only by a role that
+// may, then listed and deleted. Bad requests are refused.
 func TestTokenRoutes(t *testing.T) {
 	t.Parallel()
 

@@ -44,8 +44,8 @@ func newAuthenticator(t *testing.T) (*auth.Authenticator, *authtest.Provider) {
 	}), provider
 }
 
-// TestBrowserSignIn covers a sign-in from start to finish: PKCE, state, and
-// nonce, with the role from the groups claim.
+// TestBrowserSignIn covers a sign-in from start to finish. It checks PKCE,
+// the state, and the nonce. The role comes from the groups claim.
 func TestBrowserSignIn(t *testing.T) {
 	t.Parallel()
 
@@ -72,8 +72,9 @@ func TestBrowserSignIn(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(time.Hour), identity.Expires, time.Minute)
 }
 
-// TestBrowserSignInRejects covers each way a callback fails: a forged state,
-// a code used twice, a token for another client, and a user in no group.
+// TestBrowserSignInRejects covers each way a callback fails. The state may be
+// forged or the code used twice. The token may be for another client, or the
+// user may be in no group.
 func TestBrowserSignInRejects(t *testing.T) {
 	t.Parallel()
 
@@ -111,8 +112,9 @@ func TestBrowserSignInRejects(t *testing.T) {
 	require.ErrorIs(t, err, auth.ErrUnauthenticated, "the callback belongs to another sign-in")
 }
 
-// TestBearer covers accepted command-line tokens: by audience or authorized
-// party, with the user's name falling back to the short name.
+// TestBearer covers accepted command-line tokens. A token is accepted by its
+// audience or its authorized party. The user's name falls back to the short
+// name.
 func TestBearer(t *testing.T) {
 	t.Parallel()
 
@@ -135,8 +137,9 @@ func TestBearer(t *testing.T) {
 	assert.Empty(t, identity.LoginKey, "the token names no sign-in")
 }
 
-// TestBearerRejects covers each token refused: the web client's, expired,
-// from an unknown issuer, forged, malformed, and of a user in no group.
+// TestBearerRejects covers each token refused. The web client's tokens and
+// expired ones are refused. So are tokens from an unknown issuer and forged
+// or malformed ones. A token of a user in no group is refused too.
 func TestBearerRejects(t *testing.T) {
 	t.Parallel()
 
@@ -181,9 +184,9 @@ func TestBearerRejects(t *testing.T) {
 	}
 }
 
-// TestUnavailable covers a provider that is down at first: sign-in fails as
-// unavailable, then works once the provider is back and the retry interval
-// has passed.
+// TestUnavailable covers a provider that is down at first. Sign-in fails as
+// unavailable. It works once the provider is back and the retry interval has
+// passed.
 func TestUnavailable(t *testing.T) {
 	t.Parallel()
 

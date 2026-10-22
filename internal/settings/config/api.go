@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// APISettings configure the API and sign-in. Without them, gpsu serves no
-// API, since the API is never served without sign-in.
+// APISettings configure the API and sign-in. Without them, gpsu serves no API.
+// The API is never served without sign-in.
 type APISettings struct {
 	// OIDC configures sign-in.
 	OIDC OIDCSettings `json:"oidc" yaml:"oidc"`
@@ -110,7 +110,7 @@ var (
 	errProxy = errors.New("not an IP address or CIDR range")
 )
 
-// Resolve validates the API settings, and reads the client secret file.
+// Resolve validates the API settings and reads the client secret file.
 //
 // Parameters:
 //   - readFile: reads the client secret file.

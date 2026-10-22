@@ -16,8 +16,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 )
 
-// TestReadingsRoutes covers the series and readings: a query read from the
-// request, each failure of the charts mapped to its status, and bad queries
+// TestReadingsRoutes covers the series and readings. The query is read from
+// the request. Each failure of the charts maps to its status. Bad queries are
 // refused before they reach the charts.
 func TestReadingsRoutes(t *testing.T) {
 	t.Parallel()

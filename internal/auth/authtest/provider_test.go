@@ -14,9 +14,9 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// TestProvider covers the provider as a relying party sees it: discovery,
-// signed tokens that verify, and a code exchanged only with its PKCE
-// verifier, once.
+// TestProvider covers the provider as a relying party sees it. Discovery
+// works and signed tokens verify. A code is exchanged only with its PKCE
+// verifier, and only once.
 func TestProvider(t *testing.T) {
 	t.Parallel()
 

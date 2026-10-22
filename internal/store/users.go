@@ -73,8 +73,8 @@ const seenEvery = time.Minute
 const userColumns = `subject, name, email, group_role, role_override, disabled, not_before_ms, created_ms,
 	last_seen_ms`
 
-// countAdmins counts the enabled users whose role is admin: the role set in
-// gpsu when there is one, and the group role otherwise.
+// countAdmins counts the enabled users whose role is admin. A user's role is
+// the one set in gpsu when there is one, and the group role otherwise.
 const countAdmins = `SELECT count(*) FROM users WHERE NOT disabled AND
 	(role_override = 'admin' OR (role_override = '' AND group_role = 'admin'))`
 
@@ -87,8 +87,8 @@ var (
 	ErrLastAdmin = errors.New("store: the change would leave no enabled admin")
 )
 
-// ChangeUser applies an admin's change to a user, refusing one that would
-// leave no enabled admin where there was one.
+// ChangeUser applies an admin's change to a user. It refuses a change that
+// would leave no enabled admin where there was one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -116,8 +116,8 @@ func (s *Store) ChangeUser(ctx context.Context, subject string, change UserChang
 	return user, nil
 }
 
-// SeeUser records a sign-in or token: it creates the user on first sight, and
-// otherwise refreshes their details and last-seen time.
+// SeeUser records a sign-in or token. It creates the user on first sight.
+// Otherwise it refreshes their details and last-seen time.
 //
 // Parameters:
 //   - ctx: cancellation.

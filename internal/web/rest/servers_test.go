@@ -19,8 +19,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// TestMe covers the signed-in user's answer: who they are, how they signed
-// in, and what their role may do.
+// TestMe covers the signed-in user's answer. It says who they are and how they
+// signed in. It also says what their role may do.
 func TestMe(t *testing.T) {
 	t.Parallel()
 
@@ -37,9 +37,9 @@ func TestMe(t *testing.T) {
 	assert.False(t, me.ReadOnly)
 }
 
-// TestServerStatus covers a server's status: its latest sample, its
-// override without who set it for a role that may not see that, and an
-// unknown server refused.
+// TestServerStatus covers a server's status. It holds the latest sample and
+// the override. For a role that may not see who set the override, it leaves
+// that out. An unknown server is refused.
 func TestServerStatus(t *testing.T) {
 	t.Parallel()
 
@@ -67,8 +67,8 @@ func TestServerStatus(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestHistory covers a server's history: raw ticks by default, summaries
-// past a day or when asked, and bad spans and resolutions refused.
+// TestHistory covers a server's history. It returns raw ticks by default, and
+// summaries past a day or when asked. Bad spans and resolutions are refused.
 func TestHistory(t *testing.T) {
 	t.Parallel()
 

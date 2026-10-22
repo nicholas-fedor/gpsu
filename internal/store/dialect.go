@@ -21,8 +21,8 @@ import (
 // Driver selects the database a store uses.
 type Driver string
 
-// dialect is what differs between the databases. Queries are written once,
-// with $1-style placeholders, and rewritten for the database.
+// dialect is what differs between the databases. Queries are written once
+// with $1-style placeholders, and the dialect rewrites them for its database.
 type dialect struct {
 	// open opens a database from its source.
 	open func(ctx context.Context, source string) (*sql.DB, error)
@@ -31,8 +31,8 @@ type dialect struct {
 	rebind func(query string) string
 
 	// lock returns a statement that takes an advisory lock for the rest of
-	// the transaction, serializing it across processes, or "" when the
-	// transaction alone does.
+	// the transaction. The lock serializes the transaction across processes.
+	// The statement is "" when the transaction alone does that.
 	lock func(key int64) string
 
 	// migrationDir holds the database's numbered migrations.
@@ -73,9 +73,9 @@ const (
 // placeholder matches a $1-style placeholder.
 var placeholder = regexp.MustCompile(`\$(\d+)`)
 
-// sqlitePragmas apply to every SQLite connection: wait for a lock rather than
-// fail, enforce foreign keys, log ahead, and sync at checkpoints only, which
-// the write-ahead log keeps safe.
+// sqlitePragmas apply to every SQLite connection. A connection waits for a
+// lock rather than failing, and it enforces foreign keys. It logs ahead and
+// syncs at checkpoints only, which the write-ahead log keeps safe.
 var sqlitePragmas = []string{
 	"busy_timeout(5000)",
 	"foreign_keys(1)",

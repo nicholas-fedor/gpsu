@@ -11,8 +11,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
-// Dell fan control command. It uses the first OEM network function, 30h, and
-// command 30h, followed by a subcommand byte.
+// Dell fan control command. It uses NetFn 30h, the first OEM network
+// function, with command 30h. A subcommand byte follows.
 const (
 	// CmdFanControl is the fan control command.
 	CmdFanControl uint8 = 0x30

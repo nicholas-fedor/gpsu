@@ -113,10 +113,11 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 
 	err = session.handshake(ctx, cfg, suites)
 	if err != nil {
-		// Once RAKP Message 4 is verified the BMC holds an active session, so a
-		// later failure, such as a refused privilege level, closes it rather
-		// than leave one of the BMC's few session slots taken until it times
-		// out. Before that, only the socket is released.
+		// Once RAKP Message 4 is verified the BMC holds an active session. A
+		// later failure, such as a refused privilege level, closes it.
+		// Otherwise it would take one of the BMC's few session slots until it
+		// times out. Before RAKP Message 4 is verified, only the socket is
+		// released.
 		_ = session.Close(context.WithoutCancel(ctx))
 
 		return nil, err
@@ -174,8 +175,8 @@ func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 
 	resp, err := s.roundTrip(ctx, req)
 	if err != nil {
-		// The BMC may still hold the session, and an iDRAC holds only a few,
-		// so it is closed there too, even when ctx ended.
+		// The BMC may still hold the session, and an iDRAC holds only a few.
+		// It is closed there too, even when ctx ended.
 		_ = s.closeLocked(context.WithoutCancel(ctx)) //nolint:errcheck // Best effort, the request's error matters.
 
 		return ipmi.Response{}, err
@@ -220,8 +221,8 @@ func (s *Session) closeLocked(ctx context.Context) error {
 }
 
 // isSessionReply reports whether a decoded packet is an IPMI reply in this
-// session: authenticated and encrypted, as the negotiated suite requires, and
-// addressed to the remote console's session ID.
+// session. Such a reply is authenticated and encrypted, as the negotiated
+// suite requires. It is also addressed to the remote console's session ID.
 //
 // Parameters:
 //   - packet: the decoded packet.
@@ -233,7 +234,7 @@ func (s *Session) isSessionReply(packet rmcpplus.Packet) bool {
 		packet.SessionID == s.consoleID && packet.PayloadType == rmcpplus.PayloadIPMI
 }
 
-// nextSequence returns the next outbound session sequence number, skipping
+// nextSequence returns the next outbound session sequence number. It skips
 // zero, which marks packets outside a session. IPMI v2.0 rev 1.1 Table 13-8.
 //
 // Returns:
@@ -250,8 +251,8 @@ func (s *Session) nextSequence() uint32 {
 // roundTrip exchanges one request with the session locked.
 //
 // Every attempt gets a new session sequence number. The reply must be
-// authenticated and encrypted, carry this session's ID, and answer this
-// request's network function, command, and requester sequence number.
+// authenticated and encrypted and carry this session's ID. It must also answer
+// this request's network function, command, and requester sequence number.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for the exchange.

@@ -1611,10 +1611,11 @@ linters:
       # Do not allow unaliased imports of aliased packages.
       # Default: false
       #
-      # This cannot be true here. encoding/json/v2 declares `package json`, so
-      # an unaliased import of it has to be referenced as `v2`, which does not
-      # exist. gofmt already inserts an alias for that mismatch; turning this on
-      # makes the fixer strip it and rename the reference, which does not compile.
+      # This cannot be true here. encoding/json/v2 declares `package json`. An
+      # unaliased import of it would have to be referenced as `v2`, which does
+      # not exist. gofmt already inserts an alias for that mismatch. Turning this
+      # on makes the fixer strip the alias and rename the reference. The result
+      # does not compile.
       no-unaliased: false
       # Do not allow non-required aliases.
       # Default: false
@@ -1639,8 +1640,8 @@ linters:
         #     - pkg: errors
         #       alias: ""
         # A command package shares its name with the domain package it calls,
-        # such as internal/cmd/version and internal/version, so a file that
-        # needs both aliases the command package as <name>Cmd.
+        # such as internal/cmd/version and internal/version. A file that needs
+        # both aliases the command package as <name>Cmd.
         - pkg: github.com/nicholas-fedor/gpsu/internal/cmd/(\w+)
           alias: ${1}Cmd
         # A page's ui package shares its name with the page, such as
@@ -3775,8 +3776,9 @@ linters:
       # If this set, it will override the default set of ignored signatures.
       # See https://github.com/tomarrell/wrapcheck#configuration for more information.
       # Default: [".Errorf(", "errors.New(", "errors.Unwrap(", "errors.Join(", ".Wrap(", ".Wrapf(", ".WithMessage(", ".WithMessagef(", ".WithStack("]
-      # Fiber's responses, middleware chaining, and session changes are what
-      # a handler returns as they are. The error handler logs and answers them.
+      # A handler returns Fiber's own errors as they are. They come from
+      # responses, middleware chaining, and session changes. The error handler
+      # logs and answers them.
       extra-ignore-sigs:
         - .NewError(
         - .JSON(

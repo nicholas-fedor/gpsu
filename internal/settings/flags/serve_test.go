@@ -20,8 +20,8 @@ const serveConfig = `servers:
   - {name: r730xd, host: idrac.example, username: gpsu, passwordFile: password, template: quiet}
 `
 
-// resolveServe binds the serve flags to a fresh flag set, parses args, and
-// resolves against env and a password file beside a configuration file at
+// resolveServe binds the serve flags to a fresh flag set and parses args. It
+// then resolves against env and a password file beside a configuration file at
 // configPath.
 //
 // Parameters:

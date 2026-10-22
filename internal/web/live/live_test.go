@@ -13,9 +13,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// TestLive covers the live state: the latest sample per server, samples
-// passed to a stream, samples dropped for a stream that falls behind, and
-// streams ended by Close.
+// TestLive covers the live state. It keeps the latest sample per server and
+// passes samples to a stream. It drops samples for a stream that falls behind.
+// Close ends the streams.
 func TestLive(t *testing.T) {
 	t.Parallel()
 

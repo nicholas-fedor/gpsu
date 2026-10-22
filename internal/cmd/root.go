@@ -37,10 +37,10 @@ func NewRoot(ctx context.Context, deps Dependencies) *cobra.Command {
 		Short: "Fan control for Dell PowerEdge servers over IPMI",
 		Long: `gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
 their own temperature sensors. It talks to each server's iDRAC over
-IPMI-over-LAN, so it runs anywhere that can reach the iDRAC, such as a
+IPMI-over-LAN. It runs anywhere that can reach the iDRAC, such as a
 container.
 
-When gpsu cannot read the sensors, or a temperature crosses a configured
+When gpsu cannot read the sensors or a temperature crosses a configured
 limit, it hands fan control back to the iDRAC.`,
 		Example: `# Give fan control back to the iDRAC at once.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac

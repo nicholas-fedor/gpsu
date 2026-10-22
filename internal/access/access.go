@@ -119,8 +119,8 @@ var capabilities = []Capability{
 	SeeConnection, HandToIDRAC, CreateTokens,
 }
 
-// rangeDurations maps each range but [RangeAll], which has no length, to its
-// length.
+// rangeDurations maps each range to its length. [RangeAll] has no length, so
+// it has no entry.
 //
 //exhaustive:ignore
 var rangeDurations = map[Range]time.Duration{
@@ -148,8 +148,8 @@ func DefaultLimits() Limits {
 	return Limits{DashboardsPerUser: 5, WidgetsPerDashboard: 12, SeriesPerChart: 8} //nolint:mnd // The defaults.
 }
 
-// DefaultPolicy returns a role's policy before any admin change: viewers and
-// operators locked down, admins with everything.
+// DefaultPolicy returns a role's policy before any admin change. Viewers and
+// operators start locked down. Admins have everything.
 //
 // Parameters:
 //   - role: the role.

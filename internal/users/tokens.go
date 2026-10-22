@@ -38,8 +38,8 @@ type Token struct {
 
 // Token limits and format.
 const (
-	// TokenPrefix starts every personal API token, so it is told apart from
-	// an identity provider's token, which is a JWT.
+	// TokenPrefix starts every personal API token. It tells the token apart
+	// from an identity provider's token, which is a JWT.
 	TokenPrefix = "gpsu_"
 
 	// MaxTokenLifetime is the longest a token may last.
@@ -63,7 +63,7 @@ const (
 //
 // Returns:
 //   - Token: the token.
-//   - string: its secret, the whole token, shown only now.
+//   - string: its secret, which is the whole token. It is shown only now.
 //   - error: [ErrInvalid] for a bad name or lifetime, or a failed statement.
 func (s *Service) CreateToken(
 	ctx context.Context, subject, name string, lifetime time.Duration,
@@ -135,8 +135,9 @@ func (s *Service) DeleteToken(ctx context.Context, actor, subject, id string) er
 //
 // Returns:
 //   - Caller: the token's owner.
-//   - error: [ErrSignedOut] for a token that is unknown, wrong, expired, or
-//     ended by a sign-out everywhere, [ErrNoAccess], or a failed query.
+//   - error: [ErrSignedOut], [ErrNoAccess], or a failed query.
+//     [ErrSignedOut] covers a token that is unknown, wrong, or expired. It
+//     also covers a token that a sign-out everywhere ended.
 func (s *Service) Token(ctx context.Context, raw string) (Caller, error) {
 	id, secret, ok := strings.Cut(strings.TrimPrefix(raw, TokenPrefix), "_")
 	if !ok || !strings.HasPrefix(raw, TokenPrefix) {
@@ -204,8 +205,8 @@ func (s *Service) Tokens(ctx context.Context, subject string) ([]Token, error) {
 //
 // Returns:
 //   - store.Token: the token.
-//   - error: [ErrSignedOut] for an unknown, wrong, or expired token, or a
-//     failed query.
+//   - error: [ErrSignedOut] or a failed query. [ErrSignedOut] covers an
+//     unknown, wrong, or expired token.
 func (s *Service) storedToken(ctx context.Context, id, secret string) (store.Token, error) {
 	stored, found, err := s.cfg.Store.Token(ctx, id)
 	if err != nil {

@@ -3,7 +3,7 @@
 
 // Package handoff gives fan control back to a BMC's own thermal algorithm.
 //
-// It is the emergency stop: whatever the controller was doing, after a
-// handoff the iDRAC runs the fans again. It opens its own short session, so it
+// It is the emergency stop. After a handoff the iDRAC runs the fans again,
+// whatever the controller was doing. It opens its own short session, so it
 // works while the controller is stopped or broken.
 package handoff

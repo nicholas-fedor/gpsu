@@ -16,8 +16,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// resolve binds the BMC flags to a fresh flag set, parses args, and resolves
-// against env and files.
+// resolve binds the BMC flags to a fresh flag set and parses args. It then
+// resolves against env and files.
 //
 // Parameters:
 //   - t: the test.

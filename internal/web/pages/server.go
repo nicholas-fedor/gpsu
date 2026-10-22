@@ -68,9 +68,9 @@ func (s *Pages) server(c fiber.Ctx) error {
 	return render(c, view.shell, serverUI.Page(server))
 }
 
-// serverView builds the page of the server a request names: who controls
-// its fans, its readings, curve, limits, and history, and the override
-// controls its caller's role allows.
+// serverView builds the page of the server a request names. The page shows who
+// controls its fans and the latest readings. It also shows the curve, the
+// limits, and the history, and the override controls the caller's role allows.
 //
 // Parameters:
 //   - c: the request.
@@ -205,8 +205,9 @@ func rangeTabs(policy access.Policy, active access.Range) []serverUI.Range {
 	return tabs
 }
 
-// tilesOf returns a server's latest readings: the control temperature, each
-// sensor, the fan speed, and the power, each "–" before its first reading.
+// tilesOf returns a server's latest readings. They are the control
+// temperature, each sensor, the fan speed, and the power. Each shows "–"
+// before its first reading.
 //
 // Parameters:
 //   - config: the server's configuration.

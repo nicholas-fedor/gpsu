@@ -58,8 +58,8 @@ func newService(t *testing.T) (*Service, *store.Store, logger) {
 		database, log
 }
 
-// TestSaveAndReset covers an admin's changes: saved, applied to the next
-// policy, kept in the store and the audit log, and undone by a reset.
+// TestSaveAndReset covers an admin's changes. They are saved and apply to the
+// next policy. The store and the audit log keep them. A reset undoes them.
 func TestSaveAndReset(t *testing.T) {
 	t.Parallel()
 

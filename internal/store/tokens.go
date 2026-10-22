@@ -19,7 +19,8 @@ type Token struct {
 	// Expires is when it ends.
 	Expires time.Time
 
-	// LastUsed is when it was last used, to within a minute, or zero.
+	// LastUsed is when it was last used, to within a minute. It is zero for
+	// never.
 	LastUsed time.Time
 
 	// ID identifies it, and is the token's public part.

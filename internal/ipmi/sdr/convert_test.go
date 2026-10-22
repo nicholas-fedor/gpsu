@@ -10,8 +10,8 @@ import (
 )
 
 // TestConvert covers the formula y = L[(Mx + B*10^K1) * 10^K2] of IPMI v2.0
-// rev 1.1 §36.3 with values worked out by hand, each analog format, and the
-// readings that cannot be converted.
+// rev 1.1 §36.3 with values worked out by hand. It also covers each analog
+// format and the readings that cannot be converted.
 func TestConvert(t *testing.T) {
 	t.Parallel()
 

@@ -17,8 +17,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
-// overview draws the Overview: the dashboard a request names, or else the
-// caller's start dashboard, or else their first.
+// overview draws the Overview with the dashboard a request names. Without one,
+// it draws the caller's start dashboard, or else their first.
 //
 // Parameters:
 //   - c: the request.
@@ -57,8 +57,8 @@ func (s *Pages) overview(c fiber.Ctx) error {
 	return render(c, view.shell, overview.Page(board))
 }
 
-// board builds the drawn dashboard: its tabs, its owner when it is someone
-// else's shared one, and its widgets the caller may see.
+// board builds the drawn dashboard with its tabs and the widgets the caller
+// may see. It names the owner when the dashboard is someone else's shared one.
 //
 // Parameters:
 //   - c: the request.

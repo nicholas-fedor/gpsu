@@ -49,8 +49,8 @@ func files(name string) ([]byte, error) {
 	}
 }
 
-// TestServeCommand covers the resolved configuration, with --observe applied,
-// reaching the daemon.
+// TestServeCommand covers the resolved configuration reaching the daemon with
+// --observe applied.
 func TestServeCommand(t *testing.T) {
 	t.Parallel()
 
@@ -67,8 +67,8 @@ func TestServeCommand(t *testing.T) {
 	require.NoError(t, command.ExecuteContext(t.Context()))
 }
 
-// TestServeCommandErrors covers an invalid setting, which never reaches the
-// daemon, and a daemon failure.
+// TestServeCommandErrors covers an invalid setting and a daemon failure. An
+// invalid setting never reaches the daemon.
 func TestServeCommandErrors(t *testing.T) {
 	t.Parallel()
 

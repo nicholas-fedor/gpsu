@@ -1,6 +1,6 @@
 -- Everyone who has signed in. group_role is the role the identity provider's
--- groups gave at the last sign-in or token, and role_override the role an
--- admin set in gpsu, which wins when set. Either is '' for none.
+-- groups gave at the last sign-in or token. role_override is the role an
+-- admin set in gpsu, and it wins when set. Either is '' for none.
 -- not_before_ms ends every login and token issued before it.
 CREATE TABLE users (
     subject       TEXT    PRIMARY KEY,

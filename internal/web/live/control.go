@@ -52,9 +52,9 @@ const (
 	ControllerCurve Controller = "curve"
 )
 
-// ControlOf derives who controls a server's fans: nobody known before the
-// first tick, the iDRAC after a failed read or a hand-off, a person's
-// override, or gpsu, which only watches in observe mode.
+// ControlOf derives who controls a server's fans. Nobody is known before the
+// first tick. After a failed read or a hand-off, the iDRAC has them. Otherwise
+// a person's override or gpsu has them. In observe mode, gpsu only watches.
 //
 // Parameters:
 //   - latest: the server's latest sample.

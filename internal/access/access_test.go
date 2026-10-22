@@ -12,8 +12,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 )
 
-// TestDefaultPolicy covers the secure defaults: viewers and operators locked
-// down, admins with everything, and an unknown role with nothing.
+// TestDefaultPolicy covers the secure defaults. Viewers and operators start
+// locked down. Admins have everything. An unknown role has nothing.
 func TestDefaultPolicy(t *testing.T) {
 	t.Parallel()
 
@@ -84,8 +84,8 @@ func TestRange(t *testing.T) {
 	assert.False(t, TokenAccess("write").Valid())
 }
 
-// TestResolve covers an admin's changes: configurable ones apply, and those
-// that come with a role, or concern admins, are ignored.
+// TestResolve covers an admin's changes. Configurable ones apply. Changes to
+// what comes with a role are ignored, and so are changes for admins.
 func TestResolve(t *testing.T) {
 	t.Parallel()
 

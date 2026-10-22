@@ -28,8 +28,8 @@ func browserLogin(id, subject string, now time.Time) *Login {
 	}
 }
 
-// TestLogins covers browser logins: listed while active, touched at most
-// once a minute, and gone from the list once revoked or expired.
+// TestLogins covers browser logins. A login is listed while active and
+// touched at most once a minute. It leaves the list once revoked or expired.
 func TestLogins(t *testing.T) {
 	t.Parallel()
 
@@ -80,9 +80,9 @@ func TestLogins(t *testing.T) {
 	}
 }
 
-// TestCLILogin covers a command-line sign-in seen through its tokens: one
-// login per sign-in, its expiry extended by later tokens, and a revoked one
-// staying revoked.
+// TestCLILogin covers a command-line sign-in seen through its tokens. Each
+// sign-in gets one login. Later tokens extend its expiry. A revoked login
+// stays revoked.
 func TestCLILogin(t *testing.T) {
 	t.Parallel()
 
@@ -121,8 +121,9 @@ func TestCLILogin(t *testing.T) {
 	}
 }
 
-// TestTokens covers personal tokens: created, read, listed until they
-// expire, touched at most once a minute, and deleted.
+// TestTokens covers personal tokens. Tokens are created and read. They are
+// listed until they expire and touched at most once a minute. They can also
+// be deleted.
 func TestTokens(t *testing.T) {
 	t.Parallel()
 

@@ -54,8 +54,8 @@ type harness struct {
 	caller users.Caller
 }
 
-// testConfig is r730xd's configuration: a three-point curve that hands off
-// at 75 °C, the inlet at 35 °C, and the exhaust at 65 °C.
+// testConfig is r730xd's configuration. Its three-point curve hands off at
+// 75 °C. It also hands off when the inlet reaches 35 °C or the exhaust 65 °C.
 //
 // Returns:
 //   - control.Config: the configuration.
@@ -75,8 +75,8 @@ func testConfig() control.Config {
 	}
 }
 
-// newHarness returns the pages for a caller of a role, with the default
-// preferences and r730xd's latest sample a curve at 12%.
+// newHarness returns the pages for a caller of a role with the default
+// preferences. The latest sample for r730xd is a curve at 12%.
 //
 // Parameters:
 //   - t: the test.

@@ -26,8 +26,8 @@ type IntegrityAlgorithm uint8
 // See IPMI v2.0 rev 1.1 §13.28.5, Table 13-19.
 type ConfidentialityAlgorithm uint8
 
-// Algorithms is one authentication, integrity, and confidentiality algorithm,
-// as proposed in an Open Session Request and selected in its response.
+// Algorithms is one authentication, integrity, and confidentiality algorithm.
+// An Open Session Request proposes them, and its response selects them.
 type Algorithms struct {
 	// Auth is the authentication algorithm used by the RAKP exchange.
 	Auth AuthAlgorithm

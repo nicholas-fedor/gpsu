@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 )
 
-// TestAccessRoutes covers the access settings: read, saved, and reset by an
-// admin, with invalid settings and failures answered, and other roles
+// TestAccessRoutes covers the access settings. An admin reads, saves, and
+// resets them. Invalid settings and failures are answered. Other roles are
 // refused.
 func TestAccessRoutes(t *testing.T) {
 	t.Parallel()

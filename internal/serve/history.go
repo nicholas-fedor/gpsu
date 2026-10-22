@@ -111,8 +111,8 @@ func (h *history) audit(ctx context.Context, action, detail string) {
 	}
 }
 
-// close stops the writer once it has written the queue, records the stop if
-// the start was recorded, and closes the database. Call it only after every
+// close stops the writer once it has written the queue. It records the stop if
+// the start was recorded, then closes the database. Call it only after every
 // controller has stopped.
 //
 // Parameters:

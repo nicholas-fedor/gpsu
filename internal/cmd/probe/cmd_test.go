@@ -40,8 +40,8 @@ func env(key string) (string, bool) {
 	return value, ok
 }
 
-// TestProbeCommand covers the resolved settings reaching the prober, the flag
-// winning over the environment, and the rendered report reaching stdout.
+// TestProbeCommand covers the resolved settings reaching the prober, with the
+// flag winning over the environment. The rendered report reaches stdout.
 func TestProbeCommand(t *testing.T) {
 	t.Parallel()
 

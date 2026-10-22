@@ -13,11 +13,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 )
 
-// Handoffer gives fan control back to a BMC. [Service] implements it, and the
+// Handoffer gives fan control back to a BMC. [Service] implements it. The
 // handoff command takes it, so the command can be tested with a fake.
 type Handoffer interface {
-	// Handoff opens a session, gives fan control back to the BMC, and closes
-	// the session.
+	// Handoff opens a session and gives fan control back to the BMC. It then
+	// closes the session.
 	//
 	// Parameters:
 	//   - ctx: cancellation and deadline.
@@ -48,8 +48,8 @@ func New() Service {
 	return Service{}
 }
 
-// Handoff opens a session, sends Dell's command to return fan control to the
-// iDRAC, and closes the session.
+// Handoff opens a session and sends Dell's command to return fan control to
+// the iDRAC. It then closes the session.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

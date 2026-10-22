@@ -13,8 +13,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
 )
 
-// TestWithDefaults covers every default: the RMCP port, the suite order, the
-// timeout, retries, and the administrator privilege level.
+// TestWithDefaults covers every default. It checks the RMCP port, the suite
+// order, and the timeout. It also checks the retries and the administrator
+// privilege level.
 func TestWithDefaults(t *testing.T) {
 	t.Parallel()
 

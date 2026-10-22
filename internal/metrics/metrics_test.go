@@ -48,8 +48,8 @@ func manualSample() control.Sample {
 	}
 }
 
-// TestRecordManual covers a normal tick: every reading, the policy's raw
-// speed beside the governed one, and the mode.
+// TestRecordManual covers a normal tick. It checks every reading and the
+// mode. The policy's raw speed appears beside the governed one.
 func TestRecordManual(t *testing.T) {
 	t.Parallel()
 
@@ -85,9 +85,9 @@ gpsu_last_control_success_timestamp_seconds{server="r730xd"} 1000
 		"gpsu_fan_target_percent", "gpsu_mode", "gpsu_last_control_success_timestamp_seconds"))
 }
 
-// TestRecordHandoff covers a failed read handing control to the iDRAC: the
-// handoff is counted once while auto holds, readings stay from the last good
-// tick, and the target speed is gone.
+// TestRecordHandoff covers a failed read handing control to the iDRAC. The
+// handoff is counted once while auto holds. Readings stay from the last good
+// tick. The target speed is gone.
 func TestRecordHandoff(t *testing.T) {
 	t.Parallel()
 
@@ -113,7 +113,7 @@ func TestRecordHandoff(t *testing.T) {
 }
 
 // TestRecordDropsMissing covers a sensor, fan, or power reading that stops
-// reading losing its series, and a failed send being counted.
+// reading and loses its series. It also covers a failed send being counted.
 func TestRecordDropsMissing(t *testing.T) {
 	t.Parallel()
 

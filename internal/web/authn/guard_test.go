@@ -27,9 +27,9 @@ func TestAuthenticateSignedOut(t *testing.T) {
 	assert.Contains(t, body, "sign in first")
 }
 
-// TestBearer covers command-line tokens: roles from groups, no session or
-// CSRF token needed, a user never seen in a browser refused, and a failed
-// token never falling back to the session.
+// TestBearer covers command-line tokens. Roles come from groups, and no
+// session or CSRF token is needed. A user never seen in a browser is refused.
+// A failed token never falls back to the session.
 func TestBearer(t *testing.T) {
 	t.Parallel()
 

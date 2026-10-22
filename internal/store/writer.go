@@ -219,9 +219,10 @@ func (w *Writer) Record(server string, sample *control.Sample) {
 	}
 }
 
-// Run writes queued samples and keeps the retention until ctx ends, then
+// Run writes queued samples and keeps the retention until ctx ends. It then
 // writes what is still queued. Each write has its own deadline rather than
-// ctx's, so a sample taken from the queue as ctx ends is still written.
+// ctx's. A sample taken from the queue as ctx ends is therefore still
+// written.
 //
 // Parameters:
 //   - ctx: ends the writer.
@@ -271,8 +272,8 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 	return rows
 }
 
-// maintain rolls up finished buckets and deletes rows past their retention,
-// logging any failure.
+// maintain rolls up finished buckets and deletes rows past their retention.
+// It logs any failure.
 //
 // Parameters:
 //   - ctx: the writer's context, whose values are kept.
@@ -403,8 +404,8 @@ func (s *Store) insertReadings(ctx context.Context, tx *sql.Tx, rows []sampleRow
 	return nil
 }
 
-// seriesID returns a reading's series, storing it, or its new label, when the
-// cache does not hold it.
+// seriesID returns a reading's series. It stores the series, or the series'
+// new label, when the cache does not hold it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -555,8 +556,9 @@ func mean(values []float64) float64 {
 	return sum / float64(len(values))
 }
 
-// readingsOf returns a sample's readings: every sensor and fan that read,
-// the values the controller computed, the power, and how long reading took.
+// readingsOf returns a sample's readings. They cover every sensor and fan
+// that read and the values the controller computed. They also cover the
+// power and how long reading took.
 //
 // Parameters:
 //   - server: the server's name.

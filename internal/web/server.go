@@ -86,7 +86,7 @@ type errorBody struct {
 }
 
 // contentSecurityPolicy lets pages load only gpsu's own scripts, styles, and
-// images, and run no inline code.
+// images. Pages run no inline code.
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
 	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
@@ -160,7 +160,7 @@ func (s *App) Serve(listener net.Listener) error {
 	return nil
 }
 
-// Shutdown ends the event streams, then closes the server, waiting at most a
+// Shutdown ends the event streams, then closes the server. It waits at most a
 // few seconds for open requests.
 //
 // Returns:
@@ -226,8 +226,8 @@ func (s *App) logRequest(c fiber.Ctx, data *logger.Data, _ *logger.Config) error
 	return nil
 }
 
-// routes installs the middleware and routes. The order matters: panics are
-// recovered first, then every request gets an ID, a log line, security
+// routes installs the middleware and routes. The order matters. Panics are
+// recovered first. Then every request gets an ID, a log line, security
 // headers, and a host check. Sessions and CSRF apply only where a browser
 // signs in or calls the API.
 func (s *App) routes() {

@@ -13,8 +13,8 @@ import (
 // Limits are the hard limits a [Governor] applies to every decision. They come
 // from configuration only and nothing else changes them.
 type Limits struct {
-	// ReassertEvery resends the current command at least this often, so a BMC
-	// that reset and took fan control back gets it handed over again.
+	// ReassertEvery resends the current command at least this often. A BMC
+	// that reset and took fan control back then gets it handed over again.
 	ReassertEvery time.Duration `json:"reassertEvery" yaml:"reassertEvery"`
 
 	// HandoffHold keeps control with the iDRAC at least this long after a
@@ -125,7 +125,7 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 // A handoff takes effect at once and holds for HandoffHold. After that,
 // control returns only when the control temperature is at least ReturnMargin
 // below the handoff temperature. A manual speed is kept within MinPercent and
-// MaxPercent, rises at once, and falls by at most MaxStepDown per command.
+// MaxPercent. It rises at once and falls by at most MaxStepDown per command.
 //
 // Parameters:
 //   - decision: the policy's decision.
@@ -166,8 +166,8 @@ func (g *Governor) Mode() Mode {
 	return g.mode
 }
 
-// ReadFailed returns the command for a tick whose sensors could not be read:
-// hand control to the iDRAC.
+// ReadFailed returns the command for a tick whose sensors could not be read.
+// The command hands control to the iDRAC.
 //
 // Parameters:
 //   - now: the current time.

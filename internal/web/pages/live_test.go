@@ -20,9 +20,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
-// TestLiveUpdate covers what a sample changes on a page: its server's
-// sidebar entry, fan control, badge, and time everywhere, and its tiles only
-// on its own page.
+// TestLiveUpdate covers what a sample changes on a page. Every page gets its
+// server's sidebar entry, fan control, badge, and time. Only the server's own
+// page gets its tiles.
 func TestLiveUpdate(t *testing.T) {
 	t.Parallel()
 
@@ -78,8 +78,8 @@ func TestLiveStream(t *testing.T) {
 	assert.Contains(t, string(body), "data-tiles")
 }
 
-// TestLiveBar covers the live bar: a page follows the stream, a server's
-// page asks for its tiles, and a paused page offers to resume.
+// TestLiveBar covers the live bar. A page follows the stream, and a server's
+// page asks for its tiles. A paused page offers to resume.
 func TestLiveBar(t *testing.T) {
 	t.Parallel()
 

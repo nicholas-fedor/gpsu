@@ -72,7 +72,7 @@ type Config struct {
 	// Reading answers for.
 	Sensors []Sensor
 
-	// Records are more SDRs, of any type, placed after the sensors' records.
+	// Records are more SDRs of any type. They follow the sensors' records.
 	Records [][]byte
 
 	// MaxSDRRead is the most bytes one Get SDR returns. A larger request gets

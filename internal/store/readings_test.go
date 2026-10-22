@@ -13,8 +13,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// sensorSample is a manual tick at timeMS that read two processor sensors
-// sharing a name, the inlet, and two fans, with the hottest processor at cpu.
+// sensorSample is a manual tick at timeMS. It read two processor sensors
+// sharing a name, the inlet, and two fans. The hottest processor is at cpu.
 //
 // Parameters:
 //   - timeMS: the tick's time in Unix milliseconds.
@@ -60,9 +60,9 @@ func seriesNamed(t *testing.T, list []Series, metric Metric, key string) int64 {
 	return 0
 }
 
-// TestReadingsOf covers what a tick stores: every sensor and fan by number,
-// the controller's values, and the read time, and after a failed read only
-// what still read.
+// TestReadingsOf covers what a tick stores. A tick stores every sensor and
+// fan by number, the controller's values, and the read time. After a failed
+// read, it stores only what still read.
 func TestReadingsOf(t *testing.T) {
 	t.Parallel()
 
@@ -107,8 +107,8 @@ func TestReadingsOf(t *testing.T) {
 	}
 }
 
-// TestReadingBuckets covers the stored series and both bucket queries: raw
-// readings grouped by step, and five-minute summaries merged by weight.
+// TestReadingBuckets covers the stored series and both bucket queries. Raw
+// readings are grouped by step. Five-minute summaries are merged by weight.
 func TestReadingBuckets(t *testing.T) {
 	t.Parallel()
 

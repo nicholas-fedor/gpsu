@@ -63,10 +63,10 @@ func chartWidget(span access.Range, metrics ...store.Metric) *dashboards.Widget 
 	return widget
 }
 
-// TestBuildReadings covers chart and value widgets: drawn from the
-// readings in the user's units, cut to the role's range with a notice,
-// hidden when the role may chart none of their metrics, and empty before
-// any readings.
+// TestBuildReadings covers chart and value widgets. They are drawn from the
+// readings in the user's units. They are cut to the role's range with a
+// notice. They are hidden when the role may chart none of their metrics, and
+// empty before any readings.
 func TestBuildReadings(t *testing.T) {
 	t.Parallel()
 
@@ -144,9 +144,9 @@ func TestBuildFailures(t *testing.T) {
 	assert.False(t, visible)
 }
 
-// TestBuildEvents covers the events widget: a server's overrides in range,
-// with who set them only for a role that may see that, and hidden from a
-// role that may not see fan control.
+// TestBuildEvents covers the events widget. It lists a server's overrides in
+// range. It names who set them only for a role that may see that. It is hidden
+// from a role that may not see fan control.
 func TestBuildEvents(t *testing.T) {
 	t.Parallel()
 

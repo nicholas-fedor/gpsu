@@ -57,8 +57,8 @@ func TestHandoffCommand(t *testing.T) {
 	assert.Equal(t, want.String(), out.String())
 }
 
-// TestHandoffCommandErrors covers an invalid setting, which never reaches the
-// handoffer, and a failed handoff, which names the BMC.
+// TestHandoffCommandErrors covers an invalid setting and a failed handoff. An
+// invalid setting never reaches the handoffer. A failed handoff names the BMC.
 func TestHandoffCommandErrors(t *testing.T) {
 	t.Parallel()
 

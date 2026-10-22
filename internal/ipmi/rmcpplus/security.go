@@ -44,8 +44,8 @@ const (
 func NewSessionKeys(suite CipherSuite, sik []byte) *SessionKeys {
 	k2 := additionalKey(suite, sik, constantK2)
 
-	// aes.NewCipher fails only for a key length other than 16, 24, or 32, and
-	// K2 is at least 20 bytes long, so its first 16 bytes always work.
+	// aes.NewCipher fails only for a key length other than 16, 24, or 32. K2
+	// is at least 20 bytes long, so its first 16 bytes always work.
 	block, _ := aes.NewCipher(k2[:aesKeyLength]) //nolint:errcheck // The key length is always valid.
 
 	return &SessionKeys{
@@ -108,9 +108,9 @@ func (k *SessionKeys) decrypt(payload []byte) ([]byte, error) {
 	return plain[:data], nil
 }
 
-// encrypt returns an AES-CBC-128 encrypted payload: a random IV, then the
-// ciphertext of the payload, the confidentiality pad 01h, 02h, ..., and the
-// pad length. IPMI v2.0 rev 1.1 §13.29, Table 13-20.
+// encrypt returns an AES-CBC-128 encrypted payload. A random IV comes first.
+// The ciphertext follows. It covers the payload, the confidentiality pad 01h,
+// 02h, ..., and the pad length. IPMI v2.0 rev 1.1 §13.29, Table 13-20.
 //
 // Parameters:
 //   - payload: the plain text payload.

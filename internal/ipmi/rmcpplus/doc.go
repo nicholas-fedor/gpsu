@@ -13,7 +13,7 @@
 //   - the integrity and confidentiality algorithms of §13.28 and §13.29
 //
 // Only cipher suites 3 and 17 are supported (§22.15.2, Table 22-20). Both
-// authenticate every message and encrypt it with AES-CBC-128, which is what
-// an iDRAC offers and what a fan controller sending administrator commands
-// should require.
+// authenticate every message and encrypt it with AES-CBC-128. That is what an
+// iDRAC offers. It is also what a fan controller sending administrator
+// commands should require.
 package rmcpplus

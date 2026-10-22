@@ -87,9 +87,9 @@ func TestOverrideControls(t *testing.T) {
 	assert.NotContains(t, body, "Hand to iDRAC now")
 }
 
-// TestReviewOverride covers the review of an override: a question that
-// says what it does, holding the override to confirm, and a form that
-// cannot be read explained.
+// TestReviewOverride covers the review of an override. The review asks a
+// question that says what the override does, and holds the override to
+// confirm. A form that cannot be read is explained.
 func TestReviewOverride(t *testing.T) {
 	t.Parallel()
 
@@ -112,8 +112,9 @@ func TestReviewOverride(t *testing.T) {
 	assert.NotContains(t, body, `role="alertdialog"`)
 }
 
-// TestSetOverridePage covers confirming an override: set as reviewed by the
-// signed-in user and back to the server, and each failure answered.
+// TestSetOverridePage covers confirming an override. The override is set as
+// reviewed by the signed-in user, and the page goes back to the server. Each
+// failure is answered.
 func TestSetOverridePage(t *testing.T) {
 	t.Parallel()
 
@@ -153,8 +154,9 @@ func TestSetOverridePage(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestActiveOverride covers an override in effect: what it does, until
-// when, who set it for a role that may see that, and ending it early.
+// TestActiveOverride covers an override in effect. The page says what the
+// override does and until when. It names who set it for a role that may see
+// that. The override can be ended early.
 func TestActiveOverride(t *testing.T) {
 	t.Parallel()
 

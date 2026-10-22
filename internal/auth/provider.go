@@ -27,8 +27,8 @@ type provider struct {
 	mu sync.Mutex
 }
 
-// provider returns an issuer's provider, discovering it when it has not been,
-// and at most once per retryAfter while discovery fails.
+// provider returns an issuer's provider. It discovers the provider on first
+// use. While discovery fails, it tries again at most once per retryAfter.
 //
 // Parameters:
 //   - ctx: carries values only. Discovery has its own deadline.
@@ -74,8 +74,9 @@ func (a *Authenticator) provider(ctx context.Context, issuer string) (*oidc.Prov
 	return discovered, nil
 }
 
-// requestContext returns a context for requests to the provider: ctx's
-// values, the authenticator's HTTP client, and a deadline of its own.
+// requestContext returns a context for requests to the provider. It keeps
+// ctx's values and carries the authenticator's HTTP client. It also has a
+// deadline of its own.
 //
 // Parameters:
 //   - ctx: the context whose values are kept.

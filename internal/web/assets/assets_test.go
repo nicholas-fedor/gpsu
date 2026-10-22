@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestAssets covers the embedded files: each served under a name with a
-// hash of its contents and its media type, and an unknown one never served.
+// TestAssets covers the embedded files. Each is served with its media type
+// under a name with a hash of its contents. An unknown one is never served.
 func TestAssets(t *testing.T) {
 	t.Parallel()
 

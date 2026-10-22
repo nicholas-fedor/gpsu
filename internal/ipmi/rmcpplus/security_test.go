@@ -105,8 +105,8 @@ func TestDecryptKnownAnswers(t *testing.T) {
 }
 
 // TestEncryptLayout covers the encrypted payload layout of Table 13-20 for
-// every payload length around a block boundary: a 16-byte IV, whole blocks,
-// and a round trip back to the plain text.
+// every payload length around a block boundary. Each payload has a 16-byte IV
+// and whole blocks. Each also round-trips back to the plain text.
 func TestEncryptLayout(t *testing.T) {
 	t.Parallel()
 

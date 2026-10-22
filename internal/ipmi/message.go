@@ -90,8 +90,8 @@ const (
 	// offsetCommand is the command number.
 	offsetCommand = 5
 
-	// offsetBody is where request data, or a response's completion code,
-	// starts.
+	// offsetBody is where request data starts. A response's completion code
+	// starts there too.
 	offsetBody = 6
 )
 
@@ -144,8 +144,8 @@ func EncodeResponse(header Header, resp Response) []byte {
 // Returns:
 //   - Header: the network function, command, and sequence number.
 //   - Request: the request.
-//   - error: [ErrMalformedMessage] when the message is short, a checksum is
-//     wrong, or the network function is a response.
+//   - error: [ErrMalformedMessage] for a short message, a wrong checksum, or a
+//     response network function.
 func DecodeRequest(message []byte) (Header, Request, error) {
 	header, body, err := decode(message, requestOverhead)
 	if err != nil {
@@ -168,8 +168,8 @@ func DecodeRequest(message []byte) (Header, Request, error) {
 // Returns:
 //   - Header: the response's network function, command, and sequence number.
 //   - Response: the completion code and data.
-//   - error: [ErrMalformedMessage] when the message is short, a checksum is
-//     wrong, or the network function is a request.
+//   - error: [ErrMalformedMessage] for a short message, a wrong checksum, or a
+//     request network function.
 func DecodeResponse(message []byte) (Header, Response, error) {
 	header, body, err := decode(message, responseOverhead)
 	if err != nil {
@@ -256,8 +256,8 @@ func littleEndian24(data []byte) uint32 {
 	return binary.LittleEndian.Uint32([]byte{data[0], data[1], data[2], 0})
 }
 
-// Checksum returns the 2's complement checksum of data, so that the bytes plus
-// the checksum sum to zero modulo 256. IPMI v2.0 rev 1.1 §13.8.
+// Checksum returns the 2's complement checksum of data. The bytes plus the
+// checksum sum to zero modulo 256. IPMI v2.0 rev 1.1 §13.8.
 //
 // Parameters:
 //   - data: the bytes the checksum covers.

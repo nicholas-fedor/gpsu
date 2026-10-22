@@ -217,8 +217,8 @@ func PeekSessionID(packet []byte) (uint32, error) {
 }
 
 // EncodeV15 wraps an IPMI message in an RMCP header and an IPMI v1.5 session
-// header with authentication type none, session ID zero, and sequence number
-// zero, as sent outside a session.
+// header, as sent outside a session. The session header has authentication
+// type none, session ID zero, and sequence number zero.
 //
 // IPMI v2.0 rev 1.1 §22.13, Table 22-15: Get Channel Authentication
 // Capabilities is sent this way before a session exists.
@@ -275,9 +275,9 @@ func DecodeV15(packet []byte) ([]byte, error) {
 // Encode returns the bytes of an RMCP+ packet.
 //
 // An encrypted payload gets a fresh random IV from random. An authenticated
-// packet gets the integrity pad, Pad Length, Next Header, and an AuthCode over
-// everything from the Auth Type / Format field through Next Header. IPMI v2.0
-// rev 1.1 §13.28.4 and Table 13-8.
+// packet gets the integrity pad, Pad Length, and Next Header. It also gets an
+// AuthCode over everything from the Auth Type / Format field through Next
+// Header. IPMI v2.0 rev 1.1 §13.28.4 and Table 13-8.
 //
 // Parameters:
 //   - packet: the packet to encode, with a plain text payload.
@@ -336,7 +336,7 @@ func Encode(packet Packet, keys *SessionKeys, random io.Reader) ([]byte, error) 
 	return append(out, keys.authCode(out[rmcpHeaderLength:])...), nil
 }
 
-// Decode parses an RMCP+ packet, checks its AuthCode, and decrypts its
+// Decode parses an RMCP+ packet. It checks the AuthCode and decrypts the
 // payload.
 //
 // Parameters:

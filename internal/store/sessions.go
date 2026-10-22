@@ -12,8 +12,8 @@ import (
 )
 
 // Sessions keeps web sessions in the store's sessions table. It has the
-// method set of the web framework's storage interface, so sessions survive a
-// restart and live wherever the rest of the history lives.
+// method set of the web framework's storage interface. Sessions therefore
+// survive a restart and live wherever the rest of the history lives.
 type Sessions struct {
 	// store is the database.
 	store *Store

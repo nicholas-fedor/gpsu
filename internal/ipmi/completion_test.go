@@ -36,8 +36,8 @@ func TestCompletionCodeString(t *testing.T) {
 	}
 }
 
-// TestCompletionError covers the message and that every completion error,
-// however wrapped, matches the sentinel.
+// TestCompletionError covers the message. It also checks that every
+// completion error matches the sentinel, however wrapped.
 func TestCompletionError(t *testing.T) {
 	t.Parallel()
 

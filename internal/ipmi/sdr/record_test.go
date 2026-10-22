@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sampleSensor is a Full Sensor Record with every field set, including
-// negative 10-bit factors and exponents, so a round trip exercises each
-// sign extension.
+// sampleSensor is a Full Sensor Record with every field set. Its 10-bit
+// factors and its exponents include negative values, so a round trip
+// exercises each sign extension.
 var sampleSensor = FullSensor{
 	Name: "Inlet Temp",
 	Thresholds: Thresholds{

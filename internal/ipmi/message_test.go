@@ -12,8 +12,8 @@ import (
 
 // TestEncodeRequestGolden covers the exact bytes of known requests, worked out
 // by hand from IPMI v2.0 rev 1.1 §13.8. The Dell manual-mode command does
-// nothing on an iDRAC if its network function is wrong, so its bytes are
-// pinned here.
+// nothing on an iDRAC if its network function is wrong. This test pins its
+// bytes for that reason.
 func TestEncodeRequestGolden(t *testing.T) {
 	t.Parallel()
 

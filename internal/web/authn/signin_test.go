@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
-// TestBrowserSession covers signing in, the session it starts, the CSRF
-// token a change needs, and signing out. Both are audited.
+// TestBrowserSession covers signing in and signing out, and both are audited.
+// It also covers the session sign-in starts and the CSRF token a change needs.
 func TestBrowserSession(t *testing.T) {
 	t.Parallel()
 
@@ -102,8 +102,9 @@ func TestSignInRedirects(t *testing.T) {
 	}
 }
 
-// TestSignInFails covers callbacks that fail: no sign-in in progress, a
-// forged state, a provider error, and a user in no group.
+// TestSignInFails covers callbacks that fail. A callback fails with no sign-in
+// in progress or with a forged state. It also fails on a provider error or for
+// a user in no group.
 func TestSignInFails(t *testing.T) {
 	t.Parallel()
 

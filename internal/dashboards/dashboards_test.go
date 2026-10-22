@@ -29,8 +29,8 @@ func (discard) Info(context.Context, string, ...any) {}
 // Warn discards a message.
 func (discard) Warn(context.Context, string, ...any) {}
 
-// fixture is a service over a new store, with an admin, an operator, and a
-// viewer.
+// fixture is a service over a new store. The store has an admin, an
+// operator, and a viewer.
 type fixture struct {
 	// service is the service.
 	service *Service
@@ -102,9 +102,8 @@ func draft(name string, shared bool) Draft {
 	return Draft{Name: name, Layout: Layout{Widgets: []Widget{chart("a")}}, Shared: shared}
 }
 
-// TestBuildAndShare covers who may build and share: viewers start unable to
-// build, operators build private dashboards, and only admins share by
-// default.
+// TestBuildAndShare covers who may build and share. Viewers start unable to
+// build. Operators build private dashboards. By default, only admins share.
 func TestBuildAndShare(t *testing.T) {
 	t.Parallel()
 
@@ -147,8 +146,9 @@ func TestBuildAndShare(t *testing.T) {
 	assert.Equal(t, "dashboard-share", events[0].Action)
 }
 
-// TestUpdateAndDelete covers changing dashboards: owners change their own,
-// admins change shared ones without taking them over, and no one else may.
+// TestUpdateAndDelete covers changing dashboards. Owners change their own.
+// Admins change shared ones without taking them over. No one else may change
+// them.
 func TestUpdateAndDelete(t *testing.T) {
 	t.Parallel()
 

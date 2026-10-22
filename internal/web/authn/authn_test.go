@@ -71,8 +71,9 @@ type reply struct {
 	StatusCode int
 }
 
-// fixture is authentication on a bare server: the sign-in routes, an API
-// route and a change behind Authenticate, and a page behind SignedIn.
+// fixture is authentication on a bare server. It has the sign-in routes and a
+// page behind SignedIn. It also has an API route and a change behind
+// Authenticate.
 type fixture struct {
 	// app serves the routes.
 	app *fiber.App

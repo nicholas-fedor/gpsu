@@ -78,9 +78,9 @@ func adminConfig(server *fakebmc.Server) lanplus.Config {
 	}
 }
 
-// TestOpenEachSuite covers a full session for each supported cipher suite:
-// handshake, an administrator privilege level, a command, and a Close
-// Session the BMC sees.
+// TestOpenEachSuite covers a full session for each supported cipher suite.
+// Each session completes the handshake and reaches the administrator
+// privilege level. It then sends a command and a Close Session the BMC sees.
 func TestOpenEachSuite(t *testing.T) {
 	t.Parallel()
 
@@ -113,9 +113,9 @@ func TestOpenEachSuite(t *testing.T) {
 	}
 }
 
-// TestSuiteFallback covers a BMC that only offers suite 3: the default
-// proposal falls back to it, and a proposal of suite 17 alone fails with the
-// BMC's status.
+// TestSuiteFallback covers a BMC that only offers suite 3. The default
+// proposal falls back to it. A proposal of suite 17 alone fails with the BMC's
+// status.
 func TestSuiteFallback(t *testing.T) {
 	t.Parallel()
 
@@ -136,8 +136,8 @@ func TestSuiteFallback(t *testing.T) {
 	assert.Equal(t, rmcpplus.StatusNoCipherSuiteMatch, status.Code)
 }
 
-// TestAuthenticationFailures covers every way a login can be refused, and
-// that none of them leaves a session open on the BMC.
+// TestAuthenticationFailures covers every way a login can be refused. None of
+// them may leave a session open on the BMC.
 func TestAuthenticationFailures(t *testing.T) {
 	t.Parallel()
 
@@ -148,9 +148,9 @@ func TestAuthenticationFailures(t *testing.T) {
 		name      string
 
 		// leavesSession marks a failure after which the BMC holds a session
-		// the client cannot close: with the wrong BMC key, the client's
-		// session keys differ from the BMC's, so the BMC cannot verify a
-		// Close Session. The BMC drops it when it times out.
+		// the client cannot close. With the wrong BMC key, the client's
+		// session keys differ from the BMC's. The BMC then cannot verify a
+		// Close Session. It drops the session when it times out.
 		leavesSession bool
 	}{
 		{
@@ -203,8 +203,8 @@ func TestAuthenticationFailures(t *testing.T) {
 	}
 }
 
-// TestTwoKeyLogin covers a BMC with a non-default BMC key, KG, which the
-// client must use to derive the session integrity key.
+// TestTwoKeyLogin covers a BMC with a non-default BMC key, KG. The client
+// must use that key to derive the session integrity key.
 func TestTwoKeyLogin(t *testing.T) {
 	t.Parallel()
 
@@ -220,8 +220,8 @@ func TestTwoKeyLogin(t *testing.T) {
 	require.NoError(t, session.Close(t.Context()))
 }
 
-// TestRetriesAndTimeouts covers a lost packet that a retry recovers, and a
-// silent BMC that times out and closes the session.
+// TestRetriesAndTimeouts covers a lost packet that a retry recovers. It also
+// covers a silent BMC that times out and closes the session.
 func TestRetriesAndTimeouts(t *testing.T) {
 	t.Parallel()
 
@@ -246,8 +246,8 @@ func TestRetriesAndTimeouts(t *testing.T) {
 	require.ErrorIs(t, err, lanplus.ErrSessionClosed, "a failed exchange closes the session")
 }
 
-// TestCompletionCodesKeepTheSession covers a command the BMC rejects: the
-// rejection is an error, and the session stays usable.
+// TestCompletionCodesKeepTheSession covers a command the BMC rejects. The
+// rejection is an error. The session stays usable.
 func TestCompletionCodesKeepTheSession(t *testing.T) {
 	t.Parallel()
 
@@ -291,8 +291,8 @@ func TestCancellation(t *testing.T) {
 }
 
 // TestClientReconnects covers the client healing after the BMC forgets its
-// session, as after a BMC reset: the request that finds out fails, and the
-// next one opens a new session.
+// session, as after a BMC reset. The request that finds out fails. The next
+// one opens a new session.
 func TestClientReconnects(t *testing.T) {
 	t.Parallel()
 
@@ -318,9 +318,9 @@ func TestClientReconnects(t *testing.T) {
 	require.NoError(t, client.Close(t.Context()), "closing an idle client is harmless")
 }
 
-// TestClientClosesFailedSession covers a request cut short by its context:
-// the client closes its session on the BMC rather than leaving it open, and
-// the next request opens a new one.
+// TestClientClosesFailedSession covers a request cut short by its context.
+// The client closes its session on the BMC rather than leaving it open. The
+// next request opens a new one.
 func TestClientClosesFailedSession(t *testing.T) {
 	t.Parallel()
 

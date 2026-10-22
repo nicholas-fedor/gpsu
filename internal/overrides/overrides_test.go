@@ -72,9 +72,9 @@ func newService(t *testing.T) (*Service, *mocks.MockBook, *mocks.MockAuditor, lo
 	return New(Config{Book: book, Audit: audit, Log: log, Now: func() time.Time { return now }}), book, audit, log
 }
 
-// TestSet covers setting overrides: a fixed speed for operators, a hand-off
-// for roles that may, each audited with its actor, and invalid ones
-// refused.
+// TestSet covers setting overrides. Operators may set a fixed speed. Roles
+// that may hand off may set a hand-off. Each is audited with its actor.
+// Invalid ones are refused.
 func TestSet(t *testing.T) {
 	t.Parallel()
 
@@ -134,8 +134,9 @@ func TestSetFailures(t *testing.T) {
 	require.NotErrorIs(t, err, ErrInvalid)
 }
 
-// TestClear covers ending overrides: operators only, audited, with a
-// failure to record it logged, and a failure to store it returned.
+// TestClear covers ending overrides. A role below operator may not end one.
+// Each end is audited. A failure to record it is logged. A failure to store
+// it is returned.
 func TestClear(t *testing.T) {
 	t.Parallel()
 

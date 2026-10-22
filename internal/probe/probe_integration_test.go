@@ -44,8 +44,9 @@ func start(t *testing.T, power *dcmi.PowerReading) (*fakebmc.Server, lanplus.Con
 	}
 }
 
-// TestProbe covers a full probe: the session, the device, every sensor with
-// its converted reading, the power reading, and a closed session afterwards.
+// TestProbe covers a full probe. It checks the session, the device, and every
+// sensor with its converted reading. It also checks the power reading and that
+// the session is closed afterwards.
 func TestProbe(t *testing.T) {
 	t.Parallel()
 

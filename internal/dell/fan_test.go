@@ -14,9 +14,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/mocks"
 )
 
-// TestFanCommandBytes covers the exact request of each fan command, since a
-// wrong byte here silently does nothing on an iDRAC: NetFn 30h, command 30h,
-// and the subcommand data.
+// TestFanCommandBytes covers the exact request of each fan command. Each is
+// NetFn 30h, command 30h, and the subcommand data. The bytes must be exact,
+// because a wrong byte here silently does nothing on an iDRAC.
 func TestFanCommandBytes(t *testing.T) {
 	t.Parallel()
 

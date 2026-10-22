@@ -23,8 +23,8 @@ type overrideBook struct {
 	// now returns the current time.
 	now func() time.Time
 
-	// controllers are the controllers, by server name, set once they are
-	// built.
+	// controllers are the controllers by server name. They are set once they
+	// are built.
 	controllers map[string]*control.Controller
 }
 

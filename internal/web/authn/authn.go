@@ -59,8 +59,8 @@ type Authenticator interface {
 	Bearer(ctx context.Context, raw string) (auth.Identity, error)
 }
 
-// Users decides who gets in, records their sign-ins, and ends a login at
-// sign-out.
+// Users decides who gets in and records their sign-ins. It also ends a login
+// at sign-out.
 type Users interface {
 	users.Gate
 

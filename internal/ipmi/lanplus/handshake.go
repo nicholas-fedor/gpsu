@@ -110,8 +110,8 @@ func (s *Session) checkChannel(ctx context.Context, privilege ipmi.Privilege) er
 // IPMI v2.0 rev 1.1 §13.17 and §13.18.
 //
 // An administrator session asks for the highest privilege that matches the
-// proposal, as common IPMI clients do, and Set Session Privilege Level raises it after
-// authentication. Any other level is asked for by name.
+// proposal, as common IPMI clients do. Set Session Privilege Level raises it
+// after authentication. Any other level is asked for by name.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -367,9 +367,9 @@ func (s *Session) rakp3(ctx context.Context, bmcID uint32, authCode []byte) (rmc
 	return reply, nil
 }
 
-// rejectRAKP2 tells the BMC its RAKP Message 2 failed the check, so it can
-// free the pending session at once instead of waiting for it to time out.
-// IPMI v2.0 rev 1.1 §13.22, Table 13-13. It does not wait for a reply.
+// rejectRAKP2 tells the BMC its RAKP Message 2 failed the check. The BMC can
+// then free the pending session at once instead of waiting for it to time
+// out. IPMI v2.0 rev 1.1 §13.22, Table 13-13. It does not wait for a reply.
 //
 // Parameters:
 //   - bmcID: the managed system session ID.
@@ -461,9 +461,9 @@ func (s *Session) setup(
 	})
 }
 
-// keys returns the user key and the key that generates the SIK: the BMC key
-// for a two-key login, or the user key again for a one-key login. IPMI v2.0
-// rev 1.1 §13.31.
+// keys returns the user key and the key that generates the SIK. The second
+// key is the BMC key for a two-key login, or the user key again for a one-key
+// login. IPMI v2.0 rev 1.1 §13.31.
 //
 // Parameters:
 //   - cfg: the completed configuration.
@@ -523,8 +523,8 @@ func randomSessionID() (uint32, error) {
 }
 
 // rejectsSuite reports whether an Open Session Response status means the BMC
-// refused the proposed algorithms, so the next cipher suite is worth trying.
-// IPMI v2.0 rev 1.1 Table 13-15.
+// refused the proposed algorithms. The next cipher suite is then worth
+// trying. IPMI v2.0 rev 1.1 Table 13-15.
 //
 // Parameters:
 //   - code: the response's status.

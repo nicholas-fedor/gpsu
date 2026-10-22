@@ -30,9 +30,9 @@ var errAudience = errors.New("token was not issued to a command-line client")
 
 // Bearer verifies a command-line client's access token.
 //
-// The token's issuer, read before verification, only picks which provider's
-// keys to verify it with. The signature, issuer, expiry, and audience are then
-// all checked.
+// The token's issuer is read before verification. It only picks which
+// provider's keys verify the token. The signature, issuer, expiry, and
+// audience are then all checked.
 //
 // Parameters:
 //   - ctx: carries values. Key requests have their own deadline.

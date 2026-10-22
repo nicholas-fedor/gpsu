@@ -15,9 +15,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// TestPreferences covers a user's preferences: the defaults until saved,
-// then what was saved, and a stored field that no longer applies replaced by
-// the defaults.
+// TestPreferences covers a user's preferences. They are the defaults until
+// saved, and then what was saved. A stored field that no longer applies
+// falls back to its default.
 func TestPreferences(t *testing.T) {
 	t.Parallel()
 
@@ -52,8 +52,8 @@ func TestPreferences(t *testing.T) {
 	assert.True(t, preferences.Live, "a field never saved keeps its default")
 }
 
-// TestSavePreferencesRefuses covers preferences gpsu cannot apply, each
-// refused with [ErrInvalid].
+// TestSavePreferencesRefuses covers preferences gpsu cannot apply. Each is
+// refused with [ErrInvalid] naming the preference that is wrong.
 func TestSavePreferencesRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -70,7 +70,9 @@ func TestSavePreferencesRefuses(t *testing.T) {
 	} {
 		preferences := DefaultPreferences()
 		change(&preferences)
-		require.ErrorIs(t, fix.service.SavePreferences(t.Context(), "sam", preferences), ErrInvalid, name)
+		err := fix.service.SavePreferences(t.Context(), "sam", preferences)
+		require.ErrorIs(t, err, ErrInvalid, name)
+		require.ErrorContains(t, err, name, "the error names what is wrong")
 	}
 
 	_, err := fix.store.Preferences(t.Context(), "sam")

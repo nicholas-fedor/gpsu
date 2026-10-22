@@ -59,10 +59,10 @@ type Sensor struct {
 	Valid bool
 }
 
-// Prober logs in to a BMC and describes it. [Service] implements it, and the
+// Prober logs in to a BMC and describes it. [Service] implements it. The
 // probe command takes it, so the command can be tested with a fake.
 type Prober interface {
-	// Probe opens a session, reads what the BMC reports, and closes the
+	// Probe opens a session and reads what the BMC reports. It then closes the
 	// session.
 	//
 	// Parameters:
@@ -88,8 +88,8 @@ func New() Service {
 	return Service{}
 }
 
-// Probe opens a session, reads the Device ID, the sensors, and the DCMI power
-// reading, and closes the session.
+// Probe opens a session and reads the Device ID, the sensors, and the DCMI
+// power reading. It then closes the session.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

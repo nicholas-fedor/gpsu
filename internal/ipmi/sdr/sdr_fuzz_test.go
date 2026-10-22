@@ -11,8 +11,8 @@ import (
 // FuzzParseFullSensor covers Full Sensor Records from a BMC.
 //
 // The seed corpus is a record with every field set and a record with an
-// empty name. Invariants: parsing never panics, every failure wraps
-// [ErrMalformedRecord], and a parsed record survives Marshal and a second
+// empty name. Parsing must never panic. Every failure must wrap
+// [ErrMalformedRecord]. A parsed record must survive Marshal and a second
 // parse unchanged.
 func FuzzParseFullSensor(f *testing.F) {
 	f.Add(sampleSensor.Marshal())

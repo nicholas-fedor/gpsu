@@ -33,8 +33,9 @@ func see(t *testing.T, store *Store, subject, groupRole string, now time.Time) U
 	return user
 }
 
-// TestSeeUser covers a user's first and later sign-ins: created once, then
-// details refreshed and last-seen moved at most once a minute.
+// TestSeeUser covers a user's first and later sign-ins. The user is created
+// once. Later sign-ins refresh the details and move last-seen at most once a
+// minute.
 func TestSeeUser(t *testing.T) {
 	t.Parallel()
 
@@ -82,8 +83,8 @@ func TestSeeUser(t *testing.T) {
 	}
 }
 
-// TestChangeUser covers setting and clearing a role and disabling a user,
-// and refusing any change that would leave no enabled admin.
+// TestChangeUser covers setting and clearing a role and disabling a user. It
+// also covers refusing any change that would leave no enabled admin.
 func TestChangeUser(t *testing.T) {
 	t.Parallel()
 

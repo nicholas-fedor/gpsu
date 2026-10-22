@@ -72,8 +72,8 @@ func (b *BMC) Bind(set *pflag.FlagSet) {
 		"timeout for one attempt of one exchange ($"+config.EnvBMCTimeout+")")
 }
 
-// Resolve loads the BMC settings from the environment, applies the flags the
-// user passed, and returns the validated session configuration.
+// Resolve loads the BMC settings from the environment and applies the flags the
+// user passed. It returns the validated session configuration.
 //
 // Parameters:
 //   - lookupEnv: reads environment variables.

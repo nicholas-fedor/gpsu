@@ -68,9 +68,9 @@ func TestControlOf(t *testing.T) {
 	assert.Equal(t, "Handed off: inlet.", handoffDetail("inlet"))
 }
 
-// TestPageOfTheme covers the page's theme from the user's preference: the
-// device's for the system theme and the user's otherwise, and a failure to
-// read the preferences answered.
+// TestPageOfTheme covers the page's theme from the user's preference. The
+// system theme follows the device, and any other is the user's. A failure to
+// read the preferences is answered.
 func TestPageOfTheme(t *testing.T) {
 	t.Parallel()
 

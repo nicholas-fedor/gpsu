@@ -29,7 +29,7 @@ type Config struct {
 	Password secret.Secret
 
 	// BMCKey is the BMC key, KG, for a two-key login. Leave it empty when the
-	// BMC uses the default key, so the password is used in its place.
+	// BMC uses the default key. The password is then used in its place.
 	BMCKey secret.Secret
 
 	// CipherSuites are the cipher suite IDs to propose, most preferred first.

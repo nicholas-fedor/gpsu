@@ -22,9 +22,9 @@ type rakpVector struct {
 	rakp2, rakp3, sik, rakp4, k1, k2 string
 }
 
-// rakpVectors were computed independently, in Python with its standard hmac
-// and hashlib modules, from the formulas of IPMI v2.0 rev 1.1 §13.31 and
-// §13.32, so they do not share a bug with this package.
+// rakpVectors were computed independently from the formulas of IPMI v2.0 rev
+// 1.1 §13.31 and §13.32. The computation used Python's standard hmac and
+// hashlib modules. The vectors therefore do not share a bug with this package.
 var rakpVectors = []rakpVector{
 	{
 		suite: Suite3,
@@ -46,9 +46,10 @@ var rakpVectors = []rakpVector{
 	},
 }
 
-// vectorHandshake returns the handshake the vectors were computed for: user
-// "gpsu", RM 10h to 1Fh, RC 20h to 2Fh, GUID 30h to 3Fh, SIDM 11223344h,
-// SIDC A1B2C3D4h, and role 14h (administrator, name-only lookup).
+// vectorHandshake returns the handshake the vectors were computed for. The
+// user is "gpsu" with role 14h (administrator, name-only lookup). RM is 10h to
+// 1Fh and RC is 20h to 2Fh. GUID is 30h to 3Fh. SIDM is 11223344h and SIDC
+// is A1B2C3D4h.
 //
 // Parameters:
 //   - suite: the cipher suite.

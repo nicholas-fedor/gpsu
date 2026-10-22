@@ -5,7 +5,7 @@ version: "3"
 silent: true
 
 # LDFLAGS is shared by the build and install tasks so both stamp identical
-# version metadata. VERSION, COMMIT_SHA, and BUILD_TIME are dynamic, so every
+# version metadata. VERSION, COMMIT_SHA, and BUILD_TIME are dynamic. Every
 # invocation reads fresh values instead of a value cached in the Taskfile.
 vars:
   MODULE: github.com/nicholas-fedor/gpsu
@@ -178,9 +178,9 @@ tasks:
 
   fuzz:
     desc: "Run fuzz targets for 30s each, or FUZZTIME=<duration> to override"
-    # go test fuzzes one target in one package per run, so the loop lists each
-    # package's fuzz targets and runs them one at a time, anchored so that one
-    # name cannot match another. set -eu aborts on the first failure.
+    # go test fuzzes one target in one package per run. The loop lists each
+    # package's fuzz targets and runs them one at a time. Each name is anchored
+    # so it cannot match another. set -eu aborts on the first failure.
     # FUZZTIME has no vars entry: a declared var would shadow the command line.
     cmds:
       - |

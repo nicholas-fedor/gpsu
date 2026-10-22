@@ -47,7 +47,8 @@ type Query struct {
 
 // Line is one series' readings.
 type Line struct {
-	// Buckets are its readings, one per step that holds any, oldest first.
+	// Buckets are its readings, oldest first. Each step that holds any
+	// readings has one bucket.
 	Buckets []store.Bucket `json:"buckets"`
 
 	// Series describes it.
@@ -256,9 +257,9 @@ func (s *Service) checkCount(ctx context.Context, policy access.Policy, count in
 	return nil
 }
 
-// window decides a query's range, step, and source: the range cut to what
-// the role may look back on, and five-minute summaries once a step reaches
-// five minutes or the raw readings are gone.
+// window decides a query's range, step, and source. The range is cut to
+// what the role may look back on. The source is five-minute summaries once a
+// step reaches five minutes or the raw readings are gone.
 //
 // Parameters:
 //   - policy: the caller's role's policy.

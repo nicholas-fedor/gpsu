@@ -82,8 +82,8 @@ func (l logger) Warn(_ context.Context, msg string, _ ...any) {
 	l.warnings <- msg
 }
 
-// newHarness returns the API for a caller of a role, signed in with a
-// browser, with r730xd's latest sample a curve at 12%.
+// newHarness returns the API for a caller of a role who signed in with a
+// browser. The latest sample for r730xd is a curve at 12%.
 //
 // Parameters:
 //   - t: the test.

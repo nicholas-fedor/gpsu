@@ -16,8 +16,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// TestGetPowerReading covers the request and response through a real session,
-// and a BMC without DCMI, whose refusal is an error.
+// TestGetPowerReading covers the request and response through a real session.
+// It also covers a BMC without DCMI, whose refusal is an error.
 func TestGetPowerReading(t *testing.T) {
 	t.Parallel()
 

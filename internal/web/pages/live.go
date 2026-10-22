@@ -88,9 +88,9 @@ func (s *Pages) follow(
 	}
 }
 
-// liveUpdate renders what a sample changes on a page: its server's sidebar
-// entry and fan control, when the page's readings are from, and the
-// server's tiles when its page is open.
+// liveUpdate renders what a sample changes on a page. That is its server's
+// sidebar entry and fan control, and the time the page's readings are from.
+// The server's tiles are included when its page is open.
 //
 // Parameters:
 //   - ctx: cancellation.

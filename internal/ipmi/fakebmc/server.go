@@ -233,9 +233,10 @@ func (s *Server) Opened() int {
 	return s.opened
 }
 
-// authCapabilities returns the Get Channel Authentication Capabilities data:
-// channel 1, IPMI v2.0 extended data, password authentication, non-null user
-// names, and RMCP+ support unless disabled.
+// authCapabilities returns the Get Channel Authentication Capabilities data.
+// It describes channel 1 with IPMI v2.0 extended data. It offers password
+// authentication and non-null user names. It reports RMCP+ support unless
+// disabled.
 //
 // Returns:
 //   - []byte: the response data after the completion code.

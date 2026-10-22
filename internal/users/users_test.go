@@ -97,9 +97,9 @@ func (f *fixture) signIn(t *testing.T, subject string, groupRole auth.Role) Call
 	return caller
 }
 
-// TestSignInAndBrowser covers a browser sign-in: the user is created once,
-// starts with their group role, and their session works until revoked or
-// expired.
+// TestSignInAndBrowser covers a browser sign-in. The user is created once and
+// starts with their group role. Their session works until it is revoked or
+// expires.
 func TestSignInAndBrowser(t *testing.T) {
 	t.Parallel()
 
@@ -139,8 +139,8 @@ func TestSignInAndBrowser(t *testing.T) {
 	require.ErrorIs(t, err, ErrSignedOut)
 }
 
-// TestSignInNoAccess covers a user with no role: recorded, so an admin can
-// grant one, but given no session.
+// TestSignInNoAccess covers a user with no role. The user is recorded, so an
+// admin can grant one. The user gets no session.
 func TestSignInNoAccess(t *testing.T) {
 	t.Parallel()
 
@@ -211,9 +211,9 @@ func TestChangeTakesEffectAtOnce(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
-// TestCLI covers command-line tokens: refused for a user who never signed in
-// with a browser, grouped by sign-in, and refused once that sign-in is
-// revoked or the user signs out everywhere.
+// TestCLI covers command-line tokens. A token is refused for a user who never
+// signed in with a browser. Tokens are grouped by sign-in. A token is refused
+// once its sign-in is revoked or the user signs out everywhere.
 func TestCLI(t *testing.T) {
 	t.Parallel()
 
@@ -258,9 +258,9 @@ func TestCLI(t *testing.T) {
 	require.NoError(t, err, "a token issued after the sign-out")
 }
 
-// TestTokens covers personal API tokens: the secret works once created,
-// and stops working when wrong, deleted, expired, signed out, or when its
-// owner loses access.
+// TestTokens covers personal API tokens. The secret works once created. It
+// stops working when it is wrong, deleted, or expired. It also stops after
+// its owner signs out everywhere or loses access.
 func TestTokens(t *testing.T) {
 	t.Parallel()
 

@@ -148,8 +148,9 @@ func LoadBMC(lookupEnv LookupEnv) (BMC, error) {
 //
 // Returns:
 //   - lanplus.Config: the session configuration.
-//   - error: [ErrInvalidSetting] for a missing host, user, or password, two
-//     password sources, or an unreadable or empty password file.
+//   - error: [ErrInvalidSetting] for a missing host, user, or password. The
+//     same error covers two password sources and a password file that is
+//     unreadable or empty.
 func (b BMC) Session(readFile ReadFile) (lanplus.Config, error) {
 	if b.Host == "" {
 		return lanplus.Config{}, fmt.Errorf("%w: BMC host: %w (--host or $%s)",

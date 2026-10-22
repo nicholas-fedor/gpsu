@@ -63,8 +63,8 @@ func dial(ctx context.Context, address string, timeout time.Duration, retries in
 // attemptDeadline returns when one attempt gives up.
 //
 // When the context ends first, its deadline is the read deadline. The read can
-// then time out an instant before the context reports itself done, so such a
-// timeout is the context's.
+// then time out an instant before the context reports itself done. Such a
+// timeout counts as the context's.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for the exchange.
@@ -136,8 +136,9 @@ func (t *transport) close() error {
 // exchange sends a packet and returns once accept takes a reply.
 //
 // build runs for every attempt, so a retry can carry a fresh session sequence
-// number. Replies that accept rejects, such as a late answer to an earlier
-// attempt or a packet that fails its integrity check, are skipped.
+// number. The exchange skips any reply that accept rejects. Such a reply might
+// be a late answer to an earlier attempt or a packet that fails its integrity
+// check.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for the whole exchange.

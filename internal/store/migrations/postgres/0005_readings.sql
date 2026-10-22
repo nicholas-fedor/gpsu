@@ -1,7 +1,7 @@
--- Every chartable series: one sensor or fan of a server, or a value the
--- controller computed for the whole server. series_key is the sensor number,
--- such as 0x0e, or '' for a value of the whole server. label is the sensor's
--- name as the BMC reports it.
+-- Every chartable series. A series is one sensor or fan of a server, or a
+-- value the controller computed for the whole server. series_key is the
+-- sensor number, such as 0x0e. It is '' for a value of the whole server.
+-- label is the sensor's name as the BMC reports it.
 CREATE TABLE series (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     server     TEXT   NOT NULL,

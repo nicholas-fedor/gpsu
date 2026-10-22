@@ -42,7 +42,7 @@ func start(t *testing.T, cfg fakebmc.Config) (*fakebmc.Server, lanplus.Config) {
 }
 
 // TestHandoff covers fans held at a manual speed being given back to the
-// iDRAC, with the handoff's own session closed afterwards.
+// iDRAC. The handoff's own session is closed afterwards.
 func TestHandoff(t *testing.T) {
 	t.Parallel()
 
@@ -63,7 +63,7 @@ func TestHandoff(t *testing.T) {
 }
 
 // TestHandoffFailures covers a BMC that rejects Dell's commands and a wrong
-// password: both are errors, never a silent success.
+// password. Both are errors, never a silent success.
 func TestHandoffFailures(t *testing.T) {
 	t.Parallel()
 

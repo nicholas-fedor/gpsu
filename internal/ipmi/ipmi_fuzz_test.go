@@ -11,8 +11,8 @@ import (
 // FuzzDecodeResponse covers response messages from the network.
 //
 // The seed corpus is a valid Get Device ID response, a failing completion
-// code, and an empty message. Invariants: decoding never panics, every failure
-// wraps [ErrMalformedMessage], and a decoded response re-encodes to the same
+// code, and an empty message. Decoding must never panic. Every failure must
+// wrap [ErrMalformedMessage]. A decoded response must re-encode to the same
 // bytes.
 func FuzzDecodeResponse(f *testing.F) {
 	f.Add(EncodeResponse(
@@ -44,9 +44,9 @@ func FuzzDecodeResponse(f *testing.F) {
 
 // FuzzDecodeRequest covers request messages the fake BMC reads.
 //
-// The seed corpus is a Get Device ID request and a Dell fan command.
-// Invariants: decoding never panics, every failure wraps
-// [ErrMalformedMessage], and a decoded request re-encodes to the same bytes.
+// The seed corpus is a Get Device ID request and a Dell fan command. Decoding
+// must never panic. Every failure must wrap [ErrMalformedMessage]. A decoded
+// request must re-encode to the same bytes.
 func FuzzDecodeRequest(f *testing.F) {
 	f.Add(EncodeRequest(Request{Data: nil, NetFn: NetFnApp, Command: CmdGetDeviceID}, 1))
 	f.Add(EncodeRequest(Request{Data: []byte{0x02, 0xFF, 0x0A}, NetFn: NetFnOEM, Command: 0x30}, 2))
@@ -93,8 +93,8 @@ func normalizeRequest(message []byte) []byte {
 	return renormalize(message, BMCAddress, ConsoleAddress)
 }
 
-// renormalize sets the address bytes, clears the LUN bits, and recomputes
-// both checksums.
+// renormalize copies message and sets its address bytes. It clears the LUN
+// bits and recomputes both checksums.
 //
 // Parameters:
 //   - message: a message that decoded without error.

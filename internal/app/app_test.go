@@ -136,8 +136,8 @@ func startBMC(t *testing.T) *fakebmc.Server {
 }
 
 // TestProbeEndToEnd covers gpsu probe through the real command tree, session,
-// and fake BMC, with the password read from a file, and checks the session is
-// closed afterwards.
+// and fake BMC. The password is read from a file. The test checks that the
+// session is closed afterwards.
 func TestProbeEndToEnd(t *testing.T) {
 	t.Parallel()
 
@@ -207,9 +207,9 @@ func TestHandoffEndToEnd(t *testing.T) {
 	assert.False(t, server.Fans().Manual)
 }
 
-// TestServeEndToEnd covers gpsu serve through the real command tree, a
-// lanplus session, and a fake BMC: the fans are taken over, and on stop handed
-// back and the session closed before execute returns.
+// TestServeEndToEnd covers gpsu serve through the real command tree, a lanplus
+// session, and a fake BMC. The fans are taken over. On stop, they are handed
+// back and the session is closed before execute returns.
 func TestServeEndToEnd(t *testing.T) {
 	t.Parallel()
 

@@ -21,7 +21,7 @@ import (
 )
 
 // errBadOverride says an override form cannot be read.
-var errBadOverride = errors.New("choose a fixed speed or a hand-off, a speed, and a duration of up to a day")
+var errBadOverride = errors.New("choose a hand-off or a fixed speed, for up to a day")
 
 // endOverride ends a server's override early, then shows the server again.
 //
@@ -74,7 +74,7 @@ func (s *Pages) reviewOverride(c fiber.Ctx) error {
 }
 
 // setOverride sets the override a confirmed review asks for, then shows the
-// server again, or shows why it could not be set.
+// server again. When the override cannot be set, it shows why.
 //
 // Parameters:
 //   - c: the request.
@@ -222,8 +222,8 @@ func confirmOf(
 	return confirm
 }
 
-// requestOf reads an override from a form: its kind, its speed for a fixed
-// one, and its duration.
+// requestOf reads an override's kind and duration from a form. A fixed
+// override also has a speed.
 //
 // Parameters:
 //   - kind: "fixed" or "auto".

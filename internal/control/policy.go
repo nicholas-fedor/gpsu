@@ -16,7 +16,7 @@ import (
 // The control temperature is the CPU aggregate plus the inlet offset. The
 // speed is the curve at that temperature. Control goes back to the iDRAC when
 // the control temperature, the inlet, or the exhaust reaches its handoff
-// limit, or when a required reading is missing.
+// limit. It also goes back when a required reading is missing.
 type Policy struct {
 	// Aggregate combines the CPU temperatures.
 	Aggregate Aggregate `json:"aggregate" yaml:"aggregate"`

@@ -12,8 +12,8 @@ import (
 // ErrNotPositiveDuration reports text that is not a positive duration.
 var ErrNotPositiveDuration = errors.New("not a positive duration")
 
-// ParsePositiveDuration parses a duration, such as "2s", that must be greater
-// than zero.
+// ParsePositiveDuration parses a duration that must be greater than zero, such
+// as "2s".
 //
 // Parameters:
 //   - text: the duration text, in [time.ParseDuration] syntax.

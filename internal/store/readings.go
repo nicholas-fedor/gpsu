@@ -23,7 +23,7 @@ type Series struct {
 	// Metric is what the series measures.
 	Metric Metric
 
-	// Key tells apart a metric's series, such as a sensor number, or is ""
+	// Key tells apart a metric's series, such as by a sensor number. It is ""
 	// for a value of the whole server.
 	Key string
 
@@ -88,8 +88,8 @@ const (
 	// MetricCPUAverage is the processors' average, in degrees Celsius.
 	MetricCPUAverage Metric = "cpu_average_temperature"
 
-	// MetricFanCommand is the fan speed gpsu set, in percent, while it
-	// controlled the fans.
+	// MetricFanCommand is the fan speed gpsu set while it controlled the
+	// fans, in percent.
 	MetricFanCommand Metric = "fan_command_percent"
 
 	// MetricFanPolicy is the policy's fan speed before the governor's limits,
@@ -158,10 +158,10 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 		GROUP BY bucket ORDER BY bucket`, id, window)
 }
 
-// RollupBuckets summarizes a series' five-minute summaries in a window, and
-// its readings newer than its newest summary, which maintenance has not
-// rolled up yet. A step shorter than five minutes yields one bucket per
-// summary.
+// RollupBuckets summarizes a series' five-minute summaries in a window. It
+// also covers the series' readings newer than its newest summary, which
+// maintenance has not rolled up yet. A step shorter than five minutes yields
+// one bucket per summary.
 //
 // Parameters:
 //   - ctx: cancellation.

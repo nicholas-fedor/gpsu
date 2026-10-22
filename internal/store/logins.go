@@ -60,8 +60,9 @@ const (
 const loginColumns = `id, subject, kind, issuer, login_key, user_agent, address, created_ms, last_seen_ms,
 	expires_ms, revoked`
 
-// CLILogin records a command-line sign-in when its token is used: it creates
-// the login on first sight and otherwise extends its expiry to the token's.
+// CLILogin records a command-line sign-in when its token is used. It creates
+// the login on first sight. Otherwise it extends the login's expiry to the
+// token's.
 //
 // Parameters:
 //   - ctx: cancellation.

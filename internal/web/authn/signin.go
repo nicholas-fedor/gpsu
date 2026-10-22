@@ -44,8 +44,8 @@ const defaultNext = "/"
 // errNoLogin is a callback without a sign-in in progress.
 var errNoLogin = fiber.NewError(fiber.StatusBadRequest, "no sign-in in progress")
 
-// callback completes a browser sign-in, starts a fresh session for an
-// allowed user, and sends the browser on.
+// callback completes a browser sign-in and starts a fresh session for an
+// allowed user. It then sends the browser on.
 //
 // Parameters:
 //   - c: the request.
@@ -198,7 +198,7 @@ func (s *Authn) record(ctx context.Context, actor, action, server, detail string
 }
 
 // safeNext returns a sign-in's landing path when it is a path on this site,
-// and the default otherwise, so sign-in never redirects elsewhere.
+// and the default otherwise. Sign-in then never redirects elsewhere.
 //
 // Parameters:
 //   - next: the requested path.

@@ -44,8 +44,9 @@ func (s *Serve) Bind(set *pflag.FlagSet) {
 		"decide and record fan speeds for every server without sending any fan command")
 }
 
-// Resolve finds the configuration file, flag first and then environment, and
-// loads it. --observe puts every server in observe mode.
+// Resolve finds the configuration file and loads it. The flag wins over the
+// environment, which wins over the default. --observe puts every server in
+// observe mode.
 //
 // Parameters:
 //   - lookupEnv: reads the environment.

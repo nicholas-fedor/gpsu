@@ -1,7 +1,8 @@
 # The tuned fan control script the R730xd ran before gpsu, reproduced
-# exactly. The control temperature is the integer average of the CPUs, or the
-# hotter CPU when they differ by more than 15 degrees, plus an offset for a
-# warm inlet. Each point is a speed the script's step table reached.
+# exactly. The control temperature starts from the integer average of the
+# CPUs, or the hotter CPU when they differ by more than 15 degrees. An offset
+# for a warm inlet is added to it. Each point is a speed the script's step
+# table reached.
 aggregate: average
 spreadLimit: 15
 truncateAverage: true

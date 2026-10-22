@@ -17,9 +17,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
-// TestOverviewPicks covers which dashboard the Overview draws: the one
-// named, the user's start dashboard, or the first, with a named one the user
-// cannot see refused.
+// TestOverviewPicks covers which dashboard the Overview draws. It draws the
+// one named, or else the user's start dashboard, or else the first. A named
+// one the user cannot see is refused.
 func TestOverviewPicks(t *testing.T) {
 	t.Parallel()
 

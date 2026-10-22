@@ -3,13 +3,13 @@
 
 //go:build e2e
 
-// Package ipmitool_test runs ipmitool, an independent IPMI implementation,
-// against the fake BMC.
+// Package ipmitool_test runs ipmitool against the fake BMC.
 //
-// The lanplus client and the fake BMC share the rmcpplus package, so their
-// own tests cannot catch a bug in it that both sides share. ipmitool can: if
-// it completes the RMCP+ handshake and its commands reach the fake BMC intact,
-// the fake BMC follows the spec, and so does the client that talks to it.
+// ipmitool is an independent IPMI implementation. The lanplus client and the
+// fake BMC share the rmcpplus package. Their own tests therefore cannot catch a
+// mistake in it that both sides share. ipmitool can. When it completes the RMCP+
+// handshake and its commands reach the fake BMC intact, the fake BMC follows
+// the spec. So does the client that talks to it.
 //
 // The tests run ipmitool in a container on the host network and need Docker.
 package ipmitool_test
@@ -43,10 +43,10 @@ const (
 	password = "calvin"
 )
 
-// TestIpmitool covers ipmitool's lanplus interface against the fake BMC, for
-// both cipher suites: Get Device ID through "mc info", Dell's manual fan
-// control and fan speed commands through "raw", a wrong password, and a closed
-// session afterwards.
+// TestIpmitool covers ipmitool's lanplus interface against the fake BMC for
+// both cipher suites. It sends Get Device ID through "mc info". It sends
+// Dell's manual fan control and fan speed commands through "raw". It also
+// covers a wrong password and a closed session afterwards.
 func TestIpmitool(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker is not installed")

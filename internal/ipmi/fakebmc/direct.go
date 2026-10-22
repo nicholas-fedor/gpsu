@@ -16,9 +16,9 @@ var ErrDropped = errors.New("fakebmc: request dropped")
 
 var _ ipmi.Sender = (*Server)(nil)
 
-// Send answers a request in process, as an administrator session would, with
-// the same sensors, SDR repository, Dell state, and handler the network path
-// uses.
+// Send answers a request in process, as an administrator session would. It
+// uses the same sensors, SDR repository, Dell state, and handler as the
+// network path.
 //
 // Parameters:
 //   - ctx: unused.

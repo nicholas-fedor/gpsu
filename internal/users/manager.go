@@ -197,8 +197,8 @@ type Profile interface {
 	SavePreferences(ctx context.Context, subject string, preferences Preferences) error
 }
 
-// Manager decides access and manages users. [Service] implements it, and
-// the web layer takes it, so the web layer can be tested with a fake.
+// Manager decides access and manages users. [Service] implements it. The web
+// layer takes the interface so that it can be tested with a fake.
 type Manager interface {
 	Gate
 	Directory

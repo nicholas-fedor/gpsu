@@ -86,8 +86,8 @@ func TestPCIeCooling(t *testing.T) {
 	assert.False(t, enabled)
 }
 
-// TestFanControlRefusals covers the two refusals a real iDRAC gives: an
-// operator session lacks the privilege, and iDRAC9 firmware from 3.30.30.30
+// TestFanControlRefusals covers the two refusals a real iDRAC gives. An
+// operator session lacks the privilege. iDRAC9 firmware from 3.30.30.30
 // rejects the command outright. Neither looks like success.
 func TestFanControlRefusals(t *testing.T) {
 	t.Parallel()

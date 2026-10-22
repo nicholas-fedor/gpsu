@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSettings covers a setting's life: missing until put, replaced by a
-// second put, and missing again once deleted.
+// TestSettings covers a setting's life. A setting is missing until put and
+// replaced by a second put. It is missing again once deleted.
 func TestSettings(t *testing.T) {
 	t.Parallel()
 
@@ -41,8 +41,8 @@ func TestSettings(t *testing.T) {
 	}
 }
 
-// TestPreferences covers a user's preferences: missing until saved, replaced
-// by a second save, and refused for a user never seen.
+// TestPreferences covers a user's preferences. They are missing until saved
+// and replaced by a second save. They are refused for a user never seen.
 func TestPreferences(t *testing.T) {
 	t.Parallel()
 
@@ -70,9 +70,9 @@ func TestPreferences(t *testing.T) {
 	}
 }
 
-// TestDashboards covers dashboards: created, listed by owner and by sharing,
-// updated without changing the owner, and deleted, with a missing one
-// reported as not found.
+// TestDashboards covers dashboards. A dashboard is created and listed by
+// owner and by sharing. An update leaves its owner unchanged. A dashboard can
+// be deleted, and a missing one is reported as not found.
 func TestDashboards(t *testing.T) {
 	t.Parallel()
 

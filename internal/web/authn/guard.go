@@ -128,8 +128,8 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 	return caller, nil
 }
 
-// SignedIn lets a browser with a session through to a page, and sends one
-// without a session to sign in, coming back to the page afterwards.
+// SignedIn lets a browser with a session through to a page. It sends one
+// without a session to sign in, then back to the page afterwards.
 //
 // Parameters:
 //   - c: the request.
@@ -212,8 +212,8 @@ func clientOf(c fiber.Ctx) users.Client {
 	return users.Client{UserAgent: agent, Address: c.IP()}
 }
 
-// hasAuthorization reports a request carrying an Authorization header, which
-// is judged by its token alone and so needs no session or CSRF token.
+// hasAuthorization reports a request carrying an Authorization header. Such a
+// request is judged by its token alone, so it needs no session or CSRF token.
 //
 // Parameters:
 //   - c: the request.

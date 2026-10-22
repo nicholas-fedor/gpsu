@@ -47,8 +47,8 @@ type StoreSettings struct {
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
 
-	// Driver is "sqlite", the default, for a local database file, or
-	// "postgres" for a remote database.
+	// Driver is "sqlite" for a local database file, or "postgres" for a remote
+	// database. The default is "sqlite".
 	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
 
 	// Path is the SQLite database file. It must be on local block storage,
@@ -189,7 +189,7 @@ func DefaultLimits() control.Limits {
 	}
 }
 
-// Resolve applies the defaults, validates every server, and reads the
+// Resolve applies the defaults and validates every server. It also reads the
 // password files.
 //
 // Parameters:
@@ -244,8 +244,8 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	return serve, nil
 }
 
-// Resolve applies the defaults to the store settings, validates them, and
-// reads the PostgreSQL URI file.
+// Resolve applies the defaults to the store settings and validates them. It
+// also reads the PostgreSQL URI file.
 //
 // Parameters:
 //   - readFile: reads the URI file.
@@ -298,8 +298,8 @@ func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
 	return resolved, nil
 }
 
-// Resolve applies the defaults to one server, validates it, and reads its
-// password file.
+// Resolve applies the defaults to one server and validates it. It also reads
+// its password file.
 //
 // Parameters:
 //   - readFile: reads the password file.
@@ -495,7 +495,8 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 //
 // Returns:
 //   - secret.Secret: the URI.
-//   - error: a missing, unreadable, or empty file, or a SQLite path.
+//   - error: a file that is missing, unreadable, or empty. A SQLite path is
+//     also an error.
 func postgresURI(path, uriFile string, readFile ReadFile) (secret.Secret, error) {
 	switch {
 	case path != "":

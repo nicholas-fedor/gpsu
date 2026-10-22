@@ -22,7 +22,7 @@ import (
 //
 // Returns:
 //   - User: the user after the change.
-//   - error: [ErrInvalid] for an unknown role, [ErrNotFound],
+//   - error: [ErrInvalid] for an unknown role. Otherwise [ErrNotFound],
 //     [ErrLastAdmin], or a failed statement.
 func (s *Service) Change(ctx context.Context, actor, subject string, change Change) (User, error) {
 	storeChange := store.UserChange{RoleOverride: nil, Disabled: change.Disabled}

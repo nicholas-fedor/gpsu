@@ -38,7 +38,7 @@ func NewCommand(
 		Long: `Give fan control back to the iDRAC's own thermal algorithm.
 
 This is the emergency stop. It logs in on its own, so it works while the
-controller is stopped or broken, and leaves the fans to the iDRAC until a
+controller is stopped or broken. It leaves the fans to the iDRAC until a
 controller takes them again.`,
 		Example: `# Hand fan control back, with the password in a file.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac`,

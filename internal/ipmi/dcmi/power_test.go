@@ -29,9 +29,9 @@ func TestPowerReadingRoundTrip(t *testing.T) {
 	assert.Equal(t, reading, parsed)
 }
 
-// TestParsePowerReadingGolden covers response bytes laid out by hand: 112 W
-// now, 98 W minimum, 180 W maximum, 115 W average, a one-hour period, and an
-// active measurement.
+// TestParsePowerReadingGolden covers response bytes laid out by hand. The
+// reading is 112 W now and 115 W on average. It ranges from a 98 W minimum to
+// a 180 W maximum over a one-hour period. The measurement is active.
 func TestParsePowerReadingGolden(t *testing.T) {
 	t.Parallel()
 

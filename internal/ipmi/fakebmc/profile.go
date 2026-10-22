@@ -80,9 +80,9 @@ const (
 	powerTimestamp = 1_800_000_000
 )
 
-// R730xdSensors returns sensors shaped like a PowerEdge R730xd's: two CPU
-// temperatures, inlet and exhaust temperatures, six fans, and power
-// consumption, at idle readings.
+// R730xdSensors returns sensors shaped like a PowerEdge R730xd's, at idle
+// readings. There are four temperatures: the exhaust, the inlet, and two CPUs.
+// Six fans and the power consumption follow.
 //
 // The names, numbers, and entities follow what a 13th generation PowerEdge
 // reports. The conversion factors and thresholds are plausible

@@ -33,9 +33,9 @@ func (discard) Warn(context.Context, string, ...any) {}
 // now is the fixed current time of the tests.
 var now = time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
 
-// newService returns a service over a store holding a week of readings, one
-// tick every ten minutes, with the hottest processor at 40 °C plus the hours
-// since the week began.
+// newService returns a service over a store holding a week of readings. The
+// readings come one tick every ten minutes. The hottest processor reads 40 °C
+// plus the hours since the week began.
 //
 // Parameters:
 //   - t: the test.
@@ -112,8 +112,8 @@ func seriesID(t *testing.T, catalog []SeriesInfo, metric store.Metric) int64 {
 	return 0
 }
 
-// TestCatalog covers the metric picker's series: each with its unit and
-// category, and connection health only for roles that may see it.
+// TestCatalog covers the metric picker's series. Each has its unit and
+// category. Connection health appears only for roles that may see it.
 func TestCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -147,8 +147,8 @@ func TestCatalog(t *testing.T) {
 	assert.Empty(t, none)
 }
 
-// TestReadRawAndSummarized covers the step and source: a short range reads
-// raw readings, and a long one five-minute summaries in whole summaries.
+// TestReadRawAndSummarized covers the step and source. A short range reads
+// raw readings. A long one reads five-minute summaries in whole summaries.
 func TestReadRawAndSummarized(t *testing.T) {
 	t.Parallel()
 
@@ -181,9 +181,8 @@ func TestReadRawAndSummarized(t *testing.T) {
 	assert.InDelta(t, 40+50.0/60, first.Max, 1e-9)
 }
 
-// TestReadLimits covers what a role may read: the range is cut to its
-// limit, a series it may not chart is refused, and the series count is
-// bounded.
+// TestReadLimits covers what a role may read. The range is cut to its
+// limit. A series it may not chart is refused. The series count is bounded.
 func TestReadLimits(t *testing.T) {
 	t.Parallel()
 

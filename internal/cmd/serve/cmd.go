@@ -32,17 +32,17 @@ func NewCommand(
 	command := &cobra.Command{
 		Use:   "serve",
 		Short: "Control the fans of every configured server until stopped",
-		Long: `Control the fans of every server in the configuration file, and serve
+		Long: `Control the fans of every server in the configuration file. Serve
 Prometheus metrics at /metrics, liveness at /healthz, and readiness at /readyz.
 
-Each server's controller reads its temperatures every interval, picks a fan
-speed from its policy, and sets it within the configured hard limits. When it
-cannot read the sensors, or a temperature crosses a handoff limit, it hands
-fan control back to the iDRAC. On SIGINT or SIGTERM, every server is handed
-back to the iDRAC before gpsu exits.
+Each server's controller reads its temperatures every interval and picks a
+fan speed from its policy. It sets that speed within the configured hard
+limits. When it cannot read the sensors or a temperature crosses a handoff
+limit, it hands fan control back to the iDRAC. On SIGINT or SIGTERM, every
+server is handed back to the iDRAC before gpsu exits.
 
-With --observe, or observe: true on a server, gpsu decides and records fan
-speeds without sending any fan command, so it can run beside another fan
+With --observe or observe: true on a server, gpsu decides and records fan
+speeds without sending any fan command. It can then run beside another fan
 controller for comparison.`,
 		Example: `# Run with /etc/gpsu/config.yaml.
 gpsu serve

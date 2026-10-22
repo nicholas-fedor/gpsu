@@ -15,9 +15,9 @@ import (
 const bucket = 5 * time.Minute
 
 // Maintain rolls every finished five-minute bucket of samples and readings not
-// yet summarized up into a summary, then deletes samples, readings, and
-// summaries past their retention, and sessions, logins, and tokens past their
-// expiry.
+// yet summarized up into a summary. It then deletes samples, readings, and
+// summaries past their retention. It also deletes sessions, logins, and
+// tokens past their expiry.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -91,8 +91,8 @@ func (s *Store) rollUp(ctx context.Context, tx *sql.Tx, now time.Time) error {
 		ON CONFLICT DO NOTHING`, bucketMS, current)
 }
 
-// expire deletes samples, readings, and summaries past their retention, and
-// sessions, logins, and tokens past their expiry.
+// expire deletes samples, readings, and summaries past their retention. It
+// also deletes sessions, logins, and tokens past their expiry.
 //
 // Parameters:
 //   - ctx: cancellation.

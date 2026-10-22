@@ -59,7 +59,7 @@ type Roles struct {
 }
 
 // Identity is who a sign-in or token proves the user to be. It decides
-// nothing about access, which the user's record in gpsu decides.
+// nothing about access. The user's record in gpsu decides that.
 type Identity struct {
 	// IssuedAt is when the token was issued.
 	IssuedAt time.Time
@@ -82,8 +82,9 @@ type Identity struct {
 	// GroupRole is the role the user's groups map to, or "" for none.
 	GroupRole Role
 
-	// LoginKey identifies the provider sign-in the token comes from, the same
-	// across the tokens it refreshes into, or "" when the token names none.
+	// LoginKey identifies the provider sign-in the token comes from. It stays
+	// the same across the tokens it refreshes into. It is "" when the token
+	// names none.
 	LoginKey string
 }
 
@@ -263,9 +264,9 @@ func (c *Config) roleOf(groups []string) Role {
 	}
 }
 
-// loginKey identifies the provider sign-in a token comes from: its session
-// when the token names one, and its authentication time otherwise. Both stay
-// the same across refreshed tokens.
+// loginKey identifies the provider sign-in a token comes from. It is the
+// token's session when the token names one. Otherwise it is the
+// authentication time. Both stay the same across refreshed tokens.
 //
 // Returns:
 //   - string: the key, or "" when the token names neither.

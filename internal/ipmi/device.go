@@ -47,8 +47,8 @@ type DeviceID struct {
 	// ProvidesDeviceSDRs reports whether the device provides Device SDRs.
 	ProvidesDeviceSDRs bool
 
-	// Updating reports a firmware or SDR repository update, or
-	// self-initialization, in progress.
+	// Updating reports that a firmware update, an SDR repository update, or
+	// self-initialization is in progress.
 	Updating bool
 }
 

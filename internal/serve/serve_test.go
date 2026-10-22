@@ -250,9 +250,9 @@ func get(t *testing.T, address, path string) (int, string) {
 	return response.StatusCode, string(body)
 }
 
-// TestServeControlsAndReleases covers the daemon's life: every server taken
-// over, the endpoints served, and on stop every server handed back and its
-// session closed before Serve returns.
+// TestServeControlsAndReleases covers the daemon's life. Every server is taken
+// over and the endpoints are served. On stop, every server is handed back and
+// its session closed before Serve returns.
 func TestServeControlsAndReleases(t *testing.T) {
 	t.Parallel()
 

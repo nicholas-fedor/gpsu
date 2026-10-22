@@ -20,8 +20,8 @@ import (
 // errTimeout is a request that got no response.
 var errTimeout = errors.New("timed out")
 
-// TestSessionMeasures covers each outcome of a request: every request is
-// timed, a failure is counted by kind, and results and Close pass through.
+// TestSessionMeasures covers each outcome of a request. Every request is
+// timed. A failure is counted by kind. Results and Close pass through.
 func TestSessionMeasures(t *testing.T) {
 	t.Parallel()
 

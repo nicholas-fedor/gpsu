@@ -70,8 +70,8 @@ var migrationFiles embed.FS
 //
 // Returns:
 //   - *Store: the store.
-//   - error: [ErrDriver], a failure to open, connect, or migrate, or
-//     [ErrNewerSchema].
+//   - error: [ErrDriver], [ErrNewerSchema], or a failure to open, connect,
+//     or migrate.
 func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 	dialect, ok := dialects[driver]
 	if !ok {
@@ -250,7 +250,7 @@ func closeIfOpen(db *sql.DB) error {
 	return nil
 }
 
-// loadMigrations reads a database's embedded migrations in order, checking
+// loadMigrations reads a database's embedded migrations in order. It checks
 // that they are numbered 1, 2, 3, and so on.
 //
 // Parameters:

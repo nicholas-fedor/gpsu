@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sample is a three-point curve: 20 percent up to 40 degrees, rising to 50
-// percent at 60 and 100 percent at 80.
+// sample is a three-point curve. It holds 20 percent up to 40 degrees. It
+// rises to 50 percent at 60 and 100 percent at 80.
 var sample = Curve{{Temp: 40, Percent: 20}, {Temp: 60, Percent: 50}, {Temp: 80, Percent: 100}}
 
 // TestPercent covers interpolation between points, the flat ends, and exact
@@ -45,8 +45,8 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-// TestSteps covers each step's range, values above every bound, an empty
-// list, and validation.
+// TestSteps covers each step's range and values above every bound. It also
+// covers an empty list and validation.
 func TestSteps(t *testing.T) {
 	t.Parallel()
 

@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestServe covers serving the embedded files: each with its media type and
-// a cache that keeps it for good, and a path no file has refused.
+// TestServe covers serving the embedded files. Each comes with its media type
+// and a cache that keeps it for good. A path no file has is refused.
 func TestServe(t *testing.T) {
 	t.Parallel()
 

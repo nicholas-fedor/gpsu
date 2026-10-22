@@ -17,9 +17,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// TestLoadServeMinimal covers a file that sets only what has no default: the
-// listener, suites, timeout, sensors, limits, and interval take their
-// defaults.
+// TestLoadServeMinimal covers a file that sets only what has no default. The
+// rest take their defaults: the listener, suites, timeout, sensors, limits, and
+// interval.
 func TestLoadServeMinimal(t *testing.T) {
 	t.Parallel()
 
@@ -57,7 +57,7 @@ func TestLoadServeMinimal(t *testing.T) {
 	}, serve)
 }
 
-// TestLoadServeFull covers every field a server can set, including a custom
+// TestLoadServeFull covers every field a server can set. These include a custom
 // policy, custom sensors, and partial limit overrides.
 func TestLoadServeFull(t *testing.T) {
 	t.Parallel()
@@ -177,8 +177,8 @@ func TestLoadServeRejects(t *testing.T) {
 	}
 }
 
-// TestLoadServePostgres covers a PostgreSQL store: the URI is read from its
-// file, trimmed, and kept secret.
+// TestLoadServePostgres covers a PostgreSQL store. The URI is read from its
+// file and trimmed. It is kept secret.
 func TestLoadServePostgres(t *testing.T) {
 	t.Parallel()
 

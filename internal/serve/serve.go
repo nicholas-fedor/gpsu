@@ -21,8 +21,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// Daemon runs the controllers and the metrics listener until the context
-// ends. [Service] implements it, and the serve command takes it, so the
+// Daemon runs the controllers and the metrics listener until the context ends.
+// [Service] implements it. The serve command takes the interface, so the
 // command can be tested with a fake.
 type Daemon interface {
 	// Serve runs until ctx ends or a controller fails, and returns once every
@@ -120,11 +120,11 @@ func New(log control.Logger) *Service {
 	}
 }
 
-// Serve runs one controller per target, serves /metrics, /healthz, and
-// /readyz, and serves the API when it is configured, until ctx ends or a
-// controller panics. The history database is opened and both listeners bound
-// before any controller starts. On stop, every controller hands its fans back
-// before the API, the listeners, and the database close.
+// Serve runs one controller per target until ctx ends or a controller panics.
+// It serves /metrics, /healthz, and /readyz. It also serves the API when it is
+// configured. The history database is opened and both listeners bound before
+// any controller starts. On stop, every controller hands its fans back before
+// the API, the listeners, and the database close.
 //
 // Parameters:
 //   - ctx: ends the daemon.
@@ -240,9 +240,9 @@ func (s *Service) controllers(targets []config.Target, watch monitors) (map[stri
 	return controllers, nil
 }
 
-// run runs one controller. A panic is recovered here, once the controller has
-// handed its fans back, and stops every other controller, so none is left in
-// manual mode by a crash.
+// run runs one controller. A panic is recovered here once the controller has
+// handed its fans back. The panic then stops every other controller, so none is
+// left in manual mode by a crash.
 //
 // Parameters:
 //   - ctx: ends the controller.
@@ -275,8 +275,8 @@ func (s *Service) run(
 //   - stop: stops the daemon with a cause.
 //
 // Returns:
-//   - func(): closes the listener, waiting at most a few seconds for open
-//     requests, and returns once it has stopped.
+//   - func(): closes the listener and returns once it has stopped. It waits at
+//     most a few seconds for open requests.
 func (s *Service) serveMetrics(
 	ctx context.Context, listener net.Listener, routes http.Handler, stop context.CancelCauseFunc,
 ) func() {

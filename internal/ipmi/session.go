@@ -82,9 +82,9 @@ const (
 	supportsV15Bit = 0x01
 )
 
-// GetChannelAuthCapabilitiesRequest returns the request that asks for the
-// current channel's authentication capabilities, with the IPMI v2.0 extended
-// data, at the given privilege level.
+// GetChannelAuthCapabilitiesRequest returns the request for the current
+// channel's authentication capabilities at the given privilege level. It also
+// asks for the IPMI v2.0 extended data.
 //
 // Parameters:
 //   - privilege: the requested maximum privilege level.

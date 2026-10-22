@@ -21,9 +21,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
-// TestServerPage covers a server's page: who controls its fans, its
-// readings with their hand-off limits, its curve and limits, and its
-// history, with an unknown server refused.
+// TestServerPage covers a server's page. It shows who controls the fans and
+// the readings with their hand-off limits. It also shows the curve, the
+// limits, and the history. An unknown server is refused.
 func TestServerPage(t *testing.T) {
 	t.Parallel()
 
@@ -65,9 +65,9 @@ func TestServerPage(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestServerPageWithoutHistory covers a role that may not chart readings:
-// the page still shows who controls the fans, without a history, and an
-// unknown range falls back to the default.
+// TestServerPageWithoutHistory covers a role that may not chart readings. The
+// page still shows who controls the fans, but without a history. An unknown
+// range falls back to the default.
 func TestServerPageWithoutHistory(t *testing.T) {
 	t.Parallel()
 
@@ -81,8 +81,8 @@ func TestServerPageWithoutHistory(t *testing.T) {
 	assert.Contains(t, body, `aria-current="page">24h`, "an unknown range falls back to the default")
 }
 
-// TestServerHelpers covers the gauges, the fan note, Fahrenheit, and the
-// history range for a role that may not chart the default.
+// TestServerHelpers covers the gauges, the fan note, and Fahrenheit. It also
+// covers the history range for a role that may not chart the default.
 func TestServerHelpers(t *testing.T) {
 	t.Parallel()
 

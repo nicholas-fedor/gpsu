@@ -1,6 +1,6 @@
 # Favors silence, letting the CPUs run warm. The hottest CPU sets the speed.
 # Control goes to the iDRAC at 85 degrees, an inlet of 35, or an exhaust of
-# 70, and whenever the inlet cannot be read.
+# 70. It also goes to the iDRAC whenever the inlet cannot be read.
 aggregate: max
 requireInlet: true
 handoffControlTemp: 85

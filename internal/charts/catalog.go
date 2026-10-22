@@ -22,7 +22,8 @@ type SeriesInfo struct {
 	// Metric is what the series measures.
 	Metric store.Metric `json:"metric"`
 
-	// Key tells apart a metric's series, such as a sensor number, or is "".
+	// Key tells apart a metric's series, such as a sensor number. It may be
+	// "".
 	Key string `json:"key"`
 
 	// Label is the sensor's name, or "" for a value of the whole server.

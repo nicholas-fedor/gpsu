@@ -254,8 +254,8 @@ func (r *reader) read(ctx context.Context, id uint16, offset, want int) (uint16,
 	}
 }
 
-// readRange reads length bytes of a record from offset, in as many reads as
-// the BMC needs, and appends them to data.
+// readRange reads length bytes of a record from offset and appends them to
+// data. It takes as many reads as the BMC needs.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

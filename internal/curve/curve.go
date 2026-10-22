@@ -48,8 +48,9 @@ const (
 // ErrInvalid reports a curve or step list that cannot be used.
 var ErrInvalid = errors.New("curve: invalid")
 
-// Percent returns the fan speed for a control temperature: linear between
-// points, and the first or last point's speed beyond the ends.
+// Percent returns the fan speed for a control temperature. It interpolates
+// linearly between points. Beyond the ends, it holds the first or last
+// point's speed.
 //
 // Parameters:
 //   - temp: the control temperature, in degrees Celsius.
@@ -77,9 +78,9 @@ func (c Curve) Percent(temp float64) float64 {
 	return c[len(c)-1].Percent
 }
 
-// Validate checks a curve: at least two points, strictly increasing
-// temperatures, speeds from 0 to 100 percent that never fall as the
-// temperature rises.
+// Validate checks a curve. It needs at least two points and strictly
+// increasing temperatures. Its speeds lie from 0 to 100 percent and never fall
+// as the temperature rises.
 //
 // Returns:
 //   - error: [ErrInvalid] describing the first problem.
@@ -113,8 +114,8 @@ func (c Curve) Validate() error {
 }
 
 // Offset returns the offset of the first step whose bound the value does not
-// exceed, or the last step's offset above every bound. An empty list adds
-// nothing.
+// exceed. Above every bound, it returns the last step's offset. An empty list
+// adds nothing.
 //
 // Parameters:
 //   - value: the input, such as the inlet temperature.

@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 )
 
-// TestSampleOf covers converting a sample: values present only when read,
-// errors as text, and the command only in manual mode.
+// TestSampleOf covers converting a sample. Values are present only when read.
+// Errors become text. The command is present only in manual mode.
 func TestSampleOf(t *testing.T) {
 	t.Parallel()
 

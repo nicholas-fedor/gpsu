@@ -136,9 +136,10 @@ const (
 // widths are the widths a widget may have.
 var widths = []int{WidthQuarter, WidthThird, WidthHalf, WidthTwoThirds, WidthFull}
 
-// Default returns the dashboard a user sees before building their own: a
-// day's chart, the latest values, and the fan control and events for a single
-// server, or a card per server and the first server's events for more.
+// Default returns the dashboard a user sees before building their own. For a
+// single server, it shows a day's chart and the latest values. It also shows
+// that server's fan control and events. For more servers, it shows a card per
+// server and the first server's events.
 //
 // Parameters:
 //   - servers: the servers' names.
@@ -280,8 +281,8 @@ func (w *Widget) validate(servers []string, maxSeries int) error {
 	}
 }
 
-// validateSeries reports series a widget cannot show: a chart needs 1 to
-// maxSeries, a value exactly one, and the rest none.
+// validateSeries reports series a widget cannot show. A chart needs 1 to
+// maxSeries. A value needs exactly one. Other widgets take none.
 //
 // Parameters:
 //   - maxSeries: the most series a chart may draw.

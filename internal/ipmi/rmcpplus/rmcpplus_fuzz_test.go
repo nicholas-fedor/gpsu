@@ -17,9 +17,9 @@ var fuzzKeys = NewSessionKeys(Suite17, []byte("fuzz session integrity key"))
 // FuzzDecode covers RMCP+ packets from the network.
 //
 // The seed corpus is an unauthenticated setup packet, an authenticated and
-// encrypted IPMI packet, and a v1.5 packet. Invariants: decoding never panics,
-// every failure wraps one of the package's packet errors, and a decoded packet
-// re-encodes and decodes to the same packet.
+// encrypted IPMI packet, and a v1.5 packet. Decoding must never panic. Every
+// failure must wrap one of the package's packet errors. A decoded packet must
+// re-encode and decode to the same packet.
 func FuzzDecode(f *testing.F) {
 	for _, packet := range []Packet{
 		{Payload: []byte{1, 2, 3}, SessionID: 0, Sequence: 0, PayloadType: PayloadOpenSessionRequest, Encrypted: false, Authenticated: false},
@@ -69,8 +69,8 @@ func FuzzDecode(f *testing.F) {
 // FuzzSetupMessages covers the session setup parsers a fake BMC and the
 // client run on untrusted payloads.
 //
-// The seed corpus is one valid message of each kind. Invariants: no parser
-// panics, and every failure wraps [ErrMalformedPacket].
+// The seed corpus is one valid message of each kind. No parser may panic.
+// Every failure must wrap [ErrMalformedPacket].
 func FuzzSetupMessages(f *testing.F) {
 	f.Add(OpenSessionRequest{
 		Algorithms: Suite17.Algorithms, ConsoleSessionID: 1, Tag: 1, MaxPrivilege: ipmi.PrivilegeAdministrator,

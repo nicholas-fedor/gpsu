@@ -174,9 +174,9 @@ func (s *API) events() fiber.Handler {
 	}
 }
 
-// history serves a server's history. ?from= and ?to= (RFC 3339) set the
-// span, the last hour by default. ?resolution= is raw or 5m, raw by default
-// for a span up to a day and 5m beyond.
+// history serves a server's history. ?from= and ?to= (RFC 3339) set the span,
+// the last hour by default. ?resolution= is raw or 5m. It defaults to raw for
+// a span up to a day, and to 5m beyond.
 //
 // Parameters:
 //   - c: the request.

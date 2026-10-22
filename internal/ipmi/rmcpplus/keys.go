@@ -39,8 +39,8 @@ type Handshake struct {
 	// BMCSessionID is the managed system session ID, SIDC.
 	BMCSessionID uint32
 
-	// Role is the whole requested role byte of RAKP Message 1, RoleM,
-	// including the name-only lookup bit.
+	// Role is the whole requested role byte of RAKP Message 1, RoleM. It
+	// includes the name-only lookup bit.
 	Role uint8
 }
 
@@ -101,8 +101,8 @@ func UserKey(key string) ([]byte, error) {
 }
 
 // RAKP2AuthCode returns the Key Exchange Authentication Code of RAKP Message
-// 2: HMAC over SIDM, SIDC, RM, RC, GUIDC, RoleM, ULengthM, and UNameM, keyed
-// with the user key. IPMI v2.0 rev 1.1 §13.31 and Table 13-12.
+// 2. It is an HMAC keyed with the user key over SIDM, SIDC, RM, RC, GUIDC,
+// RoleM, ULengthM, and UNameM. IPMI v2.0 rev 1.1 §13.31 and Table 13-12.
 //
 // Parameters:
 //   - userKey: the 20-byte user key, K[UID].
@@ -122,8 +122,8 @@ func (h Handshake) RAKP2AuthCode(userKey []byte) []byte {
 }
 
 // RAKP3AuthCode returns the Key Exchange Authentication Code of RAKP Message
-// 3: HMAC over RC, SIDM, RoleM, ULengthM, and UNameM, keyed with the user
-// key. IPMI v2.0 rev 1.1 §13.31 and Table 13-13.
+// 3. It is an HMAC keyed with the user key over RC, SIDM, RoleM, ULengthM,
+// and UNameM. IPMI v2.0 rev 1.1 §13.31 and Table 13-13.
 //
 // Parameters:
 //   - userKey: the 20-byte user key, K[UID].
@@ -139,8 +139,8 @@ func (h Handshake) RAKP3AuthCode(userKey []byte) []byte {
 	return mac.Sum(nil)
 }
 
-// RAKP4ICV returns the Integrity Check Value of RAKP Message 4: HMAC over RM,
-// SIDC, and GUIDC, keyed with the SIK and truncated to 12 bytes for
+// RAKP4ICV returns the Integrity Check Value of RAKP Message 4. It is an HMAC
+// keyed with the SIK over RM, SIDC, and GUIDC. It is truncated to 12 bytes for
 // RAKP-HMAC-SHA1 or 16 bytes for RAKP-HMAC-SHA256. IPMI v2.0 rev 1.1 §13.31,
 // §13.28.1, §13.28.1b, and Table 13-14.
 //
@@ -158,8 +158,9 @@ func (h Handshake) RAKP4ICV(sik []byte) []byte {
 	return mac.Sum(nil)[:h.Suite.icvLength()]
 }
 
-// SIK returns the Session Integrity Key: HMAC over RM, RC, RoleM, ULengthM,
-// and UNameM, keyed with KG, not truncated. IPMI v2.0 rev 1.1 §13.31.
+// SIK returns the Session Integrity Key. It is an HMAC keyed with KG over RM,
+// RC, RoleM, ULengthM, and UNameM. It is not truncated. IPMI v2.0 rev 1.1
+// §13.31.
 //
 // With a default (all zero) BMC key the user key takes KG's place, which the
 // spec calls a 'one-key' login.
@@ -178,8 +179,9 @@ func (h Handshake) SIK(kg []byte) []byte {
 	return mac.Sum(nil)
 }
 
-// writeUser writes RoleM, ULengthM, and UNameM, the tail every RAKP HMAC
-// shares.
+// writeUser writes RoleM, ULengthM, and UNameM. The HMAC inputs of the RAKP
+// Message 2 and 3 auth codes and of the SIK end with this tail. The RAKP
+// Message 4 ICV does not use it.
 //
 // Parameters:
 //   - mac: the HMAC being computed.

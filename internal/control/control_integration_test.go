@@ -46,7 +46,7 @@ type recorder struct {
 	// mu guards samples.
 	mu sync.Mutex
 
-	// panicAt panics on this sample number, from 1, when set.
+	// panicAt panics on this sample number when set. Samples count from 1.
 	panicAt int
 }
 
@@ -149,8 +149,8 @@ func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Con
 	return controller, link, samples
 }
 
-// TestTickControls covers a normal tick: the readings, the legacy decision,
-// and the fans taken over at that speed.
+// TestTickControls covers a normal tick. It checks the readings and the
+// legacy decision. The fans are taken over at that speed.
 func TestTickControls(t *testing.T) {
 	t.Parallel()
 
@@ -195,8 +195,8 @@ func TestTickHandsOff(t *testing.T) {
 	assert.False(t, link.Fans().Manual)
 }
 
-// TestObserve covers observe mode: decisions are made and recorded, and the
-// fans are never touched, not even on stop.
+// TestObserve covers observe mode. Decisions are made and recorded. The fans
+// are never touched, not even on stop.
 func TestObserve(t *testing.T) {
 	t.Parallel()
 
@@ -217,8 +217,8 @@ func TestObserve(t *testing.T) {
 	assert.True(t, link.closed)
 }
 
-// TestReadFailure covers a failed read handing control to the iDRAC, and the
-// next tick discovering the sensors again and taking control back.
+// TestReadFailure covers a failed read handing control to the iDRAC. The next
+// tick discovers the sensors again and takes control back.
 func TestReadFailure(t *testing.T) {
 	t.Parallel()
 
@@ -264,7 +264,7 @@ func TestRefusedCommand(t *testing.T) {
 	assert.True(t, second.Command.Send, "a command that failed is sent again")
 }
 
-// TestTickStopping covers a tick whose context ended: nothing is sent or
+// TestTickStopping covers a tick whose context ended. Nothing is sent or
 // recorded, since the controller is stopping.
 func TestTickStopping(t *testing.T) {
 	t.Parallel()
@@ -280,8 +280,9 @@ func TestTickStopping(t *testing.T) {
 	assert.False(t, link.Fans().Manual)
 }
 
-// TestRunTicksAndReleases covers the loop on a fake clock: a tick at start and
-// one per interval, and on stop the fans handed back and the session closed.
+// TestRunTicksAndReleases covers the loop on a fake clock. It ticks at start
+// and once per interval. On stop, the fans are handed back and the session is
+// closed.
 func TestRunTicksAndReleases(t *testing.T) {
 	t.Parallel()
 
@@ -384,8 +385,8 @@ func TestOverrideFixed(t *testing.T) {
 	assert.Equal(t, uint8(10), sample.Command.Percent, "the minimum holds")
 }
 
-// TestOverrideAuto covers handing off by override, and a fixed override
-// never holding the fans down past a handoff limit.
+// TestOverrideAuto covers handing off by override. It also covers a fixed
+// override never holding the fans down past a handoff limit.
 func TestOverrideAuto(t *testing.T) {
 	t.Parallel()
 

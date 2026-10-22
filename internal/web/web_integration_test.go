@@ -427,9 +427,9 @@ func TestIntegrationAccess(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, response.StatusCode, body)
 }
 
-// TestIntegrationOverride covers an override end to end: set over the API,
-// shown in the server's status and the audit log, and set again from the
-// server's page only with the session's CSRF token.
+// TestIntegrationOverride covers an override end to end. It is set over the
+// API and shown in the server's status and the audit log. It is set again from
+// the server's page only with the session's CSRF token.
 func TestIntegrationOverride(t *testing.T) {
 	t.Parallel()
 

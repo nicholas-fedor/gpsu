@@ -44,8 +44,9 @@ func (s *fakeSender) Send(_ context.Context, req Request) (Response, error) {
 }
 
 // iDRAC8DeviceID is Get Device ID response data shaped like an iDRAC8 on
-// firmware 2.86: device 20h, revision 1 with device SDRs, IPMI 2.0, Dell's
-// manufacturer ID 674 (02A2h), product 0100h, and four auxiliary bytes.
+// firmware 2.86. It reports device 20h, revision 1 with device SDRs, and IPMI
+// 2.0. It carries Dell's manufacturer ID 674 (02A2h) and product 0100h. Four
+// auxiliary bytes follow.
 var iDRAC8DeviceID = []byte{
 	0x20, 0x81, 0x02, 0x86, 0x02, 0xBF, 0xA2, 0x02, 0x00, 0x00, 0x01,
 	0x00, 0x1E, 0x00, 0x00,

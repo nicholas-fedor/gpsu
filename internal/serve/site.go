@@ -45,8 +45,8 @@ type site struct {
 	started bool
 }
 
-// openSite builds the API and binds its listener, before any controller
-// starts, so a taken port stops gpsu before it touches a fan.
+// openSite builds the API and binds its listener before any controller starts.
+// A taken port then stops gpsu before it touches a fan.
 //
 // Parameters:
 //   - ctx: cancellation for binding.
@@ -111,8 +111,9 @@ func (s *Service) openSite(
 	}, nil
 }
 
-// close shuts the API down: its event streams end, then its server, waiting
-// briefly for open requests. Before start, it only closes the listener.
+// close shuts the API down. Its event streams end first. Then its server
+// closes, waiting briefly for open requests. Before start, it only closes the
+// listener.
 //
 // Parameters:
 //   - ctx: the daemon's context, for logging.

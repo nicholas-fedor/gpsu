@@ -84,8 +84,8 @@ func New(t *testing.T) *Provider {
 	return provider
 }
 
-// Authorize plays the user approving a sign-in: it reads the authorization
-// URL, and registers a code whose ID token carries the claims and the
+// Authorize plays the user approving a sign-in. It reads the authorization
+// URL. It then registers a code whose ID token carries the claims and the
 // sign-in's nonce.
 //
 // Parameters:
@@ -137,7 +137,7 @@ func (p *Provider) SetDown(down bool) {
 	p.down.Store(down)
 }
 
-// Sign returns a token with the given claims, adding the issuer, issue time,
+// Sign returns a token with the given claims. It adds the issuer, issue time,
 // and expiry unless the claims set them.
 //
 // Parameters:
@@ -189,7 +189,7 @@ func (p *Provider) keys(writer http.ResponseWriter, _ *http.Request) {
 	}}})
 }
 
-// signUnchecked signs claims as Sign does, returning "" on failure so the
+// signUnchecked signs claims as Sign does. It returns "" on failure, so the
 // relying party sees an invalid token.
 //
 // Parameters:
