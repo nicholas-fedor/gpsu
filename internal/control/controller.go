@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
@@ -155,6 +157,9 @@ type Controller struct {
 	// override is the active override, or nil.
 	override atomic.Pointer[Override]
 
+	// curve replaces the configured curve, or is nil for the configured one.
+	curve atomic.Pointer[curve.Curve]
+
 	// cfg is the configuration.
 	cfg Config
 }
@@ -178,6 +183,9 @@ const releaseTimeout = 10 * time.Second
 var (
 	// ErrConfig reports a controller configuration that cannot run.
 	ErrConfig = errors.New("control: invalid configuration")
+
+	// ErrCurve reports a curve the policy cannot run.
+	ErrCurve = errors.New("control: invalid curve")
 
 	// errInterval reports a tick interval that is not positive.
 	errInterval = errors.New("interval is not positive")
@@ -206,6 +214,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 
 	return &Controller{
 		override: atomic.Pointer[Override]{},
+		curve:    atomic.Pointer[curve.Curve]{},
 		session:  session,
 		log:      log,
 		recorder: recorder,
@@ -213,6 +222,18 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		sensors:  nil,
 		cfg:      *cfg,
 	}, nil
+}
+
+// Curve returns the curve the controller runs.
+//
+// Returns:
+//   - curve.Curve: a copy of the curve set, or of the configured one.
+func (c *Controller) Curve() curve.Curve {
+	if active := c.curve.Load(); active != nil {
+		return slices.Clone(*active)
+	}
+
+	return slices.Clone(c.cfg.Policy.Curve)
 }
 
 // Override returns the active override.
@@ -259,6 +280,35 @@ func (c *Controller) Run(ctx context.Context) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// SetCurve replaces the curve, taking effect at the next tick. The hard
+// limits still govern every speed it gives.
+//
+// Parameters:
+//   - replacement: the curve, or nil for the configured one.
+//
+// Returns:
+//   - error: [ErrCurve] for a curve the policy cannot run.
+func (c *Controller) SetCurve(replacement curve.Curve) error {
+	if replacement == nil {
+		c.curve.Store(nil)
+
+		return nil
+	}
+
+	policy := c.cfg.Policy
+
+	policy.Curve = slices.Clone(replacement)
+
+	err := policy.Validate()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrCurve, err)
+	}
+
+	c.curve.Store(&policy.Curve)
+
+	return nil
 }
 
 // SetOverride replaces the override, taking effect at the next tick.
@@ -315,7 +365,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
-		sample.Decision = c.cfg.Policy.Decide(sample.Readings)
+		sample.Decision = c.policy().Decide(sample.Readings)
 
 		if override := c.activeOverride(ctx, sample.Time); override != nil {
 			sample.Decision = override.apply(sample.Decision)
@@ -392,6 +442,19 @@ func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Overrid
 	}
 
 	return nil
+}
+
+// policy returns the policy with the curve the controller runs.
+//
+// Returns:
+//   - Policy: the policy.
+func (c *Controller) policy() Policy {
+	policy := c.cfg.Policy
+	if active := c.curve.Load(); active != nil {
+		policy.Curve = *active
+	}
+
+	return policy
 }
 
 // read discovers the sensors when needed and reads them into the sample.

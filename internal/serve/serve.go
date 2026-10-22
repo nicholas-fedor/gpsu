@@ -153,8 +153,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	defer past.close(ctx)
 
 	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
+	chosen, targets := s.curves(cfg, past)
 
-	site, err := s.openSite(ctx, cfg, past, book, tracker)
+	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen)
 	if err != nil {
 		return err
 	}
@@ -169,7 +170,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 		return err
 	}
 
-	book.controllers = controllers
+	book.controllers, targets.controllers = controllers, controllers
+
+	chosen.Apply(ctx)
 	book.restore(ctx, s.log)
 
 	listener, err := s.listen(ctx, "tcp", cfg.MetricsListen)

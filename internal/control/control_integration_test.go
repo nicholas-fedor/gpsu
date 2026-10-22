@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 )
 
@@ -383,6 +384,40 @@ func TestOverrideFixed(t *testing.T) {
 	}
 
 	assert.Equal(t, uint8(10), sample.Command.Percent, "the minimum holds")
+}
+
+// TestSetCurve covers replacing the curve while the controller runs. The
+// next tick follows it, and the slew limit still holds a fall to 5 points a
+// tick. A curve the policy cannot run is refused and changes nothing. Nil
+// goes back to the configured curve.
+func TestSetCurve(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	configured := controller.Curve()
+
+	loud := curve.Curve{{Temp: 30, Percent: 60}, {Temp: 70, Percent: 60}}
+	require.NoError(t, controller.SetCurve(loud))
+	assert.Equal(t, loud, controller.Curve())
+
+	loud[0].Percent = 99
+	assert.InDelta(t, 60, controller.Curve()[0].Percent, 0, "the controller keeps its own copy")
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, uint8(60), sample.Command.Percent)
+	assert.Equal(t, uint8(60), link.Fans().Speed)
+
+	require.NoError(t, controller.SetCurve(curve.Curve{{Temp: 30, Percent: 20}, {Temp: 70, Percent: 20}}))
+
+	sample = controller.Tick(t.Context())
+	assert.Equal(t, uint8(55), sample.Command.Percent, "the slew limit holds the fall to 5 points")
+
+	require.ErrorIs(t, controller.SetCurve(curve.Curve{{Temp: 80, Percent: 20}}), control.ErrCurve,
+		"a curve that starts past the handoff temperature is refused")
+	assert.InDelta(t, 20, controller.Curve()[0].Percent, 0)
+
+	require.NoError(t, controller.SetCurve(nil))
+	assert.Equal(t, configured, controller.Curve())
 }
 
 // TestOverrideAuto covers handing off by override. It also covers a fixed
