@@ -1649,6 +1649,11 @@ linters:
         # the package as <name>UI.
         - pkg: github.com/nicholas-fedor/gpsu/internal/web/ui/(\w+)
           alias: ${1}UI
+        # A command's use case under internal/client shares its name with the
+        # command, and sometimes with a server-side package such as
+        # internal/status. A file that needs both aliases it as <name>Client.
+        - pkg: github.com/nicholas-fedor/gpsu/internal/client/(\w+)
+          alias: ${1}Client
         # Every package's mocks are named mocks. A test that needs another
         # package's mocks beside its own aliases them as <name>Mocks.
         - pkg: github.com/nicholas-fedor/gpsu/internal/web/pages/(\w+)/mocks

@@ -149,6 +149,12 @@ The metrics listener serves Prometheus metrics at `/metrics`. It also serves liv
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select them by. `gpsu handoff` gives fan control back to the iDRAC at once.
 
+`gpsu status` asks a running gpsu who controls each server's fans. It also shows the latest readings. `--server` or `$GPSU_SERVER` names the server. A personal API token from My account goes in `$GPSU_TOKEN`:
+
+```bash
+GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
+```
+
 ## Supported hardware
 
 gpsu is developed against a PowerEdge R730xd with iDRAC8. It sends Dell's OEM fan commands, which iDRAC7 and iDRAC8 accept. iDRAC9 firmware from 3.30.30.30 onward is reported to reject them.

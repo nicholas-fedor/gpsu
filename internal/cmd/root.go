@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
+	statusCmd "github.com/nicholas-fedor/gpsu/internal/cmd/status"
 	versionCmd "github.com/nicholas-fedor/gpsu/internal/cmd/version"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 )
@@ -51,6 +52,9 @@ gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idr
 # Control the fans of every server in /etc/gpsu/config.yaml.
 gpsu serve
 
+# Show who controls each server's fans on a running gpsu.
+GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
+
 # Report the build metadata of the installed binary.
 gpsu version`,
 		Args: cobra.NoArgs,
@@ -61,6 +65,7 @@ gpsu version`,
 	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
+	root.AddCommand(statusCmd.NewCommand(ctx, deps.Stdout, deps.Reporter, deps.LookupEnv))
 	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
 	return root
@@ -85,6 +90,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Prober:    nil,
 		Handoffer: nil,
 		Daemon:    nil,
+		Reporter:  nil,
 		LookupEnv: nil,
 		ReadFile:  nil,
 	})

@@ -32,16 +32,20 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/client"
+	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // Client IDs.
@@ -448,6 +452,35 @@ func TestIntegrationAccess(t *testing.T) {
 
 	response, body = viewer.send(t, http.MethodPost, "/api/v1/users/me/tokens", token, viewer.bearer(t, "viewers"))
 	assert.Equal(t, http.StatusCreated, response.StatusCode, body)
+}
+
+// TestIntegrationClientStatus covers the status command's client against
+// the real server. A personal API token authenticates it, and it reads each
+// server. A token the server does not know is refused.
+func TestIntegrationClientStatus(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+
+	response, body := admin.send(t, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cli","duration":"1h"}`,
+		admin.bearer(t, "admins"))
+	require.Equal(t, http.StatusCreated, response.StatusCode, body)
+
+	var created rest.CreatedToken
+
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+
+	base, err := url.Parse(site.base)
+	require.NoError(t, err)
+
+	report, err := statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Token: secret.Secret(created.Secret)})
+	require.NoError(t, err)
+	require.Len(t, report.Servers, 1)
+	assert.Equal(t, "r730xd", report.Servers[0].Server.Name)
+
+	_, err = statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Token: "gpsu_unknown"})
+	require.ErrorIs(t, err, client.ErrUnauthorized)
 }
 
 // TestIntegrationOverride covers an override end to end. It is set over the

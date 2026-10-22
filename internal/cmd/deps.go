@@ -6,6 +6,7 @@ package cmd
 import (
 	"io"
 
+	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/serve"
@@ -32,6 +33,9 @@ type Dependencies struct {
 
 	// Daemon runs the controllers for the serve command.
 	Daemon serve.Daemon
+
+	// Reporter reads a running gpsu's servers for the status command.
+	Reporter status.Reporter
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

@@ -1,0 +1,62 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package status
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/spf13/cobra"
+
+	"github.com/nicholas-fedor/gpsu/internal/client/status"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/settings/flags"
+)
+
+// NewCommand returns the status command.
+//
+// Parameters:
+//   - ctx: cancellation for the request.
+//   - stdout: stream the table is written to.
+//   - reporter: reads the servers.
+//   - lookupEnv: reads the server and token variables.
+//
+// Returns:
+//   - *cobra.Command: the status command.
+func NewCommand(
+	ctx context.Context, stdout io.Writer, reporter status.Reporter, lookupEnv config.LookupEnv,
+) *cobra.Command {
+	clientFlags := &flags.Client{}
+
+	command := &cobra.Command{
+		Use:   "status",
+		Short: "Show who controls each server's fans and their latest readings",
+		Long: `Ask a running gpsu server who controls each server's fans. The table shows
+the hottest CPU and inlet temperatures, the mean fan speed, and the power.
+AGE is how long ago the server's latest tick ran.
+
+The request authenticates with a personal API token in $GPSU_TOKEN. Create
+one on the My account page.`,
+		Example: `# Show the servers of gpsu.example.
+GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example`,
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			cfg, err := clientFlags.Resolve(lookupEnv)
+			if err != nil {
+				return fmt.Errorf("status: %w", err)
+			}
+
+			report, err := reporter.Report(ctx, cfg)
+			if err != nil {
+				return fmt.Errorf("status of %s: %w", cfg.Server, err)
+			}
+
+			return status.Write(stdout, report)
+		},
+	}
+	clientFlags.Bind(command.Flags())
+
+	return command
+}
