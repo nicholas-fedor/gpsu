@@ -1,0 +1,143 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/a-h/templ"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
+)
+
+// shellFor returns a shell of one server for a role.
+//
+// Parameters:
+//   - role: the signed-in user's role.
+//
+// Returns:
+//   - Shell: the shell.
+func shellFor(role auth.Role) Shell {
+	return Shell{
+		Title: "Overview", Version: "v0.4.0", Theme: "dark", Active: "r730xd", UserName: "Sam Reyes",
+		CSRFToken: "token", Role: role,
+		Servers: []NavServer{{Name: "r730xd", Status: "11%", Tone: ui.ToneNormal}, {Name: "r720", Status: "iDRAC", Tone: ui.ToneWarn}},
+	}
+}
+
+// TestPage covers the page frame with its theme and hashed assets. The
+// active server is marked in the sidebar. The sign-out form carries the CSRF
+// token. Only admins see the admin pages.
+func TestPage(t *testing.T) {
+	t.Parallel()
+
+	admin := uitest.Render(t, Page(shellFor(auth.RoleAdmin)))
+
+	assert.Contains(t, admin, `data-theme="dark"`)
+	assert.Contains(t, admin, `<title>Overview · gpsu</title>`)
+	assert.Contains(t, admin, assets.Path("app.css"))
+	assert.Contains(t, admin, assets.Path("htmx.min.js"))
+	assert.Contains(t, admin, `href="/servers/r720"`)
+	assert.Contains(t, admin, `aria-current="page"`)
+	assert.Contains(t, admin, `name="_csrf" value="token"`)
+	assert.Contains(t, admin, `hx-headers:inherited="{&#34;X-Csrf-Token&#34;:&#34;token&#34;}"`)
+	assert.Less(t, strings.Index(admin, `name="htmx-config"`), strings.Index(admin, "htmx.min"),
+		"htmx reads its configuration as it loads")
+	assert.Contains(t, admin, `href="/settings"`)
+	assert.Contains(t, admin, ">Admin<")
+
+	viewer := shellFor(auth.RoleViewer)
+	viewer.Theme = ""
+
+	page := uitest.Render(t, Page(viewer))
+	assert.NotContains(t, page, "data-theme")
+	assert.NotContains(t, page, `href="/settings"`)
+	assert.Contains(t, page, ">Viewer<")
+}
+
+// TestPageChildren covers a page's content rendered inside the shell.
+func TestPageChildren(t *testing.T) {
+	t.Parallel()
+
+	content := templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
+		_, err := io.WriteString(w, "<p>content</p>")
+
+		return err
+	})
+
+	var html strings.Builder
+
+	require.NoError(t, Page(shellFor(auth.RoleViewer)).Render(templ.WithChildren(t.Context(), content), &html))
+	assert.Contains(t, html.String(), "<main")
+	assert.Contains(t, html.String(), "<p>content</p>")
+	assert.Empty(t, roleName(""))
+}
+
+// TestNavStatus covers a server's sidebar entry with its name and status. A
+// dot shows its tone.
+func TestNavStatus(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, NavStatus(NavServer{Name: "r730xd", Status: "iDRAC", Tone: ui.ToneWarn}))
+	assert.Contains(t, html, "r730xd")
+	assert.Contains(t, html, ">iDRAC<")
+	assert.Contains(t, html, dotClass(ui.ToneWarn))
+}
+
+// TestLiveBar covers the live bar. A live page follows the stream. A paused
+// page links to resume. A page without live updates gets no bar.
+func TestLiveBar(t *testing.T) {
+	t.Parallel()
+
+	live := shellFor(auth.RoleViewer)
+	live.Stream, live.Pause, live.AsOf = "/servers/r730xd/live", "/servers/r730xd?paused=1", "12:00:05"
+
+	html := uitest.Render(t, liveBar(live))
+	assert.Contains(t, html, `hx-sse:connect="/servers/r730xd/live"`)
+	assert.Contains(t, html, `data-as-of`)
+	assert.Contains(t, html, "12:00:05")
+	assert.Contains(t, html, `href="/servers/r730xd?paused=1"`)
+	assert.NotContains(t, html, "Resume")
+
+	paused := shellFor(auth.RoleViewer)
+	paused.Resume, paused.AsOf = "/servers/r730xd", "12:00:05"
+
+	html = uitest.Render(t, liveBar(paused))
+	assert.Contains(t, html, "Paused")
+	assert.Contains(t, html, `href="/servers/r730xd"`)
+	assert.NotContains(t, html, "hx-sse:connect", "a paused page follows no stream")
+	assert.NotContains(t, html, "data-as-of", "live updates leave a paused page alone")
+
+	assert.Empty(t, uitest.Render(t, liveBar(shellFor(auth.RoleViewer))))
+}
+
+// TestIsAdmin covers which roles see the admin pages.
+func TestIsAdmin(t *testing.T) {
+	t.Parallel()
+
+	for role, want := range map[auth.Role]bool{
+		auth.RoleAdmin: true, auth.RoleOperator: false, auth.RoleViewer: false, "": false,
+	} {
+		shell := Shell{Role: role}
+		assert.Equal(t, want, shell.IsAdmin(), "%+v", role)
+	}
+}
+
+// TestDotClass covers each tone's status dot, and the normal one for an
+// unknown tone.
+func TestDotClass(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "bg-critical", dotClass(ui.ToneCritical))
+	assert.Equal(t, "bg-warn", dotClass(ui.ToneWarn))
+	assert.Equal(t, dotClass(ui.ToneNormal), dotClass("unknown"))
+}

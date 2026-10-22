@@ -1643,6 +1643,11 @@ linters:
         # needs both aliases the command package as <name>Cmd.
         - pkg: github.com/nicholas-fedor/gpsu/internal/cmd/(\w+)
           alias: ${1}Cmd
+        # A page's ui package shares its name with the page, such as
+        # internal/web/ui/server. A file whose locals take that name aliases
+        # the package as <name>UI.
+        - pkg: github.com/nicholas-fedor/gpsu/internal/web/ui/(\w+)
+          alias: ${1}UI
         - pkg: github.com/gofiber/fiber/v3
           alias: fiber
         # Fiber's recover middleware would otherwise shadow the builtin.

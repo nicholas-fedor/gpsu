@@ -3,8 +3,8 @@
 
 // Package chart draws time series as SVG on the server.
 //
-// A chart takes any mix of series with an axis per unit, up to three, and
-// breaks a line where readings are missing. Each step's values show in a
-// tooltip, and a cursor follows the pointer with CSS alone, so a chart needs
-// no script and no inline style.
+// A chart takes any mix of series. Each unit gets its own axis, up to three.
+// A line breaks where readings are missing. Each step's values show in a
+// tooltip. A cursor follows the pointer with CSS alone. A chart needs no
+// script and no inline style.
 package chart

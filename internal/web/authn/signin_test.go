@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // TestBrowserSession covers signing in, the session it starts, the CSRF
@@ -73,7 +73,7 @@ func TestSignOutForm(t *testing.T) {
 	_, caller := fix.me(t, nil)
 
 	response, body := fix.do(t, http.MethodPost, "/auth/logout", http.Header{"Origin": {siteURL}},
-		url.Values{ui.CSRFField: {caller.CSRFToken}})
+		url.Values{layout.CSRFField: {caller.CSRFToken}})
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 	assert.Contains(t, body, "Signed out")
 	assert.Contains(t, body, `href="/auth/login"`)

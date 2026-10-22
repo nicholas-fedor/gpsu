@@ -1,13 +1,16 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package ui renders gpsu's web pages.
+// Package ui holds the parts that several of gpsu's web pages share.
 //
-// Pages are templ components rendered on the server. htmx, served from the
-// binary, is the only JavaScript: it swaps fragments the server renders and
-// follows the live event stream, so every page also works as plain HTML
-// forms and links. Charts are SVG drawn here, with no chart library.
+// It holds the tones a state reads in. It draws who controls a server's fans
+// and the tiles of its latest readings. Each page lives in its own
+// subpackage. Package chart draws the SVG charts.
 //
-// The stylesheet is built by Tailwind from the components, and package
-// assets embeds and serves it with the scripts and images.
+// Pages are templ components rendered on the server. htmx is the only
+// JavaScript. It swaps in fragments the server renders and follows the live
+// event stream. Every page also works as plain HTML forms and links.
+//
+// Tailwind builds the stylesheet from the components. Package assets embeds
+// and serves it with the scripts and images.
 package ui

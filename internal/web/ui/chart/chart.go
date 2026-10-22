@@ -63,8 +63,8 @@ type Line struct {
 	Dashed bool
 }
 
-// Point is one point of a series: the minimum, average, and maximum of
-// its readings over a step.
+// Point is one point of a series. It holds the minimum, average, and
+// maximum of its readings over a step.
 type Point struct {
 	// Time is the start of the step.
 	Time time.Time
@@ -82,8 +82,8 @@ type Point struct {
 // Color is one of the series palette's colors.
 type Color string
 
-// seriesClasses are a series color's classes for its line, its band, and
-// its legend swatch.
+// seriesClasses are a series color's classes. Each one styles the line, the
+// band, or the legend swatch.
 type seriesClasses struct {
 	// stroke colors its line.
 	stroke string
@@ -97,7 +97,7 @@ type seriesClasses struct {
 
 // plot is a chart's geometry, ready to draw.
 type plot struct {
-	// axes are the value axes, one per unit, the first on the left.
+	// axes are the value axes, one per unit. The first sits on the left.
 	axes []axis
 
 	// lines are the series' paths.
@@ -267,8 +267,8 @@ const (
 	halves = 2
 )
 
-// percentUnit is the unit of a percentage, whose axis always spans 0 to
-// 100%, so a fan speed reads in proportion to full speed.
+// percentUnit is the unit of a percentage. Its axis always spans 0 to 100%
+// so a fan speed reads in proportion to full speed.
 const percentUnit = "%"
 
 // Decimals of a value, by its magnitude.
@@ -341,9 +341,9 @@ func (c *Chart) extent(unit string) (low, high float64) {
 	return low, high
 }
 
-// formatTime formats a time label for a range: the clock time up to a day,
-// the weekday and time up to a week, and the date beyond. A zero range
-// formats a tooltip's full time.
+// formatTime formats a time label for a range. A range up to a day shows
+// the clock time. A range up to a week adds the weekday. A longer range
+// shows the date. A zero range formats a tooltip's full time.
 //
 // Parameters:
 //   - at: the time.
@@ -569,8 +569,8 @@ func (c *Chart) timeLabels(geometry *plot) []label {
 	return labels
 }
 
-// units returns the units of the chart's series, in the order they first
-// appear, at most maxAxes.
+// units returns the units of the chart's series in the order they first
+// appear. It returns at most maxAxes.
 //
 // Returns:
 //   - []string: the units.
@@ -660,8 +660,8 @@ func coordinates(across, down float64) string {
 	return fmt.Sprintf("%.1f,%.1f", across, down)
 }
 
-// FormatValue formats a value with no more decimals than it needs: none from
-// 100, one from 1, and two below.
+// FormatValue formats a value with no more decimals than it needs. A value
+// from 100 has none. A value from 1 has one. A smaller value has two.
 //
 // Parameters:
 //   - value: the value.

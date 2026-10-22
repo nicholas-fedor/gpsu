@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
 // widgetBuilder turns a dashboard's widgets into what a page draws, for one
@@ -129,11 +130,11 @@ var unitTexts = map[charts.Unit]string{
 //   - widget: the widget.
 //
 // Returns:
-//   - ui.WidgetView: the widget, ready to draw.
+//   - overview.Widget: the widget, ready to draw.
 //   - bool: false for a widget the caller's role may not see.
 //   - error: a failed query.
-func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (ui.WidgetView, bool, error) {
-	view := ui.WidgetView{
+func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (overview.Widget, bool, error) {
+	view := overview.Widget{
 		Chart: nil, Value: nil, Control: nil, ID: widget.ID, Title: widget.Title, Server: widget.Server,
 		Notice: "", Empty: "", Height: string(widget.Height), Events: nil, Width: widget.Width,
 	}
@@ -214,9 +215,9 @@ func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget
 //   - event: the event.
 //
 // Returns:
-//   - ui.EventView: the event.
+//   - overview.Event: the event.
 //   - bool: false for an event the widget does not list.
-func (b *widgetBuilder) eventOf(event *store.Event) (ui.EventView, bool) {
+func (b *widgetBuilder) eventOf(event *store.Event) (overview.Event, bool) {
 	detail := event.Detail
 	if b.policy.Can(access.SeeOverrideActors) {
 		detail = strings.TrimSpace(detail + " by " + event.Actor)
@@ -231,11 +232,11 @@ func (b *widgetBuilder) eventOf(event *store.Event) (ui.EventView, bool) {
 
 	switch event.Action {
 	case overrides.ActionSet:
-		return ui.EventView{Time: at, Label: "Override", Detail: detail, Tone: ui.ToneInfo}, true
+		return overview.Event{Time: at, Label: "Override", Detail: detail, Tone: ui.ToneInfo}, true
 	case overrides.ActionClear:
-		return ui.EventView{Time: at, Label: "Override ended", Detail: detail, Tone: ui.ToneNormal}, true
+		return overview.Event{Time: at, Label: "Override ended", Detail: detail, Tone: ui.ToneNormal}, true
 	default:
-		return ui.EventView{}, false
+		return overview.Event{}, false
 	}
 }
 
@@ -247,16 +248,16 @@ func (b *widgetBuilder) eventOf(event *store.Event) (ui.EventView, bool) {
 //   - widget: the events widget.
 //
 // Returns:
-//   - []ui.EventView: the events, newest first.
+//   - []overview.Event: the events, newest first.
 //   - error: a failed query.
-func (b *widgetBuilder) events(ctx context.Context, widget *dashboards.Widget) ([]ui.EventView, error) {
+func (b *widgetBuilder) events(ctx context.Context, widget *dashboards.Widget) ([]overview.Event, error) {
 	stored, err := b.app.deps.History.Events(ctx, eventScan)
 	if err != nil {
 		return nil, fmt.Errorf("read events: %w", err)
 	}
 
 	since := b.now.Add(-b.policy.Clamp(b.rangeOf(widget.Range)))
-	events := []ui.EventView{}
+	events := []overview.Event{}
 
 	for _, event := range stored {
 		if event.Server != widget.Server || event.Time.Before(since) || len(events) == maxEvents {
@@ -303,12 +304,12 @@ func (b *widgetBuilder) rangeOf(span access.Range) time.Duration {
 //   - view: the widget so far.
 //
 // Returns:
-//   - ui.WidgetView: the widget.
+//   - overview.Widget: the widget.
 //   - bool: false when the caller may chart none of its metrics.
 //   - error: a failed query.
 func (b *widgetBuilder) readings(
-	ctx context.Context, widget *dashboards.Widget, view ui.WidgetView,
-) (ui.WidgetView, bool, error) {
+	ctx context.Context, widget *dashboards.Widget, view overview.Widget,
+) (overview.Widget, bool, error) {
 	refs := make([]dashboards.SeriesRef, 0, len(widget.Series))
 	for _, ref := range widget.Series {
 		if charts.Allowed(b.policy, ref.Metric) {
@@ -500,11 +501,11 @@ func titleOr(title, fallback string) string {
 //   - drawn: the widget's chart of its one series.
 //
 // Returns:
-//   - *ui.ValueView: the value.
-func valueOf(drawn *chart.Chart) *ui.ValueView {
+//   - *overview.Value: the value.
+func valueOf(drawn *chart.Chart) *overview.Value {
 	line := drawn.Lines[0]
 	if len(line.Points) == 0 {
-		return &ui.ValueView{Spark: nil, Text: "–", Unit: strings.TrimSpace(line.Unit), Note: "No readings in range."}
+		return &overview.Value{Spark: nil, Text: "–", Unit: strings.TrimSpace(line.Unit), Note: "No readings in range."}
 	}
 
 	spark := *drawn
@@ -513,7 +514,7 @@ func valueOf(drawn *chart.Chart) *ui.ValueView {
 
 	latest := line.Points[len(line.Points)-1]
 
-	return &ui.ValueView{
+	return &overview.Value{
 		Spark: &spark, Text: chart.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
 		Note: "As of " + latest.Time.Add(drawn.Step).In(drawn.Location).Format("15:04"),
 	}

@@ -17,7 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
 )
 
 // errBadOverride says an override form cannot be read.
@@ -70,7 +70,7 @@ func (s *Pages) reviewOverride(c fiber.Ctx) error {
 		server.Confirm = confirmOf(server.Name, request, s.now().In(locationOf(view.preferences)), view.preferences)
 	}
 
-	return render(c, view.shell, ui.Server(server))
+	return render(c, view.shell, serverUI.Page(server))
 }
 
 // setOverride sets the override a confirmed review asks for, then shows the
@@ -123,7 +123,7 @@ func (s *Pages) serverError(c fiber.Ctx, cause error) error {
 
 	c.Status(fiber.StatusBadRequest)
 
-	return render(c, view.shell, ui.Server(server))
+	return render(c, view.shell, serverUI.Page(server))
 }
 
 // activeOverride describes a server's override in effect, with who set it
@@ -134,14 +134,14 @@ func (s *Pages) serverError(c fiber.Ctx, cause error) error {
 //   - server: the server's name.
 //
 // Returns:
-//   - *ui.ActiveOverride: the override, or nil for none.
-func (s *Pages) activeOverride(view *page, server string) *ui.ActiveOverride {
+//   - *serverUI.ActiveOverride: the override, or nil for none.
+func (s *Pages) activeOverride(view *page, server string) *serverUI.ActiveOverride {
 	override := s.deps.Overrides.Get(server)
 	if override == nil {
 		return nil
 	}
 
-	active := &ui.ActiveOverride{
+	active := &serverUI.ActiveOverride{
 		Label: "Fixed at " + strconv.FormatFloat(override.Percent, 'f', 0, 64) + "%",
 		Ends:  "Ends at " + clockTime(override.Expires.In(locationOf(view.preferences)), view.preferences) + ".",
 		By:    "", CanEnd: view.caller.User.Role.Allows(auth.RoleOperator),
@@ -167,11 +167,11 @@ func (s *Pages) activeOverride(view *page, server string) *ui.ActiveOverride {
 //   - config: the server's configuration.
 //
 // Returns:
-//   - *ui.OverrideForm: the form.
-func overrideForm(caller *users.Caller, server string, config *control.Config) *ui.OverrideForm {
-	form := &ui.OverrideForm{
+//   - *serverUI.OverrideForm: the form.
+func overrideForm(caller *users.Caller, server string, config *control.Config) *serverUI.OverrideForm {
+	form := &serverUI.OverrideForm{
 		Server: server, Percent: "40", MinPercent: strconv.FormatFloat(config.Limits.MinPercent, 'f', -1, 64),
-		Durations: make([]ui.DurationOption, 0, len(overrides.Presets)),
+		Durations: make([]serverUI.DurationOption, 0, len(overrides.Presets)),
 		CanFixed:  caller.User.Role.Allows(auth.RoleOperator), CanHandOff: caller.Access.Can(access.HandToIDRAC),
 	}
 
@@ -180,7 +180,7 @@ func overrideForm(caller *users.Caller, server string, config *control.Config) *
 	}
 
 	for _, duration := range overrides.Presets {
-		form.Durations = append(form.Durations, ui.DurationOption{
+		form.Durations = append(form.Durations, serverUI.DurationOption{
 			Value: duration.String(), Label: durationLabel(duration), Selected: duration == overrides.DefaultDuration,
 		})
 	}
@@ -198,12 +198,12 @@ func overrideForm(caller *users.Caller, server string, config *control.Config) *
 //   - preferences: the caller's preferences.
 //
 // Returns:
-//   - *ui.OverrideConfirm: the question.
+//   - *serverUI.OverrideConfirm: the question.
 func confirmOf(
 	server string, request overrides.Request, now time.Time, preferences users.Preferences,
-) *ui.OverrideConfirm {
+) *serverUI.OverrideConfirm {
 	until := clockTime(now.Add(request.Duration), preferences)
-	confirm := &ui.OverrideConfirm{
+	confirm := &serverUI.OverrideConfirm{
 		Question: fmt.Sprintf("Run %s's fans at %g%% for %s?",
 			server, request.Percent, durationLabel(request.Duration)),
 		Detail: fmt.Sprintf("gpsu holds this speed within the hard limits until %s, and still hands off to the "+

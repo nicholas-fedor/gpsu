@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
 // testCurve returns a three-point curve that hands off at 75 °C, running
@@ -24,8 +26,8 @@ func testCurve() Curve {
 	}
 }
 
-// TestCurveExtent covers the temperatures a curve shows: its points, its
-// hand-off, and its operating point, or a default range for an empty curve.
+// TestCurveExtent covers the temperatures a curve shows. The hand-off and
+// the operating point widen the range. An empty curve gets a default range.
 func TestCurveExtent(t *testing.T) {
 	t.Parallel()
 
@@ -44,9 +46,10 @@ func TestCurveExtent(t *testing.T) {
 	assert.InDelta(t, fullSpeed, high, 0)
 }
 
-// TestCurveLayout covers a curve's geometry: one line through its points
-// from left to right, faster speeds higher up, the speed axis from 0 to
-// 100%, the floor band, the hand-off line, and the operating point.
+// TestCurveLayout covers a curve's geometry. One line runs through its
+// points from left to right. Faster speeds sit higher up. The speed axis
+// spans 0 to 100%. The floor band, the hand-off line, and the operating
+// point each get a place.
 func TestCurveLayout(t *testing.T) {
 	t.Parallel()
 
@@ -82,12 +85,12 @@ func TestCurveLayout(t *testing.T) {
 	assert.Nil(t, empty.now)
 }
 
-// TestCurveSVG covers the drawn curve: its title, its line, the hand-off
-// line, the operating point, and no inline styles.
+// TestCurveSVG covers the drawn curve with its title and line. It checks the
+// hand-off line and the operating point. It uses no inline styles.
 func TestCurveSVG(t *testing.T) {
 	t.Parallel()
 
-	svg := render(t, CurveSVG(testCurve(), "Fan speed for each control temperature"))
+	svg := uitest.Render(t, CurveSVG(testCurve(), "Fan speed for each control temperature"))
 	assert.Contains(t, svg, `aria-label="Fan speed for each control temperature"`)
 	assert.Contains(t, svg, `viewBox="0 0 600 240"`)
 	assert.Contains(t, svg, "stroke-accent")
@@ -96,7 +99,7 @@ func TestCurveSVG(t *testing.T) {
 	assert.Equal(t, 3, strings.Count(svg, `r="3.5"`))
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	bare := render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
+	bare := uitest.Render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
 	assert.NotContains(t, bare, "stroke-critical")
 	assert.NotContains(t, bare, "now ")
 }

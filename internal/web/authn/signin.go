@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // Session keys. Every value is a string, so the session needs no registered
@@ -172,7 +172,7 @@ func signedOut(c fiber.Ctx) error {
 
 	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
 
-	err := ui.SignedOut(version.Version).Render(c.Context(), c.Response().BodyWriter())
+	err := layout.SignedOut(version.Version).Render(c.Context(), c.Response().BodyWriter())
 	if err != nil {
 		return fmt.Errorf("render signed out: %w", err)
 	}

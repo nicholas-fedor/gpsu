@@ -1,0 +1,26 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// Live is one live update: fragments that replace the parts of the page a
+// new sample changes, wherever they appear.
+templ Live(update LiveUpdate) {
+	<span hx-swap-oob={ "innerHTML:[data-nav-status='" + update.Server + "']" }>
+		@NavStatus(update.Nav)
+	</span>
+	<div hx-swap-oob={ "innerHTML:[data-control='" + update.Server + "']" }>
+		@ui.ControlInner(update.Control)
+	</div>
+	<span hx-swap-oob={ "innerHTML:[data-control-badge='" + update.Server + "']" }>
+		@ui.ControlBadge(update.Control)
+	</span>
+	if update.Tiles != nil {
+		<div hx-swap-oob={ "innerHTML:[data-tiles='" + update.Server + "']" }>
+			@ui.Tiles(update.Tiles)
+		</div>
+	}
+	<span hx-swap-oob="innerHTML:[data-as-of]">{ update.AsOf }</span>
+}

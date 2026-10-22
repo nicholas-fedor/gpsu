@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // page is what a page handler has after the signed-in check: the caller,
@@ -27,7 +28,7 @@ type page struct {
 	preferences users.Preferences
 
 	// shell is the page's shell.
-	shell ui.Shell
+	shell layout.Shell
 
 	// caller is the signed-in user.
 	caller users.Caller
@@ -71,10 +72,10 @@ func (s *Pages) pageOf(c fiber.Ctx, title, active string) (page, error) {
 		theme = ""
 	}
 
-	shell := ui.Shell{
+	shell := layout.Shell{
 		Title: title, Version: version.Version, Theme: theme, Active: active, UserName: caller.User.Name,
 		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
-		Servers: make([]ui.NavServer, 0, len(s.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
+		Servers: make([]layout.NavServer, 0, len(s.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
 		Resume: "", AsOf: "As of " + s.now().In(locationOf(preferences)).Format(asOfLayout),
 	}
 
@@ -90,7 +91,9 @@ func (s *Pages) pageOf(c fiber.Ctx, title, active string) (page, error) {
 	for _, server := range s.deps.Live.Servers() {
 		state := s.controlOf(server.Name)
 
-		shell.Servers = append(shell.Servers, ui.NavServer{Name: server.Name, Status: state.short, Tone: state.tone})
+		shell.Servers = append(shell.Servers, layout.NavServer{
+			Name: server.Name, Status: state.short, Tone: state.tone,
+		})
 	}
 
 	return page{preferences: preferences, shell: shell, caller: caller}, nil
@@ -105,10 +108,10 @@ func (s *Pages) pageOf(c fiber.Ctx, title, active string) (page, error) {
 //
 // Returns:
 //   - error: a failure to write.
-func render(c fiber.Ctx, shell ui.Shell, content templ.Component) error {
+func render(c fiber.Ctx, shell layout.Shell, content templ.Component) error {
 	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
 
-	err := ui.Page(shell).Render(templ.WithChildren(c.Context(), content), c.Response().BodyWriter())
+	err := layout.Page(shell).Render(templ.WithChildren(c.Context(), content), c.Response().BodyWriter())
 	if err != nil {
 		return fmt.Errorf("render page: %w", err)
 	}

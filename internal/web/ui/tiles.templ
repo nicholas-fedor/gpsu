@@ -1,0 +1,34 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+import "fmt"
+
+// Tiles are a server's latest readings, which live updates replace.
+templ Tiles(tiles []Tile) {
+	for _, tile := range tiles {
+		<div class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+			<span class="text-xs text-text-muted">{ tile.Label }</span>
+			<span class="flex items-baseline gap-1">
+				<span class="font-mono text-2xl">{ tile.Value }</span>
+				<span class="font-mono text-text-muted">{ tile.Unit }</span>
+			</span>
+			if tile.Gauge != nil {
+				@gauge(*tile.Gauge)
+			}
+			if tile.Note != "" {
+				<span class="text-xs text-text-subtle">{ tile.Note }</span>
+			}
+		</div>
+	}
+}
+
+// gauge draws a reading's place against its hand-off limit.
+templ gauge(g Gauge) {
+	<svg viewBox="0 0 100 4" preserveAspectRatio="none" class="my-1 h-1 w-full" aria-hidden="true">
+		<rect width="100" height="4" rx="2" class="fill-surface-muted"></rect>
+		<rect width={ fmt.Sprintf("%.1f", g.Fill) } height="4" rx="2" class="fill-text-subtle"></rect>
+		<rect x={ fmt.Sprintf("%.1f", g.Mark-0.75) } width="1.5" height="4" class="fill-critical"></rect>
+	</svg>
+}

@@ -1,0 +1,17 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+// ControlInner is who controls a server's fans: a badge and a detail.
+templ ControlInner(control ControlView) {
+	<span class={ "self-start rounded px-2 py-0.5 text-xs font-semibold", BadgeClass(control.Tone) }>{ control.Label }</span>
+	if control.Detail != "" {
+		<span class="text-xs text-text-muted">{ control.Detail }</span>
+	}
+}
+
+// ControlBadge is who controls a server's fans, as a badge.
+templ ControlBadge(control ControlView) {
+	<span class={ "rounded px-2 py-0.5 text-xs font-semibold", BadgeClass(control.Tone) }>{ control.Label }</span>
+}

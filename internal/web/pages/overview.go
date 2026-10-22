@@ -14,7 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
 // overview draws the Overview: the dashboard a request names, or else the
@@ -54,7 +54,7 @@ func (s *Pages) overview(c fiber.Ctx) error {
 		return err
 	}
 
-	return render(c, view.shell, ui.Dashboard(board))
+	return render(c, view.shell, overview.Page(board))
 }
 
 // board builds the drawn dashboard: its tabs, its owner when it is someone
@@ -67,18 +67,18 @@ func (s *Pages) overview(c fiber.Ctx) error {
 //   - current: the dashboard to draw.
 //
 // Returns:
-//   - ui.DashboardPage: the dashboard.
+//   - overview.View: the dashboard.
 //   - error: a failed query.
 func (s *Pages) board(
 	c fiber.Ctx, view *page, list []dashboards.Dashboard, current *dashboards.Dashboard,
-) (ui.DashboardPage, error) {
-	board := ui.DashboardPage{
-		Name: current.Name, SharedBy: "", Tabs: make([]ui.DashboardTab, 0, len(list)),
-		Widgets: make([]ui.WidgetView, 0, len(current.Layout.Widgets)), Hidden: 0,
+) (overview.View, error) {
+	board := overview.View{
+		Name: current.Name, SharedBy: "", Tabs: make([]overview.Tab, 0, len(list)),
+		Widgets: make([]overview.Widget, 0, len(current.Layout.Widgets)), Hidden: 0,
 	}
 
 	for _, dashboard := range list {
-		board.Tabs = append(board.Tabs, ui.DashboardTab{
+		board.Tabs = append(board.Tabs, overview.Tab{
 			ID: dashboard.ID, Name: dashboard.Name, Active: dashboard.ID == current.ID, Shared: dashboard.Shared,
 		})
 	}
@@ -100,7 +100,7 @@ func (s *Pages) board(
 	for i := range current.Layout.Widgets {
 		widget, visible, err := builder.build(c.Context(), &current.Layout.Widgets[i])
 		if err != nil {
-			return ui.DashboardPage{}, err
+			return overview.View{}, err
 		}
 
 		if visible {

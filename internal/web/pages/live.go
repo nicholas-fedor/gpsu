@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // asOfLayout formats when a page's readings are from.
@@ -105,8 +106,8 @@ func (s *Pages) liveUpdate(
 ) (string, error) {
 	state := s.controlOf(sample.Server)
 	location := locationOf(preferences)
-	update := ui.LiveUpdate{
-		Nav:     ui.NavServer{Name: sample.Server, Status: state.short, Tone: state.tone},
+	update := layout.LiveUpdate{
+		Nav:     layout.NavServer{Name: sample.Server, Status: state.short, Tone: state.tone},
 		Control: ui.ControlView{Server: sample.Server, Label: state.label, Detail: state.detail, Tone: state.tone},
 		Server:  sample.Server, AsOf: "As of " + sample.Time.In(location).Format(asOfLayout), Tiles: nil,
 	}
@@ -119,7 +120,7 @@ func (s *Pages) liveUpdate(
 
 	var html strings.Builder
 
-	err := ui.Live(update).Render(ctx, &html)
+	err := layout.Live(update).Render(ctx, &html)
 	if err != nil {
 		return "", fmt.Errorf("render live update: %w", err)
 	}

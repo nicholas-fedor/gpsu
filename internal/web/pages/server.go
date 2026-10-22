@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
 )
 
 // Server page layout.
@@ -64,7 +65,7 @@ func (s *Pages) server(c fiber.Ctx) error {
 		return err
 	}
 
-	return render(c, view.shell, ui.Server(server))
+	return render(c, view.shell, serverUI.Page(server))
 }
 
 // serverView builds the page of the server a request names: who controls
@@ -76,19 +77,19 @@ func (s *Pages) server(c fiber.Ctx) error {
 //
 // Returns:
 //   - page: the page's shell and caller.
-//   - ui.ServerPage: the server's page.
+//   - serverUI.View: the server's page.
 //   - error: a 404 for a server gpsu does not control, or a failed query.
-func (s *Pages) serverView(c fiber.Ctx) (page, ui.ServerPage, error) {
+func (s *Pages) serverView(c fiber.Ctx) (page, serverUI.View, error) {
 	name := c.Params("name")
 
 	config, ok := s.deps.Configs[name]
 	if !ok {
-		return page{}, ui.ServerPage{}, fiber.ErrNotFound
+		return page{}, serverUI.View{}, fiber.ErrNotFound
 	}
 
 	view, err := s.pageOf(c, name, name)
 	if err != nil {
-		return page{}, ui.ServerPage{}, err
+		return page{}, serverUI.View{}, err
 	}
 
 	var latest *live.Sample
@@ -100,7 +101,7 @@ func (s *Pages) serverView(c fiber.Ctx) (page, ui.ServerPage, error) {
 	state := s.controlOf(name)
 	degrees, convert := temperatureUnit(view.preferences)
 
-	server := ui.ServerPage{
+	server := serverUI.View{
 		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
 		Summary: summaryOf(&config, degrees, convert),
 		Control: ui.ControlView{Server: name, Label: state.label, Detail: state.detail, Tone: state.tone},
@@ -115,7 +116,7 @@ func (s *Pages) serverView(c fiber.Ctx) (page, ui.ServerPage, error) {
 
 	server.History, err = s.history(c, &view, name, span)
 	if err != nil {
-		return page{}, ui.ServerPage{}, err
+		return page{}, serverUI.View{}, err
 	}
 
 	return view, server, nil
@@ -188,9 +189,9 @@ func (s *Pages) history(c fiber.Ctx, view *page, name string, span access.Range)
 //   - active: the range shown.
 //
 // Returns:
-//   - []ui.RangeTab: the tabs.
-func rangeTabs(policy access.Policy, active access.Range) []ui.RangeTab {
-	tabs := make([]ui.RangeTab, 0, len(historyRanges))
+//   - []serverUI.Range: the tabs.
+func rangeTabs(policy access.Policy, active access.Range) []serverUI.Range {
+	tabs := make([]serverUI.Range, 0, len(historyRanges))
 
 	for _, span := range historyRanges {
 		length, _ := span.Duration()
@@ -198,7 +199,7 @@ func rangeTabs(policy access.Policy, active access.Range) []ui.RangeTab {
 			continue
 		}
 
-		tabs = append(tabs, ui.RangeTab{Label: string(span), Href: "?range=" + string(span), Active: span == active})
+		tabs = append(tabs, serverUI.Range{Label: string(span), Href: "?range=" + string(span), Active: span == active})
 	}
 
 	return tabs
@@ -326,14 +327,14 @@ func curveOf(
 //   - convert: converts a Celsius temperature to it.
 //
 // Returns:
-//   - []ui.Limit: the rows.
-func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []ui.Limit {
+//   - []serverUI.Limit: the rows.
+func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []serverUI.Limit {
 	mode := "active"
 	if config.Observe {
 		mode = "observe"
 	}
 
-	limits := []ui.Limit{
+	limits := []serverUI.Limit{
 		{Label: "Mode", Value: mode},
 		{Label: "CPU temperature", Value: string(config.Policy.Aggregate)},
 		{Label: "Interval", Value: config.Interval.String()},
@@ -346,13 +347,15 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 	}
 
 	if config.Policy.HandoffInlet > 0 {
-		limits = append(limits,
-			ui.Limit{Label: "Hand off at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert)})
+		limits = append(limits, serverUI.Limit{
+			Label: "Hand off at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
+		})
 	}
 
 	if config.Policy.HandoffExhaust > 0 {
-		limits = append(limits,
-			ui.Limit{Label: "Hand off at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert)})
+		limits = append(limits, serverUI.Limit{
+			Label: "Hand off at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
+		})
 	}
 
 	return limits

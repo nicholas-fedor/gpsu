@@ -99,8 +99,9 @@ const (
 	fullSpeed = 100
 )
 
-// extent returns the lowest and highest temperatures a curve shows: its
-// points, its hand-off, and its operating point.
+// extent returns the lowest and highest temperatures a curve shows. The
+// range covers the points and the hand-off. It also covers the operating
+// point.
 //
 // Returns:
 //   - low: the lowest temperature.

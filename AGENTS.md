@@ -67,7 +67,7 @@ Prefer the standard library and small code written here over a dependency that d
   - `internal/web/rest` serves the JSON API under `/api/v1`, with the interfaces it consumes.
   - `internal/web/pages` builds each page's views from the domain services and renders them with `ui`, with the interfaces it consumes.
   - `internal/web/assets` embeds the static files and serves them under content-hashed names.
-  - `internal/web/ui` holds the templ components, and `internal/web/ui/chart` draws SVG charts. Neither reads a service.
+  - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. `overview` draws the Overview. `server` draws a server's page. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI`, such as `serverUI`.
 - `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
 - `internal/app` only wires dependencies, maps errors to exit codes, and adapts `log/slog` to the domain packages' `Logger` interfaces. It holds no use-case logic, and no other package touches `log/slog`.
 

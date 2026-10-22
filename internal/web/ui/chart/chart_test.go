@@ -8,28 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/a-h/templ"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
-
-// render renders a component to a string.
-//
-// Parameters:
-//   - t: the test.
-//   - component: the component.
-//
-// Returns:
-//   - string: the HTML.
-func render(t *testing.T, component templ.Component) string {
-	t.Helper()
-
-	var html strings.Builder
-
-	require.NoError(t, component.Render(t.Context(), &html))
-
-	return html.String()
-}
 
 // start is the first time of the test charts.
 var start = time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
@@ -93,9 +76,9 @@ func TestFormatValue(t *testing.T) {
 	}
 }
 
-// TestLayout covers a chart's geometry: an axis per unit with the second on
-// the right, lines that break where readings are missing, and a hover slot
-// per step that holds readings.
+// TestLayout covers a chart's geometry. Each unit gets an axis, and the
+// second sits on the right. Lines break where readings are missing. Each step
+// with readings gets a hover slot.
 func TestLayout(t *testing.T) {
 	t.Parallel()
 
@@ -129,8 +112,8 @@ func TestLayout(t *testing.T) {
 	assert.Less(t, banded.axes[0].min, p.axes[0].min, "the band widens the axis")
 }
 
-// TestLayoutUnusual covers charts with no readings, more units than axes, and
-// labels for longer ranges and a 12-hour clock.
+// TestLayoutUnusual covers unusual charts. Some have no readings or more
+// units than axes. Others label longer ranges or use a 12-hour clock.
 func TestLayoutUnusual(t *testing.T) {
 	t.Parallel()
 
@@ -161,15 +144,15 @@ func TestLayoutUnusual(t *testing.T) {
 	assert.Equal(t, "10-21", chart.formatTime(start, 30*24*time.Hour))
 }
 
-// TestSVG covers the drawn chart: the axes, the paths in their colors,
-// the hover tooltips, and the legend.
+// TestSVG covers the drawn chart with its axes and colored paths. It also
+// checks the hover tooltips and the legend.
 func TestSVG(t *testing.T) {
 	t.Parallel()
 
 	chart := testChart()
 	chart.Band = true
 
-	svg := render(t, SVG(chart, "Last 24 hours"))
+	svg := uitest.Render(t, SVG(chart, "Last 24 hours"))
 	assert.Contains(t, svg, `aria-label="Last 24 hours"`)
 	assert.Contains(t, svg, `viewBox="0 0 600 200"`)
 	assert.Contains(t, svg, "stroke-series-fan")
@@ -178,7 +161,7 @@ func TestSVG(t *testing.T) {
 	assert.Contains(t, svg, "<title>")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	legend := render(t, Legend(chart))
+	legend := uitest.Render(t, Legend(chart))
 	assert.Contains(t, legend, "Fan speed")
 	assert.Contains(t, legend, "bg-series-fan")
 }
