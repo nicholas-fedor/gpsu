@@ -81,4 +81,4 @@ Prefer the standard library and small code written here over a dependency that d
 - **A completion code other than 0x00 is an error,** never a silent success.
 - **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
 - **A failed login closes what it opened.** Once RAKP Message 4 is verified, the BMC holds a session. An iDRAC has only a few sessions. Every error path after that point sends Close Session.
-- **A refused login waits before the next.** An iDRAC can block an address after a few failed logins. The lanplus client backs off after each refusal and never retries a refused login on every tick. It resolves the password again at each login, so a rotated one needs no restart.
+- **A refused login waits before the next.** An iDRAC can block an address after a few failed logins. The lanplus client backs off after each refusal and never retries a refused login on every tick. It resolves the password again at each login, so a rotated one needs no restart. It keeps the last password the BMC accepted and falls back to it. Manual fan mode outlives a session, so gpsu must always be able to log in again to hand control back.

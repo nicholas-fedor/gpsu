@@ -131,3 +131,63 @@ func TestClientUnreadablePassword(t *testing.T) {
 	assert.Zero(t, client.retryAt)
 	assert.Zero(t, server.Opened())
 }
+
+// TestClientKeepsAcceptedPassword covers a password file that becomes
+// unreadable after a login, such as while a secret manager is down. The next
+// login uses the password the BMC last accepted, so gpsu can still hand fan
+// control back.
+func TestClientKeepsAcceptedPassword(t *testing.T) {
+	t.Parallel()
+
+	client, server, file, reads := fileClient(t, rotatedPassword)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+	require.NoError(t, os.Remove(file))
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Equal(t, int32(2), reads.Load())
+	assert.Equal(t, 2, server.Opened())
+}
+
+// TestClientFallsBack covers a password file that changes before the BMC
+// does. The BMC refuses the new password. The client logs in with the one it
+// last accepted and does not wait.
+func TestClientFallsBack(t *testing.T) {
+	t.Parallel()
+
+	client, server, file, _ := fileClient(t, rotatedPassword)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+	require.NoError(t, os.WriteFile(file, []byte("not-yet-on-the-bmc\n"), 0o600))
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Equal(t, 2, server.Opened())
+	assert.Zero(t, client.retryAt)
+	assert.Equal(t, secret.Secret(rotatedPassword), client.accepted)
+}
+
+// TestClientFallbackRefused covers a BMC that refuses both the new password
+// and the one it last accepted. The client waits as after any refusal and
+// reports the new password's refusal.
+func TestClientFallbackRefused(t *testing.T) {
+	t.Parallel()
+
+	client, _, file, _ := fileClient(t, rotatedPassword)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+	require.NoError(t, os.WriteFile(file, []byte("wrong\n"), 0o600))
+
+	client.accepted = "also-wrong"
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.ErrorIs(t, err, ErrAuthentication)
+	assert.NotZero(t, client.retryAt)
+}

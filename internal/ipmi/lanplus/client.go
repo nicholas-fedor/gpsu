@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
 // Client sends requests to one BMC over a session it opens on first use and
@@ -27,6 +28,12 @@ import (
 // Requests in the meantime fail with [ErrLoginBackoff] and never reach the
 // BMC. The password is resolved again at each login, so a rotated one is
 // picked up by the next attempt.
+//
+// The client keeps the last password the BMC accepted. Manual fan control
+// outlives a session, so handing control back needs a fresh login. The kept
+// password covers two cases. A source that fails, such as a secret manager
+// that is down, falls back to it. A new password the BMC refuses is tried
+// again with it, since a file can change before the BMC does.
 type Client struct {
 	// retryAt is when the next login may run, or the zero time for now.
 	retryAt time.Time
@@ -36,6 +43,9 @@ type Client struct {
 
 	// session is the current session, or nil when none is open.
 	session *Session
+
+	// accepted is the last password the BMC accepted, or "".
+	accepted secret.Secret
 
 	// cfg is the BMC configuration.
 	cfg Config
@@ -76,7 +86,8 @@ var _ ipmi.Sender = (*Client)(nil)
 //   - *Client: the client.
 func NewClient(cfg Config) *Client {
 	return &Client{
-		retryAt: time.Time{}, refused: nil, session: nil, cfg: cfg, backoff: LoginBackoff, mu: sync.Mutex{},
+		retryAt: time.Time{}, refused: nil, session: nil, accepted: "", cfg: cfg, backoff: LoginBackoff,
+		mu: sync.Mutex{},
 	}
 }
 
@@ -136,6 +147,46 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 	return resp, nil
 }
 
+// login opens a session with the password resolved now. It falls back to the
+// last accepted password when the source fails or the BMC refuses the new
+// one.
+//
+// Parameters:
+//   - ctx: cancellation and deadline for opening the session.
+//
+// Returns:
+//   - *Session: the session.
+//   - error: a failure to resolve the password with none accepted before, or
+//     a failure to open the session.
+func (c *Client) login(ctx context.Context) (*Session, error) {
+	password, err := c.cfg.Password.Resolve(ctx)
+	if err != nil {
+		if c.accepted == "" {
+			return nil, fmt.Errorf("lanplus: password: %w", err)
+		}
+
+		password = c.accepted
+	}
+
+	session, err := c.openWith(ctx, password)
+	if refusedLogin(err) && c.accepted != "" && password != c.accepted {
+		var fallbackErr error
+
+		session, fallbackErr = c.openWith(ctx, c.accepted)
+		if fallbackErr == nil {
+			return session, nil
+		}
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	c.accepted = password
+
+	return session, nil
+}
+
 // open opens a session unless the client is waiting after a refused login.
 // A refused login starts or lengthens the wait. A successful one ends it.
 //
@@ -151,9 +202,9 @@ func (c *Client) open(ctx context.Context) error {
 		return fmt.Errorf("%w until %s: %w", ErrLoginBackoff, c.retryAt.Format(time.RFC3339), c.refused)
 	}
 
-	session, err := Open(ctx, c.cfg)
+	session, err := c.login(ctx)
 	if err != nil {
-		if errors.Is(err, ErrAuthentication) || errors.Is(err, rmcpplus.ErrStatus) {
+		if refusedLogin(err) {
 			c.retryAt, c.refused = now.Add(c.backoff), err
 			c.backoff = min(loginBackoffGrowth*c.backoff, MaxLoginBackoff)
 		}
@@ -164,4 +215,33 @@ func (c *Client) open(ctx context.Context) error {
 	c.session, c.retryAt, c.refused, c.backoff = session, time.Time{}, nil, LoginBackoff
 
 	return nil
+}
+
+// openWith opens a session with one password.
+//
+// Parameters:
+//   - ctx: cancellation and deadline for opening the session.
+//   - password: the password.
+//
+// Returns:
+//   - *Session: the session.
+//   - error: a failure to open the session.
+func (c *Client) openWith(ctx context.Context, password secret.Secret) (*Session, error) {
+	cfg := c.cfg
+
+	cfg.Password = password
+
+	return Open(ctx, cfg)
+}
+
+// refusedLogin reports whether the BMC refused a login, as opposed to the
+// login failing before it reached the BMC.
+//
+// Parameters:
+//   - err: the login's error.
+//
+// Returns:
+//   - bool: true for a refusal.
+func refusedLogin(err error) bool {
+	return errors.Is(err, ErrAuthentication) || errors.Is(err, rmcpplus.ErrStatus)
 }

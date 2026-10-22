@@ -17,7 +17,7 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 ## What it does
 
-- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit, and so does gpsu stopping.
+- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit, and so does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed, and the metrics show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
 - **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Each one signs in through your identity provider.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.
@@ -37,7 +37,7 @@ servers:
     template: balanced
 ```
 
-`passwordFile` names a file that holds the iDRAC password, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins.
+`passwordFile` names a file that holds the iDRAC password, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
 
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
