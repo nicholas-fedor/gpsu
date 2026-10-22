@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
 // Dashboards keeps the dashboards users build.
@@ -188,7 +189,7 @@ func (s *App) updateDashboard(c fiber.Ctx) error {
 // Returns:
 //   - dashboards.Caller: the user.
 func dashboardCaller(c fiber.Ctx) dashboards.Caller {
-	caller := callerOf(c)
+	caller := authz.CallerOf(c)
 
 	return dashboards.Caller{Access: caller.Access, Subject: caller.User.Subject}
 }
@@ -205,7 +206,7 @@ func dashboardError(err error) error {
 	case errors.Is(err, dashboards.ErrInvalid):
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	case errors.Is(err, dashboards.ErrForbidden):
-		return errNoCapability
+		return authz.ErrForbidden
 	case errors.Is(err, dashboards.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "dashboard not found")
 	case errors.Is(err, dashboards.ErrTooMany):

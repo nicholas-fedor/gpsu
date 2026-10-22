@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // site is the API for the daemon's lifetime. A nil *site is no API, and
@@ -29,8 +30,8 @@ type site struct {
 	// app serves the API.
 	app *web.App
 
-	// live is the servers' live state.
-	live *web.Live
+	// hub is the servers' live state.
+	hub *live.Hub
 
 	// listener is the API's bound listener.
 	listener net.Listener
@@ -67,7 +68,7 @@ func (s *Service) openSite(
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
 	}
 
-	servers := make([]web.Server, 0, len(cfg.Targets))
+	servers := make([]live.Server, 0, len(cfg.Targets))
 	names := make([]string, 0, len(cfg.Targets))
 
 	for i := range cfg.Targets {
@@ -75,12 +76,12 @@ func (s *Service) openSite(
 
 		names = append(names, target.Name)
 
-		servers = append(servers, web.Server{
+		servers = append(servers, live.Server{
 			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
 		})
 	}
 
-	live := web.NewLive(servers)
+	hub := live.New(servers)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 	boards := dashboards.New(dashboards.Config{
 		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: names,
@@ -98,9 +99,9 @@ func (s *Service) openSite(
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store),
-			Log:      s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+			Log:      s.log, Live: hub, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 		}),
-		live: live, listener: listener, done: sync.WaitGroup{}, started: false,
+		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
 	}, nil
 }
 
@@ -143,7 +144,7 @@ func (w *site) recorders(record recorders) recorders {
 		return record
 	}
 
-	return append(record, w.live)
+	return append(record, w.hub)
 }
 
 // start serves the API. A server that fails stops the daemon.

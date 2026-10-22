@@ -29,6 +29,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // Test clients and site.
@@ -177,8 +178,8 @@ func newFixture(t *testing.T) *fixture {
 	require.NoError(t, err)
 
 	roles := access.New(access.Config{Store: history, Now: time.Now, Log: discard{}})
-	live := NewLive([]Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
-	live.Record("r730xd", &control.Sample{
+	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
+	hub.Record("r730xd", &control.Sample{
 		Time: time.Unix(1000, 0), Mode: control.ModeManual, Sent: true,
 		Command:  control.Command{Reason: "", Mode: control.ModeManual, Percent: 12, Send: true},
 		Decision: control.Decision{Reason: "", ControlTemp: 56, Percent: 11, Handoff: false},
@@ -205,7 +206,7 @@ func newFixture(t *testing.T) *fixture {
 			Charts: charts.New(charts.Config{
 				Store: history, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
 			}),
-			Sessions: store.NewSessions(history), Log: discard{}, Live: live,
+			Sessions: store.NewSessions(history), Log: discard{}, Live: hub,
 			PublicURL: public, TrustedProxies: nil,
 		}),
 		provider: provider, history: history, cookies: make(map[string]string),

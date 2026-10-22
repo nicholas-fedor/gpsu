@@ -28,6 +28,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -145,7 +147,7 @@ type Deps struct {
 	Log control.Logger
 
 	// Live is the servers' live state.
-	Live *Live
+	Live *live.Hub
 
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
@@ -295,7 +297,7 @@ func (s *App) apiRoutes(v1 fiber.Router) {
 	v1.Get("/me", s.me)
 	v1.Get("/servers", s.servers)
 	v1.Get("/servers/:name", s.server)
-	v1.Get("/servers/:name/history", requireCapability(access.ChartReadings), s.history)
+	v1.Get("/servers/:name/history", authz.RequireCapability(access.ChartReadings), s.history)
 	v1.Get("/servers/:name/series", s.seriesCatalog)
 	v1.Get("/readings", s.readings)
 	v1.Get("/dashboards", s.listDashboards)
@@ -304,11 +306,11 @@ func (s *App) apiRoutes(v1 fiber.Router) {
 	v1.Put("/dashboards/:id", s.updateDashboard)
 	v1.Delete("/dashboards/:id", s.deleteDashboard)
 	v1.Get("/events", s.events())
-	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
+	v1.Get("/audit", authz.RequireRole(auth.RoleAdmin), s.auditLog)
 	v1.Put("/servers/:name/override", s.setOverride)
-	v1.Delete("/servers/:name/override", requireRole(auth.RoleOperator), s.clearOverride)
+	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 
-	admin, interactive := requireRole(auth.RoleAdmin), requireInteractive
+	admin, interactive := authz.RequireRole(auth.RoleAdmin), authz.RequireInteractive
 	v1.Get("/users", admin, s.listUsers)
 	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)
 	v1.Patch("/users/:subject", admin, interactive, s.changeUser)

@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
 // Overrides sets and clears the servers' overrides, applying them to the
@@ -95,7 +96,7 @@ func (s *App) clearOverride(c fiber.Ctx) error {
 		return fmt.Errorf("clear override: %w", err)
 	}
 
-	s.recordOn(c.Context(), callerOf(c).User.Subject, actionOverrideClear, name, "")
+	s.recordOn(c.Context(), authz.CallerOf(c).User.Subject, actionOverrideClear, name, "")
 
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -126,7 +127,7 @@ func (s *App) setOverride(c fiber.Ctx) error {
 		return errBadOverride
 	}
 
-	caller := callerOf(c)
+	caller := authz.CallerOf(c)
 
 	allowed := caller.User.Role.Allows(auth.RoleOperator)
 	if request.Kind == control.OverrideAuto {
@@ -134,7 +135,7 @@ func (s *App) setOverride(c fiber.Ctx) error {
 	}
 
 	if !allowed {
-		return errForbidden
+		return authz.ErrForbidden
 	}
 
 	actor := caller.User.Subject

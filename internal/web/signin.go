@@ -18,11 +18,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
-
-// callerKey keys the request's user in its locals.
-type callerKey struct{}
 
 // Session keys. Every value is a string, so the session needs no registered
 // types. The session holds only the login's ID: who the user is and what
@@ -66,12 +64,6 @@ var (
 	// with a browser.
 	errNotRegistered = fiber.NewError(fiber.StatusForbidden, "sign in with a browser first")
 
-	// errForbidden is a user whose role does not allow the request.
-	errForbidden = fiber.NewError(fiber.StatusForbidden, "not allowed for this role")
-
-	// errInteractive is a request a personal API token may not make.
-	errInteractive = fiber.NewError(fiber.StatusForbidden, "not allowed with a personal API token")
-
 	// errUnavailable is an identity provider that could not be reached.
 	errUnavailable = fiber.NewError(fiber.StatusServiceUnavailable, "identity provider unavailable")
 
@@ -97,11 +89,11 @@ func (s *App) authenticate(c fiber.Ctx) error {
 			return err
 		}
 
-		if caller.ReadOnly && !readOnlyAllows(c.Method()) {
-			return errReadOnly
+		if caller.ReadOnly && !authz.ReadOnlyAllows(c.Method()) {
+			return authz.ErrReadOnly
 		}
 
-		fiber.Locals(c, callerKey{}, caller)
+		authz.SetCaller(c, &caller)
 
 		return c.Next()
 	}
@@ -121,7 +113,7 @@ func (s *App) authenticate(c fiber.Ctx) error {
 		return accessError(err)
 	}
 
-	fiber.Locals(c, callerKey{}, caller)
+	authz.SetCaller(c, &caller)
 
 	return c.Next()
 }
@@ -356,17 +348,6 @@ func authError(err error) error {
 	}
 }
 
-// callerOf returns the request's user, set by authenticate.
-//
-// Parameters:
-//   - c: the request.
-//
-// Returns:
-//   - users.Caller: the user.
-func callerOf(c fiber.Ctx) users.Caller {
-	return fiber.Locals[users.Caller](c, callerKey{})
-}
-
 // clientOf describes the request's client for its login.
 //
 // Parameters:
@@ -395,39 +376,6 @@ func clientOf(c fiber.Ctx) users.Client {
 //   - bool: true when the header is present.
 func hasAuthorization(c fiber.Ctx) bool {
 	return c.Get(fiber.HeaderAuthorization) != ""
-}
-
-// requireInteractive refuses a request made with a personal API token, so a
-// leaked token cannot make more tokens or manage users.
-//
-// Parameters:
-//   - c: the request.
-//
-// Returns:
-//   - error: a 403 for a personal API token.
-func requireInteractive(c fiber.Ctx) error {
-	if callerOf(c).Via == users.ViaToken {
-		return errInteractive
-	}
-
-	return c.Next()
-}
-
-// requireRole refuses a user whose role does not allow what the route does.
-//
-// Parameters:
-//   - need: the role required.
-//
-// Returns:
-//   - fiber.Handler: the middleware.
-func requireRole(need auth.Role) fiber.Handler {
-	return func(c fiber.Ctx) error {
-		if !callerOf(c).User.Role.Allows(need) {
-			return errForbidden
-		}
-
-		return c.Next()
-	}
 }
 
 // safeNext returns a sign-in's landing path when it is a path on this site,

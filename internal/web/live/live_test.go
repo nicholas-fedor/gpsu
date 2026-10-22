@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package live
 
 import (
 	"errors"
@@ -21,7 +21,7 @@ import (
 func TestLive(t *testing.T) {
 	t.Parallel()
 
-	live := NewLive([]Server{{Name: "r730xd", IntervalSeconds: 10, Observe: true}})
+	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Observe: true}})
 
 	_, ok := live.Latest("r730xd")
 	assert.False(t, ok)
@@ -93,7 +93,7 @@ func TestSampleOf(t *testing.T) {
 func TestLiveDisconnect(t *testing.T) {
 	t.Parallel()
 
-	live := NewLive(nil)
+	live := New(nil)
 
 	mine, _, ok := live.Subscribe("u")
 	require.True(t, ok)

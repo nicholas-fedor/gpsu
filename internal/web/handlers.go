@@ -15,6 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // Me is the signed-in user as /api/v1/me shows them.
@@ -39,13 +41,13 @@ type Me struct {
 // ServerStatus is a server and its latest sample.
 type ServerStatus struct {
 	// Latest is the latest sample, or nil before the first tick.
-	Latest *Sample `json:"latest"`
+	Latest *live.Sample `json:"latest"`
 
 	// Override is the active override, or nil for none.
 	Override *control.Override `json:"override"`
 
 	// Server is the server.
-	Server Server `json:"server"`
+	Server live.Server `json:"server"`
 }
 
 // HistoryPage is a server's history over a span.
@@ -137,7 +139,7 @@ func (s *App) events() fiber.Handler {
 	// The retry hint is the stream's first frame, which also sends the
 	// response headers at once rather than with the first heartbeat.
 	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
-		subject := callerOf(c).User.Subject
+		subject := authz.CallerOf(c).User.Subject
 
 		samples, unsubscribe, ok := s.deps.Live.Subscribe(subject)
 		if !ok {
@@ -213,7 +215,7 @@ func (s *App) history(c fiber.Ctx) error {
 // Returns:
 //   - error: a failure to write.
 func (s *App) me(c fiber.Ctx) error {
-	caller := callerOf(c)
+	caller := authz.CallerOf(c)
 
 	return c.JSON(Me{
 		Access: caller.Access, Via: caller.Via, CSRFToken: csrf.TokenFromContext(c), User: caller.User,
@@ -279,7 +281,7 @@ func (s *App) spanOf(c fiber.Ctx) (store.Span, string, error) {
 		return store.Span{}, "", errBadSpan
 	}
 
-	if earliest := s.now().Add(-callerOf(c).Access.Clamp(s.now().Sub(from))); from.Before(earliest) {
+	if earliest := s.now().Add(-authz.CallerOf(c).Access.Clamp(s.now().Sub(from))); from.Before(earliest) {
 		from = earliest
 		if from.After(to) {
 			from = to
@@ -311,10 +313,10 @@ func (*App) now() time.Time {
 //
 // Returns:
 //   - ServerStatus: its status.
-func (s *App) status(c fiber.Ctx, server Server) ServerStatus {
+func (s *App) status(c fiber.Ctx, server live.Server) ServerStatus {
 	status := ServerStatus{Latest: nil, Override: s.deps.Overrides.Get(server.Name), Server: server}
 
-	if status.Override != nil && !callerOf(c).Access.Can(access.SeeOverrideActors) {
+	if status.Override != nil && !authz.CallerOf(c).Access.Can(access.SeeOverrideActors) {
 		hidden := *status.Override
 
 		hidden.Actor = ""

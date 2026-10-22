@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
 // LoginView is a login as its user or an admin sees it.
@@ -114,7 +115,7 @@ func (s *App) changeUser(c fiber.Ctx) error {
 
 	subject := subjectOf(c)
 
-	user, err := s.deps.Users.Change(c.Context(), callerOf(c).User.Subject, subject,
+	user, err := s.deps.Users.Change(c.Context(), authz.CallerOf(c).User.Subject, subject,
 		users.Change{Role: request.Role, Disabled: request.Disabled})
 	if err != nil {
 		return userError(err, errBadUserChange)
@@ -135,8 +136,8 @@ func (s *App) changeUser(c fiber.Ctx) error {
 //   - error: a 400 for a request that cannot be applied, or a 403 for a role
 //     that may not create tokens.
 func (s *App) createToken(c fiber.Ctx) error {
-	if !callerOf(c).Access.Can(access.CreateTokens) {
-		return errNoCapability
+	if !authz.CallerOf(c).Access.Can(access.CreateTokens) {
+		return authz.ErrForbidden
 	}
 
 	var request TokenRequest
@@ -167,7 +168,7 @@ func (s *App) createToken(c fiber.Ctx) error {
 // Returns:
 //   - error: a 404 for a token that is not the user's.
 func (s *App) deleteToken(c fiber.Ctx) error {
-	err := s.deps.Users.DeleteToken(c.Context(), callerOf(c).User.Subject, subjectOf(c), c.Params("id"))
+	err := s.deps.Users.DeleteToken(c.Context(), authz.CallerOf(c).User.Subject, subjectOf(c), c.Params("id"))
 	if err != nil {
 		return userError(err, errUnknownUser)
 	}
@@ -204,7 +205,7 @@ func (s *App) listLogins(c fiber.Ctx) error {
 		return fmt.Errorf("list logins: %w", err)
 	}
 
-	current := callerOf(c).LoginID
+	current := authz.CallerOf(c).LoginID
 	views := make([]LoginView, 0, len(logins))
 
 	for i := range logins {
@@ -259,7 +260,7 @@ func (s *App) listUsers(c fiber.Ctx) error {
 // Returns:
 //   - error: a failed query.
 func (s *App) getPreferences(c fiber.Ctx) error {
-	preferences, err := s.deps.Users.Preferences(c.Context(), callerOf(c).User.Subject)
+	preferences, err := s.deps.Users.Preferences(c.Context(), authz.CallerOf(c).User.Subject)
 	if err != nil {
 		return fmt.Errorf("read preferences: %w", err)
 	}
@@ -283,7 +284,7 @@ func (s *App) putPreferences(c fiber.Ctx) error {
 		return errBadPreferences
 	}
 
-	err = s.deps.Users.SavePreferences(c.Context(), callerOf(c).User.Subject, preferences)
+	err = s.deps.Users.SavePreferences(c.Context(), authz.CallerOf(c).User.Subject, preferences)
 	if errors.Is(err, users.ErrInvalid) {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -305,7 +306,7 @@ func (s *App) putPreferences(c fiber.Ctx) error {
 func (s *App) revokeLogin(c fiber.Ctx) error {
 	subject := subjectOf(c)
 
-	err := s.deps.Users.RevokeLogin(c.Context(), callerOf(c).User.Subject, subject, c.Params("id"))
+	err := s.deps.Users.RevokeLogin(c.Context(), authz.CallerOf(c).User.Subject, subject, c.Params("id"))
 	if err != nil {
 		return userError(err, errUnknownUser)
 	}
@@ -323,8 +324,8 @@ func (s *App) revokeLogin(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 for another user.
 func (*App) self(c fiber.Ctx) error {
-	if subjectOf(c) != callerOf(c).User.Subject {
-		return errForbidden
+	if subjectOf(c) != authz.CallerOf(c).User.Subject {
+		return authz.ErrForbidden
 	}
 
 	return c.Next()
@@ -339,9 +340,9 @@ func (*App) self(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 for another user.
 func (*App) selfOrAdmin(c fiber.Ctx) error {
-	caller := callerOf(c)
+	caller := authz.CallerOf(c)
 	if subjectOf(c) != caller.User.Subject && !caller.User.Role.Allows(auth.RoleAdmin) {
-		return errForbidden
+		return authz.ErrForbidden
 	}
 
 	return c.Next()
@@ -358,7 +359,7 @@ func (*App) selfOrAdmin(c fiber.Ctx) error {
 func (s *App) signOutEverywhere(c fiber.Ctx) error {
 	subject := subjectOf(c)
 
-	err := s.deps.Users.SignOutEverywhere(c.Context(), callerOf(c).User.Subject, subject)
+	err := s.deps.Users.SignOutEverywhere(c.Context(), authz.CallerOf(c).User.Subject, subject)
 	if err != nil {
 		return userError(err, errUnknownUser)
 	}
@@ -398,7 +399,7 @@ func decodeStrict(body []byte, value any) error {
 func subjectOf(c fiber.Ctx) string {
 	subject := c.Params("subject")
 	if subject == me {
-		return callerOf(c).User.Subject
+		return authz.CallerOf(c).User.Subject
 	}
 
 	return subject

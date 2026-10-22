@@ -17,6 +17,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -71,7 +73,7 @@ func (s *App) signedIn(c fiber.Ctx) error {
 		return accessError(err)
 	}
 
-	fiber.Locals(c, callerKey{}, caller)
+	authz.SetCaller(c, &caller)
 
 	return c.Next()
 }
@@ -87,7 +89,7 @@ func (s *App) signedIn(c fiber.Ctx) error {
 //   - page: the caller, their preferences, and the shell.
 //   - error: a failed query.
 func (s *App) pageOf(c fiber.Ctx, title, active string) (page, error) {
-	caller := callerOf(c)
+	caller := authz.CallerOf(c)
 
 	preferences, err := s.deps.Users.Preferences(c.Context(), caller.User.Subject)
 	if err != nil {
@@ -134,9 +136,8 @@ func render(c fiber.Ctx, shell ui.Shell, content templ.Component) error {
 	return nil
 }
 
-// controlOf returns who controls a server's fans now: nobody known before
-// the first tick, the iDRAC after a failed read or a hand-off, a person's
-// override, or gpsu, which only watches in observe mode.
+// controlOf says who controls a server's fans now, in the sidebar's and the
+// fan control widget's words.
 //
 // Parameters:
 //   - server: the server's name.
@@ -145,47 +146,30 @@ func render(c fiber.Ctx, shell ui.Shell, content templ.Component) error {
 //   - controlState: who controls its fans.
 func (s *App) controlOf(server string) controlState {
 	latest, ok := s.deps.Live.Latest(server)
+	state := live.ControlOf(&latest, ok, s.deps.Overrides.Get(server))
+	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"
 
-	switch {
-	case !ok:
-		return controlState{short: "…", label: "Waiting", detail: "No readings yet.", tone: ui.ToneNormal}
-	case latest.ReadError != "":
+	switch state.Controller {
+	case live.ControllerUnreadable:
 		return controlState{
 			short: "no data", label: "No readings", detail: "The iDRAC has the fans.", tone: ui.ToneCritical,
 		}
-	case latest.Observe:
+	case live.ControllerObserve:
 		return controlState{short: "observe", label: "Observe", detail: "gpsu only watches.", tone: ui.ToneWarn}
+	case live.ControllerOverride:
+		ends := "Ends " + state.Expires.Format("15:04") + "."
+		if state.Override == control.OverrideAuto {
+			return controlState{short: "iDRAC", label: "Override · iDRAC", detail: ends, tone: ui.ToneInfo}
+		}
+
+		return controlState{short: percent + " ovr", label: "Override · " + percent, detail: ends, tone: ui.ToneInfo}
+	case live.ControllerIDRAC:
+		return controlState{short: "iDRAC", label: "iDRAC", detail: handoffDetail(state.Reason), tone: ui.ToneWarn}
+	case live.ControllerCurve:
+		return controlState{short: percent, label: "Curve · " + percent, detail: "", tone: ui.ToneNormal}
+	default:
+		return controlState{short: "…", label: "Waiting", detail: "No readings yet.", tone: ui.ToneNormal}
 	}
-
-	if override := s.deps.Overrides.Get(server); override != nil {
-		return overrideState(override)
-	}
-
-	if latest.Mode != control.ModeManual || latest.CommandPercent == nil {
-		return controlState{short: "iDRAC", label: "iDRAC", detail: handoffDetail(latest.Reason), tone: ui.ToneWarn}
-	}
-
-	percent := strconv.Itoa(int(*latest.CommandPercent)) + "%"
-
-	return controlState{short: percent, label: "Curve · " + percent, detail: "", tone: ui.ToneNormal}
-}
-
-// overrideState says who controls a server's fans during an override.
-//
-// Parameters:
-//   - override: the override.
-//
-// Returns:
-//   - controlState: its state.
-func overrideState(override *control.Override) controlState {
-	ends := "Ends " + override.Expires.Format("15:04") + "."
-	if override.Kind == control.OverrideAuto {
-		return controlState{short: "iDRAC", label: "Override · iDRAC", detail: ends, tone: ui.ToneInfo}
-	}
-
-	percent := strconv.FormatFloat(override.Percent, 'f', 0, 64) + "%"
-
-	return controlState{short: percent + " ovr", label: "Override · " + percent, detail: ends, tone: ui.ToneInfo}
 }
 
 // handoffDetail says why the iDRAC has the fans.

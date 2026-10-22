@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
 // Charts serves chartable series and their readings.
@@ -63,13 +64,13 @@ func (s *App) readings(c fiber.Ctx) error {
 		return err
 	}
 
-	result, err := s.deps.Charts.Read(c.Context(), callerOf(c).Access, query)
+	result, err := s.deps.Charts.Read(c.Context(), authz.CallerOf(c).Access, query)
 
 	switch {
 	case errors.Is(err, charts.ErrInvalid):
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	case errors.Is(err, charts.ErrForbidden):
-		return errNoCapability
+		return authz.ErrForbidden
 	case errors.Is(err, charts.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "series not found")
 	case err != nil:
@@ -92,7 +93,7 @@ func (s *App) seriesCatalog(c fiber.Ctx) error {
 		return errUnknownServer
 	}
 
-	catalog, err := s.deps.Charts.Catalog(c.Context(), name, callerOf(c).Access)
+	catalog, err := s.deps.Charts.Catalog(c.Context(), name, authz.CallerOf(c).Access)
 	if err != nil {
 		return fmt.Errorf("read series: %w", err)
 	}
