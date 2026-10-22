@@ -12,11 +12,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// testFile returns a backup of one user, setting, preference, dashboard, and
-// token.
+// testFile returns a backup of one of each thing it holds. That is a user,
+// setting, preference, dashboard, token, and curve revision.
 //
 // Returns:
 //   - File: the backup.
@@ -33,6 +34,15 @@ func testFile() File {
 			Tokens: []store.Token{{
 				Created: at, Expires: at.Add(time.Hour), ID: "t1", Subject: "nick", Name: "cron", SecretHash: []byte{1},
 			}},
+			Curves: &store.Curves{
+				Revisions: []store.Revision{{
+					Created: at, Server: "r730xd", Author: "nick", Reason: "quieter",
+					Curve: curve.Curve{{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}, ID: 3,
+				}},
+				States: []store.CurveState{{
+					Updated: at, Server: "r730xd", UpdatedBy: "nick", RevisionID: 3, Pinned: true, Learning: false,
+				}},
+			},
 		},
 	}
 }
@@ -71,6 +81,18 @@ func TestEncodeDecode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, file.Header(), read.Header())
 	assert.Equal(t, file.Snapshot(), read.Snapshot())
+}
+
+// TestDecodeWithoutCurves covers a backup made before gpsu kept curves. It
+// decodes with no curves, so a restore leaves them as they are.
+func TestDecodeWithoutCurves(t *testing.T) {
+	t.Parallel()
+
+	file, err := Decode(bytes.NewReader(gzipped(t, `{"header":{"format":1},"users":[]}`)))
+	require.NoError(t, err)
+
+	snapshot := file.Snapshot()
+	assert.Nil(t, snapshot.Curves)
 }
 
 // padded compresses a valid header behind more whitespace than a backup

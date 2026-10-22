@@ -6,13 +6,18 @@ package backup
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // Preview says what a restore of each section would change.
 type Preview struct {
+	// Curves is what restoring the curves would change, or nil for a backup
+	// without curves.
+	Curves *CurveChanges
 	// Settings names the settings a restore would change.
 	Settings []string
 
@@ -32,6 +37,23 @@ type Preview struct {
 
 	// Tokens counts the backup's API tokens.
 	Tokens int
+}
+
+// CurveChanges are what restoring the curves would change.
+type CurveChanges struct {
+	// Changes say, for each server whose curve would change, what it runs
+	// then.
+	Changes []string
+
+	// Revisions counts the backup's revisions.
+	Revisions int
+
+	// Gone counts the revisions made since the backup, which a restore
+	// removes.
+	Gone int
+
+	// Fresh reports that gpsu has no revisions now, as on a new deployment.
+	Fresh bool
 }
 
 // UserChanges are what restoring the users would change.
@@ -74,7 +96,79 @@ func (s *Service) Preview(ctx context.Context, actor string, file *File) (Previe
 		DashboardsGone: countMissing(current.Dashboards, restored.Dashboards, dashboardID),
 		TokensGone:     countMissing(current.Tokens, restored.Tokens, tokenID),
 		Dashboards:     len(restored.Dashboards), Tokens: len(restored.Tokens),
+		Curves: curvesPreview(current.Curves, restored.Curves),
 	}, nil
+}
+
+// curvesPreview says what restoring the curves would change.
+//
+// Parameters:
+//   - current: the curves now, or nil for none.
+//   - restored: the backup's curves, or nil for a backup without them.
+//
+// Returns:
+//   - *CurveChanges: the changes, or nil for a backup without curves.
+func curvesPreview(current, restored *store.Curves) *CurveChanges {
+	if restored == nil {
+		return nil
+	}
+
+	if current == nil {
+		current = &store.Curves{Revisions: nil, States: nil}
+	}
+
+	revisionID := func(revision store.Revision) string { return strconv.FormatInt(revision.ID, 10) }
+
+	return &CurveChanges{
+		Changes:   runningChanges(current.States, restored.States),
+		Revisions: len(restored.Revisions), Gone: countMissing(current.Revisions, restored.Revisions, revisionID),
+		Fresh: len(current.Revisions) == 0,
+	}
+}
+
+// runningChanges says, for each server whose running revision a restore
+// would change, what it runs then.
+//
+// Parameters:
+//   - current: the states now.
+//   - restored: the backup's states.
+//
+// Returns:
+//   - []string: the changes, by server name.
+func runningChanges(current, restored []store.CurveState) []string {
+	running := func(states []store.CurveState) map[string]int64 {
+		ids := make(map[string]int64, len(states))
+		for _, state := range states {
+			ids[state.Server] = state.RevisionID
+		}
+
+		return ids
+	}
+
+	now, then := running(current), running(restored)
+
+	servers := slices.Collect(maps.Keys(now))
+	for server := range then {
+		if _, ok := now[server]; !ok {
+			servers = append(servers, server)
+		}
+	}
+
+	slices.Sort(servers)
+
+	var changes []string
+
+	for _, server := range servers {
+		switch id := then[server]; id {
+		case now[server]:
+		case 0:
+			changes = append(changes, server+" goes back to its configured curve")
+		default:
+			changes = append(changes, server+" runs revision "+strconv.FormatInt(id, 10))
+		}
+	}
+
+	return changes
 }
 
 // countMissing counts what is now but not in the backup.

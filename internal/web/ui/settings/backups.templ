@@ -83,8 +83,9 @@ templ BackupsPage(view Backups) {
 	</div>
 }
 
-// review asks to confirm a restore. It says what each section would change,
-// and leaves the API tokens out unless the admin chooses them.
+// review asks to confirm a restore. It says what each section would change.
+// It leaves the API tokens out unless the admin chooses them. It offers the
+// curves only when the backup holds them.
 templ review(confirm Review, csrf string) {
 	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
 		<section
@@ -115,6 +116,14 @@ templ review(confirm Review, csrf string) {
 				}
 				@section("tokens", "API tokens", false) {
 					{ confirm.Tokens }
+				}
+				if confirm.Curves != "" {
+					@section("curves", "Curves", confirm.CurvesChosen) {
+						{ confirm.Curves }
+						for _, change := range confirm.CurveChanges {
+							<span class="block">{ change }.</span>
+						}
+					}
 				}
 				<p class="text-xs text-text-subtle">The audit log is never replaced. Restoring adds one entry.</p>
 				<div class="flex justify-end gap-3">

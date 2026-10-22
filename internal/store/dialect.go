@@ -35,6 +35,11 @@ type dialect struct {
 	// The statement is "" when the transaction alone does that.
 	lock func(key int64) string
 
+	// resetIdentity returns a statement that moves a table's ID sequence past
+	// its largest ID, after rows were written with their IDs. The statement
+	// is "" when the database finds the next ID itself.
+	resetIdentity func(table string) string
+
 	// migrationDir holds the database's numbered migrations.
 	migrationDir string
 }
@@ -93,12 +98,18 @@ var dialects = map[Driver]dialect{
 		// Every SQLite write transaction begins immediate and holds the
 		// database's write lock, so it needs no advisory lock.
 		lock: func(int64) string { return "" },
+		// An INTEGER PRIMARY KEY takes the next ID after the largest.
+		resetIdentity: func(string) string { return "" },
 	},
 	DriverPostgres: {
 		open:         openPostgres,
 		rebind:       func(query string) string { return query },
 		migrationDir: "migrations/postgres",
 		lock:         func(key int64) string { return fmt.Sprintf("SELECT pg_advisory_xact_lock(%d)", key) },
+		resetIdentity: func(table string) string {
+			return fmt.Sprintf("SELECT setval(pg_get_serial_sequence('%[1]s', 'id'), "+
+				"coalesce((SELECT max(id) FROM %[1]s), 0) + 1, false)", table)
+		},
 	},
 }
 

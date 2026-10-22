@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -15,6 +16,9 @@ import (
 // nothing short-lived. Sessions, logins, overrides, readings, and the audit
 // log stay out.
 type Snapshot struct {
+	// Curves are the curve revisions and states, or nil for a snapshot of a
+	// schema that has none.
+	Curves *Curves
 	// Users are every user.
 	Users []User
 
@@ -72,11 +76,22 @@ type Sections struct {
 
 	// Tokens replaces every API token whose owner exists.
 	Tokens bool
+
+	// Curves replaces every curve revision and state. A snapshot without
+	// curves leaves them as they are.
+	Curves bool
 }
 
-// MinSnapshotSchema is the oldest schema [Store.Snapshot] can read. Below
-// it, the tables a backup holds do not all exist yet.
-const MinSnapshotSchema = 6
+// Schemas a snapshot depends on.
+const (
+	// MinSnapshotSchema is the oldest schema [Store.Snapshot] can read. Below
+	// it, the tables a backup holds do not all exist yet.
+	MinSnapshotSchema = 6
+
+	// curvesSchema is the first schema with curve revisions. A snapshot of
+	// an older one holds no curves.
+	curvesSchema = 7
+)
 
 // Snapshot reads the state a backup keeps, consistently.
 //
@@ -92,11 +107,16 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, fmt.Errorf("store: begin: %w", err)
 	}
 
-	snapshot := Snapshot{Users: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil}
-
-	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
+	snapshot := Snapshot{Users: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil, Curves: nil}
+	reads := []func(context.Context, *sql.Tx, *Snapshot) error{
 		readUsers, readPreferences, readSettings, readDashboards, readTokens,
-	} {
+	}
+
+	if s.schema >= curvesSchema {
+		reads = append(reads, readCurves)
+	}
+
+	for _, read := range reads {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
 			break
@@ -175,6 +195,7 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 		{s.restoreSettings, sections.Settings},
 		{s.restoreDashboards, sections.Dashboards},
 		{s.restoreTokens, sections.Tokens},
+		{s.restoreCurves, sections.Curves && snapshot.Curves != nil},
 	} {
 		if step.on {
 			err = step.apply(ctx, tx, snapshot)
@@ -191,6 +212,62 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 
 	if before > 0 && after == 0 {
 		return ErrLastAdmin
+	}
+
+	return nil
+}
+
+// restoreCurves replaces every curve revision and state with the
+// snapshot's. The revisions keep their IDs, so the states still name them.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore, with curves.
+//
+// Returns:
+//   - error: a curve that does not encode, or a failed statement.
+func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	for _, statement := range []string{"DELETE FROM curve_states", "DELETE FROM curve_revisions"} {
+		err := s.exec(ctx, tx, statement)
+		if err != nil {
+			return err
+		}
+	}
+
+	for i := range snapshot.Curves.Revisions {
+		revision := &snapshot.Curves.Revisions[i]
+
+		points, err := json.Marshal(revision.Curve)
+		if err != nil {
+			return fmt.Errorf("encode curve: %w", err)
+		}
+
+		err = s.exec(ctx, tx,
+			"INSERT INTO curve_revisions ("+revisionColumns+") VALUES ($1, $2, $3, $4, $5, $6)", revision.ID,
+			revision.Server, revision.Created.UnixMilli(), revision.Author, revision.Reason, string(points))
+		if err != nil {
+			return err
+		}
+	}
+
+	if reset := s.dialect.resetIdentity("curve_revisions"); reset != "" {
+		err := s.exec(ctx, tx, reset)
+		if err != nil {
+			return err
+		}
+	}
+
+	for i := range snapshot.Curves.States {
+		state := &snapshot.Curves.States[i]
+
+		err := s.exec(ctx, tx, `INSERT INTO curve_states
+			(server, revision_id, pinned, learning, updated_ms, updated_by) VALUES ($1, $2, $3, $4, $5, $6)`,
+			state.Server, sql.NullInt64{Int64: state.RevisionID, Valid: state.RevisionID != 0}, state.Pinned,
+			state.Learning, state.Updated.UnixMilli(), state.UpdatedBy)
+		if err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -323,6 +400,72 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 	}
 
 	return nil
+}
+
+// readCurves reads every curve revision and state.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: where they go.
+//
+// Returns:
+//   - error: a failed query, or a stored curve that does not decode.
+func readCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	curves := &Curves{Revisions: []Revision{}, States: []CurveState{}}
+
+	err := readRows(ctx, tx, "SELECT "+revisionColumns+" FROM curve_revisions ORDER BY id", func(row *sql.Rows) error {
+		revision, scanned := scanRevision(row)
+
+		curves.Revisions = append(curves.Revisions, revision)
+
+		return scanned
+	})
+	if err != nil {
+		return err
+	}
+
+	err = readRows(ctx, tx, `SELECT server, revision_id, pinned, learning, updated_ms, updated_by FROM curve_states
+		ORDER BY server`, func(row *sql.Rows) error {
+		state, scanned := scanCurveState(row)
+
+		curves.States = append(curves.States, state)
+
+		return scanned
+	})
+	if err != nil {
+		return err
+	}
+
+	snapshot.Curves = curves
+
+	return nil
+}
+
+// scanCurveState reads one curve state from a row.
+//
+// Parameters:
+//   - row: the row, of server, revision_id, pinned, learning, updated_ms,
+//     and updated_by.
+//
+// Returns:
+//   - CurveState: the state.
+//   - error: a failed read.
+func scanCurveState(row *sql.Rows) (CurveState, error) {
+	var (
+		state     CurveState
+		revision  sql.NullInt64
+		updatedMS int64
+	)
+
+	err := row.Scan(&state.Server, &revision, &state.Pinned, &state.Learning, &updatedMS, &state.UpdatedBy)
+	if err != nil {
+		return CurveState{}, fmt.Errorf("curve state: %w", err)
+	}
+
+	state.RevisionID, state.Updated = revision.Int64, time.UnixMilli(updatedMS)
+
+	return state, nil
 }
 
 // readDashboards reads every dashboard into a snapshot.

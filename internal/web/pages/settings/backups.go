@@ -265,6 +265,7 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	sections := store.Sections{
 		Users: c.FormValue("users") == "on", Settings: c.FormValue("settings") == "on",
 		Dashboards: c.FormValue("dashboards") == "on", Tokens: c.FormValue("tokens") == "on",
+		Curves: c.FormValue("curves") == "on",
 	}
 
 	_, err = s.deps.Backups.Restore(c.Context(), authz.CallerOf(c).User.Subject, &file, sections)
@@ -319,15 +320,24 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 		settings = "Changes " + strings.Join(preview.Settings, ", ") + "."
 	}
 
-	return &settingsUI.Review{
+	review := &settingsUI.Review{
 		ID: id, Question: "Restore the backup from " + credentials.Stamp(file.Header().Created, &preferences) + "?",
 		Users: counted(preview.Users.Count, "user") + ". Logins are kept.", Settings: settings,
 		Dashboards: counted(preview.Dashboards, "dashboard") + ". " + gone(preview.DashboardsGone, "dashboard",
-			"made since go away"),
+			"goes away", "go away"),
 		Tokens: counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
-			"made since stop working"),
-		Changes: preview.Users.Changes, LocksOut: preview.Users.LocksOut,
-	}, nil
+			"stops working", "stop working"),
+		Curves: "", Changes: preview.Users.Changes, CurveChanges: nil, LocksOut: preview.Users.LocksOut,
+		CurvesChosen: false,
+	}
+
+	if curves := preview.Curves; curves != nil {
+		review.Curves = counted(curves.Revisions, "revision") + ". " + gone(curves.Gone, "revision",
+			"goes away", "go away")
+		review.CurveChanges, review.CurvesChosen = curves.Changes, curves.Fresh
+	}
+
+	return review, nil
 }
 
 // showBackups draws the Backups page. ?done= names a change just made.
@@ -406,16 +416,20 @@ func counted(count int, thing string) string {
 // Parameters:
 //   - count: how many.
 //   - thing: what, in the singular.
-//   - effect: what happens to them.
+//   - one: what happens to one, such as "goes away".
+//   - many: what happens to several, such as "go away".
 //
 // Returns:
 //   - string: the sentence.
-func gone(count int, thing, effect string) string {
-	if count == 0 {
+func gone(count int, thing, one, many string) string {
+	switch count {
+	case 0:
 		return "Nothing made since is lost."
+	case 1:
+		return "1 " + thing + " made since " + one + "."
+	default:
+		return counted(count, thing) + " made since " + many + "."
 	}
-
-	return counted(count, thing) + " " + effect + "."
 }
 
 // planOf says when backups are made and how many stay.

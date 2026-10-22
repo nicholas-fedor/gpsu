@@ -63,6 +63,7 @@ gpsu backs up what admins set up every day at 03:00 and keeps the newest 14.
 | Settings | Sessions and logins |
 | Dashboards | Overrides |
 | API tokens | The audit log |
+| Curve revisions | |
 
 The `backups` block changes where they go and when:
 
@@ -73,7 +74,7 @@ backups:
   keep: 14
 ```
 
-`at: "off"` turns the daily backup off. Admins manage backups on the Backups tab of Settings. A restore starts from a listed backup or an uploaded file. It shows what would change and lets the admin choose what to restore. Every restore first backs up the state it replaces. So does every upgrade of gpsu that changes the database. When that backup cannot be written, gpsu does not start and leaves the database as it was.
+`at: "off"` turns the daily backup off. Admins manage backups on the Backups tab of Settings. A restore starts from a listed backup or an uploaded file. It shows what would change and lets the admin choose what to restore. A backup made before gpsu kept curves leaves them as they are. Every restore first backs up the state it replaces. So does every upgrade of gpsu that changes the database. When that backup cannot be written, gpsu does not start and leaves the database as it was.
 
 The `api` block turns on the JSON API and browser sign-in, which always require OpenID Connect:
 

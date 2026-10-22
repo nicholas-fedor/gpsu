@@ -73,11 +73,22 @@ type Review struct {
 	// Tokens says what restoring the API tokens would do.
 	Tokens string
 
+	// Curves says what restoring the curves would do, or is "" for a backup
+	// without curves.
+	Curves string
+
 	// Changes name each user whose role or state goes back.
 	Changes []string
 
+	// CurveChanges name each server whose running curve would change.
+	CurveChanges []string
+
 	// LocksOut warns that the admin restoring would lose admin.
 	LocksOut bool
+
+	// CurvesChosen starts the curves chosen, as on a gpsu without curves of
+	// its own.
+	CurvesChosen bool
 }
 
 // Fact is one labeled value.

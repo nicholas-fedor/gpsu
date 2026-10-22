@@ -38,6 +38,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
@@ -802,7 +803,8 @@ func TestIntegrationSettings(t *testing.T) {
 // TestIntegrationBackups covers backups on their page against the real
 // services and the CSRF guard. A backup made now downloads. The download
 // uploads again as a multipart form and opens its review. Restoring it
-// first backs up the state it replaces.
+// first backs up the state it replaces. Restoring its curves removes the
+// revision made since.
 func TestIntegrationBackups(t *testing.T) {
 	t.Parallel()
 
@@ -810,9 +812,14 @@ func TestIntegrationBackups(t *testing.T) {
 	admin := site.browserFor(t, "nick").signIn(t, "admins")
 	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
 	csrf := admin.csrf(t)
+	kept := store.Revision{Server: "r730xd", Author: "nick", Reason: "kept", Curve: curve.Curve{{Temp: 40, Percent: 10}}}
+	require.NoError(t, site.store.AddRevision(t.Context(), &kept))
 
 	response, _ := admin.send(t, http.MethodPost, "/settings/backups", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
 	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	since := store.Revision{Server: "r730xd", Author: "gpsu", Reason: "since", Curve: kept.Curve}
+	require.NoError(t, site.store.AddRevision(t.Context(), &since))
 
 	_, body := admin.send(t, http.MethodGet, "/settings/backups", "", nil)
 	made := regexp.MustCompile(`/settings/backups/([^/"]+)/download`).FindStringSubmatch(body)
@@ -844,9 +851,14 @@ func TestIntegrationBackups(t *testing.T) {
 
 	id := strings.TrimPrefix(review, "/settings/backups?restore=")
 	response, _ = admin.send(t, http.MethodPost, "/settings/backups/"+id+"/restore", url.Values{
-		"_csrf": {csrf}, "users": {"on"}, "settings": {"on"},
+		"_csrf": {csrf}, "users": {"on"}, "settings": {"on"}, "curves": {"on"},
 	}.Encode(), formHeader)
 	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	revisions, err := site.store.Revisions(t.Context(), "r730xd", 10)
+	require.NoError(t, err)
+	require.Len(t, revisions, 1, "the revision made since the backup is gone")
+	assert.Equal(t, "kept", revisions[0].Reason)
 
 	_, body = admin.send(t, http.MethodGet, "/settings/backups?done=restored", "", nil)
 	assert.Contains(t, body, "Before restore")

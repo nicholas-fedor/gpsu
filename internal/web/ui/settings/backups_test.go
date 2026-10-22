@@ -76,4 +76,27 @@ func TestReview(t *testing.T) {
 	}
 
 	assert.NotContains(t, html, `name="tokens" value="on" checked`)
+	assert.NotContains(t, html, `name="curves"`, "a backup without curves offers none")
+}
+
+// TestReviewCurves covers the curves in a restore's review. They show what
+// would change for each server. They start chosen when asked.
+func TestReviewCurves(t *testing.T) {
+	t.Parallel()
+
+	for chosen, want := range map[bool]string{
+		true: `name="curves" value="on" checked`, false: `name="curves" value="on" class`,
+	} {
+		html := uitest.Render(t, BackupsPage(Backups{
+			Review: &Review{
+				ID: "20261021T100000Z-manual", Question: "Restore?", Curves: "2 revisions. Nothing made since is lost.",
+				CurveChanges: []string{"r730xd runs revision 1"}, CurvesChosen: chosen,
+			},
+			CSRFToken: "token",
+		}))
+
+		assert.Contains(t, html, want)
+		assert.Contains(t, html, "2 revisions. Nothing made since is lost.")
+		assert.Contains(t, html, "r730xd runs revision 1.")
+	}
 }

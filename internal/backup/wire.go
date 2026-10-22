@@ -6,6 +6,7 @@ package backup
 import (
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -26,8 +27,64 @@ type wire struct {
 
 	// Tokens are every API token.
 	Tokens []wireToken `json:"tokens"`
+
+	// Curves are the curve revisions and states, or nil for a backup made
+	// before gpsu kept curves.
+	Curves *wireCurves `json:"curves,omitempty"`
+
 	// Header describes the backup.
 	Header Header `json:"header"`
+}
+
+// wireCurves are the curve revisions and states in a backup file.
+type wireCurves struct {
+	// Revisions are every revision, oldest first.
+	Revisions []wireRevision `json:"revisions"`
+
+	// States are every server's state that ever changed.
+	States []wireCurveState `json:"states"`
+}
+
+// wireRevision is a curve revision in a backup file.
+type wireRevision struct {
+	// Created is when it was made.
+	Created time.Time `json:"created"`
+
+	// Server is the server it is for.
+	Server string `json:"server"`
+
+	// Author is who made it.
+	Author string `json:"author"`
+
+	// Reason says why it was made.
+	Reason string `json:"reason"`
+
+	// Curve is the curve.
+	Curve curve.Curve `json:"curve"`
+
+	// ID identifies it.
+	ID int64 `json:"id"`
+}
+
+// wireCurveState is a server's curve state in a backup file.
+type wireCurveState struct {
+	// Updated is when it last changed.
+	Updated time.Time `json:"updated"`
+
+	// Server is the server.
+	Server string `json:"server"`
+
+	// UpdatedBy is who last changed it.
+	UpdatedBy string `json:"updatedBy"`
+
+	// RevisionID is the revision it runs, or 0 for the configured curve.
+	RevisionID int64 `json:"revisionId"`
+
+	// Pinned keeps the curve as it is.
+	Pinned bool `json:"pinned"`
+
+	// Learning lets gpsu propose revisions.
+	Learning bool `json:"learning"`
 }
 
 // wireUser is a user in a backup file.
@@ -150,6 +207,7 @@ func wireOf(file *File) wire {
 		Preferences: make([]wirePreference, 0, len(state.Preferences)),
 		Settings:    make([]wireSetting, 0, len(state.Settings)),
 		Dashboards:  make([]wireDashboard, 0, len(state.Dashboards)), Tokens: make([]wireToken, 0, len(state.Tokens)),
+		Curves: nil,
 	}
 
 	for _, user := range state.Users {
@@ -172,6 +230,21 @@ func wireOf(file *File) wire {
 		out.Tokens = append(out.Tokens, wireToken(token))
 	}
 
+	if state.Curves != nil {
+		out.Curves = &wireCurves{
+			Revisions: make([]wireRevision, 0, len(state.Curves.Revisions)),
+			States:    make([]wireCurveState, 0, len(state.Curves.States)),
+		}
+
+		for _, revision := range state.Curves.Revisions {
+			out.Curves.Revisions = append(out.Curves.Revisions, wireRevision(revision))
+		}
+
+		for _, curveState := range state.Curves.States {
+			out.Curves.States = append(out.Curves.States, wireCurveState(curveState))
+		}
+	}
+
 	return out
 }
 
@@ -183,7 +256,7 @@ func (w *wire) snapshot() store.Snapshot {
 	state := store.Snapshot{
 		Users: make([]store.User, 0, len(w.Users)), Preferences: make([]store.Preference, 0, len(w.Preferences)),
 		Settings: make([]store.Setting, 0, len(w.Settings)), Dashboards: make([]store.Dashboard, 0, len(w.Dashboards)),
-		Tokens: make([]store.Token, 0, len(w.Tokens)),
+		Tokens: make([]store.Token, 0, len(w.Tokens)), Curves: nil,
 	}
 
 	for _, user := range w.Users {
@@ -204,6 +277,21 @@ func (w *wire) snapshot() store.Snapshot {
 
 	for _, token := range w.Tokens {
 		state.Tokens = append(state.Tokens, store.Token(token))
+	}
+
+	if w.Curves != nil {
+		state.Curves = &store.Curves{
+			Revisions: make([]store.Revision, 0, len(w.Curves.Revisions)),
+			States:    make([]store.CurveState, 0, len(w.Curves.States)),
+		}
+
+		for _, revision := range w.Curves.Revisions {
+			state.Curves.Revisions = append(state.Curves.Revisions, store.Revision(revision))
+		}
+
+		for _, curveState := range w.Curves.States {
+			state.Curves.States = append(state.Curves.States, store.CurveState(curveState))
+		}
 	}
 
 	return state

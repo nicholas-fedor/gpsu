@@ -44,6 +44,39 @@ func TestPreview(t *testing.T) {
 	assert.Equal(t, []string{"access"}, preview.Settings)
 	assert.Equal(t, 1, preview.TokensGone)
 	assert.Zero(t, preview.DashboardsGone)
+	assert.Equal(t, &CurveChanges{Changes: nil, Revisions: 0, Gone: 0, Fresh: true}, preview.Curves)
+}
+
+// TestCurvesPreview covers what restoring the curves would change. A
+// backup without curves changes none. Revisions made since are counted.
+// Each server whose running revision differs is named. A gpsu without
+// revisions is fresh.
+func TestCurvesPreview(t *testing.T) {
+	t.Parallel()
+
+	assert.Nil(t, curvesPreview(&store.Curves{}, nil))
+
+	backedUp := &store.Curves{
+		Revisions: []store.Revision{{ID: 1, Server: "r730xd"}, {ID: 2, Server: "r720"}},
+		States: []store.CurveState{
+			{Server: "r730xd", RevisionID: 1}, {Server: "r720", RevisionID: 2}, {Server: "same", RevisionID: 0},
+		},
+	}
+	now := &store.Curves{
+		Revisions: []store.Revision{{ID: 1, Server: "r730xd"}, {ID: 2, Server: "r720"}, {ID: 3, Server: "r730xd"}},
+		States: []store.CurveState{
+			{Server: "r730xd", RevisionID: 3}, {Server: "new", RevisionID: 3}, {Server: "same", RevisionID: 0},
+		},
+	}
+
+	assert.Equal(t, &CurveChanges{
+		Changes: []string{
+			"new goes back to its configured curve", "r720 runs revision 2", "r730xd runs revision 1",
+		},
+		Revisions: 2, Gone: 1, Fresh: false,
+	}, curvesPreview(now, backedUp))
+
+	assert.True(t, curvesPreview(nil, backedUp).Fresh)
 }
 
 // TestUsersPreview covers a user who comes back and an admin who would lock

@@ -57,6 +57,16 @@ type CurveState struct {
 	Learning bool
 }
 
+// Curves are every server's curve revisions and states, as a backup keeps
+// them.
+type Curves struct {
+	// Revisions are every revision, oldest first.
+	Revisions []Revision
+
+	// States are every server's state that ever changed.
+	States []CurveState
+}
+
 // revisionColumns are a revision's columns, in the order
 // [Store.queryRevisions] reads them.
 const revisionColumns = "id, server, created_ms, author, reason, points"
@@ -206,22 +216,13 @@ func (s *Store) queryRevisions(ctx context.Context, query string, args ...any) (
 	var revisions []Revision
 
 	for rows.Next() {
-		var (
-			revision  Revision
-			createdMS int64
-			points    string
-		)
+		var revision Revision
 
-		err = rows.Scan(&revision.ID, &revision.Server, &createdMS, &revision.Author, &revision.Reason, &points)
-		if err == nil {
-			err = json.Unmarshal([]byte(points), &revision.Curve)
-		}
-
+		revision, err = scanRevision(rows)
 		if err != nil {
-			return nil, fmt.Errorf("store: read revision: %w", err)
+			return nil, fmt.Errorf("store: %w", err)
 		}
 
-		revision.Created = time.UnixMilli(createdMS)
 		revisions = append(revisions, revision)
 	}
 
@@ -231,4 +232,33 @@ func (s *Store) queryRevisions(ctx context.Context, query string, args ...any) (
 	}
 
 	return revisions, nil
+}
+
+// scanRevision reads one revision from a row of [revisionColumns].
+//
+// Parameters:
+//   - row: the row.
+//
+// Returns:
+//   - Revision: the revision.
+//   - error: a failed read, or a stored curve that does not decode.
+func scanRevision(row *sql.Rows) (Revision, error) {
+	var (
+		revision  Revision
+		createdMS int64
+		points    string
+	)
+
+	err := row.Scan(&revision.ID, &revision.Server, &createdMS, &revision.Author, &revision.Reason, &points)
+	if err == nil {
+		err = json.Unmarshal([]byte(points), &revision.Curve)
+	}
+
+	if err != nil {
+		return Revision{}, fmt.Errorf("read revision: %w", err)
+	}
+
+	revision.Created = time.UnixMilli(createdMS)
+
+	return revision, nil
 }

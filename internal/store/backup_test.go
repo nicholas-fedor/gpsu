@@ -12,7 +12,7 @@ import (
 )
 
 // everything restores every section.
-var everything = Sections{Users: true, Settings: true, Dashboards: true, Tokens: true}
+var everything = Sections{Users: true, Settings: true, Dashboards: true, Tokens: true, Curves: true}
 
 // seed fills a store with two users, a setting, preferences, a dashboard,
 // and a token.
@@ -126,6 +126,77 @@ func TestRestore(t *testing.T) {
 			assert.Equal(t, snapshot.Preferences, restored.Preferences)
 		})
 	}
+}
+
+// TestRestoreCurves covers curve revisions and states in a backup. A
+// snapshot holds them all. Restoring it undoes revisions made since and
+// gives the old ones back their IDs, so the states still name them. A new
+// revision then gets the next ID. A snapshot of a schema without curves
+// leaves them as they are, even when asked to restore them.
+func TestRestoreCurves(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			first, second := revisionAt(10), revisionAt(20)
+
+			for _, revision := range []*Revision{&first, &second} {
+				require.NoError(t, store.AddRevision(t.Context(), revision))
+			}
+
+			state := CurveState{
+				Updated: time.UnixMilli(20 * minute), Server: "r730xd", UpdatedBy: "nick", RevisionID: first.ID,
+				Pinned: true, Learning: false,
+			}
+			require.NoError(t, store.SetCurveState(t.Context(), &state))
+
+			snapshot, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+			require.NotNil(t, snapshot.Curves)
+			assert.Equal(t, []Revision{first, second}, snapshot.Curves.Revisions)
+			assert.Equal(t, []CurveState{state}, snapshot.Curves.States)
+
+			since := revisionAt(30)
+			require.NoError(t, store.AddRevision(t.Context(), &since))
+			require.NoError(t, store.SetCurveState(t.Context(), &CurveState{
+				Updated: time.UnixMilli(30 * minute), Server: "r730xd", UpdatedBy: "gpsu", RevisionID: since.ID,
+			}))
+
+			old := Snapshot{Curves: nil}
+			require.NoError(t, store.Restore(t.Context(), &old, everything))
+
+			kept, err := store.Revisions(t.Context(), "r730xd", 10)
+			require.NoError(t, err)
+			assert.Len(t, kept, 3, "a backup without curves leaves them")
+
+			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Curves: true}))
+
+			restored, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, snapshot.Curves, restored.Curves)
+
+			next := revisionAt(40)
+			require.NoError(t, store.AddRevision(t.Context(), &next))
+			assert.Greater(t, next.ID, second.ID)
+		})
+	}
+}
+
+// TestSnapshotWithoutCurves covers a snapshot of a schema older than curve
+// revisions, such as before an upgrade. It holds no curves.
+func TestSnapshotWithoutCurves(t *testing.T) {
+	t.Parallel()
+
+	store := storeOf(t, backends[0])
+	oneBehind(t, store)
+	store.schema = curvesSchema - 1
+
+	snapshot, err := store.Snapshot(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, snapshot.Curves)
 }
 
 // TestRestoreOwnerless covers dashboards and tokens whose owner does not
