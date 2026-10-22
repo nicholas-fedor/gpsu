@@ -43,10 +43,17 @@ type Daemon interface {
 	Serve(ctx context.Context, cfg config.Serve) error
 }
 
+// Logger records what the daemon, its controllers, and their BMC sessions
+// do.
+type Logger interface {
+	control.Logger
+	lanplus.Logger
+}
+
 // Service runs controllers over lanplus sessions.
 type Service struct {
-	// log records what the daemon and its controllers do.
-	log control.Logger
+	// log records what the daemon, its controllers, and their sessions do.
+	log Logger
 
 	// dial returns the session for one server's BMC.
 	dial func(cfg lanplus.Config) control.Session
@@ -113,16 +120,16 @@ var (
 // client.
 //
 // Parameters:
-//   - log: records what the daemon and its controllers do.
+//   - log: records what the daemon, its controllers, and their sessions do.
 //
 // Returns:
 //   - *Service: the daemon.
-func New(log control.Logger) *Service {
+func New(log Logger) *Service {
 	listenConfig := &net.ListenConfig{}
 
 	return &Service{
 		log:    log,
-		dial:   func(cfg lanplus.Config) control.Session { return lanplus.NewClient(cfg) },
+		dial:   func(cfg lanplus.Config) control.Session { return lanplus.NewClient(cfg, log) },
 		listen: listenConfig.Listen,
 		now:    time.Now,
 	}

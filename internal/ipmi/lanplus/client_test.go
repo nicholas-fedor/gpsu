@@ -4,8 +4,12 @@
 package lanplus
 
 import (
+	"context"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,8 +22,131 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
+// fixture is a client and what it uses.
+type fixture struct {
+	// client is the client.
+	client *Client
+
+	// server is the fake BMC.
+	server *fakebmc.Server
+
+	// reads counts how many times the password file was read, one for each
+	// login.
+	reads *atomic.Int32
+
+	// file is the password file.
+	file string
+}
+
 // rotatedPassword is the password the fake BMC accepts.
 const rotatedPassword = "rotated"
+
+// record is one message a client logged.
+type record struct {
+	// level is the method that logged it, such as "warn".
+	level string
+
+	// msg is the message.
+	msg string
+
+	// args are the key-value pairs.
+	args []any
+}
+
+// records keeps every message a client logs.
+type records struct {
+	// all are the messages, oldest first.
+	all []record
+
+	// mu guards all.
+	mu sync.Mutex
+}
+
+var _ Logger = (*records)(nil)
+
+// Trace keeps a trace message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (r *records) Trace(_ context.Context, msg string, args ...any) { r.add("trace", msg, args) }
+
+// Debug keeps a debug message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (r *records) Debug(_ context.Context, msg string, args ...any) { r.add("debug", msg, args) }
+
+// Info keeps an info message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (r *records) Info(_ context.Context, msg string, args ...any) { r.add("info", msg, args) }
+
+// Warn keeps a warning.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (r *records) Warn(_ context.Context, msg string, args ...any) { r.add("warn", msg, args) }
+
+// add keeps one message.
+//
+// Parameters:
+//   - level: the level.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (r *records) add(level, msg string, args []any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.all = append(r.all, record{level: level, msg: msg, args: args})
+}
+
+// messages returns the messages logged at one level, oldest first.
+//
+// Parameters:
+//   - level: the level.
+//
+// Returns:
+//   - []string: the messages.
+func (r *records) messages(level string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var messages []string
+
+	for _, entry := range r.all {
+		if entry.level == level {
+			messages = append(messages, entry.msg)
+		}
+	}
+
+	return messages
+}
+
+// logOf returns the records of a client made by [fileClient].
+//
+// Parameters:
+//   - t: the test.
+//   - client: the client.
+//
+// Returns:
+//   - *records: its records.
+func logOf(t *testing.T, client *Client) *records {
+	t.Helper()
+
+	log, ok := client.log.(*records)
+	require.True(t, ok)
+
+	return log
+}
 
 // fileClient starts a fake BMC that accepts [rotatedPassword] and a client
 // that reads its password from a file. Both stop when the test ends.
@@ -29,11 +156,8 @@ const rotatedPassword = "rotated"
 //   - password: the file's first contents.
 //
 // Returns:
-//   - *Client: the client.
-//   - *fakebmc.Server: the fake BMC.
-//   - string: the password file.
-//   - *atomic.Int32: how many times the file was read, one for each login.
-func fileClient(t *testing.T, password string) (*Client, *fakebmc.Server, string, *atomic.Int32) {
+//   - fixture: the client and what it uses.
+func fileClient(t *testing.T, password string) fixture {
 	t.Helper()
 
 	server, err := fakebmc.Start(fakebmc.Config{
@@ -55,10 +179,10 @@ func fileClient(t *testing.T, password string) (*Client, *fakebmc.Server, string
 	client := NewClient(Config{
 		Address: server.Addr(), Username: "gpsu", Password: secret.File{Read: read, Path: file}, BMCKey: "",
 		CipherSuites: nil, Timeout: 200 * time.Millisecond, Retries: 0, Privilege: 0,
-	})
+	}, &records{all: nil, mu: sync.Mutex{}})
 	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
 
-	return client, server, file, reads
+	return fixture{client: client, server: server, reads: reads, file: file}
 }
 
 // TestClientRotation covers a password rotated in its file. The BMC refuses
@@ -68,7 +192,8 @@ func fileClient(t *testing.T, password string) (*Client, *fakebmc.Server, string
 func TestClientRotation(t *testing.T) {
 	t.Parallel()
 
-	client, server, file, reads := fileClient(t, "old")
+	fix := fileClient(t, "old")
+	client, server, file, reads := fix.client, fix.server, fix.file, fix.reads
 
 	before := time.Now()
 
@@ -100,7 +225,8 @@ func TestClientRotation(t *testing.T) {
 func TestClientBackoffGrows(t *testing.T) {
 	t.Parallel()
 
-	client, _, _, reads := fileClient(t, "wrong")
+	fix := fileClient(t, "wrong")
+	client, reads := fix.client, fix.reads
 
 	waits := make([]time.Duration, 0, 6)
 
@@ -123,7 +249,8 @@ func TestClientBackoffGrows(t *testing.T) {
 func TestClientUnreadablePassword(t *testing.T) {
 	t.Parallel()
 
-	client, server, file, _ := fileClient(t, rotatedPassword)
+	fix := fileClient(t, rotatedPassword)
+	client, server, file := fix.client, fix.server, fix.file
 	require.NoError(t, os.Remove(file))
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
@@ -139,7 +266,8 @@ func TestClientUnreadablePassword(t *testing.T) {
 func TestClientKeepsAcceptedPassword(t *testing.T) {
 	t.Parallel()
 
-	client, server, file, reads := fileClient(t, rotatedPassword)
+	fix := fileClient(t, rotatedPassword)
+	client, server, file, reads := fix.client, fix.server, fix.file, fix.reads
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
@@ -158,7 +286,8 @@ func TestClientKeepsAcceptedPassword(t *testing.T) {
 func TestClientFallsBack(t *testing.T) {
 	t.Parallel()
 
-	client, server, file, _ := fileClient(t, rotatedPassword)
+	fix := fileClient(t, rotatedPassword)
+	client, server, file := fix.client, fix.server, fix.file
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
@@ -178,7 +307,8 @@ func TestClientFallsBack(t *testing.T) {
 func TestClientFallbackRefused(t *testing.T) {
 	t.Parallel()
 
-	client, _, file, _ := fileClient(t, rotatedPassword)
+	fix := fileClient(t, rotatedPassword)
+	client, file := fix.client, fix.file
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
@@ -190,4 +320,96 @@ func TestClientFallbackRefused(t *testing.T) {
 	_, err = ipmi.GetDeviceID(t.Context(), client)
 	require.ErrorIs(t, err, ErrAuthentication)
 	assert.NotZero(t, client.retryAt)
+}
+
+// TestClientLogs covers what a healthy client logs. Opening a session is info.
+// Each exchange is trace. Closing is debug.
+func TestClientLogs(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, rotatedPassword)
+	client := fix.client
+	log := logOf(t, client)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+
+	assert.Equal(t, []string{"BMC session opened"}, log.messages("info"))
+	assert.Equal(t, []string{"IPMI exchange"}, log.messages("trace"))
+	assert.Equal(t, []string{"BMC session closed"}, log.messages("debug"))
+	assert.Empty(t, log.messages("warn"))
+}
+
+// TestClientLogsWarnings covers the warnings: a refused login, a password
+// that cannot be read, and a refused new password. Nothing logged holds the
+// password or raw bytes, such as handshake material.
+func TestClientLogsWarnings(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, "old")
+	client, file := fix.client, fix.file
+	log := logOf(t, client)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.ErrorIs(t, err, ErrAuthentication)
+
+	require.NoError(t, os.WriteFile(file, []byte(rotatedPassword+"\n"), 0o600))
+
+	client.retryAt = time.Time{}
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+	require.NoError(t, os.Remove(file))
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+	require.NoError(t, os.WriteFile(file, []byte("newer\n"), 0o600))
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{
+		"BMC refused the login, waiting before the next",
+		"Password unavailable, using the last accepted one",
+		"BMC refused the new password, the last accepted one worked",
+	}, log.messages("warn"))
+
+	for _, entry := range log.all {
+		rendered := fmt.Sprint(entry.args...)
+		for _, password := range []string{"old", rotatedPassword, "newer"} {
+			assert.NotContains(t, rendered, password, entry.msg)
+		}
+
+		for _, arg := range entry.args {
+			assert.IsNotType(t, []byte(nil), arg, entry.msg)
+		}
+	}
+}
+
+// TestClientLogsUnreachableOnce covers a BMC that does not answer. The first
+// failed login is logged. The ones after it are not, so a BMC that stays down
+// does not fill the log.
+func TestClientLogsUnreachableOnce(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, rotatedPassword)
+	client := fix.client
+	log := logOf(t, client)
+
+	unused, err := (&net.ListenConfig{}).ListenPacket(t.Context(), "udp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	client.cfg.Address = unused.LocalAddr().String()
+	require.NoError(t, unused.Close())
+
+	for range 2 {
+		_, err := ipmi.GetDeviceID(t.Context(), client)
+		require.Error(t, err)
+	}
+
+	assert.Equal(t, []string{"BMC login failed"}, log.messages("warn"))
+	assert.Zero(t, client.retryAt, "an unanswered login is no refusal")
 }

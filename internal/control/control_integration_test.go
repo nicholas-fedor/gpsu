@@ -5,6 +5,7 @@ package control_test
 
 import (
 	"context"
+	"strconv"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -483,4 +484,76 @@ func TestOverrideValidate(t *testing.T) {
 	}
 
 	assert.Nil(t, controller.Override())
+}
+
+// debugLog keeps the debug records a controller writes.
+type debugLog struct {
+	logger
+
+	// records are each record's message and arguments.
+	records [][]any
+
+	// mu guards records.
+	mu sync.Mutex
+}
+
+// Debug keeps a record.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: key-value pairs.
+func (l *debugLog) Debug(_ context.Context, msg string, args ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.records = append(l.records, append([]any{msg}, args...))
+}
+
+// TestTickDebug covers the debug record each tick writes. It names each
+// reading by sensor name and number, so two CPUs called "Temp" stay apart.
+// It shows the policy's percent beside the governed one.
+func TestTickDebug(t *testing.T) {
+	t.Parallel()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	bmc := fakebmc.Config{Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading()}
+	link := &session{Server: fakebmc.New(bmc), closed: false}
+	log := &debugLog{logger: logger{}, records: nil, mu: sync.Mutex{}}
+
+	controller, err := control.New(&control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: 10 * time.Second, Observe: true,
+	}, link, log, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
+	require.NoError(t, err)
+
+	controller.Tick(t.Context())
+
+	require.Len(t, log.records, 1)
+
+	record := log.records[0]
+	require.Equal(t, "Tick", record[0])
+
+	fields := map[string]any{}
+	for i := 1; i+1 < len(record); i += 2 {
+		key, ok := record[i].(string)
+		require.True(t, ok)
+
+		fields[key] = record[i+1]
+	}
+
+	temps, ok := fields["temps"].(map[string]float64)
+	require.True(t, ok)
+	assert.Len(t, temps, 4)
+	assert.InDelta(t, 22, temps["Inlet Temp #"+strconv.Itoa(int(fakebmc.R730xdInlet))], 0)
+	assert.InDelta(t, 40, temps["Temp #"+strconv.Itoa(int(fakebmc.R730xdCPU1))], 0)
+	assert.InDelta(t, 42, temps["Temp #"+strconv.Itoa(int(fakebmc.R730xdCPU2))], 0)
+	assert.Equal(t, "r730xd", fields["server"])
+	assert.Equal(t, true, fields["observe"])
+	assert.Equal(t, false, fields["sent"])
+	assert.Equal(t, uint8(11), fields["percent"])
+	assert.Equal(t, uint16(112), fields["watts"])
+	assert.NotContains(t, fields, "error")
 }

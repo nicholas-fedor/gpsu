@@ -30,6 +30,41 @@ const (
 // testTimeout keeps failing exchanges fast.
 const testTimeout = 200 * time.Millisecond
 
+// quiet discards every message a client logs.
+type quiet struct{}
+
+// Trace discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (quiet) Trace(context.Context, string, ...any) {}
+
+// Debug discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (quiet) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (quiet) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (quiet) Warn(context.Context, string, ...any) {}
+
 // startBMC starts a fake BMC with an administrator and an operator, and stops
 // it when the test ends.
 //
@@ -297,7 +332,7 @@ func TestClientReconnects(t *testing.T) {
 	t.Parallel()
 
 	server := startBMC(t, fakebmc.Config{})
-	client := lanplus.NewClient(adminConfig(server))
+	client := lanplus.NewClient(adminConfig(server), quiet{})
 	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
@@ -325,7 +360,7 @@ func TestClientClosesFailedSession(t *testing.T) {
 	t.Parallel()
 
 	server := startBMC(t, fakebmc.Config{})
-	client := lanplus.NewClient(adminConfig(server))
+	client := lanplus.NewClient(adminConfig(server), quiet{})
 	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
@@ -353,7 +388,7 @@ func TestClientOpenFailure(t *testing.T) {
 	cfg := adminConfig(server)
 	cfg.Password = secret.Secret("wrong")
 
-	_, err := ipmi.GetDeviceID(t.Context(), lanplus.NewClient(cfg))
+	_, err := ipmi.GetDeviceID(t.Context(), lanplus.NewClient(cfg, quiet{}))
 	require.ErrorIs(t, err, lanplus.ErrAuthentication)
 }
 

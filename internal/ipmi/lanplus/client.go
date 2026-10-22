@@ -35,6 +35,9 @@ import (
 // that is down, falls back to it. A new password the BMC refuses is tried
 // again with it, since a file can change before the BMC does.
 type Client struct {
+	// log records the client's sessions and exchanges.
+	log Logger
+
 	// retryAt is when the next login may run, or the zero time for now.
 	retryAt time.Time
 
@@ -53,9 +56,64 @@ type Client struct {
 	// backoff is the wait after the next refused login.
 	backoff time.Duration
 
+	// failing reports that the last login failed, so a run of failures is
+	// logged once.
+	failing bool
+
 	// mu serializes requests and guards the fields above.
 	mu sync.Mutex
 }
+
+// Logger records what a client does. Messages are static. The args are
+// key-value pairs. Nothing it is given holds a secret or handshake material.
+type Logger interface {
+	// Trace records one IPMI exchange.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Trace(ctx context.Context, msg string, args ...any)
+
+	// Debug records a session closing.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Debug(ctx context.Context, msg string, args ...any)
+
+	// Info records a session opening or dropping.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Info(ctx context.Context, msg string, args ...any)
+
+	// Warn records a login that failed or fell back.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Warn(ctx context.Context, msg string, args ...any)
+}
+
+// Log keys.
+const (
+	keyBMC       = "bmc"
+	keyNetFn     = "netfn"
+	keyCommand   = "cmd"
+	keyCode      = "code"
+	keyMillis    = "ms"
+	keyRequest   = "request_bytes"
+	keyResponse  = "response_bytes"
+	keyError     = "error"
+	keySuite     = "suite"
+	keyPrivilege = "privilege"
+	keyRetryAt   = "retry_at"
+)
 
 // Waits between refused logins.
 const (
@@ -81,13 +139,14 @@ var _ ipmi.Sender = (*Client)(nil)
 //
 // Parameters:
 //   - cfg: the BMC address, credentials, and session settings.
+//   - log: records the client's sessions and exchanges.
 //
 // Returns:
 //   - *Client: the client.
-func NewClient(cfg Config) *Client {
+func NewClient(cfg Config, log Logger) *Client {
 	return &Client{
-		retryAt: time.Time{}, refused: nil, session: nil, accepted: "", cfg: cfg, backoff: LoginBackoff,
-		mu: sync.Mutex{},
+		log: log, retryAt: time.Time{}, refused: nil, session: nil, accepted: "", cfg: cfg,
+		backoff: LoginBackoff, failing: false, mu: sync.Mutex{},
 	}
 }
 
@@ -110,6 +169,8 @@ func (c *Client) Close(ctx context.Context) error {
 	err := c.session.Close(ctx)
 
 	c.session = nil
+
+	c.log.Debug(ctx, "BMC session closed", keyBMC, c.cfg.Address)
 
 	return err
 }
@@ -137,12 +198,21 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 		}
 	}
 
+	start := time.Now()
+
 	resp, err := c.session.Send(ctx, req)
 	if err != nil {
 		c.session = nil
 
+		c.log.Info(ctx, "BMC session dropped", keyBMC, c.cfg.Address, keyNetFn, uint8(req.NetFn),
+			keyCommand, req.Command, keyError, err)
+
 		return ipmi.Response{}, err
 	}
+
+	c.log.Trace(ctx, "IPMI exchange", keyBMC, c.cfg.Address, keyNetFn, uint8(req.NetFn), keyCommand, req.Command,
+		keyCode, uint8(resp.Code), keyMillis, time.Since(start).Milliseconds(),
+		keyRequest, len(req.Data), keyResponse, len(resp.Data))
 
 	return resp, nil
 }
@@ -165,6 +235,8 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 			return nil, fmt.Errorf("lanplus: password: %w", err)
 		}
 
+		c.log.Warn(ctx, "Password unavailable, using the last accepted one", keyBMC, c.cfg.Address, keyError, err)
+
 		password = c.accepted
 	}
 
@@ -174,6 +246,9 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 
 		session, fallbackErr = c.openWith(ctx, c.accepted)
 		if fallbackErr == nil {
+			c.log.Warn(ctx, "BMC refused the new password, the last accepted one worked",
+				keyBMC, c.cfg.Address, keyError, err)
+
 			return session, nil
 		}
 	}
@@ -185,6 +260,33 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 	c.accepted = password
 
 	return session, nil
+}
+
+// loginFailed records a failed login. A refusal starts or lengthens the wait
+// and is always logged. Other failures, such as an unreachable BMC, are
+// logged once per run.
+//
+// Parameters:
+//   - ctx: the request scope.
+//   - now: when the login started.
+//   - err: the login's error.
+func (c *Client) loginFailed(ctx context.Context, now time.Time, err error) {
+	if refusedLogin(err) {
+		c.retryAt, c.refused = now.Add(c.backoff), err
+		c.backoff = min(loginBackoffGrowth*c.backoff, MaxLoginBackoff)
+		c.failing = true
+
+		c.log.Warn(ctx, "BMC refused the login, waiting before the next", keyBMC, c.cfg.Address,
+			keyRetryAt, c.retryAt.UTC().Format(time.RFC3339), keyError, err)
+
+		return
+	}
+
+	if !c.failing {
+		c.failing = true
+
+		c.log.Warn(ctx, "BMC login failed", keyBMC, c.cfg.Address, keyError, err)
+	}
 }
 
 // open opens a session unless the client is waiting after a refused login.
@@ -204,15 +306,15 @@ func (c *Client) open(ctx context.Context) error {
 
 	session, err := c.login(ctx)
 	if err != nil {
-		if refusedLogin(err) {
-			c.retryAt, c.refused = now.Add(c.backoff), err
-			c.backoff = min(loginBackoffGrowth*c.backoff, MaxLoginBackoff)
-		}
+		c.loginFailed(ctx, now, err)
 
 		return err
 	}
 
-	c.session, c.retryAt, c.refused, c.backoff = session, time.Time{}, nil, LoginBackoff
+	c.session, c.retryAt, c.refused, c.backoff, c.failing = session, time.Time{}, nil, LoginBackoff, false
+
+	c.log.Info(ctx, "BMC session opened", keyBMC, c.cfg.Address, keySuite, session.Suite().ID,
+		keyPrivilege, session.Privilege().String())
 
 	return nil
 }

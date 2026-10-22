@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -174,6 +175,14 @@ const (
 	keyError   = "error"
 	keyObserve = "observe"
 	keyActor   = "actor"
+	keyTemps   = "temps"
+	keyFans    = "fans"
+	keyWatts   = "watts"
+	keyPolicy  = "policy_percent"
+	keySend    = "send"
+	keySent    = "sent"
+	keyRead    = "read_ms"
+	keyHandoff = "handoff"
 )
 
 // releaseTimeout bounds the handoff sent when the controller stops.
@@ -379,6 +388,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 	sample.Mode = c.governor.Mode()
 	c.recorder.Record(c.cfg.Name, &sample)
+	c.debugTick(ctx, &sample)
 
 	return sample
 }
@@ -442,6 +452,44 @@ func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Overrid
 	}
 
 	return nil
+}
+
+// debugTick records what a tick read and decided, for diagnosing the control
+// loop. Each reading is keyed by its sensor's name and number, since sensors
+// can share a name. It holds no secret. The governed percent beside the policy's shows
+// where a hard limit clamped the speed.
+//
+// Parameters:
+//   - ctx: the request scope.
+//   - sample: the tick's sample.
+func (c *Controller) debugTick(ctx context.Context, sample *Sample) {
+	temps := make(map[string]float64, len(sample.Temperatures))
+	for _, temperature := range sample.Temperatures {
+		temps[sensorKey(temperature.Name, temperature.Number)] = temperature.Celsius
+	}
+
+	fans := make(map[string]float64, len(sample.Fans))
+	for _, fan := range sample.Fans {
+		fans[sensorKey(fan.Name, fan.Number)] = fan.RPM
+	}
+
+	args := []any{
+		keyServer, c.cfg.Name, keyTemps, temps, keyFans, fans,
+		keyControl, sample.Decision.ControlTemp, keyPolicy, sample.Decision.Percent,
+		keyHandoff, sample.Decision.Handoff, keyPercent, sample.Command.Percent, keyMode, string(sample.Command.Mode),
+		keyReason, string(sample.Command.Reason), keySend, sample.Command.Send, keySent, sample.Sent,
+		keyObserve, sample.Observe, keyRead, sample.ReadDuration.Milliseconds(),
+	}
+
+	if sample.Power != nil {
+		args = append(args, keyWatts, sample.Power.Current)
+	}
+
+	if sample.ReadErr != nil {
+		args = append(args, keyError, sample.ReadErr)
+	}
+
+	c.log.Debug(ctx, "Tick", args...)
 }
 
 // policy returns the policy with the curve the controller runs.
@@ -542,4 +590,16 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 	}
 
 	return nil
+}
+
+// sensorKey names a sensor by its name and number, such as "Temp #14".
+//
+// Parameters:
+//   - name: the sensor's name.
+//   - number: the sensor's number.
+//
+// Returns:
+//   - string: the key.
+func sensorKey(name string, number uint8) string {
+	return name + " #" + strconv.Itoa(int(number))
 }

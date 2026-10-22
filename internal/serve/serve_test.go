@@ -108,6 +108,14 @@ func (s *session) Close(context.Context) error {
 //   - args: unused.
 func (logger) Debug(context.Context, string, ...any) {}
 
+// Trace discards a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: unused.
+//   - args: unused.
+func (logger) Trace(context.Context, string, ...any) {}
+
 // Info discards a message.
 //
 // Parameters:
