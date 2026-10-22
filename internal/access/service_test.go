@@ -181,3 +181,25 @@ func TestMaxLimits(t *testing.T) {
 	assert.GreaterOrEqual(t, bounds.SeriesPerChart, defaults.SeriesPerChart)
 	assert.True(t, bounds.valid())
 }
+
+// TestForget covers settings changed in the store behind the service. The
+// cache keeps the old settings until Forget drops it.
+func TestForget(t *testing.T) {
+	t.Parallel()
+
+	service, database, _ := newService(t)
+	require.NoError(t, service.Save(t.Context(), "nick", Settings{Limits: &Limits{
+		DashboardsPerUser: 2, WidgetsPerDashboard: 3, SeriesPerChart: 4,
+	}}))
+	require.NoError(t, database.DeleteSetting(t.Context(), settingName))
+
+	limits, err := service.Limits(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 2, limits.DashboardsPerUser, "the cache still holds the saved limits")
+
+	service.Forget()
+
+	limits, err = service.Limits(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, DefaultLimits(), limits)
+}

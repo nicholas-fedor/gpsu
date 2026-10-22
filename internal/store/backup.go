@@ -1,0 +1,522 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Snapshot is the state a backup keeps. It holds what an admin set up and
+// nothing short-lived. Sessions, logins, overrides, readings, and the audit
+// log stay out.
+type Snapshot struct {
+	// Users are every user.
+	Users []User
+
+	// Preferences are each user's preferences.
+	Preferences []Preference
+
+	// Settings are every setting.
+	Settings []Setting
+
+	// Dashboards are every dashboard.
+	Dashboards []Dashboard
+
+	// Tokens are every personal API token.
+	Tokens []Token
+}
+
+// Preference is one user's stored preferences.
+type Preference struct {
+	// Updated is when they were saved.
+	Updated time.Time
+
+	// Subject is the user.
+	Subject string
+
+	// Value is the preferences as JSON.
+	Value string
+}
+
+// Setting is one stored setting.
+type Setting struct {
+	// Updated is when it was saved.
+	Updated time.Time
+
+	// Name names it.
+	Name string
+
+	// Value is its value as JSON.
+	Value string
+
+	// UpdatedBy is who saved it.
+	UpdatedBy string
+}
+
+// Sections pick what a restore replaces.
+type Sections struct {
+	// Users merges the users and their preferences. Users added since the
+	// snapshot stay.
+	Users bool
+
+	// Settings replaces every setting.
+	Settings bool
+
+	// Dashboards replaces every dashboard whose owner exists.
+	Dashboards bool
+
+	// Tokens replaces every API token whose owner exists.
+	Tokens bool
+}
+
+// Snapshot reads the state a backup keeps, consistently.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - Snapshot: the state.
+//   - error: a failed query.
+func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true})
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("store: begin: %w", err)
+	}
+
+	snapshot := Snapshot{Users: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil}
+
+	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
+		readUsers, readPreferences, readSettings, readDashboards, readTokens,
+	} {
+		err = read(ctx, tx, &snapshot)
+		if err != nil {
+			break
+		}
+	}
+
+	if err == nil {
+		err = tx.Commit()
+	}
+
+	if err != nil {
+		return Snapshot{}, errors.Join(fmt.Errorf("store: snapshot: %w", err), tx.Rollback())
+	}
+
+	return snapshot, nil
+}
+
+// Restore applies sections of a snapshot in one transaction. Nothing changes
+// when any part fails, or when the result would leave no enabled admin where
+// there was one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - snapshot: the state to restore.
+//   - sections: what to restore.
+//
+// Returns:
+//   - error: [ErrLastAdmin], or a failed statement.
+func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sections) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+
+	err = s.restoreIn(ctx, tx, snapshot, sections)
+	if err == nil {
+		err = tx.Commit()
+	}
+
+	if err != nil {
+		return errors.Join(fmt.Errorf("store: restore: %w", err), tx.Rollback())
+	}
+
+	return nil
+}
+
+// restoreIn applies sections of a snapshot within a transaction, holding the
+// users lock so no other change counts admins at the same time.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//   - sections: what to restore.
+//
+// Returns:
+//   - error: [ErrLastAdmin], or a failed statement.
+func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections) error {
+	err := s.lock(ctx, tx, usersLockKey)
+	if err != nil {
+		return err
+	}
+
+	var before, after int
+
+	err = tx.QueryRowContext(ctx, countAdmins).Scan(&before)
+	if err != nil {
+		return fmt.Errorf("count admins: %w", err)
+	}
+
+	for _, step := range []struct {
+		apply func(context.Context, *sql.Tx, *Snapshot) error
+		on    bool
+	}{
+		{s.restoreUsers, sections.Users},
+		{s.restoreSettings, sections.Settings},
+		{s.restoreDashboards, sections.Dashboards},
+		{s.restoreTokens, sections.Tokens},
+	} {
+		if step.on {
+			err = step.apply(ctx, tx, snapshot)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	err = tx.QueryRowContext(ctx, countAdmins).Scan(&after)
+	if err != nil {
+		return fmt.Errorf("count admins: %w", err)
+	}
+
+	if before > 0 && after == 0 {
+		return ErrLastAdmin
+	}
+
+	return nil
+}
+
+// restoreDashboards replaces every dashboard with the snapshot's whose owner
+// exists.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := s.exec(ctx, tx, "DELETE FROM dashboards")
+	if err != nil {
+		return err
+	}
+
+	for i := range snapshot.Dashboards {
+		dashboard := &snapshot.Dashboards[i]
+
+		err = s.exec(ctx, tx, `INSERT INTO dashboards (`+dashboardColumns+`)
+			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $2)`,
+			dashboard.ID, dashboard.Owner, dashboard.Name, dashboard.Shared, dashboard.Layout,
+			dashboard.Created.UnixMilli(), dashboard.Updated.UnixMilli())
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// restoreSettings replaces every setting with the snapshot's.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := s.exec(ctx, tx, "DELETE FROM settings")
+	if err != nil {
+		return err
+	}
+
+	for _, setting := range snapshot.Settings {
+		err = s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
+			setting.Name, setting.Value, setting.Updated.UnixMilli(), setting.UpdatedBy)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// restoreTokens replaces every API token with the snapshot's whose owner
+// exists.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := s.exec(ctx, tx, "DELETE FROM api_tokens")
+	if err != nil {
+		return err
+	}
+
+	for i := range snapshot.Tokens {
+		token := &snapshot.Tokens[i]
+
+		err = s.exec(ctx, tx, `INSERT INTO api_tokens
+			(id, subject, name, secret_hash, created_ms, expires_ms, last_used_ms)
+			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $2)`,
+			token.ID, token.Subject, token.Name, token.SecretHash, token.Created.UnixMilli(),
+			token.Expires.UnixMilli(), unixMilliOrZero(token.LastUsed))
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// restoreUsers merges the snapshot's users and their preferences. A user in
+// the snapshot gets its stored role, state, and preferences back. A user
+// added since stays.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	for i := range snapshot.Users {
+		user := &snapshot.Users[i]
+
+		err := s.exec(ctx, tx, `INSERT INTO users (`+userColumns+`)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			ON CONFLICT (subject) DO UPDATE SET name = excluded.name, email = excluded.email,
+				group_role = excluded.group_role, role_override = excluded.role_override,
+				disabled = excluded.disabled, not_before_ms = excluded.not_before_ms`,
+			user.Subject, user.Name, user.Email, user.GroupRole, user.RoleOverride, user.Disabled,
+			unixMilliOrZero(user.NotBefore), user.Created.UnixMilli(), user.LastSeen.UnixMilli())
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, preference := range snapshot.Preferences {
+		err := s.exec(ctx, tx, `INSERT INTO preferences (subject, value, updated_ms)
+			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
+			ON CONFLICT (subject) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms`,
+			preference.Subject, preference.Value, preference.Updated.UnixMilli())
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// readDashboards reads every dashboard into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readDashboards(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT "+dashboardColumns+" FROM dashboards ORDER BY id", func(row *sql.Rows) error {
+		var (
+			dashboard            Dashboard
+			createdMS, updatedMS int64
+		)
+
+		err := row.Scan(&dashboard.ID, &dashboard.Owner, &dashboard.Name, &dashboard.Shared, &dashboard.Layout,
+			&createdMS, &updatedMS)
+		if err != nil {
+			return fmt.Errorf("dashboard: %w", err)
+		}
+
+		dashboard.Created, dashboard.Updated = time.UnixMilli(createdMS), time.UnixMilli(updatedMS)
+		snapshot.Dashboards = append(snapshot.Dashboards, dashboard)
+
+		return nil
+	})
+}
+
+// readPreferences reads every user's preferences into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readPreferences(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT subject, value, updated_ms FROM preferences ORDER BY subject",
+		func(row *sql.Rows) error {
+			var (
+				preference Preference
+				updatedMS  int64
+			)
+
+			err := row.Scan(&preference.Subject, &preference.Value, &updatedMS)
+			if err != nil {
+				return fmt.Errorf("preferences: %w", err)
+			}
+
+			preference.Updated = time.UnixMilli(updatedMS)
+			snapshot.Preferences = append(snapshot.Preferences, preference)
+
+			return nil
+		})
+}
+
+// readRows runs a query and reads each of its rows.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - query: the query, which takes no arguments.
+//   - read: reads one row.
+//
+// Returns:
+//   - error: a failed query or read.
+func readRows(ctx context.Context, tx *sql.Tx, query string, read func(*sql.Rows) error) error {
+	rows, err := tx.QueryContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("query: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		err = read(rows)
+		if err != nil {
+			return fmt.Errorf("read: %w", err)
+		}
+	}
+
+	return errors.Join(rows.Err(), rows.Close())
+}
+
+// readSettings reads every setting into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT name, value, updated_ms, updated_by FROM settings ORDER BY name",
+		func(row *sql.Rows) error {
+			var (
+				setting   Setting
+				updatedMS int64
+			)
+
+			err := row.Scan(&setting.Name, &setting.Value, &updatedMS, &setting.UpdatedBy)
+			if err != nil {
+				return fmt.Errorf("setting: %w", err)
+			}
+
+			setting.Updated = time.UnixMilli(updatedMS)
+			snapshot.Settings = append(snapshot.Settings, setting)
+
+			return nil
+		})
+}
+
+// readTokens reads every API token into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, `SELECT id, subject, name, secret_hash, created_ms, expires_ms, last_used_ms
+		FROM api_tokens ORDER BY id`, func(row *sql.Rows) error {
+		var (
+			token                            Token
+			createdMS, expiresMS, lastUsedMS int64
+		)
+
+		err := row.Scan(&token.ID, &token.Subject, &token.Name, &token.SecretHash, &createdMS, &expiresMS,
+			&lastUsedMS)
+		if err != nil {
+			return fmt.Errorf("token: %w", err)
+		}
+
+		token.Created, token.Expires, token.LastUsed = time.UnixMilli(createdMS), time.UnixMilli(expiresMS),
+			timeOrZero(lastUsedMS)
+		snapshot.Tokens = append(snapshot.Tokens, token)
+
+		return nil
+	})
+}
+
+// readUsers reads every user into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT "+userColumns+" FROM users ORDER BY subject", func(row *sql.Rows) error {
+		user, err := scanUser(row)
+		if err != nil {
+			return fmt.Errorf("user: %w", err)
+		}
+
+		snapshot.Users = append(snapshot.Users, user)
+
+		return nil
+	})
+}
+
+// timeOrZero converts stored milliseconds to a time, with 0 as the zero
+// time.
+//
+// Parameters:
+//   - ms: the milliseconds since the Unix epoch, or 0.
+//
+// Returns:
+//   - [time.Time]: the time.
+func timeOrZero(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+
+	return time.UnixMilli(ms)
+}
+
+// unixMilliOrZero converts a time to stored milliseconds, with the zero time
+// as 0.
+//
+// Parameters:
+//   - at: the time.
+//
+// Returns:
+//   - int64: the milliseconds since the Unix epoch, or 0.
+func unixMilliOrZero(at time.Time) int64 {
+	if at.IsZero() {
+		return 0
+	}
+
+	return at.UnixMilli()
+}

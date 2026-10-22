@@ -1,0 +1,231 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package backup
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// discard drops log messages.
+type discard struct{}
+
+// cache counts how often it is dropped.
+type cache struct {
+	// dropped counts the drops.
+	dropped int
+}
+
+// fixture is a backup service over a real store.
+type fixture struct {
+	// service is the service.
+	service *Service
+
+	// store is the store.
+	store *store.Store
+
+	// cache is dropped by restores.
+	cache *cache
+
+	// now is the service's clock.
+	now time.Time
+}
+
+// Debug discards a message.
+func (discard) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (discard) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+func (discard) Warn(context.Context, string, ...any) {}
+
+// Forget counts a drop.
+func (c *cache) Forget() {
+	c.dropped++
+}
+
+// newFixture returns a service over a store with an admin and a viewer,
+// keeping three backups.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	for _, sighting := range []store.Sighting{
+		{Subject: "nick", Name: "Nick", Email: "nick@example.com", GroupRole: "admin"},
+		{Subject: "sam", Name: "Sam", Email: "", GroupRole: "viewer"},
+	} {
+		_, _, err = database.SeeUser(t.Context(), sighting, time.Unix(1000, 0))
+		require.NoError(t, err)
+	}
+
+	h := &fixture{store: database, cache: &cache{}, now: time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC)}
+	h.service = New(Config{
+		Store: database, Audit: database, Log: discard{}, Now: func() time.Time { return h.now },
+		Dir: filepath.Join(t.TempDir(), "backups"), Version: "v0.4.0", Caches: []Cache{h.cache}, Keep: 3,
+	})
+
+	return h
+}
+
+// TestCreate covers a backup made and listed. Its file holds the state and
+// only gpsu may read it.
+func TestCreate(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+	assert.Equal(t, "20261021T030000Z-manual", made.ID)
+	assert.Equal(t, 2, made.Users)
+	assert.Equal(t, "v0.4.0", made.Header.Version)
+	assert.Equal(t, h.store.Schema(), made.Header.Schema)
+	assert.Positive(t, made.Size)
+
+	info, err := os.Stat(h.service.path(made.ID))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(filePerm), info.Mode().Perm())
+
+	listed, err := h.service.List()
+	require.NoError(t, err)
+	assert.Equal(t, []Backup{made}, listed)
+}
+
+// TestListAndPrune covers the newest backups first, files that are not
+// backups left out, and the oldest deleted past the number kept.
+func TestListAndPrune(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	empty, err := h.service.List()
+	require.NoError(t, err)
+	assert.Empty(t, empty, "no directory yet is no backups")
+
+	for range 4 {
+		h.now = h.now.Add(time.Hour)
+		_, err = h.service.Create(t.Context(), KindScheduled)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, os.WriteFile(filepath.Join(h.service.cfg.Dir, "notes.txt"), []byte("x"), 0o600))
+	require.NoError(t, os.WriteFile(h.service.path("20261020T010000Z-manual"), []byte("broken"), 0o600))
+
+	listed, err := h.service.List()
+	require.NoError(t, err)
+	require.Len(t, listed, 3, "the oldest past three is deleted and broken files are left out")
+	assert.Equal(t, "20261021T070000Z-scheduled", listed[0].ID)
+	assert.Equal(t, "20261021T050000Z-scheduled", listed[2].ID)
+}
+
+// TestLoad covers reading a backup by its ID. An ID that names no backup, or
+// any other file, is not found.
+func TestLoad(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	file, err := h.service.Load(made.ID)
+	require.NoError(t, err)
+	assert.Equal(t, KindManual, file.Header().Kind)
+	assert.Len(t, file.Snapshot().Users, 2)
+
+	for _, id := range []string{"20261021T030000Z-scheduled", "../gpsu", "notes", ""} {
+		_, err = h.service.Load(id)
+		require.ErrorIs(t, err, ErrNotFound, id)
+	}
+}
+
+// TestRestore covers a restore. It backs up the state it replaces first. It
+// undoes a change, drops the caches, and records itself in the audit log.
+func TestRestore(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	_, err = h.store.ChangeUser(t.Context(), "sam", store.UserChange{RoleOverride: new("operator"), Disabled: nil})
+	require.NoError(t, err)
+
+	file, err := h.service.Load(made.ID)
+	require.NoError(t, err)
+
+	h.now = h.now.Add(time.Minute)
+
+	before, err := h.service.Restore(t.Context(), "nick", &file, store.Sections{Users: true})
+	require.NoError(t, err)
+	assert.Equal(t, KindBeforeRestore, before.Header.Kind)
+
+	sam, _, err := h.store.User(t.Context(), "sam")
+	require.NoError(t, err)
+	assert.Empty(t, sam.RoleOverride)
+	assert.Equal(t, 1, h.cache.dropped)
+
+	events, err := h.store.Events(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, actionRestored, events[0].Action)
+	assert.Contains(t, events[0].Detail, "users")
+
+	undo, err := h.service.Load(before.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "operator", undo.Snapshot().Users[1].RoleOverride, "the replaced state was kept")
+}
+
+// TestRestoreRefuses covers a backup from a newer schema, and a restore that
+// would leave no enabled admin. Neither changes anything.
+func TestRestoreRefuses(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	file, err := h.service.Load(made.ID)
+	require.NoError(t, err)
+
+	newer := file
+	newer.header.Schema = h.store.Schema() + 1
+
+	_, err = h.service.Restore(t.Context(), "nick", &newer, store.Sections{Users: true})
+	require.ErrorIs(t, err, ErrNewerSchema)
+
+	file.snapshot.Users[0].Disabled = true
+
+	_, err = h.service.Restore(t.Context(), "nick", &file, store.Sections{Users: true})
+	require.ErrorIs(t, err, store.ErrLastAdmin)
+	assert.Zero(t, h.cache.dropped)
+}
+
+// TestSectionNames covers naming the sections a restore applies.
+func TestSectionNames(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "users, tokens", sectionNames(store.Sections{Users: true, Tokens: true}))
+	assert.Empty(t, sectionNames(store.Sections{}))
+}

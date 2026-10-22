@@ -107,6 +107,12 @@ func New(cfg Config) *Service {
 	return &Service{settings: atomic.Pointer[Settings]{}, cfg: cfg}
 }
 
+// Forget drops the cached settings, so the next read loads them again. A
+// restore that replaces the stored settings calls it.
+func (s *Service) Forget() {
+	s.settings.Store(nil)
+}
+
 // Limits returns the limits that apply now.
 //
 // Parameters:

@@ -1,0 +1,91 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package backup
+
+import (
+	"bytes"
+	"compress/gzip"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// testFile returns a backup of one user, setting, preference, dashboard, and
+// token.
+//
+// Returns:
+//   - File: the backup.
+func testFile() File {
+	at := time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC)
+
+	return File{
+		header: Header{Created: at, Kind: KindScheduled, Version: "v0.4.0", Format: format, Schema: 6},
+		snapshot: store.Snapshot{
+			Users:       []store.User{{Created: at, LastSeen: at, Subject: "nick", Name: "Nick", GroupRole: "admin"}},
+			Preferences: []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
+			Settings:    []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
+			Dashboards:  []store.Dashboard{{Created: at, Updated: at, ID: "d1", Owner: "nick", Name: "Mine", Layout: "{}"}},
+			Tokens: []store.Token{{
+				Created: at, Expires: at.Add(time.Hour), ID: "t1", Subject: "nick", Name: "cron", SecretHash: []byte{1},
+			}},
+		},
+	}
+}
+
+// gzipped compresses text as a backup file would be.
+//
+// Parameters:
+//   - t: the test.
+//   - text: the text.
+//
+// Returns:
+//   - []byte: the compressed text.
+func gzipped(t *testing.T, text string) []byte {
+	t.Helper()
+
+	var out bytes.Buffer
+
+	zipped := gzip.NewWriter(&out)
+	_, err := zipped.Write([]byte(text))
+	require.NoError(t, err)
+	require.NoError(t, zipped.Close())
+
+	return out.Bytes()
+}
+
+// TestEncodeDecode covers a round trip through a file.
+func TestEncodeDecode(t *testing.T) {
+	t.Parallel()
+
+	file := testFile()
+
+	var out bytes.Buffer
+	require.NoError(t, file.Encode(&out))
+
+	read, err := Decode(&out)
+	require.NoError(t, err)
+	assert.Equal(t, file.Header(), read.Header())
+	assert.Equal(t, file.Snapshot(), read.Snapshot())
+}
+
+// TestDecodeRefuses covers files that are not backups this gpsu reads: not
+// compressed, not JSON, with fields it does not know, or from another
+// format.
+func TestDecodeRefuses(t *testing.T) {
+	t.Parallel()
+
+	for name, data := range map[string][]byte{
+		"plain":   []byte(`{"header":{}}`),
+		"garbled": gzipped(t, "{"),
+		"unknown": gzipped(t, `{"header":{"format":1},"passwords":[]}`),
+		"newer":   gzipped(t, `{"header":{"format":2}}`),
+	} {
+		_, err := Decode(bytes.NewReader(data))
+		require.ErrorIs(t, err, ErrUnreadable, name)
+	}
+}

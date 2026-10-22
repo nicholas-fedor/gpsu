@@ -220,3 +220,22 @@ func TestRebind(t *testing.T) {
 	assert.Equal(t, "SELECT ?1, ?2, ?1, ?10", dialects[DriverSQLite].rebind(query))
 	assert.Equal(t, query, dialects[DriverPostgres].rebind(query))
 }
+
+// TestPingAndSchema covers a store that answers and knows its schema
+// version, and a closed one that does not answer.
+func TestPingAndSchema(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			require.NoError(t, store.Ping(t.Context()))
+			assert.Positive(t, store.Schema())
+
+			require.NoError(t, store.db.Close())
+			require.Error(t, store.Ping(t.Context()))
+		})
+	}
+}

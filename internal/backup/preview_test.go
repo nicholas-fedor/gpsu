@@ -1,0 +1,73 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package backup
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// TestPreview covers what a restore would change. Users whose role or state
+// goes back are named. Settings that differ are named. Dashboards and tokens
+// made since are counted.
+func TestPreview(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+	require.NoError(t, h.store.PutSetting(t.Context(), "access", "{}", time.Unix(1, 0), "nick"))
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	_, err = h.store.ChangeUser(t.Context(), "sam", store.UserChange{RoleOverride: new("operator"), Disabled: new(true)})
+	require.NoError(t, err)
+	require.NoError(t, h.store.PutSetting(t.Context(), "access", `{"limits":null}`, time.Unix(2, 0), "nick"))
+	require.NoError(t, h.store.CreateToken(t.Context(), &store.Token{
+		Created: time.Unix(2, 0), Expires: time.Unix(9_999_999, 0), ID: "t1", Subject: "sam", Name: "new",
+		SecretHash: []byte{1},
+	}))
+
+	file, err := h.service.Load(made.ID)
+	require.NoError(t, err)
+
+	preview, err := h.service.Preview(t.Context(), "nick", &file)
+	require.NoError(t, err)
+	assert.Equal(t, 2, preview.Users.Count)
+	assert.Equal(t, []string{"Sam's role goes from operator to viewer", "Sam is enabled again"}, preview.Users.Changes)
+	assert.False(t, preview.Users.LocksOut)
+	assert.Equal(t, []string{"access"}, preview.Settings)
+	assert.Equal(t, 1, preview.TokensGone)
+	assert.Zero(t, preview.DashboardsGone)
+}
+
+// TestUsersPreview covers a user who comes back and an admin who would lock
+// themselves out.
+func TestUsersPreview(t *testing.T) {
+	t.Parallel()
+
+	changes := usersPreview(
+		[]store.User{{Subject: "nick", Name: "Nick", GroupRole: "admin"}},
+		[]store.User{{Subject: "nick", Name: "Nick", GroupRole: "viewer"}, {Subject: "gone", GroupRole: "viewer"}},
+		"nick",
+	)
+	assert.True(t, changes.LocksOut)
+	assert.Contains(t, changes.Changes, "gone comes back")
+	assert.Equal(t, "no role", roleName(""))
+}
+
+// TestSettingsChanged covers settings added, changed, and dropped by a
+// restore.
+func TestSettingsChanged(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, []string{"a", "b", "c"}, settingsChanged(
+		[]store.Setting{{Name: "a", Value: "1"}, {Name: "c", Value: "1"}, {Name: "d", Value: "1"}},
+		[]store.Setting{{Name: "a", Value: "2"}, {Name: "b", Value: "1"}, {Name: "d", Value: "1"}},
+	))
+}

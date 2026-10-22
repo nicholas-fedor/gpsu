@@ -31,6 +31,9 @@ type Store struct {
 
 	// seriesMu guards series.
 	seriesMu sync.Mutex
+
+	// schema is the schema version the store migrated to.
+	schema int
 }
 
 // createMigrations creates the table of applied migrations. Both databases
@@ -83,7 +86,7 @@ func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
 	}
 
-	store := &Store{db: db, dialect: dialect, series: map[seriesRef]seriesEntry{}, seriesMu: sync.Mutex{}}
+	store := &Store{db: db, dialect: dialect, series: map[seriesRef]seriesEntry{}, seriesMu: sync.Mutex{}, schema: 0}
 
 	err = store.migrate(ctx)
 	if err != nil {
@@ -120,6 +123,15 @@ func (s *Store) Ping(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// Schema returns the schema version the store migrated to. A backup
+// records it, so a newer one is refused.
+//
+// Returns:
+//   - int: the version.
+func (s *Store) Schema() int {
+	return s.schema
 }
 
 // exec runs a statement written with $1-style placeholders.
@@ -241,6 +253,8 @@ func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) 
 			return fmt.Errorf("migration %d: %w", i+1, err)
 		}
 	}
+
+	s.schema = len(migrations)
 
 	return nil
 }
