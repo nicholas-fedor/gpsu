@@ -1,0 +1,14 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+// DangerButton is a small form that posts to an action with the CSRF token.
+// Its outlined red button marks a change that ends something, such as a
+// revoke.
+templ DangerButton(action templ.SafeURL, label, csrf string) {
+	<form method="post" action={ action }>
+		<input type="hidden" name={ CSRFField } value={ csrf }/>
+		<button type="submit" class="whitespace-nowrap rounded-md border border-critical px-2.5 py-1 text-xs font-semibold text-critical hover:bg-critical-soft">{ label }</button>
+	</form>
+}

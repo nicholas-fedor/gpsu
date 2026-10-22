@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
@@ -21,12 +22,6 @@ import (
 const (
 	// day is 24 hours.
 	day = 24 * time.Hour
-
-	// soon is how close to its end a token stands out.
-	soon = 7 * day
-
-	// dateLayout formats a token's dates.
-	dateLayout = time.DateOnly
 
 	// defaultLifetime is a new token's lifetime unless the user picks another.
 	defaultLifetime = 90 * day
@@ -78,7 +73,8 @@ func (s *Page) createToken(c fiber.Ctx) error {
 	}
 
 	return s.draw(c, fiber.StatusOK, &outcome{form: nil, created: &accountUI.Created{
-		Name: token.Name, Access: accessLabel(caller.Access), Expires: token.Expires.Format(dateLayout), Secret: secret,
+		Name: token.Name, Access: accessLabel(caller.Access), Expires: token.Expires.Format(credentials.DateLayout),
+		Secret: secret,
 	}, notice: "", err: ""})
 }
 
@@ -132,21 +128,7 @@ func (s *Page) tokens(c fiber.Ctx, view *frame.Page) (*accountUI.Tokens, error) 
 		})
 	}
 
-	now := s.now()
-
-	for i := range stored {
-		token := &stored[i]
-		lastUsed := "never"
-
-		if token.LastUsed != nil {
-			lastUsed = stamp(*token.LastUsed, &view.Preferences)
-		}
-
-		card.List = append(card.List, accountUI.Token{
-			ID: token.ID, Name: token.Name, LastUsed: lastUsed, Expires: token.Expires.Format(dateLayout),
-			Soon: token.Expires.Sub(now) < soon,
-		})
-	}
+	card.List = credentials.Tokens(stored, &view.Preferences, s.now())
 
 	return card, nil
 }

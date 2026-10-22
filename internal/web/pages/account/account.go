@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
@@ -249,7 +250,8 @@ func (s *Page) draw(c fiber.Ctx, status int, result *outcome) error {
 		Tokens: tokens, Created: result.created, Name: user.Name, Email: user.Email, Role: roleName(user.Role),
 		RoleFrom: roleFrom(&user), Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
 		Preferences: preferences, Abilities: abilitiesOf(view.Caller.Access),
-		Logins: loginsOf(logins, &view, s.now()), RoleTone: ui.ToneInfo, AskAdmin: user.Role != auth.RoleAdmin,
+		Logins:   credentials.Logins(logins, view.Caller.LoginID, &view.Preferences, s.now()),
+		RoleTone: ui.ToneInfo, AskAdmin: user.Role != auth.RoleAdmin,
 	}
 
 	c.Status(status)

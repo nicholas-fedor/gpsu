@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
@@ -20,7 +21,7 @@ func TestTokensCard(t *testing.T) {
 	tokens := Tokens{
 		Access: "Tokens only read", Lifetime: "2160h0m0s", CanCreate: true,
 		Lifetimes: []Option{{Value: "168h0m0s", Label: "7 days"}, {Value: "2160h0m0s", Label: "90 days"}},
-		List:      []Token{{ID: "t1", Name: "cron", LastUsed: "never", Expires: "10-28", Soon: true}},
+		List:      []ui.Token{{ID: "t1", Name: "cron", LastUsed: "never", Expires: "10-28", Soon: true}},
 	}
 
 	html := uitest.Render(t, tokensCard(tokens, "token"))

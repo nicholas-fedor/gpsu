@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
 // Authenticator signs users in with the identity provider and verifies the
@@ -178,7 +178,7 @@ func New(deps Deps) *Authn {
 	forgery := csrf.New(csrf.Config{
 		Session:        sessionStore,
 		Next:           hasAuthorization,
-		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(layout.CSRFField)),
+		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(ui.CSRFField)),
 		CookieSecure:   secure,
 		CookieHTTPOnly: true,
 		CookieSameSite: fiber.CookieSameSiteLaxMode,

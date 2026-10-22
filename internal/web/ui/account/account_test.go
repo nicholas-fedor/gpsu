@@ -26,8 +26,8 @@ func testView() View {
 			{Label: "Chart temperatures, fans, and power", Note: "Up to 30 days back.", Granted: true},
 			{Label: "See connection health", Note: "", Granted: false},
 		},
-		Logins: []Login{{ID: "l1", Kind: "Browser", Client: "Firefox on Linux", Current: true}},
-		Tokens: &Tokens{Access: "Tokens only read", CanCreate: true, List: []Token{{ID: "t1", Name: "cron"}}},
+		Logins: []ui.Login{{ID: "l1", Kind: "Browser", Client: "Firefox on Linux", Current: true}},
+		Tokens: &Tokens{Access: "Tokens only read", CanCreate: true, List: []ui.Token{{ID: "t1", Name: "cron"}}},
 	}
 }
 

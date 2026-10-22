@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
@@ -17,7 +18,7 @@ import (
 func TestLoginsCard(t *testing.T) {
 	t.Parallel()
 
-	html := uitest.Render(t, loginsCard([]Login{
+	html := uitest.Render(t, loginsCard([]ui.Login{
 		{ID: "l1", Kind: "Browser", Client: "Firefox on Linux", Address: "10.0.20.14", Current: true},
 		{ID: "l2", Kind: "CLI", Client: "gpsu CLI", Address: "10.0.20.15", Started: "10-14 09:30"},
 	}, "token"))

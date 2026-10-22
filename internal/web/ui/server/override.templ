@@ -3,7 +3,7 @@
 
 package server
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // overrideCard is the form that asks for an override. It only reviews the
 // override, so nothing changes until the review is confirmed.
@@ -68,7 +68,7 @@ templ activeCard(server string, active ActiveOverride, csrf string) {
 		</p>
 		if active.CanEnd {
 			<form method="post" action={ templ.SafeURL("/servers/" + server + "/override/end") }>
-				<input type="hidden" name={ layout.CSRFField } value={ csrf }/>
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 				<button type="submit" class="rounded-md border border-info px-3 py-1.5 font-semibold hover:bg-surface">End override</button>
 			</form>
 		}
@@ -89,7 +89,7 @@ templ confirmDialog(server string, confirm OverrideConfirm, csrf string) {
 			<h2 id="confirm-title" class="text-lg font-semibold">{ confirm.Question }</h2>
 			<p id="confirm-detail" class="text-text-muted">{ confirm.Detail }</p>
 			<form method="post" action={ templ.SafeURL("/servers/" + server + "/override") } class="flex justify-end gap-3">
-				<input type="hidden" name={ layout.CSRFField } value={ csrf }/>
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 				<input type="hidden" name="kind" value={ confirm.Kind }/>
 				<input type="hidden" name="percent" value={ confirm.Percent }/>
 				<input type="hidden" name="duration" value={ confirm.Duration }/>

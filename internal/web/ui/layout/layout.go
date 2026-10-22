@@ -63,9 +63,6 @@ type NavServer struct {
 	Tone ui.Tone
 }
 
-// CSRFField names the form field that carries the CSRF token.
-const CSRFField = "_csrf"
-
 // toneDots are the classes of each tone's status dot.
 var toneDots = map[ui.Tone]string{
 	ui.ToneNormal:   "bg-text-subtle",

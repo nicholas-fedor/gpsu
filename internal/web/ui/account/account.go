@@ -42,7 +42,7 @@ type View struct {
 	Abilities []Ability
 
 	// Logins are the user's active logins, newest first.
-	Logins []Login
+	Logins []ui.Login
 
 	// Preferences is the preferences form.
 	Preferences Preferences

@@ -4,6 +4,7 @@
 package layout
 
 import (
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"encoding/json"
 	"strings"
@@ -115,7 +116,7 @@ templ sidebar(shell Shell, label string) {
 				<div class="flex flex-col">
 					<span class="font-semibold text-white">{ shell.UserName }</span>
 					<form method="post" action="/auth/logout">
-						<input type="hidden" name={ CSRFField } value={ shell.CSRFToken }/>
+						<input type="hidden" name={ ui.CSRFField } value={ shell.CSRFToken }/>
 						<button type="submit" class="text-xs text-text-subtle hover:text-nav-text">Sign out</button>
 					</form>
 				</div>
