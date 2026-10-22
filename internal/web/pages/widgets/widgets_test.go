@@ -176,6 +176,28 @@ func TestChart(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestBuildNoLines covers a read that comes back with no lines. The widget
+// says it has no readings rather than failing.
+func TestBuildNoLines(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleViewer)
+	builder := builderFor(h, auth.RoleViewer)
+	catalog := []charts.SeriesInfo{{Server: "r730xd", Metric: store.MetricCPUMax, Unit: charts.UnitCelsius, ID: 7}}
+	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(catalog, nil).Once()
+	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(charts.Result{}, nil).Twice()
+
+	for _, kind := range []dashboards.WidgetType{dashboards.WidgetValue, dashboards.WidgetChart} {
+		widget := chartWidget(access.RangeHour, store.MetricCPUMax)
+		widget.Type = kind
+
+		view, visible, err := builder.Build(t.Context(), widget)
+		require.NoError(t, err)
+		assert.True(t, visible)
+		assert.Equal(t, noReadings, view.Empty, "%+v", kind)
+	}
+}
+
 // TestBuildFailures covers widgets whose series or readings cannot be read.
 func TestBuildFailures(t *testing.T) {
 	t.Parallel()
@@ -280,4 +302,13 @@ func TestHelpers(t *testing.T) {
 	assert.Equal(t, "humidity", styleOf(&charts.SeriesInfo{Metric: "humidity"}).label)
 	assert.Equal(t, "Mine", titleOr("Mine", "Fallback"))
 	assert.Equal(t, "Fallback", titleOr("", "Fallback"))
+}
+
+// TestLabel covers a series named as charts name it. A series of one sensor
+// adds the sensor's name.
+func TestLabel(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "CPU hottest", Label(&charts.SeriesInfo{Metric: store.MetricCPUMax}))
+	assert.Equal(t, "CPU Temp 0x0E", Label(&charts.SeriesInfo{Metric: store.MetricCPUTemperature, Label: "Temp", Key: "0x0E"}))
 }

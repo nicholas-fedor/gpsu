@@ -616,6 +616,48 @@ func TestIntegrationSettings(t *testing.T) {
 	assert.NotContains(t, body, granted)
 }
 
+// TestIntegrationEditDashboard covers building a dashboard on its pages
+// against the real services. A new dashboard opens for editing. A widget
+// added and saved shows on the Overview.
+func TestIntegrationEditDashboard(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	operator := site.browserFor(t, "olive").signIn(t, "operators")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	csrf := operator.csrf(t)
+
+	response, _ := operator.send(t, http.MethodPost, "/dashboards/new", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	edit := response.Header.Get("Location")
+	require.True(t, strings.HasSuffix(edit, "/edit"), edit)
+
+	_, body := operator.send(t, http.MethodGet, edit, "", nil)
+	draft := regexp.MustCompile(`name="draft" value="([^"]*)"`).FindStringSubmatch(body)
+	require.Len(t, draft, 2)
+
+	response, body = operator.send(t, http.MethodPost, edit, url.Values{
+		"_csrf": {csrf}, "draft": {html.UnescapeString(draft[1])}, "op": {"apply:wpower"}, "name": {"Power watch"},
+		"editor.type": {"value"}, "editor.title": {"Watts now"}, "editor.server": {"r730xd"}, "editor.range": {"1h"},
+		"editor.series": {"power_watts|"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	draft = regexp.MustCompile(`name="draft" value="([^"]*)"`).FindStringSubmatch(body)
+	require.Len(t, draft, 2)
+
+	response, _ = operator.send(t, http.MethodPost, edit, url.Values{
+		"_csrf": {csrf}, "draft": {html.UnescapeString(draft[1])}, "op": {"save"}, "name": {"Power watch"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = operator.send(t, http.MethodGet, response.Header.Get("Location"), "", nil)
+	assert.Contains(t, body, "Power watch")
+	assert.Contains(t, body, "Watts now")
+	assert.Contains(t, body, ">Edit dashboard<")
+}
+
 // TestIntegrationDashboard covers a dashboard built over the API and drawn
 // on its page.
 func TestIntegrationDashboard(t *testing.T) {

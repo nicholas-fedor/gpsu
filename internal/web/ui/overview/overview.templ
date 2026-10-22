@@ -13,8 +13,19 @@ import (
 // Page draws the Overview: the dashboard tabs, then the drawn
 // dashboard's widgets on a twelve-column grid.
 templ Page(page View) {
-	<header class="mb-5 flex items-start justify-between gap-4">
+	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
 		<h1 class="text-2xl font-semibold">Overview</h1>
+		<div class="flex gap-2">
+			if page.EditHref != "" {
+				<a href={ templ.SafeURL(page.EditHref) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Edit dashboard</a>
+			}
+			if page.CanCreate {
+				<form method="post" action="/dashboards/new">
+					<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New dashboard</button>
+				</form>
+			}
+		</div>
 	</header>
 	<nav class="mb-5 flex flex-wrap items-center gap-2" aria-label="Dashboards">
 		for _, tab := range page.Tabs {
@@ -64,20 +75,25 @@ templ widgetCard(widget Widget) {
 				<span class="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-text-muted">{ widget.Notice }</span>
 			}
 		</header>
-		switch {
-			case widget.Empty != "":
-				<p class="py-6 text-center text-text-muted">{ widget.Empty }</p>
-			case widget.Chart != nil:
-				@chart.SVG(*widget.Chart, widget.Title)
-				@chart.Legend(*widget.Chart)
-			case widget.Value != nil:
-				@valueBody(*widget.Value)
-			case widget.Control != nil:
-				@controlBody(*widget.Control)
-			default:
-				@eventsBody(widget.Events)
-		}
+		@widgetBody(widget)
 	</section>
+}
+
+// widgetBody draws what a widget shows, by its kind.
+templ widgetBody(widget Widget) {
+	switch {
+		case widget.Empty != "":
+			<p class="py-6 text-center text-text-muted">{ widget.Empty }</p>
+		case widget.Chart != nil:
+			@chart.SVG(*widget.Chart, widget.Title)
+			@chart.Legend(*widget.Chart)
+		case widget.Value != nil:
+			@valueBody(*widget.Value)
+		case widget.Control != nil:
+			@controlBody(*widget.Control)
+		default:
+			@eventsBody(widget.Events)
+	}
 }
 
 // valueBody draws a value widget's value and sparkline.

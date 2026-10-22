@@ -50,6 +50,141 @@ func (_m *MockDashboards) EXPECT() *MockDashboards_Expecter {
 	return &MockDashboards_Expecter{mock: &_m.Mock}
 }
 
+// Create provides a mock function for the type MockDashboards
+func (_mock *MockDashboards) Create(ctx context.Context, caller dashboards.Caller, draft dashboards.Draft) (dashboards.Dashboard, error) {
+	ret := _mock.Called(ctx, caller, draft)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Create")
+	}
+
+	var r0 dashboards.Dashboard
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dashboards.Caller, dashboards.Draft) (dashboards.Dashboard, error)); ok {
+		return returnFunc(ctx, caller, draft)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dashboards.Caller, dashboards.Draft) dashboards.Dashboard); ok {
+		r0 = returnFunc(ctx, caller, draft)
+	} else {
+		r0 = ret.Get(0).(dashboards.Dashboard)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dashboards.Caller, dashboards.Draft) error); ok {
+		r1 = returnFunc(ctx, caller, draft)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDashboards_Create_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Create'
+type MockDashboards_Create_Call struct {
+	*mock.Call
+}
+
+// Create is a helper method to define mock.On call
+//   - ctx context.Context
+//   - caller dashboards.Caller
+//   - draft dashboards.Draft
+func (_e *MockDashboards_Expecter) Create(ctx any, caller any, draft any) *MockDashboards_Create_Call {
+	return &MockDashboards_Create_Call{Call: _e.mock.On("Create", ctx, caller, draft)}
+}
+
+func (_c *MockDashboards_Create_Call) Run(run func(ctx context.Context, caller dashboards.Caller, draft dashboards.Draft)) *MockDashboards_Create_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dashboards.Caller
+		if args[1] != nil {
+			arg1 = args[1].(dashboards.Caller)
+		}
+		var arg2 dashboards.Draft
+		if args[2] != nil {
+			arg2 = args[2].(dashboards.Draft)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDashboards_Create_Call) Return(dashboard dashboards.Dashboard, err error) *MockDashboards_Create_Call {
+	_c.Call.Return(dashboard, err)
+	return _c
+}
+
+func (_c *MockDashboards_Create_Call) RunAndReturn(run func(ctx context.Context, caller dashboards.Caller, draft dashboards.Draft) (dashboards.Dashboard, error)) *MockDashboards_Create_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Delete provides a mock function for the type MockDashboards
+func (_mock *MockDashboards) Delete(ctx context.Context, caller dashboards.Caller, id string) error {
+	ret := _mock.Called(ctx, caller, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dashboards.Caller, string) error); ok {
+		r0 = returnFunc(ctx, caller, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockDashboards_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockDashboards_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - caller dashboards.Caller
+//   - id string
+func (_e *MockDashboards_Expecter) Delete(ctx any, caller any, id any) *MockDashboards_Delete_Call {
+	return &MockDashboards_Delete_Call{Call: _e.mock.On("Delete", ctx, caller, id)}
+}
+
+func (_c *MockDashboards_Delete_Call) Run(run func(ctx context.Context, caller dashboards.Caller, id string)) *MockDashboards_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dashboards.Caller
+		if args[1] != nil {
+			arg1 = args[1].(dashboards.Caller)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDashboards_Delete_Call) Return(err error) *MockDashboards_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockDashboards_Delete_Call) RunAndReturn(run func(ctx context.Context, caller dashboards.Caller, id string) error) *MockDashboards_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Get provides a mock function for the type MockDashboards
 func (_mock *MockDashboards) Get(ctx context.Context, caller dashboards.Caller, id string) (dashboards.Dashboard, error) {
 	ret := _mock.Called(ctx, caller, id)
@@ -186,6 +321,84 @@ func (_c *MockDashboards_List_Call) Return(dashboards1 []dashboards.Dashboard, e
 }
 
 func (_c *MockDashboards_List_Call) RunAndReturn(run func(ctx context.Context, caller dashboards.Caller) ([]dashboards.Dashboard, error)) *MockDashboards_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Update provides a mock function for the type MockDashboards
+func (_mock *MockDashboards) Update(ctx context.Context, caller dashboards.Caller, id string, draft dashboards.Draft) (dashboards.Dashboard, error) {
+	ret := _mock.Called(ctx, caller, id, draft)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 dashboards.Dashboard
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dashboards.Caller, string, dashboards.Draft) (dashboards.Dashboard, error)); ok {
+		return returnFunc(ctx, caller, id, draft)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dashboards.Caller, string, dashboards.Draft) dashboards.Dashboard); ok {
+		r0 = returnFunc(ctx, caller, id, draft)
+	} else {
+		r0 = ret.Get(0).(dashboards.Dashboard)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dashboards.Caller, string, dashboards.Draft) error); ok {
+		r1 = returnFunc(ctx, caller, id, draft)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDashboards_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MockDashboards_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - caller dashboards.Caller
+//   - id string
+//   - draft dashboards.Draft
+func (_e *MockDashboards_Expecter) Update(ctx any, caller any, id any, draft any) *MockDashboards_Update_Call {
+	return &MockDashboards_Update_Call{Call: _e.mock.On("Update", ctx, caller, id, draft)}
+}
+
+func (_c *MockDashboards_Update_Call) Run(run func(ctx context.Context, caller dashboards.Caller, id string, draft dashboards.Draft)) *MockDashboards_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dashboards.Caller
+		if args[1] != nil {
+			arg1 = args[1].(dashboards.Caller)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 dashboards.Draft
+		if args[3] != nil {
+			arg3 = args[3].(dashboards.Draft)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDashboards_Update_Call) Return(dashboard dashboards.Dashboard, err error) *MockDashboards_Update_Call {
+	_c.Call.Return(dashboard, err)
+	return _c
+}
+
+func (_c *MockDashboards_Update_Call) RunAndReturn(run func(ctx context.Context, caller dashboards.Caller, id string, draft dashboards.Draft) (dashboards.Dashboard, error)) *MockDashboards_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }

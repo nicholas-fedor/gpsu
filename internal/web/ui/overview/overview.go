@@ -18,6 +18,13 @@ type View struct {
 	// change, or is "".
 	SharedBy string
 
+	// EditHref links to editing the drawn dashboard, or is "" when the user
+	// may not change it.
+	EditHref string
+
+	// CSRFToken is the session's token, sent with every form.
+	CSRFToken string
+
 	// Tabs are the dashboards the user may see.
 	Tabs []Tab
 
@@ -26,6 +33,9 @@ type View struct {
 
 	// Hidden counts the widgets the user's role may not see.
 	Hidden int
+
+	// CanCreate reports that the user may build a dashboard of their own.
+	CanCreate bool
 }
 
 // Tab is one dashboard in the tabs.

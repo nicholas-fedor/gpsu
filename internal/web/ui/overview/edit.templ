@@ -1,0 +1,120 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package overview
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// Choices of each widget's size.
+var (
+	// widths are the widths a widget may have.
+	widths = []Choice{
+		{Value: "3", Label: "Width ¼"}, {Value: "4", Label: "Width ⅓"}, {Value: "6", Label: "Width ½"},
+		{Value: "8", Label: "Width ⅔"}, {Value: "12", Label: "Width full"},
+	}
+
+	// heights are the heights a widget may have.
+	heights = []Choice{{Value: "s", Label: "Height S"}, {Value: "m", Label: "Height M"}, {Value: "l", Label: "Height L"}}
+)
+
+// EditPage draws a dashboard being edited. Every control posts the whole
+// form, which carries the draft, so each step redraws the draft.
+templ EditPage(edit Edit) {
+	<form method="post" action={ templ.SafeURL(edit.Action) } class="flex flex-col gap-5">
+		<input type="hidden" name={ ui.CSRFField } value={ edit.CSRFToken }/>
+		<input type="hidden" name="draft" value={ edit.Draft }/>
+		<header class="flex flex-wrap items-start justify-between gap-4">
+			<h1 class="text-2xl font-semibold">Overview</h1>
+			<div class="flex flex-wrap items-center gap-2">
+				<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical hover:underline">Delete</button>
+				<button type="submit" name="op" value="reset" class="px-2 py-1.5 text-text-muted hover:text-text">Reset to default</button>
+				<a href={ templ.SafeURL(edit.Cancel) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold">Cancel</a>
+				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save dashboard</button>
+			</div>
+		</header>
+		if edit.Error != "" {
+			<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ edit.Error }</p>
+		}
+		if edit.ConfirmDelete {
+			<section role="alertdialog" aria-labelledby="delete-title" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-critical-soft px-4 py-3 text-critical-text">
+				<p id="delete-title">Delete { edit.Name } and its widgets? It cannot be undone. Anyone it was shared with loses it.</p>
+				<div class="flex gap-2">
+					<button type="submit" name="op" value="keep" class="rounded-md border border-border-strong bg-surface px-3 py-1.5 font-semibold text-text">Keep it</button>
+					<button type="submit" name="op" value="delete-confirm" class="rounded-md bg-critical px-3 py-1.5 font-semibold text-white">Delete dashboard</button>
+				</div>
+			</section>
+		}
+		<section class="flex flex-wrap items-center gap-4 rounded-xl border border-accent bg-accent-soft px-4 py-3" aria-label="Dashboard">
+			<span class="flex items-center gap-1.5 font-semibold text-accent">
+				Editing
+				@ui.InfoTip("editing-tip", "Changes show here as you make them. Nothing is saved until you save the dashboard.")
+			</span>
+			<label class="flex min-w-48 flex-1 items-center gap-2">
+				<span class="sr-only">Name</span>
+				<input type="text" name="name" value={ edit.Name } maxlength="60" class="w-full max-w-sm rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			</label>
+			<fieldset class="flex items-center gap-2">
+				<legend class="sr-only">Visible to</legend>
+				<span class="text-text-muted">Visible to</span>
+				<span class="inline-flex rounded-lg bg-surface-muted p-1">
+					@visibility("false", "Only me", !edit.Shared, false)
+					@visibility("true", "Everyone", edit.Shared, !edit.CanShare && !edit.Shared)
+				</span>
+			</fieldset>
+		</section>
+		<div class="grid grid-cols-12 gap-6">
+			for _, card := range edit.Cards {
+				@editCard(card)
+			}
+			<button type="submit" name="op" value="add" class="col-span-12 rounded-xl border-2 border-dashed border-border-strong py-10 font-semibold text-accent hover:bg-surface">+ Add widget</button>
+		</div>
+		if edit.Editor != nil {
+			@editorDialog(*edit.Editor)
+		}
+	</form>
+}
+
+// visibility is one choice of who sees the dashboard.
+templ visibility(value, label string, chosen, disabled bool) {
+	<label class={ "cursor-pointer", templ.KV("cursor-not-allowed opacity-50", disabled) }>
+		<input type="radio" name="shared" value={ value } checked?={ chosen } disabled?={ disabled } class="peer sr-only"/>
+		<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ label }</span>
+	</label>
+}
+
+// editCard draws one widget with the controls that move, size, edit, and
+// remove it.
+templ editCard(card Card) {
+	<section
+		id={ "widget-" + card.Widget.ID }
+		class={ "flex flex-col gap-3 rounded-xl border-2 border-dashed border-accent bg-surface p-4", spanClass(card.Widget.Width) }
+		aria-labelledby={ "widget-" + card.Widget.ID + "-title" }
+	>
+		<header class="flex flex-wrap items-center justify-between gap-2">
+			<h2 id={ "widget-" + card.Widget.ID + "-title" } class="flex items-baseline gap-2">
+				<span class="font-semibold">{ card.Widget.Title }</span>
+				<span class="text-xs text-text-subtle">{ card.Widget.Server }</span>
+			</h2>
+			<div class="flex flex-wrap items-center gap-1 rounded-md border border-border px-1 py-0.5 text-xs">
+				<button type="submit" name="op" value={ "left:" + card.Widget.ID } disabled?={ card.First } aria-label="Move earlier" class="px-1.5 py-0.5 disabled:opacity-40">←</button>
+				<button type="submit" name="op" value={ "right:" + card.Widget.ID } disabled?={ card.Last } aria-label="Move later" class="px-1.5 py-0.5 disabled:opacity-40">→</button>
+				@size("width."+card.Widget.ID, "Width", widths, card.Width)
+				@size("height."+card.Widget.ID, "Height", heights, card.Height)
+				<button type="submit" name="op" value={ "edit:" + card.Widget.ID } class="px-1.5 py-0.5 hover:underline">Edit</button>
+				<button type="submit" name="op" value={ "remove:" + card.Widget.ID } class="px-1.5 py-0.5 text-critical hover:underline">Remove</button>
+			</div>
+		</header>
+		@widgetBody(card.Widget)
+	</section>
+}
+
+// size is a select of a widget's width or height. A change applies with the
+// next step, or at once with the button beside it.
+templ size(name, label string, options []Choice, chosen string) {
+	<select name={ name } aria-label={ label } class="rounded border-0 bg-transparent py-0.5 text-xs">
+		for _, option := range options {
+			<option value={ option.Value } selected?={ option.Value == chosen }>{ option.Label }</option>
+		}
+	</select>
+	<button type="submit" name="op" value="resize" class="px-1 py-0.5 text-text-muted hover:text-text" aria-label={ "Apply " + label }>✓</button>
+}

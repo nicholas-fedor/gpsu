@@ -1,0 +1,112 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package overview
+
+// kinds are the kinds of widget.
+var kinds = []Choice{
+	{Value: "chart", Label: "Chart"}, {Value: "value", Label: "Value"}, {Value: "control", Label: "Fan control"},
+	{Value: "events", Label: "Events"}, {Value: "server", Label: "Server"},
+}
+
+// editorDialog edits one widget. Applying it changes the draft only.
+templ editorDialog(editor Editor) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-16">
+		<section
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="editor-title"
+			class="flex w-full max-w-4xl flex-col gap-5 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="editor-title" class="text-lg font-semibold">
+				if editor.New {
+					Add widget
+				} else {
+					Edit widget
+				}
+			</h2>
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+				<div class="flex flex-col gap-4">
+					<fieldset class="flex flex-col gap-1.5">
+						<legend class="mb-1.5 text-xs font-medium text-text-muted">Type</legend>
+						@radios("editor.type", kinds, editor.Type)
+					</fieldset>
+					<label class="flex flex-col gap-1.5">
+						<span class="text-xs font-medium text-text-muted">Title</span>
+						<input type="text" name="editor.title" value={ editor.Title } maxlength="60" placeholder="From what it shows" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+					</label>
+					<div class="flex items-end gap-2">
+						<label class="flex flex-1 flex-col gap-1.5">
+							<span class="text-xs font-medium text-text-muted">Server</span>
+							<select name="editor.server" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+								for _, server := range editor.Servers {
+									<option value={ server.Value } selected?={ server.Value == editor.Server }>{ server.Label }</option>
+								}
+							</select>
+						</label>
+						<button type="submit" name="op" value={ "pick:" + editor.ID } class="rounded-md border border-border-strong px-3 py-2 font-semibold">Show its metrics</button>
+					</div>
+					<fieldset class="flex flex-col gap-2 rounded-lg border border-border p-3">
+						<legend class="px-1 text-xs font-medium text-text-muted">Metrics</legend>
+						if len(editor.Groups) == 0 {
+							<p class="text-text-muted">No metrics this role may chart yet.</p>
+						}
+						for _, group := range editor.Groups {
+							<p class="text-xs font-semibold uppercase tracking-wide text-text-subtle">{ group.Label }</p>
+							for _, metric := range group.Metrics {
+								<label class="flex items-center gap-2">
+									<input type="checkbox" name="editor.series" value={ metric.Value } checked?={ metric.Chosen } class="size-4 accent-accent"/>
+									{ metric.Label }
+								</label>
+							}
+						}
+					</fieldset>
+				</div>
+				<div class="flex flex-col gap-4">
+					<fieldset class="flex flex-col gap-1.5">
+						<legend class="mb-1.5 text-xs font-medium text-text-muted">Time range</legend>
+						@radios("editor.range", editor.Ranges, editor.Range)
+					</fieldset>
+					<fieldset class="flex flex-col gap-3">
+						<legend class="mb-1.5 text-xs font-medium text-text-muted">Chart</legend>
+						@option("editor.handoffLines", "Show hand-off temperatures", editor.HandoffLines)
+						@option("editor.shadeIdrac", "Shade time under iDRAC control", editor.ShadeIDRAC)
+						@option("editor.band", "Show the low to high band", editor.Band)
+					</fieldset>
+				</div>
+			</div>
+			<footer class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-xs text-text-subtle">Applies when you save the dashboard.</p>
+				<div class="flex gap-3">
+					<button type="submit" name="op" value="close" formnovalidate class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</button>
+					<button type="submit" name="op" value={ "apply:" + editor.ID } class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Apply</button>
+				</div>
+			</footer>
+			<input type="hidden" name="editor.id" value={ editor.ID }/>
+		</section>
+	</div>
+}
+
+// radios draws radio buttons as one segmented control.
+templ radios(name string, options []Choice, chosen string) {
+	<div class="inline-flex flex-wrap self-start rounded-lg bg-surface-muted p-1">
+		for _, choice := range options {
+			<label class="cursor-pointer">
+				<input type="radio" name={ name } value={ choice.Value } checked?={ choice.Value == chosen } class="peer sr-only"/>
+				<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+			</label>
+		}
+	</div>
+}
+
+// option is a switch for one of a chart's options.
+templ option(name, label string, on bool) {
+	<label class="flex items-center justify-between gap-3">
+		{ label }
+		<span class="relative inline-flex items-center">
+			<input type="checkbox" role="switch" name={ name } value="on" checked?={ on } class="peer sr-only"/>
+			<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+			<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition peer-checked:translate-x-4"></span>
+		</span>
+	</label>
+}

@@ -133,6 +133,9 @@ const (
 	largeChart = 300
 )
 
+// noReadings is what a widget without readings says.
+const noReadings = "No readings yet."
+
 // Events and conversions.
 const (
 	// maxEvents is the most events an events widget lists.
@@ -172,6 +175,17 @@ var metricStyles = map[store.Metric]seriesStyle{
 var unitTexts = map[charts.Unit]string{
 	charts.UnitCelsius: "°C", charts.UnitPercent: "%", charts.UnitRPM: " rpm", charts.UnitWatts: " W",
 	charts.UnitSeconds: " s",
+}
+
+// Label names a series as charts name it, such as "CPU hottest".
+//
+// Parameters:
+//   - info: the series.
+//
+// Returns:
+//   - string: the name.
+func Label(info *charts.SeriesInfo) string {
+	return styleOf(info).label
 }
 
 // NewBuilder returns a builder for one caller's page.
@@ -356,6 +370,36 @@ func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]over
 	return events, nil
 }
 
+// place puts drawn readings in a widget: as a value, as a chart, or as a
+// note that there are none.
+//
+// Parameters:
+//   - widget: the widget.
+//   - view: the widget so far.
+//   - drawn: the readings, drawn.
+//   - fallback: the title of a widget without readings or a title.
+//   - wanted: the range the widget asked for.
+//
+// Returns:
+//   - overview.Widget: the widget.
+func (*Builder) place(
+	widget *dashboards.Widget, view overview.Widget, drawn chart.Chart, fallback string, wanted time.Duration,
+) overview.Widget {
+	switch {
+	case len(drawn.Lines) == 0:
+		view.Title = titleOr(widget.Title, fallback)
+		view.Empty = noReadings
+	case widget.Type == dashboards.WidgetValue:
+		view.Title = titleOr(widget.Title, drawn.Lines[0].Label)
+		view.Value = valueOf(&drawn)
+	default:
+		view.Title = titleOr(widget.Title, "Last "+describeRange(wanted))
+		view.Chart = &drawn
+	}
+
+	return view
+}
+
 // rangeOf returns the length of a widget's range: its own, or the caller's
 // default.
 //
@@ -411,7 +455,7 @@ func (b *Builder) readings(
 
 	if len(infos) == 0 {
 		view.Title = titleOr(widget.Title, metricStyles[refs[0].Metric].label)
-		view.Empty = "No readings yet."
+		view.Empty = noReadings
 
 		return view, true, nil
 	}
@@ -435,19 +479,7 @@ func (b *Builder) readings(
 		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
 	}
 
-	drawn := b.chartOf(&result, widget)
-
-	if widget.Type == dashboards.WidgetValue {
-		view.Title = titleOr(widget.Title, drawn.Lines[0].Label)
-		view.Value = valueOf(&drawn)
-
-		return view, true, nil
-	}
-
-	view.Title = titleOr(widget.Title, "Last "+describeRange(wanted))
-	view.Chart = &drawn
-
-	return view, true, nil
+	return b.place(widget, view, b.chartOf(&result, widget), metricStyles[refs[0].Metric].label, wanted), true, nil
 }
 
 // resolve finds series on a server among those the caller may chart.

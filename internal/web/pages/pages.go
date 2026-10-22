@@ -110,8 +110,10 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Events: s.deps.History}
 	routes := frame.NewRouter(router, guards...)
 
+	names := slices.Sorted(maps.Keys(s.deps.Configs))
+
 	overview.New(overview.Deps{
-		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn,
+		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Servers: names,
 	}).Register(routes)
 	server.New(server.Deps{
 		Frame: shared, Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
@@ -124,6 +126,6 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{Frame: shared, Access: s.deps.Access}).Register(routes)
 	audit.New(audit.Deps{
-		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: slices.Sorted(maps.Keys(s.deps.Configs)),
+		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: names,
 	}).Register(routes)
 }

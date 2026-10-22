@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -47,6 +48,31 @@ type Dashboards interface {
 	//   - error: [dashboards.ErrNotFound], or a failed query.
 	Get(ctx context.Context, caller dashboards.Caller, id string) (dashboards.Dashboard, error)
 
+	// Create saves a new dashboard.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - caller: the user.
+	//   - draft: the dashboard.
+	//
+	// Returns:
+	//   - dashboards.Dashboard: the saved dashboard.
+	//   - error: [dashboards.ErrForbidden], [dashboards.ErrInvalid],
+	//     [dashboards.ErrTooMany], or a failed statement.
+	Create(ctx context.Context, caller dashboards.Caller, draft dashboards.Draft) (dashboards.Dashboard, error)
+
+	// Delete removes a dashboard the caller may change.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - caller: the user.
+	//   - id: the dashboard.
+	//
+	// Returns:
+	//   - error: [dashboards.ErrNotFound], [dashboards.ErrForbidden], or a
+	//     failed statement.
+	Delete(ctx context.Context, caller dashboards.Caller, id string) error
+
 	// List returns the dashboards the caller may see.
 	//
 	// Parameters:
@@ -57,6 +83,22 @@ type Dashboards interface {
 	//   - []dashboards.Dashboard: the dashboards.
 	//   - error: a failed query.
 	List(ctx context.Context, caller dashboards.Caller) ([]dashboards.Dashboard, error)
+
+	// Update replaces a dashboard the caller may change.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - caller: the user.
+	//   - id: the dashboard.
+	//   - draft: its new name, sharing, and layout.
+	//
+	// Returns:
+	//   - dashboards.Dashboard: the saved dashboard.
+	//   - error: [dashboards.ErrNotFound], [dashboards.ErrForbidden],
+	//     [dashboards.ErrInvalid], or a failed statement.
+	Update(
+		ctx context.Context, caller dashboards.Caller, id string, draft dashboards.Draft,
+	) (dashboards.Dashboard, error)
 }
 
 // Deps are what the Overview draws from.
@@ -72,6 +114,9 @@ type Deps struct {
 
 	// Widgets draws the widgets.
 	Widgets widgets.Deps
+
+	// Servers are the names of the servers gpsu controls, in order.
+	Servers []string
 }
 
 // Page serves the Overview.
@@ -97,7 +142,10 @@ func New(deps Deps) *Page {
 //   - router: where the routes go, behind the sign-in handlers.
 func (s *Page) Register(router frame.Router) {
 	router.Get("/", s.overview)
+	router.Post("/dashboards/new", s.create)
 	router.Get("/dashboards/:id", s.overview)
+	router.Get("/dashboards/:id/edit", s.edit)
+	router.Post("/dashboards/:id/edit", s.step)
 }
 
 // board builds the drawn dashboard with its tabs and the widgets the caller
@@ -117,7 +165,8 @@ func (s *Page) board(
 ) (overviewUI.View, error) {
 	board := overviewUI.View{
 		Name: current.Name, SharedBy: "", Tabs: make([]overviewUI.Tab, 0, len(list)),
-		Widgets: make([]overviewUI.Widget, 0, len(current.Layout.Widgets)), Hidden: 0,
+		Widgets: make([]overviewUI.Widget, 0, len(current.Layout.Widgets)), EditHref: editLink(current),
+		CSRFToken: view.Shell.CSRFToken, Hidden: 0, CanCreate: view.Caller.Access.Can(access.BuildDashboards),
 	}
 
 	for _, dashboard := range list {
@@ -214,8 +263,9 @@ func boardCaller(c fiber.Ctx) dashboards.Caller {
 	return dashboards.Caller{Access: caller.Access, Subject: caller.User.Subject}
 }
 
-// boardError maps a failure to draw a dashboard to its response: a 404 for
-// one the caller cannot see.
+// boardError maps a failure to read or change a dashboard to its response.
+// One the caller cannot see is not found. A change they may not make is
+// forbidden.
 //
 // Parameters:
 //   - err: the failure.
@@ -227,5 +277,24 @@ func boardError(err error) error {
 		return fiber.ErrNotFound
 	}
 
+	if errors.Is(err, dashboards.ErrForbidden) {
+		return fiber.ErrForbidden
+	}
+
 	return fmt.Errorf("draw dashboard: %w", err)
+}
+
+// editLink links to editing a dashboard the caller may change.
+//
+// Parameters:
+//   - current: the dashboard.
+//
+// Returns:
+//   - string: the link, or "" for one the caller may not change.
+func editLink(current *dashboards.Dashboard) string {
+	if !current.Editable || current.ID == dashboards.DefaultID {
+		return ""
+	}
+
+	return editHref(current.ID)
 }
