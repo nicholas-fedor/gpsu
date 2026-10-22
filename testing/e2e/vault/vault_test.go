@@ -140,7 +140,13 @@ func startServer(t *testing.T, image string) string {
 	require.NoError(t, err)
 
 	container := strings.TrimSpace(string(output))
-	t.Cleanup(func() { _ = exec.CommandContext(t.Context(), "docker", "rm", "--force", container).Run() })
+	t.Cleanup(func() {
+		// The test's context has ended by the time cleanups run.
+		removeCtx, cancelRemove := context.WithTimeout(context.WithoutCancel(t.Context()), readyTimeout)
+		defer cancelRemove()
+
+		assert.NoError(t, exec.CommandContext(removeCtx, "docker", "rm", "--force", container).Run())
+	})
 
 	output, err = exec.CommandContext(ctx, "docker", "port", container, "8200/tcp").Output()
 	require.NoError(t, err)

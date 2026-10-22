@@ -4,6 +4,7 @@
 package sdr_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -44,7 +45,7 @@ func session(t *testing.T, cfg fakebmc.Config) (*lanplus.Session, *fakebmc.Serve
 		CipherSuites: nil, Timeout: 0, Retries: 0, Privilege: 0,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, sess.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, sess.Close(context.WithoutCancel(t.Context()))) })
 
 	return sess, server
 }

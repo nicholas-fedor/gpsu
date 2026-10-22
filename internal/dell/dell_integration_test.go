@@ -4,6 +4,7 @@
 package dell_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,7 +50,7 @@ func open(t *testing.T, cfg fakebmc.Config, privilege ipmi.Privilege) (*lanplus.
 		CipherSuites: nil, Timeout: 0, Retries: 0, Privilege: privilege,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, session.Close(context.WithoutCancel(t.Context()))) })
 
 	return session, server
 }

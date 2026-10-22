@@ -4,6 +4,7 @@
 package fakebmc_test
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"net"
@@ -183,7 +184,7 @@ func TestSessionCommands(t *testing.T) {
 		CipherSuites: nil, Timeout: replyTimeout, Retries: 0, Privilege: 0,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, session.Close(context.WithoutCancel(t.Context()))) })
 
 	level, err := ipmi.SetSessionPrivilege(t.Context(), session, ipmi.PrivilegeHighest)
 	require.NoError(t, err)
@@ -244,7 +245,7 @@ func openSession(t *testing.T) (*lanplus.Session, *fakebmc.Server) {
 		CipherSuites: nil, Timeout: replyTimeout, Retries: 0, Privilege: 0,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, session.Close(context.WithoutCancel(t.Context()))) })
 
 	return session, server
 }

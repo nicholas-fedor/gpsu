@@ -158,7 +158,7 @@ func TestSuiteFallback(t *testing.T) {
 
 	session, err := lanplus.Open(t.Context(), adminConfig(server))
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, session.Close(context.WithoutCancel(t.Context()))) })
 	assert.Equal(t, rmcpplus.Suite3, session.Suite())
 
 	cfg := adminConfig(server)
@@ -290,7 +290,7 @@ func TestCompletionCodesKeepTheSession(t *testing.T) {
 
 	session, err := lanplus.Open(t.Context(), adminConfig(server))
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, session.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, session.Close(context.WithoutCancel(t.Context()))) })
 
 	_, err = ipmi.Do(t.Context(), session, ipmi.Request{Data: nil, NetFn: ipmi.NetFnChassis, Command: 0x01})
 	require.ErrorIs(t, err, ipmi.ErrCompletionCode)
@@ -333,7 +333,7 @@ func TestClientReconnects(t *testing.T) {
 
 	server := startBMC(t, fakebmc.Config{})
 	client := lanplus.NewClient(adminConfig(server), quiet{})
-	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, client.Close(context.WithoutCancel(t.Context()))) })
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
@@ -361,7 +361,7 @@ func TestClientClosesFailedSession(t *testing.T) {
 
 	server := startBMC(t, fakebmc.Config{})
 	client := lanplus.NewClient(adminConfig(server), quiet{})
-	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, client.Close(context.WithoutCancel(t.Context()))) })
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)

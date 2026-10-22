@@ -4,6 +4,7 @@
 package dcmi_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -34,7 +35,7 @@ func TestGetPowerReading(t *testing.T) {
 			CipherSuites: nil, Timeout: 0, Retries: 0, Privilege: 0,
 		})
 		require.NoError(t, err)
-		t.Cleanup(func() { assert.NoError(t, sess.Close(t.Context())) })
+		t.Cleanup(func() { assert.NoError(t, sess.Close(context.WithoutCancel(t.Context()))) })
 
 		reading, err := dcmi.GetPowerReading(t.Context(), sess)
 		if power == nil {

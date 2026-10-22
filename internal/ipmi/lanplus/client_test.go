@@ -180,7 +180,7 @@ func fileClient(t *testing.T, password string) fixture {
 		Address: server.Addr(), Username: "gpsu", Password: secret.File{Read: read, Path: file}, BMCKey: "",
 		CipherSuites: nil, Timeout: 200 * time.Millisecond, Retries: 0, Privilege: 0,
 	}, &records{all: nil, mu: sync.Mutex{}})
-	t.Cleanup(func() { assert.NoError(t, client.Close(t.Context())) })
+	t.Cleanup(func() { assert.NoError(t, client.Close(context.WithoutCancel(t.Context()))) })
 
 	return fixture{client: client, server: server, reads: reads, file: file}
 }
