@@ -449,8 +449,8 @@ func (s *Service) chosen(ctx context.Context, state *store.CurveState) (curve.Cu
 //   - actor: the admin.
 //
 // Returns:
-//   - error: [ErrInvalid], or a failed statement, after which the server
-//     runs its previous curve again.
+//   - error: [ErrInvalid], or a failed statement. After a failed statement,
+//     the server runs its previous curve again.
 func (s *Service) run(
 	ctx context.Context, state *store.CurveState, replacement curve.Curve, revisionID int64, actor string,
 ) error {
