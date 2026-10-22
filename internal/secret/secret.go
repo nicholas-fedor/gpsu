@@ -4,6 +4,7 @@
 package secret
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -55,6 +56,14 @@ func (Secret) MarshalJSON() ([]byte, error) { return []byte(redactedJSON), nil }
 //   - []byte: the redaction marker.
 //   - error: always nil.
 func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
+
+// Resolve returns the secret itself, so a Secret held in memory serves
+// wherever a secret is resolved at each use.
+//
+// Returns:
+//   - Secret: the secret itself.
+//   - error: always nil.
+func (s Secret) Resolve(context.Context) (Secret, error) { return s, nil }
 
 // Reveal returns the credential. Use it only where the protocol needs the
 // value itself, such as deriving a key.

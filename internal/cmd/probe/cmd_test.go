@@ -55,7 +55,9 @@ func TestProbeCommand(t *testing.T) {
 	prober := mocks.NewMockProber(t)
 	prober.EXPECT().
 		Probe(mock.Anything, mock.MatchedBy(func(cfg lanplus.Config) bool {
-			return cfg.Address == "other.example" && cfg.Password.Reveal() == "calvin"
+			password, err := cfg.Password.Resolve(t.Context())
+
+			return err == nil && cfg.Address == "other.example" && password.Reveal() == "calvin"
 		})).
 		Return(report, nil)
 

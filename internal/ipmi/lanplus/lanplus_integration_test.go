@@ -155,7 +155,7 @@ func TestAuthenticationFailures(t *testing.T) {
 	}{
 		{
 			name:      "wrong password",
-			configure: func(cfg *lanplus.Config) { cfg.Password = "wrong" },
+			configure: func(cfg *lanplus.Config) { cfg.Password = secret.Secret("wrong") },
 			wantErr:   lanplus.ErrAuthentication,
 		},
 		{
@@ -173,7 +173,7 @@ func TestAuthenticationFailures(t *testing.T) {
 		{
 			name: "operator cannot reach administrator",
 			configure: func(cfg *lanplus.Config) {
-				cfg.Username, cfg.Password = operatorName, operatorPassword
+				cfg.Username, cfg.Password = operatorName, secret.Secret(operatorPassword)
 			},
 			wantErr: lanplus.ErrPrivilege,
 		},
@@ -351,7 +351,7 @@ func TestClientOpenFailure(t *testing.T) {
 
 	server := startBMC(t, fakebmc.Config{})
 	cfg := adminConfig(server)
-	cfg.Password = "wrong"
+	cfg.Password = secret.Secret("wrong")
 
 	_, err := ipmi.GetDeviceID(t.Context(), lanplus.NewClient(cfg))
 	require.ErrorIs(t, err, lanplus.ErrAuthentication)
@@ -364,7 +364,8 @@ func TestInvalidConfig(t *testing.T) {
 	tests := map[string]lanplus.Config{
 		"no address":        {Address: ""},
 		"long user name":    {Address: "127.0.0.1", Username: "a-user-name-longer-than-16"},
-		"long password":     {Address: "127.0.0.1", Password: "a-password-longer-than-twenty-bytes"},
+		"no password":       {Address: "127.0.0.1"},
+		"long password":     {Address: "127.0.0.1", Password: secret.Secret("a-password-longer-than-twenty-bytes")},
 		"long BMC key":      {Address: "127.0.0.1", BMCKey: "a-bmc-key-longer-than-twenty-bytes"},
 		"unsupported suite": {Address: "127.0.0.1", CipherSuites: []uint8{1}},
 	}

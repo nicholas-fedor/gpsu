@@ -37,6 +37,8 @@ servers:
     template: balanced
 ```
 
+`passwordFile` names a file that holds the iDRAC password, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins.
+
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
 | Setting | Purpose |

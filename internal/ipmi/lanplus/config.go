@@ -5,6 +5,7 @@ package lanplus
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -16,6 +17,20 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
+// Credential resolves a secret at each login. A credential that reads a file
+// or a secret manager therefore gives a rotated password to the next login.
+type Credential interface {
+	// Resolve returns the secret as it is now.
+	//
+	// Parameters:
+	//   - ctx: cancellation for fetching the secret.
+	//
+	// Returns:
+	//   - secret.Secret: the secret.
+	//   - error: a failure to fetch it.
+	Resolve(ctx context.Context) (secret.Secret, error)
+}
+
 // Config describes how to reach and log in to one BMC.
 type Config struct {
 	// Address is the BMC's host, with an optional port. The port defaults to
@@ -25,8 +40,9 @@ type Config struct {
 	// Username is the BMC user name, up to 16 bytes.
 	Username string
 
-	// Password is the user's password, up to 20 bytes.
-	Password secret.Secret
+	// Password resolves the user's password, up to 20 bytes, at each login.
+	// A [secret.Secret] serves for a password held in memory.
+	Password Credential
 
 	// BMCKey is the BMC key, KG, for a two-key login. Leave it empty when the
 	// BMC uses the default key. The password is then used in its place.
@@ -69,23 +85,48 @@ var DefaultCipherSuites = []uint8{17, 3}
 // ErrInvalidConfig reports a [Config] that cannot open a session.
 var ErrInvalidConfig = errors.New("lanplus: invalid configuration")
 
-// checkCredentials checks the user name and keys fit their RAKP fields.
+// checkCredentials checks the user name and the BMC key fit their RAKP
+// fields. The password is checked each time it is resolved.
 //
 // Returns:
 //   - error: [ErrInvalidConfig] for a user name longer than 16 bytes, or a
-//     password or BMC key longer than 20 bytes.
+//     BMC key longer than 20 bytes.
 func (c Config) checkCredentials() error {
 	if len(c.Username) > rmcpplus.MaxUsernameLength {
 		return fmt.Errorf("%w: user name longer than %d bytes", ErrInvalidConfig, rmcpplus.MaxUsernameLength)
 	}
 
-	for _, key := range []secret.Secret{c.Password, c.BMCKey} {
-		if len(key.Reveal()) > rmcpplus.KeyLength {
-			return fmt.Errorf("%w: password or BMC key longer than %d bytes", ErrInvalidConfig, rmcpplus.KeyLength)
-		}
+	if len(c.BMCKey.Reveal()) > rmcpplus.KeyLength {
+		return fmt.Errorf("%w: BMC key longer than %d bytes", ErrInvalidConfig, rmcpplus.KeyLength)
 	}
 
 	return nil
+}
+
+// password resolves the password for one login.
+//
+// Parameters:
+//   - ctx: cancellation for fetching the password.
+//
+// Returns:
+//   - secret.Secret: the password.
+//   - error: a failure to resolve it, or [ErrInvalidConfig] for no password
+//     or one longer than 20 bytes.
+func (c Config) password(ctx context.Context) (secret.Secret, error) {
+	if c.Password == nil {
+		return "", fmt.Errorf("%w: no password", ErrInvalidConfig)
+	}
+
+	password, err := c.Password.Resolve(ctx)
+	if err != nil {
+		return "", fmt.Errorf("lanplus: password: %w", err)
+	}
+
+	if len(password.Reveal()) > rmcpplus.KeyLength {
+		return "", fmt.Errorf("%w: password longer than %d bytes", ErrInvalidConfig, rmcpplus.KeyLength)
+	}
+
+	return password, nil
 }
 
 // withDefaults returns the configuration with every zero field defaulted and

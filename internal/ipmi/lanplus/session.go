@@ -83,11 +83,17 @@ var _ ipmi.Sender = (*Session)(nil)
 // Returns:
 //   - *Session: the active session. Close it when done, since a BMC allows
 //     only a few sessions at a time.
-//   - error: [ErrInvalidConfig], [ErrTimeout], [ErrUnsupportedBMC],
+//   - error: [ErrInvalidConfig], a password that cannot be resolved,
+//     [ErrTimeout], [ErrUnsupportedBMC],
 //     [ErrAuthentication], [ErrPrivilege], an [rmcpplus.StatusError], or a
 //     socket failure.
 func Open(ctx context.Context, cfg Config) (*Session, error) {
 	cfg, suites, err := cfg.withDefaults()
+	if err != nil {
+		return nil, err
+	}
+
+	password, err := cfg.password(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +117,7 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 		closed:          false,
 	}
 
-	err = session.handshake(ctx, cfg, suites)
+	err = session.handshake(ctx, cfg, password, suites)
 	if err != nil {
 		// Once RAKP Message 4 is verified the BMC holds an active session. A
 		// later failure, such as a refused privilege level, closes it.

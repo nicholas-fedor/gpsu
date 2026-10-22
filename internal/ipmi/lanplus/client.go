@@ -5,9 +5,13 @@ package lanplus
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
+	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
 )
 
 // Client sends requests to one BMC over a session it opens on first use and
@@ -16,16 +20,49 @@ import (
 // A BMC reset, a network outage, or an idle timeout ends a session without
 // notice. The request that finds out fails. The next one opens a fresh
 // session, so a long-running controller heals without restarting.
+//
+// A BMC may block an address after a few failed logins. So after a login the
+// BMC refuses, the client waits before it tries again. The wait starts at
+// [LoginBackoff] and doubles after each refusal, up to [MaxLoginBackoff].
+// Requests in the meantime fail with [ErrLoginBackoff] and never reach the
+// BMC. The password is resolved again at each login, so a rotated one is
+// picked up by the next attempt.
 type Client struct {
+	// retryAt is when the next login may run, or the zero time for now.
+	retryAt time.Time
+
+	// refused is the last refused login's error, or nil.
+	refused error
+
 	// session is the current session, or nil when none is open.
 	session *Session
 
 	// cfg is the BMC configuration.
 	cfg Config
 
-	// mu serializes requests and guards session.
+	// backoff is the wait after the next refused login.
+	backoff time.Duration
+
+	// mu serializes requests and guards the fields above.
 	mu sync.Mutex
 }
+
+// Waits between refused logins.
+const (
+	// LoginBackoff is the wait after the first refused login. At most one
+	// login a minute stays under the lockout thresholds BMCs commonly use.
+	LoginBackoff = time.Minute
+
+	// MaxLoginBackoff is the longest wait between refused logins.
+	MaxLoginBackoff = 16 * time.Minute
+
+	// loginBackoffGrowth multiplies the wait after each refused login.
+	loginBackoffGrowth = 2
+)
+
+// ErrLoginBackoff reports a request made while the client waits after a
+// refused login.
+var ErrLoginBackoff = errors.New("lanplus: waiting after a refused login")
 
 var _ ipmi.Sender = (*Client)(nil)
 
@@ -38,7 +75,9 @@ var _ ipmi.Sender = (*Client)(nil)
 // Returns:
 //   - *Client: the client.
 func NewClient(cfg Config) *Client {
-	return &Client{session: nil, cfg: cfg, mu: sync.Mutex{}}
+	return &Client{
+		retryAt: time.Time{}, refused: nil, session: nil, cfg: cfg, backoff: LoginBackoff, mu: sync.Mutex{},
+	}
 }
 
 // Close closes the current session, if any. The client can still be used, and
@@ -73,19 +112,18 @@ func (c *Client) Close(ctx context.Context) error {
 //
 // Returns:
 //   - ipmi.Response: the response, whatever its completion code.
-//   - error: a failure to open the session or to exchange the request. The
-//     session is dropped either way. The next request opens a new one.
+//   - error: [ErrLoginBackoff] while waiting after a refused login, or a
+//     failure to open the session or to exchange the request. The session
+//     is dropped either way. The next request opens a new one.
 func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if c.session == nil {
-		session, err := Open(ctx, c.cfg)
+		err := c.open(ctx)
 		if err != nil {
 			return ipmi.Response{}, err
 		}
-
-		c.session = session
 	}
 
 	resp, err := c.session.Send(ctx, req)
@@ -96,4 +134,34 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 	}
 
 	return resp, nil
+}
+
+// open opens a session unless the client is waiting after a refused login.
+// A refused login starts or lengthens the wait. A successful one ends it.
+//
+// Parameters:
+//   - ctx: cancellation and deadline for opening the session.
+//
+// Returns:
+//   - error: [ErrLoginBackoff] wrapping the refusal, or a failure to open
+//     the session.
+func (c *Client) open(ctx context.Context) error {
+	now := time.Now()
+	if now.Before(c.retryAt) {
+		return fmt.Errorf("%w until %s: %w", ErrLoginBackoff, c.retryAt.Format(time.RFC3339), c.refused)
+	}
+
+	session, err := Open(ctx, c.cfg)
+	if err != nil {
+		if errors.Is(err, ErrAuthentication) || errors.Is(err, rmcpplus.ErrStatus) {
+			c.retryAt, c.refused = now.Add(c.backoff), err
+			c.backoff = min(loginBackoffGrowth*c.backoff, MaxLoginBackoff)
+		}
+
+		return err
+	}
+
+	c.session, c.retryAt, c.refused, c.backoff = session, time.Time{}, nil, LoginBackoff
+
+	return nil
 }

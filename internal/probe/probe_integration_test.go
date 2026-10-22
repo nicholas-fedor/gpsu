@@ -92,7 +92,7 @@ func TestProbeLoginFailure(t *testing.T) {
 	t.Parallel()
 
 	_, cfg := start(t, nil)
-	cfg.Password = "wrong"
+	cfg.Password = secret.Secret("wrong")
 
 	_, err := probe.New().Probe(t.Context(), cfg)
 	require.ErrorIs(t, err, lanplus.ErrAuthentication)

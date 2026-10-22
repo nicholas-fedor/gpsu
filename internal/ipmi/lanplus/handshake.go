@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
 // ErrProtocol reports a reply that is well formed but does not follow the
@@ -25,11 +26,14 @@ var ErrProtocol = errors.New("lanplus: protocol violation")
 // Parameters:
 //   - ctx: cancellation and deadline for the whole handshake.
 //   - cfg: the completed configuration.
+//   - password: the password resolved for this login.
 //   - suites: the cipher suites to propose, in order.
 //
 // Returns:
 //   - error: the first step's failure.
-func (s *Session) handshake(ctx context.Context, cfg Config, suites []rmcpplus.CipherSuite) error {
+func (s *Session) handshake(
+	ctx context.Context, cfg Config, password secret.Secret, suites []rmcpplus.CipherSuite,
+) error {
 	err := s.checkChannel(ctx, cfg.Privilege)
 	if err != nil {
 		return err
@@ -40,7 +44,7 @@ func (s *Session) handshake(ctx context.Context, cfg Config, suites []rmcpplus.C
 		return err
 	}
 
-	err = s.authenticate(ctx, cfg, open)
+	err = s.authenticate(ctx, cfg, password, open)
 	if err != nil {
 		return err
 	}
@@ -221,13 +225,16 @@ func (s *Session) proposeSuite(
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - cfg: the completed configuration.
+//   - password: the password resolved for this login.
 //   - open: the accepted Open Session Response.
 //
 // Returns:
 //   - error: [ErrAuthentication] when an authentication code does not match,
 //     an [rmcpplus.StatusError] for a refusal, or an exchange failure.
-func (s *Session) authenticate(ctx context.Context, cfg Config, open rmcpplus.OpenSessionResponse) error {
-	userKey, kg, err := keys(cfg)
+func (s *Session) authenticate(
+	ctx context.Context, cfg Config, password secret.Secret, open rmcpplus.OpenSessionResponse,
+) error {
+	userKey, kg, err := keys(password, cfg.BMCKey)
 	if err != nil {
 		return err
 	}
@@ -466,23 +473,26 @@ func (s *Session) setup(
 // login. IPMI v2.0 rev 1.1 §13.31.
 //
 // Parameters:
-//   - cfg: the completed configuration.
+//   - password: the user's password.
+//   - bmcKey: the BMC key, or "" for a one-key login.
 //
 // Returns:
 //   - []byte: the user key, K[UID].
 //   - []byte: KG.
 //   - error: [ErrInvalidConfig] for a key longer than 20 bytes.
-func keys(cfg Config) (userKey, kg []byte, err error) { //nolint:nonamedreturns // Same-type returns need names.
-	userKey, err = rmcpplus.UserKey(cfg.Password.Reveal())
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func keys(password, bmcKey secret.Secret) (userKey, kg []byte, err error) {
+	userKey, err = rmcpplus.UserKey(password.Reveal())
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 
-	if cfg.BMCKey.Reveal() == "" {
+	if bmcKey.Reveal() == "" {
 		return userKey, userKey, nil
 	}
 
-	kg, err = rmcpplus.UserKey(cfg.BMCKey.Reveal())
+	kg, err = rmcpplus.UserKey(bmcKey.Reveal())
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}

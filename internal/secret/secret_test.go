@@ -55,3 +55,12 @@ func TestSecretReveal(t *testing.T) {
 
 	assert.Equal(t, "calvin", Secret("calvin").Reveal())
 }
+
+// TestSecretResolve covers a secret held in memory, which resolves to itself.
+func TestSecretResolve(t *testing.T) {
+	t.Parallel()
+
+	value, err := Secret("calvin").Resolve(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, Secret("calvin"), value)
+}

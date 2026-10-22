@@ -43,6 +43,11 @@ func TestLoadServeMinimal(t *testing.T) {
 
 	serve.Source = ""
 
+	require.Len(t, serve.Targets, 1)
+	assert.Equal(t, secret.Secret("hunter2"), resolved(t, serve.Targets[0].Session.Password))
+
+	serve.Targets[0].Session.Password = nil
+
 	assert.Equal(t, Serve{
 		MetricsListen: DefaultMetricsListen,
 		Store: Store{
@@ -57,7 +62,7 @@ func TestLoadServeMinimal(t *testing.T) {
 		},
 		Targets: []Target{{
 			Session: lanplus.Config{
-				Address: "idrac.example", Username: "gpsu", Password: "hunter2", BMCKey: "",
+				Address: "idrac.example", Username: "gpsu", Password: nil, BMCKey: "",
 				CipherSuites: []uint8{17, 3}, Timeout: DefaultTimeout, Retries: 0, Privilege: 0,
 			},
 			Control: control.Config{

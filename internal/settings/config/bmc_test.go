@@ -99,19 +99,28 @@ func TestSession(t *testing.T) {
 		CipherSuites: []uint8{17}, Timeout: time.Second,
 	}
 
-	cfg, err := bmc.Session(filesOf(map[string]string{"/pw": "calvin\r\n"}))
+	files := map[string]string{"/pw": "calvin\r\n"}
+
+	cfg, err := bmc.Session(filesOf(files))
 	require.NoError(t, err)
 
+	password := cfg.Password
+	cfg.Password = nil
+
 	assert.Equal(t, lanplus.Config{
-		Address: "idrac", Username: "gpsu", Password: secret.Secret("calvin"), BMCKey: "",
+		Address: "idrac", Username: "gpsu", Password: nil, BMCKey: "",
 		CipherSuites: []uint8{17}, Timeout: time.Second, Retries: 0, Privilege: 0,
 	}, cfg)
+	assert.Equal(t, secret.Secret("calvin"), resolved(t, password))
+
+	files["/pw"] = "rotated\n"
+	assert.Equal(t, secret.Secret("rotated"), resolved(t, password), "each login reads the file again")
 
 	bmc.Password, bmc.PasswordFile = "direct", ""
 
 	cfg, err = bmc.Session(filesOf(nil))
 	require.NoError(t, err)
-	assert.Equal(t, "direct", cfg.Password.Reveal())
+	assert.Equal(t, secret.Secret("direct"), resolved(t, cfg.Password))
 }
 
 // TestSessionInvalid covers every setting that fails validation.
@@ -166,4 +175,21 @@ func TestParseCipherSuites(t *testing.T) {
 
 	_, err = ParseCipherSuites("")
 	require.ErrorIs(t, err, ErrInvalidSetting)
+}
+
+// resolved resolves a password for a test.
+//
+// Parameters:
+//   - t: the test.
+//   - password: the password's source.
+//
+// Returns:
+//   - secret.Secret: the password.
+func resolved(t *testing.T, password lanplus.Credential) secret.Secret {
+	t.Helper()
+
+	value, err := password.Resolve(t.Context())
+	require.NoError(t, err)
+
+	return value
 }

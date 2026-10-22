@@ -4,6 +4,7 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -203,37 +204,38 @@ func ParseCipherSuites(list string) ([]uint8, error) {
 	return suites, nil
 }
 
-// password returns the password from its file, or from [EnvBMCPassword] when
-// no file is named. Naming both is an error.
+// password returns the password's source. That is its file, or
+// [EnvBMCPassword] when no file is named. Naming both is an error. A file is
+// read once here, so a missing or empty one fails at startup. Each login
+// reads it again, so a rotated password needs no restart.
 //
 // Parameters:
 //   - readFile: reads the password file.
 //
 // Returns:
-//   - secret.Secret: the password, without a trailing line break.
+//   - lanplus.Credential: the password's source.
 //   - error: [ErrInvalidSetting] for no password, two sources, or an
 //     unreadable or empty file.
-func (b BMC) password(readFile ReadFile) (secret.Secret, error) {
+//
+//nolint:ireturn // The password is held in memory or read from a file, so its source varies.
+func (b BMC) password(readFile ReadFile) (lanplus.Credential, error) {
 	switch {
 	case b.PasswordFile != "" && b.Password != "":
-		return "", fmt.Errorf("%w: both a password file and $%s name a password", ErrInvalidSetting, EnvBMCPassword)
+		return nil, fmt.Errorf("%w: both a password file and $%s name a password", ErrInvalidSetting, EnvBMCPassword)
 	case b.PasswordFile == "" && b.Password == "":
-		return "", fmt.Errorf("%w: BMC password: %w (--password-file, $%s, or $%s)",
+		return nil, fmt.Errorf("%w: BMC password: %w (--password-file, $%s, or $%s)",
 			ErrInvalidSetting, errMissing, EnvBMCPasswordFile, EnvBMCPassword)
 	case b.PasswordFile == "":
 		return b.Password, nil
 	default:
 	}
 
-	contents, err := readFile(b.PasswordFile)
+	file := secret.File{Read: readFile, Path: b.PasswordFile}
+
+	_, err := file.Resolve(context.Background())
 	if err != nil {
-		return "", fmt.Errorf("%w: password file: %w", ErrInvalidSetting, err)
+		return nil, fmt.Errorf("%w: password file: %w", ErrInvalidSetting, err)
 	}
 
-	password := strings.TrimRight(string(contents), "\r\n")
-	if password == "" {
-		return "", fmt.Errorf("%w: password file %s is empty", ErrInvalidSetting, b.PasswordFile)
-	}
-
-	return secret.Secret(password), nil
+	return file, nil
 }

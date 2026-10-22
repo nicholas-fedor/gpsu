@@ -73,7 +73,7 @@ func TestHandoffFailures(t *testing.T) {
 	require.ErrorIs(t, err, ipmi.ErrCompletionCode)
 	assert.Zero(t, server.ActiveSessions(), "the session is closed after a refusal")
 
-	cfg.Password = "wrong"
+	cfg.Password = secret.Secret("wrong")
 
 	_, err = handoff.New().Handoff(t.Context(), cfg)
 	require.ErrorIs(t, err, lanplus.ErrAuthentication)
