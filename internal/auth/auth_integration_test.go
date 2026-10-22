@@ -73,8 +73,8 @@ func TestBrowserSignIn(t *testing.T) {
 }
 
 // TestBrowserSignInRejects covers each way a callback fails. The state may be
-// forged or the code used twice. The token may be for another client, or the
-// user may be in no group.
+// forged or the code used twice. The token may be for another client, or its
+// subject may be a local account's. A user in no group is still identified.
 func TestBrowserSignInRejects(t *testing.T) {
 	t.Parallel()
 
@@ -98,6 +98,10 @@ func TestBrowserSignInRejects(t *testing.T) {
 	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "user-1", "aud": cliID})
 	_, err = authenticator.Finish(t.Context(), login, state, code)
 	require.ErrorIs(t, err, auth.ErrUnauthenticated, "the ID token is for another client")
+
+	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "local:admin", "aud": webID})
+	_, err = authenticator.Finish(t.Context(), login, state, code)
+	require.ErrorIs(t, err, auth.ErrUnauthenticated, "a provider cannot claim a local account")
 
 	state, code = provider.Authorize(t, login.URL, map[string]any{"sub": "user-1", "aud": webID, "groups": []string{"x"}})
 	identity, err := authenticator.Finish(t.Context(), login, state, code)
@@ -139,7 +143,7 @@ func TestBearer(t *testing.T) {
 
 // TestBearerRejects covers each token refused. The web client's tokens and
 // expired ones are refused. So are tokens from an unknown issuer and forged
-// or malformed ones. A token of a user in no group is refused too.
+// or malformed ones. A token with a local account's subject is refused too.
 func TestBearerRejects(t *testing.T) {
 	t.Parallel()
 
@@ -169,6 +173,10 @@ func TestBearerRejects(t *testing.T) {
 		{
 			name: "forged signature", want: auth.ErrUnauthenticated,
 			token: stranger.Sign(t, map[string]any{"iss": provider.Issuer(), "sub": "u", "aud": cliID, "groups": groups}),
+		},
+		{
+			name: "local subject", want: auth.ErrUnauthenticated,
+			token: provider.Sign(t, map[string]any{"sub": "local:admin", "aud": cliID, "groups": groups}),
 		},
 		{name: "malformed", want: auth.ErrUnauthenticated, token: "not.a-token"},
 		{name: "no issuer", want: auth.ErrUnauthenticated, token: "e30.e30.e30"},

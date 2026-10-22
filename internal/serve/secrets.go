@@ -107,15 +107,27 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 
 	if cfg.Store.URIRef != nil {
 		pending = append(pending, pendingSecret{
-			ref: cfg.Store.URIRef, setting: "store.uri", fill: func(value secret.Secret) { cfg.Store.URI = value },
+			ref: cfg.Store.URIRef, setting: "store.uriVault", fill: func(value secret.Secret) { cfg.Store.URI = value },
 		})
 	}
 
 	if cfg.API != nil && cfg.API.ClientSecretRef != nil {
 		pending = append(pending, pendingSecret{
-			ref: cfg.API.ClientSecretRef, setting: "api.oidc.clientSecret",
+			ref: cfg.API.ClientSecretRef, setting: "api.oidc.clientSecretVault",
 			fill: func(value secret.Secret) { cfg.API.Auth.Web.Secret = value },
 		})
+	}
+
+	if cfg.API != nil && cfg.API.Local != nil {
+		for i := range cfg.API.Local.Users {
+			user := &cfg.API.Local.Users[i]
+			if user.HashRef != nil {
+				pending = append(pending, pendingSecret{
+					ref: user.HashRef, setting: "api.local.users " + user.Username + " passwordHashVault",
+					fill: func(value secret.Secret) { user.Hash = value },
+				})
+			}
+		}
 	}
 
 	pending = append(pending, notificationSecrets(cfg.Notifications)...)
@@ -124,7 +136,7 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 		target := &cfg.Targets[i]
 		if target.PasswordRef != nil {
 			pending = append(pending, pendingSecret{
-				ref: target.PasswordRef, setting: "servers " + target.Control.Name + " password",
+				ref: target.PasswordRef, setting: "servers " + target.Control.Name + " passwordVault",
 				fill: func(secret.Secret) { target.Session.Password = client.Secret(*target.PasswordRef) },
 			})
 		}
@@ -152,7 +164,7 @@ func notificationSecrets(notifications *config.Notifications) []pendingSecret {
 		key := &notifications.Keys[i]
 		if key.Ref != nil {
 			pending = append(pending, pendingSecret{
-				ref: key.Ref, setting: "notifications key", fill: func(value secret.Secret) { key.Value = value },
+				ref: key.Ref, setting: "notifications keyVault", fill: func(value secret.Secret) { key.Value = value },
 			})
 		}
 	}
@@ -161,7 +173,7 @@ func notificationSecrets(notifications *config.Notifications) []pendingSecret {
 		notification := &notifications.Targets[i]
 		if notification.URLRef != nil {
 			pending = append(pending, pendingSecret{
-				ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " url",
+				ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " urlVault",
 				fill: func(value secret.Secret) { notification.Target.URL = value },
 			})
 		}

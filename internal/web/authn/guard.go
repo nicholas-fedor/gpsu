@@ -115,6 +115,10 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 		return caller, nil
 	}
 
+	if s.deps.Auth == nil {
+		return users.Caller{}, errBadToken
+	}
+
 	identity, err := s.deps.Auth.Bearer(c.Context(), raw)
 	if err != nil {
 		return users.Caller{}, authError(err)

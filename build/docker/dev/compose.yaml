@@ -26,8 +26,12 @@ services:
     # passwordFile in gpsu.yaml.
     secrets:
       - idrac-password
+      - admin-password-hash
     networks: [bmc, telemetry]
     ports:
+      # The web UI and API. Open it at http://127.0.0.1:8080, the public URL
+      # in gpsu.yaml. Another host name fails the CSRF check.
+      - 127.0.0.1:8080:8080
       - 127.0.0.1:9465:9465
       - 127.0.0.1:6060:6060
     read_only: true
@@ -95,6 +99,8 @@ networks:
 secrets:
   idrac-password:
     file: ./secrets/idrac-password
+  admin-password-hash:
+    file: ./secrets/admin-password-hash
 
 volumes:
   alloy:

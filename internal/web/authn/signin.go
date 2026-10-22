@@ -78,10 +78,28 @@ func (s *Authn) callback(c fiber.Ctx) error {
 		return authError(err)
 	}
 
-	caller, err := s.deps.Users.SignIn(c.Context(), &identity, clientOf(c))
+	return s.signIn(c, &identity, next)
+}
+
+// signIn records a verified sign-in and starts a fresh session for an
+// allowed user. It then sends the browser on. The provider's callback and a
+// local account's password both end here.
+//
+// Parameters:
+//   - c: the request.
+//   - identity: who the sign-in proved the user to be.
+//   - next: where to land.
+//
+// Returns:
+//   - error: a 403 for a user without access, or a failure to keep the
+//     session.
+func (s *Authn) signIn(c fiber.Ctx, identity *auth.Identity, next string) error {
+	caller, err := s.deps.Users.SignIn(c.Context(), identity, clientOf(c))
 	if err != nil {
 		return accessError(err)
 	}
+
+	sessions := session.FromContext(c)
 
 	// A new session ID after sign-in, so an ID set before it is worthless.
 	err = sessions.Regenerate()

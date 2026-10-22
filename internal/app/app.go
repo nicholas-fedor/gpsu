@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
+	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/serve"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -104,6 +105,7 @@ func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Depen
 		Loginer:     login.New(store, nil),
 		Changer:     mode.New(nil),
 		Curves:      curve.New(nil, os.ReadFile),
+		Hasher:      password.NewInput(os.Stdin, password.NewConsole(os.Stdin, out.Stderr)),
 		LookupEnv:   lookupEnv,
 		ReadFile:    os.ReadFile,
 	}

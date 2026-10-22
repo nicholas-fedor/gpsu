@@ -5,6 +5,7 @@ package auth
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -145,6 +146,17 @@ const (
 	RoleAdmin Role = "admin"
 )
 
+// Local accounts. Their subjects share the users' table with the identity
+// provider's, so the provider's are kept apart by a prefix it may not use.
+const (
+	// LocalIssuer is the issuer of every local sign-in.
+	LocalIssuer = "local"
+
+	// LocalPrefix starts every local account's subject. A provider's token
+	// whose subject starts with it is refused.
+	LocalPrefix = "local:"
+)
+
 // Timeouts and intervals of requests to the identity provider.
 const (
 	// requestTimeout bounds one request to the provider.
@@ -161,6 +173,9 @@ var (
 
 	// ErrUnauthenticated reports a sign-in or token that did not verify.
 	ErrUnauthenticated = errors.New("auth: not authenticated")
+
+	// errLocalSubject reports a provider's token with a local subject.
+	errLocalSubject = errors.New("subject is reserved for local accounts")
 )
 
 // New returns an authenticator. It contacts no provider until it is used.
@@ -227,7 +242,13 @@ func (r Role) rank() int {
 //
 // Returns:
 //   - Identity: the user's identity.
-func (c *Config) identity(token *oidc.IDToken, tokenClaims *claims) Identity {
+//   - error: [ErrUnauthenticated] for a subject that starts with
+//     [LocalPrefix], which could otherwise sign in as a local account.
+func (c *Config) identity(token *oidc.IDToken, tokenClaims *claims) (Identity, error) {
+	if strings.HasPrefix(token.Subject, LocalPrefix) {
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errLocalSubject)
+	}
+
 	name := strings.TrimSpace(tokenClaims.Name)
 	if name == "" {
 		name = tokenClaims.PreferredUsername
@@ -237,7 +258,7 @@ func (c *Config) identity(token *oidc.IDToken, tokenClaims *claims) Identity {
 		IssuedAt: token.IssuedAt, Expires: token.Expiry, Subject: token.Subject, Issuer: token.Issuer,
 		Name: name, Email: tokenClaims.Email, GroupRole: c.roleOf(tokenClaims.Groups),
 		LoginKey: tokenClaims.loginKey(),
-	}
+	}, nil
 }
 
 // roleOf maps a user's groups to the highest role they map to.

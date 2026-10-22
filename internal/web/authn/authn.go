@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -97,10 +98,41 @@ type Auditor interface {
 	Audit(ctx context.Context, event store.Event) error
 }
 
+// Local signs users in to local accounts with a password.
+// [accounts.Service] implements it.
+type Local interface {
+	// SignIn checks a username and password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - username: the username, as typed.
+	//   - typed: the password.
+	//
+	// Returns:
+	//   - auth.Identity: the account's identity.
+	//   - error: [accounts.ErrRefused], an [*accounts.ThrottledError], or
+	//     ctx's error.
+	SignIn(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error)
+
+	// Known reports whether a username names an account. Only a known
+	// username is logged, since a mistyped one may be a password.
+	//
+	// Parameters:
+	//   - username: the username, as typed.
+	//
+	// Returns:
+	//   - bool: true when it names one.
+	Known(username string) bool
+}
+
 // Deps are what authentication needs.
 type Deps struct {
-	// Auth signs users in with the identity provider.
+	// Auth signs users in with the identity provider, or is nil without
+	// one.
 	Auth Authenticator
+
+	// Local signs users in to local accounts, or is nil without them.
+	Local Local
 
 	// Users decides who gets in and records their logins.
 	Users Users
@@ -116,6 +148,10 @@ type Deps struct {
 
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
+
+	// ProviderName names the identity provider on the sign-in page, or is ""
+	// for a generic name.
+	ProviderName string
 }
 
 // Authn authenticates requests: browsers by their session, and scripts by
@@ -209,13 +245,29 @@ func (s *Authn) Forgery() fiber.Handler {
 // command line signs in comes first, outside the sessions and the CSRF
 // guard, since a command has neither.
 //
+// With local accounts, /login is the sign-in page and /oidc starts the
+// provider's sign-in. With the provider alone, /login starts it directly.
+//
 // Parameters:
 //   - router: where the routes go, such as /auth.
 func (s *Authn) Register(router fiber.Router) {
 	router.Get("/cli", s.cli)
 	router.Use(limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}), s.sessions, s.forgery)
-	router.Get("/login", s.login)
-	router.Get("/callback", s.callback)
+
+	if s.deps.Local != nil {
+		router.Get("/login", s.signInPage)
+		router.Post("/login", s.passwordSignIn)
+	}
+
+	if s.deps.Auth != nil {
+		if s.deps.Local == nil {
+			router.Get("/login", s.login)
+		}
+
+		router.Get("/oidc", s.login)
+		router.Get("/callback", s.callback)
+	}
+
 	router.Post("/logout", s.logout)
 }
 

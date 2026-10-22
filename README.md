@@ -19,7 +19,7 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 - **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit, and so does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed, and the metrics show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
-- **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Each one signs in through your identity provider.
+- **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider, or to local accounts with a password.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.
 
 ## Usage
@@ -79,7 +79,7 @@ backups:
 
 `at: "off"` turns the daily backup off. Admins manage backups on the Backups tab of Settings. A restore starts from a listed backup or an uploaded file. It shows what would change and lets the admin choose what to restore. A backup made before gpsu kept curves leaves them as they are. Every restore first backs up the state it replaces. So does every upgrade of gpsu that changes the database. When that backup cannot be written, gpsu does not start and leaves the database as it was.
 
-The `api` block turns on the JSON API and browser sign-in, which always require OpenID Connect:
+The `api` block turns on the JSON API and browser sign-in. Users sign in through an OpenID Connect provider, to local accounts, or both. It needs at least one of `oidc` and `local`:
 
 ```yaml
 api:
@@ -87,6 +87,7 @@ api:
   publicURL: https://gpsu.example.com
   oidc:
     issuer: https://auth.example.com/application/o/gpsu/
+    name: Authentik
     clientID: gpsu-web
     clientSecretFile: /run/secrets/oidc/client-secret
     cli:
@@ -96,9 +97,18 @@ api:
     admins: [gpsu-admins]
     operators: [gpsu-operators]
     viewers: [gpsu-viewers]
+  local:
+    users:
+      - username: breakglass
+        role: admin
+        passwordHashFile: /run/secrets/gpsu/breakglass-hash
 ```
 
-Browsers sign in at `/auth/login` through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
+Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. Without local accounts, `/auth/login` goes straight to the provider.
+
+A local account signs in with a username and password at `/auth/login`, with no identity provider. Its `role` is the role it starts with. `passwordHashFile` names a file that holds an Argon2id hash of its password, never the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input. A password has at least 15 characters. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`, which no identity provider may claim. Local accounts suit a homelab without a provider, and they keep an admin able to sign in while the provider is down. gpsu reads the hashes when it starts, so a changed hash needs a restart.
+
+After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. The wait doubles after each failure after that, up to 15 minutes. Unknown usernames wait the same way, and they take as long to refuse as known ones. So neither the wait nor the timing reveals which usernames exist. The log names a refused username only when it names an account, since a mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
 
 gpsu records each user at their first browser sign-in. The `roles` block maps the identity provider's `groups` claim to the role a user starts with:
 
@@ -112,7 +122,7 @@ An admin can set a different role for a user in gpsu, which wins over their grou
 
 Each role also has capabilities, such as building dashboards or creating API tokens. Viewers and operators start locked down. Viewers see shared dashboards and chart the last 24 hours. Operators also build their own dashboards and chart 30 days. Admins turn capabilities on or off for viewers and operators at `/api/v1/access`. Admins always have every capability. gpsu checks capabilities on every request, so the API refuses whatever the web UI hides.
 
-Command-line tools sign in with the device flow through the public `cli` clients. They send their access tokens as bearer tokens. A user must have signed in with a browser at least once first.
+Command-line tools sign in with the device flow through the public `cli` clients. They send their access tokens as bearer tokens. A user must have signed in with a browser at least once first. A local account's command-line tools use a personal API token in `GPSU_TOKEN` instead.
 
 Users whose role may create personal API tokens can make them for scripts. An operator's token only reads unless an admin lets it act with the operator role. An admin's tokens act with the admin role. A token's secret is shown once. A token expires within a year. It cannot create tokens or change users.
 
@@ -288,4 +298,4 @@ gpsu is licensed under the [GNU Affero General Public License v3.0 or later](LIC
 
 Development commands and repo conventions live in [AGENTS.md](AGENTS.md).
 
-`task dev:up` runs gpsu in observe mode in Docker, beside a collection point for its logs and metrics. Alloy ships its JSON logs to Loki. Prometheus scrapes its metrics, and Grafana shows both at `http://127.0.0.1:3000`. Copy `build/docker/dev/gpsu.example.yaml` to `gpsu.yaml` beside it and set your iDRAC first. Put the iDRAC password in `build/docker/dev/secrets/idrac-password`. Both stay out of git. Every port is published on the loopback address only.
+`task dev:up` runs gpsu in observe mode in Docker, beside a collection point for its logs and metrics. Alloy ships its JSON logs to Loki. Prometheus scrapes its metrics, and Grafana shows both at `http://127.0.0.1:3000`. Copy `build/docker/dev/gpsu.example.yaml` to `gpsu.yaml` beside it and set your iDRAC first. Put the iDRAC password in `build/docker/dev/secrets/idrac-password`. Hash a password for the web UI's local admin with `go run . password hash > build/docker/dev/secrets/admin-password-hash`. These all stay out of git. The web UI is at `http://127.0.0.1:8080`. Use that address exactly, since a form posted from `localhost` fails the CSRF check. Every port is published on the loopback address only.

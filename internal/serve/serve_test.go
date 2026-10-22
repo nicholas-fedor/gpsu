@@ -422,8 +422,8 @@ func TestServeAPI(t *testing.T) {
 	require.NoError(t, err)
 
 	cfg.API = &config.API{
-		PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil,
-		Auth: auth.Config{
+		PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil, Local: nil, ProviderName: "",
+		Auth: &auth.Config{
 			Web:         auth.Client{Issuer: provider.Issuer(), ID: "web", Secret: "secret"},
 			RedirectURL: "http://gpsu.example/auth/callback",
 			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: "cli", Secret: ""}},
@@ -483,7 +483,7 @@ func TestServeAPIListenFails(t *testing.T) {
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: auth.Config{}}
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: &auth.Config{}}
 
 	err = fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
@@ -18,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -76,6 +78,11 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
+	local, err := localAccounts(cfg.API.Local)
+	if err != nil {
+		return nil, err
+	}
+
 	listener, err := s.listen(ctx, "tcp", cfg.API.Listen)
 	if err != nil {
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
@@ -97,7 +104,8 @@ func (s *Service) openSite(
 	return &site{
 		log: s.log,
 		app: web.New(&web.Deps{
-			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards, History: past.store,
+			Access: roles, Auth: authenticator(cfg.API.Auth), Local: local, ProviderName: cfg.API.ProviderName,
+			Charts: readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
 				Book: book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
@@ -205,7 +213,7 @@ func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tra
 	return status.New(status.Config{
 		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers, Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
-			Driver: string(cfg.Store.Driver), Issuer: cfg.API.Auth.Web.Issuer, Config: cfg.Source,
+			Driver: string(cfg.Store.Driver), Issuer: issuerOf(cfg.API), Config: cfg.Source,
 			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
 		},
 	})
@@ -238,4 +246,71 @@ func siteServers(cfg *config.Serve) ([]live.Server, []string, map[string]control
 	}
 
 	return servers, names, configs
+}
+
+// authenticator returns sign-in through the identity provider.
+//
+// Parameters:
+//   - cfg: the provider's clients and roles, or nil without a provider.
+//
+// Returns:
+//   - authn.Authenticator: the authenticator, or nil without a provider.
+//
+//nolint:ireturn // A nil interface tells the web server there is no provider.
+func authenticator(cfg *auth.Config) authn.Authenticator {
+	if cfg == nil {
+		return nil
+	}
+
+	return auth.New(*cfg)
+}
+
+// issuerOf returns the identity provider's issuer for the Status page.
+//
+// Parameters:
+//   - api: the API configuration.
+//
+// Returns:
+//   - string: the issuer, or "" without a provider.
+func issuerOf(api *config.API) string {
+	if api.Auth == nil {
+		return ""
+	}
+
+	return api.Auth.Web.Issuer
+}
+
+// localAccounts returns sign-in to the local accounts, with their hashes
+// read from files or from Vault by now.
+//
+// Parameters:
+//   - local: the accounts, or nil without local sign-in.
+//
+// Returns:
+//   - authn.Local: the accounts, or nil without local sign-in.
+//   - error: a hash from Vault that does not parse.
+//
+//nolint:ireturn // A nil interface tells the web server there are no local accounts.
+func localAccounts(local *config.Local) (authn.Local, error) {
+	if local == nil {
+		return nil, nil //nolint:nilnil // No local accounts are configured, and that is not a failure.
+	}
+
+	list := make([]accounts.Account, 0, len(local.Users))
+
+	for _, user := range local.Users {
+		hash, err := password.Parse(user.Hash.Reveal())
+		if err != nil {
+			return nil, fmt.Errorf("api.local.users %s: %w", user.Username, err)
+		}
+
+		list = append(list, accounts.Account{Username: user.Username, Role: user.Role, Hash: hash})
+	}
+
+	service, err := accounts.New(list)
+	if err != nil {
+		return nil, fmt.Errorf("local accounts: %w", err)
+	}
+
+	return service, nil
 }

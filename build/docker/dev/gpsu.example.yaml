@@ -3,6 +3,17 @@
 # Another server gets its own password file, such as
 # secrets/other-idrac-password. List it under compose.yaml's secrets, and
 # name it with that server's passwordFile.
+api:
+  listen: ":8080"
+  publicURL: http://127.0.0.1:8080
+  # A local admin signs in with a password, without an identity provider.
+  # Hash the password into secrets/admin-password-hash with:
+  #   go run . password hash > build/docker/dev/secrets/admin-password-hash
+  local:
+    users:
+      - username: admin
+        role: admin
+        passwordHashFile: /run/secrets/admin-password-hash
 metrics:
   listen: ":9465"
 store:

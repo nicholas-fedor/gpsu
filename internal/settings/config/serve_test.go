@@ -270,7 +270,8 @@ func TestServeValidate(t *testing.T) {
 }
 
 // TestDevExample covers the development stack's example configuration. It
-// loads and passes validation, so the stack starts from it.
+// loads and passes validation, so the stack starts from it. Its web UI signs
+// in to a local admin.
 func TestDevExample(t *testing.T) {
 	t.Parallel()
 
@@ -279,9 +280,14 @@ func TestDevExample(t *testing.T) {
 
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
 		"config.yaml": string(example), "/run/secrets/idrac-password": "p",
+		"/run/secrets/admin-password-hash": adminHash,
 	}))
 	require.NoError(t, err)
 	require.NoError(t, serve.Validate())
+	require.NotNil(t, serve.API)
+	assert.Nil(t, serve.API.Auth, "the stack signs in to a local account only")
+	require.NotNil(t, serve.API.Local)
+	assert.Equal(t, "admin", serve.API.Local.Users[0].Username)
 	require.Len(t, serve.Targets, 1)
 	assert.True(t, serve.Targets[0].Control.Observe)
 	assert.Equal(t, ipmi.PrivilegeUser, serve.Targets[0].Session.Privilege)

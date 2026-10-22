@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
+	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/serve"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -53,6 +54,9 @@ type Dependencies struct {
 
 	// Curves reads and changes a server's curve for the curve command.
 	Curves curve.Curves
+
+	// Hasher hashes a password for the password hash command.
+	Hasher password.Hasher
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

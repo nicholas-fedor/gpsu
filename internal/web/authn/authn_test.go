@@ -113,7 +113,8 @@ func newFixture(t *testing.T) *fixture {
 	return newFixtureAt(t, siteURL)
 }
 
-// newFixtureAt returns a fixture at a public URL.
+// newFixtureAt returns a fixture at a public URL, with the identity
+// provider and no local accounts.
 //
 // Parameters:
 //   - t: the test.
@@ -122,6 +123,22 @@ func newFixture(t *testing.T) *fixture {
 // Returns:
 //   - *fixture: the fixture.
 func newFixtureAt(t *testing.T, site string) *fixture {
+	t.Helper()
+
+	return newFixtureWith(t, site, true, nil)
+}
+
+// newFixtureWith returns a fixture at a public URL.
+//
+// Parameters:
+//   - t: the test.
+//   - site: the public URL.
+//   - withProvider: whether browsers may sign in through the provider.
+//   - local: the local accounts, or nil without them.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureWith(t *testing.T, site string, withProvider bool, local Local) *fixture {
 	t.Helper()
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
@@ -137,16 +154,21 @@ func newFixtureAt(t *testing.T, site string) *fixture {
 		Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
 	})
 
-	signIn := New(Deps{
-		Auth: auth.New(auth.Config{
+	var authenticator Authenticator
+	if withProvider {
+		authenticator = auth.New(auth.Config{
 			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
 			RedirectURL: site + "/auth/callback",
 			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
 			Roles: auth.Roles{
 				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
 			},
-		}),
-		Users: service, Audit: database, Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public,
+		})
+	}
+
+	signIn := New(Deps{
+		Auth: authenticator, Local: local, Users: service, Audit: database, Sessions: store.NewSessions(database),
+		Log: discard{}, PublicURL: public, ProviderName: "",
 	})
 
 	app := fiber.New()

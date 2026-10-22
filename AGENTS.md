@@ -75,6 +75,8 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>`, such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
 - `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
 - `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues, so it never slows a tick.
+- `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
+- `internal/accounts` signs users in to local accounts with a password, without an identity provider. It slows usernames that keep failing.
 - `internal/seal` encrypts secrets gpsu keeps in its database, such as targets set in the web UI, with a key from a file.
 - `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library, with no Vault module.
 - `internal/app` only wires dependencies and maps errors to exit codes. It also adapts zerolog to the domain packages' `Logger` interfaces. It holds no use-case logic. No other package imports zerolog. A secret reaches a log only as a `secret.Secret`, which redacts itself in every format.

@@ -108,7 +108,7 @@ func (a *Authenticator) Bearer(ctx context.Context, raw string) (Identity, error
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errAudience)
 	}
 
-	return a.cfg.identity(token, &tokenClaims), nil
+	return a.cfg.identity(token, &tokenClaims)
 }
 
 // unverifiedIssuer reads a JWT's issuer without verifying it.

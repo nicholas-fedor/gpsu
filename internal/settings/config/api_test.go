@@ -48,7 +48,7 @@ func TestLoadServeAPI(t *testing.T) {
 	assert.Equal(t, "https://gpsu.example", serve.API.PublicURL.String())
 	assert.Equal(t, DefaultAPIListen, serve.API.Listen)
 	assert.Equal(t, []string{"10.0.0.0/8", "192.0.2.1"}, serve.API.TrustedProxies)
-	assert.Equal(t, auth.Config{
+	assert.Equal(t, &auth.Config{
 		Web: auth.Client{
 			Issuer: "https://auth.example/application/o/gpsu/", ID: "web", Secret: secret.Secret("s3cret"),
 		},

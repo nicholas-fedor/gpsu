@@ -3,7 +3,11 @@
 
 package authn
 
-import "github.com/gofiber/fiber/v3"
+import (
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+)
 
 // CLI is how the command line signs in, as /auth/cli shows it.
 type CLI struct {
@@ -21,7 +25,7 @@ type CLIClient struct {
 }
 
 // cli serves how the command line signs in. Anyone may read it, since it
-// holds only public client IDs.
+// holds only public client IDs. Without an identity provider, it lists none.
 //
 // Parameters:
 //   - c: the request.
@@ -29,7 +33,12 @@ type CLIClient struct {
 // Returns:
 //   - error: a failure to write.
 func (s *Authn) cli(c fiber.Ctx) error {
-	clients := s.deps.Auth.CLIClients()
+	var clients []auth.Client
+
+	if s.deps.Auth != nil {
+		clients = s.deps.Auth.CLIClients()
+	}
+
 	body := CLI{Clients: make([]CLIClient, 0, len(clients))}
 
 	for _, client := range clients {

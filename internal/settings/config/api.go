@@ -17,10 +17,14 @@ import (
 )
 
 // APISettings configure the API and sign-in. Without them, gpsu serves no API.
-// The API is never served without sign-in.
+// The API is never served without sign-in, so at least one of OIDC and Local
+// is set.
 type APISettings struct {
-	// OIDC configures sign-in.
-	OIDC OIDCSettings `json:"oidc" yaml:"oidc"`
+	// OIDC configures sign-in through an OpenID Connect provider.
+	OIDC *OIDCSettings `json:"oidc,omitempty" yaml:"oidc,omitempty"`
+
+	// Local configures sign-in to local accounts with a password.
+	Local *LocalSettings `json:"local,omitempty" yaml:"local,omitempty"`
 
 	// Listen is the address to listen on, such as ":8080".
 	Listen string `json:"listen,omitempty" yaml:"listen,omitempty"`
@@ -34,12 +38,16 @@ type APISettings struct {
 	// X-Forwarded-For header names the client.
 	TrustedProxies []string `json:"trustedProxies,omitempty" yaml:"trustedProxies,omitempty"`
 
-	// Roles map the identity provider's groups to roles.
+	// Roles map the identity provider's groups to roles. They are needed
+	// with OIDC only.
 	Roles RoleSettings `json:"roles" yaml:"roles"`
 }
 
 // OIDCSettings configure the OpenID Connect clients.
 type OIDCSettings struct {
+	// Name names the provider on the sign-in page, such as "Authentik".
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
+
 	// Issuer is the web client's issuer URL, exactly as the provider states
 	// it.
 	Issuer string `json:"issuer" yaml:"issuer"`
@@ -92,8 +100,16 @@ type API struct {
 	// Listen is the address to listen on.
 	Listen string
 
-	// Auth configures sign-in.
-	Auth auth.Config
+	// Auth configures sign-in through the identity provider, or is nil
+	// without one.
+	Auth *auth.Config
+
+	// Local configures sign-in to local accounts, or is nil without them.
+	Local *Local
+
+	// ProviderName names the identity provider on the sign-in page, or is ""
+	// for a generic name.
+	ProviderName string
 
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client.
@@ -115,15 +131,19 @@ var (
 	// errNoGroups reports roles with no group.
 	errNoGroups = errors.New("map at least one group to a role")
 
+	// errNoSignIn reports an API with no way to sign in.
+	errNoSignIn = errors.New("set oidc, local, or both")
+
 	// errProxy reports a trusted proxy that is not an address or range.
 	errProxy = errors.New("not an IP address or CIDR range")
 )
 
-// Resolve validates the API settings and reads the client secret from its
-// file. A client secret in Vault is left for gpsu to read when it starts.
+// Resolve validates the API settings. It reads the client secret and the
+// local accounts' hashes from their files. Secrets in Vault are left for gpsu
+// to read when it starts.
 //
 // Parameters:
-//   - readFile: reads the client secret file.
+//   - readFile: reads the secret files.
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
@@ -140,25 +160,8 @@ func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, e
 		return nil, err
 	}
 
-	clientSecret, err := newSecretRef("api.oidc.clientSecret", s.OIDC.ClientSecretFile, s.OIDC.ClientSecretVault).read(
-		readFile, secrets,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	web, err := s.OIDC.web(clientSecret.value)
-	if err != nil {
-		return nil, err
-	}
-
-	cli, err := s.OIDC.cli()
-	if err != nil {
-		return nil, err
-	}
-
-	if len(s.Roles.Admins) == 0 && len(s.Roles.Operators) == 0 && len(s.Roles.Viewers) == 0 {
-		return nil, fmt.Errorf("%w: api.roles: %w", ErrInvalidSetting, errNoGroups)
+	if s.OIDC == nil && s.Local == nil {
+		return nil, fmt.Errorf("%w: api: %w", ErrInvalidSetting, errNoSignIn)
 	}
 
 	listen := s.Listen
@@ -166,13 +169,67 @@ func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, e
 		listen = DefaultAPIListen
 	}
 
-	return &API{
-		PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies, ClientSecretRef: clientSecret.ref,
-		Auth: auth.Config{
-			Web: web, RedirectURL: publicURL.String() + CallbackPath, CLI: cli,
-			Roles: auth.Roles{Admins: s.Roles.Admins, Operators: s.Roles.Operators, Viewers: s.Roles.Viewers},
-		},
-	}, nil
+	api := &API{
+		PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies, ClientSecretRef: nil, Auth: nil,
+		Local: nil, ProviderName: "",
+	}
+
+	if s.Local != nil {
+		api.Local, err = s.Local.resolve(readFile, secrets)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if s.OIDC != nil {
+		err = s.resolveOIDC(api, readFile, secrets)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return api, nil
+}
+
+// resolveOIDC resolves sign-in through the identity provider into api.
+//
+// Parameters:
+//   - api: the API configuration, with its public URL.
+//   - readFile: reads the client secret file.
+//   - secrets: the vault block, or nil when there is none.
+//
+// Returns:
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (s *APISettings) resolveOIDC(api *API, readFile ReadFile, secrets *vault.Config) error {
+	clientSecret, err := newSecretRef("api.oidc.clientSecret", s.OIDC.ClientSecretFile, s.OIDC.ClientSecretVault).read(
+		readFile, secrets,
+	)
+	if err != nil {
+		return err
+	}
+
+	web, err := s.OIDC.web(clientSecret.value)
+	if err != nil {
+		return err
+	}
+
+	cli, err := s.OIDC.cli()
+	if err != nil {
+		return err
+	}
+
+	if len(s.Roles.Admins) == 0 && len(s.Roles.Operators) == 0 && len(s.Roles.Viewers) == 0 {
+		return fmt.Errorf("%w: api.roles: %w", ErrInvalidSetting, errNoGroups)
+	}
+
+	api.ClientSecretRef = clientSecret.ref
+	api.ProviderName = s.OIDC.Name
+	api.Auth = &auth.Config{
+		Web: web, RedirectURL: api.PublicURL.String() + CallbackPath, CLI: cli,
+		Roles: auth.Roles{Admins: s.Roles.Admins, Operators: s.Roles.Operators, Viewers: s.Roles.Viewers},
+	}
+
+	return nil
 }
 
 // cli resolves the command-line clients.

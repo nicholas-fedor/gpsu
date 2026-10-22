@@ -79,7 +79,9 @@ var scopes = []string{oidc.ScopeOpenID, "profile", "email", oidc.ScopeOfflineAcc
 // Errors of a sign-in.
 var (
 	// ErrNoSignIn reports a gpsu server without command-line sign-in.
-	ErrNoSignIn = errors.New("login: this gpsu has no command-line client configured")
+	ErrNoSignIn = errors.New(
+		"login: this gpsu has no command-line client configured, so use a personal API token in GPSU_TOKEN",
+	)
 
 	// ErrNoDeviceFlow reports a provider without device sign-in.
 	ErrNoDeviceFlow = errors.New("login: the identity provider does not offer device sign-in")

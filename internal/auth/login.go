@@ -100,7 +100,7 @@ func (a *Authenticator) Finish(ctx context.Context, login Login, state, code str
 		return Identity{}, fmt.Errorf("%w: read claims: %w", ErrUnauthenticated, err)
 	}
 
-	return a.cfg.identity(idToken, &tokenClaims), nil
+	return a.cfg.identity(idToken, &tokenClaims)
 }
 
 // exchange trades an authorization code for its ID token and verifies it.

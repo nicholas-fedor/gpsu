@@ -250,11 +250,13 @@ tasks:
         msg: "Copy build/docker/dev/gpsu.example.yaml to gpsu.yaml and set your iDRAC first"
       - sh: test -f secrets/idrac-password
         msg: "Put the iDRAC password in build/docker/dev/secrets/idrac-password first"
+      - sh: test -f secrets/admin-password-hash
+        msg: "Hash the web UI's admin password first: go run . password hash > build/docker/dev/secrets/admin-password-hash"
     cmds:
       - task: dev:build
       - mkdir -p data
       - GPSU_UID=$(id -u) GPSU_GID=$(id -g) docker compose up --build --detach
-      - echo "Grafana http://127.0.0.1:3000  Prometheus http://127.0.0.1:9090  pprof http://127.0.0.1:6060/debug/pprof/"
+      - echo "gpsu http://127.0.0.1:8080  Grafana http://127.0.0.1:3000  Prometheus http://127.0.0.1:9090  pprof http://127.0.0.1:6060/debug/pprof/"
 
   dev:down:
     desc: "Stop the development stack and keep its data"
