@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // The image has no zoneinfo, and users' time zones are checked against it.
 
 	"github.com/nicholas-fedor/gpsu/internal/app"
 )

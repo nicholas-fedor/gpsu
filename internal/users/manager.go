@@ -172,11 +172,37 @@ type Directory interface {
 	Tokens(ctx context.Context, subject string) ([]Token, error)
 }
 
+// Profile keeps each user's own preferences.
+type Profile interface {
+	// Preferences returns a user's preferences.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - Preferences: the preferences.
+	//   - error: a failed query.
+	Preferences(ctx context.Context, subject string) (Preferences, error)
+
+	// SavePreferences replaces a user's preferences.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - preferences: the preferences.
+	//
+	// Returns:
+	//   - error: [ErrInvalid], or a failed statement.
+	SavePreferences(ctx context.Context, subject string, preferences Preferences) error
+}
+
 // Manager decides access and manages users. [Service] implements it, and
 // the web layer takes it, so the web layer can be tested with a fake.
 type Manager interface {
 	Gate
 	Directory
+	Profile
 }
 
 var _ Manager = (*Service)(nil)

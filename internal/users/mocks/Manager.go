@@ -618,6 +618,72 @@ func (_c *MockManager_Logins_Call) RunAndReturn(run func(ctx context.Context, su
 	return _c
 }
 
+// Preferences provides a mock function for the type MockManager
+func (_mock *MockManager) Preferences(ctx context.Context, subject string) (users.Preferences, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Preferences")
+	}
+
+	var r0 users.Preferences
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (users.Preferences, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) users.Preferences); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Get(0).(users.Preferences)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockManager_Preferences_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Preferences'
+type MockManager_Preferences_Call struct {
+	*mock.Call
+}
+
+// Preferences is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockManager_Expecter) Preferences(ctx any, subject any) *MockManager_Preferences_Call {
+	return &MockManager_Preferences_Call{Call: _e.mock.On("Preferences", ctx, subject)}
+}
+
+func (_c *MockManager_Preferences_Call) Run(run func(ctx context.Context, subject string)) *MockManager_Preferences_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManager_Preferences_Call) Return(preferences users.Preferences, err error) *MockManager_Preferences_Call {
+	_c.Call.Return(preferences, err)
+	return _c
+}
+
+func (_c *MockManager_Preferences_Call) RunAndReturn(run func(ctx context.Context, subject string) (users.Preferences, error)) *MockManager_Preferences_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RevokeLogin provides a mock function for the type MockManager
 func (_mock *MockManager) RevokeLogin(ctx context.Context, actor string, subject string, id string) error {
 	ret := _mock.Called(ctx, actor, subject, id)
@@ -683,6 +749,69 @@ func (_c *MockManager_RevokeLogin_Call) Return(err error) *MockManager_RevokeLog
 }
 
 func (_c *MockManager_RevokeLogin_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string, id string) error) *MockManager_RevokeLogin_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SavePreferences provides a mock function for the type MockManager
+func (_mock *MockManager) SavePreferences(ctx context.Context, subject string, preferences users.Preferences) error {
+	ret := _mock.Called(ctx, subject, preferences)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SavePreferences")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, users.Preferences) error); ok {
+		r0 = returnFunc(ctx, subject, preferences)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockManager_SavePreferences_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SavePreferences'
+type MockManager_SavePreferences_Call struct {
+	*mock.Call
+}
+
+// SavePreferences is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - preferences users.Preferences
+func (_e *MockManager_Expecter) SavePreferences(ctx any, subject any, preferences any) *MockManager_SavePreferences_Call {
+	return &MockManager_SavePreferences_Call{Call: _e.mock.On("SavePreferences", ctx, subject, preferences)}
+}
+
+func (_c *MockManager_SavePreferences_Call) Run(run func(ctx context.Context, subject string, preferences users.Preferences)) *MockManager_SavePreferences_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 users.Preferences
+		if args[2] != nil {
+			arg2 = args[2].(users.Preferences)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockManager_SavePreferences_Call) Return(err error) *MockManager_SavePreferences_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockManager_SavePreferences_Call) RunAndReturn(run func(ctx context.Context, subject string, preferences users.Preferences) error) *MockManager_SavePreferences_Call {
 	_c.Call.Return(run)
 	return _c
 }

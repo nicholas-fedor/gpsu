@@ -1,0 +1,193 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	"unicode/utf8"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// Preferences are how one user likes gpsu to look. Only they see them.
+type Preferences struct {
+	// Theme is the color theme.
+	Theme Theme `json:"theme"`
+
+	// Temperature is the unit temperatures show in.
+	Temperature TemperatureUnit `json:"temperature"`
+
+	// Clock is how times show.
+	Clock Clock `json:"clock"`
+
+	// TimeZone is an IANA time zone, or "" to follow the browser.
+	TimeZone string `json:"timeZone"`
+
+	// StartDashboard is the dashboard the Overview opens, or "" for the
+	// first.
+	StartDashboard string `json:"startDashboard"`
+
+	// DefaultRange is the range a new chart starts with.
+	DefaultRange access.Range `json:"defaultRange"`
+
+	// Live updates readings as they arrive.
+	Live bool `json:"live"`
+}
+
+// Theme is a color theme.
+type Theme string
+
+// TemperatureUnit is a unit of temperature.
+type TemperatureUnit string
+
+// Clock is how times show.
+type Clock string
+
+// Themes.
+const (
+	// ThemeSystem follows the device.
+	ThemeSystem Theme = "system"
+
+	// ThemeLight is light.
+	ThemeLight Theme = "light"
+
+	// ThemeDark is dark.
+	ThemeDark Theme = "dark"
+)
+
+// Temperature units.
+const (
+	// Celsius is degrees Celsius.
+	Celsius TemperatureUnit = "celsius"
+
+	// Fahrenheit is degrees Fahrenheit.
+	Fahrenheit TemperatureUnit = "fahrenheit"
+)
+
+// Clocks.
+const (
+	// Clock24 shows 24-hour times.
+	Clock24 Clock = "24h"
+
+	// Clock12 shows 12-hour times.
+	Clock12 Clock = "12h"
+)
+
+// maxStartDashboard is the longest dashboard ID a preference may hold.
+const maxStartDashboard = 64
+
+// DefaultPreferences returns the preferences of a user who never saved any.
+//
+// Returns:
+//   - Preferences: the preferences.
+func DefaultPreferences() Preferences {
+	return Preferences{
+		Theme: ThemeSystem, Temperature: Celsius, Clock: Clock24, TimeZone: "", StartDashboard: "",
+		DefaultRange: access.RangeDay, Live: true,
+	}
+}
+
+// Preferences returns a user's preferences. Stored preferences missing a
+// field, or holding one that is no longer valid, keep its default.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//
+// Returns:
+//   - Preferences: the preferences.
+//   - error: a failed query.
+func (s *Service) Preferences(ctx context.Context, subject string) (Preferences, error) {
+	preferences := DefaultPreferences()
+
+	value, err := s.cfg.Store.Preferences(ctx, subject)
+	if errors.Is(err, store.ErrNotFound) {
+		return preferences, nil
+	}
+
+	if err != nil {
+		return Preferences{}, fmt.Errorf("users: %w", err)
+	}
+
+	err = json.Unmarshal([]byte(value), &preferences)
+	if err == nil {
+		err = preferences.validate()
+	}
+
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Stored preferences are invalid, so the defaults apply", keyError, err)
+
+		return DefaultPreferences(), nil
+	}
+
+	return preferences, nil
+}
+
+// SavePreferences replaces a user's preferences.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - preferences: the preferences.
+//
+// Returns:
+//   - error: [ErrInvalid] describing the first problem, or a failed
+//     statement.
+func (s *Service) SavePreferences(ctx context.Context, subject string, preferences Preferences) error {
+	err := preferences.validate()
+	if err != nil {
+		return err
+	}
+
+	value, err := json.Marshal(preferences) //nolint:errchkjson // Preferences only holds strings and a boolean.
+	if err != nil {
+		return fmt.Errorf("users: encode preferences: %w", err)
+	}
+
+	err = s.cfg.Store.PutPreferences(ctx, subject, string(value), s.cfg.Now())
+	if err != nil {
+		return fmt.Errorf("users: %w", err)
+	}
+
+	return nil
+}
+
+// validChoices reports a known theme, temperature unit, and clock.
+//
+// Returns:
+//   - bool: true when all three are known.
+func (p *Preferences) validChoices() bool {
+	return (p.Theme == ThemeSystem || p.Theme == ThemeLight || p.Theme == ThemeDark) &&
+		(p.Temperature == Celsius || p.Temperature == Fahrenheit) && (p.Clock == Clock24 || p.Clock == Clock12)
+}
+
+// validate reports preferences gpsu cannot apply.
+//
+// Returns:
+//   - error: [ErrInvalid] describing the first problem.
+func (p *Preferences) validate() error {
+	switch {
+	case !p.validChoices():
+		return fmt.Errorf("%w: the theme must be system, light, or dark, the temperature celsius or fahrenheit, "+
+			"and the clock 24h or 12h", ErrInvalid)
+	case !p.DefaultRange.Valid():
+		return fmt.Errorf("%w: unknown range %q", ErrInvalid, p.DefaultRange)
+	case utf8.RuneCountInString(p.StartDashboard) > maxStartDashboard:
+		return fmt.Errorf("%w: the start dashboard is too long", ErrInvalid)
+	}
+
+	if p.TimeZone != "" {
+		_, err := time.LoadLocation(p.TimeZone)
+		if err != nil {
+			return fmt.Errorf("%w: unknown time zone %q", ErrInvalid, p.TimeZone)
+		}
+	}
+
+	return nil
+}

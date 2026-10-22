@@ -267,3 +267,40 @@ func TestCLIUnregistered(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, response.StatusCode)
 	assert.JSONEq(t, `{"error":"sign in with a browser first"}`, body)
 }
+
+// TestPreferencesAPI covers a user's preferences: read and saved by the user
+// alone, with bad ones refused.
+func TestPreferencesAPI(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	user := tokenFor(t, fix, "user", "u", "viewers")
+	other := tokenFor(t, fix, "other", "o", "viewers")
+
+	response, body := fix.do(t, http.MethodGet, "/api/v1/users/me/preferences", user)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	var preferences users.Preferences
+
+	decode(t, body, &preferences)
+	assert.Equal(t, users.DefaultPreferences(), preferences)
+
+	saved := `{"theme":"dark","temperature":"celsius","clock":"24h","timeZone":"Europe/Berlin",` +
+		`"startDashboard":"","defaultRange":"7d","live":true}`
+
+	code, body := send(t, fix, http.MethodPut, "/api/v1/users/me/preferences", saved, user)
+	require.Equal(t, http.StatusOK, code, body)
+
+	response, body = fix.do(t, http.MethodGet, "/api/v1/users/me/preferences", user)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.JSONEq(t, saved, body)
+
+	code, _ = send(t, fix, http.MethodPut, "/api/v1/users/me/preferences", `{"theme":"neon"}`, user)
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	code, _ = send(t, fix, http.MethodPut, "/api/v1/users/me/preferences", `[]`, user)
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	response, _ = fix.do(t, http.MethodGet, "/api/v1/users/user/preferences", other)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode, "preferences are private")
+}

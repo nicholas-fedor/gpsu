@@ -88,7 +88,10 @@ var (
 	errBadUserChange = fiber.NewError(fiber.StatusBadRequest,
 		`the body must be {"role": "viewer", "operator", "admin", or "", "disabled": true or false}`)
 
-	// errBadToken request is a token request that cannot be applied.
+	// errBadPreferences is a preferences body that cannot be read.
+	errBadPreferences = fiber.NewError(fiber.StatusBadRequest, "the body must be preferences")
+
+	// errBadTokenRequest is a token request that cannot be applied.
 	errBadTokenRequest = fiber.NewError(fiber.StatusBadRequest,
 		`the body must be {"name": 1 to 100 characters, "duration": up to "8784h"}`)
 )
@@ -246,6 +249,50 @@ func (s *App) listUsers(c fiber.Ctx) error {
 	}
 
 	return c.JSON(listed)
+}
+
+// getPreferences serves the caller's preferences.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *App) getPreferences(c fiber.Ctx) error {
+	preferences, err := s.deps.Users.Preferences(c.Context(), callerOf(c).User.Subject)
+	if err != nil {
+		return fmt.Errorf("read preferences: %w", err)
+	}
+
+	return c.JSON(preferences)
+}
+
+// putPreferences replaces the caller's preferences from the request body.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for preferences that cannot be applied, or a failed
+//     statement.
+func (s *App) putPreferences(c fiber.Ctx) error {
+	var preferences users.Preferences
+
+	err := decodeStrict(c.Body(), &preferences)
+	if err != nil {
+		return errBadPreferences
+	}
+
+	err = s.deps.Users.SavePreferences(c.Context(), callerOf(c).User.Subject, preferences)
+	if errors.Is(err, users.ErrInvalid) {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	if err != nil {
+		return fmt.Errorf("save preferences: %w", err)
+	}
+
+	return c.JSON(preferences)
 }
 
 // revokeLogin ends one of a user's logins, and their event streams.
