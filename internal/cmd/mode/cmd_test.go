@@ -34,7 +34,7 @@ func env(key string) (string, bool) {
 	return value, ok
 }
 
-// newCommand returns the mode command over a changer, without a stored
+// commandOver returns the mode command over a changer, without a stored
 // sign-in.
 //
 // Parameters:
@@ -44,7 +44,7 @@ func env(key string) (string, bool) {
 //
 // Returns:
 //   - *cobra.Command: the command.
-func newCommand(t *testing.T, out *bytes.Buffer, changer mode.Changer) *cobra.Command {
+func commandOver(t *testing.T, out *bytes.Buffer, changer mode.Changer) *cobra.Command {
 	t.Helper()
 
 	store := credentials.NewStore(filepath.Join(t.TempDir(), "credentials.json"))
@@ -68,7 +68,7 @@ func TestModeCommand(t *testing.T) {
 		}), mode.Request{Server: "r730xd", Mode: mode.ModeCurve, Percent: 0, For: 0}).
 		Return(mode.Result{Server: "r730xd", Mode: mode.ModeCurve}, nil)
 
-	command := newCommand(t, &out, changer)
+	command := commandOver(t, &out, changer)
 	command.SetArgs([]string{"r730xd", "curve"})
 
 	require.NoError(t, command.ExecuteContext(t.Context()))
@@ -80,7 +80,7 @@ func TestModeCommand(t *testing.T) {
 func TestModeCommandFails(t *testing.T) {
 	t.Parallel()
 
-	command := newCommand(t, &bytes.Buffer{}, mocks.NewMockChanger(t))
+	command := commandOver(t, &bytes.Buffer{}, mocks.NewMockChanger(t))
 	command.SetArgs([]string{"r730xd", "fast"})
 
 	require.ErrorIs(t, command.ExecuteContext(t.Context()), config.ErrInvalidSetting)
@@ -88,7 +88,7 @@ func TestModeCommandFails(t *testing.T) {
 	changer := mocks.NewMockChanger(t)
 	changer.EXPECT().Change(mock.Anything, mock.Anything, mock.Anything).Return(mode.Result{}, client.ErrForbidden)
 
-	command = newCommand(t, &bytes.Buffer{}, changer)
+	command = commandOver(t, &bytes.Buffer{}, changer)
 	command.SetArgs([]string{"r730xd", "idrac"})
 
 	require.ErrorIs(t, command.ExecuteContext(t.Context()), client.ErrForbidden)
