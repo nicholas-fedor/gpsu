@@ -5,6 +5,7 @@ package web
 
 import (
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -106,4 +107,47 @@ func TestSignOutForm(t *testing.T) {
 
 	response, _ = fix.do(t, http.MethodGet, "/", nil)
 	assert.Equal(t, http.StatusSeeOther, response.StatusCode)
+}
+
+// TestOverrideFormNeedsToken covers a page's form posted by a signed-in
+// browser: refused without the session's CSRF token, and applied with it.
+func TestOverrideFormNeedsToken(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	fix.signIn(t, "/", "operators")
+
+	response, body := fix.do(t, http.MethodGet, "/api/v1/me", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	var me rest.Me
+
+	decode(t, body, &me)
+
+	form := url.Values{"kind": {"fixed"}, "percent": {"40"}, "duration": {"30m"}}
+
+	for token, want := range map[string]int{"": http.StatusForbidden, me.CSRFToken: http.StatusSeeOther} {
+		fields := url.Values{}
+		maps.Copy(fields, form)
+
+		if token != "" {
+			fields.Set("_csrf", token)
+		}
+
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, siteURL+"/servers/r730xd/override",
+			strings.NewReader(fields.Encode()))
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		request.Header.Set("Origin", siteURL)
+
+		for name, value := range fix.cookies {
+			request.AddCookie(&http.Cookie{Name: name, Value: value}) //nolint:exhaustruct // A request cookie.
+		}
+
+		reply, err := fix.app.app.Test(request, fiber.TestConfig{Timeout: 10 * time.Second})
+		require.NoError(t, err)
+		require.NoError(t, reply.Body.Close())
+		assert.Equal(t, want, reply.StatusCode, "token %q", token)
+	}
+
+	assert.NotNil(t, fix.app.deps.Overrides.Get("r730xd"))
 }

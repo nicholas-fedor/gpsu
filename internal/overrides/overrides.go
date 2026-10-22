@@ -115,11 +115,22 @@ const (
 	ActionClear = "override-clear"
 )
 
-// Longest is the longest an override may last, so a forgotten one ends.
-const Longest = 24 * time.Hour
+// Durations of overrides.
+const (
+	// Longest is the longest an override may last, so a forgotten one ends.
+	Longest = 24 * time.Hour
+
+	// DefaultDuration is the duration an override form starts with.
+	DefaultDuration = 2 * time.Hour
+)
 
 // keyError is the log key of an error.
 const keyError = "error"
+
+// Presets are the durations an override form offers.
+var Presets = []time.Duration{
+	30 * time.Minute, time.Hour, DefaultDuration, 4 * time.Hour, 8 * time.Hour, Longest,
+}
 
 // Errors.
 var (

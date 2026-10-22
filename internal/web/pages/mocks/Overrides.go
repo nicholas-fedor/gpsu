@@ -8,7 +8,10 @@
 package mocks
 
 import (
+	"context"
+
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -46,6 +49,69 @@ type MockOverrides_Expecter struct {
 
 func (_m *MockOverrides) EXPECT() *MockOverrides_Expecter {
 	return &MockOverrides_Expecter{mock: &_m.Mock}
+}
+
+// Clear provides a mock function for the type MockOverrides
+func (_mock *MockOverrides) Clear(ctx context.Context, actor overrides.Actor, server string) error {
+	ret := _mock.Called(ctx, actor, server)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Clear")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, overrides.Actor, string) error); ok {
+		r0 = returnFunc(ctx, actor, server)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOverrides_Clear_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Clear'
+type MockOverrides_Clear_Call struct {
+	*mock.Call
+}
+
+// Clear is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor overrides.Actor
+//   - server string
+func (_e *MockOverrides_Expecter) Clear(ctx any, actor any, server any) *MockOverrides_Clear_Call {
+	return &MockOverrides_Clear_Call{Call: _e.mock.On("Clear", ctx, actor, server)}
+}
+
+func (_c *MockOverrides_Clear_Call) Run(run func(ctx context.Context, actor overrides.Actor, server string)) *MockOverrides_Clear_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 overrides.Actor
+		if args[1] != nil {
+			arg1 = args[1].(overrides.Actor)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOverrides_Clear_Call) Return(err error) *MockOverrides_Clear_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOverrides_Clear_Call) RunAndReturn(run func(ctx context.Context, actor overrides.Actor, server string) error) *MockOverrides_Clear_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Get provides a mock function for the type MockOverrides
@@ -97,6 +163,84 @@ func (_c *MockOverrides_Get_Call) Return(override *control.Override) *MockOverri
 }
 
 func (_c *MockOverrides_Get_Call) RunAndReturn(run func(server string) *control.Override) *MockOverrides_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Set provides a mock function for the type MockOverrides
+func (_mock *MockOverrides) Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error) {
+	ret := _mock.Called(ctx, actor, server, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Set")
+	}
+
+	var r0 control.Override
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, overrides.Actor, string, overrides.Request) (control.Override, error)); ok {
+		return returnFunc(ctx, actor, server, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, overrides.Actor, string, overrides.Request) control.Override); ok {
+		r0 = returnFunc(ctx, actor, server, request)
+	} else {
+		r0 = ret.Get(0).(control.Override)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, overrides.Actor, string, overrides.Request) error); ok {
+		r1 = returnFunc(ctx, actor, server, request)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOverrides_Set_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Set'
+type MockOverrides_Set_Call struct {
+	*mock.Call
+}
+
+// Set is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor overrides.Actor
+//   - server string
+//   - request overrides.Request
+func (_e *MockOverrides_Expecter) Set(ctx any, actor any, server any, request any) *MockOverrides_Set_Call {
+	return &MockOverrides_Set_Call{Call: _e.mock.On("Set", ctx, actor, server, request)}
+}
+
+func (_c *MockOverrides_Set_Call) Run(run func(ctx context.Context, actor overrides.Actor, server string, request overrides.Request)) *MockOverrides_Set_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 overrides.Actor
+		if args[1] != nil {
+			arg1 = args[1].(overrides.Actor)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 overrides.Request
+		if args[3] != nil {
+			arg3 = args[3].(overrides.Request)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOverrides_Set_Call) Return(override control.Override, err error) *MockOverrides_Set_Call {
+	_c.Call.Return(override, err)
+	return _c
+}
+
+func (_c *MockOverrides_Set_Call) RunAndReturn(run func(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)) *MockOverrides_Set_Call {
 	_c.Call.Return(run)
 	return _c
 }

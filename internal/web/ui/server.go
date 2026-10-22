@@ -14,14 +14,30 @@ type ServerPage struct {
 	// Curve is its fan curve.
 	Curve *chart.Curve
 
+	// Override is the override form, or nil for a role that may not set
+	// one.
+	Override *OverrideForm
+
+	// Active is the override in effect, or nil.
+	Active *ActiveOverride
+
+	// Confirm asks to confirm an override, or is nil.
+	Confirm *OverrideConfirm
+
+	// Control is who controls its fans.
+	Control ControlView
+
 	// Name is the server's name.
 	Name string
 
 	// Summary describes its policy and limits in a sentence.
 	Summary string
 
-	// Control is who controls its fans.
-	Control ControlView
+	// Error says why the last change failed, or is "".
+	Error string
+
+	// CSRFToken is the session's token, sent with every change.
+	CSRFToken string
 
 	// Tiles are its latest readings.
 	Tiles []Tile

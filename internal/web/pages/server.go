@@ -59,16 +59,36 @@ var historySeries = []store.Metric{
 // Returns:
 //   - error: a 404 for a server gpsu does not control, or a failed query.
 func (s *Pages) server(c fiber.Ctx) error {
+	view, server, err := s.serverView(c)
+	if err != nil {
+		return err
+	}
+
+	return render(c, view.shell, ui.Server(server))
+}
+
+// serverView builds the page of the server a request names: who controls
+// its fans, its readings, curve, limits, and history, and the override
+// controls its caller's role allows.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - page: the page's shell and caller.
+//   - ui.ServerPage: the server's page.
+//   - error: a 404 for a server gpsu does not control, or a failed query.
+func (s *Pages) serverView(c fiber.Ctx) (page, ui.ServerPage, error) {
 	name := c.Params("name")
 
 	config, ok := s.deps.Configs[name]
 	if !ok {
-		return fiber.ErrNotFound
+		return page{}, ui.ServerPage{}, fiber.ErrNotFound
 	}
 
 	view, err := s.pageOf(c, name, name)
 	if err != nil {
-		return err
+		return page{}, ui.ServerPage{}, err
 	}
 
 	var latest *live.Sample
@@ -80,24 +100,25 @@ func (s *Pages) server(c fiber.Ctx) error {
 	state := s.controlOf(name)
 	degrees, convert := temperatureUnit(view.preferences)
 
-	page := ui.ServerPage{
+	server := ui.ServerPage{
 		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
 		Summary: summaryOf(&config, degrees, convert),
 		Control: ui.ControlView{Label: state.label, Detail: state.detail, Tone: state.tone},
 		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
-		Ranges: nil,
+		Ranges: nil, Override: overrideForm(&view.caller, name, &config), Active: s.activeOverride(&view, name),
+		Confirm: nil, Error: "", CSRFToken: view.shell.CSRFToken,
 	}
 
 	span := s.historyRange(&view, c.Query("range"))
 
-	page.Ranges = rangeTabs(view.caller.Access, span)
+	server.Ranges = rangeTabs(view.caller.Access, span)
 
-	page.History, err = s.history(c, &view, name, span)
+	server.History, err = s.history(c, &view, name, span)
 	if err != nil {
-		return err
+		return page{}, ui.ServerPage{}, err
 	}
 
-	return render(c, view.shell, ui.Server(page))
+	return view, server, nil
 }
 
 // historyRange returns the range a server's history shows: the one asked

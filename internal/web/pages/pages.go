@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -111,8 +112,19 @@ type Events interface {
 	Events(ctx context.Context, limit int) ([]store.Event, error)
 }
 
-// Overrides reads the servers' active overrides.
+// Overrides reads, sets, and ends the servers' overrides.
 type Overrides interface {
+	// Clear ends a server's override early.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who ends it.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [overrides.ErrForbidden], or a failure to store the change.
+	Clear(ctx context.Context, actor overrides.Actor, server string) error
+
 	// Get returns a server's active override.
 	//
 	// Parameters:
@@ -121,6 +133,20 @@ type Overrides interface {
 	// Returns:
 	//   - *control.Override: the override, or nil for none.
 	Get(server string) *control.Override
+
+	// Set replaces a server's override.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who sets it.
+	//   - server: the server's name.
+	//   - request: the override.
+	//
+	// Returns:
+	//   - control.Override: the override set.
+	//   - error: [overrides.ErrInvalid], [overrides.ErrForbidden], or a
+	//     failure to store it.
+	Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)
 }
 
 // Deps are what the pages draw from.
@@ -176,8 +202,19 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	router.Get("/", overview[0], overview[1:]...)
 	router.Get("/dashboards/:id", overview[0], overview[1:]...)
 
-	server := append(slices.Clone(guards), fiber.Handler(s.server))
-	router.Get("/servers/:name", server[0], server[1:]...)
+	for path, handler := range map[string]fiber.Handler{
+		"/servers/:name": s.server, "/servers/:name/override": s.reviewOverride,
+	} {
+		chain := append(slices.Clone(guards), handler)
+		router.Get(path, chain[0], chain[1:]...)
+	}
+
+	for path, handler := range map[string]fiber.Handler{
+		"/servers/:name/override": s.setOverride, "/servers/:name/override/end": s.endOverride,
+	} {
+		chain := append(slices.Clone(guards), handler)
+		router.Post(path, chain[0], chain[1:]...)
+	}
 }
 
 // now returns the current time.

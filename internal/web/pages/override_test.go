@@ -1,0 +1,214 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package pages
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+)
+
+// post submits a form.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the harness.
+//   - target: the path.
+//   - form: the form's fields.
+//
+// Returns:
+//   - int: the status code.
+//   - http.Header: the response's headers.
+//   - string: the body.
+func post(t *testing.T, h *harness, target string, form url.Values) (int, http.Header, string) {
+	t.Helper()
+
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(form.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	response, err := h.app.Test(request, fiber.TestConfig{Timeout: 10 * time.Second})
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+
+	return response.StatusCode, response.Header, string(body)
+}
+
+// quiet stubs the history chart of a server page, which these tests do not
+// look at.
+//
+// Parameters:
+//   - h: the harness.
+func quiet(h *harness) {
+	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return([]charts.SeriesInfo{}, nil).Maybe()
+}
+
+// TestOverrideControls covers the override controls each role sees: the
+// form and the hand-off for operators, and neither for viewers.
+func TestOverrideControls(t *testing.T) {
+	t.Parallel()
+
+	operator := newHarness(t, auth.RoleOperator)
+	quiet(operator)
+
+	code, body := operator.get(t, "/servers/r730xd")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, "Review override")
+	assert.Contains(t, body, "Hand to iDRAC now")
+	assert.Contains(t, body, `<option value="2h0m0s" selected>2 hours</option>`)
+
+	viewer := newHarness(t, auth.RoleViewer)
+	quiet(viewer)
+
+	code, body = viewer.get(t, "/servers/r730xd")
+	require.Equal(t, http.StatusOK, code)
+	assert.NotContains(t, body, "Review override")
+	assert.NotContains(t, body, "Hand to iDRAC now")
+}
+
+// TestReviewOverride covers the review of an override: a question that
+// says what it does, holding the override to confirm, and a form that
+// cannot be read explained.
+func TestReviewOverride(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, auth.RoleOperator)
+	quiet(h)
+
+	code, body := h.get(t, "/servers/r730xd/override?kind=fixed&percent=40&duration=2h0m0s")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, "Run r730xd&#39;s fans at 40% for 2 hours?")
+	assert.Contains(t, body, `name="percent" value="40"`)
+	assert.Contains(t, body, `role="alertdialog"`)
+
+	code, body = h.get(t, "/servers/r730xd/override?kind=auto&duration=1h0m0s")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, "Hand r730xd&#39;s fans to the iDRAC for 1 hour?")
+
+	code, body = h.get(t, "/servers/r730xd/override?kind=fixed&percent=x&duration=1h0m0s")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `role="alert"`)
+	assert.NotContains(t, body, `role="alertdialog"`)
+}
+
+// TestSetOverridePage covers confirming an override: set as reviewed by the
+// signed-in user and back to the server, and each failure answered.
+func TestSetOverridePage(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, auth.RoleOperator)
+	quiet(h)
+
+	actor := overrides.Actor{Access: h.caller.Access, Subject: "operator", Role: auth.RoleOperator}
+	h.overrides.EXPECT().Set(mock.Anything, actor, "r730xd", overrides.Request{
+		Kind: control.OverrideFixed, Duration: 2 * time.Hour, Percent: 40,
+	}).Return(control.Override{}, nil).Once()
+
+	for _, err := range []error{
+		fmt.Errorf("%w: too slow", overrides.ErrInvalid), overrides.ErrForbidden, errors.New("database gone"),
+	} {
+		h.overrides.EXPECT().Set(mock.Anything, actor, "r730xd", mock.Anything).Return(control.Override{}, err).Once()
+	}
+
+	form := url.Values{"kind": {"fixed"}, "percent": {"40"}, "duration": {"2h0m0s"}}
+
+	code, header, _ := post(t, h, "/servers/r730xd/override", form)
+	require.Equal(t, http.StatusSeeOther, code)
+	assert.Equal(t, "/servers/r730xd", header.Get("Location"))
+
+	code, _, body := post(t, h, "/servers/r730xd/override", form)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Contains(t, body, "The override was not set")
+
+	for _, want := range []int{http.StatusForbidden, http.StatusInternalServerError} {
+		code, _, _ = post(t, h, "/servers/r730xd/override", form)
+		assert.Equal(t, want, code)
+	}
+
+	code, _, _ = post(t, h, "/servers/r730xd/override", url.Values{"kind": {"loud"}, "duration": {"1h"}})
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	code, _, _ = post(t, h, "/servers/r720/override", form)
+	assert.Equal(t, http.StatusNotFound, code)
+}
+
+// TestActiveOverride covers an override in effect: what it does, until
+// when, who set it for a role that may see that, and ending it early.
+func TestActiveOverride(t *testing.T) {
+	t.Parallel()
+
+	override := &control.Override{
+		Expires: time.Date(2026, time.October, 21, 14, 30, 0, 0, time.Local), Actor: "nick", Kind: control.OverrideFixed,
+		Percent: 40,
+	}
+
+	for role, by := range map[auth.Role]bool{auth.RoleOperator: true, auth.RoleViewer: false} {
+		h := newHarness(t, role)
+		quiet(h)
+		h.overrides.ExpectedCalls = nil
+		h.overrides.EXPECT().Get("r730xd").Return(override)
+
+		code, body := h.get(t, "/servers/r730xd")
+		require.Equal(t, http.StatusOK, code)
+		assert.Contains(t, body, "Fixed at 40%")
+		assert.Contains(t, body, "Ends at 14:30.")
+		assert.Equal(t, by, strings.Contains(body, "set by nick"), "%+v", role)
+		assert.Equal(t, by, strings.Contains(body, "End override"), "%+v", role)
+	}
+
+	h := newHarness(t, auth.RoleOperator)
+	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(nil).Once()
+	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(overrides.ErrForbidden).Once()
+	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(errors.New("database gone")).Once()
+
+	for _, want := range []int{http.StatusSeeOther, http.StatusForbidden, http.StatusInternalServerError} {
+		code, _, _ := post(t, h, "/servers/r730xd/override/end", url.Values{})
+		assert.Equal(t, want, code)
+	}
+
+	code, _, _ := post(t, h, "/servers/r720/override/end", url.Values{})
+	assert.Equal(t, http.StatusNotFound, code)
+}
+
+// TestOverrideHelpers covers reading an override form, naming durations,
+// and the 12-hour clock.
+func TestOverrideHelpers(t *testing.T) {
+	t.Parallel()
+
+	request, err := requestOf("auto", "ignored", "30m")
+	require.NoError(t, err)
+	assert.Equal(t, overrides.Request{Kind: control.OverrideAuto, Duration: 30 * time.Minute, Percent: 0}, request)
+
+	for _, form := range [][3]string{{"fixed", "40", "25h"}, {"fixed", "40", "0s"}, {"fixed", "40", "x"}} {
+		_, err = requestOf(form[0], form[1], form[2])
+		require.ErrorIs(t, err, errBadOverride, "%+v", form)
+	}
+
+	assert.Equal(t, "30 minutes", durationLabel(30*time.Minute))
+	assert.Equal(t, "24 hours", durationLabel(24*time.Hour))
+
+	preferences := users.DefaultPreferences()
+	preferences.Clock = users.Clock12
+	assert.Equal(t, "2:30 PM", clockTime(time.Date(2026, time.October, 21, 14, 30, 0, 0, time.UTC), preferences))
+}

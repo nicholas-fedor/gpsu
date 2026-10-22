@@ -215,6 +215,10 @@ func newFixture(t *testing.T, options ...func(*Deps)) *fixture {
 			Store: history, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
 		}),
 		Sessions: store.NewSessions(history), Log: discard{}, Live: hub,
+		Configs: map[string]control.Config{"r730xd": {
+			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
+			Policy: control.Policy{HandoffControlTemp: 75},
+		}},
 		PublicURL: public, TrustedProxies: nil,
 	}
 
