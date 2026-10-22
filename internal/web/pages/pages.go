@@ -50,6 +50,14 @@ type Status interface {
 	status.Reporter
 }
 
+// Backups keeps the backups and restores them.
+type Backups interface {
+	settings.Backups
+}
+
+// BackupPlan is when backups are made and how many stay.
+type BackupPlan = settings.Plan
+
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
@@ -76,8 +84,14 @@ type Deps struct {
 	// Status reports how gpsu is doing.
 	Status Status
 
+	// Backups keeps the backups and restores them.
+	Backups Backups
+
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
+
+	// BackupPlan is when backups are made and how many stay.
+	BackupPlan BackupPlan
 }
 
 // Pages serves gpsu's web pages to signed-in browsers.
@@ -124,7 +138,9 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
-	settings.New(settings.Deps{Frame: shared, Access: s.deps.Access}).Register(routes)
+	settings.New(settings.Deps{
+		Frame: shared, Access: s.deps.Access, Backups: s.deps.Backups, Live: s.deps.Live, Plan: s.deps.BackupPlan,
+	}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: names,
 	}).Register(routes)

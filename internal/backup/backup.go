@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -96,7 +97,7 @@ type Config struct {
 	Keep int
 }
 
-// Service makes, lists, and restores backups.
+// Service keeps the backups and restores them.
 type Service struct {
 	// cfg is what it needs.
 	cfg Config
@@ -143,6 +144,10 @@ const (
 const (
 	// actionRestored is a backup restored.
 	actionRestored = "backup-restored"
+
+	// actionDownloaded is a backup downloaded. It holds email addresses and
+	// token hashes, so who takes a copy is recorded.
+	actionDownloaded = "backup-downloaded"
 
 	// keyError is the log key of an error.
 	keyError = "error"
@@ -210,6 +215,56 @@ func (s *Service) Create(ctx context.Context, kind Kind) (Backup, error) {
 	s.prune()
 
 	return made, nil
+}
+
+// Download returns a backup's file and records who took it.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin who downloads it.
+//   - id: the backup's ID, from [Service.List].
+//
+// Returns:
+//   - []byte: the file.
+//   - error: [ErrNotFound] for an ID that names no backup.
+func (s *Service) Download(ctx context.Context, actor, id string) ([]byte, error) {
+	data, err := s.Raw(id)
+	if err != nil {
+		return nil, err
+	}
+
+	s.audit(ctx, actor, actionDownloaded, id)
+
+	return data, nil
+}
+
+// Import checks an uploaded file is a backup this gpsu can read and keeps it
+// in the directory, so it can be restored like any other. The kept copy is
+// marked as uploaded. Its creation time stays the time its state was taken.
+//
+// Parameters:
+//   - reader: the uploaded file.
+//
+// Returns:
+//   - Backup: the kept backup.
+//   - error: [ErrUnreadable] for a file that is not a backup, or a failure to
+//     write it.
+func (s *Service) Import(reader io.Reader) (Backup, error) {
+	file, err := Decode(reader)
+	if err != nil {
+		return Backup{}, err
+	}
+
+	file.header.Kind = KindUploaded
+
+	id := s.cfg.Now().UTC().Format(idLayout) + "-" + string(KindUploaded)
+
+	err = s.write(id, &file)
+	if err != nil {
+		return Backup{}, err
+	}
+
+	return s.describe(id)
 }
 
 // List returns the backups in the directory, newest first. A file that cannot
@@ -323,15 +378,25 @@ func (s *Service) Restore(ctx context.Context, actor string, file *File, section
 		cache.Forget()
 	}
 
-	err = s.cfg.Audit.Audit(ctx, store.Event{
-		Time: s.cfg.Now(), ID: 0, Actor: actor, Action: actionRestored, Server: "",
-		Detail: file.header.Created.UTC().Format(time.RFC3339) + " " + sectionNames(sections),
-	})
-	if err != nil {
-		s.cfg.Log.Warn(ctx, "A restore could not be recorded in the audit log", keyError, err)
-	}
+	s.audit(ctx, actor, actionRestored, file.header.Created.UTC().Format(time.RFC3339)+" "+sectionNames(sections))
 
 	return before, nil
+}
+
+// audit records an action in the audit log, logging a failure to record it.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin.
+//   - action: what they did.
+//   - detail: adds context.
+func (s *Service) audit(ctx context.Context, actor, action, detail string) {
+	err := s.cfg.Audit.Audit(ctx, store.Event{
+		Time: s.cfg.Now(), ID: 0, Actor: actor, Action: action, Server: "", Detail: detail,
+	})
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "A backup action could not be recorded in the audit log", keyError, err)
+	}
 }
 
 // describe reads a backup in the directory and summarizes it.

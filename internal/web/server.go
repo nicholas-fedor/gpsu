@@ -74,6 +74,9 @@ type Deps struct {
 	// Status reports how gpsu is doing, for the Status page.
 	Status pages.Status
 
+	// Backups keeps the backups and restores them, for the Backups page.
+	Backups pages.Backups
+
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
 
@@ -83,6 +86,9 @@ type Deps struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client.
 	TrustedProxies []string
+
+	// BackupPlan is when backups are made and how many stay.
+	BackupPlan pages.BackupPlan
 }
 
 // App is the API's HTTP server.
@@ -140,8 +146,8 @@ var errInternal = errors.New("internal error")
 //
 // Returns:
 //   - *App: the server, not yet listening.
-func New(deps Deps) *App {
-	server := &App{app: nil, deps: deps}
+func New(deps *Deps) *App {
+	server := &App{app: nil, deps: *deps}
 
 	server.app = fiber.New(fiber.Config{
 		ErrorHandler: server.handleError,
@@ -268,7 +274,7 @@ func (s *App) routes() {
 	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
-		History:   s.deps.History,
-		Overrides: s.deps.Overrides, Live: s.deps.Live, Status: s.deps.Status, Configs: s.deps.Configs,
+		History: s.deps.History, Overrides: s.deps.Overrides, Live: s.deps.Live, Status: s.deps.Status,
+		Backups: s.deps.Backups, Configs: s.deps.Configs, BackupPlan: s.deps.BackupPlan,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

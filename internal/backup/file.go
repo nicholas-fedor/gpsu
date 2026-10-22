@@ -53,10 +53,20 @@ const (
 
 	// KindBeforeRestore is the state a restore replaced.
 	KindBeforeRestore Kind = "before-restore"
+
+	// KindUploaded is a backup an admin uploaded.
+	KindUploaded Kind = "uploaded"
 )
 
-// format is the file format this gpsu writes and reads.
-const format = 1
+// File format.
+const (
+	// format is the file format this gpsu writes and reads.
+	format = 1
+
+	// maxUnzipped bounds a backup's decompressed size, so a small upload
+	// cannot expand without limit.
+	maxUnzipped = 64 << 20
+)
 
 // ErrUnreadable reports a file that is not a backup this gpsu can read.
 var ErrUnreadable = errors.New("backup: not a backup this gpsu can read")
@@ -68,8 +78,9 @@ var ErrUnreadable = errors.New("backup: not a backup this gpsu can read")
 //
 // Returns:
 //   - File: the backup.
-//   - error: [ErrUnreadable] for a file that is not a backup or comes from a
-//     newer format.
+//   - error: [ErrUnreadable] for a file this gpsu cannot read. Such a file
+//     is not a backup or comes from a newer format. It may also expand past
+//     64 MiB.
 func Decode(reader io.Reader) (File, error) {
 	unzipped, err := gzip.NewReader(reader)
 	if err != nil {
@@ -78,7 +89,7 @@ func Decode(reader io.Reader) (File, error) {
 
 	var stored wire
 
-	decoder := json.NewDecoder(unzipped)
+	decoder := json.NewDecoder(io.LimitReader(unzipped, maxUnzipped))
 	decoder.DisallowUnknownFields()
 
 	err = decoder.Decode(&stored)

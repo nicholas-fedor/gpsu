@@ -73,9 +73,37 @@ func TestEncodeDecode(t *testing.T) {
 	assert.Equal(t, file.Snapshot(), read.Snapshot())
 }
 
-// TestDecodeRefuses covers files that are not backups this gpsu reads: not
-// compressed, not JSON, with fields it does not know, or from another
-// format.
+// padded compresses a valid header behind more whitespace than a backup
+// may expand to.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - []byte: the compressed text.
+func padded(t *testing.T) []byte {
+	t.Helper()
+
+	var out bytes.Buffer
+
+	zipped := gzip.NewWriter(&out)
+	spaces := bytes.Repeat([]byte(" "), 1<<20)
+
+	for range maxUnzipped >> 20 {
+		_, err := zipped.Write(spaces)
+		require.NoError(t, err)
+	}
+
+	_, err := zipped.Write([]byte(`{"header":{"format":1}}`))
+	require.NoError(t, err)
+	require.NoError(t, zipped.Close())
+
+	return out.Bytes()
+}
+
+// TestDecodeRefuses covers files this gpsu cannot read as backups. Some are
+// not compressed JSON. One has a field gpsu does not know. One expands too
+// far, and one comes from another format.
 func TestDecodeRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -84,6 +112,7 @@ func TestDecodeRefuses(t *testing.T) {
 		"garbled": gzipped(t, "{"),
 		"unknown": gzipped(t, `{"header":{"format":1},"passwords":[]}`),
 		"newer":   gzipped(t, `{"header":{"format":2}}`),
+		"huge":    padded(t),
 	} {
 		_, err := Decode(bytes.NewReader(data))
 		require.ErrorIs(t, err, ErrUnreadable, name)

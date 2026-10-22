@@ -5,11 +5,13 @@ package web_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"html"
 	"io"
 	"maps"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -28,6 +30,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
@@ -203,7 +206,7 @@ func newSite(t *testing.T) *site {
 	tracker := status.NewTracker(time.Now)
 	tracker.Watch("r730xd", 10*time.Second)
 
-	app := web.New(web.Deps{
+	app := web.New(&web.Deps{
 		Access: roles,
 		Auth: auth.New(auth.Config{
 			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
@@ -234,6 +237,10 @@ func newSite(t *testing.T) *site {
 			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
 			Policy: control.Policy{HandoffControlTemp: 75},
 		}},
+		Backups: backup.New(backup.Config{
+			Store: database, Audit: database, Log: discard{}, Now: time.Now, Dir: t.TempDir(), Version: "test",
+			Caches: []backup.Cache{roles}, Keep: 5,
+		}),
 		PublicURL: public, TrustedProxies: nil,
 	})
 
@@ -614,6 +621,60 @@ func TestIntegrationSettings(t *testing.T) {
 
 	_, body = admin.send(t, http.MethodGet, "/settings/access", "", nil)
 	assert.NotContains(t, body, granted)
+}
+
+// TestIntegrationBackups covers backups on their page against the real
+// services and the CSRF guard. A backup made now downloads. The download
+// uploads again as a multipart form and opens its review. Restoring it
+// first backs up the state it replaces.
+func TestIntegrationBackups(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	csrf := admin.csrf(t)
+
+	response, _ := admin.send(t, http.MethodPost, "/settings/backups", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body := admin.send(t, http.MethodGet, "/settings/backups", "", nil)
+	made := regexp.MustCompile(`/settings/backups/([^/"]+)/download`).FindStringSubmatch(body)
+	require.Len(t, made, 2, body)
+
+	response, file := admin.send(t, http.MethodGet, made[0], "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	var form bytes.Buffer
+
+	writer := multipart.NewWriter(&form)
+	require.NoError(t, writer.WriteField("_csrf", csrf))
+	part, err := writer.CreateFormFile("file", "gpsu.gpsu")
+	require.NoError(t, err)
+	_, err = part.Write([]byte(file))
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+
+	response, body = admin.send(t, http.MethodPost, "/settings/backups/upload", form.String(), http.Header{
+		"Content-Type": {writer.FormDataContentType()}, "Origin": {site.base},
+	})
+	require.Equal(t, http.StatusSeeOther, response.StatusCode, body)
+
+	review := response.Header.Get("Location")
+	require.Contains(t, review, "-uploaded")
+
+	_, body = admin.send(t, http.MethodGet, review, "", nil)
+	assert.Contains(t, body, "Restore the backup from")
+
+	id := strings.TrimPrefix(review, "/settings/backups?restore=")
+	response, _ = admin.send(t, http.MethodPost, "/settings/backups/"+id+"/restore", url.Values{
+		"_csrf": {csrf}, "users": {"on"}, "settings": {"on"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = admin.send(t, http.MethodGet, "/settings/backups?done=restored", "", nil)
+	assert.Contains(t, body, "Before restore")
+	assert.Contains(t, body, "Uploaded")
 }
 
 // TestIntegrationEditDashboard covers building a dashboard on its pages

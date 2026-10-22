@@ -1,0 +1,140 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// BackupsPage draws the Backups settings page.
+templ BackupsPage(view Backups) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	if view.Review != nil {
+		@review(*view.Review, view.CSRFToken)
+	}
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+		<p class="flex items-center gap-1.5">
+			if view.Last == "" {
+				No backups yet.
+			} else {
+				{ view.Last }
+			}
+			@ui.InfoTip("backup-tip", "Holds users, settings, dashboards, and API tokens. Readings and sessions stay out.")
+		</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<form method="post" action="/settings/backups/upload" enctype="multipart/form-data" class="flex items-center gap-2">
+				<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+				<input type="file" name="file" accept=".gpsu" required aria-label="Backup file" class="max-w-56 text-xs"/>
+				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Upload to restore</button>
+			</form>
+			<form method="post" action="/settings/backups">
+				<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Create backup now</button>
+			</form>
+		</div>
+	</div>
+	<div class="grid grid-cols-12 gap-6">
+		<section class="col-span-12 flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5 xl:col-span-8" aria-labelledby="backups-title">
+			<h2 id="backups-title" class="text-base font-semibold">Backups</h2>
+			if len(view.Rows) == 0 {
+				<p class="py-3 text-text-muted">The first backup appears here once it is made.</p>
+			} else {
+				<div class="relative overflow-x-auto">
+					<table class="w-full text-left">
+						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+							<tr>
+								<th class="px-3 py-2">Time</th>
+								<th class="px-3 py-2">Kind</th>
+								<th class="px-3 py-2">Contents</th>
+								<th class="px-3 py-2">Size</th>
+								<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range view.Rows {
+								<tr class="border-t border-border">
+									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Time }</td>
+									<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.Kind }</span></td>
+									<td class="whitespace-nowrap px-3 py-2">{ row.Contents }</td>
+									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Size }</td>
+									<td class="px-3 py-2">
+										<span class="flex justify-end gap-2">
+											<a href={ templ.SafeURL("/settings/backups/" + row.ID + "/download") } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Download</a>
+											<a href={ templ.SafeURL("/settings/backups?restore=" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Restore</a>
+										</span>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+		<aside class="col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="plan-title">
+			<h2 id="plan-title" class="text-base font-semibold">Automatic backups</h2>
+			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+				for _, fact := range view.Plan {
+					<dt class="text-text-muted">{ fact.Label }</dt>
+					<dd class="truncate text-right font-mono" title={ fact.Value }>{ fact.Value }</dd>
+				}
+			</dl>
+			<p class="text-xs text-text-subtle">Change these in the configuration file.</p>
+		</aside>
+	</div>
+}
+
+// review asks to confirm a restore. It says what each section would change,
+// and leaves the API tokens out unless the admin chooses them.
+templ review(confirm Review, csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="review-title"
+			aria-describedby="review-detail"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="review-title" class="text-lg font-semibold">{ confirm.Question }</h2>
+			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first, so this can be undone.</p>
+			if confirm.LocksOut {
+				<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">Restoring the users takes admin away from you.</p>
+			}
+			<form method="post" action={ templ.SafeURL("/settings/backups/" + confirm.ID + "/restore") } class="flex flex-col gap-4">
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+				@section("users", "Users and roles", true) {
+					{ confirm.Users }
+					for _, change := range confirm.Changes {
+						<span class="block">{ change }.</span>
+					}
+				}
+				@section("settings", "Settings", true) {
+					{ confirm.Settings }
+				}
+				@section("dashboards", "Dashboards", true) {
+					{ confirm.Dashboards }
+				}
+				@section("tokens", "API tokens", false) {
+					{ confirm.Tokens }
+				}
+				<p class="text-xs text-text-subtle">The audit log is never replaced. Restoring adds one entry.</p>
+				<div class="flex justify-end gap-3">
+					<a href="/settings/backups" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+					<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Restore selected</button>
+				</div>
+			</form>
+		</section>
+	</div>
+}
+
+// section is one section of a restore to choose, with what it would change.
+templ section(name, label string, chosen bool) {
+	<label class="flex items-start gap-3">
+		<input type="checkbox" name={ name } value="on" checked?={ chosen } class="mt-0.5 size-4 accent-accent"/>
+		<span class="flex flex-col">
+			<span class="font-semibold">{ label }</span>
+			<span class="text-xs text-text-muted">
+				{ children... }
+			</span>
+		</span>
+	</label>
+}

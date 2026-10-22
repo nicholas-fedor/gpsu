@@ -82,7 +82,7 @@ func newApp(t *testing.T) (*App, recorder) {
 	log := recorder{warnings: make(chan string, 4)}
 	roles := access.New(access.Config{Store: database, Now: time.Now, Log: log})
 
-	return New(Deps{
+	return New(&Deps{
 		Access: roles, Auth: auth.New(auth.Config{}), Charts: nil, Dashboards: nil, History: database,
 		Overrides: nil, Users: users.New(users.Config{
 			Access: roles, Store: database, Now: time.Now, Log: log, SessionLifetime: time.Hour,

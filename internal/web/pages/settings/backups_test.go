@@ -1,0 +1,301 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// backupID names the backup the tests list and restore.
+const backupID = "20261021T100000Z-manual"
+
+// errBroken is a failure no page explains.
+var errBroken = errors.New("broken")
+
+// listed returns a backup as the service lists it.
+//
+// Parameters:
+//   - kind: why it was made.
+//
+// Returns:
+//   - backup.Backup: the backup.
+func listed(kind backup.Kind) backup.Backup {
+	return backup.Backup{
+		ID: backupID, Size: 2560, Users: 2, Dashboards: 1, Tokens: 0,
+		Header: backup.Header{
+			Created: time.Date(2026, time.October, 21, 10, 0, 0, 0, time.UTC), Kind: kind, Version: "v0.4.0",
+			Format: 1, Schema: 6,
+		},
+	}
+}
+
+// loaded returns a backup of the user sam, as the service loads it.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - backup.File: the backup.
+func loaded(t *testing.T) backup.File {
+	t.Helper()
+
+	var out bytes.Buffer
+
+	zipped := gzip.NewWriter(&out)
+	_, err := zipped.Write([]byte(`{"header":{"created":"2026-10-21T10:00:00Z","kind":"manual","format":1},` +
+		`"users":[{"subject":"sam","name":"Sam","groupRole":"viewer"}]}`))
+	require.NoError(t, err)
+	require.NoError(t, zipped.Close())
+
+	file, err := backup.Decode(&out)
+	require.NoError(t, err)
+
+	return file
+}
+
+// upload builds a request that uploads a backup file.
+//
+// Parameters:
+//   - t: the test.
+//   - data: the file, or nil for a form without one.
+//
+// Returns:
+//   - *http.Request: the request.
+func upload(t *testing.T, data []byte) *http.Request {
+	t.Helper()
+
+	var body bytes.Buffer
+
+	writer := multipart.NewWriter(&body)
+
+	if data != nil {
+		part, err := writer.CreateFormFile("file", "gpsu.gpsu")
+		require.NoError(t, err)
+
+		_, err = part.Write(data)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, writer.Close())
+
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/settings/backups/upload", &body)
+	request.Header.Set(fiber.HeaderContentType, writer.FormDataContentType())
+
+	return request
+}
+
+// TestShowBackups covers the Backups page. Each backup is listed with its
+// kind, contents, and size. The newest leads the bar. The plan shows as
+// configured. A change just made is confirmed.
+func TestShowBackups(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return([]backup.Backup{listed(backup.KindUploaded)}, nil)
+
+	reply := h.page.Get(t, "/settings/backups?done=created")
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	for _, part := range []string{
+		"Backup made.", "Uploaded", "2 users · 1 dashboard", "2 KB", "read back and verified",
+		`href="/settings/backups/` + backupID + `/download"`, "Daily at 03:00", "14 backups", "/var/lib/gpsu/backups",
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.NotContains(t, reply.Body, "alertdialog")
+}
+
+// TestShowBackupsFails covers a backup directory that cannot be read.
+func TestShowBackupsFails(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, errBroken)
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/backups").Status)
+}
+
+// TestReviewRestore covers the review of a restore. It says what each
+// section would change. A backup that does not exist is a 404. A preview
+// that fails is an error.
+func TestReviewRestore(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return([]backup.Backup{listed(backup.KindManual)}, nil)
+	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil).Times(2)
+	h.backups.EXPECT().Load("missing").Return(backup.File{}, backup.ErrNotFound)
+	h.backups.EXPECT().Preview(mock.Anything, "admin", mock.Anything).Return(backup.Preview{
+		Settings: []string{"access"}, DashboardsGone: 2, TokensGone: 0, Dashboards: 1, Tokens: 1,
+		Users: backup.UserChanges{Changes: []string{"Sam becomes a viewer"}, Count: 1, LocksOut: false},
+	}, nil).Once()
+	h.backups.EXPECT().Preview(mock.Anything, "admin", mock.Anything).Return(backup.Preview{}, errBroken).Once()
+
+	reply := h.page.Get(t, "/settings/backups?restore="+backupID)
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	for _, part := range []string{
+		"Restore the backup from", "1 user. Logins are kept.", "Changes access.", "Sam becomes a viewer.",
+		"2 dashboards made since go away.", "1 token. Nothing made since is lost.",
+		`action="/settings/backups/` + backupID + `/restore"`,
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/backups?restore="+backupID).Status)
+	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/backups?restore=missing").Status)
+}
+
+// TestCreateBackup covers making a backup now, and a backup that fails.
+func TestCreateBackup(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(listed(backup.KindManual), nil).Once()
+	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(backup.Backup{}, errBroken).Once()
+
+	reply := h.page.Post(t, "/settings/backups", url.Values{})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/backups?done=created", reply.Header.Get("Location"))
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/backups", url.Values{}).Status)
+}
+
+// TestDownloadBackup covers downloading a backup as an attachment, a backup
+// that does not exist, and one that cannot be read.
+func TestDownloadBackup(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().Download(mock.Anything, "admin", backupID).Return([]byte("gz"), nil)
+	h.backups.EXPECT().Download(mock.Anything, "admin", "missing").Return(nil, backup.ErrNotFound)
+	h.backups.EXPECT().Download(mock.Anything, "admin", "broken").Return(nil, errBroken)
+
+	reply := h.page.Get(t, "/settings/backups/"+backupID+"/download")
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Equal(t, "gz", reply.Body)
+	assert.Equal(t, "application/gzip", reply.Header.Get(fiber.HeaderContentType))
+	assert.Contains(t, reply.Header.Get(fiber.HeaderContentDisposition), `attachment; filename="gpsu-`+backupID+`.gpsu"`)
+
+	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/backups/missing/download").Status)
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/backups/broken/download").Status)
+}
+
+// TestUploadBackup covers an upload kept and sent to its review. A form
+// without a file and a file that is not a backup are explained. A failure
+// to keep it is an error.
+func TestUploadBackup(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, nil)
+	h.backups.EXPECT().Import(mock.Anything).Return(listed(backup.KindUploaded), nil).Once()
+	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, backup.ErrUnreadable).Once()
+	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, errBroken).Once()
+
+	reply := h.page.Send(t, upload(t, []byte("gz")))
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/backups?restore="+backupID, reply.Header.Get("Location"))
+
+	reply = h.page.Send(t, upload(t, []byte("text")))
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "That file is not a backup this gpsu can read.")
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Send(t, upload(t, []byte("gz"))).Status)
+
+	reply = h.page.Send(t, upload(t, nil))
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Choose a backup file to upload.")
+}
+
+// TestRestoreBackup covers restoring the chosen sections. The API tokens
+// stay out unless chosen. Each restored user's live streams end, so they
+// come back with what was restored.
+func TestRestoreBackup(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
+	h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, store.Sections{
+		Users: true, Settings: true, Dashboards: false, Tokens: false,
+	}).Return(listed(backup.KindBeforeRestore), nil)
+
+	stream, stop, ok := h.page.Hub.Subscribe("sam")
+	require.True(t, ok)
+	t.Cleanup(stop)
+
+	reply := h.page.Post(t, "/settings/backups/"+backupID+"/restore", url.Values{
+		"users": {"on"}, "settings": {"on"},
+	})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/backups?done=restored", reply.Header.Get("Location"))
+
+	_, open := <-stream
+	assert.False(t, open, "the restored user's stream ends")
+}
+
+// TestRestoreBackupRefused covers restores that do not happen. A backup
+// that does not exist is a 404. One that cannot be read is explained, as
+// are a restore that would leave no admin and a backup from a newer gpsu.
+// Any other failure is an error.
+func TestRestoreBackupRefused(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, nil)
+	h.backups.EXPECT().Load("missing").Return(backup.File{}, backup.ErrNotFound)
+	h.backups.EXPECT().Load("garbled").Return(backup.File{}, backup.ErrUnreadable)
+	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
+
+	for _, refusal := range []error{store.ErrLastAdmin, backup.ErrNewerSchema, errBroken} {
+		h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, mock.Anything).
+			Return(backup.Backup{}, refusal).Once()
+	}
+
+	restore := func(id string) int {
+		return h.page.Post(t, "/settings/backups/"+id+"/restore", url.Values{"users": {"on"}}).Status
+	}
+
+	assert.Equal(t, http.StatusNotFound, restore("missing"))
+	assert.Equal(t, http.StatusBadRequest, restore("garbled"))
+	assert.Equal(t, http.StatusConflict, restore(backupID))
+	assert.Equal(t, http.StatusBadRequest, restore(backupID))
+	assert.Equal(t, http.StatusInternalServerError, restore(backupID))
+}
+
+// TestSizeOf covers sizes in bytes, kilobytes, and megabytes.
+func TestSizeOf(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "512 B", sizeOf(512))
+	assert.Equal(t, "2 KB", sizeOf(2560))
+	assert.Equal(t, "2.5 MB", sizeOf(5*mebibyte/2))
+}
+
+// TestPlanOf covers the plan with backups off and one backup kept.
+func TestPlanOf(t *testing.T) {
+	t.Parallel()
+
+	facts := planOf(&Plan{Dir: "/backups", Hour: 0, Minute: 0, Keep: 1, Scheduled: false})
+	assert.Equal(t, "Off", facts[0].Value)
+	assert.Equal(t, "1 backup", facts[1].Value)
+}

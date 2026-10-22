@@ -4,9 +4,11 @@
 package backup
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,4 +230,51 @@ func TestSectionNames(t *testing.T) {
 
 	assert.Equal(t, "users, tokens", sectionNames(store.Sections{Users: true, Tokens: true}))
 	assert.Empty(t, sectionNames(store.Sections{}))
+}
+
+// TestDownload covers taking a copy of a backup, which the audit log
+// records. An ID that names no backup is not found.
+func TestDownload(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	data, err := h.service.Download(t.Context(), "nick", made.ID)
+	require.NoError(t, err)
+	assert.NotEmpty(t, data)
+
+	events, err := h.store.Events(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, actionDownloaded, events[0].Action)
+	assert.Equal(t, made.ID, events[0].Detail)
+
+	_, err = h.service.Download(t.Context(), "nick", "../etc")
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
+// TestImport covers an uploaded backup, kept beside the others and marked as
+// uploaded. A file that is not a backup is refused.
+func TestImport(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+	file := testFile()
+
+	var upload bytes.Buffer
+	require.NoError(t, file.Encode(&upload))
+
+	h.now = h.now.Add(time.Hour)
+
+	kept, err := h.service.Import(&upload)
+	require.NoError(t, err)
+	assert.Equal(t, "20261021T040000Z-uploaded", kept.ID)
+	assert.Equal(t, KindUploaded, kept.Header.Kind)
+	assert.Equal(t, file.Header().Created, kept.Header.Created, "it keeps when its state was taken")
+
+	_, err = h.service.Import(strings.NewReader("not a backup"))
+	require.ErrorIs(t, err, ErrUnreadable)
 }

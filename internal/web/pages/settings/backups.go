@@ -1,0 +1,456 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
+)
+
+// Backups keeps the backups and restores them.
+type Backups interface {
+	// Create makes a backup of the current state.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - kind: why it is made.
+	//
+	// Returns:
+	//   - backup.Backup: the backup.
+	//   - error: a failure to make it.
+	Create(ctx context.Context, kind backup.Kind) (backup.Backup, error)
+
+	// Download returns a backup's file and records who took it.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - id: the backup.
+	//
+	// Returns:
+	//   - []byte: the file.
+	//   - error: [backup.ErrNotFound].
+	Download(ctx context.Context, actor, id string) ([]byte, error)
+
+	// Import keeps an uploaded backup beside the others.
+	//
+	// Parameters:
+	//   - reader: the uploaded file.
+	//
+	// Returns:
+	//   - backup.Backup: the kept backup.
+	//   - error: [backup.ErrUnreadable], or a failure to write it.
+	Import(reader io.Reader) (backup.Backup, error)
+
+	// List returns the backups, newest first.
+	//
+	// Returns:
+	//   - []backup.Backup: the backups.
+	//   - error: a directory that cannot be read.
+	List() ([]backup.Backup, error)
+
+	// Load reads a backup.
+	//
+	// Parameters:
+	//   - id: the backup.
+	//
+	// Returns:
+	//   - backup.File: the backup.
+	//   - error: [backup.ErrNotFound], or [backup.ErrUnreadable].
+	Load(id string) (backup.File, error)
+
+	// Preview compares a backup with the current state.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin who would restore.
+	//   - file: the backup.
+	//
+	// Returns:
+	//   - backup.Preview: what a restore would change.
+	//   - error: a failed query.
+	Preview(ctx context.Context, actor string, file *backup.File) (backup.Preview, error)
+
+	// Restore applies sections of a backup.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - file: the backup.
+	//   - sections: what to restore.
+	//
+	// Returns:
+	//   - backup.Backup: the backup of the state replaced.
+	//   - error: [backup.ErrNewerSchema], [store.ErrLastAdmin], or a failure
+	//     to back up or restore.
+	Restore(ctx context.Context, actor string, file *backup.File, sections store.Sections) (backup.Backup, error)
+}
+
+// Plan is when backups are made and how many stay, as configured.
+type Plan struct {
+	// Dir is the directory the backups live in.
+	Dir string
+
+	// Hour is the hour of the daily backup.
+	Hour int
+
+	// Minute is its minute.
+	Minute int
+
+	// Keep is how many backups stay.
+	Keep int
+
+	// Scheduled reports a daily backup.
+	Scheduled bool
+}
+
+// Sizes.
+const (
+	// kibibyte is 1024 bytes.
+	kibibyte = 1024
+
+	// mebibyte is 1024 kibibytes.
+	mebibyte = 1024 * kibibyte
+)
+
+// backupNotices confirm each change after the page is drawn again.
+var backupNotices = map[string]string{
+	"created":  "Backup made.",
+	"restored": "Restored. The state it replaced was backed up first.",
+}
+
+// kindNames name each kind of backup, with its badge's tone.
+var kindNames = map[backup.Kind]struct {
+	// name names it.
+	name string
+
+	// tone is how its badge reads.
+	tone ui.Tone
+}{
+	backup.KindScheduled:     {"Scheduled", ui.ToneNormal},
+	backup.KindManual:        {"Manual", ui.ToneNormal},
+	backup.KindBeforeRestore: {"Before restore", ui.ToneInfo},
+	backup.KindUploaded:      {"Uploaded", ui.ToneWarn},
+}
+
+// createBackup makes a backup now.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to make it, or to redirect.
+func (s *Page) createBackup(c fiber.Ctx) error {
+	_, err := s.deps.Backups.Create(c.Context(), backup.KindManual)
+	if err != nil {
+		return fmt.Errorf("create backup: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=created")
+}
+
+// downloadBackup sends a backup's file.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for an ID that names no backup, or a failure to read it.
+func (s *Page) downloadBackup(c fiber.Ctx) error {
+	id := c.Params("id")
+
+	data, err := s.deps.Backups.Download(c.Context(), authz.CallerOf(c).User.Subject, id)
+	if errors.Is(err, backup.ErrNotFound) {
+		return fiber.ErrNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("download backup: %w", err)
+	}
+
+	c.Attachment("gpsu-" + id + ".gpsu")
+	c.Set(fiber.HeaderContentType, "application/gzip")
+
+	return c.Send(data)
+}
+
+// drawBackups writes the Backups page. ?restore= reviews restoring a backup.
+//
+// Parameters:
+//   - c: the request.
+//   - status: the response's status code.
+//   - notice: confirms a change, or is "".
+//   - problem: explains a change that failed, or is "".
+//
+// Returns:
+//   - error: a 404 for a backup to review that does not exist, a failed
+//     query, or a failure to write.
+func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string) error {
+	view, err := s.deps.Frame.Page(c, "Settings", "settings")
+	if err != nil {
+		return err
+	}
+
+	backups, err := s.deps.Backups.List()
+	if err != nil {
+		return fmt.Errorf("list backups: %w", err)
+	}
+
+	page := settingsUI.Backups{
+		Review: nil, Last: "", Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
+		Tabs: tabsOf("backups"), Rows: make([]settingsUI.BackupRow, 0, len(backups)), Plan: planOf(&s.deps.Plan),
+	}
+
+	for i := range backups {
+		made := &backups[i]
+		kind := kindNames[made.Header.Kind]
+
+		page.Rows = append(page.Rows, settingsUI.BackupRow{
+			ID: made.ID, Time: credentials.Stamp(made.Header.Created, &view.Preferences), Kind: kind.name,
+			Contents: contentsOf(made), Size: sizeOf(made.Size), Tone: kind.tone,
+		})
+	}
+
+	if len(backups) > 0 {
+		page.Last = "Last backup " + page.Rows[0].Time + " · " + page.Rows[0].Size + " · read back and verified"
+	}
+
+	if id := c.Query("restore"); id != "" {
+		page.Review, err = s.review(c, id)
+		if err != nil {
+			return err
+		}
+	}
+
+	c.Status(status)
+
+	return frame.Render(c, view.Shell, settingsUI.BackupsPage(page))
+}
+
+// restoreBackup restores the chosen sections of a backup. Every user's live
+// streams end, so each comes back with what is restored.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a backup that does not exist, a failed restore, or a
+//     failure to write.
+func (s *Page) restoreBackup(c fiber.Ctx) error {
+	file, err := s.deps.Backups.Load(c.Params("id"))
+	if errors.Is(err, backup.ErrNotFound) {
+		return fiber.ErrNotFound
+	}
+
+	if err != nil {
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "That backup cannot be read.")
+	}
+
+	sections := store.Sections{
+		Users: c.FormValue("users") == "on", Settings: c.FormValue("settings") == "on",
+		Dashboards: c.FormValue("dashboards") == "on", Tokens: c.FormValue("tokens") == "on",
+	}
+
+	_, err = s.deps.Backups.Restore(c.Context(), authz.CallerOf(c).User.Subject, &file, sections)
+
+	switch {
+	case errors.Is(err, store.ErrLastAdmin):
+		return s.drawBackups(c, fiber.StatusConflict, "", "Nothing was restored. It would leave no enabled admin.")
+	case errors.Is(err, backup.ErrNewerSchema):
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was restored. A newer gpsu made that backup.")
+	case err != nil:
+		return fmt.Errorf("restore backup: %w", err)
+	default:
+	}
+
+	snapshot := file.Snapshot()
+	for _, user := range snapshot.Users {
+		s.deps.Live.Disconnect(user.Subject)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=restored")
+}
+
+// review builds the confirmation of a restore.
+//
+// Parameters:
+//   - c: the request.
+//   - id: the backup.
+//
+// Returns:
+//   - *settingsUI.Review: the confirmation.
+//   - error: a 404 for a backup that does not exist, or a failed query.
+func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
+	file, err := s.deps.Backups.Load(id)
+	if err != nil {
+		return nil, fiber.ErrNotFound
+	}
+
+	caller := authz.CallerOf(c)
+
+	preview, err := s.deps.Backups.Preview(c.Context(), caller.User.Subject, &file)
+	if err != nil {
+		return nil, fmt.Errorf("preview restore: %w", err)
+	}
+
+	preferences, err := s.deps.Frame.Preferences(c.Context(), caller.User.Subject)
+	if err != nil {
+		return nil, err
+	}
+
+	settings := "No differences."
+	if len(preview.Settings) > 0 {
+		settings = "Changes " + strings.Join(preview.Settings, ", ") + "."
+	}
+
+	return &settingsUI.Review{
+		ID: id, Question: "Restore the backup from " + credentials.Stamp(file.Header().Created, &preferences) + "?",
+		Users: counted(preview.Users.Count, "user") + ". Logins are kept.", Settings: settings,
+		Dashboards: counted(preview.Dashboards, "dashboard") + ". " + gone(preview.DashboardsGone, "dashboard",
+			"made since go away"),
+		Tokens: counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
+			"made since stop working"),
+		Changes: preview.Users.Changes, LocksOut: preview.Users.LocksOut,
+	}, nil
+}
+
+// showBackups draws the Backups page. ?done= names a change just made.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query, or a failure to write.
+func (s *Page) showBackups(c fiber.Ctx) error {
+	return s.drawBackups(c, fiber.StatusOK, backupNotices[c.Query("done")], "")
+}
+
+// uploadBackup keeps an uploaded backup and reviews restoring it.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write, or to redirect.
+func (s *Page) uploadBackup(c fiber.Ctx) error {
+	header, err := c.FormFile("file")
+	if err != nil {
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Choose a backup file to upload.")
+	}
+
+	upload, err := header.Open()
+	if err != nil {
+		return fmt.Errorf("open upload: %w", err)
+	}
+
+	defer upload.Close()
+
+	kept, err := s.deps.Backups.Import(upload)
+	if errors.Is(err, backup.ErrUnreadable) {
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "That file is not a backup this gpsu can read.")
+	}
+
+	if err != nil {
+		return fmt.Errorf("keep upload: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?restore=" + kept.ID)
+}
+
+// contentsOf counts what a backup holds.
+//
+// Parameters:
+//   - made: the backup.
+//
+// Returns:
+//   - string: the counts, such as "6 users · 2 dashboards".
+func contentsOf(made *backup.Backup) string {
+	return counted(made.Users, "user") + " · " + counted(made.Dashboards, "dashboard")
+}
+
+// counted says how many of a thing there are, such as "2 users".
+//
+// Parameters:
+//   - count: how many.
+//   - thing: what, in the singular.
+//
+// Returns:
+//   - string: the count and the thing.
+func counted(count int, thing string) string {
+	if count == 1 {
+		return "1 " + thing
+	}
+
+	return strconv.Itoa(count) + " " + thing + "s"
+}
+
+// gone says how many things made since a restore would remove, or that none
+// would.
+//
+// Parameters:
+//   - count: how many.
+//   - thing: what, in the singular.
+//   - effect: what happens to them.
+//
+// Returns:
+//   - string: the sentence.
+func gone(count int, thing, effect string) string {
+	if count == 0 {
+		return "Nothing made since is lost."
+	}
+
+	return counted(count, thing) + " " + effect + "."
+}
+
+// planOf says when backups are made and how many stay.
+//
+// Parameters:
+//   - plan: the configured plan.
+//
+// Returns:
+//   - []settingsUI.Fact: the facts.
+func planOf(plan *Plan) []settingsUI.Fact {
+	schedule := "Off"
+	if plan.Scheduled {
+		schedule = fmt.Sprintf("Daily at %02d:%02d", plan.Hour, plan.Minute)
+	}
+
+	return []settingsUI.Fact{
+		{Label: "Schedule", Value: schedule},
+		{Label: "Keep", Value: counted(plan.Keep, "backup")},
+		{Label: "Directory", Value: plan.Dir},
+	}
+}
+
+// sizeOf names a file's size, such as "2.4 MB".
+//
+// Parameters:
+//   - size: the size in bytes.
+//
+// Returns:
+//   - string: the size.
+func sizeOf(size int64) string {
+	switch {
+	case size >= mebibyte:
+		return strconv.FormatFloat(float64(size)/mebibyte, 'f', 1, 64) + " MB"
+	case size >= kibibyte:
+		return strconv.FormatInt(size/kibibyte, 10) + " KB"
+	default:
+		return strconv.FormatInt(size, 10) + " B"
+	}
+}

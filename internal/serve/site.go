@@ -11,6 +11,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
@@ -23,6 +24,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 )
 
 // site is the API for the daemon's lifetime. A nil *site is no API, and
@@ -99,17 +101,19 @@ func (s *Service) openSite(
 
 	return &site{
 		log: s.log,
-		app: web.New(web.Deps{
-			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards,
-			History:   past.store,
+		app: web.New(&web.Deps{
+			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{Book: book, Audit: past.store, Log: s.log, Now: s.now}),
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
-			Sessions: store.NewSessions(past.store),
-			Log:      s.log, Live: hub, Configs: configs,
-			Status:    s.statusOf(cfg, past, tracker),
+			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
+			Status: s.statusOf(cfg, past, tracker), Backups: s.backups(cfg, past, []backup.Cache{roles}),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+			BackupPlan: pages.BackupPlan{
+				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
+				Scheduled: cfg.Backups.Scheduled,
+			},
 		}),
 		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
 	}, nil

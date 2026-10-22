@@ -8,6 +8,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
@@ -19,6 +20,15 @@ type Deps struct {
 
 	// Access reads and changes what each role may do.
 	Access Access
+
+	// Backups keeps the backups and restores them.
+	Backups Backups
+
+	// Live ends each user's live streams after a restore.
+	Live *live.Hub
+
+	// Plan is when backups are made and how many stay.
+	Plan Plan
 }
 
 // Page serves the Settings pages.
@@ -37,7 +47,7 @@ type tab struct {
 }
 
 // tabs are the Settings pages, in order.
-var tabs = []tab{{key: "access", label: "Access"}}
+var tabs = []tab{{key: "access", label: "Access"}, {key: "backups", label: "Backups"}}
 
 // New returns the Settings pages.
 //
@@ -61,6 +71,11 @@ func (s *Page) Register(router frame.Router) {
 	admins.Get("/settings/access", s.showAccess)
 	admins.Post("/settings/access", s.saveAccess)
 	admins.Post("/settings/access/reset", s.resetAccess)
+	admins.Get("/settings/backups", s.showBackups)
+	admins.Post("/settings/backups", s.createBackup)
+	admins.Post("/settings/backups/upload", s.uploadBackup)
+	admins.Get("/settings/backups/:id/download", s.downloadBackup)
+	admins.Post("/settings/backups/:id/restore", s.restoreBackup)
 }
 
 // first sends the browser to the first Settings page.
