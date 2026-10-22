@@ -1,0 +1,498 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package dashboards
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// Config is what a [Service] needs.
+type Config struct {
+	// Store keeps the dashboards.
+	Store *store.Store
+
+	// Access gives the limits.
+	Access *access.Service
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Log records failures to write the audit log.
+	Log control.Logger
+
+	// Servers are the servers gpsu controls.
+	Servers []string
+}
+
+// Dashboard is a dashboard as one user sees it.
+type Dashboard struct {
+	// Created is when it was created.
+	Created time.Time `json:"created"`
+
+	// Updated is when it last changed.
+	Updated time.Time `json:"updated"`
+
+	// ID identifies it, or is "default" for the built-in one.
+	ID string `json:"id"`
+
+	// Owner is its owner's subject, or "" for the built-in one.
+	Owner string `json:"owner"`
+
+	// Name is what its owner called it.
+	Name string `json:"name"`
+
+	// Layout is its widgets.
+	Layout Layout `json:"layout"`
+
+	// Shared reports that others may see it.
+	Shared bool `json:"shared"`
+
+	// Editable reports that the user may change it.
+	Editable bool `json:"editable"`
+}
+
+// Draft is a dashboard as a user saves it.
+type Draft struct {
+	// Name is what to call it.
+	Name string `json:"name"`
+
+	// Layout is its widgets.
+	Layout Layout `json:"layout"`
+
+	// Shared reports that others may see it.
+	Shared bool `json:"shared"`
+}
+
+// Caller is the user acting, and what their role may do.
+type Caller struct {
+	// Access is what their role may do.
+	Access access.Policy
+
+	// Subject is the user.
+	Subject string
+}
+
+// Service keeps dashboards.
+type Service struct {
+	// cfg is the configuration.
+	cfg Config
+}
+
+// DefaultID is the ID of the built-in dashboard.
+const DefaultID = "default"
+
+// Admins' bounds, which the limits do not apply to.
+const (
+	// adminDashboards is the most dashboards an admin may own.
+	adminDashboards = 50
+
+	// adminWidgets is the most widgets on an admin's dashboard.
+	adminWidgets = 48
+
+	// adminSeries is the most series an admin's chart may draw.
+	adminSeries = 24
+
+	// maxName is the longest dashboard name, in characters.
+	maxName = 60
+)
+
+// keyError is the log key of an error.
+const keyError = "error"
+
+// Errors.
+var (
+	// ErrInvalid reports a dashboard that cannot be saved.
+	ErrInvalid = errors.New("dashboards: invalid dashboard")
+
+	// ErrForbidden reports a change the caller may not make.
+	ErrForbidden = errors.New("dashboards: not allowed for this role")
+
+	// ErrNotFound reports a dashboard the caller cannot see.
+	ErrNotFound = errors.New("dashboards: not found")
+
+	// ErrTooMany reports a user who already owns as many dashboards as
+	// allowed.
+	ErrTooMany = errors.New("dashboards: too many dashboards")
+)
+
+// New returns a service.
+//
+// Parameters:
+//   - cfg: the store, limits, clock, logger, and servers.
+//
+// Returns:
+//   - *Service: the service.
+func New(cfg Config) *Service {
+	return &Service{cfg: cfg}
+}
+
+// Create saves a new dashboard.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - draft: the dashboard.
+//
+// Returns:
+//   - Dashboard: the saved dashboard.
+//   - error: [ErrForbidden], [ErrInvalid], [ErrTooMany], or a failed
+//     statement.
+func (s *Service) Create(ctx context.Context, caller Caller, draft Draft) (Dashboard, error) {
+	if !caller.Access.Can(access.BuildDashboards) || (draft.Shared && !caller.Access.Can(access.ShareDashboards)) {
+		return Dashboard{}, ErrForbidden
+	}
+
+	limits, err := s.limits(ctx, caller)
+	if err != nil {
+		return Dashboard{}, err
+	}
+
+	layout, err := s.encode(&draft, limits)
+	if err != nil {
+		return Dashboard{}, err
+	}
+
+	own, err := s.cfg.Store.OwnDashboards(ctx, caller.Subject)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	if len(own) >= limits.DashboardsPerUser {
+		return Dashboard{}, fmt.Errorf("%w: at most %d", ErrTooMany, limits.DashboardsPerUser)
+	}
+
+	now := s.cfg.Now()
+	stored := store.Dashboard{
+		Created: now, Updated: now, ID: rand.Text(), Owner: caller.Subject, Name: strings.TrimSpace(draft.Name),
+		Layout: layout, Shared: draft.Shared,
+	}
+
+	err = s.cfg.Store.CreateDashboard(ctx, &stored)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	if stored.Shared {
+		s.audit(ctx, caller.Subject, "dashboard-share", stored.ID+" "+stored.Name)
+	}
+
+	return s.view(caller, &stored)
+}
+
+// Delete deletes a dashboard its owner, or an admin for a shared one, may
+// change.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - id: the dashboard.
+//
+// Returns:
+//   - error: [ErrNotFound], [ErrForbidden], or a failed statement.
+func (s *Service) Delete(ctx context.Context, caller Caller, id string) error {
+	stored, err := s.editable(ctx, caller, id)
+	if err != nil {
+		return err
+	}
+
+	err = s.cfg.Store.DeleteDashboard(ctx, id)
+	if err != nil {
+		return fmt.Errorf("dashboards: %w", err)
+	}
+
+	if stored.Shared {
+		s.audit(ctx, caller.Subject, "dashboard-delete", stored.ID+" "+stored.Name)
+	}
+
+	return nil
+}
+
+// Get returns a dashboard the caller may see: their own, a shared one when
+// their role may see shared dashboards, or the built-in one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - id: the dashboard.
+//
+// Returns:
+//   - Dashboard: the dashboard.
+//   - error: [ErrNotFound], or a failed query.
+func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard, error) {
+	if id == DefaultID {
+		return s.builtIn(), nil
+	}
+
+	stored, err := s.cfg.Store.GetDashboard(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return Dashboard{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	if stored.Owner != caller.Subject && (!stored.Shared || !caller.Access.Can(access.SeeSharedDashboards)) {
+		return Dashboard{}, ErrNotFound
+	}
+
+	return s.view(caller, &stored)
+}
+
+// List returns the dashboards the caller may see: their own, then the shared
+// ones when their role may see them, or the built-in one when there are
+// none.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//
+// Returns:
+//   - []Dashboard: the dashboards.
+//   - error: a failed query.
+func (s *Service) List(ctx context.Context, caller Caller) ([]Dashboard, error) {
+	stored, err := s.cfg.Store.OwnDashboards(ctx, caller.Subject)
+	if err != nil {
+		return nil, fmt.Errorf("dashboards: %w", err)
+	}
+
+	if caller.Access.Can(access.SeeSharedDashboards) {
+		shared, err := s.cfg.Store.SharedDashboards(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("dashboards: %w", err)
+		}
+
+		for i := range shared {
+			if shared[i].Owner != caller.Subject {
+				stored = append(stored, shared[i])
+			}
+		}
+	}
+
+	list := make([]Dashboard, 0, len(stored)+1)
+
+	for i := range stored {
+		dashboard, err := s.view(caller, &stored[i])
+		if err != nil {
+			return nil, err
+		}
+
+		list = append(list, dashboard)
+	}
+
+	if len(list) == 0 {
+		list = append(list, s.builtIn())
+	}
+
+	return list, nil
+}
+
+// Update replaces a dashboard its owner, or an admin for a shared one, may
+// change. Its owner stays.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - id: the dashboard.
+//   - draft: its new name, sharing, and layout.
+//
+// Returns:
+//   - Dashboard: the saved dashboard.
+//   - error: [ErrNotFound], [ErrForbidden], [ErrInvalid], or a failed
+//     statement.
+func (s *Service) Update(ctx context.Context, caller Caller, id string, draft Draft) (Dashboard, error) {
+	stored, err := s.editable(ctx, caller, id)
+	if err != nil {
+		return Dashboard{}, err
+	}
+
+	if draft.Shared && !stored.Shared && !caller.Access.Can(access.ShareDashboards) {
+		return Dashboard{}, ErrForbidden
+	}
+
+	limits, err := s.limits(ctx, caller)
+	if err != nil {
+		return Dashboard{}, err
+	}
+
+	stored.Layout, err = s.encode(&draft, limits)
+	if err != nil {
+		return Dashboard{}, err
+	}
+
+	wasShared := stored.Shared
+
+	stored.Name, stored.Shared, stored.Updated = strings.TrimSpace(draft.Name), draft.Shared, s.cfg.Now()
+
+	err = s.cfg.Store.UpdateDashboard(ctx, &stored)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	if stored.Shared != wasShared {
+		action := "dashboard-unshare"
+		if stored.Shared {
+			action = "dashboard-share"
+		}
+
+		s.audit(ctx, caller.Subject, action, stored.ID+" "+stored.Name)
+	}
+
+	return s.view(caller, &stored)
+}
+
+// audit records a change, logging a failure to record it.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the user.
+//   - action: what happened.
+//   - detail: the dashboard.
+func (s *Service) audit(ctx context.Context, actor, action, detail string) {
+	err := s.cfg.Store.Audit(ctx, store.Event{
+		Time: s.cfg.Now(), Actor: actor, Action: action, Server: "", Detail: detail,
+	})
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
+	}
+}
+
+// builtIn returns the built-in dashboard, which no one may change.
+//
+// Returns:
+//   - Dashboard: the dashboard.
+func (s *Service) builtIn() Dashboard {
+	return Dashboard{
+		Created: time.Time{}, Updated: time.Time{}, ID: DefaultID, Owner: "", Name: "Overview",
+		Layout: Default(s.cfg.Servers), Shared: true, Editable: false,
+	}
+}
+
+// editable returns a stored dashboard the caller may change: their own while
+// their role may build dashboards, or any shared one for an admin.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - id: the dashboard.
+//
+// Returns:
+//   - store.Dashboard: the dashboard.
+//   - error: [ErrNotFound], [ErrForbidden], or a failed query.
+func (s *Service) editable(ctx context.Context, caller Caller, id string) (store.Dashboard, error) {
+	if id == DefaultID {
+		return store.Dashboard{}, ErrForbidden
+	}
+
+	visible, err := s.Get(ctx, caller, id)
+	if err != nil {
+		return store.Dashboard{}, err
+	}
+
+	if !visible.Editable {
+		return store.Dashboard{}, ErrForbidden
+	}
+
+	stored, err := s.cfg.Store.GetDashboard(ctx, id)
+	if err != nil {
+		return store.Dashboard{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	return stored, nil
+}
+
+// encode validates a draft and encodes its layout.
+//
+// Parameters:
+//   - draft: the draft.
+//   - limits: the caller's limits.
+//
+// Returns:
+//   - string: the layout as JSON.
+//   - error: [ErrInvalid] describing the first problem.
+func (s *Service) encode(draft *Draft, limits access.Limits) (string, error) {
+	name := strings.TrimSpace(draft.Name)
+	if name == "" || utf8.RuneCountInString(name) > maxName {
+		return "", fmt.Errorf("%w: a name must have 1 to %d characters", ErrInvalid, maxName)
+	}
+
+	if draft.Layout.Widgets == nil {
+		draft.Layout.Widgets = []Widget{}
+	}
+
+	err := draft.Layout.validate(s.cfg.Servers, limits.WidgetsPerDashboard, limits.SeriesPerChart)
+	if err != nil {
+		return "", err
+	}
+
+	layout, err := json.Marshal(draft.Layout) //nolint:errchkjson // Layout only holds strings, ints, and booleans.
+	if err != nil {
+		return "", fmt.Errorf("dashboards: encode layout: %w", err)
+	}
+
+	return string(layout), nil
+}
+
+// limits returns the caller's limits: the access settings' for non-admins,
+// and wider bounds for admins.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//
+// Returns:
+//   - access.Limits: the limits.
+//   - error: a failure to read them.
+func (s *Service) limits(ctx context.Context, caller Caller) (access.Limits, error) {
+	if caller.Access.Role == auth.RoleAdmin {
+		return access.Limits{
+			DashboardsPerUser: adminDashboards, WidgetsPerDashboard: adminWidgets, SeriesPerChart: adminSeries,
+		}, nil
+	}
+
+	limits, err := s.cfg.Access.Limits(ctx)
+	if err != nil {
+		return access.Limits{}, fmt.Errorf("dashboards: %w", err)
+	}
+
+	return limits, nil
+}
+
+// view converts a stored dashboard to how the caller sees it.
+//
+// Parameters:
+//   - caller: the user.
+//   - stored: the dashboard.
+//
+// Returns:
+//   - Dashboard: the dashboard.
+//   - error: a layout that no longer decodes.
+func (s *Service) view(caller Caller, stored *store.Dashboard) (Dashboard, error) {
+	var layout Layout
+
+	err := json.Unmarshal([]byte(stored.Layout), &layout)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("dashboards: decode layout of %s: %w", stored.ID, err)
+	}
+
+	own := stored.Owner == caller.Subject && caller.Access.Can(access.BuildDashboards)
+	admin := stored.Shared && caller.Access.Role == auth.RoleAdmin
+
+	return Dashboard{
+		Created: stored.Created, Updated: stored.Updated, ID: stored.ID, Owner: stored.Owner, Name: stored.Name,
+		Layout: layout, Shared: stored.Shared, Editable: own || admin,
+	}, nil
+}

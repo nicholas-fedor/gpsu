@@ -99,6 +99,19 @@ var metrics = map[store.Metric]metricInfo{
 	store.MetricReadDuration:       {UnitSeconds, CategoryConnection, access.SeeConnection},
 }
 
+// Known reports a metric gpsu can chart.
+//
+// Parameters:
+//   - metric: the metric.
+//
+// Returns:
+//   - bool: true for a metric gpsu stores.
+func Known(metric store.Metric) bool {
+	_, ok := metrics[metric]
+
+	return ok
+}
+
 // infoOf describes a stored series.
 //
 // Parameters:

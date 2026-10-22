@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -67,8 +68,12 @@ func (s *Service) openSite(
 	}
 
 	servers := make([]web.Server, 0, len(cfg.Targets))
+	names := make([]string, 0, len(cfg.Targets))
+
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i].Control
+
+		names = append(names, target.Name)
 
 		servers = append(servers, web.Server{
 			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
@@ -77,6 +82,9 @@ func (s *Service) openSite(
 
 	live := web.NewLive(servers)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
+	boards := dashboards.New(dashboards.Config{
+		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: names,
+	})
 	readings := charts.New(charts.Config{
 		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
 	})
@@ -84,7 +92,8 @@ func (s *Service) openSite(
 	return &site{
 		log: s.log,
 		app: web.New(web.Deps{
-			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, History: past.store, Overrides: overrides,
+			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards,
+			History: past.store, Overrides: overrides,
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),
