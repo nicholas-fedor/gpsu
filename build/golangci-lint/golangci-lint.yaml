@@ -3790,6 +3790,7 @@ linters:
         - .Next(
         - .SendStatus(
         - .To(
+        - fiber/v3.Redirect).Back(
         - .Regenerate(
         - .Destroy(
         - .DeleteToken(

@@ -703,7 +703,7 @@ func TestIntegrationDefaults(t *testing.T) {
 	require.Len(t, made, 2, body)
 
 	response, body = admin.send(t, http.MethodPost, "/settings/defaults", url.Values{
-		"_csrf": {csrf}, "presets": {"1h0m0s", "4h0m0s"}, "start": {"1h0m0s"}, "longest": {"4h0m0s"},
+		"_csrf": {csrf}, "presets": {"1h0m0s", "4h0m0s"}, "start": {"1h0m0s"}, "longest": {"4h0m0s"}, "handAll": {"1h0m0s"},
 		"lifetimes": {"168h0m0s"}, "lifetime": {"168h0m0s"}, "warning": {"72h0m0s"},
 	}.Encode(), formHeader)
 	require.Equal(t, http.StatusSeeOther, response.StatusCode, body)
@@ -724,6 +724,32 @@ func TestIntegrationDefaults(t *testing.T) {
 
 	_, body = admin.send(t, http.MethodGet, "/servers/r730xd", "", nil)
 	assert.Contains(t, body, eightHours, "the restore drops the cached defaults")
+}
+
+// TestIntegrationHandAll covers handing every server to the iDRAC from the
+// Overview against the real services. The Overview offers it to an
+// operator. The form hands each server off for the default hour.
+func TestIntegrationHandAll(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	operator := site.browserFor(t, "olive").signIn(t, "operators")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+
+	_, body := operator.send(t, http.MethodGet, "/", "", nil)
+	assert.Contains(t, body, "Hand every server's fans to the iDRAC for 1 hour?")
+
+	before := time.Now()
+
+	response, _ := operator.send(t, http.MethodPost, "/servers/hand-all",
+		url.Values{"_csrf": {operator.csrf(t)}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	handed := site.book.Get("r730xd")
+	require.NotNil(t, handed)
+	assert.Equal(t, control.OverrideAuto, handed.Kind)
+	assert.Equal(t, "olive", handed.Actor)
+	assert.WithinDuration(t, before.Add(time.Hour), handed.Expires, time.Minute)
 }
 
 // TestIntegrationEditDashboard covers building a dashboard on its pages

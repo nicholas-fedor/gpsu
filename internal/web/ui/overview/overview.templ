@@ -10,8 +10,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 )
 
-// Page draws the Overview: the dashboard tabs, then the drawn
-// dashboard's widgets on a twelve-column grid.
+// Page draws the Overview. Who controls each server's fans comes first. The
+// dashboard tabs follow, then the drawn dashboard's widgets on a
+// twelve-column grid.
 templ Page(page View) {
 	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
 		<h1 class="text-2xl font-semibold">Overview</h1>
@@ -27,6 +28,7 @@ templ Page(page View) {
 			}
 		</div>
 	</header>
+	@fleet(page.Fleet, page.CSRFToken)
 	<nav class="mb-5 flex flex-wrap items-center gap-2" aria-label="Dashboards">
 		for _, tab := range page.Tabs {
 			<a

@@ -49,6 +49,19 @@ type Overrides interface {
 	//   - *control.Override: the override, or nil for none.
 	Get(server string) *control.Override
 
+	// HandAll hands every server to the iDRAC for as long as the defaults
+	// say.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who hands them off.
+	//   - servers: the servers' names.
+	//
+	// Returns:
+	//   - error: [overrides.ErrForbidden], or the servers that could not be
+	//     handed off.
+	HandAll(ctx context.Context, actor overrides.Actor, servers []string) error
+
 	// Set replaces a server's override.
 	//
 	// Parameters:
@@ -165,6 +178,7 @@ func Tiles(config *control.Config, latest *live.Sample, preferences *users.Prefe
 // Parameters:
 //   - router: where the routes go, behind the sign-in handlers.
 func (s *Page) Register(router frame.Router) {
+	router.Post("/servers/hand-all", s.handAll)
 	router.Get("/servers/:name", s.server)
 	router.Get("/servers/:name/override", s.reviewOverride)
 	router.Post("/servers/:name/override", s.setOverride)

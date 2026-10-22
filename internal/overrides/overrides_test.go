@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -57,7 +58,8 @@ func actorAs(role auth.Role) Actor {
 // longest is the longest an override may last in the tests.
 const longest = 24 * time.Hour
 
-// newService returns a service over mocks. Its overrides last up to a day.
+// newService returns a service over mocks. Its overrides last up to a day,
+// and handing all to the iDRAC lasts an hour.
 //
 // Parameters:
 //   - t: the test.
@@ -72,7 +74,9 @@ func newService(t *testing.T) (*Service, *mocks.MockBook, *mocks.MockAuditor, lo
 
 	book, audit, log := mocks.NewMockBook(t), mocks.NewMockAuditor(t), logger{warnings: make(chan string, 2)}
 	bounds := mocks.NewMockBounds(t)
-	bounds.EXPECT().LongestOverride(mock.Anything).Return(longest, nil).Maybe()
+	bounds.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{
+		Presets: []time.Duration{time.Hour}, Start: time.Hour, Longest: longest, HandAll: time.Hour,
+	}, nil).Maybe()
 
 	return New(Config{Book: book, Bounds: bounds, Audit: audit, Log: log, Now: func() time.Time { return now }}),
 		book, audit, log
@@ -126,7 +130,7 @@ func TestSetBoundsFail(t *testing.T) {
 	t.Parallel()
 
 	bounds := mocks.NewMockBounds(t)
-	bounds.EXPECT().LongestOverride(mock.Anything).Return(0, errors.New("database gone"))
+	bounds.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errors.New("database gone"))
 
 	service := New(Config{Book: mocks.NewMockBook(t), Bounds: bounds, Audit: nil, Log: nil, Now: time.Now})
 
@@ -134,6 +138,34 @@ func TestSetBoundsFail(t *testing.T) {
 		Request{Kind: control.OverrideFixed, Duration: time.Hour, Percent: 40})
 	require.Error(t, err)
 	require.NotErrorIs(t, err, ErrInvalid)
+
+	require.Error(t, service.HandAll(t.Context(), actorAs(auth.RoleAdmin), []string{"r730xd"}))
+}
+
+// TestHandAll covers handing every server to the iDRAC. Each one gets an
+// hour's hand-off from the actor, audited. A server that fails does not stop
+// the next, and the error names it. A role that may not hand off is refused
+// before anything is set.
+func TestHandAll(t *testing.T) {
+	t.Parallel()
+
+	service, book, audit, _ := newService(t)
+
+	book.EXPECT().Set(mock.Anything, "r720", &control.Override{
+		Expires: now.Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
+	}).Return(errors.New("database gone")).Once()
+	book.EXPECT().Set(mock.Anything, "r730xd", &control.Override{
+		Expires: now.Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
+	}).Return(nil).Once()
+	audit.EXPECT().Audit(mock.Anything, store.Event{
+		Time: now, Actor: "admin", Action: ActionSet, Server: "r730xd", Detail: "auto 0% for 1h0m0s",
+	}).Return(nil).Once()
+
+	err := service.HandAll(t.Context(), actorAs(auth.RoleAdmin), []string{"r720", "r730xd"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "r720: overrides: database gone")
+
+	require.ErrorIs(t, service.HandAll(t.Context(), actorAs(auth.RoleViewer), []string{"r730xd"}), ErrForbidden)
 }
 
 // TestSetFailures covers an override the controller refuses, and one the

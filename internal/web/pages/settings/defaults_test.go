@@ -28,7 +28,7 @@ const ceiling = 24 * time.Hour
 //   - url.Values: the form.
 func defaultsForm() url.Values {
 	return url.Values{
-		fieldPresets: {"4h0m0s", "1h0m0s"}, fieldStart: {"1h0m0s"}, fieldLongest: {"12h0m0s"},
+		fieldPresets: {"4h0m0s", "1h0m0s"}, fieldStart: {"1h0m0s"}, fieldLongest: {"12h0m0s"}, fieldHandAll: {"2h0m0s"},
 		fieldLifetimes: {"720h0m0s", "24h0m0s"}, fieldLifetime: {"24h0m0s"}, fieldWarning: {"72h0m0s"},
 	}
 }
@@ -51,6 +51,7 @@ func TestShowDefaults(t *testing.T) {
 		"Defaults saved.", `name="presets" value="2h0m0s" checked`, `<option value="2h0m0s" selected>2 hours</option>`,
 		`name="lifetimes" value="2160h0m0s" checked`, "The configuration file caps this at 24 hours.",
 		`<option value="168h0m0s" selected>7 days</option>`, `aria-current="page">Defaults<`,
+		`id="field-handAll" name="handAll"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -81,6 +82,7 @@ func TestSaveDefaults(t *testing.T) {
 	h.defaults.EXPECT().Save(mock.Anything, "admin", defaults.Defaults{
 		Overrides: defaults.Overrides{
 			Presets: []time.Duration{4 * time.Hour, time.Hour}, Start: time.Hour, Longest: 12 * time.Hour,
+			HandAll: 2 * time.Hour,
 		},
 		Tokens: defaults.Tokens{
 			Lifetimes: []time.Duration{30 * 24 * time.Hour, 24 * time.Hour}, Start: 24 * time.Hour,

@@ -50,8 +50,14 @@ type Status interface {
 	status.Reporter
 }
 
+// Overrides reads, sets, and ends overrides.
+type Overrides interface {
+	server.Overrides
+}
+
 // Defaults are the choices forms offer and start with.
 type Defaults interface {
+	overview.Defaults
 	server.Defaults
 	account.Defaults
 	users.Defaults
@@ -84,7 +90,7 @@ type Deps struct {
 	History History
 
 	// Overrides reads, sets, and ends overrides.
-	Overrides server.Overrides
+	Overrides Overrides
 
 	// Defaults are the choices forms offer and start with.
 	Defaults Defaults
@@ -138,7 +144,8 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	names := slices.Sorted(maps.Keys(s.deps.Configs))
 
 	overview.New(overview.Deps{
-		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Servers: names,
+		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Defaults: s.deps.Defaults,
+		Servers: names,
 	}).Register(routes)
 	server.New(server.Deps{
 		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Live: s.deps.Live,

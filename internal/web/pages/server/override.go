@@ -6,6 +6,8 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -82,6 +84,28 @@ func (s *Page) endOverride(c fiber.Ctx) error {
 	}
 
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/servers/" + name)
+}
+
+// handAll hands every server to the iDRAC, then goes back to the page the
+// form was on.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for a role that may not hand off, the servers that could
+//     not be handed off, or a failure to redirect.
+func (s *Page) handAll(c fiber.Ctx) error {
+	err := s.deps.Overrides.HandAll(c.Context(), actorOf(c), slices.Sorted(maps.Keys(s.deps.Configs)))
+	if errors.Is(err, overrides.ErrForbidden) {
+		return authz.ErrForbidden
+	}
+
+	if err != nil {
+		return fmt.Errorf("hand all to the iDRAC: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).Back("/")
 }
 
 // reviewOverride shows a server with the override its form asks for, to

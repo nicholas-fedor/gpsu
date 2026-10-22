@@ -92,23 +92,6 @@ func (s *Service) Get(ctx context.Context) (Defaults, error) {
 	return *defaults, nil
 }
 
-// LongestOverride returns the longest an override may last now.
-//
-// Parameters:
-//   - ctx: cancellation.
-//
-// Returns:
-//   - [time.Duration]: the longest.
-//   - error: a failed query.
-func (s *Service) LongestOverride(ctx context.Context) (time.Duration, error) {
-	defaults, err := s.load(ctx)
-	if err != nil {
-		return 0, err
-	}
-
-	return defaults.Overrides.Longest, nil
-}
-
 // Overrides returns the override choices that apply now.
 //
 // Parameters:
@@ -245,7 +228,10 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 
 		err = json.Unmarshal([]byte(value), &stored)
 		if err == nil {
-			stored.Overrides = stored.Overrides.fit(s.cfg.Longest)
+			stored.fill(&builtin)
+
+			stored.Overrides.fit(s.cfg.Longest)
+
 			err = stored.validate(s.Choices())
 		}
 
@@ -267,9 +253,21 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 // Returns:
 //   - string: the description.
 func (d *Defaults) describe() string {
-	return fmt.Sprintf("override presets %s, starting at %s, longest %s. Token lifetimes %s, starting at %s, "+
-		"warning %s before the end.", labels(d.Overrides.Presets), Label(d.Overrides.Start),
-		Label(d.Overrides.Longest), labels(d.Tokens.Lifetimes), Label(d.Tokens.Start), Label(d.Tokens.Warning))
+	return fmt.Sprintf("override presets %s, starting at %s, longest %s, hand all %s. Token lifetimes %s, "+
+		"starting at %s, warning %s before the end.", labels(d.Overrides.Presets), Label(d.Overrides.Start),
+		Label(d.Overrides.Longest), Label(d.Overrides.HandAll), labels(d.Tokens.Lifetimes), Label(d.Tokens.Start),
+		Label(d.Tokens.Warning))
+}
+
+// fill gives the fields a stored row leaves out their built-in values. A row
+// saved before a field existed so keeps its other choices.
+//
+// Parameters:
+//   - builtin: the built-in defaults.
+func (d *Defaults) fill(builtin *Defaults) {
+	if d.Overrides.HandAll == 0 {
+		d.Overrides.HandAll = builtin.Overrides.HandAll
+	}
 }
 
 // validate reports defaults an admin may not pick.
@@ -280,37 +278,21 @@ func (d *Defaults) describe() string {
 // Returns:
 //   - error: [ErrInvalid] describing the first problem.
 func (d *Defaults) validate(choices Choices) error {
-	overrides, tokens := &d.Overrides, &d.Tokens
-
-	switch {
-	case !slices.Contains(choices.Longest, overrides.Longest):
-		return fmt.Errorf("%w: the longest override must be one of %s", ErrInvalid, labels(choices.Longest))
-	case !within(overrides.Presets, choices.Presets) || overrides.Presets[len(overrides.Presets)-1] > overrides.Longest:
-		return fmt.Errorf("%w: offer at least one override preset, none longer than %s", ErrInvalid,
-			Label(overrides.Longest))
-	case !slices.Contains(overrides.Presets, overrides.Start):
-		return fmt.Errorf("%w: an override form must start on an offered preset", ErrInvalid)
-	case !within(tokens.Lifetimes, choices.Lifetimes):
-		return fmt.Errorf("%w: offer at least one token lifetime", ErrInvalid)
-	case !slices.Contains(tokens.Lifetimes, tokens.Start):
-		return fmt.Errorf("%w: a token form must start on an offered lifetime", ErrInvalid)
-	case !slices.Contains(choices.Warnings, tokens.Warning):
-		return fmt.Errorf("%w: the expiry warning must be one of %s", ErrInvalid, labels(choices.Warnings))
-	default:
-		return nil
+	err := d.Overrides.validate(choices)
+	if err != nil {
+		return err
 	}
+
+	return d.Tokens.validate(choices)
 }
 
 // fit fits the override choices under a cap on the longest override. Presets
 // longer than the cap are dropped. The built-in presets stand in when none
-// is left.
+// is left. Handing all to the iDRAC lasts no longer than the cap.
 //
 // Parameters:
 //   - longest: the cap.
-//
-// Returns:
-//   - Overrides: the fitted choices.
-func (o Overrides) fit(longest time.Duration) Overrides {
+func (o *Overrides) fit(longest time.Duration) {
 	o.Longest = min(o.Longest, longest)
 
 	o.Presets = upTo(o.Presets, o.Longest)
@@ -319,8 +301,50 @@ func (o Overrides) fit(longest time.Duration) Overrides {
 	}
 
 	o.Start = startOf(o.Presets, o.Start)
+	o.HandAll = startOf(upTo(presetChoices, o.Longest), o.HandAll)
+}
 
-	return o
+// validate reports override choices an admin may not pick.
+//
+// Parameters:
+//   - choices: what each choice may be.
+//
+// Returns:
+//   - error: [ErrInvalid] describing the first problem.
+func (o *Overrides) validate(choices Choices) error {
+	switch {
+	case !slices.Contains(choices.Longest, o.Longest):
+		return fmt.Errorf("%w: the longest override must be one of %s", ErrInvalid, labels(choices.Longest))
+	case !within(o.Presets, choices.Presets) || o.Presets[len(o.Presets)-1] > o.Longest:
+		return fmt.Errorf("%w: offer at least one override preset, none longer than %s", ErrInvalid,
+			Label(o.Longest))
+	case !slices.Contains(o.Presets, o.Start):
+		return fmt.Errorf("%w: an override form must start on an offered preset", ErrInvalid)
+	case !slices.Contains(choices.Presets, o.HandAll) || o.HandAll > o.Longest:
+		return fmt.Errorf("%w: handing all to the iDRAC may last up to %s", ErrInvalid, Label(o.Longest))
+	default:
+		return nil
+	}
+}
+
+// validate reports API token choices an admin may not pick.
+//
+// Parameters:
+//   - choices: what each choice may be.
+//
+// Returns:
+//   - error: [ErrInvalid] describing the first problem.
+func (t *Tokens) validate(choices Choices) error {
+	switch {
+	case !within(t.Lifetimes, choices.Lifetimes):
+		return fmt.Errorf("%w: offer at least one token lifetime", ErrInvalid)
+	case !slices.Contains(t.Lifetimes, t.Start):
+		return fmt.Errorf("%w: a token form must start on an offered lifetime", ErrInvalid)
+	case !slices.Contains(choices.Warnings, t.Warning):
+		return fmt.Errorf("%w: the expiry warning must be one of %s", ErrInvalid, labels(choices.Warnings))
+	default:
+		return nil
+	}
 }
 
 // labels names durations as a list, such as "1 hour, 2 hours".

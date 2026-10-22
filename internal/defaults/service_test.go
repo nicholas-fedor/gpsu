@@ -69,7 +69,7 @@ func changed() Defaults {
 	return Defaults{
 		Overrides: Overrides{
 			Presets: []time.Duration{4 * time.Hour, 15 * time.Minute, time.Hour, time.Hour}, Start: time.Hour,
-			Longest: 12 * time.Hour,
+			Longest: 12 * time.Hour, HandAll: 4 * time.Hour,
 		},
 		Tokens:  Tokens{Lifetimes: []time.Duration{30 * day, day}, Start: day, Warning: 3 * day},
 		Changed: false,
@@ -97,9 +97,10 @@ func TestSaveAndReset(t *testing.T) {
 
 	service.Forget()
 
-	longest, err := service.LongestOverride(t.Context())
+	overrides, err = service.Overrides(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, 12*time.Hour, longest)
+	assert.Equal(t, 12*time.Hour, overrides.Longest, "the defaults survive a restart")
+	assert.Equal(t, 4*time.Hour, overrides.HandAll)
 
 	tokens, err := service.Tokens(t.Context())
 	require.NoError(t, err)
@@ -137,6 +138,8 @@ func TestSaveRefuses(t *testing.T) {
 		"preset not a choice":   func(d *Defaults) { d.Overrides.Presets = []time.Duration{5 * time.Hour} },
 		"preset past longest":   func(d *Defaults) { d.Overrides.Presets = []time.Duration{time.Hour, day} },
 		"start not offered":     func(d *Defaults) { d.Overrides.Start = 2 * time.Hour },
+		"hand all not a choice": func(d *Defaults) { d.Overrides.HandAll = 5 * time.Hour },
+		"hand all past longest": func(d *Defaults) { d.Overrides.HandAll = day },
 		"no lifetimes":          func(d *Defaults) { d.Tokens.Lifetimes = nil },
 		"lifetime not a choice": func(d *Defaults) { d.Tokens.Lifetimes = []time.Duration{2 * day} },
 		"token start":           func(d *Defaults) { d.Tokens.Start = 90 * day },
@@ -169,7 +172,28 @@ func TestLoadFitsLoweredCap(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Overrides{
 		Presets: []time.Duration{15 * time.Minute, time.Hour}, Start: time.Hour, Longest: 3 * time.Hour,
+		HandAll: 2 * time.Hour,
 	}, overrides)
+}
+
+// TestLoadFillsMissing covers a row saved before handing all to the iDRAC
+// had a duration. The duration takes its built-in value, and the row's other
+// choices still apply.
+func TestLoadFillsMissing(t *testing.T) {
+	t.Parallel()
+
+	service, database, _ := newService(t, day)
+
+	require.NoError(t, database.PutSetting(t.Context(), settingName,
+		`{"overrides":{"presets":[3600000000000,14400000000000],"start":3600000000000,"longest":43200000000000},`+
+			`"tokens":{"lifetimes":[604800000000000],"start":604800000000000,"warning":259200000000000}}`,
+		time.Now(), "x"))
+
+	got, err := service.Get(t.Context())
+	require.NoError(t, err)
+	assert.True(t, got.Changed)
+	assert.Equal(t, []time.Duration{time.Hour, 4 * time.Hour}, got.Overrides.Presets)
+	assert.Equal(t, builtinHandAll, got.Overrides.HandAll)
 }
 
 // TestLoadInvalid covers stored defaults that cannot be read. A warning is
@@ -195,9 +219,6 @@ func TestFailures(t *testing.T) {
 	require.NoError(t, database.Close())
 
 	_, err := service.Get(t.Context())
-	require.Error(t, err)
-
-	_, err = service.LongestOverride(t.Context())
 	require.Error(t, err)
 
 	_, err = service.Overrides(t.Context())

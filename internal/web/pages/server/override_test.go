@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -207,6 +208,37 @@ func TestActiveOverride(t *testing.T) {
 
 	code, _, _ := post(t, h, "/servers/r720/override/end", url.Values{})
 	assert.Equal(t, http.StatusNotFound, code)
+}
+
+// TestHandAllPage covers handing every server to the iDRAC from a form. The
+// request reaches the overrides with the caller and every server. The page
+// goes back to where the form was. A role that may not is refused, and any
+// other failure is an error.
+func TestHandAllPage(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleOperator)
+	actor := overrides.Actor{Access: h.page.Caller.Access, Subject: "operator", Role: auth.RoleOperator}
+
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, []string{pagetest.Server}).Return(nil).Twice()
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, mock.Anything).Return(overrides.ErrForbidden).Once()
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, mock.Anything).Return(errors.New("database gone")).Once()
+
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/servers/hand-all", http.NoBody)
+	request.Header.Set("Referer", "/dashboards/fleet")
+
+	reply := h.page.Send(t, request)
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/dashboards/fleet", reply.Header.Get("Location"))
+
+	code, header, _ := post(t, h, "/servers/hand-all", url.Values{})
+	assert.Equal(t, http.StatusSeeOther, code)
+	assert.Equal(t, "/", header.Get("Location"), "without a referrer the Overview is next")
+
+	for _, want := range []int{http.StatusForbidden, http.StatusInternalServerError} {
+		code, _, _ = post(t, h, "/servers/hand-all", url.Values{})
+		assert.Equal(t, want, code)
+	}
 }
 
 // TestOverrideHelpers covers reading an override form.

@@ -20,6 +20,7 @@ func TestBuiltin(t *testing.T) {
 	assert.Equal(t, builtinPresets, usual.Overrides.Presets)
 	assert.Equal(t, 2*time.Hour, usual.Overrides.Start)
 	assert.Equal(t, day, usual.Overrides.Longest)
+	assert.Equal(t, time.Hour, usual.Overrides.HandAll)
 	assert.Equal(t, builtinTokens, usual.Tokens)
 	assert.False(t, usual.Changed)
 

@@ -134,7 +134,7 @@ The API serves these routes under `/api/v1`:
 
 Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices, such as the theme, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
 
-An operator can override a server with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC.
+An operator can override a server with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC. The Overview can hand every server to the iDRAC at once. That lasts an hour unless an admin picks another duration.
 
 An override lasts up to a day. The `overrides` block sets another limit, from `1h` to `168h`. Admins may lower it on the Defaults tab of Settings but never raise it. The same tab picks the durations override forms offer. It also picks the lifetimes offered for API tokens and how early a token's end stands out.
 

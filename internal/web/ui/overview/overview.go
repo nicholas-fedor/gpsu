@@ -28,6 +28,9 @@ type View struct {
 	// Tabs are the dashboards the user may see.
 	Tabs []Tab
 
+	// Fleet is who controls each server's fans.
+	Fleet Fleet
+
 	// Widgets are the drawn dashboard's widgets.
 	Widgets []Widget
 

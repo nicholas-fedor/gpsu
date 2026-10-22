@@ -33,6 +33,12 @@ type Access interface {
 	pages.Access
 }
 
+// Overrides reads, sets, and ends overrides, for the API and the pages.
+type Overrides interface {
+	rest.Overrides
+	pages.Overrides
+}
+
 // History is the stored history, for the API and the pages.
 type History interface {
 	rest.History
@@ -57,7 +63,7 @@ type Deps struct {
 	History History
 
 	// Overrides sets and clears overrides.
-	Overrides rest.Overrides
+	Overrides Overrides
 
 	// Defaults are the choices forms offer and start with.
 	Defaults pages.Defaults

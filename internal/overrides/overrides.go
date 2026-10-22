@@ -64,15 +64,15 @@ type Auditor interface {
 
 // Bounds says how long an override may last.
 type Bounds interface {
-	// LongestOverride returns the longest an override may last now.
+	// Overrides returns the override choices that apply now.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
 	//
 	// Returns:
-	//   - [time.Duration]: the longest.
+	//   - defaults.Overrides: the choices, such as the longest override.
 	//   - error: a failed query.
-	LongestOverride(ctx context.Context) (time.Duration, error)
+	Overrides(ctx context.Context) (defaults.Overrides, error)
 }
 
 // Config is what a [Service] needs.
@@ -191,6 +191,41 @@ func (s *Service) Get(server string) *control.Override {
 	return s.cfg.Book.Get(server)
 }
 
+// HandAll hands every server to the iDRAC for as long as the defaults say.
+// A server that cannot be handed off does not stop the others, since the
+// iDRAC is the safe side.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who hands them off.
+//   - servers: the servers' names.
+//
+// Returns:
+//   - error: [ErrForbidden] for a role that may not hand off, a failure to
+//     read the bounds, or the servers that could not be handed off.
+func (s *Service) HandAll(ctx context.Context, actor Actor, servers []string) error {
+	if !actor.Access.Can(access.HandToIDRAC) {
+		return ErrForbidden
+	}
+
+	bounds, err := s.cfg.Bounds.Overrides(ctx)
+	if err != nil {
+		return fmt.Errorf("overrides: %w", err)
+	}
+
+	request := Request{Kind: control.OverrideAuto, Duration: bounds.HandAll, Percent: 0}
+	failures := make([]error, 0, len(servers))
+
+	for _, server := range servers {
+		_, err = s.Set(ctx, actor, server, request)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", server, err))
+		}
+	}
+
+	return errors.Join(failures...)
+}
+
 // Set replaces a server's override.
 //
 // Parameters:
@@ -205,13 +240,14 @@ func (s *Service) Get(server string) *control.Override {
 //     longer than the longest allowed. [ErrForbidden], or a failure to read
 //     the bounds or store the override.
 func (s *Service) Set(ctx context.Context, actor Actor, server string, request Request) (control.Override, error) {
-	longest, err := s.cfg.Bounds.LongestOverride(ctx)
+	bounds, err := s.cfg.Bounds.Overrides(ctx)
 	if err != nil {
 		return control.Override{}, fmt.Errorf("overrides: %w", err)
 	}
 
-	if request.Duration <= 0 || request.Duration > longest {
-		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid, defaults.Label(longest))
+	if request.Duration <= 0 || request.Duration > bounds.Longest {
+		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid,
+			defaults.Label(bounds.Longest))
 	}
 
 	allowed := actor.Role.Allows(auth.RoleOperator)

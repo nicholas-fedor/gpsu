@@ -6,13 +6,17 @@ package overview
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -29,9 +33,13 @@ type fixture struct {
 
 	// users reads owners' names.
 	users *mocks.MockUsers
+
+	// defaults are the override choices.
+	defaults *mocks.MockDefaults
 }
 
-// newFixture returns the Overview for a caller of a role.
+// newFixture returns the Overview for a caller of a role. It shows one
+// server, and handing all to the iDRAC lasts an hour.
 //
 // Parameters:
 //   - t: the test.
@@ -42,11 +50,14 @@ type fixture struct {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
-	h := &fixture{page: pagetest.New(t, role), boards: mocks.NewMockDashboards(t), users: mocks.NewMockUsers(t)}
+	h := &fixture{
+		page: pagetest.New(t, role), boards: mocks.NewMockDashboards(t), users: mocks.NewMockUsers(t),
+		defaults: mocks.NewMockDefaults(t),
+	}
 
 	New(Deps{
-		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards,
-		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil},
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: h.defaults,
+		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil}, Servers: []string{pagetest.Server},
 	}).Register(h.page.Router())
 
 	return h
@@ -67,6 +78,37 @@ func (h *fixture) get(t *testing.T, target string) (int, string) {
 	reply := h.page.Get(t, target)
 
 	return reply.Status, reply.Body
+}
+
+// TestFleet covers who controls each server's fans on the Overview. Every
+// role sees each server's badge, which the live stream updates. A role that
+// may hand off is offered handing all to the iDRAC for as long as the
+// defaults say. Defaults that cannot be read fail the page.
+func TestFleet(t *testing.T) {
+	t.Parallel()
+
+	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
+
+	for role, offered := range map[auth.Role]bool{auth.RoleViewer: false, auth.RoleOperator: true} {
+		h := newFixture(t, role)
+		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
+		h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
+		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil).Maybe()
+
+		code, body := h.get(t, "/")
+		require.Equal(t, http.StatusOK, code)
+		assert.Contains(t, body, `<span data-control-badge="r730xd">`, "%+v", role)
+		assert.Contains(t, body, "Curve · 12%", "%+v", role)
+		assert.Equal(t, offered, strings.Contains(body, "for 1 hour?"), "%+v", role)
+	}
+
+	h := newFixture(t, auth.RoleOperator)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
+	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
+	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errors.New("gone"))
+
+	code, _ := h.get(t, "/")
+	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the

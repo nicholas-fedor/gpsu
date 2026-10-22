@@ -13,10 +13,12 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
@@ -101,6 +103,19 @@ type Dashboards interface {
 	) (dashboards.Dashboard, error)
 }
 
+// Defaults are the override choices.
+type Defaults interface {
+	// Overrides returns the override choices that apply now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - defaults.Overrides: the choices.
+	//   - error: a failed query.
+	Overrides(ctx context.Context) (defaults.Overrides, error)
+}
+
 // Deps are what the Overview draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -114,6 +129,9 @@ type Deps struct {
 
 	// Widgets draws the widgets.
 	Widgets widgets.Deps
+
+	// Defaults say how long handing all to the iDRAC lasts.
+	Defaults Defaults
 
 	// Servers are the names of the servers gpsu controls, in order.
 	Servers []string
@@ -167,6 +185,7 @@ func (s *Page) board(
 		Name: current.Name, SharedBy: "", Tabs: make([]overviewUI.Tab, 0, len(list)),
 		Widgets: make([]overviewUI.Widget, 0, len(current.Layout.Widgets)), EditHref: editLink(current),
 		CSRFToken: view.Shell.CSRFToken, Hidden: 0, CanCreate: view.Caller.Access.Can(access.BuildDashboards),
+		Fleet: overviewUI.Fleet{HandAll: "", Servers: nil},
 	}
 
 	for _, dashboard := range list {
@@ -200,6 +219,37 @@ func (s *Page) board(
 	}
 
 	return board, nil
+}
+
+// fleet says who controls each server's fans. It offers handing them all to
+// the iDRAC when the caller's role may.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - view: the page.
+//
+// Returns:
+//   - overviewUI.Fleet: the fleet.
+//   - error: a failed query.
+func (s *Page) fleet(ctx context.Context, view *frame.Page) (overviewUI.Fleet, error) {
+	fleet := overviewUI.Fleet{HandAll: "", Servers: make([]ui.ControlView, 0, len(s.deps.Servers))}
+
+	for _, server := range s.deps.Servers {
+		fleet.Servers = append(fleet.Servers, s.deps.Frame.Control(server).View(server))
+	}
+
+	if !view.Caller.Access.Can(access.HandToIDRAC) {
+		return fleet, nil
+	}
+
+	choices, err := s.deps.Defaults.Overrides(ctx)
+	if err != nil {
+		return overviewUI.Fleet{}, fmt.Errorf("read override choices: %w", err)
+	}
+
+	fleet.HandAll = defaults.Label(choices.HandAll)
+
+	return fleet, nil
 }
 
 // now returns the current time.
@@ -243,6 +293,11 @@ func (s *Page) overview(c fiber.Ctx) error {
 	}
 
 	board, err := s.board(c, &view, list, &current)
+	if err != nil {
+		return err
+	}
+
+	board.Fleet, err = s.fleet(c.Context(), &view)
 	if err != nil {
 		return err
 	}

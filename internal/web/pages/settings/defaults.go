@@ -70,6 +70,9 @@ const (
 	// fieldLongest is the longest an override may last.
 	fieldLongest = "longest"
 
+	// fieldHandAll is how long handing all to the iDRAC lasts.
+	fieldHandAll = "handAll"
+
 	// fieldLifetimes offers token lifetimes.
 	fieldLifetimes = "lifetimes"
 
@@ -195,6 +198,8 @@ func cardsOf(current *defaults.Defaults, choices defaults.Choices) []settingsUI.
 				fieldOf(fieldLongest, "Longest allowed",
 					"The configuration file caps this at "+defaults.Label(ceiling)+".", choices.Longest,
 					current.Overrides.Longest),
+				fieldOf(fieldHandAll, "Hand all to the iDRAC lasts", "The button on the Overview uses this.",
+					choices.Presets, current.Overrides.HandAll),
 			},
 		},
 		{
@@ -247,7 +252,9 @@ func defaultsOf(c fiber.Ctx) (defaults.Defaults, error) {
 	}
 
 	chosen := defaults.Defaults{
-		Overrides: defaults.Overrides{Presets: many(fieldPresets), Start: one(fieldStart), Longest: one(fieldLongest)},
+		Overrides: defaults.Overrides{
+			Presets: many(fieldPresets), Start: one(fieldStart), Longest: one(fieldLongest), HandAll: one(fieldHandAll),
+		},
 		Tokens: defaults.Tokens{
 			Lifetimes: many(fieldLifetimes), Start: one(fieldLifetime), Warning: one(fieldWarning),
 		},

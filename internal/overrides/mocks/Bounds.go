@@ -9,8 +9,8 @@ package mocks
 
 import (
 	"context"
-	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -50,23 +50,23 @@ func (_m *MockBounds) EXPECT() *MockBounds_Expecter {
 	return &MockBounds_Expecter{mock: &_m.Mock}
 }
 
-// LongestOverride provides a mock function for the type MockBounds
-func (_mock *MockBounds) LongestOverride(ctx context.Context) (time.Duration, error) {
+// Overrides provides a mock function for the type MockBounds
+func (_mock *MockBounds) Overrides(ctx context.Context) (defaults.Overrides, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for LongestOverride")
+		panic("no return value specified for Overrides")
 	}
 
-	var r0 time.Duration
+	var r0 defaults.Overrides
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) (time.Duration, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (defaults.Overrides, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) time.Duration); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) defaults.Overrides); ok {
 		r0 = returnFunc(ctx)
 	} else {
-		r0 = ret.Get(0).(time.Duration)
+		r0 = ret.Get(0).(defaults.Overrides)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
 		r1 = returnFunc(ctx)
@@ -76,18 +76,18 @@ func (_mock *MockBounds) LongestOverride(ctx context.Context) (time.Duration, er
 	return r0, r1
 }
 
-// MockBounds_LongestOverride_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LongestOverride'
-type MockBounds_LongestOverride_Call struct {
+// MockBounds_Overrides_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Overrides'
+type MockBounds_Overrides_Call struct {
 	*mock.Call
 }
 
-// LongestOverride is a helper method to define mock.On call
+// Overrides is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockBounds_Expecter) LongestOverride(ctx any) *MockBounds_LongestOverride_Call {
-	return &MockBounds_LongestOverride_Call{Call: _e.mock.On("LongestOverride", ctx)}
+func (_e *MockBounds_Expecter) Overrides(ctx any) *MockBounds_Overrides_Call {
+	return &MockBounds_Overrides_Call{Call: _e.mock.On("Overrides", ctx)}
 }
 
-func (_c *MockBounds_LongestOverride_Call) Run(run func(ctx context.Context)) *MockBounds_LongestOverride_Call {
+func (_c *MockBounds_Overrides_Call) Run(run func(ctx context.Context)) *MockBounds_Overrides_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -100,12 +100,12 @@ func (_c *MockBounds_LongestOverride_Call) Run(run func(ctx context.Context)) *M
 	return _c
 }
 
-func (_c *MockBounds_LongestOverride_Call) Return(duration time.Duration, err error) *MockBounds_LongestOverride_Call {
-	_c.Call.Return(duration, err)
+func (_c *MockBounds_Overrides_Call) Return(overrides defaults.Overrides, err error) *MockBounds_Overrides_Call {
+	_c.Call.Return(overrides, err)
 	return _c
 }
 
-func (_c *MockBounds_LongestOverride_Call) RunAndReturn(run func(ctx context.Context) (time.Duration, error)) *MockBounds_LongestOverride_Call {
+func (_c *MockBounds_Overrides_Call) RunAndReturn(run func(ctx context.Context) (defaults.Overrides, error)) *MockBounds_Overrides_Call {
 	_c.Call.Return(run)
 	return _c
 }

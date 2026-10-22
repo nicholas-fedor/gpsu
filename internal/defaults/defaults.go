@@ -12,11 +12,11 @@ import (
 
 // Defaults are the choices forms offer and start with, as they apply now.
 type Defaults struct {
-	// Overrides are the override choices.
-	Overrides Overrides `json:"overrides"`
-
 	// Tokens are the API token choices.
 	Tokens Tokens `json:"tokens"`
+
+	// Overrides are the override choices.
+	Overrides Overrides `json:"overrides"`
 
 	// Changed reports that an admin changed the built-in defaults.
 	Changed bool `json:"-"`
@@ -32,6 +32,9 @@ type Overrides struct {
 
 	// Longest is the longest an override may last.
 	Longest time.Duration `json:"longest"`
+
+	// HandAll is how long handing every server to the iDRAC at once lasts.
+	HandAll time.Duration `json:"handAll"`
 }
 
 // Tokens are the choices of an API token's lifetime.
@@ -103,6 +106,9 @@ var (
 	// builtinStart is the override preset a form starts with.
 	builtinStart = 2 * time.Hour
 
+	// builtinHandAll is how long handing every server to the iDRAC lasts.
+	builtinHandAll = time.Hour
+
 	// builtinTokens are the API token choices unless an admin changes them.
 	builtinTokens = Tokens{Lifetimes: []time.Duration{week, month, quarter, year}, Start: quarter, Warning: week}
 )
@@ -118,7 +124,9 @@ func Builtin(longest time.Duration) Defaults {
 	presets := upTo(builtinPresets, longest)
 
 	return Defaults{
-		Overrides: Overrides{Presets: presets, Start: startOf(presets, builtinStart), Longest: longest},
+		Overrides: Overrides{
+			Presets: presets, Start: startOf(presets, builtinStart), Longest: longest, HandAll: builtinHandAll,
+		},
 		Tokens: Tokens{
 			Lifetimes: slices.Clone(builtinTokens.Lifetimes), Start: builtinTokens.Start,
 			Warning: builtinTokens.Warning,
