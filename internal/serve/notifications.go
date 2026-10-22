@@ -99,23 +99,20 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 		targets = append(targets, target.Target)
 	}
 
-	notifier, err := notify.New(targets, cfg.Notifications.Policy, s.log)
+	var history notify.History
+
+	if database != nil {
+		history = database
+	}
+
+	notifier, err := notify.New(targets, cfg.Notifications.Policy, s.log, history)
 	if err != nil {
 		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
 
-	keys, err := keyringOf(cfg.Notifications.Keys)
+	manager, err := s.manage(ctx, cfg, notifier, targets, database)
 	if err != nil {
 		return alerts{}, err
-	}
-
-	manager := notify.NewManager(notify.ManagerConfig{
-		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now, Static: targets,
-	})
-
-	err = manager.Load(ctx)
-	if err != nil {
-		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
 
 	watch := notify.NewWatch(notifier, linkTo(cfg))
@@ -148,6 +145,39 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 			running.Wait()
 		},
 	}, nil
+}
+
+// manage keeps the targets set in the web UI beside those from the
+// configuration file, and starts sending to them.
+//
+// Parameters:
+//   - ctx: cancellation for loading.
+//   - cfg: the configuration, with its secrets.
+//   - notifier: sends to the targets.
+//   - targets: the targets from the configuration file.
+//   - database: keeps the targets set in the web UI.
+//
+// Returns:
+//   - *notify.Manager: the manager.
+//   - error: a key that cannot be used, or a failure to load the targets.
+func (s *Service) manage(
+	ctx context.Context, cfg *config.Serve, notifier *notify.Notifier, targets []notify.Target, database *store.Store,
+) (*notify.Manager, error) {
+	keys, err := keyringOf(cfg.Notifications.Keys)
+	if err != nil {
+		return nil, err
+	}
+
+	manager := notify.NewManager(notify.ManagerConfig{
+		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now, Static: targets,
+	})
+
+	err = manager.Load(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("notifications: %w", err)
+	}
+
+	return manager, nil
 }
 
 // checkSilence has the watch look for stopped control loops until ctx ends.

@@ -5,6 +5,7 @@ package notify
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -31,6 +32,9 @@ type Notifier struct {
 
 	// launch runs a worker until Run ends, or is nil before Run starts.
 	launch func(target *worker)
+
+	// history saves each notification and its outcomes, or is nil.
+	history *historian
 
 	// workers send to each target, by name.
 	workers map[string]*worker
@@ -107,13 +111,15 @@ const (
 //   - targets: the targets.
 //   - policy: where targets may send.
 //   - log: records failed sends.
+//   - history: keeps each notification and its outcomes, or is nil.
 //
 // Returns:
 //   - *Notifier: the notifier.
 //   - error: [ErrTarget] for the first target that cannot be used.
-func New(targets []Target, policy Policy, log Logger) (*Notifier, error) {
+func New(targets []Target, policy Policy, log Logger, history History) (*Notifier, error) {
 	notifier := &Notifier{
-		log: log, launch: nil, workers: map[string]*worker{}, policy: policy, running: sync.WaitGroup{},
+		log: log, launch: nil, history: newHistorian(history, log), workers: map[string]*worker{}, policy: policy,
+		running: sync.WaitGroup{},
 		dropped: atomic.Int64{}, retryAfter: defaultRetryAfter, mu: sync.Mutex{}, stopped: false,
 	}
 
@@ -143,15 +149,29 @@ func (n *Notifier) Notify(event Event) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	for _, target := range n.workers {
-		if event.Severity < target.sender.target.MinSeverity {
-			continue
-		}
+	var takers []*worker
 
+	for _, target := range n.workers {
+		if event.Severity >= target.sender.target.MinSeverity {
+			takers = append(takers, target)
+		}
+	}
+
+	if n.history != nil {
+		event.id = rand.Text()
+
+		record := recordFor(&event, takers)
+		n.history.add(&record)
+	}
+
+	for _, target := range takers {
 		select {
 		case target.queue <- event:
 		default:
 			n.dropped.Add(1)
+
+			dropped := Delivery{Target: target.sender.target.Name, Outcome: OutcomeDropped, Reason: ""}
+			n.history.outcome(event.id, dropped)
 		}
 	}
 }
@@ -182,6 +202,14 @@ func (n *Notifier) Run(ctx context.Context) {
 
 	n.mu.Unlock()
 
+	historyCtx, stopHistory := context.WithCancel(context.WithoutCancel(ctx))
+
+	var recording sync.WaitGroup
+
+	if n.history != nil {
+		recording.Go(func() { n.history.run(historyCtx) })
+	}
+
 	<-ctx.Done()
 
 	n.mu.Lock()
@@ -190,6 +218,8 @@ func (n *Notifier) Run(ctx context.Context) {
 	n.mu.Unlock()
 
 	n.running.Wait()
+	stopHistory()
+	recording.Wait()
 }
 
 // Send sends one event to one target now, outside its queue and rate limit,
@@ -209,7 +239,20 @@ func (n *Notifier) Send(ctx context.Context, target Target, event *Event) error 
 		return err
 	}
 
-	return sender.send(ctx, event)
+	if n.history != nil {
+		event.id = rand.Text()
+
+		record := Record{
+			Time: event.Time, ID: event.id, Server: event.Server, Title: event.Title, Severity: event.Severity,
+			Deliveries: []Delivery{{Target: target.Name, Outcome: OutcomePending, Reason: ""}},
+		}
+		n.history.add(&record)
+	}
+
+	err = sender.send(ctx, event)
+	n.history.outcome(event.id, outcomeOf(target.Name, err))
+
+	return err
 }
 
 // Set replaces the targets. A target whose URL and minimum severity are
@@ -277,8 +320,12 @@ func (n *Notifier) Set(targets []Target) error {
 //   - target: the target's worker.
 //   - event: the event.
 func (n *Notifier) deliver(stopping, sending context.Context, target *worker, event *Event) {
+	name := target.sender.target.Name
+
 	if !target.take(time.Now()) {
 		target.held++
+
+		n.history.outcome(event.id, Delivery{Target: name, Outcome: OutcomeHeld, Reason: ""})
 
 		return
 	}
@@ -298,8 +345,10 @@ func (n *Notifier) deliver(stopping, sending context.Context, target *worker, ev
 		}
 	}
 
+	n.history.outcome(event.id, outcomeOf(name, err))
+
 	if err != nil {
-		n.log.Warn(sending, "Sending a notification failed", keyTarget, target.sender.target.Name, keyError, err)
+		n.log.Warn(sending, "Sending a notification failed", keyTarget, name, keyError, err)
 	}
 }
 
@@ -385,4 +434,42 @@ func (w *worker) take(now time.Time) bool {
 	w.tokens--
 
 	return true
+}
+
+// outcomeOf describes a send's result for the history.
+//
+// Parameters:
+//   - target: the target's name.
+//   - err: the send's failure, or nil.
+//
+// Returns:
+//   - Delivery: the outcome.
+func outcomeOf(target string, err error) Delivery {
+	if err != nil {
+		return Delivery{Target: target, Outcome: OutcomeFailed, Reason: err.Error()}
+	}
+
+	return Delivery{Target: target, Outcome: OutcomeSent, Reason: ""}
+}
+
+// recordFor starts a history record for an event, pending at each target
+// that takes it.
+//
+// Parameters:
+//   - event: the event.
+//   - takers: the targets whose minimum severity it meets.
+//
+// Returns:
+//   - Record: the record.
+func recordFor(event *Event, takers []*worker) Record {
+	deliveries := make([]Delivery, 0, len(takers))
+	for _, target := range takers {
+		deliveries = append(deliveries,
+			Delivery{Target: target.sender.target.Name, Outcome: OutcomePending, Reason: ""})
+	}
+
+	return Record{
+		Time: event.Time, ID: event.id, Server: event.Server, Title: event.Title, Deliveries: deliveries,
+		Severity: event.Severity,
+	}
 }

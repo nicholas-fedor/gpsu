@@ -50,6 +50,18 @@ type Notifications interface {
 	//   - bool: true with a notifications key.
 	Editable() bool
 
+	// History returns the notifications sent before a time, newest first.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - before: the time to page back from. The zero time means now.
+	//   - limit: the most notifications to return.
+	//
+	// Returns:
+	//   - []notify.Record: the notifications.
+	//   - error: a failed query.
+	History(ctx context.Context, before time.Time, limit int) ([]notify.Record, error)
+
 	// List returns every target.
 	//
 	// Returns:
@@ -138,6 +150,46 @@ type targetDraft struct {
 	Enabled bool `json:"enabled"`
 }
 
+// historyPage is a page of the notification history.
+type historyPage struct {
+	// Older is the time to page back from for older notifications, or null
+	// on the last page.
+	Older *time.Time `json:"older"`
+
+	// Notifications are the notifications, newest first.
+	Notifications []notificationJSON `json:"notifications"`
+}
+
+// notificationJSON is one notification as the API shows it.
+type notificationJSON struct {
+	// Time is when it happened.
+	Time time.Time `json:"time"`
+
+	// ID identifies it.
+	ID string `json:"id"`
+
+	// Server is the server it concerns, or "" for gpsu itself.
+	Server string `json:"server"`
+
+	// Severity is how urgent it was.
+	Severity string `json:"severity"`
+
+	// Title is its summary.
+	Title string `json:"title"`
+
+	// Deliveries are what became of it at each target.
+	Deliveries []notify.Delivery `json:"deliveries"`
+}
+
+// History page sizes.
+const (
+	// historyPageSize is a page's size when the request names none.
+	historyPageSize = 20
+
+	// maxHistoryPage is the largest page a request may ask for.
+	maxHistoryPage = 100
+)
+
 // createTarget adds a target from the request body.
 //
 // Parameters:
@@ -173,6 +225,52 @@ func (s *API) deleteTarget(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// notificationHistory serves a page of the notification history. ?before=
+// pages back from a time, and ?limit= sets the page's size.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for a time or size that does not parse, or a failed query.
+func (s *API) notificationHistory(c fiber.Ctx) error {
+	var before time.Time
+
+	if raw := c.Query("before"); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "before must be an RFC 3339 time")
+		}
+
+		before = parsed
+	}
+
+	limit := fiber.Query(c, "limit", historyPageSize)
+	if limit < 1 || limit > maxHistoryPage {
+		return fiber.NewError(fiber.StatusBadRequest, "limit must be from 1 to 100")
+	}
+
+	records, err := s.deps.Notifications.History(c.Context(), before, limit)
+	if err != nil {
+		return fmt.Errorf("notification history: %w", err)
+	}
+
+	page := historyPage{Older: nil, Notifications: make([]notificationJSON, 0, len(records))}
+
+	for _, record := range records {
+		page.Notifications = append(page.Notifications, notificationJSON{
+			Time: record.Time, ID: record.ID, Server: record.Server, Severity: record.Severity.String(),
+			Title: record.Title, Deliveries: record.Deliveries,
+		})
+	}
+
+	if len(records) == limit {
+		page.Older = &records[len(records)-1].Time
+	}
+
+	return c.JSON(page)
 }
 
 // listTargets serves every target and whether they can change.
@@ -248,6 +346,7 @@ func (s *API) registerNotifications(v1 fiber.Router) {
 
 	admin, interactive := authz.RequireRole(auth.RoleAdmin), authz.RequireInteractive
 	v1.Get("/notifications", admin, s.listTargets)
+	v1.Get("/notifications/history", admin, s.notificationHistory)
 	v1.Post("/notifications", admin, interactive, s.createTarget)
 	v1.Patch("/notifications/:id", admin, interactive, s.updateTarget)
 	v1.Delete("/notifications/:id", admin, interactive, s.deleteTarget)

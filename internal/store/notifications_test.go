@@ -54,3 +54,42 @@ func TestNotificationTargets(t *testing.T) {
 		})
 	}
 }
+
+// TestNotificationHistory covers recording notifications. A record is
+// replaced by its ID as its deliveries finish. History lists newest first,
+// pages back from a time, and stops at its limit.
+func TestNotificationHistory(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			ctx := t.Context()
+
+			for i := range 3 {
+				require.NoError(t, store.SaveNotification(ctx, &NotificationRecord{
+					Time: time.UnixMilli(int64(1000 * (i + 1))), ID: string(rune('a' + i)), Server: "r730xd",
+					Title: "t", Deliveries: `[]`, Severity: 2,
+				}))
+			}
+
+			require.NoError(t, store.SaveNotification(ctx, &NotificationRecord{
+				Time: time.UnixMilli(1000), ID: "a", Server: "r730xd", Title: "t",
+				Deliveries: `[{"target":"phone","outcome":"sent"}]`, Severity: 2,
+			}))
+
+			records, err := store.NotificationHistory(ctx, time.Time{}, 2)
+			require.NoError(t, err)
+			require.Len(t, records, 2)
+			assert.Equal(t, []string{"c", "b"}, []string{records[0].ID, records[1].ID})
+
+			records, err = store.NotificationHistory(ctx, records[1].Time, 10)
+			require.NoError(t, err)
+			require.Len(t, records, 1)
+			assert.JSONEq(t, `[{"target":"phone","outcome":"sent"}]`, records[0].Deliveries)
+			assert.Equal(t, time.UnixMilli(1000), records[0].Time)
+		})
+	}
+}

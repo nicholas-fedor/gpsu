@@ -225,3 +225,17 @@ CREATE TABLE notification_targets (
     updated_ms   BIGINT  NOT NULL,
     updated_by   TEXT    NOT NULL
 );
+
+-- Every notification gpsu sent, and what became of it at each target. It is
+-- kept as long as the five-minute summaries. deliveries is a JSON array of
+-- each target's name, outcome, and reason. It never holds a URL.
+CREATE TABLE notification_history (
+    id         TEXT    PRIMARY KEY,
+    time_ms    BIGINT  NOT NULL,
+    server     TEXT    NOT NULL,
+    severity   INTEGER NOT NULL,
+    title      TEXT    NOT NULL,
+    deliveries TEXT    NOT NULL
+);
+
+CREATE INDEX notification_history_time ON notification_history (time_ms);

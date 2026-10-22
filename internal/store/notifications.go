@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -39,6 +40,28 @@ type NotificationTarget struct {
 
 	// Enabled lets it receive events.
 	Enabled bool
+}
+
+// NotificationRecord is one notification gpsu sent, and what became of it
+// at each target.
+type NotificationRecord struct {
+	// Time is when it happened.
+	Time time.Time
+
+	// ID identifies it.
+	ID string
+
+	// Server is the server it concerns, or "" for gpsu itself.
+	Server string
+
+	// Title is its summary.
+	Title string
+
+	// Deliveries are each target's outcome, as JSON. They never hold a URL.
+	Deliveries string
+
+	// Severity is how urgent it was.
+	Severity int
 }
 
 // NotificationTargets returns every target set in the web UI, by name.
@@ -123,4 +146,75 @@ func (s *Store) DeleteNotificationTarget(ctx context.Context, id string) error {
 	}
 
 	return affected(result)
+}
+
+// SaveNotification records a notification, or replaces the record with its
+// ID as its deliveries finish.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - record: the notification.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) SaveNotification(ctx context.Context, record *NotificationRecord) error {
+	err := s.exec(ctx, s.db, `INSERT INTO notification_history (id, time_ms, server, severity, title, deliveries)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (id) DO UPDATE SET deliveries = excluded.deliveries`,
+		record.ID, record.Time.UnixMilli(), record.Server, record.Severity, record.Title, record.Deliveries)
+	if err != nil {
+		return fmt.Errorf("store: save notification: %w", err)
+	}
+
+	return nil
+}
+
+// NotificationHistory returns the notifications before a time, newest
+// first.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - before: the time to page back from. The zero time means now.
+//   - limit: the most notifications to return.
+//
+// Returns:
+//   - []NotificationRecord: the notifications.
+//   - error: a failed query.
+func (s *Store) NotificationHistory(ctx context.Context, before time.Time, limit int) ([]NotificationRecord, error) {
+	beforeMS := int64(math.MaxInt64)
+	if !before.IsZero() {
+		beforeMS = before.UnixMilli()
+	}
+
+	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(`SELECT id, time_ms, server, severity, title, deliveries
+		FROM notification_history WHERE time_ms < $1 ORDER BY time_ms DESC, id LIMIT $2`), beforeMS, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: query notification history: %w", err)
+	}
+
+	defer rows.Close()
+
+	var records []NotificationRecord
+
+	for rows.Next() {
+		var (
+			record NotificationRecord
+			timeMS int64
+		)
+
+		err = rows.Scan(&record.ID, &timeMS, &record.Server, &record.Severity, &record.Title, &record.Deliveries)
+		if err != nil {
+			return nil, fmt.Errorf("store: read notification: %w", err)
+		}
+
+		record.Time = time.UnixMilli(timeMS)
+		records = append(records, record)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("store: read notification history: %w", err)
+	}
+
+	return records, nil
 }

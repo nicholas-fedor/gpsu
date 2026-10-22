@@ -41,6 +41,19 @@ type Store interface {
 	//   - error: a failed statement.
 	SaveNotificationTarget(ctx context.Context, target *store.NotificationTarget) error
 
+	// NotificationHistory returns the notifications before a time, newest
+	// first.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - before: the time to page back from. The zero time means now.
+	//   - limit: the most notifications to return.
+	//
+	// Returns:
+	//   - []store.NotificationRecord: the notifications.
+	//   - error: a failed query.
+	NotificationHistory(ctx context.Context, before time.Time, limit int) ([]store.NotificationRecord, error)
+
 	// DeleteNotificationTarget removes a target.
 	//
 	// Parameters:
@@ -285,6 +298,37 @@ func (m *Manager) Editable() bool {
 	return m.cfg.Keys != nil
 }
 
+// History returns the notifications sent before a time, newest first, with
+// what became of each at each target.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - before: the time to page back from. The zero time means now.
+//   - limit: the most notifications to return.
+//
+// Returns:
+//   - []Record: the notifications.
+//   - error: a failed query, or a record that does not decode.
+func (m *Manager) History(ctx context.Context, before time.Time, limit int) ([]Record, error) {
+	stored, err := m.cfg.Store.NotificationHistory(ctx, before, limit)
+	if err != nil {
+		return nil, fmt.Errorf("notify: %w", err)
+	}
+
+	records := make([]Record, 0, len(stored))
+
+	for i := range stored {
+		record, err := recordOf(&stored[i])
+		if err != nil {
+			return nil, err
+		}
+
+		records = append(records, record)
+	}
+
+	return records, nil
+}
+
 // List returns every target: those from the configuration file first, then
 // those set in the web UI, each by name.
 //
@@ -373,7 +417,7 @@ func (m *Manager) Test(ctx context.Context, actor, id string) error {
 	}
 
 	err = m.cfg.Notifier.Send(ctx, target, &Event{
-		Time: m.cfg.Now(), Server: "", Title: "gpsu test notification", Link: "", Severity: SeverityInfo,
+		id: "", Time: m.cfg.Now(), Server: "", Title: "gpsu test notification", Link: "", Severity: SeverityInfo,
 		Message: "Sent from the web UI by " + actor + ".",
 	})
 

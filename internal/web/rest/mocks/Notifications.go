@@ -9,6 +9,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/notify"
 	mock "github.com/stretchr/testify/mock"
@@ -225,6 +226,80 @@ func (_c *MockNotifications_Editable_Call) Return(b bool) *MockNotifications_Edi
 }
 
 func (_c *MockNotifications_Editable_Call) RunAndReturn(run func() bool) *MockNotifications_Editable_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// History provides a mock function for the type MockNotifications
+func (_mock *MockNotifications) History(ctx context.Context, before time.Time, limit int) ([]notify.Record, error) {
+	ret := _mock.Called(ctx, before, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for History")
+	}
+
+	var r0 []notify.Record
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, int) ([]notify.Record, error)); ok {
+		return returnFunc(ctx, before, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, int) []notify.Record); ok {
+		r0 = returnFunc(ctx, before, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]notify.Record)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, int) error); ok {
+		r1 = returnFunc(ctx, before, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockNotifications_History_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'History'
+type MockNotifications_History_Call struct {
+	*mock.Call
+}
+
+// History is a helper method to define mock.On call
+//   - ctx context.Context
+//   - before time.Time
+//   - limit int
+func (_e *MockNotifications_Expecter) History(ctx any, before any, limit any) *MockNotifications_History_Call {
+	return &MockNotifications_History_Call{Call: _e.mock.On("History", ctx, before, limit)}
+}
+
+func (_c *MockNotifications_History_Call) Run(run func(ctx context.Context, before time.Time, limit int)) *MockNotifications_History_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifications_History_Call) Return(records []notify.Record, err error) *MockNotifications_History_Call {
+	_c.Call.Return(records, err)
+	return _c
+}
+
+func (_c *MockNotifications_History_Call) RunAndReturn(run func(ctx context.Context, before time.Time, limit int) ([]notify.Record, error)) *MockNotifications_History_Call {
 	_c.Call.Return(run)
 	return _c
 }

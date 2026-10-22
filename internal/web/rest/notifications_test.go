@@ -155,3 +155,42 @@ func TestTargetRoutesRefused(t *testing.T) {
 	code, _ = newHarness(t, auth.RoleAdmin).do(t, http.MethodGet, "/api/v1/notifications", "")
 	assert.Equal(t, http.StatusNotFound, code)
 }
+
+// TestHistoryRoute covers the notification history. A full page names the
+// time to page back from. A short page is the last. A time or size that
+// does not parse is refused.
+func TestHistoryRoute(t *testing.T) {
+	t.Parallel()
+
+	h, targets := notificationsHarness(t, auth.RoleAdmin)
+	sent := notify.Record{
+		Time: time.Unix(2000, 0).UTC(), ID: "n2", Server: "r730xd", Title: "handed off", Severity: notify.SeverityCritical,
+		Deliveries: []notify.Delivery{{Target: "phone", Outcome: notify.OutcomeFailed, Reason: "401"}},
+	}
+	older := sent
+	older.Time, older.ID = time.Unix(1000, 0).UTC(), "n1"
+
+	targets.EXPECT().History(mock.Anything, time.Time{}, 2).Return([]notify.Record{sent, older}, nil).Once()
+	targets.EXPECT().History(mock.Anything, time.Unix(1000, 0).UTC(), 20).Return(nil, nil).Once()
+	targets.EXPECT().History(mock.Anything, time.Time{}, 20).Return(nil, errBroken).Once()
+
+	code, body := h.do(t, http.MethodGet, "/api/v1/notifications/history?limit=2", "")
+	assert.Equal(t, http.StatusOK, code)
+	assert.JSONEq(t, `{"older":"1970-01-01T00:16:40Z","notifications":[
+		{"time":"1970-01-01T00:33:20Z","id":"n2","server":"r730xd","severity":"critical","title":"handed off",
+		 "deliveries":[{"target":"phone","outcome":"failed","reason":"401"}]},
+		{"time":"1970-01-01T00:16:40Z","id":"n1","server":"r730xd","severity":"critical","title":"handed off",
+		 "deliveries":[{"target":"phone","outcome":"failed","reason":"401"}]}]}`, body)
+
+	code, body = h.do(t, http.MethodGet, "/api/v1/notifications/history?before=1970-01-01T00:16:40Z", "")
+	assert.Equal(t, http.StatusOK, code)
+	assert.JSONEq(t, `{"older":null,"notifications":[]}`, body)
+
+	for _, query := range []string{"?before=yesterday", "?limit=0", "?limit=101"} {
+		code, _ = h.do(t, http.MethodGet, "/api/v1/notifications/history"+query, "")
+		assert.Equal(t, http.StatusBadRequest, code, query)
+	}
+
+	code, _ = h.do(t, http.MethodGet, "/api/v1/notifications/history", "")
+	assert.Equal(t, http.StatusInternalServerError, code)
+}

@@ -128,7 +128,7 @@ func (w *Watch) Check(now time.Time) {
 		state.silentSince = state.lastTick
 
 		w.sink.Notify(Event{
-			Time: now, Server: server, Title: server + "'s control loop stopped", Link: w.link(server),
+			id: "", Time: now, Server: server, Title: server + "'s control loop stopped", Link: w.link(server),
 			Severity: SeverityCritical,
 			Message:  "It has not ticked for " + span(silence) + ". The fans stay where they were until it runs again.",
 		})
@@ -194,7 +194,8 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 //   - Event: the event.
 func (w *Watch) event(server string, sample *control.Sample, severity Severity, title, message string) Event {
 	return Event{
-		Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server), Severity: severity,
+		id: "", Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server),
+		Severity: severity,
 	}
 }
 
@@ -421,7 +422,7 @@ func span(length time.Duration) string {
 //   - Event: the event.
 func BackupFailed(err error, now time.Time) Event {
 	return Event{
-		Time: now, Server: "", Title: "A scheduled backup failed", Link: "", Severity: SeverityWarning,
+		id: "", Time: now, Server: "", Title: "A scheduled backup failed", Link: "", Severity: SeverityWarning,
 		Message: err.Error() + ". gpsu tries again tomorrow.",
 	}
 }
@@ -438,7 +439,7 @@ func BackupFailed(err error, now time.Time) Event {
 //   - Event: the event.
 func NotHandedBack(server string, err error, now time.Time) Event {
 	return Event{
-		Time: now, Server: server, Title: server + "'s fans were not handed back to the iDRAC", Link: "",
+		id: "", Time: now, Server: server, Title: server + "'s fans were not handed back to the iDRAC", Link: "",
 		Severity: SeverityCritical,
 		Message: err.Error() + ". The fans stay at their last speed until something hands them back, " +
 			"such as gpsu handoff.",

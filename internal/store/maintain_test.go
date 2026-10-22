@@ -97,7 +97,8 @@ func TestMaintainRollsUp(t *testing.T) {
 }
 
 // TestMaintainDeletesOld covers retention: samples and summaries older than
-// their retention are deleted.
+// their retention are deleted. Notification history is kept as long as the
+// summaries.
 func TestMaintainDeletesOld(t *testing.T) {
 	t.Parallel()
 
@@ -110,6 +111,14 @@ func TestMaintainDeletesOld(t *testing.T) {
 			retention := Retention{Raw: 10 * time.Minute, Rollup: 30 * time.Minute}
 
 			insert(t, store, rowOf("r730xd", manualSample(1*minute)), rowOf("r730xd", manualSample(21*minute)))
+
+			for i, at := range []int64{1 * minute, 21 * minute} {
+				require.NoError(t, store.SaveNotification(t.Context(), &NotificationRecord{
+					Time: time.UnixMilli(at), ID: string(rune('a' + i)), Server: "", Title: "t", Deliveries: "[]",
+					Severity: 1,
+				}))
+			}
+
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention))
 
 			assert.Equal(t, 1, count(t, store, "samples"))
@@ -118,6 +127,7 @@ func TestMaintainDeletesOld(t *testing.T) {
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention))
 			assert.Equal(t, 0, count(t, store, "samples"))
 			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the bucket at 0 is past 30 minutes")
+			assert.Equal(t, 1, count(t, store, "notification_history"))
 		})
 	}
 }

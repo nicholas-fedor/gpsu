@@ -30,6 +30,9 @@ type Event struct {
 	// Link is a page about it, or "" for none.
 	Link string
 
+	// id identifies it in the history, or is "" without one.
+	id string
+
 	// Severity is how urgent it is.
 	Severity Severity
 }

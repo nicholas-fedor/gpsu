@@ -111,6 +111,7 @@ func (s *Store) expire(ctx context.Context, tx *sql.Tx, now time.Time, retention
 		{"DELETE FROM readings WHERE time_ms < $1", retention.Raw},
 		{"DELETE FROM sample_rollups WHERE bucket_ms < $1", retention.Rollup},
 		{"DELETE FROM reading_rollups WHERE bucket_ms < $1", retention.Rollup},
+		{"DELETE FROM notification_history WHERE time_ms < $1", retention.Rollup},
 		{"DELETE FROM sessions WHERE expires_ms > 0 AND expires_ms <= $1", 0},
 		{"DELETE FROM logins WHERE expires_ms <= $1", 0},
 		{"DELETE FROM api_tokens WHERE expires_ms <= $1", 0},

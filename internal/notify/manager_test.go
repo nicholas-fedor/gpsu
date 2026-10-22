@@ -28,6 +28,9 @@ type memoryStore struct {
 	// audits are the audit entries' actions.
 	audits []string
 
+	// history are the notifications, oldest first.
+	history []store.NotificationRecord
+
 	// mu guards the fields above.
 	mu sync.Mutex
 }
@@ -89,6 +92,55 @@ func (m *memoryStore) DeleteNotificationTarget(_ context.Context, id string) err
 	m.rows = slices.Delete(m.rows, index, index+1)
 
 	return nil
+}
+
+// SaveNotification keeps a notification, replacing one with its ID.
+//
+// Parameters:
+//   - ctx: unused.
+//   - record: the notification.
+//
+// Returns:
+//   - error: always nil.
+func (m *memoryStore) SaveNotification(_ context.Context, record *store.NotificationRecord) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	index := slices.IndexFunc(m.history, func(kept store.NotificationRecord) bool { return kept.ID == record.ID })
+	if index < 0 {
+		m.history = append(m.history, *record)
+	} else {
+		m.history[index] = *record
+	}
+
+	return nil
+}
+
+// NotificationHistory returns the notifications before a time, newest first.
+//
+// Parameters:
+//   - ctx: unused.
+//   - before: the time to page back from, or the zero time for now.
+//   - limit: the most to return.
+//
+// Returns:
+//   - []store.NotificationRecord: the notifications.
+//   - error: always nil.
+func (m *memoryStore) NotificationHistory(
+	_ context.Context, before time.Time, limit int,
+) ([]store.NotificationRecord, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var records []store.NotificationRecord
+
+	for i := len(m.history) - 1; i >= 0 && len(records) < limit; i-- {
+		if before.IsZero() || m.history[i].Time.Before(before) {
+			records = append(records, m.history[i])
+		}
+	}
+
+	return records, nil
 }
 
 // Audit keeps an entry's action.
@@ -158,7 +210,7 @@ func newManaged(t *testing.T, keys *seal.Keyring) *managed {
 	notifier, _, log := newNotifier(t, SeverityInfo)
 	fake, target := startGotify(t)
 	static := notifier.workers["phone"].sender.target
-	memory := &memoryStore{rows: nil, audits: nil, mu: sync.Mutex{}}
+	memory := &memoryStore{rows: nil, audits: nil, history: nil, mu: sync.Mutex{}}
 	fix := &managed{manager: nil, store: memory, gotify: fake, url: target.URL, now: time.Unix(1000, 0)}
 
 	fix.manager = NewManager(ManagerConfig{

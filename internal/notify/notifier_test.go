@@ -53,7 +53,7 @@ func newNotifier(t *testing.T, minimum Severity) (*Notifier, *fakeGotify, *warni
 	target.MinSeverity = minimum
 	log := &warnings{messages: nil, mu: sync.Mutex{}}
 
-	notifier, err := New([]Target{target}, testPolicy, log)
+	notifier, err := New([]Target{target}, testPolicy, log, nil)
 	require.NoError(t, err)
 
 	return notifier, fake, log
@@ -182,7 +182,7 @@ func TestDeliverRetries(t *testing.T) {
 func TestNewRejects(t *testing.T) {
 	t.Parallel()
 
-	_, err := New([]Target{{URL: "nosuch://x", Name: "x", MinSeverity: SeverityInfo}}, testPolicy, &warnings{})
+	_, err := New([]Target{{URL: "nosuch://x", Name: "x", MinSeverity: SeverityInfo}}, testPolicy, &warnings{}, nil)
 	require.ErrorIs(t, err, ErrTarget)
 }
 
