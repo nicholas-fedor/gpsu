@@ -142,6 +142,9 @@ type Deps struct {
 
 	// Live is the servers' live state.
 	Live *live.Hub
+
+	// Configs are each server's configuration, by name.
+	Configs map[string]control.Config
 }
 
 // Pages draws gpsu's web pages for signed-in browsers.
@@ -172,6 +175,9 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 
 	router.Get("/", overview[0], overview[1:]...)
 	router.Get("/dashboards/:id", overview[0], overview[1:]...)
+
+	server := append(slices.Clone(guards), fiber.Handler(s.server))
+	router.Get("/servers/:name", server[0], server[1:]...)
 }
 
 // now returns the current time.

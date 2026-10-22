@@ -413,7 +413,22 @@ func (b *widgetBuilder) resolve(
 //   - string: the unit's text.
 //   - func(float64) float64: converts a stored value.
 func (b *widgetBuilder) unitOf(unit charts.Unit) (string, func(float64) float64) {
-	if unit == charts.UnitCelsius && b.preferences.Temperature == users.Fahrenheit {
+	return unitFor(b.preferences, unit)
+}
+
+// unitFor returns how a unit shows for a user, and the conversion of its
+// values: Fahrenheit for a user who prefers it, and the stored unit
+// otherwise.
+//
+// Parameters:
+//   - preferences: the user's preferences.
+//   - unit: the stored unit.
+//
+// Returns:
+//   - string: the unit's text.
+//   - func(float64) float64: converts a stored value.
+func unitFor(preferences users.Preferences, unit charts.Unit) (string, func(float64) float64) {
+	if unit == charts.UnitCelsius && preferences.Temperature == users.Fahrenheit {
 		return "°F", func(celsius float64) float64 { return celsius*fahrenheitScale + fahrenheitOffset }
 	}
 

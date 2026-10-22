@@ -267,6 +267,10 @@ const (
 	halves = 2
 )
 
+// percentUnit is the unit of a percentage, whose axis always spans 0 to
+// 100%, so a fan speed reads in proportion to full speed.
+const percentUnit = "%"
+
 // Decimals of a value, by its magnitude.
 const (
 	// wholeFrom is the magnitude from which values show no decimals.
@@ -428,8 +432,7 @@ func (c *Chart) layout() plot {
 	}
 
 	for i, unit := range units {
-		low, high := c.extent(unit)
-		bottom, top, step := niceScale(low, high)
+		bottom, top, step := c.scale(unit)
 
 		scale := axis{unit: unit, labels: nil, x: geometry.left - labelGap, min: bottom, max: top}
 		if i > 0 {
@@ -519,6 +522,26 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	}
 
 	return drawn
+}
+
+// scale returns a unit's axis: 0 to 100% for a percentage, and round ticks
+// around its series' values otherwise.
+//
+// Parameters:
+//   - unit: the unit.
+//
+// Returns:
+//   - bottom: the bottom of the axis.
+//   - top: the top of the axis.
+//   - step: the distance between ticks.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func (c *Chart) scale(unit string) (bottom, top, step float64) {
+	if strings.TrimSpace(unit) == percentUnit {
+		return 0, fullSpeed, fullSpeed / ticks
+	}
+
+	return niceScale(c.extent(unit))
 }
 
 // timeLabels spaces about timeLabels labels evenly across the range, each

@@ -104,6 +104,8 @@ func TestLayout(t *testing.T) {
 
 	require.Len(t, p.axes, 2)
 	assert.Equal(t, "°C", p.axes[0].unit)
+	assert.InDelta(t, 0, p.axes[1].min, 0, "a percentage spans 0 to 100%")
+	assert.InDelta(t, 100, p.axes[1].max, 0)
 	assert.Less(t, p.axes[0].x, p.left)
 	assert.Greater(t, p.axes[1].x, p.right)
 	assert.NotEmpty(t, p.grid)

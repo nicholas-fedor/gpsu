@@ -1,0 +1,419 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package pages
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+)
+
+// Server page layout.
+const (
+	// curveWidth is the curve chart's width in SVG units.
+	curveWidth = 760
+
+	// curveHeight is its height.
+	curveHeight = 240
+
+	// historyColumns is how many of twelve columns the history spans.
+	historyColumns = 8
+
+	// gaugeHeadroom is how far past a hand-off limit a gauge's track runs.
+	gaugeHeadroom = 1.15
+
+	// gaugeFull is a full gauge.
+	gaugeFull = 100
+)
+
+// historyRanges are the ranges a server's history offers, from the
+// shortest.
+var historyRanges = []access.Range{
+	access.RangeHour, access.RangeSixHours, access.RangeDay, access.RangeWeek, access.RangeMonth,
+}
+
+// historySeries are the series a server's history draws.
+var historySeries = []store.Metric{
+	store.MetricControlTemperature, store.MetricCPUMax, store.MetricInletTemperature, store.MetricExhaustTemperature,
+	store.MetricFanCommand,
+}
+
+// server draws one server's page.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a server gpsu does not control, or a failed query.
+func (s *Pages) server(c fiber.Ctx) error {
+	name := c.Params("name")
+
+	config, ok := s.deps.Configs[name]
+	if !ok {
+		return fiber.ErrNotFound
+	}
+
+	view, err := s.pageOf(c, name, name)
+	if err != nil {
+		return err
+	}
+
+	var latest *live.Sample
+
+	if sample, read := s.deps.Live.Latest(name); read {
+		latest = &sample
+	}
+
+	state := s.controlOf(name)
+	degrees, convert := temperatureUnit(view.preferences)
+
+	page := ui.ServerPage{
+		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
+		Summary: summaryOf(&config, degrees, convert),
+		Control: ui.ControlView{Label: state.label, Detail: state.detail, Tone: state.tone},
+		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
+		Ranges: nil,
+	}
+
+	span := s.historyRange(&view, c.Query("range"))
+
+	page.Ranges = rangeTabs(view.caller.Access, span)
+
+	page.History, err = s.history(c, &view, name, span)
+	if err != nil {
+		return err
+	}
+
+	return render(c, view.shell, ui.Server(page))
+}
+
+// historyRange returns the range a server's history shows: the one asked
+// for when the caller's role may chart it, or else their default.
+//
+// Parameters:
+//   - view: the page.
+//   - asked: the range asked for, or "".
+//
+// Returns:
+//   - access.Range: the range.
+func (*Pages) historyRange(view *page, asked string) access.Range {
+	span := access.Range(asked)
+	if !slices.Contains(historyRanges, span) {
+		span = view.preferences.DefaultRange
+	}
+
+	length, _ := span.Duration()
+	if view.caller.Access.Clamp(length) < length || !slices.Contains(historyRanges, span) {
+		return access.RangeHour
+	}
+
+	return span
+}
+
+// history draws a server's history chart, or nil when the caller's role may
+// chart none of it or there are no readings yet.
+//
+// Parameters:
+//   - c: the request.
+//   - view: the page.
+//   - name: the server's name.
+//   - span: the range.
+//
+// Returns:
+//   - *chart.Chart: the chart, or nil.
+//   - error: a failed query.
+func (s *Pages) history(c fiber.Ctx, view *page, name string, span access.Range) (*chart.Chart, error) {
+	widget := dashboards.Widget{
+		ID: "history", Type: dashboards.WidgetChart, Title: "History", Server: name,
+		Height: dashboards.HeightMedium, Range: span, Series: nil, Width: historyColumns,
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+	}
+
+	for _, metric := range historySeries {
+		widget.Series = append(widget.Series, dashboards.SeriesRef{Metric: metric, Key: ""})
+	}
+
+	builder := widgetBuilder{
+		now: s.now(), app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view),
+		policy: view.caller.Access, preferences: view.preferences,
+	}
+
+	drawn, visible, err := builder.build(c.Context(), &widget)
+	if err != nil || !visible {
+		return nil, err
+	}
+
+	return drawn.Chart, nil
+}
+
+// rangeTabs returns the history's range tabs that the caller's role may
+// chart.
+//
+// Parameters:
+//   - policy: the caller's role's policy.
+//   - active: the range shown.
+//
+// Returns:
+//   - []ui.RangeTab: the tabs.
+func rangeTabs(policy access.Policy, active access.Range) []ui.RangeTab {
+	tabs := make([]ui.RangeTab, 0, len(historyRanges))
+
+	for _, span := range historyRanges {
+		length, _ := span.Duration()
+		if policy.Clamp(length) < length {
+			continue
+		}
+
+		tabs = append(tabs, ui.RangeTab{Label: string(span), Href: "?range=" + string(span), Active: span == active})
+	}
+
+	return tabs
+}
+
+// tilesOf returns a server's latest readings: the control temperature, each
+// sensor, the fan speed, and the power, each "–" before its first reading.
+//
+// Parameters:
+//   - config: the server's configuration.
+//   - latest: its latest sample, or nil before its first.
+//   - degrees: the temperature unit.
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - []ui.Tile: the tiles.
+func tilesOf(config *control.Config, latest *live.Sample, degrees string, convert func(float64) float64) []ui.Tile {
+	handoff := config.Policy.HandoffControlTemp
+	controlTile := ui.Tile{
+		Gauge: nil, Label: "Control temperature", Value: "–", Unit: degrees,
+		Note: "Hand off at " + temperature(handoff, degrees, convert),
+	}
+
+	if latest == nil {
+		latest = &live.Sample{}
+	}
+
+	if latest.ControlTemp != nil {
+		controlTile.Value = chart.FormatValue(convert(*latest.ControlTemp))
+		controlTile.Gauge = gaugeOf(*latest.ControlTemp, handoff)
+	}
+
+	tiles := []ui.Tile{controlTile}
+
+	for _, reading := range latest.Temperatures {
+		tiles = append(tiles, sensorTile(config, &reading, degrees, convert))
+	}
+
+	fan := ui.Tile{Gauge: nil, Label: "Fan speed", Value: "–", Unit: "%", Note: fanNote(latest.Fans)}
+	if latest.CommandPercent != nil {
+		fan.Value = strconv.Itoa(int(*latest.CommandPercent))
+	}
+
+	power := ui.Tile{Gauge: nil, Label: "Power", Value: "–", Unit: "W", Note: ""}
+	if latest.PowerWatts != nil {
+		power.Value = strconv.Itoa(int(*latest.PowerWatts))
+	}
+
+	return append(tiles, fan, power)
+}
+
+// sensorTile returns one temperature sensor's tile, with its hand-off limit
+// when it has one.
+//
+// Parameters:
+//   - config: the server's configuration.
+//   - reading: the sensor's reading.
+//   - degrees: the temperature unit.
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - ui.Tile: the tile.
+func sensorTile(
+	config *control.Config, reading *live.Temperature, degrees string, convert func(float64) float64,
+) ui.Tile {
+	tile := ui.Tile{
+		Gauge: nil, Label: reading.Name, Value: chart.FormatValue(convert(reading.Celsius)), Unit: degrees, Note: "",
+	}
+
+	limit := 0.0
+
+	switch reading.Role {
+	case control.RoleCPU:
+		tile.Label = fmt.Sprintf("CPU · %s 0x%02X", reading.Name, reading.Number)
+	case control.RoleInlet:
+		tile.Label, limit = "Inlet", config.Policy.HandoffInlet
+	case control.RoleExhaust:
+		tile.Label, limit = "Exhaust", config.Policy.HandoffExhaust
+	default:
+	}
+
+	if limit > 0 {
+		tile.Gauge = gaugeOf(reading.Celsius, limit)
+		tile.Note = "Hand off at " + temperature(limit, degrees, convert)
+	}
+
+	return tile
+}
+
+// curveOf returns a server's fan curve with its operating point.
+//
+// Parameters:
+//   - config: the server's configuration.
+//   - latest: its latest sample, or nil before its first.
+//   - degrees: the temperature unit.
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - *chart.Curve: the curve.
+func curveOf(
+	config *control.Config, latest *live.Sample, degrees string, convert func(float64) float64,
+) *chart.Curve {
+	curve := &chart.Curve{
+		Now: nil, Unit: degrees, Points: make([]chart.CurvePoint, 0, len(config.Policy.Curve)),
+		Handoff: convert(config.Policy.HandoffControlTemp), MinPercent: config.Limits.MinPercent,
+		Width: curveWidth, Height: curveHeight,
+	}
+
+	for _, point := range config.Policy.Curve {
+		curve.Points = append(curve.Points, chart.CurvePoint{Temp: convert(point.Temp), Percent: point.Percent})
+	}
+
+	if latest != nil && latest.ControlTemp != nil && latest.PolicyPercent != nil {
+		curve.Now = &chart.CurvePoint{Temp: convert(*latest.ControlTemp), Percent: *latest.PolicyPercent}
+	}
+
+	return curve
+}
+
+// limitsOf returns a server's policy and limits.
+//
+// Parameters:
+//   - config: the server's configuration.
+//   - degrees: the temperature unit.
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - []ui.Limit: the rows.
+func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []ui.Limit {
+	mode := "active"
+	if config.Observe {
+		mode = "observe"
+	}
+
+	limits := []ui.Limit{
+		{Label: "Mode", Value: mode},
+		{Label: "CPU temperature", Value: string(config.Policy.Aggregate)},
+		{Label: "Interval", Value: config.Interval.String()},
+		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
+		{Label: "Step down per tick", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxStepDown)},
+		{
+			Label: "Hand off at control temperature",
+			Value: temperature(config.Policy.HandoffControlTemp, degrees, convert),
+		},
+	}
+
+	if config.Policy.HandoffInlet > 0 {
+		limits = append(limits,
+			ui.Limit{Label: "Hand off at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert)})
+	}
+
+	if config.Policy.HandoffExhaust > 0 {
+		limits = append(limits,
+			ui.Limit{Label: "Hand off at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert)})
+	}
+
+	return limits
+}
+
+// summaryOf describes a server's limits in a sentence.
+//
+// Parameters:
+//   - config: the server's configuration.
+//   - degrees: the temperature unit.
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - string: the sentence.
+func summaryOf(config *control.Config, degrees string, convert func(float64) float64) string {
+	return fmt.Sprintf("Speed stays within %g–%g%%, and %s hands off to the iDRAC.",
+		config.Limits.MinPercent, config.Limits.MaxPercent,
+		temperature(config.Policy.HandoffControlTemp, degrees, convert))
+}
+
+// gaugeOf places a reading against its hand-off limit, on a track that runs
+// a little past the limit.
+//
+// Parameters:
+//   - value: the reading.
+//   - limit: the hand-off limit.
+//
+// Returns:
+//   - *ui.Gauge: the gauge, or nil without a limit.
+func gaugeOf(value, limit float64) *ui.Gauge {
+	if limit <= 0 {
+		return nil
+	}
+
+	track := limit * gaugeHeadroom
+
+	return &ui.Gauge{Fill: min(max(value/track*gaugeFull, 0), gaugeFull), Mark: limit / track * gaugeFull}
+}
+
+// fanNote says the fans' average speed.
+//
+// Parameters:
+//   - fans: the fans that read.
+//
+// Returns:
+//   - string: the note, or "" without fans.
+func fanNote(fans []live.Fan) string {
+	if len(fans) == 0 {
+		return ""
+	}
+
+	var sum float64
+
+	for _, fan := range fans {
+		sum += fan.RPM
+	}
+
+	return chart.FormatValue(sum/float64(len(fans))) + " rpm average"
+}
+
+// temperature formats a Celsius temperature in the caller's unit.
+//
+// Parameters:
+//   - celsius: the temperature.
+//   - degrees: the unit.
+//   - convert: converts it.
+//
+// Returns:
+//   - string: the text, such as "75 °C".
+func temperature(celsius float64, degrees string, convert func(float64) float64) string {
+	return chart.FormatValue(convert(celsius)) + " " + degrees
+}
+
+// temperatureUnit returns the caller's temperature unit and the conversion
+// to it.
+//
+// Parameters:
+//   - preferences: the caller's preferences.
+//
+// Returns:
+//   - string: the unit.
+//   - func(float64) float64: converts a Celsius temperature to it.
+func temperatureUnit(preferences users.Preferences) (string, func(float64) float64) {
+	return unitFor(preferences, charts.UnitCelsius)
+}

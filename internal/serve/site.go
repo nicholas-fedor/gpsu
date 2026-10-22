@@ -71,11 +71,13 @@ func (s *Service) openSite(
 
 	servers := make([]live.Server, 0, len(cfg.Targets))
 	names := make([]string, 0, len(cfg.Targets))
+	configs := make(map[string]control.Config, len(cfg.Targets))
 
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i].Control
 
 		names = append(names, target.Name)
+		configs[target.Name] = *target
 
 		servers = append(servers, live.Server{
 			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
@@ -101,7 +103,8 @@ func (s *Service) openSite(
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store),
-			Log:      s.log, Live: hub, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+			Log:      s.log, Live: hub, Configs: configs,
+			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 		}),
 		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
 	}, nil

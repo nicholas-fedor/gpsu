@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -53,6 +54,27 @@ type harness struct {
 	caller users.Caller
 }
 
+// testConfig is r730xd's configuration: a three-point curve that hands off
+// at 75 °C, the inlet at 35 °C, and the exhaust at 65 °C.
+//
+// Returns:
+//   - control.Config: the configuration.
+func testConfig() control.Config {
+	return control.Config{
+		Name: "r730xd",
+		Policy: control.Policy{
+			Aggregate: control.AggregateMax, Curve: curve.Curve{
+				{Temp: 50, Percent: 10},
+				{Temp: 60, Percent: 20},
+				{Temp: 74, Percent: 85},
+			},
+			HandoffControlTemp: 75, HandoffInlet: 35, HandoffExhaust: 65,
+		},
+		Limits:   control.Limits{MinPercent: 10, MaxPercent: 100, MaxStepDown: 5},
+		Interval: 10 * time.Second,
+	}
+}
+
 // newHarness returns the pages for a caller of a role, with the default
 // preferences and r730xd's latest sample a curve at 12%.
 //
@@ -84,7 +106,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 
 	New(Deps{
 		Users: h.users, Dashboards: h.boards, Charts: h.charts, History: h.events, Overrides: h.overrides,
-		Live: h.hub,
+		Live: h.hub, Configs: map[string]control.Config{"r730xd": testConfig()},
 	}).Register(h.app, func(c fiber.Ctx) error {
 		authz.SetCaller(c, &h.caller)
 

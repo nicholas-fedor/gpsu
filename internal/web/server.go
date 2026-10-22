@@ -102,6 +102,9 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
+	// Configs are each server's configuration, by name.
+	Configs map[string]control.Config
+
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
 
@@ -351,6 +354,6 @@ func (s *App) routes() {
 	}).Register(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts, History: s.deps.History,
-		Overrides: s.deps.Overrides, Live: s.deps.Live,
+		Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs,
 	}).Register(s.app, sessions, forgery, s.signedIn)
 }

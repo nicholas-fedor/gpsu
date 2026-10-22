@@ -85,3 +85,39 @@ templ Legend(chart Chart) {
 func number(value float64) string {
 	return fmt.Sprintf("%.1f", value)
 }
+
+// CurveSVG draws a fan curve: its line and points, the band below the
+// slowest speed, the hand-off temperature, and the current operating point.
+templ CurveSVG(curve Curve, title string) {
+	{{ p := curve.layout() }}
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox={ fmt.Sprintf("0 0 %g %g", p.width, p.height) }
+		class="h-auto w-full font-mono text-[11px]"
+		role="img"
+		aria-label={ title }
+	>
+		<rect x={ number(p.left) } y={ number(p.floor) } width={ number(p.right - p.left) } height={ number(p.bottom - p.floor) } class="fill-surface-muted"></rect>
+		for _, y := range p.grid {
+			<line x1={ number(p.left) } y1={ number(y) } x2={ number(p.right) } y2={ number(y) } class="stroke-border"></line>
+		}
+		for _, tick := range p.percents {
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="end" class="fill-text-subtle">{ tick.text }</text>
+		}
+		for _, tick := range p.temps {
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-subtle">{ tick.text }</text>
+		}
+		if p.handoff > 0 {
+			<line x1={ number(p.handoff) } y1={ number(p.top) } x2={ number(p.handoff) } y2={ number(p.bottom) } stroke-dasharray="4 4" class="stroke-critical"></line>
+		}
+		<path d={ p.path } fill="none" stroke-width="2" stroke-linejoin="round" class="stroke-accent"></path>
+		for _, dot := range p.dots {
+			<circle cx={ number(dot.x) } cy={ number(dot.y) } r="3.5" stroke-width="1.5" class="fill-surface stroke-accent"></circle>
+		}
+		if p.now != nil {
+			<line x1={ number(p.now.x) } y1={ number(p.top) } x2={ number(p.now.x) } y2={ number(p.now.y) } class="stroke-text-subtle"></line>
+			<circle cx={ number(p.now.x) } cy={ number(p.now.y) } r="4" class="fill-text"></circle>
+			<text x={ number(p.now.x) } y={ number(p.top + 12) } text-anchor="middle" class="fill-text font-sans font-semibold">{ p.now.text }</text>
+		}
+	</svg>
+}
