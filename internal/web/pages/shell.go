@@ -1,18 +1,15 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package pages
 
 import (
-	"errors"
 	"fmt"
-	"net/url"
 	"strconv"
 
 	"github.com/a-h/templ"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/csrf"
-	"github.com/gofiber/fiber/v3/middleware/session"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -50,34 +47,6 @@ type controlState struct {
 	tone ui.Tone
 }
 
-// signedIn lets a browser with a session through to a page, and sends one
-// without a session to sign in, coming back to the page afterwards.
-//
-// Parameters:
-//   - c: the request.
-//
-// Returns:
-//   - error: a 403 for a user without access, or a failed query.
-func (s *App) signedIn(c fiber.Ctx) error {
-	loginID := sessionString(session.FromContext(c), keyLoginID)
-	if loginID == "" {
-		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
-	}
-
-	caller, err := s.deps.Users.Browser(c.Context(), loginID)
-	if errors.Is(err, users.ErrSignedOut) {
-		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
-	}
-
-	if err != nil {
-		return accessError(err)
-	}
-
-	authz.SetCaller(c, &caller)
-
-	return c.Next()
-}
-
 // pageOf returns what every page shares for the signed-in caller.
 //
 // Parameters:
@@ -88,7 +57,7 @@ func (s *App) signedIn(c fiber.Ctx) error {
 // Returns:
 //   - page: the caller, their preferences, and the shell.
 //   - error: a failed query.
-func (s *App) pageOf(c fiber.Ctx, title, active string) (page, error) {
+func (s *Pages) pageOf(c fiber.Ctx, title, active string) (page, error) {
 	caller := authz.CallerOf(c)
 
 	preferences, err := s.deps.Users.Preferences(c.Context(), caller.User.Subject)
@@ -144,7 +113,7 @@ func render(c fiber.Ctx, shell ui.Shell, content templ.Component) error {
 //
 // Returns:
 //   - controlState: who controls its fans.
-func (s *App) controlOf(server string) controlState {
+func (s *Pages) controlOf(server string) controlState {
 	latest, ok := s.deps.Live.Latest(server)
 	state := live.ControlOf(&latest, ok, s.deps.Overrides.Get(server))
 	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"

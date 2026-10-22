@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package pages
 
 import (
 	"context"
@@ -26,7 +26,7 @@ type widgetBuilder struct {
 	now time.Time
 
 	// app reads the series, readings, and live state.
-	app *App
+	app *Pages
 
 	// catalogs caches each server's series the caller may chart.
 	catalogs map[string][]charts.SeriesInfo

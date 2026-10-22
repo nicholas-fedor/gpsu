@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package pages
 
 import (
 	"errors"
@@ -24,7 +24,7 @@ import (
 //
 // Returns:
 //   - error: a 404 for a dashboard the caller cannot see, or a failed query.
-func (s *App) overview(c fiber.Ctx) error {
+func (s *Pages) overview(c fiber.Ctx) error {
 	view, err := s.pageOf(c, "Overview", "overview")
 	if err != nil {
 		return err
@@ -68,7 +68,7 @@ func (s *App) overview(c fiber.Ctx) error {
 // Returns:
 //   - ui.DashboardPage: the dashboard.
 //   - error: a failed query.
-func (s *App) board(
+func (s *Pages) board(
 	c fiber.Ctx, view *page, list []dashboards.Dashboard, current *dashboards.Dashboard,
 ) (ui.DashboardPage, error) {
 	board := ui.DashboardPage{

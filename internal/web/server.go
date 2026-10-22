@@ -27,6 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
@@ -348,6 +349,8 @@ func (s *App) routes() {
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Users: s.deps.Users, Log: s.deps.Log, Live: s.deps.Live,
 	}).Register(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
-	s.app.Get("/", sessions, forgery, s.signedIn, s.overview)
-	s.app.Get("/dashboards/:id", sessions, forgery, s.signedIn, s.overview)
+	pages.New(pages.Deps{
+		Users: s.deps.Users, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts, History: s.deps.History,
+		Overrides: s.deps.Overrides, Live: s.deps.Live,
+	}).Register(s.app, sessions, forgery, s.signedIn)
 }

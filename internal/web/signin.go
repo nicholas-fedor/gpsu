@@ -270,6 +270,34 @@ func (s *App) logout(c fiber.Ctx) error {
 	return signedOut(c)
 }
 
+// signedIn lets a browser with a session through to a page, and sends one
+// without a session to sign in, coming back to the page afterwards.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for a user without access, or a failed query.
+func (s *App) signedIn(c fiber.Ctx) error {
+	loginID := sessionString(session.FromContext(c), keyLoginID)
+	if loginID == "" {
+		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+	}
+
+	caller, err := s.deps.Users.Browser(c.Context(), loginID)
+	if errors.Is(err, users.ErrSignedOut) {
+		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+	}
+
+	if err != nil {
+		return accessError(err)
+	}
+
+	authz.SetCaller(c, &caller)
+
+	return c.Next()
+}
+
 // signedOut answers a sign-out: the signed-out page for the sidebar's form,
 // and no content for a script.
 //
