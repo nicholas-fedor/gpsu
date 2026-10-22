@@ -1,6 +1,12 @@
 # A development stack: gpsu in observe mode beside a self-hosted collection
 # point for its logs and metrics. Every port is published on the loopback
 # address only. Start it with `task dev:up`.
+#
+# Each network carries one kind of traffic:
+#   - bmc: gpsu alone, out to the iDRACs.
+#   - telemetry: logs and metrics between the services. It is internal, so
+#     nothing on it reaches beyond the host.
+#   - console: the loopback ports of Prometheus and Grafana.
 name: gpsu-dev
 
 services:
@@ -16,8 +22,11 @@ services:
     volumes:
       - ./gpsu.yaml:/etc/gpsu/config.yaml:ro
       - ./data:/var/lib/gpsu
+    # Each server's password is its own secret, named by that server's
+    # passwordFile in gpsu.yaml.
     secrets:
       - idrac-password
+    networks: [bmc, telemetry]
     ports:
       - 127.0.0.1:9465:9465
       - 127.0.0.1:6060:6060
@@ -35,6 +44,7 @@ services:
       # Alloy reads gpsu's container logs through the Docker API.
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy:/var/lib/alloy/data
+    networks: [telemetry]
     depends_on: [loki]
     restart: unless-stopped
 
@@ -43,6 +53,7 @@ services:
     command: ["-config.file=/etc/loki/local-config.yaml"]
     volumes:
       - loki:/loki
+    networks: [telemetry]
     restart: unless-stopped
 
   prometheus:
@@ -51,6 +62,7 @@ services:
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
       - prometheus:/prometheus
+    networks: [telemetry, console]
     ports:
       - 127.0.0.1:9090:9090
     restart: unless-stopped
@@ -68,10 +80,17 @@ services:
     volumes:
       - ./grafana:/etc/grafana/provisioning/datasources:ro
       - grafana:/var/lib/grafana
+    networks: [telemetry, console]
     ports:
       - 127.0.0.1:3000:3000
     depends_on: [loki, prometheus]
     restart: unless-stopped
+
+networks:
+  bmc:
+  telemetry:
+    internal: true
+  console:
 
 secrets:
   idrac-password:
