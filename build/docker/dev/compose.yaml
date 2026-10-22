@@ -1,0 +1,84 @@
+# A development stack: gpsu in observe mode beside a self-hosted collection
+# point for its logs and metrics. Every port is published on the loopback
+# address only. Start it with `task dev:up`.
+name: gpsu-dev
+
+services:
+  gpsu:
+    build:
+      # task dev:build lays out the binary and the Dockerfile here.
+      context: ../../../bin/docker
+    command: ["serve", "--config", "/etc/gpsu/config.yaml", "--observe"]
+    user: "${GPSU_UID:-1000}:${GPSU_GID:-1000}"
+    environment:
+      GPSU_LOG_FORMAT: json
+      GPSU_LOG_LEVEL: ${GPSU_LOG_LEVEL:-debug}
+    volumes:
+      - ./gpsu.yaml:/etc/gpsu/config.yaml:ro
+      - ./data:/var/lib/gpsu
+    secrets:
+      - idrac-password
+    ports:
+      - 127.0.0.1:9465:9465
+      - 127.0.0.1:6060:6060
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.21.1@sha256:4039c971193053a84e53dd9ed3e7d4561c069256b024631cd3498a353ed7ece8
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      # Alloy reads gpsu's container logs through the Docker API.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy:/var/lib/alloy/data
+    depends_on: [loki]
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - loki:/loki
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+    command: ["--config.file=/etc/prometheus/prometheus.yaml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus:/prometheus
+    ports:
+      - 127.0.0.1:9090:9090
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.4@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f
+    environment:
+      # Anyone who reaches the loopback port is an admin. That suits a
+      # workstation only.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana:/etc/grafana/provisioning/datasources:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - 127.0.0.1:3000:3000
+    depends_on: [loki, prometheus]
+    restart: unless-stopped
+
+secrets:
+  idrac-password:
+    file: ./secrets/idrac-password
+
+volumes:
+  alloy:
+  loki:
+  prometheus:
+  grafana:

@@ -218,3 +218,5 @@ gpsu is licensed under the [GNU Affero General Public License v3.0 or later](LIC
 ## Contributing
 
 Development commands and repo conventions live in [AGENTS.md](AGENTS.md).
+
+`task dev:up` runs gpsu in observe mode in Docker, beside a collection point for its logs and metrics. Alloy ships its JSON logs to Loki. Prometheus scrapes its metrics, and Grafana shows both at `http://127.0.0.1:3000`. Copy `build/docker/dev/gpsu.example.yaml` to `gpsu.yaml` beside it and set your iDRAC first. Put the iDRAC password in `build/docker/dev/secrets/idrac-password`. Both stay out of git. Every port is published on the loopback address only.

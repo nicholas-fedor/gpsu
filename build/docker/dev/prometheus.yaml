@@ -1,0 +1,8 @@
+# Scrapes gpsu's metrics listener.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: gpsu
+    static_configs:
+      - targets: ["gpsu:9465"]

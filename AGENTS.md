@@ -19,6 +19,8 @@ task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
 task changelog      # regenerate CHANGELOG.md with git-cliff
+task dev:up         # gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana
+task dev:down       # stop that stack and keep its data
 ```
 
 Single package: `go test ./internal/cmd -run TestNewRoot`.

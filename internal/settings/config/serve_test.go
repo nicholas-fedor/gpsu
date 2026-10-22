@@ -5,6 +5,8 @@ package config
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -265,4 +267,23 @@ func TestServeValidate(t *testing.T) {
 	for _, invalid := range []Target{target(ipmi.PrivilegeUser, false), target(ipmi.PrivilegeOperator, false)} {
 		require.ErrorIs(t, (&Serve{Targets: []Target{invalid}}).Validate(), ErrInvalidSetting)
 	}
+}
+
+// TestDevExample covers the development stack's example configuration. It
+// loads and passes validation, so the stack starts from it.
+func TestDevExample(t *testing.T) {
+	t.Parallel()
+
+	example, err := os.ReadFile(filepath.Join("..", "..", "..", "build", "docker", "dev", "gpsu.example.yaml"))
+	require.NoError(t, err)
+
+	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
+		"config.yaml": string(example), "/run/secrets/idrac-password": "p",
+	}))
+	require.NoError(t, err)
+	require.NoError(t, serve.Validate())
+	require.Len(t, serve.Targets, 1)
+	assert.True(t, serve.Targets[0].Control.Observe)
+	assert.Equal(t, ipmi.PrivilegeUser, serve.Targets[0].Session.Privilege)
+	assert.Equal(t, ":6060", serve.Profiling.Listen)
 }

@@ -232,3 +232,38 @@ tasks:
     desc: "Remove build artifacts"
     cmds:
       - rm -rf bin/ dist/ coverage.out coverage.gate.out
+
+  dev:build:
+    desc: "Build the Linux binary and lay out the development stack's image context"
+    vars:
+      ARCH:
+        sh: go env GOARCH
+    cmds:
+      - GOOS=linux GOARCH={{.ARCH}} go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/docker/linux/{{.ARCH}}/gpsu .
+      - cp build/docker/Dockerfile bin/docker/Dockerfile
+
+  dev:up:
+    desc: "Run gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana in Docker"
+    dir: build/docker/dev
+    preconditions:
+      - sh: test -f gpsu.yaml
+        msg: "Copy build/docker/dev/gpsu.example.yaml to gpsu.yaml and set your iDRAC first"
+      - sh: test -f secrets/idrac-password
+        msg: "Put the iDRAC password in build/docker/dev/secrets/idrac-password first"
+    cmds:
+      - task: dev:build
+      - mkdir -p data
+      - GPSU_UID=$(id -u) GPSU_GID=$(id -g) docker compose up --build --detach
+      - echo "Grafana http://127.0.0.1:3000  Prometheus http://127.0.0.1:9090  pprof http://127.0.0.1:6060/debug/pprof/"
+
+  dev:down:
+    desc: "Stop the development stack and keep its data"
+    dir: build/docker/dev
+    cmds:
+      - docker compose down
+
+  dev:logs:
+    desc: "Follow gpsu's logs in the development stack"
+    dir: build/docker/dev
+    cmds:
+      - docker compose logs --follow gpsu
