@@ -24,6 +24,13 @@ vars:
     sh: go env GOBIN | grep . || echo "$(go env GOPATH)/bin"
   PKGS:
     sh: go list ./... | grep -v /mocks$ | tr '\n' ' '
+  # Front-end tools are pinned by version and SHA-256. Tailwind runs as its
+  # standalone binary, so there is no Node toolchain.
+  TAILWIND_VERSION: 4.3.3
+  TAILWIND: bin/tools/tailwindcss-v{{.TAILWIND_VERSION}}
+  HTMX_VERSION: 4.0.0
+  HTMX_SHA256: 858d5fb806ed3003704bc9c9a7fc7aad15213dcfc78c5b78b005fff4211ce57c
+  UI: internal/web/ui
 
 env:
   CGO_ENABLED: "0"
@@ -67,6 +74,44 @@ tasks:
       - golangci-lint fmt --config build/golangci-lint/golangci-lint.yaml ./...
       - betteralign -apply ./...
 
+  generate:
+    desc: "Generate the templ components, then build the stylesheet from them"
+    deps: [tools:tailwind]
+    cmds:
+      - go tool templ generate -path {{.UI}} -log-level warn
+      - '{{.TAILWIND}} --input {{.UI}}/styles/app.css --output {{.UI}}/static/app.css --minify 2>/dev/null'
+
+  tools:tailwind:
+    desc: "Download the pinned Tailwind CSS standalone binary and check its SHA-256"
+    status:
+      - test -x {{.TAILWIND}}
+    cmds:
+      - |
+        case "$(uname -s)-$(uname -m)" in
+          Linux-x86_64) asset=linux-x64 sum=dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367360babc313a ;;
+          Linux-aarch64) asset=linux-arm64 sum=55fd0b241214eff3de1e8ee4f22796662f2d2e7a49bcfca7477cfd0bac398195 ;;
+          Darwin-arm64) asset=macos-arm64 sum=cdf646702987a743464dff4d9c60fd4480d1c1e73dd819a9a67f1078815dce9d ;;
+          Darwin-x86_64) asset=macos-x64 sum=7922e0953f2110c05976e3bf58f14e643d90427575e766b7d433f5f80cbee7e1 ;;
+          *) echo "tools:tailwind: no Tailwind binary for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+        esac
+        mkdir -p bin/tools
+        curl -fsSL -o {{.TAILWIND}}.download \
+          "https://github.com/tailwindlabs/tailwindcss/releases/download/v{{.TAILWIND_VERSION}}/tailwindcss-$asset"
+        echo "$sum  {{.TAILWIND}}.download" | shasum -a 256 -c - >/dev/null
+        chmod +x {{.TAILWIND}}.download
+        mv {{.TAILWIND}}.download {{.TAILWIND}}
+
+  vendor:htmx:
+    desc: "Vendor htmx and its SSE extension from the pinned release, checking its SHA-256"
+    cmds:
+      - |
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        curl -fsSL -o "$work/htmx.zip" \
+          "https://github.com/bigskysoftware/htmx/releases/download/v{{.HTMX_VERSION}}/htmx-{{.HTMX_VERSION}}-dist.zip"
+        echo "{{.HTMX_SHA256}}  $work/htmx.zip" | shasum -a 256 -c - >/dev/null
+        unzip -q -o -j "$work/htmx.zip" dist/htmx.min.js dist/ext/hx-sse.min.js -d {{.UI}}/static
+
   vet:
     desc: "Run go vet"
     cmds:
@@ -96,9 +141,12 @@ tasks:
       CGO_ENABLED: "1"
     cmds:
       - go test -race -count=1 -coverprofile=coverage.out {{.PKGS}}
-      - go tool cover -func=coverage.out
+      # Generated templ code is left out of the gate. Render tests cover the
+      # components, and the generator's own branches are not gpsu's.
+      - grep -v '_templ\.go:' coverage.out > coverage.gate.out
+      - go tool cover -func=coverage.gate.out
       - |
-        go tool cover -func=coverage.out \
+        go tool cover -func=coverage.gate.out \
           | awk -v min={{.COVERAGE_MIN}} '/^total:/ { gsub(/%/, "", $3);
               if ($3 + 0 < min + 0) {
                 printf "coverage %.1f%% is below the %s%% gate\n", $3, min
@@ -165,8 +213,9 @@ tasks:
       - goreleaser release --snapshot --clean --skip=sign --config build/goreleaser/goreleaser.yaml
 
   check:
-    desc: "Run fmt, vet, modernize, test, lint, then vuln"
+    desc: "Run generate, fmt, vet, modernize, test, lint, then vuln"
     cmds:
+      - task: generate
       - task: fmt
       - task: vet
       - task: modernize
@@ -177,4 +226,4 @@ tasks:
   clean:
     desc: "Remove build artifacts"
     cmds:
-      - rm -rf bin/ dist/ coverage.out
+      - rm -rf bin/ dist/ coverage.out coverage.gate.out

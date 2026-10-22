@@ -7,7 +7,8 @@ Fan control for Dell PowerEdge servers over IPMI. Go 1.27, Cobra, its own IPMI 2
 Taskfile, not Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
 
 ```bash
-task check          # fmt, vet, modernize, test, lint, vuln: run before every commit
+task check          # generate, fmt, vet, modernize, test, lint, vuln: run before every commit
+task generate       # templ components, then the Tailwind stylesheet
 task build          # static binary in bin/gpsu
 task test           # -race over every package, then the 80% coverage gate
 task test:e2e       # ipmitool in Docker against the fake BMC
@@ -16,6 +17,7 @@ task fmt            # golangci-lint fmt, then betteralign -apply
 task modernize      # fails when go fix would change code, and FIX=true applies it
 task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
+task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
 task changelog      # regenerate CHANGELOG.md with git-cliff
 ```
 
@@ -24,6 +26,8 @@ Single package: `go test ./internal/cmd -run TestNewRoot`.
 ## Generated code
 
 Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
+
+The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `static/app.css`: edit the `.templ` files and `styles/app.css`, run `task generate`, and commit what it writes, so `go build` works from a clean clone. Tailwind runs as its standalone binary, pinned by version and SHA-256 in the Taskfile, so there is no Node toolchain. htmx is vendored the same way by `task vendor:htmx` and is the only JavaScript. Generated templ code is left out of the coverage gate, and render tests cover the components.
 
 ## Test tiers
 

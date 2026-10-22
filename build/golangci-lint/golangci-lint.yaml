@@ -3775,6 +3775,7 @@ linters:
       extra-ignore-sigs:
         - .NewError(
         - .JSON(
+        - fiber/v3.Ctx).Send(
         - .Next(
         - .SendStatus(
         - .To(

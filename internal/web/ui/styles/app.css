@@ -1,0 +1,174 @@
+/*
+ * gpsu's stylesheet. Tailwind builds it into static/app.css from the
+ * components it finds in the .templ files. Each theme sets the same tokens:
+ * light by default, dark when a user picks it, and the device's choice when a
+ * user picks the system theme, which leaves data-theme unset.
+ */
+
+@import "tailwindcss" source(none);
+
+@source "../**/*.templ";
+@source "../**/*.go";
+
+:root {
+  --gpsu-bg: #F5F6F8;
+  --gpsu-surface: #FFFFFF;
+  --gpsu-surface-muted: #EEF1F4;
+  --gpsu-border: #DDE2E8;
+  --gpsu-border-strong: #C3CAD3;
+  --gpsu-text: #141922;
+  --gpsu-text-muted: #576170;
+  --gpsu-text-subtle: #8B94A3;
+  --gpsu-accent: #0E7490;
+  --gpsu-accent-hover: #155E75;
+  --gpsu-accent-soft: #E0F2F6;
+  --gpsu-on-accent: #FFFFFF;
+  --gpsu-ok: #15803D;
+  --gpsu-ok-soft: #DCFCE7;
+  --gpsu-warn: #B45309;
+  --gpsu-warn-soft: #FEF3C7;
+  --gpsu-warn-text: #78350F;
+  --gpsu-critical: #B91C1C;
+  --gpsu-critical-soft: #FEE2E2;
+  --gpsu-critical-text: #7F1D1D;
+  --gpsu-info: #1D4ED8;
+  --gpsu-info-soft: #DBEAFE;
+  --gpsu-info-text: #1E3A8A;
+  --gpsu-nav-bg: #0F172A;
+  --gpsu-nav-text: #CBD5E1;
+  --gpsu-nav-active: #1E293B;
+  --gpsu-series-cpu1: #0E7490;
+  --gpsu-series-cpu2: #7C3AED;
+  --gpsu-series-inlet: #15803D;
+  --gpsu-series-exhaust: #C2410C;
+  --gpsu-series-fan: #64748B;
+  --gpsu-series-power: #DB2777;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --gpsu-bg: #0B0F17;
+  --gpsu-surface: #121826;
+  --gpsu-surface-muted: #1A2232;
+  --gpsu-border: #263042;
+  --gpsu-border-strong: #3A475E;
+  --gpsu-text: #E6EAF0;
+  --gpsu-text-muted: #9AA6B8;
+  --gpsu-text-subtle: #6E7A8D;
+  --gpsu-accent: #2BB3D1;
+  --gpsu-accent-hover: #4CC4DF;
+  --gpsu-accent-soft: #0D3440;
+  --gpsu-on-accent: #04161C;
+  --gpsu-ok: #34D399;
+  --gpsu-ok-soft: #0F2E24;
+  --gpsu-warn: #F5A524;
+  --gpsu-warn-soft: #33250B;
+  --gpsu-warn-text: #FDE68A;
+  --gpsu-critical: #F87171;
+  --gpsu-critical-soft: #3A1518;
+  --gpsu-critical-text: #FECACA;
+  --gpsu-info: #60A5FA;
+  --gpsu-info-soft: #12284A;
+  --gpsu-info-text: #BFDBFE;
+  --gpsu-nav-bg: #080B12;
+  --gpsu-nav-text: #CBD5E1;
+  --gpsu-nav-active: #1A2232;
+  --gpsu-series-cpu1: #22D3EE;
+  --gpsu-series-cpu2: #A78BFA;
+  --gpsu-series-inlet: #4ADE80;
+  --gpsu-series-exhaust: #FB923C;
+  --gpsu-series-fan: #94A3B8;
+  --gpsu-series-power: #F472B6;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --gpsu-bg: #0B0F17;
+    --gpsu-surface: #121826;
+    --gpsu-surface-muted: #1A2232;
+    --gpsu-border: #263042;
+    --gpsu-border-strong: #3A475E;
+    --gpsu-text: #E6EAF0;
+    --gpsu-text-muted: #9AA6B8;
+    --gpsu-text-subtle: #6E7A8D;
+    --gpsu-accent: #2BB3D1;
+    --gpsu-accent-hover: #4CC4DF;
+    --gpsu-accent-soft: #0D3440;
+    --gpsu-on-accent: #04161C;
+    --gpsu-ok: #34D399;
+    --gpsu-ok-soft: #0F2E24;
+    --gpsu-warn: #F5A524;
+    --gpsu-warn-soft: #33250B;
+    --gpsu-warn-text: #FDE68A;
+    --gpsu-critical: #F87171;
+    --gpsu-critical-soft: #3A1518;
+    --gpsu-critical-text: #FECACA;
+    --gpsu-info: #60A5FA;
+    --gpsu-info-soft: #12284A;
+    --gpsu-info-text: #BFDBFE;
+    --gpsu-nav-bg: #080B12;
+    --gpsu-nav-text: #CBD5E1;
+    --gpsu-nav-active: #1A2232;
+    --gpsu-series-cpu1: #22D3EE;
+    --gpsu-series-cpu2: #A78BFA;
+    --gpsu-series-inlet: #4ADE80;
+    --gpsu-series-exhaust: #FB923C;
+    --gpsu-series-fan: #94A3B8;
+    --gpsu-series-power: #F472B6;
+
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--gpsu-bg);
+  --color-surface: var(--gpsu-surface);
+  --color-surface-muted: var(--gpsu-surface-muted);
+  --color-border: var(--gpsu-border);
+  --color-border-strong: var(--gpsu-border-strong);
+  --color-text: var(--gpsu-text);
+  --color-text-muted: var(--gpsu-text-muted);
+  --color-text-subtle: var(--gpsu-text-subtle);
+  --color-accent: var(--gpsu-accent);
+  --color-accent-hover: var(--gpsu-accent-hover);
+  --color-accent-soft: var(--gpsu-accent-soft);
+  --color-on-accent: var(--gpsu-on-accent);
+  --color-ok: var(--gpsu-ok);
+  --color-ok-soft: var(--gpsu-ok-soft);
+  --color-warn: var(--gpsu-warn);
+  --color-warn-soft: var(--gpsu-warn-soft);
+  --color-warn-text: var(--gpsu-warn-text);
+  --color-critical: var(--gpsu-critical);
+  --color-critical-soft: var(--gpsu-critical-soft);
+  --color-critical-text: var(--gpsu-critical-text);
+  --color-info: var(--gpsu-info);
+  --color-info-soft: var(--gpsu-info-soft);
+  --color-info-text: var(--gpsu-info-text);
+  --color-nav-bg: var(--gpsu-nav-bg);
+  --color-nav-text: var(--gpsu-nav-text);
+  --color-nav-active: var(--gpsu-nav-active);
+  --color-series-cpu1: var(--gpsu-series-cpu1);
+  --color-series-cpu2: var(--gpsu-series-cpu2);
+  --color-series-inlet: var(--gpsu-series-inlet);
+  --color-series-exhaust: var(--gpsu-series-exhaust);
+  --color-series-fan: var(--gpsu-series-fan);
+  --color-series-power: var(--gpsu-series-power);
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--gpsu-bg);
+    color: var(--gpsu-text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gpsu-accent);
+    outline-offset: 2px;
+  }
+}

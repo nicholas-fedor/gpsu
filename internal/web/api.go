@@ -28,6 +28,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
 // Authenticator signs users in and verifies bearer tokens. [auth.Authenticator]
@@ -406,6 +407,8 @@ func (s *App) routes() {
 		TrustedOrigins: []string{s.deps.PublicURL.Scheme + "://" + s.deps.PublicURL.Host},
 		IdleTimeout:    sessionIdle,
 	})
+
+	s.app.Get(ui.AssetPrefix+"*", staticAsset)
 
 	signIn := s.app.Group("/auth", limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}),
 		sessions, forgery)
