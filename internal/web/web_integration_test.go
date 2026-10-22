@@ -14,6 +14,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -460,6 +461,51 @@ func TestIntegrationOverride(t *testing.T) {
 	response, _ = operator.send(t, http.MethodPost, "/servers/r730xd/override", form.Encode(), formHeader)
 	require.Equal(t, http.StatusSeeOther, response.StatusCode)
 	assert.InDelta(t, 50, site.book.Get("r730xd").Percent, 0)
+}
+
+// TestIntegrationAccount covers the My account page against the real
+// services. Saved preferences change how the page looks. An admin's new token
+// works as a bearer token. Signing out everywhere ends the browser's session.
+func TestIntegrationAccount(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+
+	response, body := admin.send(t, http.MethodGet, "/account", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "What you can do")
+	assert.Contains(t, body, "This browser")
+
+	csrf := admin.csrf(t)
+	form := url.Values{
+		"_csrf": {csrf}, "theme": {"dark"}, "temperature": {"celsius"}, "clock": {"24h"}, "defaultRange": {"24h"},
+	}
+
+	response, _ = admin.send(t, http.MethodPost, "/account/preferences", form.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = admin.send(t, http.MethodGet, "/account?done=preferences", "", nil)
+	assert.Contains(t, body, `data-theme="dark"`)
+	assert.Contains(t, body, "Preferences saved.")
+
+	response, body = admin.send(t, http.MethodPost, "/account/tokens",
+		url.Values{"_csrf": {csrf}, "name": {"cron"}, "lifetime": {"168h0m0s"}}.Encode(), formHeader)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	secret := regexp.MustCompile(`value="(gpsu_[^"]+)"`).FindStringSubmatch(body)
+	require.Len(t, secret, 2)
+
+	response, _ = admin.send(t, http.MethodGet, "/api/v1/me", "", http.Header{"Authorization": {"Bearer " + secret[1]}})
+	assert.Equal(t, http.StatusOK, response.StatusCode, "the new token works")
+
+	response, body = admin.send(t, http.MethodPost, "/account/sign-out", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "Signed out")
+
+	response, _ = admin.send(t, http.MethodGet, "/account", "", nil)
+	assert.Equal(t, http.StatusSeeOther, response.StatusCode, "the browser must sign in again")
 }
 
 // TestIntegrationDashboard covers a dashboard built over the API and drawn

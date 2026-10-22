@@ -119,6 +119,33 @@ var capabilities = []Capability{
 	SeeConnection, HandToIDRAC, CreateTokens,
 }
 
+// capabilityLabels say what each capability lets a role do.
+var capabilityLabels = map[Capability]string{
+	SeeSharedDashboards: "See shared dashboards",
+	BuildDashboards:     "Build your own dashboards",
+	ShareDashboards:     "Share dashboards with everyone",
+	ChartReadings:       "Chart temperatures, fans, and power",
+	ChartControl:        "See who controls the fans and every hand-off",
+	SeeOverrideActors:   "See who set an override",
+	SeeConnection:       "See connection health",
+	HandToIDRAC:         "Hand a server to the iDRAC",
+	CreateTokens:        "Create API tokens",
+}
+
+// ranges lists every range, from the shortest.
+var ranges = []Range{RangeHour, RangeSixHours, RangeDay, RangeWeek, RangeMonth, RangeYear, RangeAll}
+
+// rangeLabels name each range.
+var rangeLabels = map[Range]string{
+	RangeHour:     "1 hour",
+	RangeSixHours: "6 hours",
+	RangeDay:      "24 hours",
+	RangeWeek:     "7 days",
+	RangeMonth:    "30 days",
+	RangeYear:     "1 year",
+	RangeAll:      "Everything kept",
+}
+
 // rangeDurations maps each range to its length. [RangeAll] has no length, so
 // it has no entry.
 //
@@ -138,6 +165,14 @@ var rangeDurations = map[Range]time.Duration{
 //   - []Capability: the capabilities, in the order the Access page lists them.
 func Capabilities() []Capability {
 	return slices.Clone(capabilities)
+}
+
+// Ranges returns every range.
+//
+// Returns:
+//   - []Range: the ranges, from the shortest.
+func Ranges() []Range {
+	return slices.Clone(ranges)
 }
 
 // DefaultLimits returns the limits that apply until an admin changes them.
@@ -175,6 +210,36 @@ func DefaultPolicy(role auth.Role) Policy {
 	}
 
 	return policy
+}
+
+// Label says what a capability lets a role do, as the web pages list it.
+//
+// Returns:
+//   - string: the label, or the capability's name for one this package
+//     does not define.
+func (c Capability) Label() string {
+	if label, ok := capabilityLabels[c]; ok {
+		return label
+	}
+
+	return string(c)
+}
+
+// Allows reports whether the role may chart the whole of a range.
+//
+// Parameters:
+//   - span: the range.
+//
+// Returns:
+//   - bool: true when the role's longest range covers it.
+func (p Policy) Allows(span Range) bool {
+	if span == RangeAll {
+		return p.LongestRange == RangeAll
+	}
+
+	length, ok := span.Duration()
+
+	return ok && p.Clamp(length) == length
 }
 
 // Can reports whether the role has a capability.
@@ -224,6 +289,19 @@ func (r Range) Duration() (time.Duration, bool) {
 	length, ok := rangeDurations[r]
 
 	return length, ok
+}
+
+// Label names a range, such as "24 hours".
+//
+// Returns:
+//   - string: the name, or the range itself for one this package does not
+//     define.
+func (r Range) Label() string {
+	if label, ok := rangeLabels[r]; ok {
+		return label
+	}
+
+	return string(r)
 }
 
 // Valid reports a known range.

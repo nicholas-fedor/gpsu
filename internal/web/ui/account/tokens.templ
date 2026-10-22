@@ -1,0 +1,100 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package account
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+
+// tokensCard lists the user's API tokens with a way to revoke each one. It
+// holds the form that creates a token when the role may.
+templ tokensCard(tokens Tokens, csrf string) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="tokens-title">
+		<header class="flex flex-col gap-0.5">
+			<h2 id="tokens-title" class="text-base font-semibold">My API tokens</h2>
+			<p class="text-text-muted">For scripts. { tokens.Access }.</p>
+		</header>
+		if len(tokens.List) == 0 {
+			<p class="py-3 text-text-muted">No tokens yet.</p>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-3 py-2">Name</th>
+							<th class="px-3 py-2">Last used</th>
+							<th class="px-3 py-2">Expires</th>
+							<th class="px-3 py-2"><span class="sr-only">Action</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, token := range tokens.List {
+							<tr class="border-t border-border">
+								<td class="px-3 py-2">
+									<span class="flex flex-col">
+										<span class="font-semibold">{ token.Name }</span>
+										<span class="font-mono text-xs text-text-subtle">id { token.ID }</span>
+									</span>
+								</td>
+								<td class="whitespace-nowrap px-3 py-2 font-mono">{ token.LastUsed }</td>
+								<td class={ "whitespace-nowrap px-3 py-2 font-mono", templ.KV("text-warn-text", token.Soon) }>{ token.Expires }</td>
+								<td class="px-3 py-2 text-right">
+									<form method="post" action={ templ.SafeURL("/account/tokens/" + token.ID + "/revoke") }>
+										<input type="hidden" name={ layout.CSRFField } value={ csrf }/>
+										<button type="submit" class="rounded-md border border-critical px-2.5 py-1 text-xs font-semibold text-critical hover:bg-critical-soft">Revoke</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if tokens.CanCreate {
+			<form method="post" action="/account/tokens" class="flex flex-wrap items-end gap-3 border-t border-border pt-4">
+				<input type="hidden" name={ layout.CSRFField } value={ csrf }/>
+				<label class="flex min-w-48 flex-1 flex-col gap-1.5">
+					<span class="text-xs font-medium text-text-muted">Name</span>
+					<input type="text" name="name" required maxlength="100" placeholder="home-assistant" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="text-xs font-medium text-text-muted">Expires in</span>
+					<select name="lifetime" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+						for _, option := range tokens.Lifetimes {
+							<option value={ option.Value } selected?={ option.Value == tokens.Lifetime }>{ option.Label }</option>
+						}
+					</select>
+				</label>
+				<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Create token</button>
+			</form>
+		}
+	</section>
+}
+
+// createdDialog shows a new token's secret, the only time gpsu shows it.
+templ createdDialog(created Created) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center bg-black/50 pt-32">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="created-title"
+			aria-describedby="created-warning"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="created-title" class="text-lg font-semibold">Copy your new token</h2>
+			<p id="created-warning" class="rounded-lg bg-warn-soft px-4 py-3 text-warn-text">
+				This is the only time gpsu shows it. Store it now. If it is lost, revoke it and create another.
+			</p>
+			<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+				<dt class="text-text-muted">Name</dt>
+				<dd class="text-right">{ created.Name }</dd>
+				<dt class="text-text-muted">Access</dt>
+				<dd class="text-right">{ created.Access }</dd>
+				<dt class="text-text-muted">Expires</dt>
+				<dd class="text-right font-mono">{ created.Expires }</dd>
+			</dl>
+			<input type="text" readonly value={ created.Secret } aria-label="Token" class="w-full rounded-md border border-border-strong bg-surface-muted px-3 py-2 font-mono text-xs"/>
+			<p class="font-mono text-xs text-text-muted">Send it as Authorization: Bearer &lt;token&gt;</p>
+			<a href="/account" class="self-end rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Done</a>
+		</section>
+	</div>
+}

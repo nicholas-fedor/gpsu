@@ -8,6 +8,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/account"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
@@ -15,10 +16,12 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 )
 
-// Users reads the signed-in user's preferences and other users' names.
+// Users reads and changes the signed-in user's account and reads other
+// users' names.
 type Users interface {
 	frame.Users
 	overview.Users
+	account.Users
 }
 
 // Deps are what the pages draw from.
@@ -82,4 +85,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
 	stream.New(stream.Deps{Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs}).Register(routes)
+	account.New(account.Deps{
+		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Live: s.deps.Live,
+	}).Register(routes)
 }

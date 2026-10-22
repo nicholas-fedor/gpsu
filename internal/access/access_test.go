@@ -111,3 +111,44 @@ func TestResolve(t *testing.T) {
 	})
 	assert.Equal(t, DefaultPolicy(auth.RoleAdmin), admin)
 }
+
+// TestLabels covers the words the web pages use. Every capability and every
+// range has its own label. An unknown one shows as itself.
+func TestLabels(t *testing.T) {
+	t.Parallel()
+
+	seen := make(map[string]bool)
+
+	for _, capability := range Capabilities() {
+		label := capability.Label()
+		assert.NotEqual(t, string(capability), label, "%+v", capability)
+		assert.False(t, seen[label], "%s has its own label", capability)
+		seen[label] = true
+	}
+
+	assert.Equal(t, "unknown", Capability("unknown").Label())
+
+	assert.Equal(t, "24 hours", RangeDay.Label())
+	assert.Equal(t, "2w", Range("2w").Label())
+
+	for _, span := range Ranges() {
+		assert.True(t, span.Valid(), "%+v", span)
+		assert.NotEqual(t, string(span), span.Label(), "%+v", span)
+	}
+}
+
+// TestAllows covers which ranges a role may chart whole. Viewers stop at a
+// day. A role whose longest range is everything may chart all of it.
+func TestAllows(t *testing.T) {
+	t.Parallel()
+
+	viewer := DefaultPolicy(auth.RoleViewer)
+	assert.True(t, viewer.Allows(RangeDay))
+	assert.False(t, viewer.Allows(RangeWeek))
+	assert.False(t, viewer.Allows(RangeAll))
+	assert.False(t, viewer.Allows("2w"))
+
+	viewer.LongestRange = RangeAll
+	assert.True(t, viewer.Allows(RangeAll))
+	assert.True(t, viewer.Allows(RangeYear))
+}

@@ -1,0 +1,90 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package account
+
+import (
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+)
+
+// Choices of the preferences form's radio buttons.
+var (
+	// themes are the themes to choose from.
+	themes = []Option{{Value: "system", Label: "System"}, {Value: "light", Label: "Light"}, {Value: "dark", Label: "Dark"}}
+
+	// temperatures are the temperature units to choose from.
+	temperatures = []Option{{Value: "celsius", Label: "°C"}, {Value: "fahrenheit", Label: "°F"}}
+
+	// clocks are the clocks to choose from.
+	clocks = []Option{{Value: "24h", Label: "24-hour"}, {Value: "12h", Label: "12-hour"}}
+)
+
+// preferencesCard is the form that saves the user's preferences.
+templ preferencesCard(form Preferences, csrf string) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="preferences-title">
+		<h2 id="preferences-title" class="text-base font-semibold">Preferences</h2>
+		<form method="post" action="/account/preferences" class="flex flex-col gap-4">
+			<input type="hidden" name={ layout.CSRFField } value={ csrf }/>
+			<fieldset class="flex flex-col gap-1.5">
+				<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
+					Theme
+					@ui.InfoTip("theme-tip", "System follows your device's light or dark setting.")
+				</legend>
+				@segmented("theme", themes, form.Theme)
+			</fieldset>
+			<div class="flex flex-wrap gap-6">
+				<fieldset class="flex flex-col gap-1.5">
+					<legend class="mb-1.5 text-xs font-medium text-text-muted">Temperature</legend>
+					@segmented("temperature", temperatures, form.Temperature)
+				</fieldset>
+				<fieldset class="flex flex-col gap-1.5">
+					<legend class="mb-1.5 text-xs font-medium text-text-muted">Clock</legend>
+					@segmented("clock", clocks, form.Clock)
+				</fieldset>
+			</div>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				@selectField("timeZone", "Time zone", "", form.Zones, form.TimeZone)
+				@selectField("startDashboard", "Start page", "", form.Dashboards, form.StartDashboard)
+				@selectField("defaultRange", "Default chart range", "Charts open at this range.", form.Ranges, form.DefaultRange)
+			</div>
+			<label class="flex items-center justify-between gap-3">
+				<span class="flex items-center gap-1.5">
+					Live updates
+					@ui.InfoTip("live-tip", "Pages update as new readings arrive. Turn this off to keep a page still.")
+				</span>
+				<input type="checkbox" name="live" value="on" checked?={ form.Live } class="size-4 accent-accent"/>
+			</label>
+			<button type="submit" class="self-end rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save preferences</button>
+		</form>
+	</section>
+}
+
+// segmented draws radio buttons as one segmented control.
+templ segmented(name string, options []Option, chosen string) {
+	<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+		for _, option := range options {
+			<label class="cursor-pointer">
+				<input type="radio" name={ name } value={ option.Value } checked?={ option.Value == chosen } class="peer sr-only"/>
+				<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+			</label>
+		}
+	</div>
+}
+
+// selectField draws a labeled select, with an info tip when it has help.
+templ selectField(name, label, help string, options []Option, chosen string) {
+	<label class="flex flex-col gap-1.5">
+		<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
+			{ label }
+			if help != "" {
+				@ui.InfoTip(name+"-tip", help)
+			}
+		</span>
+		<select name={ name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+			for _, option := range options {
+				<option value={ option.Value } selected?={ option.Value == chosen }>{ option.Label }</option>
+			}
+		</select>
+	</label>
+}

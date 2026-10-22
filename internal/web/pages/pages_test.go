@@ -56,13 +56,16 @@ func status(t *testing.T, app *fiber.App, target string) int {
 }
 
 // TestRegister covers every page package mounted behind the guards it was
-// given. The Overview, a server's page, and the live stream all answer. A
-// guard that refuses stops every page.
+// given. Every page answers, and so does the live stream. A guard that
+// refuses stops every page.
 func TestRegister(t *testing.T) {
 	t.Parallel()
 
 	people := mocks.NewMockUsers(t)
 	people.EXPECT().Preferences(mock.Anything, "viewer").Return(users.DefaultPreferences(), nil)
+	people.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam", Role: auth.RoleViewer}, nil)
+	people.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
+	people.EXPECT().Tokens(mock.Anything, "viewer").Return(nil, nil)
 
 	builtIn := dashboards.Dashboard{ID: dashboards.DefaultID, Name: "Overview", Layout: dashboards.Layout{}}
 	boards := overviewMocks.NewMockDashboards(t)
@@ -95,6 +98,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status(t, app, "/"))
 	assert.Equal(t, http.StatusOK, status(t, app, "/dashboards/default"))
 	assert.Equal(t, http.StatusOK, status(t, app, "/servers/"+pagetest.Server))
+	assert.Equal(t, http.StatusOK, status(t, app, "/account"))
 
 	hub.Close()
 	assert.Equal(t, http.StatusOK, status(t, app, "/live"), "the stream ends at once when the live state is closed")
@@ -102,7 +106,7 @@ func TestRegister(t *testing.T) {
 	refused := fiber.New()
 	New(deps).Register(refused, func(fiber.Ctx) error { return fiber.ErrUnauthorized })
 
-	for _, target := range []string{"/", "/servers/" + pagetest.Server, "/live"} {
+	for _, target := range []string{"/", "/servers/" + pagetest.Server, "/live", "/account"} {
 		assert.Equal(t, http.StatusUnauthorized, status(t, refused, target), target)
 	}
 }

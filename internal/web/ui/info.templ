@@ -1,0 +1,17 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+// InfoTip is a small "i" button that opens a note. The note is a native
+// popover, so it needs no script. It keeps longer help out of the way of a
+// field's short label.
+templ InfoTip(id, text string) {
+	<button
+		type="button"
+		popovertarget={ id }
+		class="inline-flex size-4 items-center justify-center rounded-full border border-border-strong text-[10px] leading-none text-text-muted hover:text-text"
+		aria-label="More about this"
+	>i</button>
+	<div id={ id } popover class="max-w-xs rounded-lg border border-border bg-surface p-3 text-text shadow-lg">{ text }</div>
+}

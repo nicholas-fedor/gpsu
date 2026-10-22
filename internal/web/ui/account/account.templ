@@ -1,0 +1,87 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package account
+
+import (
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+)
+
+// Page draws the My account page.
+templ Page(view View) {
+	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center gap-3">
+				<h1 class="text-2xl font-semibold">My account</h1>
+				<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
+			</div>
+			<p class="text-text-muted">
+				{ view.Name }
+				if view.Email != "" {
+					· { view.Email }
+				}
+			</p>
+		</div>
+		<form method="post" action="/account/sign-out" class="flex flex-col items-end gap-1">
+			<input type="hidden" name={ layout.CSRFField } value={ view.CSRFToken }/>
+			<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Sign out everywhere</button>
+			<span class="text-xs text-text-subtle">Ends every login and token, this one too.</span>
+		</form>
+	</header>
+	if view.Error != "" {
+		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ view.Error }</p>
+	}
+	if view.Notice != "" {
+		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok" role="status">{ view.Notice }</p>
+	}
+	if view.Created != nil {
+		@createdDialog(*view.Created)
+	}
+	<div class="grid grid-cols-12 gap-6">
+		<div class="col-span-12 flex flex-col gap-6 xl:col-span-8">
+			@preferencesCard(view.Preferences, view.CSRFToken)
+			@loginsCard(view.Logins, view.CSRFToken)
+			if view.Tokens != nil {
+				@tokensCard(*view.Tokens, view.CSRFToken)
+			}
+		</div>
+		<aside class="col-span-12 xl:col-span-4">
+			@abilitiesCard(view)
+		</aside>
+	</div>
+}
+
+// abilitiesCard says what the user's role may and may not do.
+templ abilitiesCard(view View) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="abilities-title">
+		<h2 id="abilities-title" class="text-base font-semibold">What you can do</h2>
+		<p class="flex items-center gap-2 text-text-muted">
+			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
+			{ view.RoleFrom }
+		</p>
+		<ul class="flex flex-col gap-2">
+			for _, ability := range view.Abilities {
+				<li class="flex items-start gap-2">
+					if ability.Granted {
+						<span class="w-4 shrink-0 text-accent" aria-hidden="true">✓</span>
+						<span class="flex flex-col">
+							{ ability.Label }
+							if ability.Note != "" {
+								<span class="text-xs text-text-subtle">{ ability.Note }</span>
+							}
+						</span>
+						<span class="sr-only">(allowed)</span>
+					} else {
+						<span class="w-4 shrink-0 text-text-subtle" aria-hidden="true">–</span>
+						<span class="text-text-muted">{ ability.Label }</span>
+						<span class="sr-only">(not allowed)</span>
+					}
+				</li>
+			}
+		</ul>
+		if view.AskAdmin {
+			<p class="text-xs text-text-subtle">Need more? Ask an admin.</p>
+		}
+	</section>
+}
