@@ -24,6 +24,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -196,7 +197,10 @@ func newFixture(t *testing.T) *fixture {
 			Users: users.New(users.Config{
 				Access: roles, Store: history, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
 			}),
-			Access:   roles,
+			Access: roles,
+			Charts: charts.New(charts.Config{
+				Store: history, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
+			}),
 			Sessions: store.NewSessions(history), Log: discard{}, Live: live,
 			PublicURL: public, TrustedProxies: nil,
 		}),

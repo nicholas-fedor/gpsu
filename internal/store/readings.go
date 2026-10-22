@@ -5,6 +5,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -156,8 +158,10 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 		GROUP BY bucket ORDER BY bucket`, id, window)
 }
 
-// RollupBuckets summarizes a series' five-minute summaries in a window. A
-// step shorter than five minutes yields one bucket per summary.
+// RollupBuckets summarizes a series' five-minute summaries in a window, and
+// its readings newer than its newest summary, which maintenance has not
+// rolled up yet. A step shorter than five minutes yields one bucket per
+// summary.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -165,13 +169,46 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 //   - window: the times and step.
 //
 // Returns:
-//   - []Bucket: the buckets that hold summaries, oldest first.
+//   - []Bucket: the buckets that hold summaries or readings, oldest first.
 //   - error: a failed query.
 func (s *Store) RollupBuckets(ctx context.Context, id int64, window Window) ([]Bucket, error) {
-	return s.buckets(ctx, `SELECT bucket_ms / $2 * $2 AS bucket, sum(points), min(min_value),
-			sum(avg_value * points) / sum(points), max(max_value)
-		FROM reading_rollups WHERE series_id = $1 AND bucket_ms >= $3 AND bucket_ms < $4
-		GROUP BY bucket ORDER BY bucket`, id, window)
+	return s.buckets(ctx, `WITH rolled AS (
+			SELECT coalesce(max(bucket_ms) + $5, 0) AS until_ms FROM reading_rollups WHERE series_id = $1
+		)
+		SELECT bucket, sum(points), min(low), sum(mean * points) / sum(points), max(high) FROM (
+			SELECT bucket_ms / $2 * $2 AS bucket, points, min_value AS low, avg_value AS mean, max_value AS high
+			FROM reading_rollups WHERE series_id = $1 AND bucket_ms >= $3 AND bucket_ms < $4
+			UNION ALL
+			SELECT r.time_ms / $2 * $2, 1, r.value, r.value, r.value
+			FROM readings AS r, rolled
+			WHERE r.series_id = $1 AND r.time_ms >= $3 AND r.time_ms < $4 AND r.time_ms >= rolled.until_ms
+		) AS parts
+		GROUP BY bucket ORDER BY bucket`, id, window, bucket.Milliseconds())
+}
+
+// GetSeries returns one series.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - id: the series.
+//
+// Returns:
+//   - Series: the series.
+//   - error: [ErrNotFound], or a failed query.
+func (s *Store) GetSeries(ctx context.Context, id int64) (Series, error) {
+	var series Series
+
+	err := s.db.QueryRowContext(ctx, s.dialect.rebind(`SELECT id, server, metric, series_key, label
+		FROM series WHERE id = $1`), id).Scan(&series.ID, &series.Server, &series.Metric, &series.Key, &series.Label)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Series{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Series{}, fmt.Errorf("store: read series: %w", err)
+	}
+
+	return series, nil
 }
 
 // buckets runs a bucket query and reads its buckets.
@@ -182,15 +219,16 @@ func (s *Store) RollupBuckets(ctx context.Context, id int64, window Window) ([]B
 //     max.
 //   - id: the series.
 //   - window: the times and step.
+//   - extra: the query's arguments after the window's.
 //
 // Returns:
 //   - []Bucket: the buckets.
 //   - error: a failed query.
-func (s *Store) buckets(ctx context.Context, query string, id int64, window Window) ([]Bucket, error) {
+func (s *Store) buckets(ctx context.Context, query string, id int64, window Window, extra ...any) ([]Bucket, error) {
 	step := max(window.Step.Milliseconds(), 1)
+	args := append([]any{id, step, window.From.UnixMilli(), window.To.UnixMilli()}, extra...)
 
-	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(query),
-		id, step, window.From.UnixMilli(), window.To.UnixMilli())
+	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(query), args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: query readings: %w", err)
 	}

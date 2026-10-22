@@ -11,6 +11,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -76,11 +77,14 @@ func (s *Service) openSite(
 
 	live := web.NewLive(servers)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
+	readings := charts.New(charts.Config{
+		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
+	})
 
 	return &site{
 		log: s.log,
 		app: web.New(web.Deps{
-			Access: roles, Auth: auth.New(cfg.API.Auth), History: past.store, Overrides: overrides,
+			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, History: past.store, Overrides: overrides,
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),

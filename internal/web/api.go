@@ -122,6 +122,9 @@ type Deps struct {
 	// Auth signs users in.
 	Auth Authenticator
 
+	// Charts serves chartable series and their readings.
+	Charts Charts
+
 	// History is the stored history.
 	History History
 
@@ -284,6 +287,8 @@ func (s *App) apiRoutes(v1 fiber.Router) {
 	v1.Get("/servers", s.servers)
 	v1.Get("/servers/:name", s.server)
 	v1.Get("/servers/:name/history", requireCapability(access.ChartReadings), s.history)
+	v1.Get("/servers/:name/series", s.seriesCatalog)
+	v1.Get("/readings", s.readings)
 	v1.Get("/events", s.events())
 	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
 	v1.Put("/servers/:name/override", s.setOverride)

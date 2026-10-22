@@ -140,16 +140,26 @@ func TestReadingBuckets(t *testing.T) {
 
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(10*minute),
 				Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}))
+			insert(t, store, rowOf("r730xd", sensorSample(11*minute, 80)))
 
 			window.Step = 10 * time.Minute
+			window.To = time.UnixMilli(20 * minute)
 
 			rolled, err := store.RollupBuckets(t.Context(), cpu, window)
 			require.NoError(t, err)
-			require.Len(t, rolled, 1)
+			require.Len(t, rolled, 2, "the newest reading is not summarized yet")
 			assert.Equal(t, 3, rolled[0].Count)
 			assert.InDelta(t, 50, rolled[0].Avg, 1e-9)
 			assert.InDelta(t, 40, rolled[0].Min, 1e-9)
 			assert.InDelta(t, 60, rolled[0].Max, 1e-9)
+			assert.Equal(t, Bucket{Time: time.UnixMilli(10 * minute), Min: 80, Avg: 80, Max: 80, Count: 1}, rolled[1])
+
+			series, err := store.GetSeries(t.Context(), cpu)
+			require.NoError(t, err)
+			assert.Equal(t, MetricCPUMax, series.Metric)
+
+			_, err = store.GetSeries(t.Context(), -1)
+			require.ErrorIs(t, err, ErrNotFound)
 		})
 	}
 }
