@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -66,11 +67,45 @@ type sampleRow struct {
 	server         string
 	mode           string
 	reason         string
+	readings       []reading
 	timeMS         int64
 	readOK         bool
 	sendOK         bool
 	sent           bool
 	observe        bool
+}
+
+// reading is one value of a sample's series.
+type reading struct {
+	// ref is the series.
+	ref seriesRef
+
+	// label is the sensor's name, or "".
+	label string
+
+	// value is the reading.
+	value float64
+}
+
+// seriesRef names a series by its server, metric, and key.
+type seriesRef struct {
+	// server is the server's name.
+	server string
+
+	// metric is what the series measures.
+	metric Metric
+
+	// key tells apart a metric's series, or is "".
+	key string
+}
+
+// seriesEntry is a stored series, as cached.
+type seriesEntry struct {
+	// label is the label stored.
+	label string
+
+	// id identifies the series.
+	id int64
 }
 
 // Writer limits.
@@ -86,6 +121,9 @@ const (
 	// deleted.
 	maintainEvery = time.Hour
 
+	// serverReadings is the most readings of a whole server in one sample.
+	serverReadings = 8
+
 	// operationTimeout bounds one write or one maintenance pass.
 	operationTimeout = 5 * time.Second
 )
@@ -94,6 +132,13 @@ const (
 const keyError = "error"
 
 var _ control.Recorder = (*Writer)(nil)
+
+// temperatureMetrics maps a temperature sensor's role to its metric.
+var temperatureMetrics = map[control.Role]Metric{
+	control.RoleCPU:     MetricCPUTemperature,
+	control.RoleInlet:   MetricInletTemperature,
+	control.RoleExhaust: MetricExhaustTemperature,
+}
 
 // errStopped reports a flush that the writer did not answer before ctx ended.
 var errStopped = errors.New("store: writer did not flush")
@@ -294,7 +339,13 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 		return fmt.Errorf("store: begin: %w", err)
 	}
 
+	added := map[seriesRef]seriesEntry{}
+
 	err = s.insertRows(ctx, tx, rows)
+	if err == nil {
+		err = s.insertReadings(ctx, tx, rows, added)
+	}
+
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -303,7 +354,95 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 		return errors.Join(fmt.Errorf("store: insert samples: %w", err), tx.Rollback())
 	}
 
+	s.seriesMu.Lock()
+	maps.Copy(s.series, added)
+	s.seriesMu.Unlock()
+
 	return nil
+}
+
+// insertReadings inserts rows' readings within a transaction, storing each
+// series not yet stored. A reading for a series and time already stored is
+// skipped.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - rows: the rows.
+//   - added: receives the series stored or relabeled, to cache once the
+//     transaction commits.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) insertReadings(ctx context.Context, tx *sql.Tx, rows []sampleRow,
+	added map[seriesRef]seriesEntry,
+) error {
+	statement, err := tx.PrepareContext(ctx, s.dialect.rebind(
+		"INSERT INTO readings (series_id, time_ms, value) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+	))
+	if err != nil {
+		return fmt.Errorf("prepare: %w", err)
+	}
+
+	defer statement.Close()
+
+	for i := range rows {
+		for _, value := range rows[i].readings {
+			id, err := s.seriesID(ctx, tx, value, added)
+			if err != nil {
+				return err
+			}
+
+			_, err = statement.ExecContext(ctx, id, rows[i].timeMS, value.value)
+			if err != nil {
+				return fmt.Errorf("insert reading: %w", err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// seriesID returns a reading's series, storing it, or its new label, when the
+// cache does not hold it.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - value: the reading.
+//   - added: the series stored in this transaction, read first and extended.
+//
+// Returns:
+//   - int64: the series' ID.
+//   - error: a failed statement.
+func (s *Store) seriesID(ctx context.Context, tx *sql.Tx, value reading,
+	added map[seriesRef]seriesEntry,
+) (int64, error) {
+	entry, ok := added[value.ref]
+	if !ok {
+		s.seriesMu.Lock()
+
+		entry, ok = s.series[value.ref]
+		s.seriesMu.Unlock()
+	}
+
+	if ok && entry.label == value.label {
+		return entry.id, nil
+	}
+
+	var id int64
+
+	err := tx.QueryRowContext(ctx, s.dialect.rebind(`INSERT INTO series (server, metric, series_key, label)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (server, metric, series_key) DO UPDATE SET label = excluded.label
+		RETURNING id`), value.ref.server, value.ref.metric, value.ref.key, value.label).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("store series: %w", err)
+	}
+
+	added[value.ref] = seriesEntry{label: value.label, id: id}
+
+	return id, nil
 }
 
 // insertRows inserts rows within a transaction.
@@ -352,7 +491,8 @@ func (s *Store) insertRows(ctx context.Context, tx *sql.Tx, rows []sampleRow) er
 //   - sampleRow: the row.
 func rowOf(server string, sample *control.Sample) sampleRow {
 	row := sampleRow{
-		cpuMax: nil, cpuAvg: nil, inlet: nil, exhaust: nil, powerWatts: nil, fanRPM: nil, controlTemp: nil,
+		readings: readingsOf(server, sample),
+		cpuMax:   nil, cpuAvg: nil, inlet: nil, exhaust: nil, powerWatts: nil, fanRPM: nil, controlTemp: nil,
 		policyPercent: nil, commandPercent: nil,
 		server: server, mode: string(sample.Mode), reason: string(sample.Command.Reason),
 		timeMS: sample.Time.UnixMilli(), readOK: sample.ReadErr == nil, sendOK: sample.SendErr == nil,
@@ -413,4 +553,69 @@ func mean(values []float64) float64 {
 	}
 
 	return sum / float64(len(values))
+}
+
+// readingsOf returns a sample's readings: every sensor and fan that read,
+// the values the controller computed, the power, and how long reading took.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the sample.
+//
+// Returns:
+//   - []reading: the readings.
+func readingsOf(server string, sample *control.Sample) []reading {
+	readings := make([]reading, 0, len(sample.Temperatures)+len(sample.Fans)+serverReadings)
+	add := func(metric Metric, key, label string, value float64) {
+		readings = append(readings, reading{
+			ref: seriesRef{server: server, metric: metric, key: key}, label: label, value: value,
+		})
+	}
+
+	for _, temperature := range sample.Temperatures {
+		metric, ok := temperatureMetrics[temperature.Role]
+		if ok {
+			add(metric, sensorKey(temperature.Number), temperature.Name, temperature.Celsius)
+		}
+	}
+
+	for _, fan := range sample.Fans {
+		add(MetricFanRPM, sensorKey(fan.Number), fan.Name, fan.RPM)
+	}
+
+	if sample.ReadErr == nil {
+		if cpus := sample.Readings.CPUs; len(cpus) > 0 {
+			add(MetricCPUMax, "", "", slices.Max(cpus))
+			add(MetricCPUAverage, "", "", mean(cpus))
+		}
+
+		add(MetricControlTemperature, "", "", sample.Decision.ControlTemp)
+
+		if !sample.Decision.Handoff {
+			add(MetricFanPolicy, "", "", sample.Decision.Percent)
+		}
+	}
+
+	if sample.Power != nil {
+		add(MetricPower, "", "", float64(sample.Power.Current))
+	}
+
+	if sample.Mode == control.ModeManual {
+		add(MetricFanCommand, "", "", float64(sample.Command.Percent))
+	}
+
+	add(MetricReadDuration, "", "", sample.ReadDuration.Seconds())
+
+	return readings
+}
+
+// sensorKey returns the series key of a sensor number, such as 0x0e.
+//
+// Parameters:
+//   - number: the sensor number.
+//
+// Returns:
+//   - string: the key.
+func sensorKey(number uint8) string {
+	return fmt.Sprintf("0x%02x", number)
 }

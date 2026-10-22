@@ -69,6 +69,10 @@ type Fan struct {
 
 	// RPM is the speed in revolutions per minute.
 	RPM float64
+
+	// Number is the sensor number, which tells apart sensors that share a
+	// name.
+	Number uint8
 }
 
 // discovery is the set of sensors found in the SDR repository.
@@ -311,7 +315,7 @@ func (d *discovery) readFans(ctx context.Context, sender ipmi.Sender) []Fan {
 	for _, fan := range d.fans {
 		rpm, ok, err := readValue(ctx, sender, fan)
 		if err == nil && ok {
-			fans = append(fans, Fan{Name: fan.Name, RPM: rpm})
+			fans = append(fans, Fan{Name: fan.Name, RPM: rpm, Number: fan.Number})
 		}
 	}
 

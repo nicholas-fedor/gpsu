@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -21,8 +22,15 @@ type Store struct {
 	// db is the database.
 	db *sql.DB
 
+	// series caches the IDs of series already stored, so a tick's readings
+	// need no lookups.
+	series map[seriesRef]seriesEntry
+
 	// dialect is what differs for the database.
 	dialect dialect
+
+	// seriesMu guards series.
+	seriesMu sync.Mutex
 }
 
 // createMigrations creates the table of applied migrations. Both databases
@@ -75,7 +83,7 @@ func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
 	}
 
-	store := &Store{db: db, dialect: dialect}
+	store := &Store{db: db, dialect: dialect, series: map[seriesRef]seriesEntry{}, seriesMu: sync.Mutex{}}
 
 	err = store.migrate(ctx)
 	if err != nil {

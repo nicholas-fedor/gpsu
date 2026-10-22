@@ -1,0 +1,218 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+)
+
+// sensorSample is a manual tick at timeMS that read two processor sensors
+// sharing a name, the inlet, and two fans, with the hottest processor at cpu.
+//
+// Parameters:
+//   - timeMS: the tick's time in Unix milliseconds.
+//   - cpu: the hottest processor's temperature.
+//
+// Returns:
+//   - *control.Sample: the sample.
+func sensorSample(timeMS int64, cpu float64) *control.Sample {
+	sample := manualSample(timeMS)
+	sample.ReadDuration = 250 * time.Millisecond
+	sample.Readings.CPUs = []float64{cpu - 2, cpu}
+	sample.Temperatures = []control.Temperature{
+		{Name: "Temp", Role: control.RoleCPU, Celsius: cpu - 2, Number: 0x0e},
+		{Name: "Temp", Role: control.RoleCPU, Celsius: cpu, Number: 0x0f},
+		{Name: "Inlet Temp", Role: control.RoleInlet, Celsius: 22, Number: 0x04},
+	}
+	sample.Fans = []control.Fan{{Name: "Fan1", RPM: 3600, Number: 0x30}, {Name: "Fan2", RPM: 3480, Number: 0x31}}
+
+	return sample
+}
+
+// seriesNamed returns the ID of a listed series.
+//
+// Parameters:
+//   - t: the test.
+//   - list: the series.
+//   - metric: the series' metric.
+//   - key: the series' key.
+//
+// Returns:
+//   - int64: the ID.
+func seriesNamed(t *testing.T, list []Series, metric Metric, key string) int64 {
+	t.Helper()
+
+	for _, series := range list {
+		if series.Metric == metric && series.Key == key {
+			return series.ID
+		}
+	}
+
+	require.Failf(t, "series not found", "%s %q", metric, key)
+
+	return 0
+}
+
+// TestReadingsOf covers what a tick stores: every sensor and fan by number,
+// the controller's values, and the read time, and after a failed read only
+// what still read.
+func TestReadingsOf(t *testing.T) {
+	t.Parallel()
+
+	values := map[seriesRef]float64{}
+	labels := map[seriesRef]string{}
+
+	for _, value := range readingsOf("r730xd", sensorSample(minute, 44)) {
+		values[value.ref] = value.value
+		labels[value.ref] = value.label
+	}
+
+	ref := func(metric Metric, key string) seriesRef {
+		return seriesRef{server: "r730xd", metric: metric, key: key}
+	}
+
+	assert.Equal(t, map[seriesRef]float64{
+		ref(MetricCPUTemperature, "0x0e"):   42,
+		ref(MetricCPUTemperature, "0x0f"):   44,
+		ref(MetricInletTemperature, "0x04"): 22,
+		ref(MetricFanRPM, "0x30"):           3600,
+		ref(MetricFanRPM, "0x31"):           3480,
+		ref(MetricCPUMax, ""):               44,
+		ref(MetricCPUAverage, ""):           43,
+		ref(MetricControlTemperature, ""):   56,
+		ref(MetricFanPolicy, ""):            11,
+		ref(MetricPower, ""):                112,
+		ref(MetricFanCommand, ""):           12,
+		ref(MetricReadDuration, ""):         0.25,
+	}, values)
+	assert.Equal(t, "Temp", labels[ref(MetricCPUTemperature, "0x0f")])
+	assert.Empty(t, labels[ref(MetricCPUMax, "")])
+
+	failed := readingsOf("r730xd", failedSample(minute))
+	require.Len(t, failed, 1)
+	assert.Equal(t, MetricReadDuration, failed[0].ref.metric)
+
+	handoff := manualSample(minute)
+	handoff.Decision.Handoff = true
+
+	for _, value := range readingsOf("r730xd", handoff) {
+		assert.NotEqual(t, MetricFanPolicy, value.ref.metric, "a hand-off has no policy speed")
+	}
+}
+
+// TestReadingBuckets covers the stored series and both bucket queries: raw
+// readings grouped by step, and five-minute summaries merged by weight.
+func TestReadingBuckets(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			insert(t, store,
+				rowOf("r730xd", sensorSample(1*minute, 40)),
+				rowOf("r730xd", sensorSample(2*minute, 50)),
+				rowOf("r730xd", sensorSample(6*minute, 60)),
+				rowOf("r720", sensorSample(1*minute, 70)))
+
+			list, err := store.ListSeries(t.Context(), "r730xd")
+			require.NoError(t, err)
+			require.Len(t, list, 12)
+
+			cpu := seriesNamed(t, list, MetricCPUMax, "")
+			window := Window{From: time.UnixMilli(0), To: time.UnixMilli(10 * minute), Step: 5 * time.Minute}
+
+			raw, err := store.ReadingBuckets(t.Context(), cpu, window)
+			require.NoError(t, err)
+			assert.Equal(t, []Bucket{
+				{Time: time.UnixMilli(0), Min: 40, Avg: 45, Max: 50, Count: 2},
+				{Time: time.UnixMilli(5 * minute), Min: 60, Avg: 60, Max: 60, Count: 1},
+			}, raw)
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(10*minute),
+				Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}))
+
+			window.Step = 10 * time.Minute
+
+			rolled, err := store.RollupBuckets(t.Context(), cpu, window)
+			require.NoError(t, err)
+			require.Len(t, rolled, 1)
+			assert.Equal(t, 3, rolled[0].Count)
+			assert.InDelta(t, 50, rolled[0].Avg, 1e-9)
+			assert.InDelta(t, 40, rolled[0].Min, 1e-9)
+			assert.InDelta(t, 60, rolled[0].Max, 1e-9)
+		})
+	}
+}
+
+// TestSeriesRelabel covers a renamed sensor: its series keeps its ID and
+// readings and takes the new name.
+func TestSeriesRelabel(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			insert(t, store, rowOf("r730xd", sensorSample(1*minute, 40)))
+
+			renamed := sensorSample(2*minute, 41)
+			renamed.Fans[0].Name = "Fan1A"
+
+			insert(t, store, rowOf("r730xd", renamed))
+
+			list, err := store.ListSeries(t.Context(), "r730xd")
+			require.NoError(t, err)
+			require.Len(t, list, 12)
+
+			fan := seriesNamed(t, list, MetricFanRPM, "0x30")
+
+			for _, series := range list {
+				if series.ID == fan {
+					assert.Equal(t, "Fan1A", series.Label)
+				}
+			}
+
+			buckets, err := store.ReadingBuckets(t.Context(), fan,
+				Window{From: time.UnixMilli(0), To: time.UnixMilli(5 * minute), Step: time.Minute})
+			require.NoError(t, err)
+			assert.Len(t, buckets, 2)
+		})
+	}
+}
+
+// TestMaintainExpiresReadings covers retention: readings and their summaries
+// go once they are older than what is kept.
+func TestMaintainExpiresReadings(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			insert(t, store, rowOf("r730xd", sensorSample(1*minute, 40)))
+
+			retention := Retention{Raw: 10 * time.Minute, Rollup: 20 * time.Minute}
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute), retention))
+			assert.Zero(t, count(t, store, "readings"))
+			assert.Equal(t, 12, count(t, store, "reading_rollups"))
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(30*minute), retention))
+			assert.Zero(t, count(t, store, "reading_rollups"))
+		})
+	}
+}

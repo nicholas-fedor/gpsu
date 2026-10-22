@@ -125,6 +125,9 @@ type Sample struct {
 	// Readings are the temperatures.
 	Readings Readings
 
+	// ReadDuration is how long reading the sensors took.
+	ReadDuration time.Duration
+
 	// Sent reports that the command reached the BMC.
 	Sent bool
 
@@ -296,12 +299,14 @@ func (c *Controller) SetOverride(override *Override) error {
 //   - Sample: what the tick saw and did.
 func (c *Controller) Tick(ctx context.Context) Sample {
 	sample := Sample{
-		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, Fans: nil, Temperatures: nil,
+		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil,
 		Sent: false, Observe: c.cfg.Observe,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
+	sample.ReadDuration = time.Since(sample.Time)
+
 	if ctx.Err() != nil {
 		return sample
 	}
