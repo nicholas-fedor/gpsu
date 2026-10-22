@@ -80,6 +80,9 @@ type Deps struct {
 	// Overrides sets and clears overrides.
 	Overrides Overrides
 
+	// Defaults are the override choices.
+	Defaults Defaults
+
 	// Users decides access and manages users.
 	Users users.Manager
 
@@ -126,6 +129,8 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Delete("/dashboards/:id", s.deleteDashboard)
 	v1.Get("/events", s.events())
 	v1.Get("/audit", authz.RequireRole(auth.RoleAdmin), s.auditLog)
+	v1.Get("/overrides", s.overrideChoices)
+	v1.Post("/servers/hand-all", s.handAll)
 	v1.Put("/servers/:name/override", s.setOverride)
 	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 

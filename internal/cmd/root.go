@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
 	loginCmd "github.com/nicholas-fedor/gpsu/internal/cmd/login"
 	logoutCmd "github.com/nicholas-fedor/gpsu/internal/cmd/logout"
+	modeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/mode"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
 	statusCmd "github.com/nicholas-fedor/gpsu/internal/cmd/status"
@@ -58,6 +59,9 @@ gpsu serve
 gpsu login --server https://gpsu.example
 gpsu status
 
+# Hand r730xd's fans to the iDRAC for 30 minutes.
+gpsu mode r730xd idrac --for 30m
+
 # Report the build metadata of the installed binary.
 gpsu version`,
 		Args: cobra.NoArgs,
@@ -68,6 +72,7 @@ gpsu version`,
 	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(loginCmd.NewCommand(ctx, deps.Stdout, deps.Stderr, deps.Loginer, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(logoutCmd.NewCommand(deps.Stdout, deps.Loginer))
+	root.AddCommand(modeCmd.NewCommand(ctx, deps.Stdout, deps.Changer, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(statusCmd.NewCommand(ctx, deps.Stdout, deps.Reporter, deps.LookupEnv, deps.Credentials))
@@ -98,6 +103,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Reporter:    nil,
 		Credentials: nil,
 		Loginer:     nil,
+		Changer:     nil,
 		LookupEnv:   nil,
 		ReadFile:    nil,
 	})

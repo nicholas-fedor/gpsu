@@ -11,9 +11,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 )
 
@@ -83,4 +85,41 @@ func TestClearOverride(t *testing.T) {
 
 	code, _ = newHarness(t, auth.RoleViewer).do(t, http.MethodDelete, "/api/v1/servers/r730xd/override", "")
 	assert.Equal(t, http.StatusForbidden, code)
+}
+
+// TestOverrideChoices covers the override choices, each duration written as
+// Go writes it. Choices that cannot be read are an error.
+func TestOverrideChoices(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, auth.RoleViewer)
+	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil).Once()
+	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errBroken).Once()
+
+	code, body := h.do(t, http.MethodGet, "/api/v1/overrides", "")
+	require.Equal(t, http.StatusOK, code, body)
+	assert.JSONEq(t, `{"start":"2h0m0s","longest":"24h0m0s","handAll":"1h0m0s",`+
+		`"presets":["30m0s","1h0m0s","2h0m0s","4h0m0s","8h0m0s","24h0m0s"]}`, body)
+
+	code, _ = h.do(t, http.MethodGet, "/api/v1/overrides", "")
+	assert.Equal(t, http.StatusInternalServerError, code)
+}
+
+// TestHandAll covers handing every server to the iDRAC over the API. The
+// request reaches the overrides with the caller and every server. Each
+// failure maps to its status.
+func TestHandAll(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, auth.RoleOperator)
+	actor := overrides.Actor{Access: h.caller.Access, Subject: "operator", Role: auth.RoleOperator}
+
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, []string{"r730xd"}).Return(nil).Once()
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, mock.Anything).Return(overrides.ErrForbidden).Once()
+	h.overrides.EXPECT().HandAll(mock.Anything, actor, mock.Anything).Return(errBroken).Once()
+
+	for _, want := range []int{http.StatusNoContent, http.StatusForbidden, http.StatusInternalServerError} {
+		code, _ := h.do(t, http.MethodPost, "/api/v1/servers/hand-all", "")
+		assert.Equal(t, want, code)
+	}
 }

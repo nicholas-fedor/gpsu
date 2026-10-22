@@ -167,6 +167,69 @@ func (_c *MockOverrides_Get_Call) RunAndReturn(run func(server string) *control.
 	return _c
 }
 
+// HandAll provides a mock function for the type MockOverrides
+func (_mock *MockOverrides) HandAll(ctx context.Context, actor overrides.Actor, servers []string) error {
+	ret := _mock.Called(ctx, actor, servers)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HandAll")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, overrides.Actor, []string) error); ok {
+		r0 = returnFunc(ctx, actor, servers)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOverrides_HandAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HandAll'
+type MockOverrides_HandAll_Call struct {
+	*mock.Call
+}
+
+// HandAll is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor overrides.Actor
+//   - servers []string
+func (_e *MockOverrides_Expecter) HandAll(ctx any, actor any, servers any) *MockOverrides_HandAll_Call {
+	return &MockOverrides_HandAll_Call{Call: _e.mock.On("HandAll", ctx, actor, servers)}
+}
+
+func (_c *MockOverrides_HandAll_Call) Run(run func(ctx context.Context, actor overrides.Actor, servers []string)) *MockOverrides_HandAll_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 overrides.Actor
+		if args[1] != nil {
+			arg1 = args[1].(overrides.Actor)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOverrides_HandAll_Call) Return(err error) *MockOverrides_HandAll_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOverrides_HandAll_Call) RunAndReturn(run func(ctx context.Context, actor overrides.Actor, servers []string) error) *MockOverrides_HandAll_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Set provides a mock function for the type MockOverrides
 func (_mock *MockOverrides) Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error) {
 	ret := _mock.Called(ctx, actor, server, request)

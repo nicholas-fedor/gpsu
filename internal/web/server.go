@@ -39,6 +39,13 @@ type Overrides interface {
 	pages.Overrides
 }
 
+// Defaults are the choices forms offer and start with, for the API and the
+// pages.
+type Defaults interface {
+	rest.Defaults
+	pages.Defaults
+}
+
 // History is the stored history, for the API and the pages.
 type History interface {
 	rest.History
@@ -66,7 +73,7 @@ type Deps struct {
 	Overrides Overrides
 
 	// Defaults are the choices forms offer and start with.
-	Defaults pages.Defaults
+	Defaults Defaults
 
 	// Users decides access and manages users.
 	Users users.Manager
@@ -279,7 +286,8 @@ func (s *App) routes() {
 
 	rest.New(rest.Deps{
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
-		Overrides: s.deps.Overrides, Users: s.deps.Users, Log: s.deps.Log, Live: s.deps.Live,
+		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Users: s.deps.Users, Log: s.deps.Log,
+		Live: s.deps.Live,
 	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,

@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
@@ -39,6 +40,19 @@ type Overrides interface {
 	//   - *control.Override: the override, or nil for none.
 	Get(server string) *control.Override
 
+	// HandAll hands every server to the iDRAC for as long as the defaults
+	// say.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who hands them off.
+	//   - servers: the servers' names.
+	//
+	// Returns:
+	//   - error: [overrides.ErrForbidden], or the servers that could not be
+	//     handed off.
+	HandAll(ctx context.Context, actor overrides.Actor, servers []string) error
+
 	// Set replaces a server's override.
 	//
 	// Parameters:
@@ -52,6 +66,35 @@ type Overrides interface {
 	//   - error: [overrides.ErrInvalid], [overrides.ErrForbidden], or a
 	//     failure to store it.
 	Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)
+}
+
+// Defaults are the override choices.
+type Defaults interface {
+	// Overrides returns the override choices that apply now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - defaults.Overrides: the choices.
+	//   - error: a failed query.
+	Overrides(ctx context.Context) (defaults.Overrides, error)
+}
+
+// OverrideChoices are the override choices, as /api/v1/overrides shows
+// them. Each duration is written like "2h0m0s".
+type OverrideChoices struct {
+	// Start is the duration an override starts with.
+	Start string `json:"start"`
+
+	// Longest is the longest an override may last.
+	Longest string `json:"longest"`
+
+	// HandAll is how long handing every server to the iDRAC lasts.
+	HandAll string `json:"handAll"`
+
+	// Presets are the durations offered, from the shortest.
+	Presets []string `json:"presets"`
 }
 
 // OverrideRequest is the body of a request to set an override.
@@ -92,6 +135,53 @@ func (s *API) clearOverride(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// handAll hands every server to the iDRAC for as long as the defaults say.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for a role that may not hand off, or the servers that
+//     could not be handed off.
+func (s *API) handAll(c fiber.Ctx) error {
+	servers := make([]string, 0, len(s.deps.Live.Servers()))
+	for _, server := range s.deps.Live.Servers() {
+		servers = append(servers, server.Name)
+	}
+
+	err := s.deps.Overrides.HandAll(c.Context(), actorOf(c), servers)
+	if err != nil {
+		return overrideError(err)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// overrideChoices serves the override choices.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query, or a failure to write.
+func (s *API) overrideChoices(c fiber.Ctx) error {
+	choices, err := s.deps.Defaults.Overrides(c.Context())
+	if err != nil {
+		return fmt.Errorf("read override choices: %w", err)
+	}
+
+	body := OverrideChoices{
+		Start: choices.Start.String(), Longest: choices.Longest.String(), HandAll: choices.HandAll.String(),
+		Presets: make([]string, 0, len(choices.Presets)),
+	}
+
+	for _, preset := range choices.Presets {
+		body.Presets = append(body.Presets, preset.String())
+	}
+
+	return c.JSON(body)
 }
 
 // setOverride sets a server's override from the request body.

@@ -35,6 +35,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client"
 	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
+	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
@@ -483,6 +484,49 @@ func TestIntegrationClientStatus(t *testing.T) {
 
 	_, err = statusClient.New(nil).Report(t.Context(), client.Config{Server: base, Tokens: client.Static("gpsu_unknown")})
 	require.ErrorIs(t, err, client.ErrUnauthorized)
+}
+
+// TestIntegrationClientMode covers the mode command's client against the
+// real server. An admin's personal token holds a fixed speed for the
+// default duration. Ending it lets the curve back. Handing every server off
+// uses the default hand-off.
+func TestIntegrationClientMode(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+
+	response, body := admin.send(t, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cli","duration":"1h"}`,
+		admin.bearer(t, "admins"))
+	require.Equal(t, http.StatusCreated, response.StatusCode, body)
+
+	var created rest.CreatedToken
+
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+
+	base, err := url.Parse(site.base)
+	require.NoError(t, err)
+
+	cfg := client.Config{Server: base, Tokens: client.Static(created.Secret)}
+	changer := mode.New(nil)
+	before := time.Now()
+
+	_, err = changer.Change(t.Context(), cfg, mode.Request{
+		Server: "r730xd", Mode: mode.ModeFixed,
+		Percent: 40, For: 0,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, site.book.Get("r730xd"))
+	assert.WithinDuration(t, before.Add(2*time.Hour), site.book.Get("r730xd").Expires, time.Minute)
+
+	_, err = changer.Change(t.Context(), cfg, mode.Request{Server: "r730xd", Mode: mode.ModeCurve})
+	require.NoError(t, err)
+	assert.Nil(t, site.book.Get("r730xd"))
+
+	result, err := changer.Change(t.Context(), cfg, mode.Request{Server: "", Mode: mode.ModeIDRAC})
+	require.NoError(t, err)
+	assert.Equal(t, time.Hour, result.For)
+	assert.Equal(t, control.OverrideAuto, site.book.Get("r730xd").Kind)
 }
 
 // prompted is a writer that says when it is first written to.

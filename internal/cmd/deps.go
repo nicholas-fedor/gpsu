@@ -8,6 +8,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
+	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
@@ -45,6 +46,9 @@ type Dependencies struct {
 	// Loginer signs the command line in and out for the login and logout
 	// commands.
 	Loginer login.Loginer
+
+	// Changer changes who controls a server's fans for the mode command.
+	Changer mode.Changer
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

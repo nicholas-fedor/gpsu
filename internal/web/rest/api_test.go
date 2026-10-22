@@ -52,6 +52,9 @@ type harness struct {
 	// overrides is the overrides.
 	overrides *mocks.MockOverrides
 
+	// defaults are the override choices.
+	defaults *mocks.MockDefaults
+
 	// users is the users.
 	users *usermocks.MockManager
 
@@ -97,7 +100,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 	h := &harness{
 		app: fiber.New(), access: mocks.NewMockAccess(t), charts: mocks.NewMockCharts(t),
 		boards: mocks.NewMockDashboards(t), history: mocks.NewMockHistory(t), overrides: mocks.NewMockOverrides(t),
-		users: usermocks.NewMockManager(t), hub: live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10}}),
+		defaults: mocks.NewMockDefaults(t), users: usermocks.NewMockManager(t), hub: live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10}}),
 		log: logger{warnings: make(chan string, 4)},
 		caller: users.Caller{
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
@@ -118,7 +121,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 
 	New(Deps{
 		Access: h.access, Charts: h.charts, Dashboards: h.boards, History: h.history, Overrides: h.overrides,
-		Users: h.users, Log: h.log, Live: h.hub,
+		Defaults: h.defaults, Users: h.users, Log: h.log, Live: h.hub,
 	}).Register(v1)
 
 	return h

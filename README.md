@@ -153,11 +153,17 @@ The metrics listener serves Prometheus metrics at `/metrics`. It also serves liv
 
 `gpsu status` then asks gpsu who controls each server's fans. It also shows the latest readings. `--server` or `$GPSU_SERVER` names another server. A personal API token from My account in `$GPSU_TOKEN` takes the place of a sign-in. `gpsu logout` forgets the sign-in.
 
+`gpsu mode` changes who controls a server's fans. `idrac` hands them to the iDRAC. `fixed` holds a speed. Both last for `--for`, or for the admin's default. `curve` ends the override. `--all idrac` hands every server to the iDRAC at once.
+
 ```bash
 gpsu login --server https://gpsu.example
 gpsu status
+gpsu mode r730xd fixed 40 --for 2h
+gpsu mode r730xd curve
 GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 ```
+
+The API serves the override choices at `GET /api/v1/overrides`. `POST /api/v1/servers/hand-all` hands every server to the iDRAC.
 
 ## Supported hardware
 
