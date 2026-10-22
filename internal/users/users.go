@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -45,8 +46,11 @@ type User struct {
 	Disabled bool `json:"disabled"`
 }
 
-// Caller is a request's user and how they got in.
+// Caller is a request's user, how they got in, and what they may do.
 type Caller struct {
+	// Access is what the user's role may do.
+	Access access.Policy
+
 	// Via is how the request authenticated.
 	Via Via
 
@@ -58,6 +62,9 @@ type Caller struct {
 
 	// User is the user.
 	User User
+
+	// ReadOnly reports a personal API token that may only read.
+	ReadOnly bool
 }
 
 // Via is how a request authenticated.
@@ -174,7 +181,9 @@ func (s *Service) Browser(ctx context.Context, loginID string) (Caller, error) {
 		return Caller{}, fmt.Errorf("users: %w", err)
 	}
 
-	return Caller{User: user, Via: ViaBrowser, LoginID: loginID, TokenID: ""}, nil
+	return s.withAccess(ctx, &Caller{
+		Access: access.Policy{}, User: user, Via: ViaBrowser, LoginID: loginID, TokenID: "", ReadOnly: false,
+	})
 }
 
 // CLI decides a request that carries a command-line client's access token.
@@ -214,10 +223,10 @@ func (s *Service) CLI(ctx context.Context, identity *auth.Identity, client Clien
 		return Caller{}, ErrNoAccess
 	}
 
-	caller := Caller{User: user, Via: ViaCLI, LoginID: "", TokenID: ""}
+	caller := Caller{Access: access.Policy{}, User: user, Via: ViaCLI, LoginID: "", TokenID: "", ReadOnly: false}
 
 	if identity.LoginKey == "" {
-		return caller, nil
+		return s.withAccess(ctx, &caller)
 	}
 
 	login, err := s.cfg.Store.CLILogin(ctx, &store.Login{
@@ -235,7 +244,7 @@ func (s *Service) CLI(ctx context.Context, identity *auth.Identity, client Clien
 
 	caller.LoginID = login.ID
 
-	return caller, nil
+	return s.withAccess(ctx, &caller)
 }
 
 // Get returns a user.
@@ -322,7 +331,9 @@ func (s *Service) SignIn(ctx context.Context, identity *auth.Identity, client Cl
 		return Caller{}, fmt.Errorf("users: %w", err)
 	}
 
-	return Caller{User: user, Via: ViaBrowser, LoginID: login.ID, TokenID: ""}, nil
+	return s.withAccess(ctx, &Caller{
+		Access: access.Policy{}, User: user, Via: ViaBrowser, LoginID: login.ID, TokenID: "", ReadOnly: false,
+	})
 }
 
 // allowed returns a user who may use gpsu.
@@ -364,6 +375,28 @@ func (s *Service) audit(ctx context.Context, actor, action, subject, detail stri
 	if err != nil {
 		s.cfg.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
 	}
+}
+
+// withAccess adds what the caller's role may do, and limits a personal API
+// token that may only read.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the caller.
+//
+// Returns:
+//   - Caller: the caller with its access.
+//   - error: a failed query.
+func (s *Service) withAccess(ctx context.Context, caller *Caller) (Caller, error) {
+	policy, err := s.cfg.Access.Policy(ctx, caller.User.Role)
+	if err != nil {
+		return Caller{}, fmt.Errorf("users: %w", err)
+	}
+
+	caller.Access = policy
+	caller.ReadOnly = caller.Via == ViaToken && policy.TokenAccess != access.TokenRole
+
+	return *caller, nil
 }
 
 // issuedAfter reports a token issued after a sign-out everywhere. Tokens

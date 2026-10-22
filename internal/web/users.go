@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
@@ -121,14 +122,20 @@ func (s *App) changeUser(c fiber.Ctx) error {
 	return c.JSON(user)
 }
 
-// createToken creates a personal API token for the caller.
+// createToken creates a personal API token for the caller, when their role
+// may.
 //
 // Parameters:
 //   - c: the request.
 //
 // Returns:
-//   - error: a 400 for a request that cannot be applied.
+//   - error: a 400 for a request that cannot be applied, or a 403 for a role
+//     that may not create tokens.
 func (s *App) createToken(c fiber.Ctx) error {
+	if !callerOf(c).Access.Can(access.CreateTokens) {
+		return errNoCapability
+	}
+
 	var request TokenRequest
 
 	err := decodeStrict(c.Body(), &request)

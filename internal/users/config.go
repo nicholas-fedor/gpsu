@@ -6,12 +6,16 @@ package users
 import (
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // Config configures the service.
 type Config struct {
+	// Access decides what each role may do.
+	Access *access.Service
+
 	// Store keeps the users.
 	Store *store.Store
 

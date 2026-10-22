@@ -11,6 +11,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
@@ -98,7 +100,8 @@ func (s *App) clearOverride(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// setOverride sets a server's override from the request body.
+// setOverride sets a server's override from the request body. A fixed speed
+// needs an operator, and handing the fans to the iDRAC needs a role that may.
 //
 // Parameters:
 //   - c: the request.
@@ -123,7 +126,18 @@ func (s *App) setOverride(c fiber.Ctx) error {
 		return errBadOverride
 	}
 
-	actor := callerOf(c).User.Subject
+	caller := callerOf(c)
+
+	allowed := caller.User.Role.Allows(auth.RoleOperator)
+	if request.Kind == control.OverrideAuto {
+		allowed = caller.Access.Can(access.HandToIDRAC)
+	}
+
+	if !allowed {
+		return errForbidden
+	}
+
+	actor := caller.User.Subject
 	override := control.Override{
 		Expires: s.now().Add(duration), Actor: actor, Kind: request.Kind, Percent: request.Percent,
 	}

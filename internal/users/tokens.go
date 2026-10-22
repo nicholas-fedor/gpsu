@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -166,7 +167,9 @@ func (s *Service) Token(ctx context.Context, raw string) (Caller, error) {
 		return Caller{}, fmt.Errorf("users: %w", err)
 	}
 
-	return Caller{User: user, Via: ViaToken, LoginID: "", TokenID: id}, nil
+	return s.withAccess(ctx, &Caller{
+		Access: access.Policy{}, User: user, Via: ViaToken, LoginID: "", TokenID: id, ReadOnly: false,
+	})
 }
 
 // Tokens returns a user's tokens.

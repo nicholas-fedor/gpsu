@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/csrf"
 	"github.com/gofiber/fiber/v3/middleware/sse"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -18,6 +19,9 @@ import (
 
 // Me is the signed-in user as /api/v1/me shows them.
 type Me struct {
+	// Access is what the user's role may do.
+	Access access.Policy `json:"access"`
+
 	// Via is how the request authenticated.
 	Via users.Via `json:"via"`
 
@@ -27,6 +31,9 @@ type Me struct {
 
 	// User is the user.
 	User users.User `json:"user"`
+
+	// ReadOnly reports a personal API token that may only read.
+	ReadOnly bool `json:"readOnly"`
 }
 
 // ServerStatus is a server and its latest sample.
@@ -208,7 +215,10 @@ func (s *App) history(c fiber.Ctx) error {
 func (s *App) me(c fiber.Ctx) error {
 	caller := callerOf(c)
 
-	return c.JSON(Me{User: caller.User, Via: caller.Via, CSRFToken: csrf.TokenFromContext(c)})
+	return c.JSON(Me{
+		Access: caller.Access, Via: caller.Via, CSRFToken: csrf.TokenFromContext(c), User: caller.User,
+		ReadOnly: caller.ReadOnly,
+	})
 }
 
 // server serves one server's status.
@@ -224,7 +234,7 @@ func (s *App) server(c fiber.Ctx) error {
 		return errUnknownServer
 	}
 
-	return c.JSON(s.status(server))
+	return c.JSON(s.status(c, server))
 }
 
 // servers serves every server's status.
@@ -237,13 +247,14 @@ func (s *App) server(c fiber.Ctx) error {
 func (s *App) servers(c fiber.Ctx) error {
 	statuses := make([]ServerStatus, 0, len(s.deps.Live.Servers()))
 	for _, server := range s.deps.Live.Servers() {
-		statuses = append(statuses, s.status(server))
+		statuses = append(statuses, s.status(c, server))
 	}
 
 	return c.JSON(statuses)
 }
 
-// spanOf reads a history request's server, span, and resolution.
+// spanOf reads a history request's server, span, and resolution. The span
+// starts no earlier than the caller's role may look back from now.
 //
 // Parameters:
 //   - c: the request.
@@ -268,6 +279,13 @@ func (s *App) spanOf(c fiber.Ctx) (store.Span, string, error) {
 		return store.Span{}, "", errBadSpan
 	}
 
+	if earliest := s.now().Add(-callerOf(c).Access.Clamp(s.now().Sub(from))); from.Before(earliest) {
+		from = earliest
+		if from.After(to) {
+			from = to
+		}
+	}
+
 	resolution := c.Query("resolution", resolutionRaw)
 	if c.Query("resolution") == "" && to.Sub(from) > rawSpanLimit {
 		resolution = resolutionRollup
@@ -284,15 +302,24 @@ func (*App) now() time.Time {
 	return time.Now()
 }
 
-// status pairs a server with its latest sample.
+// status pairs a server with its latest sample. Who set an override is left
+// out for a role that may not see it.
 //
 // Parameters:
+//   - c: the request.
 //   - server: the server.
 //
 // Returns:
 //   - ServerStatus: its status.
-func (s *App) status(server Server) ServerStatus {
+func (s *App) status(c fiber.Ctx, server Server) ServerStatus {
 	status := ServerStatus{Latest: nil, Override: s.deps.Overrides.Get(server.Name), Server: server}
+
+	if status.Override != nil && !callerOf(c).Access.Can(access.SeeOverrideActors) {
+		hidden := *status.Override
+
+		hidden.Actor = ""
+		status.Override = &hidden
+	}
 
 	if latest, ok := s.deps.Live.Latest(server.Name); ok {
 		status.Latest = &latest

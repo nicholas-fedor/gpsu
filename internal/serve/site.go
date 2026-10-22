@@ -9,6 +9,7 @@ import (
 	"net"
 	"sync"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -74,13 +75,14 @@ func (s *Service) openSite(
 	}
 
 	live := web.NewLive(servers)
+	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 
 	return &site{
 		log: s.log,
 		app: web.New(web.Deps{
-			Auth: auth.New(cfg.API.Auth), History: past.store, Overrides: overrides,
+			Access: roles, Auth: auth.New(cfg.API.Auth), History: past.store, Overrides: overrides,
 			Users: users.New(users.Config{
-				Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
+				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store),
 			Log:      s.log, Live: live, PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,

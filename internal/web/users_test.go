@@ -94,6 +94,20 @@ func TestUsersAdmin(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, response.StatusCode)
 }
 
+// allowViewerTokens has an admin let viewers create personal API tokens.
+//
+// Parameters:
+//   - t: the test.
+//   - fix: the fixture.
+//   - admin: the admin's credentials.
+func allowViewerTokens(t *testing.T, fix *fixture, admin http.Header) {
+	t.Helper()
+
+	code, body := send(t, fix, http.MethodPut, "/api/v1/access",
+		`{"roles":{"viewer":{"grants":{"createTokens":true}}}}`, admin)
+	require.Equal(t, http.StatusOK, code, body)
+}
+
 // TestDisableTakesEffectAtOnce covers disabling a user: their command-line
 // token and personal token stop working on the next request, and their
 // event streams end.
@@ -105,6 +119,7 @@ func TestDisableTakesEffectAtOnce(t *testing.T) {
 	user := tokenFor(t, fix, "user", "u", "viewers")
 
 	fix.do(t, http.MethodGet, "/api/v1/me", admin)
+	allowViewerTokens(t, fix, admin)
 
 	code, body := send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cron","duration":"24h"}`, user)
 	require.Equal(t, http.StatusCreated, code, body)
@@ -144,6 +159,12 @@ func TestPersonalTokens(t *testing.T) {
 	user := tokenFor(t, fix, "user", "u", "viewers")
 
 	fix.do(t, http.MethodGet, "/api/v1/me", user)
+	fix.do(t, http.MethodGet, "/api/v1/me", admin)
+
+	code, _ := send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cron","duration":"24h"}`, user)
+	require.Equal(t, http.StatusForbidden, code, "viewers start without tokens")
+
+	allowViewerTokens(t, fix, admin)
 
 	code, body := send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cron","duration":"24h"}`, user)
 	require.Equal(t, http.StatusCreated, code, body)

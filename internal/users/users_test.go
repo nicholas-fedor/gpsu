@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -52,8 +53,10 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
 	fix := &fixture{service: nil, store: database, now: time.Unix(1_000_000, 0)}
+	now := func() time.Time { return fix.now }
 	fix.service = New(Config{
-		Store: database, Now: func() time.Time { return fix.now }, Log: discard{}, SessionLifetime: time.Hour,
+		Access: access.New(access.Config{Store: database, Now: now, Log: discard{}}),
+		Store:  database, Now: now, Log: discard{}, SessionLifetime: time.Hour,
 	})
 
 	return fix

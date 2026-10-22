@@ -95,6 +95,10 @@ func (s *App) authenticate(c fiber.Ctx) error {
 			return err
 		}
 
+		if caller.ReadOnly && !readOnlyAllows(c.Method()) {
+			return errReadOnly
+		}
+
 		fiber.Locals(c, callerKey{}, caller)
 
 		return c.Next()

@@ -23,6 +23,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/session"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -115,6 +116,9 @@ type History interface {
 
 // Deps are what the API serves from.
 type Deps struct {
+	// Access shows and changes what each role may do.
+	Access Access
+
 	// Auth signs users in.
 	Auth Authenticator
 
@@ -270,6 +274,36 @@ func (s *App) Shutdown() error {
 	return nil
 }
 
+// apiRoutes installs the API's routes, each behind the role or capability it
+// needs.
+//
+// Parameters:
+//   - v1: the API's group, which authenticates every request.
+func (s *App) apiRoutes(v1 fiber.Router) {
+	v1.Get("/me", s.me)
+	v1.Get("/servers", s.servers)
+	v1.Get("/servers/:name", s.server)
+	v1.Get("/servers/:name/history", requireCapability(access.ChartReadings), s.history)
+	v1.Get("/events", s.events())
+	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
+	v1.Put("/servers/:name/override", s.setOverride)
+	v1.Delete("/servers/:name/override", requireRole(auth.RoleOperator), s.clearOverride)
+
+	admin, interactive := requireRole(auth.RoleAdmin), requireInteractive
+	v1.Get("/users", admin, s.listUsers)
+	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)
+	v1.Patch("/users/:subject", admin, interactive, s.changeUser)
+	v1.Get("/users/:subject/logins", s.selfOrAdmin, s.listLogins)
+	v1.Delete("/users/:subject/logins/:id", s.selfOrAdmin, interactive, s.revokeLogin)
+	v1.Post("/users/:subject/sign-out", s.selfOrAdmin, interactive, s.signOutEverywhere)
+	v1.Get("/users/:subject/tokens", s.selfOrAdmin, s.listTokens)
+	v1.Post("/users/:subject/tokens", s.self, interactive, s.createToken)
+	v1.Delete("/users/:subject/tokens/:id", s.selfOrAdmin, interactive, s.deleteToken)
+	v1.Get("/access", admin, s.getAccess)
+	v1.Put("/access", admin, interactive, s.putAccess)
+	v1.Delete("/access", admin, interactive, s.resetAccess)
+}
+
 // handleError answers a failed request with a JSON error. A *fiber.Error
 // shows its message. Anything else is logged and shown only as an internal
 // error, so failures never leak detail to clients.
@@ -364,24 +398,5 @@ func (s *App) routes() {
 	signIn.Get("/callback", s.callback)
 	signIn.Post("/logout", s.logout)
 
-	v1 := s.app.Group("/api/v1", sessions, forgery, s.authenticate)
-	v1.Get("/me", s.me)
-	v1.Get("/servers", s.servers)
-	v1.Get("/servers/:name", s.server)
-	v1.Get("/servers/:name/history", s.history)
-	v1.Get("/events", s.events())
-	v1.Get("/audit", requireRole(auth.RoleAdmin), s.auditLog)
-	v1.Put("/servers/:name/override", requireRole(auth.RoleOperator), s.setOverride)
-	v1.Delete("/servers/:name/override", requireRole(auth.RoleOperator), s.clearOverride)
-
-	admin, interactive := requireRole(auth.RoleAdmin), requireInteractive
-	v1.Get("/users", admin, s.listUsers)
-	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)
-	v1.Patch("/users/:subject", admin, interactive, s.changeUser)
-	v1.Get("/users/:subject/logins", s.selfOrAdmin, s.listLogins)
-	v1.Delete("/users/:subject/logins/:id", s.selfOrAdmin, interactive, s.revokeLogin)
-	v1.Post("/users/:subject/sign-out", s.selfOrAdmin, interactive, s.signOutEverywhere)
-	v1.Get("/users/:subject/tokens", s.selfOrAdmin, s.listTokens)
-	v1.Post("/users/:subject/tokens", s.self, interactive, s.createToken)
-	v1.Delete("/users/:subject/tokens/:id", s.selfOrAdmin, interactive, s.deleteToken)
+	s.apiRoutes(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
 }

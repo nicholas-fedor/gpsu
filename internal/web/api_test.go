@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -173,6 +174,7 @@ func newFixture(t *testing.T) *fixture {
 	public, err := url.Parse(siteURL)
 	require.NoError(t, err)
 
+	roles := access.New(access.Config{Store: history, Now: time.Now, Log: discard{}})
 	live := NewLive([]Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	live.Record("r730xd", &control.Sample{
 		Time: time.Unix(1000, 0), Mode: control.ModeManual, Sent: true,
@@ -191,7 +193,10 @@ func newFixture(t *testing.T) *fixture {
 				},
 			}),
 			History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
-			Users:    users.New(users.Config{Store: history, Now: time.Now, SessionLifetime: SessionLifetime}),
+			Users: users.New(users.Config{
+				Access: roles, Store: history, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
+			}),
+			Access:   roles,
 			Sessions: store.NewSessions(history), Log: discard{}, Live: live,
 			PublicURL: public, TrustedProxies: nil,
 		}),
@@ -487,8 +492,10 @@ func TestServers(t *testing.T) {
 	response, _ = fix.do(t, http.MethodGet, "/api/v1/servers/r720", viewer)
 	assert.Equal(t, http.StatusNotFound, response.StatusCode)
 
+	admin := fix.bearer(t, "admins")
+
 	response, body = fix.do(t, http.MethodGet,
-		"/api/v1/servers/r730xd/history?from=2026-01-01T00:00:00Z&to=2026-01-03T00:00:00Z", viewer)
+		"/api/v1/servers/r730xd/history?from=2026-01-01T00:00:00Z&to=2026-01-03T00:00:00Z", admin)
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 
 	var page HistoryPage
