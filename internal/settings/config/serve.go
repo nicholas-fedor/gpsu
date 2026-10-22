@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
 // Serve is the resolved configuration of the serve command.
@@ -35,6 +36,9 @@ type Serve struct {
 	// Profiling is where pprof is served, if anywhere.
 	Profiling Profiling
 
+	// Vault is how to reach Vault, or nil when no secret is kept there.
+	Vault *vault.Config
+
 	// Store is the database of samples and events.
 	Store Store
 
@@ -50,6 +54,9 @@ type Serve struct {
 
 // Store is the resolved configuration of the database of samples and events.
 type Store struct {
+	// URIRef is the PostgreSQL URI's key in Vault, which gpsu reads when it
+	// starts. It is nil when the URI came from a file.
+	URIRef *vault.Ref
 	// Driver is the database.
 	Driver store.Driver
 
@@ -69,6 +76,9 @@ type Store struct {
 // Target is one server to control: how to reach its BMC, and how to control
 // it.
 type Target struct {
+	// PasswordRef is the BMC password's key in Vault, which gpsu reads when
+	// it starts. It is nil when the password comes from a file.
+	PasswordRef *vault.Ref
 	// Session is how to log in to the BMC.
 	Session lanplus.Config
 

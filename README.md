@@ -37,7 +37,7 @@ servers:
     template: balanced
 ```
 
-`password` says where the iDRAC password comes from. `file` names a file that holds it, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
+`password` says where the iDRAC password comes from. `file` names a file that holds it, such as a mounted Docker or Kubernetes secret. `vault` names a key in HashiCorp Vault or OpenBao instead, as the next section shows. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
 
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
@@ -206,6 +206,38 @@ learning:
   minWindows: 3   # the fewest steady stretches a point needs to move
   at: "04:00"     # when learning runs each day
 ```
+
+### Secrets in Vault
+
+gpsu can read its secrets from HashiCorp Vault or OpenBao, with no agent beside it. The `vault` block says how to reach Vault and log in. Each secret then names a key of a KV version 2 secret in place of a file:
+
+```yaml
+vault:
+  address: https://vault.example:8200
+  caFile: /etc/gpsu/vault-ca.pem
+  auth:
+    method: kubernetes
+    role: gpsu
+    tokenFile: /var/run/secrets/vault/token
+servers:
+  - name: r730xd
+    host: idrac.example
+    username: gpsu
+    password:
+      vault: {mount: secret, path: gpsu/r730xd, key: password}
+    template: balanced
+```
+
+| Auth `method` | Settings | Suits |
+|---|---|---|
+| `kubernetes` | `role`, and `tokenFile` with a projected service account token | A pod in Kubernetes |
+| `jwt` | `role`, and `tokenFile` with a JWT Vault's JWT auth trusts | A pod, when Vault cannot reach the API server |
+| `approle` | `roleID` and `secretIDFile` | A host outside Kubernetes |
+| `token` | `tokenFile` with a Vault token, such as one Vault Agent keeps fresh | Development |
+
+`mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address needs `allowHTTP: true`, such as for a Vault Agent listener on the loopback address. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
+
+gpsu keeps its Vault token in memory only, and revokes it when it stops. It logs in again before the token's lease ends, and whenever Vault refuses it. It reads the PostgreSQL URI and the OIDC client secret once at startup, from `uri: {vault: ...}` and `clientSecret: {vault: ...}`. It reads each iDRAC password at every login, so a rotation in Vault reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
 
 ## Supported hardware
 

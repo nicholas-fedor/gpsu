@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
 // APISettings configure the API and sign-in. Without them, gpsu serves no API.
@@ -80,15 +81,19 @@ type API struct {
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
 
+	// ClientSecretRef is the web client's secret in Vault, which gpsu reads
+	// when it starts. It is nil when the secret came from a file.
+	ClientSecretRef *vault.Ref
+
 	// Listen is the address to listen on.
 	Listen string
+
+	// Auth configures sign-in.
+	Auth auth.Config
 
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client.
 	TrustedProxies []string
-
-	// Auth configures sign-in.
-	Auth auth.Config
 }
 
 // DefaultAPIListen is the API's address.
@@ -110,15 +115,17 @@ var (
 	errProxy = errors.New("not an IP address or CIDR range")
 )
 
-// Resolve validates the API settings and reads the client secret file.
+// Resolve validates the API settings and reads the client secret from its
+// file. A client secret in Vault is left for gpsu to read when it starts.
 //
 // Parameters:
 //   - readFile: reads the client secret file.
+//   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
 //   - *API: the API configuration.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
+func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, error) {
 	publicURL, err := parsePublicURL(s.PublicURL)
 	if err != nil {
 		return nil, err
@@ -129,7 +136,12 @@ func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
 		return nil, err
 	}
 
-	web, err := s.OIDC.web(readFile)
+	clientSecret, err := s.OIDC.ClientSecret.read("api.oidc.clientSecret", readFile, secrets)
+	if err != nil {
+		return nil, err
+	}
+
+	web, err := s.OIDC.web(clientSecret.value)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +161,7 @@ func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
 	}
 
 	return &API{
-		PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies,
+		PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies, ClientSecretRef: clientSecret.ref,
 		Auth: auth.Config{
 			Web: web, RedirectURL: publicURL.String() + CallbackPath, CLI: cli,
 			Roles: auth.Roles{Admins: s.Roles.Admins, Operators: s.Roles.Operators, Viewers: s.Roles.Viewers},
@@ -176,40 +188,29 @@ func (s *OIDCSettings) cli() ([]auth.Client, error) {
 	return clients, nil
 }
 
-// web resolves the web client, reading its secret.
+// web resolves the web client.
 //
 // Parameters:
-//   - readFile: reads the secret file.
+//   - clientSecret: the client's secret, or "" when gpsu reads it from Vault
+//     when it starts.
 //
 // Returns:
 //   - auth.Client: the client.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func (s *OIDCSettings) web(readFile ReadFile) (auth.Client, error) {
+//   - error: [ErrInvalidSetting] for a missing issuer or client ID.
+func (s *OIDCSettings) web(clientSecret secret.Secret) (auth.Client, error) {
 	for _, required := range []struct {
 		key   string
 		value string
 	}{
 		{key: "issuer", value: s.Issuer},
 		{key: "clientID", value: s.ClientID},
-		{key: "clientSecret.file", value: s.ClientSecret.File},
 	} {
 		if required.value == "" {
 			return auth.Client{}, fmt.Errorf("%w: api.oidc.%s: %w", ErrInvalidSetting, required.key, errMissing)
 		}
 	}
 
-	contents, err := readFile(s.ClientSecret.File)
-	if err != nil {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecret: %w", ErrInvalidSetting, err)
-	}
-
-	clientSecret := strings.TrimSpace(string(contents))
-	if clientSecret == "" {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecret: %w: %s",
-			ErrInvalidSetting, errEmptyFile, s.ClientSecret.File)
-	}
-
-	return auth.Client{Issuer: s.Issuer, ID: s.ClientID, Secret: secret.Secret(clientSecret)}, nil
+	return auth.Client{Issuer: s.Issuer, ID: s.ClientID, Secret: clientSecret}, nil
 }
 
 // checkProxies checks that every trusted proxy is an address or range.

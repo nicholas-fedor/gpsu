@@ -11,7 +11,7 @@ task check          # generate, fmt, vet, modernize, test, lint, vuln: run befor
 task generate       # templ components, then the Tailwind stylesheet
 task build          # static binary in bin/gpsu
 task test           # -race over every package, then the 80% coverage gate
-task test:e2e       # ipmitool in Docker against the fake BMC
+task test:e2e       # in Docker: ipmitool against the fake BMC, PostgreSQL, Vault, and OpenBao
 task lint           # golangci-lint run, then the betteralign check
 task fmt            # golangci-lint fmt, then betteralign -apply
 task modernize      # fails when go fix would change code, and FIX=true applies it
@@ -74,6 +74,7 @@ Prefer the standard library and small code written here over a dependency that d
   - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. `overview` draws the Overview. `server` draws a server's page. `account` draws My account. `users` draws the admin's Users pages. `audit` draws the Audit log. `status` draws the Status page. `settings` draws the Settings pages. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI`, such as `serverUI`. A test that needs another package's mocks beside its own aliases them as `<name>Mocks`.
 - `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>`, such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
 - `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
+- `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library, with no Vault module.
 - `internal/app` only wires dependencies and maps errors to exit codes. It also adapts zerolog to the domain packages' `Logger` interfaces. It holds no use-case logic. No other package imports zerolog. A secret reaches a log only as a `secret.Secret`, which redacts itself in every format.
 
 ## Domain

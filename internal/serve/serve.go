@@ -136,90 +136,28 @@ func New(log Logger) *Service {
 
 // Serve runs one controller per target until ctx ends or a controller panics.
 // It serves /metrics, /healthz, and /readyz. It also serves the API when it is
-// configured. The history database is opened and both listeners bound before
-// any controller starts. On stop, every controller hands its fans back before
-// the API, the listeners, and the database close.
+// configured. Secrets in Vault are read first. The history database is opened
+// and both listeners bound before any controller starts. On stop, every
+// controller hands its fans back before the API, the listeners, and the
+// database close.
 //
 // Parameters:
 //   - ctx: ends the daemon.
-//   - cfg: the servers and the listener.
+//   - cfg: the servers and the listener. Its secrets in Vault are filled in.
 //
 // Returns:
-//   - error: a history database that cannot be opened, an invalid
-//     controller configuration, a listener that cannot start, [ErrPanic], or
-//     [ErrListener]. Nil when ctx ended.
+//   - error: a secret that cannot be read, a history database that cannot be
+//     opened, an invalid controller configuration, a listener that cannot
+//     start, [ErrPanic], or [ErrListener]. Nil when ctx ended.
 func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
-	registry := newRegistry()
-	tracker := status.NewTracker(s.now)
-
-	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry, s.beforeUpgrade(cfg))
+	closeSecrets, err := s.openSecrets(ctx, cfg)
 	if err != nil {
 		return err
 	}
 
-	defer past.close(ctx)
+	defer closeSecrets()
 
-	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
-	chosen, targets := s.curves(cfg, past)
-
-	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen)
-	if err != nil {
-		return err
-	}
-
-	defer site.close(ctx)
-
-	controllers, err := s.controllers(cfg.Targets, monitors{
-		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer}),
-		tracker: tracker, ipmi: metrics.NewInstruments(registry),
-	})
-	if err != nil {
-		return err
-	}
-
-	book.controllers, targets.controllers = controllers, controllers
-
-	chosen.Apply(ctx)
-	book.restore(ctx, s.log)
-
-	bound, err := s.openListeners(ctx, cfg)
-	if err != nil {
-		return err
-	}
-
-	past.start(ctx, len(controllers))
-
-	runCtx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-
-	stopListeners := s.serveListeners(ctx, bound, handler(registry, tracker), cancel)
-
-	site.start(cancel)
-	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(controllers))
-
-	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen))
-
-	<-runCtx.Done()
-	running.Wait()
-	stopListeners()
-
-	cause := context.Cause(runCtx)
-	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
-		return cause //nolint:wrapcheck // The cause is this package's own error, with its context.
-	}
-
-	return nil
-}
-
-// Record passes a sample to each recorder.
-//
-// Parameters:
-//   - server: the server's name.
-//   - sample: the tick's sample.
-func (r recorders) Record(server string, sample *control.Sample) {
-	for _, recorder := range r {
-		recorder.Record(server, sample)
-	}
+	return s.runDaemon(ctx, cfg)
 }
 
 // backups returns the backup service.
@@ -348,6 +286,89 @@ func (s *Service) runAll(
 	}
 
 	return &running
+}
+
+// runDaemon runs the daemon once its secrets are read. It opens the database,
+// the API, and the listeners, then runs every controller until ctx ends.
+//
+// Parameters:
+//   - ctx: ends the daemon.
+//   - cfg: the configuration, with its secrets.
+//
+// Returns:
+//   - error: as for [Service.Serve].
+func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
+	registry := newRegistry()
+	tracker := status.NewTracker(s.now)
+
+	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry, s.beforeUpgrade(cfg))
+	if err != nil {
+		return err
+	}
+
+	defer past.close(ctx)
+
+	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
+	chosen, targets := s.curves(cfg, past)
+
+	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen)
+	if err != nil {
+		return err
+	}
+
+	defer site.close(ctx)
+
+	controllers, err := s.controllers(cfg.Targets, monitors{
+		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer}),
+		tracker: tracker, ipmi: metrics.NewInstruments(registry),
+	})
+	if err != nil {
+		return err
+	}
+
+	book.controllers, targets.controllers = controllers, controllers
+
+	chosen.Apply(ctx)
+	book.restore(ctx, s.log)
+
+	bound, err := s.openListeners(ctx, cfg)
+	if err != nil {
+		return err
+	}
+
+	past.start(ctx, len(controllers))
+
+	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	stopListeners := s.serveListeners(ctx, bound, handler(registry, tracker), cancel)
+
+	site.start(cancel)
+	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(controllers))
+
+	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen))
+
+	<-runCtx.Done()
+	running.Wait()
+	stopListeners()
+
+	cause := context.Cause(runCtx)
+	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
+		return cause //nolint:wrapcheck // The cause is this package's own error, with its context.
+	}
+
+	return nil
+}
+
+// Record passes a sample to each recorder.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+func (r recorders) Record(server string, sample *control.Sample) {
+	for _, recorder := range r {
+		recorder.Record(server, sample)
+	}
 }
 
 // newRegistry returns a metrics registry with the Go runtime and process

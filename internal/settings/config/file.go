@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
 // File is the configuration file of the serve command.
@@ -39,6 +40,10 @@ type File struct {
 
 	// Profiling serves Go's profiler, pprof. It stays off unless set.
 	Profiling Profiling `json:"profiling" yaml:"profiling"`
+
+	// Vault says how to reach Vault or OpenBao, for the secrets that name
+	// it.
+	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
 
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
@@ -235,7 +240,12 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
 	}
 
-	storeSettings, err := f.Store.Resolve(readFile)
+	secrets, err := f.Vault.Resolve(readFile)
+	if err != nil {
+		return Serve{}, err
+	}
+
+	storeSettings, err := f.Store.Resolve(readFile, secrets)
 	if err != nil {
 		return Serve{}, err
 	}
@@ -243,7 +253,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	var api *API
 
 	if f.API != nil {
-		api, err = f.API.Resolve(readFile)
+		api, err = f.API.Resolve(readFile, secrets)
 		if err != nil {
 			return Serve{}, err
 		}
@@ -254,30 +264,18 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
+	targets, err := f.resolveTargets(readFile, secrets)
+	if err != nil {
+		return Serve{}, err
+	}
+
 	serve := Serve{
-		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
+		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: targets, Vault: secrets,
 		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
 		Profiling: beside.profiling,
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
-	}
-
-	names := make([]string, 0, len(f.Servers))
-
-	for i, server := range f.Servers {
-		if slices.Contains(names, server.Name) {
-			return Serve{}, fmt.Errorf("%w: servers[%d]: %w: %q", ErrInvalidSetting, i, errDuplicateName, server.Name)
-		}
-
-		names = append(names, server.Name)
-
-		target, err := server.Resolve(readFile)
-		if err != nil {
-			return Serve{}, fmt.Errorf("servers[%d] %q: %w", i, server.Name, err)
-		}
-
-		serve.Targets = append(serve.Targets, target)
 	}
 
 	return serve, nil
@@ -317,18 +315,51 @@ func (f File) resolveBeside(rawRetention time.Duration, api *API) (besideSetting
 	return besideSettings{backups: backups, longest: longest, learning: learning, profiling: profiling}, nil
 }
 
+// resolveTargets resolves every server. Each needs a name of its own.
+//
+// Parameters:
+//   - readFile: reads the password files.
+//   - secrets: the vault block, or nil when there is none.
+//
+// Returns:
+//   - []Target: the servers to control.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (f File) resolveTargets(readFile ReadFile, secrets *vault.Config) ([]Target, error) {
+	targets := make([]Target, 0, len(f.Servers))
+	names := make([]string, 0, len(f.Servers))
+
+	for i, server := range f.Servers {
+		if slices.Contains(names, server.Name) {
+			return nil, fmt.Errorf("%w: servers[%d]: %w: %q", ErrInvalidSetting, i, errDuplicateName, server.Name)
+		}
+
+		names = append(names, server.Name)
+
+		target, err := server.Resolve(readFile, secrets)
+		if err != nil {
+			return nil, fmt.Errorf("servers[%d] %q: %w", i, server.Name, err)
+		}
+
+		targets = append(targets, target)
+	}
+
+	return targets, nil
+}
+
 // Resolve applies the defaults to the store settings and validates them. It
-// also reads the PostgreSQL URI file.
+// also reads the PostgreSQL URI from its file. A URI in Vault is left for
+// gpsu to read when it starts.
 //
 // Parameters:
 //   - readFile: reads the URI file.
+//   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
 //   - Store: the store settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
+func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store, error) {
 	resolved := Store{
-		Driver: store.Driver(s.Driver), Path: s.Path, URI: "",
+		Driver: store.Driver(s.Driver), Path: s.Path, URI: "", URIRef: nil,
 		RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 	}
 
@@ -337,9 +368,9 @@ func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
 	switch resolved.Driver {
 	case "", store.DriverSQLite:
 		resolved.Driver = store.DriverSQLite
-		resolved.Path, err = sqlitePath(s.Path, fileOf(s.URI))
+		resolved.Path, err = sqlitePath(s.Path, s.URI)
 	case store.DriverPostgres:
-		resolved.URI, err = postgresURI(s.Path, fileOf(s.URI), readFile)
+		resolved.URI, resolved.URIRef, err = postgresURI(s.Path, s.URI, readFile, secrets)
 	default:
 		err = fmt.Errorf("store.driver: %w %q, want sqlite or postgres", errUnknownValue, s.Driver)
 	}
@@ -376,16 +407,17 @@ func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
 //
 // Parameters:
 //   - readFile: reads the password file.
+//   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
 //   - Target: the server to control.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *Server) Resolve(readFile ReadFile) (Target, error) {
+func (s *Server) Resolve(readFile ReadFile, secrets *vault.Config) (Target, error) {
 	if s.Name == "" {
 		return Target{}, fmt.Errorf("%w: name: %w", ErrInvalidSetting, errMissing)
 	}
 
-	session, err := s.session(readFile)
+	session, passwordRef, err := s.session(readFile, secrets)
 	if err != nil {
 		return Target{}, err
 	}
@@ -400,7 +432,7 @@ func (s *Server) Resolve(readFile ReadFile) (Target, error) {
 		return Target{}, err
 	}
 
-	return Target{Session: session, Control: cfg}, nil
+	return Target{Session: session, Control: cfg, PasswordRef: passwordRef}, nil
 }
 
 // Apply overrides limits with every field that is set.
@@ -480,6 +512,37 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 	return cfg, nil
 }
 
+// exchange resolves how the server's exchanges run.
+//
+// Returns:
+//   - []uint8: the cipher suites to propose.
+//   - [time.Duration]: the timeout of one exchange.
+//   - error: [ErrInvalidSetting] for an unsupported suite or a timeout that
+//     is not positive.
+func (s *Server) exchange() ([]uint8, time.Duration, error) {
+	suites := s.CipherSuites
+	if suites == nil {
+		suites = slices.Clone(defaultSuites)
+	}
+
+	for _, suite := range suites {
+		if !slices.Contains(supportedSuites, suite) {
+			return nil, 0, fmt.Errorf("%w: cipherSuites: %w: %d", ErrInvalidSetting, errUnsupportedSuite, suite)
+		}
+	}
+
+	timeout := DefaultTimeout
+	if s.Timeout != nil {
+		timeout = *s.Timeout
+	}
+
+	if timeout <= 0 {
+		return nil, 0, fmt.Errorf("%w: timeout: %w: %s", ErrInvalidSetting, util.ErrNotPositiveDuration, timeout)
+	}
+
+	return suites, timeout, nil
+}
+
 // policy resolves the server's template or custom policy.
 //
 // Returns:
@@ -507,35 +570,22 @@ func (s *Server) policy() (control.Policy, error) {
 	return policy, nil
 }
 
-// session resolves how to log in to the server's BMC.
+// session resolves how to log in to the server's BMC. A password in a file
+// is read now. A password in Vault is left for gpsu to read when it starts.
 //
 // Parameters:
 //   - readFile: reads the password file.
+//   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
-//   - lanplus.Config: the session configuration.
+//   - lanplus.Config: the session configuration, without a password when it
+//     is in Vault.
+//   - *vault.Ref: the password's key in Vault, or nil for a file.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
-	suites := s.CipherSuites
-	if suites == nil {
-		suites = slices.Clone(defaultSuites)
-	}
-
-	for _, suite := range suites {
-		if !slices.Contains(supportedSuites, suite) {
-			return lanplus.Config{}, fmt.Errorf("%w: cipherSuites: %w: %d",
-				ErrInvalidSetting, errUnsupportedSuite, suite)
-		}
-	}
-
-	timeout := DefaultTimeout
-	if s.Timeout != nil {
-		timeout = *s.Timeout
-	}
-
-	if timeout <= 0 {
-		return lanplus.Config{}, fmt.Errorf("%w: timeout: %w: %s",
-			ErrInvalidSetting, util.ErrNotPositiveDuration, timeout)
+func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Config, *vault.Ref, error) {
+	suites, timeout, err := s.exchange()
+	if err != nil {
+		return lanplus.Config{}, nil, err
 	}
 
 	for _, required := range []struct {
@@ -544,75 +594,85 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 	}{
 		{key: "host", value: s.Host},
 		{key: "username", value: s.Username},
-		{key: "password.file", value: s.Password.File},
 	} {
 		if required.value == "" {
-			return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
+			return lanplus.Config{}, nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
 		}
 	}
 
 	privilege, err := sessionPrivilege(s.Privilege)
 	if err != nil {
-		return lanplus.Config{}, err
+		return lanplus.Config{}, nil, err
+	}
+
+	password, err := s.Password.source("password", secrets)
+	if err != nil {
+		return lanplus.Config{}, nil, err
+	}
+
+	if password.ref != nil {
+		return lanplus.Config{
+			Address: s.Host, Username: s.Username, Password: nil, BMCKey: "", CipherSuites: suites,
+			Timeout: timeout, Retries: 0, Privilege: privilege,
+		}, password.ref, nil
 	}
 
 	bmc := BMC{
-		Host: s.Host, Username: s.Username, Password: "", PasswordFile: s.Password.File,
-		CipherSuites: suites, Timeout: timeout,
+		Host: s.Host, Username: s.Username, Password: "", PasswordFile: password.file, CipherSuites: suites,
+		Timeout: timeout,
 	}
 
 	cfg, err := bmc.Session(readFile)
 
 	cfg.Privilege = privilege
 
-	return cfg, err
+	return cfg, nil, err
 }
 
-// postgresURI reads the PostgreSQL connection URI.
+// postgresURI reads the PostgreSQL connection URI from its file, or names
+// its key in Vault.
 //
 // Parameters:
 //   - path: the SQLite path, which must not be set.
-//   - uriFile: the file holding the URI.
+//   - uri: where the URI comes from.
 //   - readFile: reads the file.
+//   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
-//   - secret.Secret: the URI.
-//   - error: a file that is missing, unreadable, or empty. A SQLite path is
-//     also an error.
-func postgresURI(path, uriFile string, readFile ReadFile) (secret.Secret, error) {
+//   - secret.Secret: the URI, or "" when it is in Vault.
+//   - *vault.Ref: the URI's key in Vault, or nil for a file.
+//   - error: a problem with the settings or the file.
+func postgresURI(path string, uri *SecretRef, readFile ReadFile, secrets *vault.Config) (
+	secret.Secret, *vault.Ref, error,
+) {
 	switch {
 	case path != "":
-		return "", fmt.Errorf("store.path: %w", errOtherDriver)
-	case uriFile == "":
-		return "", fmt.Errorf("store.uri: %w", errMissing)
+		return "", nil, fmt.Errorf("store.path: %w", errOtherDriver)
+	case uri == nil:
+		return "", nil, fmt.Errorf("store.uri: %w", errMissing)
 	default:
 	}
 
-	contents, err := readFile(uriFile)
+	resolved, err := uri.read("store.uri", readFile, secrets)
 	if err != nil {
-		return "", fmt.Errorf("store.uri: %w", err)
+		return "", nil, err
 	}
 
-	uri := strings.TrimSpace(string(contents))
-	if uri == "" {
-		return "", fmt.Errorf("store.uri: %w: %s", errEmptyFile, uriFile)
-	}
-
-	return secret.Secret(uri), nil
+	return resolved.value, resolved.ref, nil
 }
 
 // sqlitePath resolves the SQLite database file.
 //
 // Parameters:
 //   - path: the file, or "" for the default.
-//   - uriFile: the PostgreSQL URI file, which must not be set.
+//   - uri: the PostgreSQL URI, which must not be set.
 //
 // Returns:
 //   - string: the file.
-//   - error: a path with a "?", or a URI file.
-func sqlitePath(path, uriFile string) (string, error) {
+//   - error: a path with a "?", or a URI.
+func sqlitePath(path string, uri *SecretRef) (string, error) {
 	switch {
-	case uriFile != "":
+	case uri != nil:
 		return "", fmt.Errorf("store.uri: %w", errOtherDriver)
 	case path == "":
 		return DefaultStorePath, nil

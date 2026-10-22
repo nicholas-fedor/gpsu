@@ -182,16 +182,9 @@ var (
 //   - *Client: the client.
 //   - error: [ErrConfig] for an address, CA, or auth method it cannot use.
 func New(cfg Config) (*Client, error) {
-	base, err := url.Parse(strings.TrimRight(cfg.Address, "/"))
-	if err != nil || base.Host == "" {
-		return nil, fmt.Errorf("%w: address %q", ErrConfig, cfg.Address)
-	}
-
-	switch {
-	case base.Scheme == "https":
-	case base.Scheme == "http" && cfg.AllowHTTP:
-	default:
-		return nil, fmt.Errorf("%w: address %q must use https", ErrConfig, cfg.Address)
+	base, err := cfg.base()
+	if err != nil {
+		return nil, err
 	}
 
 	err = cfg.Auth.check()
@@ -430,6 +423,46 @@ func (c *Client) headers(request *http.Request, token secret.Secret) {
 	}
 }
 
+// Validate checks a configuration without contacting Vault.
+//
+// Returns:
+//   - error: [ErrConfig] for an address, CA, or auth method the client
+//     cannot use.
+func (c Config) Validate() error {
+	_, err := c.base()
+	if err == nil {
+		err = c.Auth.check()
+	}
+
+	if err == nil {
+		_, err = transportFor(c)
+	}
+
+	return err
+}
+
+// base parses Vault's address.
+//
+// Returns:
+//   - *[url.URL]: the address.
+//   - error: [ErrConfig] for an address that does not parse, or one that
+//     uses http without [Config.AllowHTTP].
+func (c Config) base() (*url.URL, error) {
+	base, err := url.Parse(strings.TrimRight(c.Address, "/"))
+	if err != nil || base.Host == "" {
+		return nil, fmt.Errorf("%w: address %q", ErrConfig, c.Address)
+	}
+
+	switch {
+	case base.Scheme == "https":
+	case base.Scheme == "http" && c.AllowHTTP:
+	default:
+		return nil, fmt.Errorf("%w: address %q must use https", ErrConfig, c.Address)
+	}
+
+	return base, nil
+}
+
 // check validates the auth settings that need no file.
 //
 // Returns:
@@ -515,6 +548,16 @@ func (a Auth) readFile(ctx context.Context, name string) (secret.Secret, error) 
 	}
 
 	return secret.Secret(strings.TrimSpace(value.Reveal())), nil
+}
+
+// Validate checks a reference without contacting Vault.
+//
+// Returns:
+//   - error: [ErrConfig] for a missing key, or an empty or unsafe path.
+func (r Ref) Validate() error {
+	_, err := r.dataPath()
+
+	return err
 }
 
 // dataPath returns the path of a KV version 2 read.
