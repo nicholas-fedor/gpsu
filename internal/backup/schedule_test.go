@@ -75,9 +75,10 @@ func TestRun(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		empty, log := &emptyStore{}, &counter{}
+		failures := 0
 		service := New(Config{
 			Store: empty, Audit: nil, Log: log, Now: time.Now, Dir: filepath.Join(t.TempDir(), "backups"),
-			Version: "test", Caches: nil, Keep: 10,
+			Version: "test", Caches: nil, Keep: 10, Failed: func(error) { failures++ },
 		})
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
@@ -99,6 +100,7 @@ func TestRun(t *testing.T) {
 		time.Sleep(24 * time.Hour)
 		synctest.Wait()
 		assert.Equal(t, int32(1), log.warnings.Load())
+		assert.Equal(t, 1, failures, "the failure is passed on")
 
 		empty.failing.Store(false)
 		time.Sleep(24 * time.Hour)

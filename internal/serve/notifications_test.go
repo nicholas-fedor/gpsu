@@ -94,6 +94,28 @@ func TestServeNotifies(t *testing.T) {
 	assert.Equal(t, []string{"gpsu started", "gpsu stopped"}, titles())
 }
 
+// TestServeNotifiesHandbackFailure covers a BMC that stops answering before
+// gpsu stops. The failed handback is reported before gpsu says it stopped.
+func TestServeNotifiesHandbackFailure(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	titles, notifications := gotifyTitles(t)
+	cfg.Notifications = notifications
+
+	ctx, cancel := context.WithCancel(t.Context())
+	result := fix.start(ctx, cfg)
+	<-fix.address
+
+	require.Eventually(t, func() bool { return fix.manual("a") }, 5*time.Second, time.Millisecond)
+
+	fix.sessions["a"].Drop(1 << 20)
+	cancel()
+	require.NoError(t, <-result)
+
+	assert.Equal(t, []string{"gpsu started", "a's fans were not handed back to the iDRAC", "gpsu stopped"}, titles())
+}
+
 // TestStartNotificationsNone covers a daemon without targets. Its recorder
 // does nothing.
 func TestStartNotificationsNone(t *testing.T) {
@@ -106,7 +128,8 @@ func TestStartNotificationsNone(t *testing.T) {
 	assert.Equal(t, quiet{}, running.recorder)
 
 	running.recorder.Record("a", nil)
-	running.stop()
+	running.sink.Notify(notify.Event{})
+	running.stop(nil)
 }
 
 // TestStartNotificationsFails covers a target that cannot be used.

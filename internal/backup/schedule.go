@@ -11,7 +11,8 @@ import (
 )
 
 // Run makes a scheduled backup every day at a time of day until ctx ends. A
-// backup that fails is logged, and the next day tries again.
+// backup that fails is logged and passed to [Config.Failed]. The next day
+// tries again.
 //
 // Parameters:
 //   - ctx: ends the schedule.
@@ -23,6 +24,10 @@ func (s *Service) Run(ctx context.Context, hour, minute int, location *time.Loca
 		_, err := s.Create(ctx, KindScheduled)
 		if err != nil {
 			s.cfg.Log.Warn(ctx, "A scheduled backup failed", keyError, err)
+
+			if s.cfg.Failed != nil {
+				s.cfg.Failed(err)
+			}
 		}
 	})
 }

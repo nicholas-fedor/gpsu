@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -186,13 +187,16 @@ func (s *Service) adopt(
 //   - cfg: the backups' configuration.
 //   - database: the database the backups hold.
 //   - caches: hold stored state in memory, which a restore drops.
+//   - failed: hears of a scheduled backup that failed, or is nil.
 //
 // Returns:
 //   - *backup.Service: the service.
-func (s *Service) backups(cfg *config.Serve, database *store.Store, caches []backup.Cache) *backup.Service {
+func (s *Service) backups(
+	cfg *config.Serve, database *store.Store, caches []backup.Cache, failed func(error),
+) *backup.Service {
 	return backup.New(backup.Config{
 		Store: database, Audit: database, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
-		Caches: caches, Keep: cfg.Backups.Keep,
+		Caches: caches, Keep: cfg.Backups.Keep, Failed: failed,
 	})
 }
 
@@ -207,7 +211,7 @@ func (s *Service) backups(cfg *config.Serve, database *store.Store, caches []bac
 //   - store.BeforeMigrate: the hook.
 func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	return func(ctx context.Context, database *store.Store, upgrade store.Upgrade) error {
-		made, err := s.backups(cfg, database, nil).Create(ctx, backup.KindBeforeUpgrade)
+		made, err := s.backups(cfg, database, nil, nil).Create(ctx, backup.KindBeforeUpgrade)
 		if err != nil {
 			return fmt.Errorf("back up the database: %w", err)
 		}
@@ -284,12 +288,13 @@ func (s *Service) run(
 //   - cfg: the backups' and learning's configuration.
 //   - past: the database the backups hold.
 //   - learner: proposes curves for the servers that learn.
+//   - notifications: hear of a scheduled backup that failed.
 //
 // Returns:
 //   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
 	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg *config.Serve,
-	past *history, learner *learn.Learner,
+	past *history, learner *learn.Learner, notifications alerts,
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
 
@@ -300,7 +305,9 @@ func (s *Service) runAll(
 	}
 
 	if cfg.Backups.Scheduled {
-		backups := s.backups(cfg, past.store, nil)
+		backups := s.backups(cfg, past.store, nil, func(err error) {
+			notifications.sink.Notify(notify.BackupFailed(err, s.now()))
+		})
 
 		running.Go(func() { backups.Run(ctx, cfg.Backups.Hour, cfg.Backups.Minute, time.Local) })
 	}
@@ -332,7 +339,9 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 		return err
 	}
 
-	defer notifications.stop()
+	var controllers map[string]*control.Controller
+
+	defer func() { notifications.stop(controllers) }()
 
 	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
 	chosen, targets := s.curves(cfg, past)
@@ -344,7 +353,7 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 
 	defer site.close(ctx)
 
-	controllers, err := s.controllers(cfg.Targets, monitors{
+	controllers, err = s.controllers(cfg.Targets, monitors{
 		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer, notifications.recorder}),
 		tracker: tracker, ipmi: metrics.NewInstruments(registry),
 	})
@@ -369,7 +378,7 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(controllers))
 
-	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen))
+	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen), notifications)
 
 	<-runCtx.Done()
 	running.Wait()

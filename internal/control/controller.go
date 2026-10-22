@@ -161,6 +161,9 @@ type Controller struct {
 	// curve replaces the configured curve, or is nil for the configured one.
 	curve atomic.Pointer[curve.Curve]
 
+	// released is the failure to hand fan control back on stop, or nil.
+	released error
+
 	// cfg is the configuration.
 	cfg Config
 }
@@ -229,6 +232,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		recorder: recorder,
 		governor: NewGovernor(cfg.Limits, cfg.Policy.HandoffControlTemp),
 		sensors:  nil,
+		released: nil,
 		cfg:      *cfg,
 	}, nil
 }
@@ -258,6 +262,16 @@ func (c *Controller) Override() *Override {
 	copied := *override
 
 	return &copied
+}
+
+// ReleaseErr returns the failure to hand fan control back when the controller
+// stopped. Read it once Run has returned. The fans then stay at the last
+// speed set until something hands them back.
+//
+// Returns:
+//   - error: the failure, or nil when control went back or was never taken.
+func (c *Controller) ReleaseErr() error {
+	return c.released
 }
 
 // Run ticks until ctx ends. It then gives fan control back to the iDRAC and
@@ -547,6 +561,7 @@ func (c *Controller) release(ctx context.Context) {
 	if !c.cfg.Observe {
 		err := dell.SetAuto(releaseCtx, c.session)
 		if err != nil {
+			c.released = err
 			c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, err)
 		} else {
 			c.log.Info(ctx, "Fan control handed back on stop", keyServer, c.cfg.Name)

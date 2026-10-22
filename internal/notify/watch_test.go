@@ -187,3 +187,78 @@ func TestReasonText(t *testing.T) {
 
 	assert.Equal(t, "other", reasonText("other"))
 }
+
+// TestWatchSilence covers a control loop that stops ticking, which no sample
+// shows. Check reports it once after three intervals, and the next tick is
+// its recovery. A server that never ticks is reported too.
+func TestWatchSilence(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	start := time.Unix(0, 0)
+	clock := &ticker{at: start}
+
+	watch.Expect("r730xd", 10*time.Second, start)
+	watch.Expect("other", 10*time.Second, start)
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+
+	watch.Check(start.Add(30 * time.Second))
+	assert.Empty(t, *sent, "three intervals is not yet too long")
+
+	watch.Check(start.Add(45 * time.Second))
+	watch.Check(start.Add(60 * time.Second))
+
+	require.Len(t, *sent, 2)
+
+	titles := []string{(*sent)[0].Title, (*sent)[1].Title}
+	assert.ElementsMatch(t, []string{"r730xd's control loop stopped", "other's control loop stopped"}, titles)
+	assert.Equal(t, SeverityCritical, (*sent)[0].Severity)
+
+	clock.at = start.Add(2 * time.Minute)
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+
+	require.Len(t, *sent, 3)
+	assert.Equal(t, "r730xd's control loop runs again", (*sent)[2].Title)
+	assert.Equal(t, "After 2m 0s.", (*sent)[2].Message)
+}
+
+// TestWatchOverrideExpired covers an override that runs out. It is reported
+// with who set it. One cleared before its expiry is not.
+func TestWatchOverrideExpired(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	fixed := &control.Override{Expires: time.Unix(25, 0), Actor: "Sam", Kind: control.OverrideFixed, Percent: 40}
+	cleared := &control.Override{Expires: time.Unix(1000, 0), Actor: "Sam", Kind: control.OverrideAuto, Percent: 0}
+
+	for _, override := range []*control.Override{fixed, fixed, nil, cleared, nil} {
+		sample := clock.next(control.ModeManual, "", nil)
+		sample.Override = override
+		watch.Record("r730xd", sample)
+	}
+
+	require.Len(t, *sent, 1)
+	assert.Equal(t, "r730xd's override expired", (*sent)[0].Title)
+	assert.Equal(t, "The fixed speed of 40% set by Sam ended. The curve is back in control.", (*sent)[0].Message)
+	assert.Equal(t, SeverityInfo, (*sent)[0].Severity)
+}
+
+// TestFailureEvents covers the events gpsu sends for a failed backup and a
+// failed handback when it stops.
+func TestFailureEvents(t *testing.T) {
+	t.Parallel()
+
+	now := time.Unix(0, 0)
+	failure := errors.New("disk full")
+
+	backup := BackupFailed(failure, now)
+	assert.Equal(t, SeverityWarning, backup.Severity)
+	assert.Contains(t, backup.Message, "disk full")
+
+	handback := NotHandedBack("r730xd", failure, now)
+	assert.Equal(t, SeverityCritical, handback.Severity)
+	assert.Equal(t, "r730xd's fans were not handed back to the iDRAC", handback.Title)
+	assert.Contains(t, handback.Message, "gpsu handoff")
+}

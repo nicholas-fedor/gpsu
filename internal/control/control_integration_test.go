@@ -557,3 +557,33 @@ func TestTickDebug(t *testing.T) {
 	assert.Equal(t, uint16(112), fields["watts"])
 	assert.NotContains(t, fields, "error")
 }
+
+// TestRunReleaseFails covers a BMC that stops answering before gpsu stops.
+// The handback fails, and the controller keeps the failure for whoever
+// reports it.
+func TestRunReleaseFails(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			controller.Run(ctx)
+		}()
+
+		synctest.Wait()
+		require.NoError(t, controller.ReleaseErr())
+
+		link.Drop(1 << 20)
+		cancel()
+		<-done
+
+		require.ErrorIs(t, controller.ReleaseErr(), fakebmc.ErrDropped)
+		assert.True(t, link.Fans().Manual, "the fans stay where they were")
+	})
+}

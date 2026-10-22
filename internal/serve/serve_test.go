@@ -501,7 +501,7 @@ func TestBackups(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	made, err := fix.service.backups(&cfg, past.store, nil).Create(t.Context(), backup.KindManual)
+	made, err := fix.service.backups(&cfg, past.store, nil, nil).Create(t.Context(), backup.KindManual)
 	require.NoError(t, err)
 
 	_, err = os.Stat(filepath.Join(cfg.Backups.Dir, made.ID+".gpsu"))

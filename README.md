@@ -223,8 +223,13 @@ notifications:
 | Event | Severity |
 |---|---|
 | A server hands fan control to the iDRAC for temperature | Critical |
+| A server's control loop stops ticking for three intervals | Critical |
+| A server's sensors and its handback to the iDRAC both fail | Critical |
+| A server's fans were not handed back when gpsu stopped | Critical |
 | A server's sensors fail to read twice in a row | Warning |
-| A server is back on its curve, or its sensors read again | Info |
+| A scheduled backup fails | Warning |
+| A server recovers from any of the above | Info |
+| An override expires | Info |
 | gpsu starts or stops | Info |
 
 In observe mode a handoff is a warning that says gpsu would have handed off. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.

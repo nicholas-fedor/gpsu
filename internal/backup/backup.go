@@ -82,6 +82,9 @@ type Config struct {
 	// Log records an audit entry that could not be written.
 	Log control.Logger
 
+	// Failed hears of a scheduled backup that failed, or is nil.
+	Failed func(err error)
+
 	// Now returns the current time.
 	Now func() time.Time
 

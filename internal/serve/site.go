@@ -119,7 +119,7 @@ func (s *Service) openSite(
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
 			Status:    s.statusOf(cfg, past, tracker),
-			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen}),
+			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen}, nil),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,

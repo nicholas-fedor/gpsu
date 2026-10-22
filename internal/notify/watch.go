@@ -23,8 +23,10 @@ type Sink interface {
 
 // Watch turns each server's control ticks into events. It reports a handoff
 // to the iDRAC at once, since it matters for safety. It reports sensors that
-// cannot be read once they fail twice in a row. Each alert sent is paired
-// with a recovery once the server is back to normal.
+// cannot be read once they fail twice in a row. It reports an override that
+// expired. [Watch.Check] reports a server whose control loop stopped
+// ticking, which no sample can show. Each alert sent is paired with a
+// recovery once the server is back to normal.
 type Watch struct {
 	// sink takes the events.
 	sink Sink
@@ -41,6 +43,13 @@ type Watch struct {
 
 // serverState is what a watch remembers of one server.
 type serverState struct {
+	// lastTick is when the server last ticked, or when it was expected.
+	lastTick time.Time
+
+	// silentSince is when the reported silence began, or the zero time for
+	// none.
+	silentSince time.Time
+
 	// handoffSince is when the handoff that was reported began, or the zero
 	// time for none.
 	handoffSince time.Time
@@ -49,8 +58,15 @@ type serverState struct {
 	// while they read.
 	unreadableSince time.Time
 
+	// override is the override in effect at the last tick, or nil.
+	override *control.Override
+
 	// handoffReason is why control was handed off.
 	handoffReason control.Reason
+
+	// interval is the server's tick interval, or zero when it is not
+	// expected.
+	interval time.Duration
 
 	// failed counts the reads that failed in a row.
 	failed int
@@ -72,6 +88,12 @@ const (
 
 	// readToRecover is how many good reads in a row end a reported failure.
 	readToRecover = 3
+
+	// silentTicks is how many tick intervals without a tick are reported.
+	silentTicks = 3
+
+	// minSilence is the shortest silence reported.
+	minSilence = 30 * time.Second
 )
 
 var _ control.Recorder = (*Watch)(nil)
@@ -86,6 +108,51 @@ var _ control.Recorder = (*Watch)(nil)
 //   - *Watch: the watch.
 func NewWatch(sink Sink, link func(server string) string) *Watch {
 	return &Watch{sink: sink, link: link, servers: map[string]*serverState{}, mu: sync.Mutex{}}
+}
+
+// Check reports each expected server whose control loop has not ticked for
+// three intervals. Call it on a timer.
+//
+// Parameters:
+//   - now: the current time.
+func (w *Watch) Check(now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	for server, state := range w.servers {
+		silence, limit := now.Sub(state.lastTick), max(silentTicks*state.interval, minSilence)
+		if state.interval == 0 || !state.silentSince.IsZero() || silence <= limit {
+			continue
+		}
+
+		state.silentSince = state.lastTick
+
+		w.sink.Notify(Event{
+			Time: now, Server: server, Title: server + "'s control loop stopped", Link: w.link(server),
+			Severity: SeverityCritical,
+			Message:  "It has not ticked for " + span(silence) + ". The fans stay where they were until it runs again.",
+		})
+	}
+}
+
+// Expect starts watching for a server's ticks, so a server that never ticks
+// is reported too.
+//
+// Parameters:
+//   - server: the server's name.
+//   - interval: its tick interval.
+//   - now: the current time.
+func (w *Watch) Expect(server string, interval time.Duration, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	state, ok := w.servers[server]
+	if !ok {
+		state = &serverState{}
+		w.servers[server] = state
+	}
+
+	state.interval, state.lastTick = interval, now
 }
 
 // Record reads one tick's sample. It only compares and queues, so it never
@@ -108,6 +175,8 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 		state.percent = sample.Command.Percent
 	}
 
+	w.ticked(server, state, sample)
+	w.expired(server, state, sample)
 	w.readings(server, state, sample)
 	w.handoff(server, state, sample)
 }
@@ -127,6 +196,31 @@ func (w *Watch) event(server string, sample *control.Sample, severity Severity, 
 	return Event{
 		Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server), Severity: severity,
 	}
+}
+
+// expired reports an override that ran out. An override cleared early is
+// the user's own act, so it is not reported.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+func (w *Watch) expired(server string, state *serverState, sample *control.Sample) {
+	ended := state.override
+
+	state.override = sample.Override
+
+	if ended == nil || sample.Override != nil || sample.Time.Before(ended.Expires) {
+		return
+	}
+
+	what := "The override handing fan control to the iDRAC"
+	if ended.Kind == control.OverrideFixed {
+		what = "The fixed speed of " + strconv.FormatFloat(ended.Percent, 'f', 0, 64) + "%"
+	}
+
+	w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s override expired",
+		what+" set by "+ended.Actor+" ended. The curve is back in control."))
 }
 
 // handedOff describes a handoff. In observe mode it is a warning that gpsu
@@ -218,6 +312,26 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 	}
 }
 
+// ticked notes a tick, and reports a control loop that runs again after a
+// reported silence.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+func (w *Watch) ticked(server string, state *serverState, sample *control.Sample) {
+	state.lastTick = sample.Time
+
+	if state.silentSince.IsZero() {
+		return
+	}
+
+	w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s control loop runs again",
+		"After "+span(sample.Time.Sub(state.silentSince))+"."))
+
+	state.silentSince = time.Time{}
+}
+
 // unreadable describes sensors that cannot be read. gpsu then hands control
 // to the iDRAC. When that handback fails too, the fans stay at the last
 // speed gpsu set, which is critical.
@@ -294,5 +408,39 @@ func span(length time.Duration) string {
 		return fmt.Sprintf("%dm %ds", minutes, seconds)
 	default:
 		return fmt.Sprintf("%ds", seconds)
+	}
+}
+
+// BackupFailed describes a scheduled backup that failed.
+//
+// Parameters:
+//   - err: the failure.
+//   - now: when it failed.
+//
+// Returns:
+//   - Event: the event.
+func BackupFailed(err error, now time.Time) Event {
+	return Event{
+		Time: now, Server: "", Title: "A scheduled backup failed", Link: "", Severity: SeverityWarning,
+		Message: err.Error() + ". gpsu tries again tomorrow.",
+	}
+}
+
+// NotHandedBack describes a server whose fan control was not handed back to
+// the iDRAC when gpsu stopped.
+//
+// Parameters:
+//   - server: the server's name.
+//   - err: the failure.
+//   - now: when gpsu stopped.
+//
+// Returns:
+//   - Event: the event.
+func NotHandedBack(server string, err error, now time.Time) Event {
+	return Event{
+		Time: now, Server: server, Title: server + "'s fans were not handed back to the iDRAC", Link: "",
+		Severity: SeverityCritical,
+		Message: err.Error() + ". The fans stay at their last speed until something hands them back, " +
+			"such as gpsu handoff.",
 	}
 }
