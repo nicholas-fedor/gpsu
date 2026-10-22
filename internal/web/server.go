@@ -75,6 +75,9 @@ type Deps struct {
 	// Defaults are the choices forms offer and start with.
 	Defaults Defaults
 
+	// Curves reads and changes which curve each server runs.
+	Curves rest.Curves
+
 	// Users decides access and manages users.
 	Users users.Manager
 
@@ -286,8 +289,8 @@ func (s *App) routes() {
 
 	rest.New(rest.Deps{
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
-		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Users: s.deps.Users, Log: s.deps.Log,
-		Live: s.deps.Live,
+		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
+		Log: s.deps.Log, Live: s.deps.Live,
 	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,

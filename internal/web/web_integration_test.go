@@ -39,6 +39,7 @@ import (
 	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
@@ -73,6 +74,16 @@ type book struct {
 	mu sync.Mutex
 }
 
+// running records the curve each server runs, in place of the daemon's
+// controllers.
+type running struct {
+	// curves are each server's curve, or nil for the configured one.
+	curves map[string]curve.Curve
+
+	// mu guards curves.
+	mu sync.Mutex
+}
+
 // site is the web server listening on loopback, over a real store and
 // services.
 type site struct {
@@ -90,6 +101,9 @@ type site struct {
 
 	// book keeps the overrides.
 	book *book
+
+	// running is the curve each server runs.
+	running *running
 
 	// base is the server's URL.
 	base string
@@ -127,6 +141,37 @@ func (discard) Info(context.Context, string, ...any) {}
 
 // Warn discards a message.
 func (discard) Warn(context.Context, string, ...any) {}
+
+// SetCurve records the curve a server runs.
+//
+// Parameters:
+//   - server: the server.
+//   - replacement: the curve, or nil for the configured one.
+//
+// Returns:
+//   - error: nil.
+func (r *running) SetCurve(server string, replacement curve.Curve) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.curves[server] = replacement
+
+	return nil
+}
+
+// runs returns the curve a server runs.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - curve.Curve: the curve, or nil for the configured one.
+func (r *running) runs(server string) curve.Curve {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.curves[server]
+}
 
 // Clear ends a server's override.
 //
@@ -212,6 +257,11 @@ func newSite(t *testing.T) *site {
 	choices := defaults.New(defaults.Config{Store: database, Now: time.Now, Log: discard{}, Longest: 24 * time.Hour})
 	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
+	runs := &running{curves: map[string]curve.Curve{}, mu: sync.Mutex{}}
+	chosen := curves.New(curves.Config{
+		Store: database, Apply: runs, Now: time.Now, Log: discard{},
+		Configured: map[string]curve.Curve{"r730xd": {{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}},
+	})
 
 	tracker := status.NewTracker(time.Now)
 	tracker.Watch("r730xd", 10*time.Second)
@@ -236,7 +286,7 @@ func newSite(t *testing.T) *site {
 		Overrides: overrides.New(overrides.Config{
 			Book: kept, Bounds: choices, Audit: database, Log: discard{}, Now: time.Now,
 		}),
-		Defaults: choices,
+		Defaults: choices, Curves: chosen,
 		Users: users.New(users.Config{
 			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
 		}),
@@ -252,7 +302,7 @@ func newSite(t *testing.T) *site {
 		}},
 		Backups: backup.New(backup.Config{
 			Store: database, Audit: database, Log: discard{}, Now: time.Now, Dir: t.TempDir(), Version: "test",
-			Caches: []backup.Cache{roles, choices}, Keep: 5,
+			Caches: []backup.Cache{roles, choices, chosen}, Keep: 5,
 		}),
 		PublicURL: public, TrustedProxies: nil,
 	})
@@ -267,7 +317,7 @@ func newSite(t *testing.T) *site {
 		assert.NoError(t, <-served)
 	})
 
-	return &site{app: app, provider: provider, store: database, hub: hub, book: kept, base: base}
+	return &site{app: app, provider: provider, store: database, hub: hub, book: kept, running: runs, base: base}
 }
 
 // browserFor returns a new browser for a user.
@@ -620,6 +670,35 @@ func TestIntegrationLogin(t *testing.T) {
 	report, err := statusClient.New(nil).Report(t.Context(), cfg)
 	require.NoError(t, err)
 	assert.Len(t, report.Servers, 1)
+}
+
+// TestIntegrationCurves covers a server's curve over the API against the
+// real services. An admin saves a revision, which runs at once and shows in
+// the history. Rolling back runs the configured curve again. A viewer may
+// read the curve but not change it.
+func TestIntegrationCurves(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+	token := admin.bearer(t, "admins")
+	body := `{"curve":[{"temp":45,"percent":10},{"temp":72,"percent":50}],"reason":"quieter"}`
+
+	response, reply := admin.send(t, http.MethodPut, "/api/v1/servers/r730xd/curve", body, token)
+	require.Equal(t, http.StatusCreated, response.StatusCode, reply)
+	assert.Equal(t, curve.Curve{{Temp: 45, Percent: 10}, {Temp: 72, Percent: 50}}, site.running.runs("r730xd"))
+
+	response, reply = viewer.send(t, http.MethodGet, "/api/v1/servers/r730xd/curve", "", viewer.bearer(t, "viewers"))
+	require.Equal(t, http.StatusOK, response.StatusCode, reply)
+	assert.Contains(t, reply, `"reason":"quieter"`)
+
+	response, _ = viewer.send(t, http.MethodPut, "/api/v1/servers/r730xd/curve", body, viewer.bearer(t, "viewers"))
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+
+	response, _ = admin.send(t, http.MethodPost, "/api/v1/servers/r730xd/curve/rollback", `{"revision":0}`, token)
+	require.Equal(t, http.StatusNoContent, response.StatusCode)
+	assert.Nil(t, site.running.runs("r730xd"))
 }
 
 // TestIntegrationOverride covers an override end to end. It is set over the

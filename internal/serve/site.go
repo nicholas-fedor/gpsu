@@ -113,7 +113,7 @@ func (s *Service) openSite(
 			Overrides: overrides.New(overrides.Config{
 				Book: book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
-			Defaults: choices,
+			Defaults: choices, Curves: chosen,
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),

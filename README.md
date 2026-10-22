@@ -166,6 +166,17 @@ GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 
 The API serves the override choices at `GET /api/v1/overrides`. `POST /api/v1/servers/hand-all` hands every server to the iDRAC.
 
+Each server's curve has a history of revisions. The configuration file's curve is where every server starts.
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its configured curve, and its revisions |
+| `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
+| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}`, or the configured curve for `0` |
+| `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | Pins the curve so learning leaves it alone, or unpins it |
+
+A curve never moves the hard limits. They govern every speed it gives.
+
 ## Supported hardware
 
 gpsu is developed against a PowerEdge R730xd with iDRAC8. It sends Dell's OEM fan commands, which iDRAC7 and iDRAC8 accept. iDRAC9 firmware from 3.30.30.30 onward is reported to reject them.

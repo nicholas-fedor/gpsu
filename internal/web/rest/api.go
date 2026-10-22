@@ -83,6 +83,9 @@ type Deps struct {
 	// Defaults are the override choices.
 	Defaults Defaults
 
+	// Curves reads and changes which curve each server runs.
+	Curves Curves
+
 	// Users decides access and manages users.
 	Users users.Manager
 
@@ -131,6 +134,11 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Get("/audit", authz.RequireRole(auth.RoleAdmin), s.auditLog)
 	v1.Get("/overrides", s.overrideChoices)
 	v1.Post("/servers/hand-all", s.handAll)
+	v1.Get("/servers/:name/curve", s.curveOf)
+	v1.Put("/servers/:name/curve", s.saveCurve)
+	v1.Post("/servers/:name/curve/rollback", s.rollbackCurve)
+	v1.Put("/servers/:name/curve/pin", s.pinCurve)
+	v1.Delete("/servers/:name/curve/pin", s.unpinCurve)
 	v1.Put("/servers/:name/override", s.setOverride)
 	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 
