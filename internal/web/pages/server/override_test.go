@@ -156,7 +156,7 @@ func TestSetOverridePage(t *testing.T) {
 
 	code, _, body := post(t, h, "/servers/r730xd/override", form)
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, body, "The override was not set")
+	assert.Contains(t, body, "The override was not set: too slow")
 
 	for _, want := range []int{http.StatusForbidden, http.StatusInternalServerError} {
 		code, _, _ = post(t, h, "/servers/r730xd/override", form)

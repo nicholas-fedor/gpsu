@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -210,7 +211,7 @@ func (s *Service) Set(ctx context.Context, actor Actor, server string, request R
 	}
 
 	if request.Duration <= 0 || request.Duration > longest {
-		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid, longest)
+		return control.Override{}, fmt.Errorf("%w: an override lasts up to %s", ErrInvalid, defaults.Label(longest))
 	}
 
 	allowed := actor.Role.Allows(auth.RoleOperator)

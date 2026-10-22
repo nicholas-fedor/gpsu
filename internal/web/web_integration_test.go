@@ -715,7 +715,7 @@ func TestIntegrationDefaults(t *testing.T) {
 	response, body = admin.send(t, http.MethodPut, "/api/v1/servers/r730xd/override",
 		`{"kind":"fixed","percent":40,"duration":"5h"}`, http.Header{"X-Csrf-Token": {csrf}, "Origin": {site.base}})
 	assert.Equal(t, http.StatusBadRequest, response.StatusCode, "an override past the longest is refused")
-	assert.Contains(t, body, "an override lasts up to 4h0m0s")
+	assert.Contains(t, body, "an override lasts up to 4 hours")
 
 	response, _ = admin.send(t, http.MethodPost, "/settings/backups/"+made[1]+"/restore", url.Values{
 		"_csrf": {csrf}, "settings": {"on"},

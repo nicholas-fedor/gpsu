@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -130,7 +131,7 @@ func (s *Page) serverError(c fiber.Ctx, cause error) error {
 		return err
 	}
 
-	server.Error = "The override was not set: " + cause.Error()
+	server.Error = "The override was not set: " + strings.TrimPrefix(cause.Error(), overrides.ErrInvalid.Error()+": ")
 
 	c.Status(fiber.StatusBadRequest)
 
