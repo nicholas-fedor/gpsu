@@ -28,6 +28,9 @@ type fixture struct {
 
 	// backups keeps the backups and restores them.
 	backups *mocks.MockBackups
+
+	// notifications keeps the notification targets.
+	notifications *mocks.MockNotifications
 }
 
 // newFixture returns the pages for a caller of a role.
@@ -43,11 +46,12 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 
 	h := &fixture{
 		page: pagetest.New(t, role), access: mocks.NewMockAccess(t), defaults: mocks.NewMockDefaults(t),
-		backups: mocks.NewMockBackups(t),
+		backups: mocks.NewMockBackups(t), notifications: mocks.NewMockNotifications(t),
 	}
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
-		Plan: Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
+		Plan:          Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
+		Notifications: h.notifications,
 	}).Register(h.page.Router())
 
 	return h
@@ -77,4 +81,5 @@ func TestTabsOf(t *testing.T) {
 	assert.True(t, shown[0].Active)
 	assert.False(t, tabsOf("other")[0].Active)
 	assert.True(t, tabsOf("backups")[2].Active)
+	assert.True(t, tabsOf("notifications")[3].Active)
 }

@@ -32,6 +32,10 @@ type Deps struct {
 	// Live ends each user's live streams after a restore.
 	Live *live.Hub
 
+	// Notifications keeps the notification targets, or is nil without a
+	// notifications block.
+	Notifications Notifications
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -53,7 +57,10 @@ type tab struct {
 
 // tabs are the Settings pages, in order.
 var tabs = []tab{
-	{key: "access", label: "Access"}, {key: "defaults", label: "Defaults"}, {key: "backups", label: "Backups"},
+	{key: "access", label: "Access"},
+	{key: "defaults", label: "Defaults"},
+	{key: "backups", label: "Backups"},
+	{key: "notifications", label: "Notifications"},
 }
 
 // New returns the Settings pages.
@@ -86,6 +93,11 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/backups/upload", s.uploadBackup)
 	admins.Get("/settings/backups/:id/download", s.downloadBackup)
 	admins.Post("/settings/backups/:id/restore", s.restoreBackup)
+	admins.Get("/settings/notifications", s.showNotifications)
+	admins.Post("/settings/notifications", s.createTarget)
+	admins.Post("/settings/notifications/:id", s.updateTarget)
+	admins.Post("/settings/notifications/:id/delete", s.deleteTarget)
+	admins.Post("/settings/notifications/:id/test", s.testTarget)
 }
 
 // first sends the browser to the first Settings page.

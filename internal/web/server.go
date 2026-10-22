@@ -310,6 +310,6 @@ func (s *App) routes() {
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
-		BackupPlan: s.deps.BackupPlan,
+		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

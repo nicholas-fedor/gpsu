@@ -1,0 +1,269 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+)
+
+// targetViews are a target from the configuration file and one added here.
+var targetViews = []notify.View{
+	{
+		ID: "config-phone", Name: "phone", Display: "gotify://gotify.lan", MinSeverity: notify.SeverityWarning,
+		Enabled: true, FromConfig: true,
+	},
+	{
+		Updated: time.Unix(1000, 0), ID: "t1", Name: "team", Display: "ntfy://ntfy.sh", UpdatedBy: "admin",
+		MinSeverity: notify.SeverityCritical, Enabled: true,
+	},
+}
+
+// sentRecord is a notification one target got and one did not.
+var sentRecord = notify.Record{
+	Time: time.Date(2026, time.October, 22, 14, 5, 0, 0, time.UTC), ID: "n1", Server: "r730xd",
+	Title: "r730xd handed fan control to the iDRAC", Severity: notify.SeverityCritical,
+	Deliveries: []notify.Delivery{
+		{Target: "phone", Outcome: notify.OutcomeSent, Reason: ""},
+		{Target: "team", Outcome: notify.OutcomeFailed, Reason: "server responded with 401"},
+	},
+}
+
+// expectPage sets up what drawing the page reads.
+//
+// Parameters:
+//   - h: the fixture.
+//   - editable: whether a key is configured.
+func expectPage(h *fixture, editable bool) {
+	h.notifications.EXPECT().List().Return(targetViews).Maybe()
+	h.notifications.EXPECT().Editable().Return(editable).Maybe()
+	h.notifications.EXPECT().History(mock.Anything, mock.Anything, historyRows).
+		Return([]notify.Record{sentRecord}, nil).Maybe()
+}
+
+// TestShowNotifications covers the page with a key. It lists the targets,
+// the history with what became of each notification, and the events. The
+// editor adds a target unless the query opens one.
+func TestShowNotifications(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+
+	reply := h.page.Get(t, "/settings/notifications?done=created")
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	for _, part := range []string{
+		"Target added.", "sealed with the notifications key", "1 target from the configuration file · 1 added here",
+		"gotify://gotify.lan", ">Config<", "ntfy://ntfy.sh", `href="/settings/notifications?edit=t1"`,
+		"r730xd handed fan control to the iDRAC", "phone sent · team failed", "team: server responded with 401",
+		"A scheduled backup fails", "Add target", `action="/settings/notifications"`,
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.NotContains(t, reply.Body, `href="/settings/notifications?edit=config-phone"`, "config targets change only there")
+	assert.NotContains(t, reply.Body, "alertdialog")
+
+	edit := h.page.Get(t, "/settings/notifications?edit=t1")
+	assert.Contains(t, edit.Body, "Edit target · team")
+	assert.Contains(t, edit.Body, `action="/settings/notifications/t1"`)
+	assert.Contains(t, edit.Body, "Saved · enter a new URL to replace it")
+
+	deleting := h.page.Get(t, "/settings/notifications?delete=t1")
+	assert.Contains(t, deleting.Body, `role="alertdialog"`)
+	assert.Contains(t, deleting.Body, `action="/settings/notifications/t1/delete"`)
+	assert.NotContains(t, h.page.Get(t, "/settings/notifications?delete=config-phone").Body, "alertdialog")
+}
+
+// TestShowNotificationsReadOnly covers the page without a key. Targets show
+// but cannot change.
+func TestShowNotificationsReadOnly(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, false)
+
+	reply := h.page.Get(t, "/settings/notifications?edit=t1&delete=t1")
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "No notifications key")
+	assert.NotContains(t, reply.Body, "Add target")
+	assert.NotContains(t, reply.Body, "editor-title")
+	assert.NotContains(t, reply.Body, "alertdialog")
+}
+
+// TestShowNotificationsOff covers a gpsu without a notifications block.
+func TestShowNotificationsOff(t *testing.T) {
+	t.Parallel()
+
+	page := pagetest.New(t, auth.RoleAdmin)
+	New(Deps{
+		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plan: Plan{},
+		Notifications: nil,
+	}).Register(page.Router())
+
+	reply := page.Get(t, "/settings/notifications")
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "Notifications are off")
+}
+
+// TestShowNotificationsHistory covers paging back through the history. A
+// full page links to older notifications. A history that cannot be read is
+// an error.
+func TestShowNotificationsHistory(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.notifications.EXPECT().List().Return(nil)
+	h.notifications.EXPECT().Editable().Return(false)
+
+	full := make([]notify.Record, historyRows)
+	for i := range full {
+		full[i] = sentRecord
+	}
+
+	before := time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
+	h.notifications.EXPECT().History(mock.Anything, before, historyRows).Return(full, nil).Once()
+	h.notifications.EXPECT().History(mock.Anything, time.Time{}, historyRows).Return(nil, errBroken).Once()
+
+	reply := h.page.Get(t, "/settings/notifications?before="+url.QueryEscape(before.Format(time.RFC3339Nano)))
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "?before="+url.QueryEscape(sentRecord.Time.Format(time.RFC3339Nano)))
+	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/notifications").Status)
+}
+
+// TestCreateTarget covers adding a target. A refusal draws the page again
+// with the reason and what was entered, but never the URL.
+func TestCreateTarget(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+	h.notifications.EXPECT().Create(mock.Anything, "admin", &notify.Draft{
+		URL: "gotify://gotify.lan/Aabcdefghijklmn", Name: "team", MinSeverity: notify.SeverityCritical, Enabled: true,
+	}).Return(targetViews[1], nil).Once()
+	h.notifications.EXPECT().Create(mock.Anything, "admin", mock.Anything).
+		Return(notify.View{}, fmt.Errorf("%w: a target named %q exists", notify.ErrInvalid, "team")).Once()
+	h.notifications.EXPECT().Create(mock.Anything, "admin", mock.Anything).Return(notify.View{}, errBroken).Once()
+
+	form := url.Values{
+		"name": {"team"}, "url": {" gotify://gotify.lan/Aabcdefghijklmn "}, "minSeverity": {"critical"},
+		"enabled": {"on"},
+	}
+
+	reply := h.page.Post(t, "/settings/notifications", form)
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/notifications?done=created", reply.Header.Get("Location"))
+
+	reply = h.page.Post(t, "/settings/notifications", form)
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "A target named &#34;team&#34; exists.")
+	assert.Contains(t, reply.Body, `value="team"`)
+	assert.NotContains(t, reply.Body, "Aabcdefghijklmn")
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/notifications", form).Status)
+
+	form.Set("minSeverity", "loud")
+	reply = h.page.Post(t, "/settings/notifications", form)
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Choose a minimum severity.")
+}
+
+// TestUpdateTarget covers changing a target. An empty URL keeps the URL. A
+// target that does not exist is a 404. Without a key, the change is refused.
+func TestUpdateTarget(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+	h.notifications.EXPECT().Update(mock.Anything, "admin", "t1", &notify.Draft{
+		URL: "", Name: "pager", MinSeverity: notify.SeverityInfo, Enabled: false,
+	}).Return(targetViews[1], nil).Once()
+	h.notifications.EXPECT().Update(mock.Anything, "admin", "gone", mock.Anything).
+		Return(notify.View{}, notify.ErrNotFound).Once()
+	h.notifications.EXPECT().Update(mock.Anything, "admin", "t1", mock.Anything).
+		Return(notify.View{}, notify.ErrReadOnly).Once()
+
+	form := url.Values{"name": {"pager"}, "url": {""}, "minSeverity": {"info"}}
+
+	reply := h.page.Post(t, "/settings/notifications/t1", form)
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/notifications?done=changed", reply.Header.Get("Location"))
+
+	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/settings/notifications/gone", form).Status)
+
+	reply = h.page.Post(t, "/settings/notifications/t1", form)
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "without a notifications key")
+}
+
+// TestDeleteTarget covers deleting a target, one that does not exist, one
+// from the configuration file, and a failure.
+func TestDeleteTarget(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+	h.notifications.EXPECT().Delete(mock.Anything, "admin", "t1").Return(nil).Once()
+	h.notifications.EXPECT().Delete(mock.Anything, "admin", "gone").Return(notify.ErrNotFound).Once()
+	h.notifications.EXPECT().Delete(mock.Anything, "admin", "config-phone").
+		Return(fmt.Errorf("%w: targets from the configuration file change only there", notify.ErrInvalid)).Once()
+	h.notifications.EXPECT().Delete(mock.Anything, "admin", "t2").Return(errBroken).Once()
+
+	reply := h.page.Post(t, "/settings/notifications/t1/delete", url.Values{})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/notifications?done=deleted", reply.Header.Get("Location"))
+
+	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/settings/notifications/gone/delete", url.Values{}).Status)
+
+	reply = h.page.Post(t, "/settings/notifications/config-phone/delete", url.Values{})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Targets from the configuration file change only there.")
+
+	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/notifications/t2/delete", url.Values{}).Status)
+}
+
+// TestTestTarget covers sending a test, and each way it fails: no such
+// target, too soon, a URL to enter again, and a target that refuses.
+func TestTestTarget(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(nil).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "gone").Return(notify.ErrNotFound).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(notify.ErrTooSoon).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").
+		Return(fmt.Errorf("%w: enter the URL again, since no key opens it", notify.ErrInvalid)).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(errors.New("server responded with 401")).Once()
+
+	reply := h.page.Post(t, "/settings/notifications/t1/test", url.Values{})
+	assert.Equal(t, "/settings/notifications?done=tested", reply.Header.Get("Location"))
+	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/settings/notifications/gone/test", url.Values{}).Status)
+
+	for _, want := range []struct {
+		status int
+		text   string
+	}{
+		{status: http.StatusTooManyRequests, text: "Wait a few seconds"},
+		{status: http.StatusBadRequest, text: "Enter the URL again, since no key opens it."},
+		{status: http.StatusBadGateway, text: "The target refused the test: server responded with 401."},
+	} {
+		reply = h.page.Post(t, "/settings/notifications/t1/test", url.Values{})
+		assert.Equal(t, want.status, reply.Status)
+		assert.Contains(t, reply.Body, want.text)
+	}
+}
