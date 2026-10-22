@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/adrg/xdg"
 
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Credentials are a sign-in to one gpsu server.
@@ -157,8 +159,8 @@ func (s *Store) Path() string {
 	return s.path
 }
 
-// Save replaces the sign-in. The file is written whole beside its place,
-// then renamed into it, so a crash never leaves half a file.
+// Save replaces the sign-in. The file is written whole or not at all, so a
+// crash never leaves half a file.
 //
 // Parameters:
 //   - credentials: the sign-in.
@@ -182,36 +184,14 @@ func (s *Store) Save(credentials *Credentials) error {
 		return fmt.Errorf("credentials: create %s: %w", dir, err)
 	}
 
-	temp, err := os.CreateTemp(dir, ".credentials-*")
-	if err != nil {
-		return fmt.Errorf("credentials: write: %w", err)
-	}
+	err = util.WriteFileAtomic(s.path, fileMode, func(w io.Writer) error {
+		_, writeErr := w.Write(data)
 
-	defer os.Remove(temp.Name())
-
-	err = errors.Join(temp.Chmod(fileMode), write(temp, data), temp.Close())
+		return writeErr //nolint:wrapcheck // Save wraps it below.
+	})
 	if err != nil {
-		return fmt.Errorf("credentials: write: %w", err)
-	}
-
-	err = os.Rename(temp.Name(), s.path)
-	if err != nil {
-		return fmt.Errorf("credentials: write: %w", err)
+		return fmt.Errorf("credentials: %w", err)
 	}
 
 	return nil
-}
-
-// write writes all of data.
-//
-// Parameters:
-//   - file: the file.
-//   - data: the bytes.
-//
-// Returns:
-//   - error: a failed write.
-func write(file *os.File, data []byte) error {
-	_, err := file.Write(data)
-
-	return err //nolint:wrapcheck // Save wraps it with errors.Join.
 }

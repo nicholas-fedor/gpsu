@@ -19,6 +19,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Store reads and restores the state a backup holds.
@@ -448,8 +449,8 @@ func (s *Service) prune() {
 	}
 }
 
-// write writes a backup to a temporary file beside its place, then renames it
-// into place, so a backup is never half written.
+// write writes a backup whole or not at all, so a backup is never half
+// written.
 //
 // Parameters:
 //   - id: the backup's ID.
@@ -463,27 +464,7 @@ func (s *Service) write(id string, file *File) error {
 		return fmt.Errorf("backup: create %s: %w", s.cfg.Dir, err)
 	}
 
-	temp, err := os.CreateTemp(s.cfg.Dir, "."+id+"-*")
-	if err != nil {
-		return fmt.Errorf("backup: create: %w", err)
-	}
-
-	defer func() { _ = os.Remove(temp.Name()) }()
-
-	err = file.Encode(temp)
-	if err == nil {
-		err = temp.Chmod(filePerm)
-	}
-
-	if err == nil {
-		err = temp.Sync()
-	}
-
-	err = errors.Join(err, temp.Close())
-	if err == nil {
-		err = os.Rename(temp.Name(), s.path(id))
-	}
-
+	err = util.WriteFileAtomic(s.path(id), filePerm, file.Encode)
 	if err != nil {
 		return fmt.Errorf("backup: write %s: %w", id, err)
 	}
