@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	curveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/curve"
 	"github.com/nicholas-fedor/gpsu/internal/cmd/handoff"
 	loginCmd "github.com/nicholas-fedor/gpsu/internal/cmd/login"
 	logoutCmd "github.com/nicholas-fedor/gpsu/internal/cmd/logout"
@@ -69,6 +70,7 @@ gpsu version`,
 	}
 	silence(root)
 
+	root.AddCommand(curveCmd.NewCommand(ctx, deps.Stdout, deps.Curves, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(handoff.NewCommand(ctx, deps.Stdout, deps.Handoffer, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(loginCmd.NewCommand(ctx, deps.Stdout, deps.Stderr, deps.Loginer, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(logoutCmd.NewCommand(deps.Stdout, deps.Loginer))
@@ -104,6 +106,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Credentials: nil,
 		Loginer:     nil,
 		Changer:     nil,
+		Curves:      nil,
 		LookupEnv:   nil,
 		ReadFile:    nil,
 	})

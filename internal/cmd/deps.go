@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
@@ -49,6 +50,9 @@ type Dependencies struct {
 
 	// Changer changes who controls a server's fans for the mode command.
 	Changer mode.Changer
+
+	// Curves reads and changes a server's curve for the curve command.
+	Curves curve.Curves
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

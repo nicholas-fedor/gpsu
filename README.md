@@ -177,6 +177,8 @@ Each server's curve has a history of revisions. The configuration file's curve i
 
 A curve never moves the hard limits. They govern every speed it gives.
 
+`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form, and `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it.
+
 ## Supported hardware
 
 gpsu is developed against a PowerEdge R730xd with iDRAC8. It sends Dell's OEM fan commands, which iDRAC7 and iDRAC8 accept. iDRAC9 firmware from 3.30.30.30 onward is reported to reject them.

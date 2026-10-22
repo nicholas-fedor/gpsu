@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
@@ -99,6 +100,7 @@ func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Depen
 		Credentials: store,
 		Loginer:     login.New(store, nil),
 		Changer:     mode.New(nil),
+		Curves:      curve.New(nil, os.ReadFile),
 		LookupEnv:   lookupEnv,
 		ReadFile:    os.ReadFile,
 	}
