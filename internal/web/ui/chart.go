@@ -1,0 +1,686 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Chart is the data of one chart: its series over a time range.
+type Chart struct {
+	// From is the first time drawn.
+	From time.Time
+
+	// To is the first time not drawn.
+	To time.Time
+
+	// Location is the time zone of the time labels, or nil for UTC.
+	Location *time.Location
+
+	// Lines are the series.
+	Lines []ChartLine
+
+	// Step is the time each point covers.
+	Step time.Duration
+
+	// Width is the chart's width in SVG units.
+	Width float64
+
+	// Height is the chart's height in SVG units.
+	Height float64
+
+	// Clock12 labels times on a 12-hour clock.
+	Clock12 bool
+
+	// Band draws each series' minimum and maximum around its average.
+	Band bool
+}
+
+// ChartLine is one series of a chart.
+type ChartLine struct {
+	// Label names the series in the legend.
+	Label string
+
+	// Unit is the unit of its values, such as "°C".
+	Unit string
+
+	// Color is the color of its line.
+	Color SeriesColor
+
+	// Points are its values, oldest first.
+	Points []ChartPoint
+
+	// Dashed draws its line dashed, for a speed gpsu set rather than read.
+	Dashed bool
+}
+
+// ChartPoint is one point of a series: the minimum, average, and maximum of
+// its readings over a step.
+type ChartPoint struct {
+	// Time is the start of the step.
+	Time time.Time
+
+	// Min is the lowest reading.
+	Min float64
+
+	// Avg is the average reading.
+	Avg float64
+
+	// Max is the highest reading.
+	Max float64
+}
+
+// SeriesColor is one of the series palette's colors.
+type SeriesColor string
+
+// seriesClasses are a series color's classes for its line, its band, and
+// its legend swatch.
+type seriesClasses struct {
+	// stroke colors its line.
+	stroke string
+
+	// fill colors its band.
+	fill string
+
+	// swatch colors its legend swatch.
+	swatch string
+}
+
+// plot is a chart's geometry, ready to draw.
+type plot struct {
+	// axes are the value axes, one per unit, the first on the left.
+	axes []axis
+
+	// lines are the series' paths.
+	lines []plotLine
+
+	// times are the time labels.
+	times []label
+
+	// slots are the hover areas, one per step.
+	slots []slot
+
+	// grid are the y positions of the horizontal grid lines.
+	grid []float64
+
+	// left is where the plotting area starts.
+	left float64
+
+	// right is where it ends.
+	right float64
+
+	// top is its top.
+	top float64
+
+	// bottom is its bottom.
+	bottom float64
+
+	// width is the chart's width.
+	width float64
+
+	// height is the chart's height.
+	height float64
+}
+
+// axis is one value axis.
+type axis struct {
+	// unit is its unit.
+	unit string
+
+	// labels are its tick labels.
+	labels []label
+
+	// x is where its labels stand.
+	x float64
+
+	// min is the value at the bottom.
+	min float64
+
+	// max is the value at the top.
+	max float64
+}
+
+// label is a text at a position.
+type label struct {
+	// text is the text.
+	text string
+
+	// x is its horizontal position.
+	x float64
+
+	// y is its vertical position.
+	y float64
+}
+
+// plotLine is one series' path, and its band when drawn.
+type plotLine struct {
+	// color is its color.
+	color SeriesColor
+
+	// path is its line, an SVG path that breaks where readings are missing.
+	path string
+
+	// band is the polygon between its minimum and maximum, or "".
+	band string
+
+	// dashed draws it dashed.
+	dashed bool
+}
+
+// slot is the hover area of one step, and what its tooltip says.
+type slot struct {
+	// tip is the tooltip: the time and each series' value.
+	tip string
+
+	// x is its left edge.
+	x float64
+
+	// width is its width.
+	width float64
+
+	// cursor is where its cursor line stands.
+	cursor float64
+}
+
+// Series colors.
+const (
+	// ColorText is the text color, for the control temperature.
+	ColorText SeriesColor = "text"
+
+	// ColorCPU1 is the first processor's color.
+	ColorCPU1 SeriesColor = "cpu1"
+
+	// ColorCPU2 is the second processor's color.
+	ColorCPU2 SeriesColor = "cpu2"
+
+	// ColorInlet is the inlet's color.
+	ColorInlet SeriesColor = "inlet"
+
+	// ColorExhaust is the exhaust's color.
+	ColorExhaust SeriesColor = "exhaust"
+
+	// ColorFan is the fan speed's color.
+	ColorFan SeriesColor = "fan"
+
+	// ColorPower is the power's color.
+	ColorPower SeriesColor = "power"
+
+	// ColorConnection is the color of connection health.
+	ColorConnection SeriesColor = "connection"
+)
+
+// Layout of a chart, in SVG units.
+const (
+	// marginTop leaves room for the top tick label.
+	marginTop = 10
+
+	// marginBottom leaves room for the time labels.
+	marginBottom = 24
+
+	// marginAxis is the width of each value axis' labels.
+	marginAxis = 44
+
+	// marginEdge is the room on a side without an axis.
+	marginEdge = 12
+
+	// labelGap is the room between an axis' labels and the plotting area.
+	labelGap = 8
+
+	// labelBaseline lowers a tick label to center it on its grid line.
+	labelBaseline = 4
+
+	// timeBaseline is the time labels' distance from the bottom.
+	timeBaseline = 6
+)
+
+// Spacing of ticks and labels.
+const (
+	// ticks is about how many value ticks an axis gets.
+	ticks = 4
+
+	// timeLabels is about how many time labels a chart gets.
+	timeLabels = 6
+
+	// maxAxes is the most value axes a chart draws.
+	maxAxes = 3
+
+	// gapSteps is how many steps without readings break a line.
+	gapSteps = 1.5
+
+	// flat is the smallest range an axis spans before it is widened.
+	flat = 1e-9
+
+	// decade is the base of the tick magnitudes.
+	decade = 10
+
+	// halves splits a step to find its middle.
+	halves = 2
+)
+
+// Decimals of a value, by its magnitude.
+const (
+	// wholeFrom is the magnitude from which values show no decimals.
+	wholeFrom = 100
+
+	// tenthsFrom is the magnitude from which values show one decimal.
+	tenthsFrom = 1
+
+	// fineDecimals are the decimals of the smallest values.
+	fineDecimals = 2
+)
+
+// Ranges that change how times are labeled.
+const (
+	// day is the longest range labeled by clock time alone.
+	day = 24 * time.Hour
+
+	// week is the longest range labeled by weekday and clock time.
+	week = 8 * day
+)
+
+// palette maps each series color to its classes, spelled out in full so
+// Tailwind finds them.
+var palette = map[SeriesColor]seriesClasses{
+	ColorText:       {"stroke-text", "fill-text", "bg-text"},
+	ColorCPU1:       {"stroke-series-cpu1", "fill-series-cpu1", "bg-series-cpu1"},
+	ColorCPU2:       {"stroke-series-cpu2", "fill-series-cpu2", "bg-series-cpu2"},
+	ColorInlet:      {"stroke-series-inlet", "fill-series-inlet", "bg-series-inlet"},
+	ColorExhaust:    {"stroke-series-exhaust", "fill-series-exhaust", "bg-series-exhaust"},
+	ColorFan:        {"stroke-series-fan", "fill-series-fan", "bg-series-fan"},
+	ColorPower:      {"stroke-series-power", "fill-series-power", "bg-series-power"},
+	ColorConnection: {"stroke-info", "fill-info", "bg-info"},
+}
+
+// extent returns the lowest and highest values of a unit's series, counting
+// the band when it is drawn.
+//
+// Parameters:
+//   - unit: the unit.
+//
+// Returns:
+//   - low: the lowest value, or 0 without values.
+//   - high: the highest value, or 1 without values.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func (c *Chart) extent(unit string) (low, high float64) {
+	low, high = math.Inf(1), math.Inf(-1)
+
+	for _, line := range c.Lines {
+		if line.Unit != unit {
+			continue
+		}
+
+		for _, point := range line.Points {
+			lowest, highest := point.Avg, point.Avg
+			if c.Band {
+				lowest, highest = point.Min, point.Max
+			}
+
+			low, high = math.Min(low, lowest), math.Max(high, highest)
+		}
+	}
+
+	if math.IsInf(low, 1) {
+		return 0, 1
+	}
+
+	return low, high
+}
+
+// formatTime formats a time label for a range: the clock time up to a day,
+// the weekday and time up to a week, and the date beyond. A zero range
+// formats a tooltip's full time.
+//
+// Parameters:
+//   - at: the time.
+//   - span: the chart's range.
+//
+// Returns:
+//   - string: the label.
+func (c *Chart) formatTime(at time.Time, span time.Duration) string {
+	location := c.Location
+	if location == nil {
+		location = time.UTC
+	}
+
+	clock := "15:04"
+	if c.Clock12 {
+		clock = "3:04 PM"
+	}
+
+	at = at.In(location)
+
+	switch {
+	case span == 0:
+		return at.Format("Mon 2006-01-02 " + clock)
+	case span <= day:
+		return at.Format(clock)
+	case span <= week:
+		return at.Format("Mon " + clock)
+	default:
+		return at.Format("01-02")
+	}
+}
+
+// hoverSlots returns one hover area per step that holds readings, each with
+// a tooltip of the time and every series' value.
+//
+// Parameters:
+//   - geometry: the geometry so far.
+//
+// Returns:
+//   - []slot: the slots.
+func (c *Chart) hoverSlots(geometry *plot) []slot {
+	values := map[time.Time][]string{}
+	times := []time.Time{}
+
+	for _, line := range c.Lines {
+		for _, point := range line.Points {
+			if _, ok := values[point.Time]; !ok {
+				times = append(times, point.Time)
+			}
+
+			values[point.Time] = append(values[point.Time], line.Label+": "+formatValue(point.Avg)+line.Unit)
+		}
+	}
+
+	slices.SortFunc(times, time.Time.Compare)
+
+	slots := make([]slot, 0, len(times))
+	width := math.Max(geometry.x(c, c.From.Add(c.Step))-geometry.left, 1)
+
+	for _, at := range times {
+		left := geometry.x(c, at)
+		tip := c.formatTime(at, 0) + "\n" + strings.Join(values[at], "\n")
+
+		slots = append(slots, slot{tip: tip, x: left, width: width, cursor: left + width/halves})
+	}
+
+	return slots
+}
+
+// layout computes a chart's geometry.
+//
+// Returns:
+//   - plot: the geometry.
+func (c *Chart) layout() plot {
+	units := c.units()
+	geometry := plot{
+		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), times: nil, slots: nil,
+		grid: nil, left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
+		width: c.Width, height: c.Height,
+	}
+
+	if len(units) > 1 {
+		geometry.right = c.Width - marginAxis*float64(len(units)-1)
+	}
+
+	for i, unit := range units {
+		low, high := c.extent(unit)
+		bottom, top, step := niceScale(low, high)
+
+		scale := axis{unit: unit, labels: nil, x: geometry.left - labelGap, min: bottom, max: top}
+		if i > 0 {
+			scale.x = geometry.right + labelGap + marginAxis*float64(i-1)
+		}
+
+		for value := bottom; value <= top+step/halves; value += step {
+			at := geometry.y(value, &scale)
+
+			tick := label{text: formatValue(value) + unit, x: scale.x, y: at + labelBaseline}
+
+			scale.labels = append(scale.labels, tick)
+
+			if i == 0 {
+				geometry.grid = append(geometry.grid, at)
+			}
+		}
+
+		geometry.axes = append(geometry.axes, scale)
+	}
+
+	for i := range c.Lines {
+		geometry.lines = append(geometry.lines, c.plotLine(&geometry, &c.Lines[i]))
+	}
+
+	geometry.times = c.timeLabels(&geometry)
+	geometry.slots = c.hoverSlots(&geometry)
+
+	return geometry
+}
+
+// plotLine computes one series' path, breaking it where readings are
+// missing.
+//
+// Parameters:
+//   - geometry: the geometry so far, with the axes.
+//   - line: the series.
+//
+// Returns:
+//   - plotLine: its path.
+func (c *Chart) plotLine(geometry *plot, line *ChartLine) plotLine {
+	scale := geometry.axisOf(line.Unit)
+	drawn := plotLine{color: line.Color, path: "", band: "", dashed: line.Dashed}
+
+	if scale == nil {
+		return drawn
+	}
+
+	var (
+		path         strings.Builder
+		upper, lower []string
+		last         time.Time
+	)
+
+	for i, point := range line.Points {
+		across := geometry.x(c, point.Time.Add(c.Step/halves))
+
+		if i == 0 || point.Time.Sub(last) > time.Duration(gapSteps*float64(c.Step)) {
+			path.WriteString("M")
+		} else {
+			path.WriteString("L")
+		}
+
+		last = point.Time
+		path.WriteString(coordinates(across, geometry.y(point.Avg, scale)))
+
+		if c.Band {
+			upper = append(upper, coordinates(across, geometry.y(point.Max, scale)))
+			lower = append(lower, coordinates(across, geometry.y(point.Min, scale)))
+		}
+	}
+
+	drawn.path = path.String()
+
+	if c.Band && len(upper) > 0 {
+		slices.Reverse(lower)
+
+		drawn.band = strings.Join(append(upper, lower...), " ")
+	}
+
+	return drawn
+}
+
+// timeLabels spaces about timeLabels labels evenly across the range, each
+// formatted for the range's length.
+//
+// Parameters:
+//   - geometry: the geometry so far.
+//
+// Returns:
+//   - []label: the labels.
+func (c *Chart) timeLabels(geometry *plot) []label {
+	span := c.To.Sub(c.From)
+	if span <= 0 {
+		return nil
+	}
+
+	labels := make([]label, 0, timeLabels+1)
+
+	for i := range timeLabels + 1 {
+		at := c.From.Add(span * time.Duration(i) / timeLabels)
+
+		labels = append(labels, label{text: c.formatTime(at, span), x: geometry.x(c, at), y: c.Height - timeBaseline})
+	}
+
+	return labels
+}
+
+// units returns the units of the chart's series, in the order they first
+// appear, at most maxAxes.
+//
+// Returns:
+//   - []string: the units.
+func (c *Chart) units() []string {
+	units := []string{}
+
+	for _, line := range c.Lines {
+		if !slices.Contains(units, line.Unit) && len(units) < maxAxes {
+			units = append(units, line.Unit)
+		}
+	}
+
+	return units
+}
+
+// axisOf returns the axis of a unit.
+//
+// Parameters:
+//   - unit: the unit.
+//
+// Returns:
+//   - *axis: the axis, or nil for a unit past the last axis.
+func (p *plot) axisOf(unit string) *axis {
+	for i := range p.axes {
+		if p.axes[i].unit == unit {
+			return &p.axes[i]
+		}
+	}
+
+	return nil
+}
+
+// x returns the horizontal position of a time.
+//
+// Parameters:
+//   - chart: the chart.
+//   - at: the time.
+//
+// Returns:
+//   - float64: the position.
+func (p *plot) x(chart *Chart, at time.Time) float64 {
+	span := chart.To.Sub(chart.From)
+	if span <= 0 {
+		return p.left
+	}
+
+	return p.left + (p.right-p.left)*float64(at.Sub(chart.From))/float64(span)
+}
+
+// y returns the vertical position of a value on an axis.
+//
+// Parameters:
+//   - value: the value.
+//   - scale: the axis.
+//
+// Returns:
+//   - float64: the position.
+func (p *plot) y(value float64, scale *axis) float64 {
+	return p.bottom - (p.bottom-p.top)*(value-scale.min)/(scale.max-scale.min)
+}
+
+// classesOf returns a series color's classes, the text color's for an
+// unknown one.
+//
+// Parameters:
+//   - color: the color.
+//
+// Returns:
+//   - seriesClasses: its classes.
+func classesOf(color SeriesColor) seriesClasses {
+	if classes, ok := palette[color]; ok {
+		return classes
+	}
+
+	return palette[ColorText]
+}
+
+// coordinates formats a point for an SVG path.
+//
+// Parameters:
+//   - across: its horizontal position.
+//   - down: its vertical position.
+//
+// Returns:
+//   - string: "x,y" to one decimal.
+func coordinates(across, down float64) string {
+	return fmt.Sprintf("%.1f,%.1f", across, down)
+}
+
+// formatValue formats a value with no more decimals than it needs: none from
+// 100, one from 1, and two below.
+//
+// Parameters:
+//   - value: the value.
+//
+// Returns:
+//   - string: the text.
+func formatValue(value float64) string {
+	decimals := fineDecimals
+
+	if magnitude := math.Abs(value); magnitude >= wholeFrom {
+		decimals = 0
+	} else if magnitude >= tenthsFrom {
+		decimals = 1
+	}
+
+	text := strconv.FormatFloat(value, 'f', decimals, 64)
+	if strings.Contains(text, ".") {
+		text = strings.TrimRight(strings.TrimRight(text, "0"), ".")
+	}
+
+	if text == "-0" {
+		return "0"
+	}
+
+	return text
+}
+
+// niceScale widens a range to round tick values.
+//
+// Parameters:
+//   - low: the lowest value.
+//   - high: the highest value.
+//
+// Returns:
+//   - bottom: the bottom of the axis.
+//   - top: the top of the axis.
+//   - step: the distance between ticks.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func niceScale(low, high float64) (bottom, top, step float64) {
+	if high-low < flat {
+		low, high = low-1, high+1
+	}
+
+	raw := (high - low) / ticks
+	magnitude := math.Pow(decade, math.Floor(math.Log10(raw)))
+
+	step = magnitude * decade
+
+	for _, factor := range []float64{1, 2, 2.5, 5} {
+		if raw <= factor*magnitude {
+			step = factor * magnitude
+
+			break
+		}
+	}
+
+	return math.Floor(low/step) * step, math.Ceil(high/step) * step, step
+}

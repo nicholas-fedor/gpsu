@@ -3,7 +3,10 @@
 
 package ui
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Page is a signed-in page: the sidebar beside the page's content.
 templ Page(shell Shell) {
@@ -15,10 +18,11 @@ templ Page(shell Shell) {
 			<title>{ shell.Title } · gpsu</title>
 			<link rel="icon" type="image/svg+xml" href={ AssetPath("favicon.svg") }/>
 			<link rel="stylesheet" href={ AssetPath("app.css") }/>
+			<meta name="htmx-config" content={ htmxConfig }/>
 			<script src={ AssetPath("htmx.min.js") } defer></script>
 			<script src={ AssetPath("hx-sse.min.js") } defer></script>
 		</head>
-		<body class="min-h-screen font-sans text-sm antialiased">
+		<body class="min-h-screen font-sans text-sm antialiased" hx-headers:inherited={ csrfHeaders(shell.CSRFToken) }>
 			<div class="flex min-h-screen">
 				@sidebar(shell)
 				<main class="min-w-0 flex-1 px-8 py-7">
@@ -107,6 +111,18 @@ templ Logo(size int) {
 			<circle cx="50" cy="50" r="4" class="fill-accent"></circle>
 		</g>
 	</svg>
+}
+
+// htmxConfig configures htmx before it loads: no injected indicator style,
+// which the content security policy would block, and only the SSE extension.
+const htmxConfig = `{"includeIndicatorCSS":false,"extensions":"sse"}`
+
+// csrfHeaders returns the headers every htmx request carries: the session's
+// CSRF token.
+func csrfHeaders(token string) string {
+	headers, _ := json.Marshal(map[string]string{"X-Csrf-Token": token}) //nolint:errchkjson // A map of strings.
+
+	return string(headers)
 }
 
 // roleName is a role as the sidebar shows it, such as "Admin".

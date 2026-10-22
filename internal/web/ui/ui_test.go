@@ -94,6 +94,9 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, admin, `href="/servers/r720"`)
 	assert.Contains(t, admin, `aria-current="page"`)
 	assert.Contains(t, admin, `name="_csrf" value="token"`)
+	assert.Contains(t, admin, `hx-headers:inherited="{&#34;X-Csrf-Token&#34;:&#34;token&#34;}"`)
+	assert.Less(t, strings.Index(admin, `name="htmx-config"`), strings.Index(admin, "htmx.min"),
+		"htmx reads its configuration as it loads")
 	assert.Contains(t, admin, `href="/settings"`)
 	assert.Contains(t, admin, ">Admin<")
 

@@ -1,0 +1,87 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+import "fmt"
+
+// ChartSVG draws a chart: its grid, axes, series, and a hover cursor and
+// tooltip for each step.
+templ ChartSVG(chart Chart, title string) {
+	{{ p := chart.layout() }}
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox={ fmt.Sprintf("0 0 %g %g", p.width, p.height) }
+		class="h-auto w-full font-mono text-[11px]"
+		role="img"
+		aria-label={ title }
+	>
+		for _, y := range p.grid {
+			<line x1={ number(p.left) } y1={ number(y) } x2={ number(p.right) } y2={ number(y) } class="stroke-border"></line>
+		}
+		for i, a := range p.axes {
+			for _, tick := range a.labels {
+				<text
+					x={ number(tick.x) }
+					y={ number(tick.y) }
+					class="fill-text-subtle"
+					if i == 0 {
+						text-anchor="end"
+					}
+				>{ tick.text }</text>
+			}
+		}
+		for _, line := range p.lines {
+			if line.band != "" {
+				<polygon points={ line.band } class={ classesOf(line.color).fill, "opacity-15" }></polygon>
+			}
+			<path
+				d={ line.path }
+				fill="none"
+				stroke-width="1.8"
+				stroke-linejoin="round"
+				class={ classesOf(line.color).stroke }
+				if line.dashed {
+					stroke-dasharray="5 4"
+				}
+			></path>
+		}
+		for _, tick := range p.times {
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-subtle">{ tick.text }</text>
+		}
+		for _, s := range p.slots {
+			<g class="group">
+				<title>{ s.tip }</title>
+				<rect x={ number(s.x) } y={ number(p.top) } width={ number(s.width) } height={ number(p.bottom - p.top) } class="fill-transparent"></rect>
+				<line
+					x1={ number(s.cursor) }
+					y1={ number(p.top) }
+					x2={ number(s.cursor) }
+					y2={ number(p.bottom) }
+					stroke-dasharray="2 3"
+					class="stroke-text-subtle opacity-0 group-hover:opacity-100"
+				></line>
+			</g>
+		}
+	</svg>
+}
+
+// ChartLegend lists a chart's series with their colors.
+templ ChartLegend(chart Chart) {
+	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
+		for _, line := range chart.Lines {
+			<li class="flex items-center gap-1.5">
+				<span
+					class={ "inline-block h-0.5 w-3.5", classesOf(line.Color).swatch, templ.KV("opacity-70", line.Dashed) }
+					aria-hidden="true"
+				></span>
+				{ line.Label }
+			</li>
+		}
+	</ul>
+}
+
+// number formats an SVG coordinate to one decimal.
+func number(value float64) string {
+	return fmt.Sprintf("%.1f", value)
+}
