@@ -7,21 +7,17 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	usermocks "github.com/nicholas-fedor/gpsu/internal/users/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -154,25 +150,4 @@ func (h *harness) do(t *testing.T, method, target, body string) (int, string) {
 	require.NoError(t, err)
 
 	return response.StatusCode, string(read)
-}
-
-// TestRecord covers the audit log: an event is appended with its server,
-// and a failure to append it is logged rather than failing the request.
-func TestRecord(t *testing.T) {
-	t.Parallel()
-
-	h := newHarness(t, auth.RoleOperator)
-
-	h.overrides.EXPECT().Clear(mock.Anything, "r730xd").Return(nil).Twice()
-	h.history.EXPECT().Audit(mock.Anything, mock.MatchedBy(func(event store.Event) bool {
-		return event.Action == ActionOverrideClear && event.Server == "r730xd" && event.Actor == "operator"
-	})).Return(nil).Once()
-	h.history.EXPECT().Audit(mock.Anything, mock.Anything).Return(errBroken).Once()
-
-	code, _ := h.do(t, http.MethodDelete, "/api/v1/servers/r730xd/override", "")
-	assert.Equal(t, http.StatusNoContent, code)
-
-	code, _ = h.do(t, http.MethodDelete, "/api/v1/servers/r730xd/override", "")
-	assert.Equal(t, http.StatusNoContent, code)
-	assert.Equal(t, "Recording an audit event failed", <-h.log.warnings)
 }

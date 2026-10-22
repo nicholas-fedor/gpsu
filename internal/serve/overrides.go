@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // overrideBook applies overrides to the controllers and keeps them in the
@@ -34,7 +34,7 @@ const (
 	keyExpires = "expires"
 )
 
-var _ rest.Overrides = (*overrideBook)(nil)
+var _ overrides.Book = (*overrideBook)(nil)
 
 // errUnknownServer reports an override for a server gpsu does not control.
 var errUnknownServer = errors.New("serve: unknown server")
@@ -123,14 +123,14 @@ func (b *overrideBook) Set(ctx context.Context, server string, override *control
 //   - ctx: cancellation.
 //   - log: records each override restored, and a failure to read them.
 func (b *overrideBook) restore(ctx context.Context, log control.Logger) {
-	overrides, err := b.store.Overrides(ctx, b.now())
+	stored, err := b.store.Overrides(ctx, b.now())
 	if err != nil {
 		log.Warn(ctx, "Restoring overrides failed", keyError, err)
 
 		return
 	}
 
-	for server, override := range overrides {
+	for server, override := range stored {
 		controller, ok := b.controllers[server]
 		if !ok {
 			continue

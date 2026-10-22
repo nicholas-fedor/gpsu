@@ -11,24 +11,23 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/nicholas-fedor/gpsu/internal/access"
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
-// Overrides sets and clears the servers' overrides, applying them to the
-// controllers and keeping them across restarts.
+// Overrides sets and clears the servers' overrides.
 type Overrides interface {
-	// Clear ends a server's override.
+	// Clear ends a server's override early.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//   - actor: who ends it.
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: a failure to store the change.
-	Clear(ctx context.Context, server string) error
+	//   - error: [overrides.ErrForbidden], or a failure to store the change.
+	Clear(ctx context.Context, actor overrides.Actor, server string) error
 
 	// Get returns a server's active override.
 	//
@@ -43,12 +42,15 @@ type Overrides interface {
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//   - actor: who sets it.
 	//   - server: the server's name.
-	//   - override: the override.
+	//   - request: the override.
 	//
 	// Returns:
-	//   - error: [control.ErrOverride], or a failure to store it.
-	Set(ctx context.Context, server string, override *control.Override) error
+	//   - control.Override: the override set.
+	//   - error: [overrides.ErrInvalid], [overrides.ErrForbidden], or a
+	//     failure to store it.
+	Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)
 }
 
 // OverrideRequest is the body of a request to set an override.
@@ -64,15 +66,6 @@ type OverrideRequest struct {
 	Percent float64 `json:"percent"`
 }
 
-// Audit actions of overrides.
-const (
-	ActionOverrideSet   = "override-set"
-	ActionOverrideClear = "override-clear"
-)
-
-// maxOverride is the longest an override may last, so a forgotten one ends.
-const maxOverride = 24 * time.Hour
-
 // errBadOverride is an override request that cannot be applied.
 var errBadOverride = fiber.NewError(fiber.StatusBadRequest,
 	`the body must be {"kind": "fixed" or "auto", "percent": 0 to 100, "duration": up to "24h"}`)
@@ -83,32 +76,30 @@ var errBadOverride = fiber.NewError(fiber.StatusBadRequest,
 //   - c: the request.
 //
 // Returns:
-//   - error: a 404 for a server gpsu does not control, or a failure to store
-//     the change.
+//   - error: a 403 or 404 for a request that cannot be applied, or a failure
+//     to store the change.
 func (s *API) clearOverride(c fiber.Ctx) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
 		return errUnknownServer
 	}
 
-	err := s.deps.Overrides.Clear(c.Context(), name)
+	err := s.deps.Overrides.Clear(c.Context(), actorOf(c), name)
 	if err != nil {
-		return fmt.Errorf("clear override: %w", err)
+		return overrideError(err)
 	}
-
-	s.record(c.Context(), authz.CallerOf(c).User.Subject, ActionOverrideClear, name, "")
 
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// setOverride sets a server's override from the request body. A fixed speed
-// needs an operator, and handing the fans to the iDRAC needs a role that may.
+// setOverride sets a server's override from the request body.
 //
 // Parameters:
 //   - c: the request.
 //
 // Returns:
-//   - error: a 400 or 404 for a bad request, or a failure to store it.
+//   - error: a 400, 403, or 404 for a request that cannot be applied, or a
+//     failure to store it.
 func (s *API) setOverride(c fiber.Ctx) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
@@ -123,37 +114,47 @@ func (s *API) setOverride(c fiber.Ctx) error {
 	}
 
 	duration, err := time.ParseDuration(request.Duration)
-	if err != nil || duration <= 0 || duration > maxOverride {
-		return errBadOverride
-	}
-
-	caller := authz.CallerOf(c)
-
-	allowed := caller.User.Role.Allows(auth.RoleOperator)
-	if request.Kind == control.OverrideAuto {
-		allowed = caller.Access.Can(access.HandToIDRAC)
-	}
-
-	if !allowed {
-		return authz.ErrForbidden
-	}
-
-	actor := caller.User.Subject
-	override := control.Override{
-		Expires: s.now().Add(duration), Actor: actor, Kind: request.Kind, Percent: request.Percent,
-	}
-
-	err = s.deps.Overrides.Set(c.Context(), name, &override)
-	if errors.Is(err, control.ErrOverride) {
-		return errBadOverride
-	}
-
 	if err != nil {
-		return fmt.Errorf("set override: %w", err)
+		return errBadOverride
 	}
 
-	s.record(c.Context(), actor, ActionOverrideSet, name,
-		fmt.Sprintf("%s %g%% for %s", override.Kind, override.Percent, duration))
+	override, err := s.deps.Overrides.Set(c.Context(), actorOf(c), name, overrides.Request{
+		Kind: request.Kind, Duration: duration, Percent: request.Percent,
+	})
+	if err != nil {
+		return overrideError(err)
+	}
 
 	return c.JSON(override)
+}
+
+// actorOf returns the request's user as the overrides see them.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - overrides.Actor: the user.
+func actorOf(c fiber.Ctx) overrides.Actor {
+	caller := authz.CallerOf(c)
+
+	return overrides.Actor{Access: caller.Access, Subject: caller.User.Subject, Role: caller.User.Role}
+}
+
+// overrideError maps an override failure to its response.
+//
+// Parameters:
+//   - err: the failure.
+//
+// Returns:
+//   - error: a 400 or 403, or the failure itself.
+func overrideError(err error) error {
+	switch {
+	case errors.Is(err, overrides.ErrInvalid):
+		return errBadOverride
+	case errors.Is(err, overrides.ErrForbidden):
+		return authz.ErrForbidden
+	default:
+		return fmt.Errorf("override: %w", err)
+	}
 }

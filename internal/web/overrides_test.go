@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
@@ -93,8 +94,8 @@ func TestOverrides(t *testing.T) {
 	events, err := fix.history.Events(t.Context(), 10)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
-	assert.Equal(t, rest.ActionOverrideClear, events[0].Action)
-	assert.Equal(t, rest.ActionOverrideSet, events[1].Action)
+	assert.Equal(t, overrides.ActionClear, events[0].Action)
+	assert.Equal(t, overrides.ActionSet, events[1].Action)
 	assert.Equal(t, "r730xd", events[1].Server)
 	assert.Equal(t, "cli-user", events[1].Actor)
 	assert.Equal(t, "fixed 40% for 30m0s", events[1].Detail)

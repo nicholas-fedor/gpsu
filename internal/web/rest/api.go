@@ -83,7 +83,7 @@ type Deps struct {
 	// Users decides access and manages users.
 	Users users.Manager
 
-	// Log records failures to write the audit log.
+	// Log records failures.
 	Log control.Logger
 
 	// Live is the servers' live state.
@@ -95,9 +95,6 @@ type API struct {
 	// deps are what the routes serve from.
 	deps Deps
 }
-
-// keyError is the log key of an error.
-const keyError = "error"
 
 // New returns the API.
 //
@@ -147,22 +144,4 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Get("/access", admin, s.getAccess)
 	v1.Put("/access", admin, interactive, s.putAccess)
 	v1.Delete("/access", admin, interactive, s.resetAccess)
-}
-
-// record appends an event about a server to the audit log, logging a
-// failure to append it.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - actor: who acted.
-//   - action: what happened.
-//   - server: the server, or "".
-//   - detail: context for it.
-func (s *API) record(ctx context.Context, actor, action, server, detail string) {
-	err := s.deps.History.Audit(ctx, store.Event{
-		Time: s.now(), Actor: actor, Action: action, Server: server, Detail: detail,
-	})
-	if err != nil {
-		s.deps.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
-	}
 }

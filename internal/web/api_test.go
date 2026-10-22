@@ -27,6 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -199,7 +200,10 @@ func newFixture(t *testing.T, options ...func(*Deps)) *fixture {
 				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
 			},
 		}),
-		History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
+		History: history, Overrides: overrides.New(overrides.Config{
+			Book: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}, Audit: history,
+			Log: discard{}, Now: time.Now,
+		}),
 		Users: users.New(users.Config{
 			Access: roles, Store: history, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
 		}),

@@ -14,12 +14,12 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
-	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // site is the API for the daemon's lifetime. A nil *site is no API, and
@@ -52,13 +52,13 @@ type site struct {
 //   - cfg: the daemon's configuration. Without its API settings, there is
 //     no API.
 //   - past: the history the API reads, and where sessions live.
-//   - overrides: sets and clears overrides.
+//   - book: keeps the overrides and applies them to the controllers.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg config.Serve, past *history, overrides rest.Overrides,
+	ctx context.Context, cfg config.Serve, past *history, book overrides.Book,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
@@ -95,7 +95,8 @@ func (s *Service) openSite(
 		log: s.log,
 		app: web.New(web.Deps{
 			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards,
-			History: past.store, Overrides: overrides,
+			History:   past.store,
+			Overrides: overrides.New(overrides.Config{Book: book, Audit: past.store, Log: s.log, Now: s.now}),
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
 			}),
