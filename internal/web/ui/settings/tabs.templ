@@ -1,0 +1,36 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+// header is the Settings pages' title and their tabs.
+templ header(tabs []Tab) {
+	<header class="mb-5 flex flex-col gap-3">
+		<div class="flex flex-col gap-1">
+			<h1 class="text-2xl font-semibold">Settings</h1>
+			<p class="text-text-muted">Servers, hard limits, and sign-in live in the configuration file.</p>
+		</div>
+		<nav class="inline-flex self-start rounded-lg bg-surface-muted p-1" aria-label="Settings">
+			for _, tab := range tabs {
+				<a
+					href={ templ.SafeURL(tab.Href) }
+					class={ "rounded-md px-3 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", tab.Active),
+						templ.KV("text-text-muted hover:text-text", !tab.Active) }
+					if tab.Active {
+						aria-current="page"
+					}
+				>{ tab.Label }</a>
+			}
+		</nav>
+	</header>
+}
+
+// banners show a change's error or its confirmation.
+templ banners(err, notice string) {
+	if err != "" {
+		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ err }</p>
+	}
+	if notice != "" {
+		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok" role="status">{ notice }</p>
+	}
+}

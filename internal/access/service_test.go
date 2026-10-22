@@ -170,3 +170,14 @@ func TestInvalidStoredSettings(t *testing.T) {
 		})
 	}
 }
+
+// TestMaxLimits covers the bounds of the limits, which every default fits.
+func TestMaxLimits(t *testing.T) {
+	t.Parallel()
+
+	bounds, defaults := MaxLimits(), DefaultLimits()
+	assert.GreaterOrEqual(t, bounds.DashboardsPerUser, defaults.DashboardsPerUser)
+	assert.GreaterOrEqual(t, bounds.WidgetsPerDashboard, defaults.WidgetsPerDashboard)
+	assert.GreaterOrEqual(t, bounds.SeriesPerChart, defaults.SeriesPerChart)
+	assert.True(t, bounds.valid())
+}

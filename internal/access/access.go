@@ -175,6 +175,27 @@ func Ranges() []Range {
 	return slices.Clone(ranges)
 }
 
+// Configurable reports whether an admin may change a capability for a role.
+// Admins always have everything, and an operator's hand-off comes with the
+// role.
+//
+// Parameters:
+//   - role: the role.
+//   - capability: the capability.
+//
+// Returns:
+//   - bool: true when it may change.
+func Configurable(role auth.Role, capability Capability) bool {
+	switch role {
+	case auth.RoleViewer:
+		return true
+	case auth.RoleOperator:
+		return capability != HandToIDRAC
+	default:
+		return false
+	}
+}
+
 // DefaultLimits returns the limits that apply until an admin changes them.
 //
 // Returns:
@@ -320,25 +341,4 @@ func (r Range) Valid() bool {
 //   - bool: true for [TokenRead] or [TokenRole].
 func (t TokenAccess) Valid() bool {
 	return t == TokenRead || t == TokenRole
-}
-
-// configurable reports whether an admin may change a capability for a role.
-// Admins always have everything, and an operator's hand-off comes with the
-// role.
-//
-// Parameters:
-//   - role: the role.
-//   - capability: the capability.
-//
-// Returns:
-//   - bool: true when it may change.
-func configurable(role auth.Role, capability Capability) bool {
-	switch role {
-	case auth.RoleViewer:
-		return true
-	case auth.RoleOperator:
-		return capability != HandToIDRAC
-	default:
-		return false
-	}
 }

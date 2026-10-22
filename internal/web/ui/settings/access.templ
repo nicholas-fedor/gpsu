@@ -1,0 +1,113 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// AccessPage draws the Access settings page.
+templ AccessPage(view Access) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	<form method="post" action="/settings/access" class="flex flex-col gap-6">
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		<section class="rounded-xl border border-border bg-surface" aria-labelledby="access-title">
+			<header class="flex flex-wrap items-start justify-between gap-3 p-5">
+				<div class="flex flex-col gap-0.5">
+					<h2 id="access-title" class="flex items-center gap-1.5 text-base font-semibold">
+						What each role can do
+					</h2>
+					<p class="flex items-center gap-1.5 text-text-muted">
+						Non-admins start locked down.
+						@ui.InfoTip("access-tip", "Admins always have every capability. A change applies on each user's next request.")
+					</p>
+				</div>
+				if view.Changed {
+					<span class="rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text">Changed from the defaults</span>
+				}
+			</header>
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="border-y border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-5 py-2">Capability</th>
+							<th class="px-5 py-2">Viewer</th>
+							<th class="px-5 py-2">Operator</th>
+							<th class="px-5 py-2">Admin</th>
+						</tr>
+					</thead>
+					for _, group := range view.Groups {
+						<tbody>
+							<tr class="border-t border-border bg-surface-muted/50">
+								<th colspan="4" scope="rowgroup" class="px-5 py-2 font-semibold">{ group.Label }</th>
+							</tr>
+							for _, row := range group.Rows {
+								<tr class="border-t border-border">
+									<th scope="row" class="px-5 py-2.5 font-normal">
+										<span class="flex items-center gap-1.5">
+											{ row.Label }
+											if row.Tip != "" {
+												@ui.InfoTip("tip-"+row.ID, row.Tip)
+											}
+										</span>
+									</th>
+									<td class="px-5 py-2.5">
+										@cell(row.Viewer, "Viewer: "+row.Label)
+									</td>
+									<td class="px-5 py-2.5">
+										@cell(row.Operator, "Operator: "+row.Label)
+									</td>
+									<td class="px-5 py-2.5 text-text-muted">Always</td>
+								</tr>
+							}
+						</tbody>
+					}
+				</table>
+			</div>
+		</section>
+		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
+			<h2 id="limits-title" class="text-base font-semibold">Limits for non-admins</h2>
+			<div class="flex flex-wrap gap-4">
+				for _, limit := range view.Limits {
+					<label class="flex flex-col gap-1.5">
+						<span class="text-xs font-medium text-text-muted">{ limit.Label }</span>
+						<input type="number" name={ limit.Name } value={ strconv.Itoa(limit.Value) } min="1" max={ strconv.Itoa(limit.Max) } required class="w-36 rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"/>
+					</label>
+				}
+			</div>
+		</section>
+		<div class="flex justify-end gap-3">
+			<a href="/settings/access" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Discard</a>
+			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save settings</button>
+		</div>
+	</form>
+	<form method="post" action="/settings/access/reset" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-surface p-5">
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		<p class="text-text-muted">Resetting drops every change above. Each role goes back to its locked-down defaults.</p>
+		<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Reset to secure defaults</button>
+	</form>
+}
+
+// cell draws one role's setting of one capability.
+templ cell(c Cell, label string) {
+	switch c.Kind {
+		case CellSwitch:
+			<label class="relative inline-flex cursor-pointer items-center">
+				<input type="checkbox" role="switch" name={ c.Name } value="on" checked?={ c.On } aria-label={ label } class="peer sr-only"/>
+				<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition peer-checked:translate-x-4"></span>
+			</label>
+		case CellSelect:
+			<select name={ c.Name } aria-label={ label } class="rounded-md border border-border-strong bg-surface px-3 py-1.5">
+				for _, option := range c.Options {
+					<option value={ option.Value } selected?={ option.Value == c.Value }>{ option.Label }</option>
+				}
+			</select>
+		default:
+			<span class="text-text-muted">{ c.Text } <span class="text-xs text-text-subtle">· set by role</span></span>
+	}
+}

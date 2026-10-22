@@ -152,3 +152,18 @@ func TestAllows(t *testing.T) {
 	assert.True(t, viewer.Allows(RangeAll))
 	assert.True(t, viewer.Allows(RangeYear))
 }
+
+// TestConfigurable covers what an admin may change. Every viewer
+// capability may change. An operator's hand-off comes with the role. Admins
+// always have everything.
+func TestConfigurable(t *testing.T) {
+	t.Parallel()
+
+	for _, capability := range Capabilities() {
+		assert.True(t, Configurable(auth.RoleViewer, capability), "%+v", capability)
+		assert.False(t, Configurable(auth.RoleAdmin, capability), "%+v", capability)
+	}
+
+	assert.False(t, Configurable(auth.RoleOperator, HandToIDRAC))
+	assert.True(t, Configurable(auth.RoleOperator, CreateTokens))
+}

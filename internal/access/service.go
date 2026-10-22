@@ -347,7 +347,7 @@ func (o *Override) validateGrants(role auth.Role) error {
 			return fmt.Errorf("%w: unknown capability %q", ErrInvalid, capability)
 		}
 
-		if !configurable(role, capability) {
+		if !Configurable(role, capability) {
 			return fmt.Errorf("%w: %s comes with the %s role", ErrInvalid, capability, role)
 		}
 	}
@@ -388,7 +388,7 @@ func resolve(role auth.Role, override Override) Policy {
 	policy := DefaultPolicy(role)
 
 	for capability, granted := range override.Grants {
-		if configurable(role, capability) {
+		if Configurable(role, capability) {
 			policy.Grants[capability] = granted
 		}
 	}
@@ -408,4 +408,12 @@ func resolve(role auth.Role, override Override) Policy {
 	}
 
 	return policy
+}
+
+// MaxLimits returns the most each limit may be.
+//
+// Returns:
+//   - Limits: the bounds.
+func MaxLimits() Limits {
+	return Limits{DashboardsPerUser: maxDashboards, WidgetsPerDashboard: maxWidgets, SeriesPerChart: maxSeries}
 }

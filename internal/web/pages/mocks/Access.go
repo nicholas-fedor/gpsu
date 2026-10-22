@@ -116,3 +116,183 @@ func (_c *MockAccess_Policy_Call) RunAndReturn(run func(ctx context.Context, rol
 	_c.Call.Return(run)
 	return _c
 }
+
+// Reset provides a mock function for the type MockAccess
+func (_mock *MockAccess) Reset(ctx context.Context, actor string) error {
+	ret := _mock.Called(ctx, actor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Reset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, actor)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAccess_Reset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Reset'
+type MockAccess_Reset_Call struct {
+	*mock.Call
+}
+
+// Reset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+func (_e *MockAccess_Expecter) Reset(ctx any, actor any) *MockAccess_Reset_Call {
+	return &MockAccess_Reset_Call{Call: _e.mock.On("Reset", ctx, actor)}
+}
+
+func (_c *MockAccess_Reset_Call) Run(run func(ctx context.Context, actor string)) *MockAccess_Reset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccess_Reset_Call) Return(err error) *MockAccess_Reset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAccess_Reset_Call) RunAndReturn(run func(ctx context.Context, actor string) error) *MockAccess_Reset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Save provides a mock function for the type MockAccess
+func (_mock *MockAccess) Save(ctx context.Context, actor string, settings access.Settings) error {
+	ret := _mock.Called(ctx, actor, settings)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Save")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, access.Settings) error); ok {
+		r0 = returnFunc(ctx, actor, settings)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAccess_Save_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Save'
+type MockAccess_Save_Call struct {
+	*mock.Call
+}
+
+// Save is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - settings access.Settings
+func (_e *MockAccess_Expecter) Save(ctx any, actor any, settings any) *MockAccess_Save_Call {
+	return &MockAccess_Save_Call{Call: _e.mock.On("Save", ctx, actor, settings)}
+}
+
+func (_c *MockAccess_Save_Call) Run(run func(ctx context.Context, actor string, settings access.Settings)) *MockAccess_Save_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 access.Settings
+		if args[2] != nil {
+			arg2 = args[2].(access.Settings)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccess_Save_Call) Return(err error) *MockAccess_Save_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAccess_Save_Call) RunAndReturn(run func(ctx context.Context, actor string, settings access.Settings) error) *MockAccess_Save_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Table provides a mock function for the type MockAccess
+func (_mock *MockAccess) Table(ctx context.Context) (access.Table, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Table")
+	}
+
+	var r0 access.Table
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (access.Table, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) access.Table); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(access.Table)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccess_Table_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Table'
+type MockAccess_Table_Call struct {
+	*mock.Call
+}
+
+// Table is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockAccess_Expecter) Table(ctx any) *MockAccess_Table_Call {
+	return &MockAccess_Table_Call{Call: _e.mock.On("Table", ctx)}
+}
+
+func (_c *MockAccess_Table_Call) Run(run func(ctx context.Context)) *MockAccess_Table_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccess_Table_Call) Return(table access.Table, err error) *MockAccess_Table_Call {
+	_c.Call.Return(table, err)
+	return _c
+}
+
+func (_c *MockAccess_Table_Call) RunAndReturn(run func(ctx context.Context) (access.Table, error)) *MockAccess_Table_Call {
+	_c.Call.Return(run)
+	return _c
+}

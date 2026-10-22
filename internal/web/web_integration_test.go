@@ -584,6 +584,38 @@ func TestIntegrationStatus(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, response.StatusCode)
 }
 
+// TestIntegrationSettings covers the Access settings against the real
+// services. A grant saved on the page applies to the role. Resetting drops
+// it again.
+func TestIntegrationSettings(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	csrf := admin.csrf(t)
+	granted := `name="viewer.buildDashboards" value="on" checked`
+
+	response, body := admin.send(t, http.MethodGet, "/settings/access", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.NotContains(t, body, granted)
+
+	response, _ = admin.send(t, http.MethodPost, "/settings/access", url.Values{
+		"_csrf": {csrf}, "viewer.seeSharedDashboards": {"on"}, "viewer.buildDashboards": {"on"}, "viewer.range": {"24h"},
+		"operator.range": {"30d"}, "operator.tokens": {"read"}, "dashboards": {"5"}, "widgets": {"12"}, "series": {"8"},
+	}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = admin.send(t, http.MethodGet, "/settings/access", "", nil)
+	assert.Contains(t, body, granted)
+
+	response, _ = admin.send(t, http.MethodPost, "/settings/access/reset", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = admin.send(t, http.MethodGet, "/settings/access", "", nil)
+	assert.NotContains(t, body, granted)
+}
+
 // TestIntegrationDashboard covers a dashboard built over the API and drawn
 // on its page.
 func TestIntegrationDashboard(t *testing.T) {

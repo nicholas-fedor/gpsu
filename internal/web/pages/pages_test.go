@@ -101,6 +101,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, http.StatusOK, codeOf(t, app, "/account"))
 	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/users"), "only admins manage users")
 	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/status"), "only admins see the status")
+	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/settings"), "only admins change settings")
 
 	hub.Close()
 	assert.Equal(t, http.StatusOK, codeOf(t, app, "/live"), "the stream ends at once when the live state is closed")

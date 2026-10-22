@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/settings"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/status"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users"
@@ -32,9 +33,10 @@ type Users interface {
 	audit.Users
 }
 
-// Access reads what each role may do.
+// Access reads and changes what each role may do.
 type Access interface {
 	users.Access
+	settings.Access
 }
 
 // History reads the audit log.
@@ -53,7 +55,7 @@ type Deps struct {
 	// Users reads preferences and names.
 	Users Users
 
-	// Access reads what each role may do.
+	// Access reads and changes what each role may do.
 	Access Access
 
 	// Dashboards reads dashboards.
@@ -120,6 +122,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
+	settings.New(settings.Deps{Frame: shared, Access: s.deps.Access}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: slices.Sorted(maps.Keys(s.deps.Configs)),
 	}).Register(routes)
