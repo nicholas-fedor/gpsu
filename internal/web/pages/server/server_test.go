@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package server
 
 import (
 	"net/http"
@@ -19,7 +19,67 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/server/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 )
+
+// fixture is the server page behind a harness, over mocks of what it
+// consumes.
+type fixture struct {
+	// page signs requests in and holds the frame.
+	page *pagetest.Harness
+
+	// overrides is the overrides.
+	overrides *mocks.MockOverrides
+
+	// charts is the history's series and readings.
+	charts *widgetsMocks.MockCharts
+}
+
+// newFixture returns the server page for a caller of a role. r730xd has no
+// override.
+//
+// Parameters:
+//   - t: the test.
+//   - role: the caller's role.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixture(t *testing.T, role auth.Role) *fixture {
+	t.Helper()
+
+	overrides := mocks.NewMockOverrides(t)
+	overrides.EXPECT().Get(pagetest.Server).Return(nil).Maybe()
+
+	h := &fixture{page: pagetest.NewWith(t, role, overrides), overrides: overrides, charts: widgetsMocks.NewMockCharts(t)}
+
+	New(Deps{
+		Frame: h.page.Frame, Overrides: overrides, Live: h.page.Hub, Configs: h.page.Configs,
+		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Events: nil},
+	}).Register(h.page.Router())
+
+	return h
+}
+
+// get requests a page.
+//
+// Parameters:
+//   - t: the test.
+//   - target: the path.
+//
+// Returns:
+//   - int: the status code.
+//   - string: the page.
+func (h *fixture) get(t *testing.T, target string) (int, string) {
+	t.Helper()
+
+	reply := h.page.Get(t, target)
+
+	return reply.Status, reply.Body
+}
 
 // TestServerPage covers a server's page. It shows who controls the fans and
 // the readings with their hand-off limits. It also shows the curve, the
@@ -27,8 +87,8 @@ import (
 func TestServerPage(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
-	h.hub.Record("r730xd", &control.Sample{
+	h := newFixture(t, auth.RoleViewer)
+	h.page.Hub.Record("r730xd", &control.Sample{
 		Time: time.Unix(2000, 0), Mode: control.ModeManual, Power: &dcmi.PowerReading{Current: 112},
 		Command:  control.Command{Mode: control.ModeManual, Percent: 11, Send: true},
 		Decision: control.Decision{ControlTemp: 56, Percent: 11},
@@ -71,8 +131,8 @@ func TestServerPage(t *testing.T) {
 func TestServerPageWithoutHistory(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
-	delete(h.caller.Access.Grants, access.ChartReadings)
+	h := newFixture(t, auth.RoleViewer)
+	delete(h.page.Caller.Access.Grants, access.ChartReadings)
 
 	code, body := h.get(t, "/servers/r730xd?range=bogus")
 	require.Equal(t, http.StatusOK, code)
@@ -81,8 +141,9 @@ func TestServerPageWithoutHistory(t *testing.T) {
 	assert.Contains(t, body, `aria-current="page">24h`, "an unknown range falls back to the default")
 }
 
-// TestServerHelpers covers the gauges, the fan note, and Fahrenheit. It also
-// covers the history range for a role that may not chart the default.
+// TestServerHelpers covers the gauges and the fan note. Temperatures and
+// tiles follow a Fahrenheit preference. A role that may not chart the
+// default range gets the last hour.
 func TestServerHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -93,10 +154,15 @@ func TestServerHelpers(t *testing.T) {
 
 	preferences := users.DefaultPreferences()
 	preferences.Temperature = users.Fahrenheit
-	degrees, convert := temperatureUnit(preferences)
+	degrees, convert := preferences.Degrees()
 	assert.Equal(t, "167 °F", temperature(75, degrees, convert))
 
-	view := page{preferences: preferences, caller: users.Caller{Access: access.DefaultPolicy(auth.RoleViewer)}}
-	view.preferences.DefaultRange = access.RangeWeek
-	assert.Equal(t, access.RangeHour, (&Pages{}).historyRange(&view, ""), "a week is past a viewer's limit")
+	config := pagetest.Config()
+	tiles := Tiles(&config, nil, &preferences)
+	require.NotEmpty(t, tiles)
+	assert.Equal(t, "°F", tiles[0].Unit, "tiles follow the caller's unit")
+
+	view := frame.Page{Preferences: preferences, Caller: users.Caller{Access: access.DefaultPolicy(auth.RoleViewer)}}
+	view.Preferences.DefaultRange = access.RangeWeek
+	assert.Equal(t, access.RangeHour, (&Page{}).historyRange(&view, ""), "a week is past a viewer's limit")
 }

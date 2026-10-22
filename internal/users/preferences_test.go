@@ -78,3 +78,46 @@ func TestSavePreferencesRefuses(t *testing.T) {
 	_, err := fix.store.Preferences(t.Context(), "sam")
 	require.ErrorIs(t, err, store.ErrNotFound)
 }
+
+// TestClockTime covers a time of day on each clock.
+func TestClockTime(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, time.October, 21, 14, 30, 0, 0, time.UTC)
+	preferences := DefaultPreferences()
+	assert.Equal(t, "14:30", preferences.ClockTime(at))
+
+	preferences.Clock = Clock12
+	assert.Equal(t, "2:30 PM", preferences.ClockTime(at))
+}
+
+// TestDegrees covers each temperature unit and its conversion from Celsius.
+func TestDegrees(t *testing.T) {
+	t.Parallel()
+
+	preferences := DefaultPreferences()
+	unit, convert := preferences.Degrees()
+	assert.Equal(t, "°C", unit)
+	assert.InDelta(t, 75.0, convert(75), 0)
+
+	preferences.Temperature = Fahrenheit
+	unit, convert = preferences.Degrees()
+	assert.Equal(t, "°F", unit)
+	assert.InDelta(t, 212.0, convert(100), 1e-9)
+}
+
+// TestLocation covers the time zone a user sees. A user's own zone wins. The
+// server's zone stands in when they follow the browser or name a zone that
+// does not load.
+func TestLocation(t *testing.T) {
+	t.Parallel()
+
+	preferences := DefaultPreferences()
+	assert.Equal(t, time.Local, preferences.Location())
+
+	preferences.TimeZone = "Europe/Berlin"
+	assert.Equal(t, "Europe/Berlin", preferences.Location().String())
+
+	preferences.TimeZone = "Mars/Olympus"
+	assert.Equal(t, time.Local, preferences.Location())
+}

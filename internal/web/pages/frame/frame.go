@@ -1,0 +1,199 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package frame
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+)
+
+// Users reads the signed-in user's preferences.
+type Users interface {
+	// Preferences returns a user's preferences.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - users.Preferences: the preferences.
+	//   - error: a failed query.
+	Preferences(ctx context.Context, subject string) (users.Preferences, error)
+}
+
+// Overrides reads the servers' active overrides.
+type Overrides interface {
+	// Get returns a server's active override.
+	//
+	// Parameters:
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - *control.Override: the override, or nil for none.
+	Get(server string) *control.Override
+}
+
+// Deps are what the frame draws from.
+type Deps struct {
+	// Users reads preferences.
+	Users Users
+
+	// Overrides reads overrides.
+	Overrides Overrides
+
+	// Live is the servers' live state.
+	Live *live.Hub
+
+	// Configs are each server's configuration, by name.
+	Configs map[string]control.Config
+}
+
+// Frame builds what every signed-in page shares.
+type Frame struct {
+	// deps are what it draws from.
+	deps Deps
+}
+
+// Page is what a page handler has after the signed-in check.
+type Page struct {
+	// Preferences are the caller's preferences.
+	Preferences users.Preferences
+
+	// Shell is the page's shell.
+	Shell layout.Shell
+
+	// Caller is the signed-in user.
+	Caller users.Caller
+}
+
+// asOfLayout formats when a page's readings are from.
+const asOfLayout = time.TimeOnly
+
+// New returns a frame.
+//
+// Parameters:
+//   - deps: what it draws from.
+//
+// Returns:
+//   - *Frame: the frame.
+func New(deps Deps) *Frame {
+	return &Frame{deps: deps}
+}
+
+// AsOf says when a page's readings are from, in the caller's time zone.
+//
+// Parameters:
+//   - at: when the readings are from.
+//   - preferences: the caller's preferences.
+//
+// Returns:
+//   - string: the text, such as "As of 14:30:05".
+func AsOf(at time.Time, preferences *users.Preferences) string {
+	return "As of " + at.In(preferences.Location()).Format(asOfLayout)
+}
+
+// Render writes a page with its shell around its content.
+//
+// Parameters:
+//   - c: the request.
+//   - shell: the page's shell.
+//   - content: the page's content.
+//
+// Returns:
+//   - error: a failure to write.
+func Render(c fiber.Ctx, shell layout.Shell, content templ.Component) error {
+	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+
+	err := layout.Page(shell).Render(templ.WithChildren(c.Context(), content), c.Response().BodyWriter())
+	if err != nil {
+		return fmt.Errorf("render page: %w", err)
+	}
+
+	return nil
+}
+
+// Page returns what every page shares for the signed-in caller.
+//
+// Parameters:
+//   - c: the request.
+//   - title: the page's title.
+//   - active: the sidebar entry of the page.
+//
+// Returns:
+//   - Page: the caller, their preferences, and the shell.
+//   - error: a failed query.
+func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
+	caller := authz.CallerOf(c)
+
+	preferences, err := f.Preferences(c.Context(), caller.User.Subject)
+	if err != nil {
+		return Page{}, err
+	}
+
+	theme := string(preferences.Theme)
+	if preferences.Theme == users.ThemeSystem {
+		theme = ""
+	}
+
+	shell := layout.Shell{
+		Title: title, Version: version.Version, Theme: theme, Active: active, UserName: caller.User.Name,
+		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
+		Servers: make([]layout.NavServer, 0, len(f.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
+		Resume: "", AsOf: AsOf(f.now(), &preferences),
+	}
+
+	if c.Query("live") == "off" {
+		shell.Resume = c.Path()
+	} else {
+		shell.Stream = "/live"
+		if _, ok := f.deps.Configs[active]; ok {
+			shell.Stream += "?server=" + url.QueryEscape(active)
+		}
+	}
+
+	for _, server := range f.deps.Live.Servers() {
+		shell.Servers = append(shell.Servers, f.Control(server.Name).Nav(server.Name))
+	}
+
+	return Page{Preferences: preferences, Shell: shell, Caller: caller}, nil
+}
+
+// Preferences returns a user's preferences.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//
+// Returns:
+//   - users.Preferences: the preferences.
+//   - error: a failed query.
+func (f *Frame) Preferences(ctx context.Context, subject string) (users.Preferences, error) {
+	preferences, err := f.deps.Users.Preferences(ctx, subject)
+	if err != nil {
+		return users.Preferences{}, fmt.Errorf("read preferences: %w", err)
+	}
+
+	return preferences, nil
+}
+
+// now returns the current time.
+//
+// Returns:
+//   - [time.Time]: the time.
+func (*Frame) now() time.Time {
+	return time.Now()
+}

@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package widgets
 
 import (
 	"errors"
@@ -18,23 +18,51 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 )
 
 // now is the fixed current time of the widget tests.
 var now = time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
 
-// builderFor returns a widget builder for a role over a harness's mocks.
+// fixture is a widget builder's mocks over a harness's frame.
+type fixture struct {
+	// charts is the series and readings.
+	charts *mocks.MockCharts
+
+	// events is the audit log.
+	events *mocks.MockEvents
+
+	// page holds the frame.
+	page *pagetest.Harness
+}
+
+// newFixture returns a fixture for a caller of a role.
 //
 // Parameters:
-//   - h: the harness.
+//   - t: the test.
 //   - role: the caller's role.
 //
 // Returns:
-//   - *widgetBuilder: the builder.
-func builderFor(h *harness, role auth.Role) *widgetBuilder {
-	return &widgetBuilder{
+//   - *fixture: the fixture.
+func newFixture(t *testing.T, role auth.Role) *fixture {
+	t.Helper()
+
+	return &fixture{charts: mocks.NewMockCharts(t), events: mocks.NewMockEvents(t), page: pagetest.New(t, role)}
+}
+
+// builderFor returns a widget builder for a role over a fixture's mocks.
+//
+// Parameters:
+//   - h: the fixture.
+//   - role: the caller's role.
+//
+// Returns:
+//   - *Builder: the builder.
+func builderFor(h *fixture, role auth.Role) *Builder {
+	return &Builder{
 		now:         now,
-		app:         New(Deps{Users: h.users, Dashboards: h.boards, Charts: h.charts, History: h.events, Overrides: h.overrides, Live: h.hub}),
+		deps:        Deps{Frame: h.page.Frame, Charts: h.charts, Events: h.events},
 		catalogs:    map[string][]charts.SeriesInfo{},
 		location:    time.UTC,
 		policy:      access.DefaultPolicy(role),
@@ -70,7 +98,7 @@ func chartWidget(span access.Range, metrics ...store.Metric) *dashboards.Widget 
 func TestBuildReadings(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
+	h := newFixture(t, auth.RoleViewer)
 	builder := builderFor(h, auth.RoleViewer)
 	builder.preferences.Temperature = users.Fahrenheit
 
@@ -85,7 +113,7 @@ func TestBuildReadings(t *testing.T) {
 		Buckets: []store.Bucket{{Time: now.Add(-time.Hour), Min: 40, Avg: 50, Max: 60, Count: 2}},
 	}}}, nil).Twice()
 
-	view, visible, err := builder.build(t.Context(), chartWidget(access.RangeWeek, store.MetricCPUMax))
+	view, visible, err := builder.Build(t.Context(), chartWidget(access.RangeWeek, store.MetricCPUMax))
 	require.NoError(t, err)
 	require.True(t, visible)
 	assert.Equal(t, "Last 24 hours", view.Notice)
@@ -97,49 +125,82 @@ func TestBuildReadings(t *testing.T) {
 	value := chartWidget(access.RangeDay, store.MetricCPUMax)
 	value.Type = dashboards.WidgetValue
 
-	view, visible, err = builder.build(t.Context(), value)
+	view, visible, err = builder.Build(t.Context(), value)
 	require.NoError(t, err)
 	require.True(t, visible)
 	require.NotNil(t, view.Value)
 	assert.Equal(t, "122", view.Value.Text)
 	assert.Equal(t, "CPU hottest", view.Title)
 
-	_, visible, err = builder.build(t.Context(), chartWidget(access.RangeDay, store.MetricReadDuration))
+	_, visible, err = builder.Build(t.Context(), chartWidget(access.RangeDay, store.MetricReadDuration))
 	require.NoError(t, err)
 	assert.False(t, visible, "viewers may not chart connection health")
 
-	view, visible, err = builder.build(t.Context(), chartWidget(access.RangeDay, store.MetricPower))
+	view, visible, err = builder.Build(t.Context(), chartWidget(access.RangeDay, store.MetricPower))
 	require.NoError(t, err)
 	assert.True(t, visible)
 	assert.Equal(t, "No readings yet.", view.Empty)
 	assert.Equal(t, "Power", view.Title)
 }
 
+// TestChart covers a chart drawn alone. A chart the caller may see comes back
+// drawn. One the role may not chart comes back nil. A failed read is an
+// error.
+func TestChart(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleViewer)
+	builder := builderFor(h, auth.RoleViewer)
+	catalog := []charts.SeriesInfo{{
+		Server: "r730xd", Metric: store.MetricCPUMax, Unit: charts.UnitCelsius, Category: charts.CategoryTemperatures, ID: 7,
+	}}
+	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(catalog, nil).Once()
+	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(charts.Result{
+		From: now.Add(-time.Hour), To: now, StepSeconds: 10, Lines: []charts.Line{{
+			Series: catalog[0], Buckets: []store.Bucket{{Time: now.Add(-time.Minute), Min: 50, Avg: 50, Max: 50, Count: 1}},
+		}},
+	}, nil).Once()
+
+	drawn, err := builder.Chart(t.Context(), chartWidget(access.RangeHour, store.MetricCPUMax))
+	require.NoError(t, err)
+	require.NotNil(t, drawn)
+	assert.Equal(t, "CPU hottest", drawn.Lines[0].Label)
+
+	drawn, err = builder.Chart(t.Context(), chartWidget(access.RangeHour, store.MetricReadDuration))
+	require.NoError(t, err)
+	assert.Nil(t, drawn, "viewers may not chart connection health")
+
+	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(charts.Result{}, errors.New("gone")).Once()
+
+	_, err = builder.Chart(t.Context(), chartWidget(access.RangeHour, store.MetricCPUMax))
+	require.Error(t, err)
+}
+
 // TestBuildFailures covers widgets whose series or readings cannot be read.
 func TestBuildFailures(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleAdmin)
+	h := newFixture(t, auth.RoleAdmin)
 	builder := builderFor(h, auth.RoleAdmin)
 
 	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(nil, errors.New("gone")).Once()
 
-	_, _, err := builder.build(t.Context(), chartWidget(access.RangeDay, store.MetricPower))
+	_, _, err := builder.Build(t.Context(), chartWidget(access.RangeDay, store.MetricPower))
 	require.Error(t, err)
 
 	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).
 		Return([]charts.SeriesInfo{{Metric: store.MetricPower, ID: 1, Unit: charts.UnitWatts}}, nil).Once()
 	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(charts.Result{}, errors.New("gone")).Once()
 
-	_, _, err = builder.build(t.Context(), chartWidget(access.RangeAll, store.MetricPower))
+	_, _, err = builder.Build(t.Context(), chartWidget(access.RangeAll, store.MetricPower))
 	require.Error(t, err)
 
 	h.events.EXPECT().Events(mock.Anything, eventScan).Return(nil, errors.New("gone")).Once()
 
-	_, _, err = builder.build(t.Context(), &dashboards.Widget{ID: "e", Type: dashboards.WidgetEvents, Server: "r730xd"})
+	_, _, err = builder.Build(t.Context(), &dashboards.Widget{ID: "e", Type: dashboards.WidgetEvents, Server: "r730xd"})
 	require.Error(t, err)
 
-	_, visible, err := builder.build(t.Context(), &dashboards.Widget{ID: "x", Type: "map", Server: "r730xd"})
+	_, visible, err := builder.Build(t.Context(), &dashboards.Widget{ID: "x", Type: "map", Server: "r730xd"})
 	require.NoError(t, err)
 	assert.False(t, visible)
 }
@@ -150,7 +211,7 @@ func TestBuildFailures(t *testing.T) {
 func TestBuildEvents(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
+	h := newFixture(t, auth.RoleViewer)
 	h.events.EXPECT().Events(mock.Anything, eventScan).Return([]store.Event{
 		{Time: now.Add(-time.Hour), Actor: "nick", Action: "override-set", Server: "r730xd", Detail: "fixed 40%"},
 		{Time: now.Add(-2 * time.Hour), Actor: "nick", Action: "override-clear", Server: "r730xd"},
@@ -162,7 +223,7 @@ func TestBuildEvents(t *testing.T) {
 	widget := &dashboards.Widget{ID: "e", Type: dashboards.WidgetEvents, Server: "r730xd", Range: access.RangeDay}
 
 	viewer := builderFor(h, auth.RoleViewer)
-	view, visible, err := viewer.build(t.Context(), widget)
+	view, visible, err := viewer.Build(t.Context(), widget)
 	require.NoError(t, err)
 	require.True(t, visible)
 	require.Len(t, view.Events, 2)
@@ -171,14 +232,14 @@ func TestBuildEvents(t *testing.T) {
 
 	operator := builderFor(h, auth.RoleOperator)
 	operator.preferences.Clock = users.Clock12
-	view, _, err = operator.build(t.Context(), widget)
+	view, _, err = operator.Build(t.Context(), widget)
 	require.NoError(t, err)
 	assert.Equal(t, "fixed 40% by nick", view.Events[0].Detail)
 	assert.Equal(t, "Wed 11:00 AM", view.Events[0].Time)
 
 	blind := builderFor(h, auth.RoleViewer)
 	delete(blind.policy.Grants, access.ChartControl)
-	_, visible, err = blind.build(t.Context(), widget)
+	_, visible, err = blind.Build(t.Context(), widget)
 	require.NoError(t, err)
 	assert.False(t, visible)
 }
@@ -188,13 +249,13 @@ func TestBuildEvents(t *testing.T) {
 func TestBuildControl(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
+	h := newFixture(t, auth.RoleViewer)
 	builder := builderFor(h, auth.RoleViewer)
 
 	for kind, title := range map[dashboards.WidgetType]string{
 		dashboards.WidgetControl: "Fan control", dashboards.WidgetServer: "r730xd",
 	} {
-		view, visible, err := builder.build(t.Context(), &dashboards.Widget{ID: "c", Type: kind, Server: "r730xd"})
+		view, visible, err := builder.Build(t.Context(), &dashboards.Widget{ID: "c", Type: kind, Server: "r730xd"})
 		require.NoError(t, err)
 		require.True(t, visible)
 		assert.Equal(t, title, view.Title)

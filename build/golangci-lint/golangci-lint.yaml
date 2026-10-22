@@ -1649,6 +1649,10 @@ linters:
         # the package as <name>UI.
         - pkg: github.com/nicholas-fedor/gpsu/internal/web/ui/(\w+)
           alias: ${1}UI
+        # Every package's mocks are named mocks. A test that needs another
+        # package's mocks beside its own aliases them as <name>Mocks.
+        - pkg: github.com/nicholas-fedor/gpsu/internal/web/pages/(\w+)/mocks
+          alias: ${1}Mocks
         - pkg: github.com/gofiber/fiber/v3
           alias: fiber
         # Fiber's recover middleware would otherwise shadow the builtin.
@@ -3810,6 +3814,10 @@ linters:
       # ignore-package-globs:
       #     - encoding/*
       #     - github.com/pkg/*
+      # Package frame builds what every page shares and wraps its own errors.
+      # A page returns them as they are rather than wrapping them twice.
+      ignore-package-globs:
+        - github.com/nicholas-fedor/gpsu/internal/web/pages/frame
       # An array of strings that specify regular expressions of interfaces to ignore.
       # Default: []
       # ignore-interface-regexps:

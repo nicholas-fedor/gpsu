@@ -82,6 +82,15 @@ const (
 // maxStartDashboard is the longest dashboard ID a preference may hold.
 const maxStartDashboard = 64
 
+// Fahrenheit conversion.
+const (
+	// fahrenheitScale is how many Fahrenheit degrees make one Celsius degree.
+	fahrenheitScale = 9.0 / 5
+
+	// fahrenheitOffset is the Fahrenheit temperature at 0 °C.
+	fahrenheitOffset = 32
+)
+
 // DefaultPreferences returns the preferences of a user who never saved any.
 //
 // Returns:
@@ -156,6 +165,52 @@ func (s *Service) SavePreferences(ctx context.Context, subject string, preferenc
 	}
 
 	return nil
+}
+
+// ClockTime formats a time of day on the user's clock.
+//
+// Parameters:
+//   - at: the time, already in the user's time zone.
+//
+// Returns:
+//   - string: the time, such as "14:30" or "2:30 PM".
+func (p *Preferences) ClockTime(at time.Time) string {
+	if p.Clock == Clock12 {
+		return at.Format("3:04 PM")
+	}
+
+	return at.Format("15:04")
+}
+
+// Degrees returns the user's temperature unit and the conversion to it.
+//
+// Returns:
+//   - string: the unit, "°C" or "°F".
+//   - func(float64) float64: converts a Celsius temperature to the unit.
+func (p *Preferences) Degrees() (string, func(float64) float64) {
+	if p.Temperature == Fahrenheit {
+		return "°F", func(celsius float64) float64 { return celsius*fahrenheitScale + fahrenheitOffset }
+	}
+
+	return "°C", func(celsius float64) float64 { return celsius }
+}
+
+// Location returns the time zone the user sees times in. A user who follows
+// the browser sees the server's zone. So does one whose zone does not load.
+//
+// Returns:
+//   - *[time.Location]: the time zone.
+func (p *Preferences) Location() *time.Location {
+	if p.TimeZone == "" {
+		return time.Local
+	}
+
+	location, err := time.LoadLocation(p.TimeZone)
+	if err != nil {
+		return time.Local
+	}
+
+	return location
 }
 
 // choiceError reports an unknown theme, temperature unit, or clock.

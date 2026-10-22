@@ -1,10 +1,11 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package pages draws gpsu's web pages for signed-in browsers.
+// Package pages serves gpsu's web pages to signed-in browsers.
 //
-// Each page builds its views from the domain services and the live state. The
-// views use the signed-in user's units, time zone, and clock. The page renders
-// them with the components of package ui. What a role may not see is left out
-// here, as the API leaves it out of its answers.
+// Each page lives in its own subpackage. This package wires them together and
+// mounts their routes behind the handlers that sign a browser in. Package
+// frame builds what every page shares. Each page builds its views from the
+// domain services and renders them with the components of package ui. What a
+// role may not see is left out, as the API leaves it out of its answers.
 package pages

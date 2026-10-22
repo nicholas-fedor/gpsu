@@ -1,26 +1,91 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package server
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
-	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
 )
+
+// Overrides reads, sets, and ends the servers' overrides.
+type Overrides interface {
+	// Clear ends a server's override early.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who ends it.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [overrides.ErrForbidden], or a failure to store the change.
+	Clear(ctx context.Context, actor overrides.Actor, server string) error
+
+	// Get returns a server's active override.
+	//
+	// Parameters:
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - *control.Override: the override, or nil for none.
+	Get(server string) *control.Override
+
+	// Set replaces a server's override.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who sets it.
+	//   - server: the server's name.
+	//   - request: the override.
+	//
+	// Returns:
+	//   - control.Override: the override set.
+	//   - error: [overrides.ErrInvalid], [overrides.ErrForbidden], or a
+	//     failure to store it.
+	Set(ctx context.Context, actor overrides.Actor, server string, request overrides.Request) (control.Override, error)
+}
+
+// Deps are what a server's page draws from.
+type Deps struct {
+	// Frame builds the page's shell.
+	Frame *frame.Frame
+
+	// Overrides reads, sets, and ends overrides.
+	Overrides Overrides
+
+	// Live is the servers' live state.
+	Live *live.Hub
+
+	// Configs are each server's configuration, by name.
+	Configs map[string]control.Config
+
+	// Widgets draws the history chart.
+	Widgets widgets.Deps
+}
+
+// Page serves each server's page and its override forms.
+type Page struct {
+	// deps are what the page draws from.
+	deps Deps
+}
 
 // Server page layout.
 const (
@@ -52,97 +117,41 @@ var historySeries = []store.Metric{
 	store.MetricFanCommand,
 }
 
-// server draws one server's page.
+// New returns the server page.
 //
 // Parameters:
-//   - c: the request.
+//   - deps: what it draws from.
 //
 // Returns:
-//   - error: a 404 for a server gpsu does not control, or a failed query.
-func (s *Pages) server(c fiber.Ctx) error {
-	view, server, err := s.serverView(c)
-	if err != nil {
-		return err
-	}
-
-	return render(c, view.shell, serverUI.Page(server))
+//   - *Page: the page.
+func New(deps Deps) *Page {
+	return &Page{deps: deps}
 }
 
-// serverView builds the page of the server a request names. The page shows who
-// controls its fans and the latest readings. It also shows the curve, the
-// limits, and the history, and the override controls the caller's role allows.
+// Tiles returns a server's latest readings in the caller's temperature unit.
 //
 // Parameters:
-//   - c: the request.
+//   - config: the server's configuration.
+//   - latest: its latest sample, or nil before its first.
+//   - preferences: the caller's preferences.
 //
 // Returns:
-//   - page: the page's shell and caller.
-//   - serverUI.View: the server's page.
-//   - error: a 404 for a server gpsu does not control, or a failed query.
-func (s *Pages) serverView(c fiber.Ctx) (page, serverUI.View, error) {
-	name := c.Params("name")
+//   - []ui.Tile: the tiles.
+func Tiles(config *control.Config, latest *live.Sample, preferences *users.Preferences) []ui.Tile {
+	degrees, convert := preferences.Degrees()
 
-	config, ok := s.deps.Configs[name]
-	if !ok {
-		return page{}, serverUI.View{}, fiber.ErrNotFound
-	}
-
-	view, err := s.pageOf(c, name, name)
-	if err != nil {
-		return page{}, serverUI.View{}, err
-	}
-
-	var latest *live.Sample
-
-	if sample, read := s.deps.Live.Latest(name); read {
-		latest = &sample
-	}
-
-	state := s.controlOf(name)
-	degrees, convert := temperatureUnit(view.preferences)
-
-	server := serverUI.View{
-		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
-		Summary: summaryOf(&config, degrees, convert),
-		Control: ui.ControlView{Server: name, Label: state.label, Detail: state.detail, Tone: state.tone},
-		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
-		Ranges: nil, Override: overrideForm(&view.caller, name, &config), Active: s.activeOverride(&view, name),
-		Confirm: nil, Error: "", CSRFToken: view.shell.CSRFToken,
-	}
-
-	span := s.historyRange(&view, c.Query("range"))
-
-	server.Ranges = rangeTabs(view.caller.Access, span)
-
-	server.History, err = s.history(c, &view, name, span)
-	if err != nil {
-		return page{}, serverUI.View{}, err
-	}
-
-	return view, server, nil
+	return tilesOf(config, latest, degrees, convert)
 }
 
-// historyRange returns the range a server's history shows: the one asked
-// for when the caller's role may chart it, or else their default.
+// Register installs the page's routes.
 //
 // Parameters:
-//   - view: the page.
-//   - asked: the range asked for, or "".
-//
-// Returns:
-//   - access.Range: the range.
-func (*Pages) historyRange(view *page, asked string) access.Range {
-	span := access.Range(asked)
-	if !slices.Contains(historyRanges, span) {
-		span = view.preferences.DefaultRange
-	}
-
-	length, _ := span.Duration()
-	if view.caller.Access.Clamp(length) < length || !slices.Contains(historyRanges, span) {
-		return access.RangeHour
-	}
-
-	return span
+//   - router: where the routes go, behind the sign-in handlers.
+func (s *Page) Register(router frame.Router) {
+	router.Get("/servers/:name", s.server)
+	router.Get("/servers/:name/override", s.reviewOverride)
+	router.Post("/servers/:name/override", s.setOverride)
+	router.Post("/servers/:name/override/end", s.endOverride)
 }
 
 // history draws a server's history chart, or nil when the caller's role may
@@ -157,7 +166,7 @@ func (*Pages) historyRange(view *page, asked string) access.Range {
 // Returns:
 //   - *chart.Chart: the chart, or nil.
 //   - error: a failed query.
-func (s *Pages) history(c fiber.Ctx, view *page, name string, span access.Range) (*chart.Chart, error) {
+func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.Range) (*chart.Chart, error) {
 	widget := dashboards.Widget{
 		ID: "history", Type: dashboards.WidgetChart, Title: "History", Server: name,
 		Height: dashboards.HeightMedium, Range: span, Series: nil, Width: historyColumns,
@@ -168,17 +177,112 @@ func (s *Pages) history(c fiber.Ctx, view *page, name string, span access.Range)
 		widget.Series = append(widget.Series, dashboards.SeriesRef{Metric: metric, Key: ""})
 	}
 
-	builder := widgetBuilder{
-		now: s.now(), app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view.preferences),
-		policy: view.caller.Access, preferences: view.preferences,
+	drawn, err := widgets.NewBuilder(s.deps.Widgets, view, s.now()).Chart(c.Context(), &widget)
+	if err != nil {
+		return nil, fmt.Errorf("draw history: %w", err)
 	}
 
-	drawn, visible, err := builder.build(c.Context(), &widget)
-	if err != nil || !visible {
-		return nil, err
+	return drawn, nil
+}
+
+// historyRange returns the range a server's history shows: the one asked
+// for when the caller's role may chart it, or else their default.
+//
+// Parameters:
+//   - view: the page.
+//   - asked: the range asked for, or "".
+//
+// Returns:
+//   - access.Range: the range.
+func (*Page) historyRange(view *frame.Page, asked string) access.Range {
+	span := access.Range(asked)
+	if !slices.Contains(historyRanges, span) {
+		span = view.Preferences.DefaultRange
 	}
 
-	return drawn.Chart, nil
+	length, _ := span.Duration()
+	if view.Caller.Access.Clamp(length) < length || !slices.Contains(historyRanges, span) {
+		return access.RangeHour
+	}
+
+	return span
+}
+
+// now returns the current time.
+//
+// Returns:
+//   - [time.Time]: the time.
+func (*Page) now() time.Time {
+	return time.Now()
+}
+
+// server draws one server's page.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a server gpsu does not control, or a failed query.
+func (s *Page) server(c fiber.Ctx) error {
+	view, server, err := s.serverView(c)
+	if err != nil {
+		return err
+	}
+
+	return frame.Render(c, view.Shell, serverUI.Page(server))
+}
+
+// serverView builds the page of the server a request names. The page shows who
+// controls its fans and the latest readings. It also shows the curve, the
+// limits, and the history, and the override controls the caller's role allows.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - frame.Page: the page's shell and caller.
+//   - serverUI.View: the server's page.
+//   - error: a 404 for a server gpsu does not control, or a failed query.
+func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
+	name := c.Params("name")
+
+	config, ok := s.deps.Configs[name]
+	if !ok {
+		return frame.Page{}, serverUI.View{}, fiber.ErrNotFound
+	}
+
+	view, err := s.deps.Frame.Page(c, name, name)
+	if err != nil {
+		return frame.Page{}, serverUI.View{}, err
+	}
+
+	var latest *live.Sample
+
+	if sample, read := s.deps.Live.Latest(name); read {
+		latest = &sample
+	}
+
+	degrees, convert := view.Preferences.Degrees()
+
+	server := serverUI.View{
+		History: nil, Curve: curveOf(&config, latest, degrees, convert), Name: name,
+		Summary: summaryOf(&config, degrees, convert),
+		Control: s.deps.Frame.Control(name).View(name),
+		Tiles:   tilesOf(&config, latest, degrees, convert), Limits: limitsOf(&config, degrees, convert),
+		Ranges: nil, Override: overrideForm(&view.Caller, name, &config), Active: s.activeOverride(&view, name),
+		Confirm: nil, Error: "", CSRFToken: view.Shell.CSRFToken,
+	}
+
+	span := s.historyRange(&view, c.Query("range"))
+
+	server.Ranges = rangeTabs(view.Caller.Access, span)
+
+	server.History, err = s.history(c, &view, name, span)
+	if err != nil {
+		return frame.Page{}, serverUI.View{}, err
+	}
+
+	return view, server, nil
 }
 
 // rangeTabs returns the history's range tabs that the caller's role may
@@ -428,17 +532,4 @@ func fanNote(fans []live.Fan) string {
 //   - string: the text, such as "75 °C".
 func temperature(celsius float64, degrees string, convert func(float64) float64) string {
 	return chart.FormatValue(convert(celsius)) + " " + degrees
-}
-
-// temperatureUnit returns the caller's temperature unit and the conversion
-// to it.
-//
-// Parameters:
-//   - preferences: the caller's preferences.
-//
-// Returns:
-//   - string: the unit.
-//   - func(float64) float64: converts a Celsius temperature to it.
-func temperatureUnit(preferences users.Preferences) (string, func(float64) float64) {
-	return unitFor(preferences, charts.UnitCelsius)
 }

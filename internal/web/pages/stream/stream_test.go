@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package stream
 
 import (
 	"io"
@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
 
 // TestLiveUpdate covers what a sample changes on a page. Every page gets its
@@ -26,8 +27,8 @@ import (
 func TestLiveUpdate(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
-	pages := New(Deps{Overrides: h.overrides, Live: h.hub, Configs: map[string]control.Config{"r730xd": testConfig()}})
+	h := pagetest.New(t, auth.RoleViewer)
+	pages := New(Deps{Frame: h.Frame, Live: h.Hub, Configs: h.Configs})
 	percent := uint8(14)
 	sample := live.Sample{
 		Time: time.Date(2026, time.October, 21, 14, 30, 5, 0, time.Local), Server: "r730xd", Mode: control.ModeManual,
@@ -54,18 +55,19 @@ func TestLiveUpdate(t *testing.T) {
 func TestLiveStream(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleViewer)
+	h := pagetest.New(t, auth.RoleViewer)
+	New(Deps{Frame: h.Frame, Live: h.Hub, Configs: h.Configs}).Register(h.Router())
 
 	go func() {
 		time.Sleep(100 * time.Millisecond)
-		h.hub.Record("r730xd", &control.Sample{Time: time.Now(), Mode: control.ModeAuto})
+		h.Hub.Record("r730xd", &control.Sample{Time: time.Now(), Mode: control.ModeAuto})
 		time.Sleep(100 * time.Millisecond)
-		h.hub.Close()
+		h.Hub.Close()
 	}()
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/live?server=r730xd", http.NoBody)
 
-	response, err := h.app.Test(request, fiber.TestConfig{Timeout: 5 * time.Second})
+	response, err := h.App.Test(request, fiber.TestConfig{Timeout: 5 * time.Second})
 	require.NoError(t, err)
 
 	defer response.Body.Close()
@@ -76,22 +78,4 @@ func TestLiveStream(t *testing.T) {
 	assert.Contains(t, string(body), "data: ")
 	assert.Contains(t, string(body), "iDRAC")
 	assert.Contains(t, string(body), "data-tiles")
-}
-
-// TestLiveBar covers the live bar. A page follows the stream, and a server's
-// page asks for its tiles. A paused page offers to resume.
-func TestLiveBar(t *testing.T) {
-	t.Parallel()
-
-	h := newHarness(t, auth.RoleViewer)
-	quiet(h)
-
-	_, body := h.get(t, "/servers/r730xd")
-	assert.Contains(t, body, `hx-sse:connect="/live?server=r730xd"`)
-	assert.Contains(t, body, `href="/servers/r730xd?live=off"`)
-
-	_, body = h.get(t, "/servers/r730xd?live=off")
-	assert.NotContains(t, body, "hx-sse:connect")
-	assert.Contains(t, body, "Paused")
-	assert.Contains(t, body, `href="/servers/r730xd" class="hover:text-text">Resume`)
 }

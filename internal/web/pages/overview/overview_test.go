@@ -1,13 +1,12 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package overview
 
 import (
 	"errors"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -15,7 +14,60 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 )
+
+// fixture is the Overview behind a harness, over mocks of what it consumes.
+type fixture struct {
+	// page signs requests in and holds the frame.
+	page *pagetest.Harness
+
+	// boards is the dashboards.
+	boards *mocks.MockDashboards
+
+	// users reads owners' names.
+	users *mocks.MockUsers
+}
+
+// newFixture returns the Overview for a caller of a role.
+//
+// Parameters:
+//   - t: the test.
+//   - role: the caller's role.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixture(t *testing.T, role auth.Role) *fixture {
+	t.Helper()
+
+	h := &fixture{page: pagetest.New(t, role), boards: mocks.NewMockDashboards(t), users: mocks.NewMockUsers(t)}
+
+	New(Deps{
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards,
+		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil},
+	}).Register(h.page.Router())
+
+	return h
+}
+
+// get requests a page.
+//
+// Parameters:
+//   - t: the test.
+//   - target: the path.
+//
+// Returns:
+//   - int: the status code.
+//   - string: the page.
+func (h *fixture) get(t *testing.T, target string) (int, string) {
+	t.Helper()
+
+	reply := h.page.Get(t, target)
+
+	return reply.Status, reply.Body
+}
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the
 // one named, or else the user's start dashboard, or else the first. A named
@@ -26,7 +78,7 @@ func TestOverviewPicks(t *testing.T) {
 	first := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}, Editable: true}
 	shared := dashboards.Dashboard{ID: "fleet", Name: "Fleet", Owner: "nick", Shared: true, Layout: dashboards.Layout{}}
 
-	h := newHarness(t, auth.RoleViewer)
+	h := newFixture(t, auth.RoleViewer)
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared}, nil)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(dashboards.Dashboard{}, dashboards.ErrNotFound)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "fleet").Return(shared, nil)
@@ -47,19 +99,4 @@ func TestOverviewPicks(t *testing.T) {
 
 	code, _ = h.get(t, "/dashboards/broken")
 	assert.Equal(t, http.StatusInternalServerError, code)
-}
-
-// TestLocationOf covers the time zone of a page: the user's, or the
-// server's when they follow their browser or name one that no longer loads.
-func TestLocationOf(t *testing.T) {
-	t.Parallel()
-
-	preferences := users.DefaultPreferences()
-	assert.Equal(t, time.Local, locationOf(preferences))
-
-	preferences.TimeZone = "Europe/Berlin"
-	assert.Equal(t, "Europe/Berlin", locationOf(preferences).String())
-
-	preferences.TimeZone = "Mars/Olympus"
-	assert.Equal(t, time.Local, locationOf(preferences))
 }

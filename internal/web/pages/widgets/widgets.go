@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package widgets
 
 import (
 	"context"
@@ -16,19 +16,73 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
-// widgetBuilder turns a dashboard's widgets into what a page draws, for one
+// Charts reads the series a widget draws.
+type Charts interface {
+	// Catalog returns a server's series that a role may chart.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - server: the server's name.
+	//   - policy: the caller's role's policy.
+	//
+	// Returns:
+	//   - []charts.SeriesInfo: the series.
+	//   - error: a failed query.
+	Catalog(ctx context.Context, server string, policy access.Policy) ([]charts.SeriesInfo, error)
+
+	// Read returns the readings of some series.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - policy: the caller's role's policy.
+	//   - query: the series, range, and points.
+	//
+	// Returns:
+	//   - charts.Result: the readings.
+	//   - error: a failed query.
+	Read(ctx context.Context, policy access.Policy, query charts.Query) (charts.Result, error)
+}
+
+// Events reads the audit log, for a server's events.
+type Events interface {
+	// Events returns the audit log's newest events.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - limit: the most events.
+	//
+	// Returns:
+	//   - []store.Event: the events, newest first.
+	//   - error: a failed query.
+	Events(ctx context.Context, limit int) ([]store.Event, error)
+}
+
+// Deps are what widgets draw from.
+type Deps struct {
+	// Frame says who controls each server's fans.
+	Frame *frame.Frame
+
+	// Charts reads series and readings.
+	Charts Charts
+
+	// Events reads the audit log.
+	Events Events
+}
+
+// Builder turns a dashboard's widgets into what a page draws, for one
 // caller.
-type widgetBuilder struct {
+type Builder struct {
 	// now is the current time.
 	now time.Time
 
-	// app reads the series, readings, and live state.
-	app *Pages
+	// deps are what the widgets draw from.
+	deps Deps
 
 	// catalogs caches each server's series the caller may chart.
 	catalogs map[string][]charts.SeriesInfo
@@ -87,9 +141,6 @@ const (
 	// eventScan is how many audit events are scanned for a server's.
 	eventScan = 500
 
-	// fahrenheitScale and fahrenheitOffset convert Celsius to Fahrenheit.
-	fahrenheitScale, fahrenheitOffset = 9.0 / 5, 32
-
 	// hoursPerDay converts hours to days.
 	hoursPerDay = 24
 
@@ -123,7 +174,23 @@ var unitTexts = map[charts.Unit]string{
 	charts.UnitSeconds: " s",
 }
 
-// build turns a widget into what a page draws.
+// NewBuilder returns a builder for one caller's page.
+//
+// Parameters:
+//   - deps: what the widgets draw from.
+//   - view: the caller's page.
+//   - now: the current time.
+//
+// Returns:
+//   - *Builder: the builder.
+func NewBuilder(deps Deps, view *frame.Page, now time.Time) *Builder {
+	return &Builder{
+		now: now, deps: deps, catalogs: make(map[string][]charts.SeriesInfo),
+		location: view.Preferences.Location(), policy: view.Caller.Access, preferences: view.Preferences,
+	}
+}
+
+// Build turns a widget into what a page draws.
 //
 // Parameters:
 //   - ctx: the request's context.
@@ -133,7 +200,7 @@ var unitTexts = map[charts.Unit]string{
 //   - overview.Widget: the widget, ready to draw.
 //   - bool: false for a widget the caller's role may not see.
 //   - error: a failed query.
-func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (overview.Widget, bool, error) {
+func (b *Builder) Build(ctx context.Context, widget *dashboards.Widget) (overview.Widget, bool, error) {
 	view := overview.Widget{
 		Chart: nil, Value: nil, Control: nil, ID: widget.ID, Title: widget.Title, Server: widget.Server,
 		Notice: "", Empty: "", Height: string(widget.Height), Events: nil, Width: widget.Width,
@@ -143,11 +210,9 @@ func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (o
 	case dashboards.WidgetChart, dashboards.WidgetValue:
 		return b.readings(ctx, widget, view)
 	case dashboards.WidgetControl, dashboards.WidgetServer:
-		state := b.app.controlOf(widget.Server)
+		control := b.deps.Frame.Control(widget.Server).View(widget.Server)
 
-		view.Control = &ui.ControlView{
-			Server: widget.Server, Label: state.label, Detail: state.detail, Tone: state.tone,
-		}
+		view.Control = &control
 
 		view.Title = titleOr(widget.Title, widget.Server)
 		if widget.Type == dashboards.WidgetControl {
@@ -172,6 +237,24 @@ func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (o
 	}
 }
 
+// Chart draws a chart widget for a page that shows the chart alone.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//
+// Returns:
+//   - *chart.Chart: the chart, or nil when the caller's role may not see it.
+//   - error: a failed query.
+func (b *Builder) Chart(ctx context.Context, widget *dashboards.Widget) (*chart.Chart, error) {
+	drawn, visible, err := b.Build(ctx, widget)
+	if err != nil || !visible {
+		return nil, err
+	}
+
+	return drawn.Chart, nil
+}
+
 // chartOf converts readings to a chart in the caller's units, time zone,
 // and clock.
 //
@@ -181,7 +264,7 @@ func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (o
 //
 // Returns:
 //   - chart.Chart: the chart.
-func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget) chart.Chart {
+func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) chart.Chart {
 	drawn := chart.Chart{
 		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
 		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
@@ -217,7 +300,7 @@ func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget
 // Returns:
 //   - overview.Event: the event.
 //   - bool: false for an event the widget does not list.
-func (b *widgetBuilder) eventOf(event *store.Event) (overview.Event, bool) {
+func (b *Builder) eventOf(event *store.Event) (overview.Event, bool) {
 	detail := event.Detail
 	if b.policy.Can(access.SeeOverrideActors) {
 		detail = strings.TrimSpace(detail + " by " + event.Actor)
@@ -250,8 +333,8 @@ func (b *widgetBuilder) eventOf(event *store.Event) (overview.Event, bool) {
 // Returns:
 //   - []overview.Event: the events, newest first.
 //   - error: a failed query.
-func (b *widgetBuilder) events(ctx context.Context, widget *dashboards.Widget) ([]overview.Event, error) {
-	stored, err := b.app.deps.History.Events(ctx, eventScan)
+func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]overview.Event, error) {
+	stored, err := b.deps.Events.Events(ctx, eventScan)
 	if err != nil {
 		return nil, fmt.Errorf("read events: %w", err)
 	}
@@ -281,7 +364,7 @@ func (b *widgetBuilder) events(ctx context.Context, widget *dashboards.Widget) (
 //
 // Returns:
 //   - [time.Duration]: the length.
-func (b *widgetBuilder) rangeOf(span access.Range) time.Duration {
+func (b *Builder) rangeOf(span access.Range) time.Duration {
 	if span == "" {
 		span = b.preferences.DefaultRange
 	}
@@ -307,7 +390,7 @@ func (b *widgetBuilder) rangeOf(span access.Range) time.Duration {
 //   - overview.Widget: the widget.
 //   - bool: false when the caller may chart none of its metrics.
 //   - error: a failed query.
-func (b *widgetBuilder) readings(
+func (b *Builder) readings(
 	ctx context.Context, widget *dashboards.Widget, view overview.Widget,
 ) (overview.Widget, bool, error) {
 	refs := make([]dashboards.SeriesRef, 0, len(widget.Series))
@@ -345,7 +428,7 @@ func (b *widgetBuilder) readings(
 		ids = append(ids, info.ID)
 	}
 
-	result, err := b.app.deps.Charts.Read(ctx, b.policy, charts.Query{
+	result, err := b.deps.Charts.Read(ctx, b.policy, charts.Query{
 		From: b.now.Add(-allowed), To: b.now, IDs: ids, Points: pointsPerColumn * widget.Width,
 	})
 	if err != nil {
@@ -377,14 +460,14 @@ func (b *widgetBuilder) readings(
 // Returns:
 //   - []charts.SeriesInfo: the series found, in the order asked for.
 //   - error: a failed query.
-func (b *widgetBuilder) resolve(
+func (b *Builder) resolve(
 	ctx context.Context, server string, refs []dashboards.SeriesRef,
 ) ([]charts.SeriesInfo, error) {
 	catalog, ok := b.catalogs[server]
 	if !ok {
 		var err error
 
-		catalog, err = b.app.deps.Charts.Catalog(ctx, server, b.policy)
+		catalog, err = b.deps.Charts.Catalog(ctx, server, b.policy)
 		if err != nil {
 			return nil, fmt.Errorf("read series of %s: %w", server, err)
 		}
@@ -406,8 +489,8 @@ func (b *widgetBuilder) resolve(
 	return found, nil
 }
 
-// unitOf returns how a unit shows for the caller, and the conversion of its
-// values.
+// unitOf returns how a unit shows for the caller and the conversion of its
+// values. Temperatures follow the caller's unit. Other units show as stored.
 //
 // Parameters:
 //   - unit: the stored unit.
@@ -415,24 +498,9 @@ func (b *widgetBuilder) resolve(
 // Returns:
 //   - string: the unit's text.
 //   - func(float64) float64: converts a stored value.
-func (b *widgetBuilder) unitOf(unit charts.Unit) (string, func(float64) float64) {
-	return unitFor(b.preferences, unit)
-}
-
-// unitFor returns how a unit shows for a user, and the conversion of its
-// values: Fahrenheit for a user who prefers it, and the stored unit
-// otherwise.
-//
-// Parameters:
-//   - preferences: the user's preferences.
-//   - unit: the stored unit.
-//
-// Returns:
-//   - string: the unit's text.
-//   - func(float64) float64: converts a stored value.
-func unitFor(preferences users.Preferences, unit charts.Unit) (string, func(float64) float64) {
-	if unit == charts.UnitCelsius && preferences.Temperature == users.Fahrenheit {
-		return "°F", func(celsius float64) float64 { return celsius*fahrenheitScale + fahrenheitOffset }
+func (b *Builder) unitOf(unit charts.Unit) (string, func(float64) float64) {
+	if unit == charts.UnitCelsius {
+		return b.preferences.Degrees()
 	}
 
 	return unitTexts[unit], func(value float64) float64 { return value }

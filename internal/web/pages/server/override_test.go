@@ -1,20 +1,17 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package pages
+package server
 
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -23,14 +20,13 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
-	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
 // post submits a form.
 //
 // Parameters:
 //   - t: the test.
-//   - h: the harness.
+//   - h: the fixture.
 //   - target: the path.
 //   - form: the form's fields.
 //
@@ -38,29 +34,20 @@ import (
 //   - int: the status code.
 //   - http.Header: the response's headers.
 //   - string: the body.
-func post(t *testing.T, h *harness, target string, form url.Values) (int, http.Header, string) {
+func post(t *testing.T, h *fixture, target string, form url.Values) (int, http.Header, string) {
 	t.Helper()
 
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(form.Encode()))
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reply := h.page.Post(t, target, form)
 
-	response, err := h.app.Test(request, fiber.TestConfig{Timeout: 10 * time.Second})
-	require.NoError(t, err)
-
-	defer response.Body.Close()
-
-	body, err := io.ReadAll(response.Body)
-	require.NoError(t, err)
-
-	return response.StatusCode, response.Header, string(body)
+	return reply.Status, reply.Header, reply.Body
 }
 
 // quiet stubs the history chart of a server page, which these tests do not
 // look at.
 //
 // Parameters:
-//   - h: the harness.
-func quiet(h *harness) {
+//   - h: the fixture.
+func quiet(h *fixture) {
 	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return([]charts.SeriesInfo{}, nil).Maybe()
 }
 
@@ -69,7 +56,7 @@ func quiet(h *harness) {
 func TestOverrideControls(t *testing.T) {
 	t.Parallel()
 
-	operator := newHarness(t, auth.RoleOperator)
+	operator := newFixture(t, auth.RoleOperator)
 	quiet(operator)
 
 	code, body := operator.get(t, "/servers/r730xd")
@@ -78,7 +65,7 @@ func TestOverrideControls(t *testing.T) {
 	assert.Contains(t, body, "Hand to iDRAC now")
 	assert.Contains(t, body, `<option value="2h0m0s" selected>2 hours</option>`)
 
-	viewer := newHarness(t, auth.RoleViewer)
+	viewer := newFixture(t, auth.RoleViewer)
 	quiet(viewer)
 
 	code, body = viewer.get(t, "/servers/r730xd")
@@ -93,7 +80,7 @@ func TestOverrideControls(t *testing.T) {
 func TestReviewOverride(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleOperator)
+	h := newFixture(t, auth.RoleOperator)
 	quiet(h)
 
 	code, body := h.get(t, "/servers/r730xd/override?kind=fixed&percent=40&duration=2h0m0s")
@@ -118,10 +105,10 @@ func TestReviewOverride(t *testing.T) {
 func TestSetOverridePage(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, auth.RoleOperator)
+	h := newFixture(t, auth.RoleOperator)
 	quiet(h)
 
-	actor := overrides.Actor{Access: h.caller.Access, Subject: "operator", Role: auth.RoleOperator}
+	actor := overrides.Actor{Access: h.page.Caller.Access, Subject: "operator", Role: auth.RoleOperator}
 	h.overrides.EXPECT().Set(mock.Anything, actor, "r730xd", overrides.Request{
 		Kind: control.OverrideFixed, Duration: 2 * time.Hour, Percent: 40,
 	}).Return(control.Override{}, nil).Once()
@@ -166,7 +153,7 @@ func TestActiveOverride(t *testing.T) {
 	}
 
 	for role, by := range map[auth.Role]bool{auth.RoleOperator: true, auth.RoleViewer: false} {
-		h := newHarness(t, role)
+		h := newFixture(t, role)
 		quiet(h)
 		h.overrides.ExpectedCalls = nil
 		h.overrides.EXPECT().Get("r730xd").Return(override)
@@ -179,7 +166,7 @@ func TestActiveOverride(t *testing.T) {
 		assert.Equal(t, by, strings.Contains(body, "End override"), "%+v", role)
 	}
 
-	h := newHarness(t, auth.RoleOperator)
+	h := newFixture(t, auth.RoleOperator)
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(nil).Once()
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(overrides.ErrForbidden).Once()
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(errors.New("database gone")).Once()
@@ -193,8 +180,7 @@ func TestActiveOverride(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestOverrideHelpers covers reading an override form, naming durations,
-// and the 12-hour clock.
+// TestOverrideHelpers covers reading an override form and naming durations.
 func TestOverrideHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -209,8 +195,4 @@ func TestOverrideHelpers(t *testing.T) {
 
 	assert.Equal(t, "30 minutes", durationLabel(30*time.Minute))
 	assert.Equal(t, "24 hours", durationLabel(24*time.Hour))
-
-	preferences := users.DefaultPreferences()
-	preferences.Clock = users.Clock12
-	assert.Equal(t, "2:30 PM", clockTime(time.Date(2026, time.October, 21, 14, 30, 0, 0, time.UTC), preferences))
 }
