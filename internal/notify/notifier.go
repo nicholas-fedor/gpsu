@@ -24,19 +24,34 @@ type Logger interface {
 }
 
 // Notifier delivers events to targets. Each target has its own queue and
-// worker, and its own rate limit.
+// worker, and its own rate limit. Its targets can change while it runs.
 type Notifier struct {
 	// log records failed sends.
 	log Logger
 
-	// workers send to each target.
-	workers []*worker
+	// launch runs a worker until Run ends, or is nil before Run starts.
+	launch func(target *worker)
+
+	// workers send to each target, by name.
+	workers map[string]*worker
+
+	// policy limits where targets may send.
+	policy Policy
+
+	// running counts the running workers.
+	running sync.WaitGroup
 
 	// dropped counts events dropped because a queue was full.
 	dropped atomic.Int64
 
 	// retryAfter is how long a failed send waits before its one retry.
 	retryAfter time.Duration
+
+	// mu guards launch, workers, and stopped.
+	mu sync.Mutex
+
+	// stopped reports that Run is ending, so no worker may start.
+	stopped bool
 }
 
 // worker sends to one target.
@@ -46,6 +61,9 @@ type worker struct {
 
 	// sender sends to the target.
 	sender *sender
+
+	// stop ends the worker, or is nil before it starts.
+	stop context.CancelFunc
 
 	// queue holds events waiting to be sent.
 	queue chan Event
@@ -95,18 +113,13 @@ const (
 //   - error: [ErrTarget] for the first target that cannot be used.
 func New(targets []Target, policy Policy, log Logger) (*Notifier, error) {
 	notifier := &Notifier{
-		log: log, workers: make([]*worker, 0, len(targets)), dropped: atomic.Int64{}, retryAfter: defaultRetryAfter,
+		log: log, launch: nil, workers: map[string]*worker{}, policy: policy, running: sync.WaitGroup{},
+		dropped: atomic.Int64{}, retryAfter: defaultRetryAfter, mu: sync.Mutex{}, stopped: false,
 	}
 
-	for _, target := range targets {
-		sender, err := newSender(target, policy)
-		if err != nil {
-			return nil, err
-		}
-
-		notifier.workers = append(notifier.workers, &worker{
-			last: time.Time{}, sender: sender, queue: make(chan Event, queueLength), tokens: burst, held: 0,
-		})
+	err := notifier.Set(targets)
+	if err != nil {
+		return nil, err
 	}
 
 	return notifier, nil
@@ -127,6 +140,9 @@ func (n *Notifier) Dropped() int64 {
 // Parameters:
 //   - event: the event.
 func (n *Notifier) Notify(event Event) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
 	for _, target := range n.workers {
 		if event.Severity < target.sender.target.MinSeverity {
 			continue
@@ -146,13 +162,108 @@ func (n *Notifier) Notify(event Event) {
 // Parameters:
 //   - ctx: ends the notifier.
 func (n *Notifier) Run(ctx context.Context) {
-	var running sync.WaitGroup
+	n.mu.Lock()
 
-	for _, target := range n.workers {
-		running.Go(func() { n.serve(ctx, target) })
+	n.launch = func(target *worker) {
+		workerCtx, stop := context.WithCancel(ctx)
+
+		target.stop = stop
+
+		n.running.Go(func() {
+			defer stop()
+
+			n.serve(workerCtx, target)
+		})
 	}
 
-	running.Wait()
+	for _, target := range n.workers {
+		n.start(target)
+	}
+
+	n.mu.Unlock()
+
+	<-ctx.Done()
+
+	n.mu.Lock()
+
+	n.stopped = true
+	n.mu.Unlock()
+
+	n.running.Wait()
+}
+
+// Send sends one event to one target now, outside its queue and rate limit,
+// such as for a test from the web UI.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - target: the target.
+//   - event: the event.
+//
+// Returns:
+//   - error: [ErrTarget] for a target that cannot be used, or the send's
+//     failure, which never holds the target's URL.
+func (n *Notifier) Send(ctx context.Context, target Target, event *Event) error {
+	sender, err := newSender(target, n.policy)
+	if err != nil {
+		return err
+	}
+
+	return sender.send(ctx, event)
+}
+
+// Set replaces the targets. A target whose URL and minimum severity are
+// unchanged keeps its queue and its rate limit. A removed target stops once
+// it has sent what it holds.
+//
+// Parameters:
+//   - targets: the targets, each with a name of its own.
+//
+// Returns:
+//   - error: [ErrTarget] for the first target that cannot be used. The
+//     targets are then left as they were.
+func (n *Notifier) Set(targets []Target) error {
+	senders := make([]*sender, 0, len(targets))
+
+	for _, target := range targets {
+		sender, err := newSender(target, n.policy)
+		if err != nil {
+			return err
+		}
+
+		senders = append(senders, sender)
+	}
+
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	old, next := n.workers, make(map[string]*worker, len(senders))
+
+	for _, sender := range senders {
+		if kept, ok := old[sender.target.Name]; ok && kept.sender.target == sender.target {
+			next[sender.target.Name] = kept
+			delete(old, sender.target.Name)
+
+			continue
+		}
+
+		added := &worker{
+			last: time.Time{}, sender: sender, stop: nil, queue: make(chan Event, queueLength), tokens: burst, held: 0,
+		}
+
+		next[sender.target.Name] = added
+		n.start(added)
+	}
+
+	for _, removed := range old {
+		if removed.stop != nil {
+			removed.stop()
+		}
+	}
+
+	n.workers = next
+
+	return nil
 }
 
 // deliver sends one event within the target's rate limit, retrying once.
@@ -160,10 +271,12 @@ func (n *Notifier) Run(ctx context.Context) {
 // how many were held.
 //
 // Parameters:
-//   - ctx: cancellation for the send.
+//   - stopping: ends when the worker stops, which skips the retry.
+//   - sending: bounds the send. A send already under way finishes even as
+//     the worker stops.
 //   - target: the target's worker.
 //   - event: the event.
-func (n *Notifier) deliver(ctx context.Context, target *worker, event *Event) {
+func (n *Notifier) deliver(stopping, sending context.Context, target *worker, event *Event) {
 	if !target.take(time.Now()) {
 		target.held++
 
@@ -176,17 +289,17 @@ func (n *Notifier) deliver(ctx context.Context, target *worker, event *Event) {
 		target.held = 0
 	}
 
-	err := target.sender.send(ctx, event)
-	if err != nil && ctx.Err() == nil {
+	err := target.sender.send(sending, event)
+	if err != nil && stopping.Err() == nil {
 		select {
 		case <-time.After(n.retryAfter):
-			err = target.sender.send(ctx, event)
-		case <-ctx.Done():
+			err = target.sender.send(sending, event)
+		case <-stopping.Done():
 		}
 	}
 
 	if err != nil {
-		n.log.Warn(ctx, "Sending a notification failed", keyTarget, target.sender.target.Name, keyError, err)
+		n.log.Warn(sending, "Sending a notification failed", keyTarget, target.sender.target.Name, keyError, err)
 	}
 }
 
@@ -202,13 +315,13 @@ func (n *Notifier) flush(ctx context.Context, target *worker, first *Event) {
 	defer cancel()
 
 	if first != nil {
-		n.deliver(flushCtx, target, first)
+		n.deliver(flushCtx, flushCtx, target, first)
 	}
 
 	for {
 		select {
 		case event := <-target.queue:
-			n.deliver(flushCtx, target, &event)
+			n.deliver(flushCtx, flushCtx, target, &event)
 		default:
 			return
 		}
@@ -230,13 +343,25 @@ func (n *Notifier) serve(ctx context.Context, target *worker) {
 				return
 			}
 
-			n.deliver(ctx, target, &event)
+			n.deliver(ctx, context.WithoutCancel(ctx), target, &event)
 		case <-ctx.Done():
 			n.flush(ctx, target, nil)
 
 			return
 		}
 	}
+}
+
+// start runs a worker when Run is running. The caller holds n.mu.
+//
+// Parameters:
+//   - target: the worker.
+func (n *Notifier) start(target *worker) {
+	if n.launch == nil || n.stopped {
+		return
+	}
+
+	n.launch(target)
 }
 
 // take spends one send from the target's rate limit, refilling it first.

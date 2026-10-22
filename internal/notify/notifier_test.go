@@ -70,7 +70,7 @@ func TestNotifyFilters(t *testing.T) {
 	notifier.Notify(Event{Title: "warning", Severity: SeverityWarning})
 	notifier.Notify(Event{Title: "critical", Severity: SeverityCritical})
 
-	assert.Len(t, notifier.workers[0].queue, 2)
+	assert.Len(t, notifier.workers["phone"].queue, 2)
 }
 
 // TestNotifyDrops covers a full queue. The event is dropped and counted, and
@@ -119,10 +119,10 @@ func TestDeliverRateLimit(t *testing.T) {
 	t.Parallel()
 
 	notifier, fake, _ := newNotifier(t, SeverityInfo)
-	target := notifier.workers[0]
+	target := notifier.workers["phone"]
 
 	for range burst + 1 {
-		notifier.deliver(t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+		notifier.deliver(t.Context(), t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
 	}
 
 	assert.Len(t, fake.received(), burst)
@@ -130,7 +130,7 @@ func TestDeliverRateLimit(t *testing.T) {
 
 	target.last = target.last.Add(-refill)
 
-	notifier.deliver(t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+	notifier.deliver(t.Context(), t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
 
 	messages := fake.received()
 	require.Len(t, messages, burst+1)
@@ -173,7 +173,7 @@ func TestDeliverRetries(t *testing.T) {
 	fake.status = http.StatusServiceUnavailable
 	fake.mu.Unlock()
 
-	notifier.deliver(t.Context(), notifier.workers[0], &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+	notifier.deliver(t.Context(), t.Context(), notifier.workers["phone"], &Event{Title: "t", Message: "m", Severity: SeverityInfo})
 
 	assert.Equal(t, []string{"Sending a notification failed"}, log.messages)
 }
@@ -183,5 +183,65 @@ func TestNewRejects(t *testing.T) {
 	t.Parallel()
 
 	_, err := New([]Target{{URL: "nosuch://x", Name: "x", MinSeverity: SeverityInfo}}, testPolicy, &warnings{})
+	require.ErrorIs(t, err, ErrTarget)
+}
+
+// TestSet covers changing targets while the notifier runs. An unchanged
+// target keeps its worker. A new target starts sending at once. A removed
+// target receives nothing more. A target that cannot be used leaves the
+// targets as they were.
+func TestSet(t *testing.T) {
+	t.Parallel()
+
+	notifier, phone, _ := newNotifier(t, SeverityInfo)
+	team, teamTarget := startGotify(t)
+	teamTarget.Name = "team"
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		notifier.Run(ctx)
+		close(done)
+	}()
+
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	kept := notifier.workers["phone"]
+	phoneTarget := kept.sender.target
+
+	require.NoError(t, notifier.Set([]Target{phoneTarget, teamTarget}))
+	assert.Same(t, kept, notifier.workers["phone"], "an unchanged target keeps its worker")
+
+	notifier.Notify(Event{Title: "both", Message: "m", Severity: SeverityInfo})
+	require.Eventually(t, func() bool { return len(phone.received()) == 1 && len(team.received()) == 1 },
+		5*time.Second, time.Millisecond)
+
+	require.NoError(t, notifier.Set([]Target{teamTarget}))
+
+	notifier.Notify(Event{Title: "team only", Message: "m", Severity: SeverityInfo})
+	require.Eventually(t, func() bool { return len(team.received()) == 2 }, 5*time.Second, time.Millisecond)
+	assert.Len(t, phone.received(), 1, "a removed target receives nothing more")
+
+	err := notifier.Set([]Target{{URL: "nosuch://x", Name: "bad", MinSeverity: SeverityInfo}})
+	require.ErrorIs(t, err, ErrTarget)
+	assert.Contains(t, notifier.workers, "team", "a failed Set changes nothing")
+}
+
+// TestSend covers sending to a target at once, outside its queue, as a test
+// from the web UI does.
+func TestSend(t *testing.T) {
+	t.Parallel()
+
+	notifier, _, _ := newNotifier(t, SeverityInfo)
+	other, target := startGotify(t)
+
+	require.NoError(t, notifier.Send(t.Context(), target, &Event{Title: "Test", Message: "m", Severity: SeverityInfo}))
+	assert.Len(t, other.received(), 1)
+
+	err := notifier.Send(t.Context(), Target{URL: "nosuch://x", Name: "x", MinSeverity: SeverityInfo}, &Event{})
 	require.ErrorIs(t, err, ErrTarget)
 }
