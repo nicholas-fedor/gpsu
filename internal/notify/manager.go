@@ -1,0 +1,666 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package notify
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// Store keeps the targets set in the web UI.
+type Store interface {
+	// NotificationTargets returns every target, by name.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []store.NotificationTarget: the targets.
+	//   - error: a failed query.
+	NotificationTargets(ctx context.Context) ([]store.NotificationTarget, error)
+
+	// SaveNotificationTarget adds a target, or replaces the one with its ID.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - target: the target.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	SaveNotificationTarget(ctx context.Context, target *store.NotificationTarget) error
+
+	// DeleteNotificationTarget removes a target.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - id: the target.
+	//
+	// Returns:
+	//   - error: [store.ErrNotFound], or a failed statement.
+	DeleteNotificationTarget(ctx context.Context, id string) error
+}
+
+// Auditor records changes in the audit log.
+type Auditor interface {
+	// Audit records one event.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failed insert.
+	Audit(ctx context.Context, event store.Event) error
+}
+
+// ManagerConfig is what a [Manager] works with.
+type ManagerConfig struct {
+	// Store keeps the targets set in the web UI.
+	Store Store
+
+	// Audit records each change.
+	Audit Auditor
+
+	// Notifier sends to the targets.
+	Notifier *Notifier
+
+	// Keys seal the URLs of targets set in the web UI. Without them, the
+	// web UI cannot add or change targets.
+	Keys *seal.Keyring
+
+	// Log records failures to audit.
+	Log Logger
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Static are the targets from the configuration file. The web UI shows
+	// them but cannot change them.
+	Static []Target
+}
+
+// Manager keeps the targets set in the web UI beside those from the
+// configuration file, and keeps the notifier sending to all of them.
+type Manager struct {
+	// tested is when each target was last sent a test, by ID.
+	tested map[string]time.Time
+
+	// stored are the targets set in the web UI, by name.
+	stored []stored
+
+	// cfg is what the manager works with.
+	cfg ManagerConfig
+
+	// mu serializes changes and guards the fields above.
+	mu sync.Mutex
+}
+
+// View is a target as the web UI shows it. It never holds the URL.
+type View struct {
+	// Updated is when it last changed, or the zero time for a target from
+	// the configuration file.
+	Updated time.Time
+
+	// ID identifies it.
+	ID string
+
+	// Name names it.
+	Name string
+
+	// Display is its URL without credentials, such as "gotify://gotify.lan".
+	Display string
+
+	// UpdatedBy is who last changed it.
+	UpdatedBy string
+
+	// MinSeverity is the least urgent event it receives.
+	MinSeverity Severity
+
+	// Enabled lets it receive events.
+	Enabled bool
+
+	// FromConfig marks a target from the configuration file.
+	FromConfig bool
+
+	// NeedsURL marks a target whose URL no key opens, which must be entered
+	// again.
+	NeedsURL bool
+}
+
+// Draft is a target as an admin enters it.
+type Draft struct {
+	// URL is the target's shoutrrr URL. Empty keeps the URL a target has.
+	URL secret.Secret
+
+	// Name names it.
+	Name string
+
+	// MinSeverity is the least urgent event it receives.
+	MinSeverity Severity
+
+	// Enabled lets it receive events.
+	Enabled bool
+}
+
+// stored is a target set in the web UI.
+type stored struct {
+	// url is the opened URL, or "" when no key opens it.
+	url secret.Secret
+	// row is the stored row.
+	row store.NotificationTarget
+}
+
+// Audit actions.
+const (
+	// ActionTargetCreated records a target added in the web UI.
+	ActionTargetCreated = "notify-target-created"
+
+	// ActionTargetChanged records a target changed in the web UI.
+	ActionTargetChanged = "notify-target-changed"
+
+	// ActionTargetDeleted records a target deleted in the web UI.
+	ActionTargetDeleted = "notify-target-deleted"
+
+	// ActionTargetTested records a test sent from the web UI.
+	ActionTargetTested = "notify-target-tested"
+)
+
+// Manager limits.
+const (
+	// testEvery is the least time between two tests of one target.
+	testEvery = 10 * time.Second
+
+	// configPrefix starts the ID of a target from the configuration file.
+	configPrefix = "config-"
+
+	// sealLabel starts the label a target's URL is sealed with.
+	sealLabel = "gpsu notification target "
+)
+
+// Manager errors.
+var (
+	// ErrReadOnly reports a change while no key is configured.
+	ErrReadOnly = errors.New("notify: targets cannot be changed without a notifications key")
+
+	// ErrNotFound reports a target that does not exist.
+	ErrNotFound = errors.New("notify: target not found")
+
+	// ErrInvalid reports a change that cannot be made.
+	ErrInvalid = errors.New("notify: invalid target")
+
+	// ErrTooSoon reports a test sent too soon after the last one.
+	ErrTooSoon = errors.New("notify: a test was sent less than 10 seconds ago")
+)
+
+// NewManager returns a manager. Call [Manager.Load] before using it.
+//
+// Parameters:
+//   - cfg: what it works with.
+//
+// Returns:
+//   - *Manager: the manager.
+func NewManager(cfg ManagerConfig) *Manager {
+	return &Manager{tested: map[string]time.Time{}, stored: nil, cfg: cfg, mu: sync.Mutex{}}
+}
+
+// Create adds a target.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who adds it.
+//   - draft: the target. Its URL is required.
+//
+// Returns:
+//   - View: the target.
+//   - error: [ErrReadOnly], [ErrInvalid], or a failed statement.
+func (m *Manager) Create(ctx context.Context, actor string, draft *Draft) (View, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if draft.URL == "" {
+		return View{}, fmt.Errorf("%w: a URL is required", ErrInvalid)
+	}
+
+	added := stored{
+		row: store.NotificationTarget{
+			Updated: time.Time{}, ID: rand.Text(), Name: "", Display: "", KeyID: "", UpdatedBy: "", SealedURL: nil,
+			MinSeverity: 0, Enabled: false,
+		},
+		url: "",
+	}
+
+	return m.save(ctx, actor, &added, draft, ActionTargetCreated)
+}
+
+// Delete removes a target set in the web UI.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who removes it.
+//   - id: the target.
+//
+// Returns:
+//   - error: [ErrReadOnly], [ErrNotFound], [ErrInvalid] for a target from
+//     the configuration file, or a failed statement.
+func (m *Manager) Delete(ctx context.Context, actor, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	index, err := m.find(id)
+	if err != nil {
+		return err
+	}
+
+	removed := m.stored[index]
+
+	err = m.cfg.Store.DeleteNotificationTarget(ctx, id)
+	if err != nil {
+		return fmt.Errorf("notify: %w", err)
+	}
+
+	m.stored = slices.Delete(m.stored, index, index+1)
+	m.audit(ctx, actor, ActionTargetDeleted, removed.row.Name+" ("+removed.row.Display+")")
+
+	return m.apply()
+}
+
+// Editable reports whether the web UI may add and change targets, which
+// needs a notifications key.
+//
+// Returns:
+//   - bool: true with a key.
+func (m *Manager) Editable() bool {
+	return m.cfg.Keys != nil
+}
+
+// List returns every target: those from the configuration file first, then
+// those set in the web UI, each by name.
+//
+// Returns:
+//   - []View: the targets.
+func (m *Manager) List() []View {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	views := make([]View, 0, len(m.cfg.Static)+len(m.stored))
+
+	for _, target := range m.cfg.Static {
+		views = append(views, View{
+			Updated: time.Time{}, ID: configPrefix + target.Name, Name: target.Name, Display: display(target.URL),
+			UpdatedBy: "", MinSeverity: target.MinSeverity, Enabled: true, FromConfig: true, NeedsURL: false,
+		})
+	}
+
+	for _, target := range m.stored {
+		views = append(views, viewOf(&target))
+	}
+
+	return views
+}
+
+// Load reads the targets set in the web UI and starts sending to them. A
+// target whose URL no key opens is kept but receives nothing. One sealed
+// under a previous key is sealed again under the current one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: a failed query, or a target that cannot be used.
+func (m *Manager) Load(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	rows, err := m.cfg.Store.NotificationTargets(ctx)
+	if err != nil {
+		return fmt.Errorf("notify: %w", err)
+	}
+
+	m.stored = make([]stored, 0, len(rows))
+
+	for _, row := range rows {
+		target := stored{row: row, url: ""}
+
+		if m.cfg.Keys != nil {
+			target.url, err = m.cfg.Keys.Open(row.KeyID, row.SealedURL, sealLabel+row.ID)
+			if err != nil {
+				target.url = ""
+			}
+		}
+
+		if target.url != "" && row.KeyID != m.cfg.Keys.Current() {
+			target.row.SealedURL, target.row.KeyID = m.cfg.Keys.Seal(target.url, sealLabel+row.ID)
+
+			err = m.cfg.Store.SaveNotificationTarget(ctx, &target.row)
+			if err != nil {
+				return fmt.Errorf("notify: seal %s again: %w", row.Name, err)
+			}
+		}
+
+		m.stored = append(m.stored, target)
+	}
+
+	return m.apply()
+}
+
+// Test sends a test to a target, from the configuration file or the web UI.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - actor: who sends it.
+//   - id: the target.
+//
+// Returns:
+//   - error: [ErrNotFound], [ErrTooSoon], [ErrInvalid] for a target whose
+//     URL must be entered again, or the send's failure, which never holds
+//     the URL.
+func (m *Manager) Test(ctx context.Context, actor, id string) error {
+	target, name, err := m.testTarget(id)
+	if err != nil {
+		return err
+	}
+
+	err = m.cfg.Notifier.Send(ctx, target, &Event{
+		Time: m.cfg.Now(), Server: "", Title: "gpsu test notification", Link: "", Severity: SeverityInfo,
+		Message: "Sent from the web UI by " + actor + ".",
+	})
+
+	m.mu.Lock()
+	m.audit(ctx, actor, ActionTargetTested, name)
+	m.mu.Unlock()
+
+	return err
+}
+
+// Update changes a target set in the web UI. An empty URL keeps its URL.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who changes it.
+//   - id: the target.
+//   - draft: the change.
+//
+// Returns:
+//   - View: the target.
+//   - error: [ErrReadOnly], [ErrNotFound], [ErrInvalid], or a failed
+//     statement.
+func (m *Manager) Update(ctx context.Context, actor, id string, draft *Draft) (View, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	index, err := m.find(id)
+	if err != nil {
+		return View{}, err
+	}
+
+	changed := m.stored[index]
+
+	return m.save(ctx, actor, &changed, draft, ActionTargetChanged)
+}
+
+// apply sends to the targets from the configuration file, and to each
+// enabled target set in the web UI whose URL opened. The caller holds m.mu.
+//
+// Returns:
+//   - error: a target that cannot be used.
+func (m *Manager) apply() error {
+	targets := slices.Clone(m.cfg.Static)
+
+	for _, target := range m.stored {
+		if target.row.Enabled && target.url != "" {
+			targets = append(targets, Target{
+				URL: target.url, Name: target.row.Name, MinSeverity: Severity(target.row.MinSeverity),
+			})
+		}
+	}
+
+	return m.cfg.Notifier.Set(targets)
+}
+
+// audit records a change, logging a failure to record it. The caller holds
+// m.mu.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who made it.
+//   - action: what it was.
+//   - detail: the target's name and display form, never its URL.
+func (m *Manager) audit(ctx context.Context, actor, action, detail string) {
+	err := m.cfg.Audit.Audit(ctx, store.Event{
+		Time: m.cfg.Now(), Actor: actor, Action: action, Server: "", Detail: detail, ID: 0,
+	})
+	if err != nil {
+		m.cfg.Log.Warn(ctx, "Recording a notification change failed", keyError, err)
+	}
+}
+
+// check validates a draft for a target. Its name must be its own.
+//
+// Parameters:
+//   - target: the target as it is.
+//   - draft: the change.
+//   - address: the URL it will have.
+//
+// Returns:
+//   - error: [ErrInvalid] describing the first problem.
+func (m *Manager) check(target *stored, draft *Draft, address secret.Secret) error {
+	err := m.checkName(target, strings.TrimSpace(draft.Name))
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case address == "" && draft.Enabled:
+		return fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
+	case draft.MinSeverity < SeverityInfo || draft.MinSeverity > SeverityCritical:
+		return fmt.Errorf("%w: %w", ErrInvalid, ErrSeverity)
+	case address == "":
+		return nil
+	default:
+	}
+
+	err = Validate(Target{URL: address, Name: draft.Name, MinSeverity: draft.MinSeverity}, m.cfg.Notifier.policy)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	return nil
+}
+
+// checkName checks that a target's name is given and is its own.
+//
+// Parameters:
+//   - target: the target as it is.
+//   - name: the name it will have.
+//
+// Returns:
+//   - error: [ErrInvalid] for an empty name, or one another target has.
+func (m *Manager) checkName(target *stored, name string) error {
+	switch {
+	case name == "":
+		return fmt.Errorf("%w: a name is required", ErrInvalid)
+	case slices.ContainsFunc(m.cfg.Static, func(static Target) bool { return static.Name == name }):
+		return fmt.Errorf("%w: the configuration file has a target named %q", ErrInvalid, name)
+	case slices.ContainsFunc(m.stored, func(other stored) bool {
+		return other.row.Name == name && other.row.ID != target.row.ID
+	}):
+		return fmt.Errorf("%w: a target named %q exists", ErrInvalid, name)
+	default:
+		return nil
+	}
+}
+
+// find returns the index of a target set in the web UI. The caller holds
+// m.mu.
+//
+// Parameters:
+//   - id: the target.
+//
+// Returns:
+//   - int: its index.
+//   - error: [ErrReadOnly] without a key, [ErrInvalid] for a target from the
+//     configuration file, or [ErrNotFound].
+func (m *Manager) find(id string) (int, error) {
+	switch {
+	case m.cfg.Keys == nil:
+		return 0, ErrReadOnly
+	case strings.HasPrefix(id, configPrefix):
+		return 0, fmt.Errorf("%w: targets from the configuration file change only there", ErrInvalid)
+	default:
+	}
+
+	index := slices.IndexFunc(m.stored, func(target stored) bool { return target.row.ID == id })
+	if index < 0 {
+		return 0, ErrNotFound
+	}
+
+	return index, nil
+}
+
+// save checks a draft, seals its URL, stores it, and starts sending to it.
+// The caller holds m.mu.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who makes the change.
+//   - target: the target as it is. It is changed in place.
+//   - draft: the change.
+//   - action: the audit action.
+//
+// Returns:
+//   - View: the target.
+//   - error: [ErrReadOnly], [ErrInvalid], or a failed statement.
+func (m *Manager) save(ctx context.Context, actor string, target *stored, draft *Draft, action string) (View, error) {
+	if m.cfg.Keys == nil {
+		return View{}, ErrReadOnly
+	}
+
+	address := target.url
+	if draft.URL != "" {
+		address = draft.URL
+	}
+
+	err := m.check(target, draft, address)
+	if err != nil {
+		return View{}, err
+	}
+
+	target.url = address
+	target.row.Name, target.row.Enabled = strings.TrimSpace(draft.Name), draft.Enabled
+	target.row.MinSeverity, target.row.Updated, target.row.UpdatedBy = int(draft.MinSeverity), m.cfg.Now(), actor
+
+	if address != "" {
+		target.row.Display = display(address)
+		target.row.SealedURL, target.row.KeyID = m.cfg.Keys.Seal(address, sealLabel+target.row.ID)
+	}
+
+	err = m.cfg.Store.SaveNotificationTarget(ctx, &target.row)
+	if err != nil {
+		return View{}, fmt.Errorf("notify: %w", err)
+	}
+
+	index := slices.IndexFunc(m.stored, func(other stored) bool { return other.row.ID == target.row.ID })
+	if index < 0 {
+		m.stored = append(m.stored, *target)
+	} else {
+		m.stored[index] = *target
+	}
+
+	slices.SortFunc(m.stored, func(a, b stored) int { return strings.Compare(a.row.Name, b.row.Name) })
+	m.audit(ctx, actor, action, target.row.Name+" ("+target.row.Display+")")
+
+	return viewOf(target), m.apply()
+}
+
+// testTarget finds a target to test, and spends its test allowance.
+//
+// Parameters:
+//   - id: the target.
+//
+// Returns:
+//   - Target: the target.
+//   - string: its name and display form, for the audit log.
+//   - error: [ErrNotFound], [ErrTooSoon], or [ErrInvalid] for a URL no key
+//     opens.
+func (m *Manager) testTarget(id string) (Target, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var (
+		target Target
+		found  bool
+	)
+
+	for _, static := range m.cfg.Static {
+		if configPrefix+static.Name == id {
+			target, found = static, true
+		}
+	}
+
+	for _, one := range m.stored {
+		if one.row.ID != id {
+			continue
+		}
+
+		if one.url == "" {
+			return Target{}, "", fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
+		}
+
+		target, found = Target{URL: one.url, Name: one.row.Name, MinSeverity: Severity(one.row.MinSeverity)}, true
+	}
+
+	switch {
+	case !found:
+		return Target{}, "", ErrNotFound
+	case m.cfg.Now().Sub(m.tested[id]) < testEvery:
+		return Target{}, "", ErrTooSoon
+	default:
+	}
+
+	m.tested[id] = m.cfg.Now()
+
+	return target, target.Name + " (" + display(target.URL) + ")", nil
+}
+
+// display returns a URL without its credentials: the scheme and the host.
+//
+// Parameters:
+//   - raw: the URL.
+//
+// Returns:
+//   - string: the scheme and host, or the scheme alone when there is no host.
+func display(raw secret.Secret) string {
+	parsed, err := url.Parse(raw.Reveal())
+	if err != nil {
+		return "unreadable URL"
+	}
+
+	return parsed.Scheme + "://" + parsed.Hostname()
+}
+
+// viewOf returns a stored target as the web UI shows it.
+//
+// Parameters:
+//   - target: the target.
+//
+// Returns:
+//   - View: the view.
+func viewOf(target *stored) View {
+	return View{
+		Updated: target.row.Updated, ID: target.row.ID, Name: target.row.Name, Display: target.row.Display,
+		UpdatedBy: target.row.UpdatedBy, MinSeverity: Severity(target.row.MinSeverity), Enabled: target.row.Enabled,
+		FromConfig: false, NeedsURL: target.url == "",
+	}
+}

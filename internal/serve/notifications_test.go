@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // gotifyTitles starts a fake Gotify that keeps the titles posted to it.
@@ -123,7 +124,7 @@ func TestStartNotificationsNone(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 
-	running, err := fix.service.startNotifications(t.Context(), &cfg)
+	running, err := fix.service.startNotifications(t.Context(), &cfg, nil)
 	require.NoError(t, err)
 	assert.Equal(t, quiet{}, running.recorder)
 
@@ -142,7 +143,7 @@ func TestStartNotificationsFails(t *testing.T) {
 		Policy:  notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: false},
 	}
 
-	_, err := fix.service.startNotifications(t.Context(), &cfg)
+	_, err := fix.service.startNotifications(t.Context(), &cfg, nil)
 	require.ErrorIs(t, err, notify.ErrTarget)
 }
 
@@ -157,4 +158,42 @@ func TestLinkTo(t *testing.T) {
 
 	link := linkTo(&config.Serve{API: &config.API{PublicURL: public}})
 	assert.Equal(t, "https://gpsu.example/servers/r730%20xd", link("r730 xd"))
+}
+
+// TestStartNotificationsStored covers a target set in the web UI. It is kept
+// sealed in the database and sends again after a restart. A configuration
+// without targets of its own still runs the manager.
+func TestStartNotificationsStored(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+	titles, notifications := gotifyTitles(t)
+	url := notifications.Targets[0].Target.URL
+
+	notifications.Targets = nil
+	notifications.Keys = []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}}
+	cfg.Notifications = notifications
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	first, err := fix.service.startNotifications(t.Context(), &cfg, database)
+	require.NoError(t, err)
+	require.True(t, first.manager.Editable())
+
+	_, err = first.manager.Create(t.Context(), "sam",
+		&notify.Draft{URL: url, Name: "phone", MinSeverity: notify.SeverityInfo, Enabled: true})
+	require.NoError(t, err)
+	first.stop(nil)
+
+	second, err := fix.service.startNotifications(t.Context(), &cfg, database)
+	require.NoError(t, err)
+	second.stop(nil)
+
+	views := second.manager.List()
+	require.Len(t, views, 1)
+	assert.False(t, views[0].NeedsURL)
+	assert.Equal(t, []string{"gpsu stopped", "gpsu started", "gpsu stopped"}, titles(),
+		"the first start went out before the target existed, and the second run sends to it")
 }

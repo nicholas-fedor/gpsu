@@ -13,7 +13,9 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // alerts are the running notifications.
@@ -24,6 +26,10 @@ type alerts struct {
 	// sink takes events from elsewhere, such as a failed backup. It does
 	// nothing without targets.
 	sink notify.Sink
+
+	// manager keeps the targets set in the web UI, or is nil when the
+	// configuration has no notifications block.
+	manager *notify.Manager
 
 	// stop says whether any controller failed to hand fan control back,
 	// says gpsu stopped, sends what is queued, and returns once done.
@@ -52,20 +58,24 @@ func (quiet) Notify(notify.Event) {}
 func (quiet) Record(string, *control.Sample) {}
 
 // startNotifications starts sending notifications when the configuration
-// names targets. It says gpsu started, and it watches each server for a
-// control loop that stops. Notifications run on their own context, so the
-// last ones still go out after the controllers stop.
+// has a notifications block. It loads the targets set in the web UI beside
+// those from the configuration file. It says gpsu started, and it watches
+// each server for a control loop that stops. Notifications run on their own
+// context, so the last ones still go out after the controllers stop.
 //
 // Parameters:
 //   - ctx: the daemon's context, whose values are kept.
 //   - cfg: the configuration, with its secrets.
+//   - database: keeps the targets set in the web UI.
 //
 // Returns:
 //   - alerts: the running notifications.
-//   - error: a target that cannot be used.
-func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve) (alerts, error) {
-	if cfg.Notifications == nil || len(cfg.Notifications.Targets) == 0 {
-		return alerts{recorder: quiet{}, sink: quiet{}, stop: func(map[string]*control.Controller) {}}, nil
+//   - error: a target or key that cannot be used, or a failed query.
+func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, database *store.Store) (alerts, error) {
+	if cfg.Notifications == nil {
+		return alerts{
+			recorder: quiet{}, sink: quiet{}, manager: nil, stop: func(map[string]*control.Controller) {},
+		}, nil
 	}
 
 	targets := make([]notify.Target, 0, len(cfg.Notifications.Targets))
@@ -74,6 +84,20 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve) (al
 	}
 
 	notifier, err := notify.New(targets, cfg.Notifications.Policy, s.log)
+	if err != nil {
+		return alerts{}, fmt.Errorf("notifications: %w", err)
+	}
+
+	keys, err := keyringOf(cfg.Notifications.Keys)
+	if err != nil {
+		return alerts{}, err
+	}
+
+	manager := notify.NewManager(notify.ManagerConfig{
+		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now, Static: targets,
+	})
+
+	err = manager.Load(ctx)
 	if err != nil {
 		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
@@ -93,7 +117,7 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve) (al
 	notifier.Notify(s.lifecycle("gpsu started", "Watching "+strconv.Itoa(len(cfg.Targets))+" servers."))
 
 	return alerts{
-		recorder: watch, sink: notifier,
+		recorder: watch, sink: notifier, manager: manager,
 		stop: func(controllers map[string]*control.Controller) {
 			for name, controller := range controllers {
 				err := controller.ReleaseErr()
@@ -127,6 +151,33 @@ func (s *Service) checkSilence(ctx context.Context, watch *notify.Watch) {
 			watch.Check(s.now())
 		}
 	}
+}
+
+// keyringOf derives the keys that seal targets set in the web UI.
+//
+// Parameters:
+//   - keys: the key material, the current key first.
+//
+// Returns:
+//   - *seal.Keyring: the keyring, or nil without keys.
+//   - error: key material that is too short.
+func keyringOf(keys []config.Secret) (*seal.Keyring, error) {
+	if len(keys) == 0 {
+		return nil, nil //nolint:nilnil // No key is configured, and that is not a failure.
+	}
+
+	derived := make([]*seal.Key, 0, len(keys))
+
+	for _, material := range keys {
+		key, err := seal.NewKey(material.Value)
+		if err != nil {
+			return nil, fmt.Errorf("notifications key: %w", err)
+		}
+
+		derived = append(derived, key)
+	}
+
+	return seal.NewKeyring(derived[0], derived[1:]...), nil
 }
 
 // lifecycle describes gpsu starting or stopping.

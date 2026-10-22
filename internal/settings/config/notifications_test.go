@@ -4,6 +4,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -82,5 +83,42 @@ func TestLoadServeNotificationsRejects(t *testing.T) {
 			}))
 			require.ErrorIs(t, err, ErrInvalidSetting)
 		})
+	}
+}
+
+// TestLoadServeNotificationKeys covers the key that seals targets set in the
+// web UI. A key from a file is read. A key in Vault is left for gpsu to read
+// when it starts. A short key, and previous keys without a key, are refused.
+func TestLoadServeNotificationKeys(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"key": strings.Repeat("k", 32) + "\n", "old": strings.Repeat("o", 32), "short": "too short", "password": "p",
+	}
+
+	files["config.yaml"] = `vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}
+notifications:
+  key: {file: key}
+  previousKeys: [{file: old}, {vault: {path: gpsu/old-key, key: key}}]
+  targets: []
+` + notificationServer
+
+	serve, err := LoadServe("config.yaml", filesOf(files))
+	require.NoError(t, err)
+	assert.Equal(t, []Secret{
+		{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))},
+		{Ref: nil, Value: secret.Secret(strings.Repeat("o", 32))},
+		{Ref: &vault.Ref{Mount: "secret", Path: "gpsu/old-key", Key: "key"}, Value: ""},
+	}, serve.Notifications.Keys)
+
+	for name, config := range map[string]string{
+		"short key":        "notifications: {key: {file: short}, targets: []}\n",
+		"previous, no key": "notifications: {previousKeys: [{file: old}], targets: []}\n",
+		"missing key file": "notifications: {key: {file: missing}, targets: []}\n",
+	} {
+		files["config.yaml"] = config + notificationServer
+
+		_, err = LoadServe("config.yaml", filesOf(files))
+		require.ErrorIs(t, err, ErrInvalidSetting, name)
 	}
 }

@@ -9,6 +9,8 @@ import (
 	"slices"
 
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
@@ -23,6 +25,16 @@ type NotificationSettings struct {
 	// Services are the shoutrrr services targets may use, such as gotify.
 	// Empty allows every service.
 	Services []string `json:"services,omitempty" yaml:"services,omitempty"`
+
+	// Key is where the key that seals targets set in the web UI comes from:
+	// at least 32 random characters, such as from openssl rand -base64 48.
+	// Without it, the web UI cannot add or change targets.
+	Key *SecretRef `json:"key,omitempty" yaml:"key,omitempty"`
+
+	// PreviousKeys are keys that sealed older targets. Targets sealed under
+	// one are sealed again under Key when gpsu starts, so a key can be
+	// rotated.
+	PreviousKeys []SecretRef `json:"previousKeys,omitempty" yaml:"previousKeys,omitempty"`
 
 	// Targets are where notifications go.
 	Targets []NotificationTarget `json:"targets" yaml:"targets"`
@@ -47,6 +59,10 @@ type Notifications struct {
 	// Targets are where notifications go.
 	Targets []Notification
 
+	// Keys seal targets set in the web UI, the current one first. Without
+	// any, the web UI cannot change targets.
+	Keys []Secret
+
 	// Policy limits where targets may send.
 	Policy notify.Policy
 }
@@ -61,10 +77,24 @@ type Notification struct {
 	Target notify.Target
 }
 
+// Secret is a resolved secret: its value read from a file, or its key in
+// Vault, which gpsu reads when it starts.
+type Secret struct {
+	// Ref is the secret's key in Vault, or nil when its value came from a
+	// file.
+	Ref *vault.Ref
+
+	// Value is the secret, or "" until it is read from Vault.
+	Value secret.Secret
+}
+
 // Notification setting errors.
 var (
 	// errDuplicateTarget reports two targets with the same name.
 	errDuplicateTarget = errors.New("target name is used twice")
+
+	// errNoKey reports previous keys without a current one.
+	errNoKey = errors.New("previous keys need a key")
 )
 
 // Resolve validates the notification settings and reads each target's URL
@@ -87,7 +117,12 @@ func (s *NotificationSettings) Resolve(readFile ReadFile, secrets *vault.Config)
 		policy.AllowPrivate = *s.AllowPrivateNetworks
 	}
 
-	resolved := &Notifications{Targets: make([]Notification, 0, len(s.Targets)), Policy: policy}
+	keys, err := s.keys(readFile, secrets)
+	if err != nil {
+		return nil, err
+	}
+
+	resolved := &Notifications{Targets: make([]Notification, 0, len(s.Targets)), Keys: keys, Policy: policy}
 	names := make([]string, 0, len(s.Targets))
 
 	for i, target := range s.Targets {
@@ -150,4 +185,51 @@ func (t NotificationTarget) resolve(
 	}
 
 	return Notification{URLRef: url.ref, Target: target}, nil
+}
+
+// keys resolves the key and the previous keys. A key from a file must be
+// long enough to seal with.
+//
+// Parameters:
+//   - readFile: reads the key files.
+//   - secrets: the vault block, or nil when there is none.
+//
+// Returns:
+//   - []Secret: the keys, the current one first, or nil without a key.
+//   - error: [ErrInvalidSetting] for previous keys without a key, or a key
+//     that cannot be read or is too short.
+func (s *NotificationSettings) keys(readFile ReadFile, secrets *vault.Config) ([]Secret, error) {
+	if s.Key == nil {
+		if len(s.PreviousKeys) > 0 {
+			return nil, fmt.Errorf("%w: notifications.previousKeys: %w", ErrInvalidSetting, errNoKey)
+		}
+
+		return nil, nil
+	}
+
+	refs := append([]SecretRef{*s.Key}, s.PreviousKeys...)
+	keys := make([]Secret, 0, len(refs))
+
+	for i, ref := range refs {
+		setting := "notifications.key"
+		if i > 0 {
+			setting = fmt.Sprintf("notifications.previousKeys[%d]", i-1)
+		}
+
+		key, err := ref.read(setting, readFile, secrets)
+		if err != nil {
+			return nil, err
+		}
+
+		if key.ref == nil {
+			_, err = seal.NewKey(key.value)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, setting, err)
+			}
+		}
+
+		keys = append(keys, Secret{Ref: key.ref, Value: key.value})
+	}
+
+	return keys, nil
 }

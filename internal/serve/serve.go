@@ -334,7 +334,7 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 
 	defer past.close(ctx)
 
-	notifications, err := s.startNotifications(ctx, cfg)
+	notifications, err := s.startNotifications(ctx, cfg, past.store)
 	if err != nil {
 		return err
 	}

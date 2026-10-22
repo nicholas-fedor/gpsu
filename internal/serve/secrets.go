@@ -118,17 +118,7 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 		})
 	}
 
-	if cfg.Notifications != nil {
-		for i := range cfg.Notifications.Targets {
-			notification := &cfg.Notifications.Targets[i]
-			if notification.URLRef != nil {
-				pending = append(pending, pendingSecret{
-					ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " url",
-					fill: func(value secret.Secret) { notification.Target.URL = value },
-				})
-			}
-		}
-	}
+	pending = append(pending, notificationSecrets(cfg.Notifications)...)
 
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i]
@@ -136,6 +126,43 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 			pending = append(pending, pendingSecret{
 				ref: target.PasswordRef, setting: "servers " + target.Control.Name + " password",
 				fill: func(secret.Secret) { target.Session.Password = client.Secret(*target.PasswordRef) },
+			})
+		}
+	}
+
+	return pending
+}
+
+// notificationSecrets lists the notification secrets kept in Vault: the keys
+// that seal targets set in the web UI, and the targets' URLs.
+//
+// Parameters:
+//   - notifications: the notification settings, or nil for none.
+//
+// Returns:
+//   - []pendingSecret: the secrets.
+func notificationSecrets(notifications *config.Notifications) []pendingSecret {
+	if notifications == nil {
+		return nil
+	}
+
+	var pending []pendingSecret
+
+	for i := range notifications.Keys {
+		key := &notifications.Keys[i]
+		if key.Ref != nil {
+			pending = append(pending, pendingSecret{
+				ref: key.Ref, setting: "notifications key", fill: func(value secret.Secret) { key.Value = value },
+			})
+		}
+	}
+
+	for i := range notifications.Targets {
+		notification := &notifications.Targets[i]
+		if notification.URLRef != nil {
+			pending = append(pending, pendingSecret{
+				ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " url",
+				fill: func(value secret.Secret) { notification.Target.URL = value },
 			})
 		}
 	}
