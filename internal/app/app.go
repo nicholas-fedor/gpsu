@@ -63,7 +63,10 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv config.Lo
 		return codeFor(err)
 	}
 
-	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv, newLogger(out.Stderr, logSettings)))
+	log := newLogger(out.Stderr, logSettings)
+	defer func() { _ = log.Close() }()
+
+	root := cmd.NewRoot(ctx, dependencies(out, lookupEnv, log))
 	root.SetArgs(args)
 	root.SetOut(out.Stdout)
 	root.SetErr(out.Stderr)

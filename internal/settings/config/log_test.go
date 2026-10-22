@@ -23,7 +23,11 @@ func TestLoadLog(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Log{Level: LogDebug, Format: LogJSON}, settings)
 
-	_, err = LoadLog(envOf(map[string]string{EnvLogLevel: "trace"}))
+	settings, err = LoadLog(envOf(map[string]string{EnvLogLevel: "Trace"}))
+	require.NoError(t, err)
+	assert.Equal(t, LogTrace, settings.Level)
+
+	_, err = LoadLog(envOf(map[string]string{EnvLogLevel: "verbose"}))
 	require.ErrorIs(t, err, ErrInvalidSetting)
 
 	_, err = LoadLog(envOf(map[string]string{EnvLogFormat: "xml"}))

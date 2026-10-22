@@ -148,7 +148,7 @@ overrides:
 
 A fixed speed still stays within the server's hard limits. A temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire. The audit log records every change.
 
-The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `debug`, `info`, or `warn`. `$GPSU_LOG_FORMAT` picks `text` or `json` output.
+The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick, and `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select them by. `gpsu handoff` gives fan control back to the iDRAC at once.
 

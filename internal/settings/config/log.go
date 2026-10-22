@@ -27,7 +27,10 @@ type LogFormat string
 
 // Log levels.
 const (
-	// LogDebug writes every message.
+	// LogTrace writes every message, including each IPMI exchange.
+	LogTrace LogLevel = "trace"
+
+	// LogDebug writes every message but the per-exchange ones.
 	LogDebug LogLevel = "debug"
 
 	// LogInfo writes changes worth knowing about, and failures.
@@ -39,7 +42,8 @@ const (
 
 // Log formats.
 const (
-	// LogText writes key=value lines for a terminal.
+	// LogText writes readable lines for a terminal, in color when the output
+	// is one.
 	LogText LogFormat = "text"
 
 	// LogJSON writes one JSON object per line for a log collector.
@@ -72,8 +76,8 @@ func LoadLog(lookupEnv LookupEnv) (Log, error) {
 
 	if value, ok := lookupEnv(EnvLogLevel); ok {
 		level := LogLevel(strings.ToLower(value))
-		if !slices.Contains([]LogLevel{LogDebug, LogInfo, LogWarn}, level) {
-			return Log{}, fmt.Errorf("%w: $%s: %w %q, want debug, info, or warn",
+		if !slices.Contains([]LogLevel{LogTrace, LogDebug, LogInfo, LogWarn}, level) {
+			return Log{}, fmt.Errorf("%w: $%s: %w %q, want trace, debug, info, or warn",
 				ErrInvalidSetting, EnvLogLevel, errUnknownValue, value)
 		}
 

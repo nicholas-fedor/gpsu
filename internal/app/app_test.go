@@ -247,7 +247,7 @@ servers:
 	require.Equal(t, exitOK, <-result, stderr.String())
 	assert.False(t, server.Fans().Manual)
 	assert.Zero(t, server.ActiveSessions())
-	assert.Contains(t, stderr.String(), "msg=\"Fan control handed back on stop\" server=r730xd")
+	assert.Contains(t, stderr.String(), "INF Fan control handed back on stop server=r730xd")
 }
 
 // TestServeExitCodes covers invalid settings exiting with code 2 before
