@@ -32,6 +32,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
@@ -199,6 +200,9 @@ func newSite(t *testing.T) *site {
 	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
 
+	tracker := status.NewTracker(time.Now)
+	tracker.Watch("r730xd", 10*time.Second)
+
 	app := web.New(web.Deps{
 		Access: roles,
 		Auth: auth.New(auth.Config{
@@ -221,6 +225,11 @@ func newSite(t *testing.T) *site {
 			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
 		}),
 		Sessions: store.NewSessions(database), Log: discard{}, Live: hub,
+		Status: status.New(status.Config{
+			Tracker: tracker, Database: database, Now: time.Now,
+			Servers: []status.Server{{Name: "r730xd", Address: "192.0.2.120"}},
+			Info:    status.Info{Version: "test", Driver: "sqlite", Config: "servers:\n  - name: r730xd\n"},
+		}),
 		Configs: map[string]control.Config{"r730xd": {
 			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
 			Policy: control.Policy{HandoffControlTemp: 75},
@@ -554,6 +563,25 @@ func TestIntegrationUsers(t *testing.T) {
 	response, body = admin.send(t, http.MethodGet, "/audit/export?format=csv&action=user-changed", "", nil)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Equal(t, 3, strings.Count(body, "\n"), "a header and two events")
+}
+
+// TestIntegrationStatus covers the Status page against the real services.
+// Admins see each BMC and the configuration file. Others are refused.
+func TestIntegrationStatus(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+
+	response, body := admin.send(t, http.MethodGet, "/status", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "192.0.2.120")
+	assert.Contains(t, body, "- name: r730xd")
+	assert.Contains(t, body, ">Healthy<")
+
+	response, _ = viewer.send(t, http.MethodGet, "/status", "", nil)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
 }
 
 // TestIntegrationDashboard covers a dashboard built over the API and drawn

@@ -219,6 +219,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
+		Source: "",
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen

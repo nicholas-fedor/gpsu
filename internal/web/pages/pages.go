@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/status"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
@@ -42,6 +43,11 @@ type History interface {
 	audit.Events
 }
 
+// Status reports how gpsu is doing.
+type Status interface {
+	status.Reporter
+}
+
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
@@ -64,6 +70,9 @@ type Deps struct {
 
 	// Live is the servers' live state.
 	Live *live.Hub
+
+	// Status reports how gpsu is doing.
+	Status Status
 
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
@@ -110,6 +119,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Live: s.deps.Live,
 	}).Register(routes)
 	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
+	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: slices.Sorted(maps.Keys(s.deps.Configs)),
 	}).Register(routes)

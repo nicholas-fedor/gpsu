@@ -24,6 +24,10 @@ type Serve struct {
 	// MetricsListen is the metrics and health listener's address.
 	MetricsListen string
 
+	// Source is the configuration file's text as read. The file holds only
+	// paths to secrets, never a secret itself.
+	Source string
+
 	// Targets are the servers to control.
 	Targets []Target
 
@@ -117,6 +121,8 @@ func LoadServe(path string, readFile ReadFile) (Serve, error) {
 	if err != nil {
 		return Serve{}, fmt.Errorf("configuration file %s: %w", path, err)
 	}
+
+	serve.Source = string(data)
 
 	return serve, nil
 }

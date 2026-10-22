@@ -16,8 +16,10 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -54,12 +56,13 @@ type site struct {
 //     no API.
 //   - past: the history the API reads, and where sessions live.
 //   - book: keeps the overrides and applies them to the controllers.
+//   - tracker: records each server's ticks for the Status page.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg config.Serve, past *history, book overrides.Book,
+	ctx context.Context, cfg config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
@@ -105,6 +108,7 @@ func (s *Service) openSite(
 			}),
 			Sessions: store.NewSessions(past.store),
 			Log:      s.log, Live: hub, Configs: configs,
+			Status:    s.statusOf(cfg, past, tracker),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
 		}),
 		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
@@ -170,5 +174,35 @@ func (w *site) start(stop context.CancelCauseFunc) {
 		if err != nil {
 			stop(fmt.Errorf("%w: %w", ErrListener, err))
 		}
+	})
+}
+
+// statusOf returns the status service of the Status page.
+//
+// Parameters:
+//   - cfg: the servers, the listener, and the database.
+//   - past: the database to check.
+//   - tracker: records each server's ticks.
+//
+// Returns:
+//   - *status.Service: the service.
+func (s *Service) statusOf(cfg config.Serve, past *history, tracker *status.Tracker) *status.Service {
+	servers := make([]status.Server, 0, len(cfg.Targets))
+
+	for i := range cfg.Targets {
+		target := &cfg.Targets[i]
+
+		servers = append(servers, status.Server{
+			Connection: status.Connection{}, Name: target.Control.Name, Address: target.Session.Address,
+			Observe: target.Control.Observe,
+		})
+	}
+
+	return status.New(status.Config{
+		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers, Info: status.Info{
+			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
+			Driver: string(cfg.Store.Driver), Issuer: cfg.API.Auth.Web.Issuer, Config: cfg.Source,
+			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
+		},
 	})
 }

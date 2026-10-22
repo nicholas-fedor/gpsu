@@ -30,7 +30,7 @@ import (
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 )
 
-// status requests a path and returns the status code.
+// codeOf requests a path and returns the status code.
 //
 // Parameters:
 //   - t: the test.
@@ -39,7 +39,7 @@ import (
 //
 // Returns:
 //   - int: the status code.
-func status(t *testing.T, app *fiber.App, target string) int {
+func codeOf(t *testing.T, app *fiber.App, target string) int {
 	t.Helper()
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
@@ -80,7 +80,7 @@ func TestRegister(t *testing.T) {
 
 	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
 	deps := Deps{
-		Users: people, Access: mocks.NewMockAccess(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
+		Users: people, Access: mocks.NewMockAccess(t), Status: mocks.NewMockStatus(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
 		Live: hub, Configs: map[string]control.Config{pagetest.Server: pagetest.Config()},
 	}
 	caller := users.Caller{
@@ -95,19 +95,20 @@ func TestRegister(t *testing.T) {
 		return c.Next()
 	})
 
-	assert.Equal(t, http.StatusOK, status(t, app, "/"))
-	assert.Equal(t, http.StatusOK, status(t, app, "/dashboards/default"))
-	assert.Equal(t, http.StatusOK, status(t, app, "/servers/"+pagetest.Server))
-	assert.Equal(t, http.StatusOK, status(t, app, "/account"))
-	assert.Equal(t, http.StatusForbidden, status(t, app, "/users"), "only admins manage users")
+	assert.Equal(t, http.StatusOK, codeOf(t, app, "/"))
+	assert.Equal(t, http.StatusOK, codeOf(t, app, "/dashboards/default"))
+	assert.Equal(t, http.StatusOK, codeOf(t, app, "/servers/"+pagetest.Server))
+	assert.Equal(t, http.StatusOK, codeOf(t, app, "/account"))
+	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/users"), "only admins manage users")
+	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/status"), "only admins see the status")
 
 	hub.Close()
-	assert.Equal(t, http.StatusOK, status(t, app, "/live"), "the stream ends at once when the live state is closed")
+	assert.Equal(t, http.StatusOK, codeOf(t, app, "/live"), "the stream ends at once when the live state is closed")
 
 	refused := fiber.New()
 	New(deps).Register(refused, func(fiber.Ctx) error { return fiber.ErrUnauthorized })
 
 	for _, target := range []string{"/", "/servers/" + pagetest.Server, "/live", "/account"} {
-		assert.Equal(t, http.StatusUnauthorized, status(t, refused, target), target)
+		assert.Equal(t, http.StatusUnauthorized, codeOf(t, refused, target), target)
 	}
 }

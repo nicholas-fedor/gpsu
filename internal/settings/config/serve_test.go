@@ -18,8 +18,8 @@ import (
 )
 
 // TestLoadServeMinimal covers a file that sets only what has no default. The
-// rest take their defaults: the listener, suites, timeout, sensors, limits, and
-// interval.
+// rest take their defaults, such as the listener, suites, and limits. The
+// file's text is kept without the secrets it points to.
 func TestLoadServeMinimal(t *testing.T) {
 	t.Parallel()
 
@@ -37,6 +37,11 @@ func TestLoadServeMinimal(t *testing.T) {
 
 	legacy, err := control.Template(control.TemplateLegacy)
 	require.NoError(t, err)
+
+	assert.Contains(t, serve.Source, "passwordFile: /run/secrets/idrac", "the source keeps the file as written")
+	assert.NotContains(t, serve.Source, "hunter2", "the source never holds a secret")
+
+	serve.Source = ""
 
 	assert.Equal(t, Serve{
 		MetricsListen: DefaultMetricsListen,

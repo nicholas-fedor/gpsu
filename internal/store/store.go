@@ -106,6 +106,22 @@ func (s *Store) Close() error {
 	return nil
 }
 
+// Ping checks that the database answers.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: why it does not answer.
+func (s *Store) Ping(ctx context.Context) error {
+	err := s.db.PingContext(ctx)
+	if err != nil {
+		return fmt.Errorf("store: ping: %w", err)
+	}
+
+	return nil
+}
+
 // exec runs a statement written with $1-style placeholders.
 //
 // Parameters:

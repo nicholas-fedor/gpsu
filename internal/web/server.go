@@ -71,6 +71,9 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
+	// Status reports how gpsu is doing, for the Status page.
+	Status pages.Status
+
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
 
@@ -266,6 +269,6 @@ func (s *App) routes() {
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History:   s.deps.History,
-		Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs,
+		Overrides: s.deps.Overrides, Live: s.deps.Live, Status: s.deps.Status, Configs: s.deps.Configs,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

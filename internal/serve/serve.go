@@ -148,7 +148,7 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 
 	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
 
-	site, err := s.openSite(ctx, cfg, past, book)
+	site, err := s.openSite(ctx, cfg, past, book, tracker)
 	if err != nil {
 		return err
 	}
