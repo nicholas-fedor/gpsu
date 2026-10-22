@@ -3,10 +3,12 @@
 
 package ui
 
+import "github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+
 // ValueView is a value widget's latest value.
 type ValueView struct {
 	// Spark is its recent history, drawn small, or nil.
-	Spark *Chart
+	Spark *chart.Chart
 
 	// Text is the value.
 	Text string

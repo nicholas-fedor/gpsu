@@ -3,7 +3,11 @@
 
 package ui
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+)
 
 // Dashboard draws the Overview: the dashboard tabs, then the drawn
 // dashboard's widgets on a twelve-column grid.
@@ -63,8 +67,8 @@ templ widgetCard(widget WidgetView) {
 			case widget.Empty != "":
 				<p class="py-6 text-center text-text-muted">{ widget.Empty }</p>
 			case widget.Chart != nil:
-				@ChartSVG(*widget.Chart, widget.Title)
-				@ChartLegend(*widget.Chart)
+				@chart.SVG(*widget.Chart, widget.Title)
+				@chart.Legend(*widget.Chart)
 			case widget.Value != nil:
 				@valueBody(*widget.Value)
 			case widget.Control != nil:
@@ -82,7 +86,7 @@ templ valueBody(value ValueView) {
 		<span class="font-mono text-text-muted">{ value.Unit }</span>
 	</p>
 	if value.Spark != nil {
-		@ChartSVG(*value.Spark, "Recent values")
+		@chart.SVG(*value.Spark, "Recent values")
 	}
 	if value.Note != "" {
 		<p class="text-xs text-text-muted">{ value.Note }</p>

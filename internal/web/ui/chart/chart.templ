@@ -1,13 +1,13 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package ui
+package chart
 
 import "fmt"
 
-// ChartSVG draws a chart: its grid, axes, series, and a hover cursor and
+// SVG draws a chart: its grid, axes, series, and a hover cursor and
 // tooltip for each step.
-templ ChartSVG(chart Chart, title string) {
+templ SVG(chart Chart, title string) {
 	{{ p := chart.layout() }}
 	<svg
 		xmlns="http://www.w3.org/2000/svg"
@@ -66,8 +66,8 @@ templ ChartSVG(chart Chart, title string) {
 	</svg>
 }
 
-// ChartLegend lists a chart's series with their colors.
-templ ChartLegend(chart Chart) {
+// Legend lists a chart's series with their colors.
+templ Legend(chart Chart) {
 	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
 		for _, line := range chart.Lines {
 			<li class="flex items-center gap-1.5">

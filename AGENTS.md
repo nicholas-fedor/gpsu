@@ -60,6 +60,12 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/settings/config` holds settings, their environment variables and defaults, and their validation. `internal/settings/flags` binds flags and applies them over `config`. Every invalid value wraps `config.ErrInvalidSetting`.
 - Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, the interfaces they are injected through (such as `probe.Prober`), their types, and how their results render and write. They never import `internal/cmd`.
 - A command package shares its name with the domain package it calls, such as `internal/cmd/version` and `internal/version`. A file that needs both aliases the command package as `<name>Cmd`, such as `versionCmd`. The golangci-lint importas rule enforces the alias.
+- `internal/web` composes the HTTP server: middleware, sign-in, static assets, and mounting its packages. It holds no route handlers of its own beyond sign-in.
+  - `internal/web/authz` carries the request's caller and the role, capability, and token guards. It imports nothing else from `internal/web`.
+  - `internal/web/live` keeps each server's latest sample for the API, the event stream, and the pages, and derives who controls each server's fans.
+  - `internal/web/rest` serves the JSON API under `/api/v1`, with the interfaces it consumes.
+  - `internal/web/pages` builds each page's views from the domain services and renders them with `ui`, with the interfaces it consumes.
+  - `internal/web/ui` holds the templ components and the embedded assets, and `internal/web/ui/chart` draws SVG charts. Neither reads a service.
 - `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
 - `internal/app` only wires dependencies, maps errors to exit codes, and adapts `log/slog` to the domain packages' `Logger` interfaces. It holds no use-case logic, and no other package touches `log/slog`.
 

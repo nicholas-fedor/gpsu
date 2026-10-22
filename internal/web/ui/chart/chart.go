@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package ui
+package chart
 
 import (
 	"fmt"
@@ -24,7 +24,7 @@ type Chart struct {
 	Location *time.Location
 
 	// Lines are the series.
-	Lines []ChartLine
+	Lines []Line
 
 	// Step is the time each point covers.
 	Step time.Duration
@@ -45,8 +45,8 @@ type Chart struct {
 	Bare bool
 }
 
-// ChartLine is one series of a chart.
-type ChartLine struct {
+// Line is one series of a chart.
+type Line struct {
 	// Label names the series in the legend.
 	Label string
 
@@ -54,18 +54,18 @@ type ChartLine struct {
 	Unit string
 
 	// Color is the color of its line.
-	Color SeriesColor
+	Color Color
 
 	// Points are its values, oldest first.
-	Points []ChartPoint
+	Points []Point
 
 	// Dashed draws its line dashed, for a speed gpsu set rather than read.
 	Dashed bool
 }
 
-// ChartPoint is one point of a series: the minimum, average, and maximum of
+// Point is one point of a series: the minimum, average, and maximum of
 // its readings over a step.
-type ChartPoint struct {
+type Point struct {
 	// Time is the start of the step.
 	Time time.Time
 
@@ -79,8 +79,8 @@ type ChartPoint struct {
 	Max float64
 }
 
-// SeriesColor is one of the series palette's colors.
-type SeriesColor string
+// Color is one of the series palette's colors.
+type Color string
 
 // seriesClasses are a series color's classes for its line, its band, and
 // its legend swatch.
@@ -164,7 +164,7 @@ type label struct {
 // plotLine is one series' path, and its band when drawn.
 type plotLine struct {
 	// color is its color.
-	color SeriesColor
+	color Color
 
 	// path is its line, an SVG path that breaks where readings are missing.
 	path string
@@ -194,28 +194,28 @@ type slot struct {
 // Series colors.
 const (
 	// ColorText is the text color, for the control temperature.
-	ColorText SeriesColor = "text"
+	ColorText Color = "text"
 
 	// ColorCPU1 is the first processor's color.
-	ColorCPU1 SeriesColor = "cpu1"
+	ColorCPU1 Color = "cpu1"
 
 	// ColorCPU2 is the second processor's color.
-	ColorCPU2 SeriesColor = "cpu2"
+	ColorCPU2 Color = "cpu2"
 
 	// ColorInlet is the inlet's color.
-	ColorInlet SeriesColor = "inlet"
+	ColorInlet Color = "inlet"
 
 	// ColorExhaust is the exhaust's color.
-	ColorExhaust SeriesColor = "exhaust"
+	ColorExhaust Color = "exhaust"
 
 	// ColorFan is the fan speed's color.
-	ColorFan SeriesColor = "fan"
+	ColorFan Color = "fan"
 
 	// ColorPower is the power's color.
-	ColorPower SeriesColor = "power"
+	ColorPower Color = "power"
 
 	// ColorConnection is the color of connection health.
-	ColorConnection SeriesColor = "connection"
+	ColorConnection Color = "connection"
 )
 
 // Layout of a chart, in SVG units.
@@ -290,7 +290,7 @@ const (
 
 // palette maps each series color to its classes, spelled out in full so
 // Tailwind finds them.
-var palette = map[SeriesColor]seriesClasses{
+var palette = map[Color]seriesClasses{
 	ColorText:       {"stroke-text", "fill-text", "bg-text"},
 	ColorCPU1:       {"stroke-series-cpu1", "fill-series-cpu1", "bg-series-cpu1"},
 	ColorCPU2:       {"stroke-series-cpu2", "fill-series-cpu2", "bg-series-cpu2"},
@@ -476,7 +476,7 @@ func (c *Chart) layout() plot {
 //
 // Returns:
 //   - plotLine: its path.
-func (c *Chart) plotLine(geometry *plot, line *ChartLine) plotLine {
+func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	scale := geometry.axisOf(line.Unit)
 	drawn := plotLine{color: line.Color, path: "", band: "", dashed: line.Dashed}
 
@@ -617,7 +617,7 @@ func (p *plot) y(value float64, scale *axis) float64 {
 //
 // Returns:
 //   - seriesClasses: its classes.
-func classesOf(color SeriesColor) seriesClasses {
+func classesOf(color Color) seriesClasses {
 	if classes, ok := palette[color]; ok {
 		return classes
 	}
@@ -674,7 +674,7 @@ func FormatValue(value float64) string {
 //
 // Returns:
 //   - [time.Duration]: the spacing, or 0 for fewer than two points.
-func spacing(points []ChartPoint) time.Duration {
+func spacing(points []Point) time.Duration {
 	if len(points) < halves {
 		return 0
 	}

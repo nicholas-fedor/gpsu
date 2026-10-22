@@ -1,16 +1,35 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package ui
+package chart
 
 import (
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// render renders a component to a string.
+//
+// Parameters:
+//   - t: the test.
+//   - component: the component.
+//
+// Returns:
+//   - string: the HTML.
+func render(t *testing.T, component templ.Component) string {
+	t.Helper()
+
+	var html strings.Builder
+
+	require.NoError(t, component.Render(t.Context(), &html))
+
+	return html.String()
+}
 
 // start is the first time of the test charts.
 var start = time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
@@ -23,7 +42,7 @@ var start = time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
 func testChart() Chart {
 	chart := Chart{
 		From: start, To: start.Add(24 * time.Hour), Location: time.UTC, Step: time.Hour, Width: 600, Height: 200,
-		Lines: []ChartLine{
+		Lines: []Line{
 			{Label: "Control", Unit: "°C", Color: ColorText, Points: nil, Dashed: false},
 			{Label: "Fan speed", Unit: "%", Color: ColorFan, Points: nil, Dashed: true},
 		},
@@ -36,8 +55,8 @@ func testChart() Chart {
 
 		at := start.Add(time.Duration(hour) * time.Hour)
 		value := 40 + float64(hour)
-		chart.Lines[0].Points = append(chart.Lines[0].Points, ChartPoint{Time: at, Min: value - 1, Avg: value, Max: value + 1})
-		chart.Lines[1].Points = append(chart.Lines[1].Points, ChartPoint{Time: at, Min: 10, Avg: 12, Max: 14})
+		chart.Lines[0].Points = append(chart.Lines[0].Points, Point{Time: at, Min: value - 1, Avg: value, Max: value + 1})
+		chart.Lines[1].Points = append(chart.Lines[1].Points, Point{Time: at, Min: 10, Avg: 12, Max: 14})
 	}
 
 	return chart
@@ -120,9 +139,9 @@ func TestLayoutUnusual(t *testing.T) {
 
 	many := testChart()
 	for _, unit := range []string{"W", "RPM", "s"} {
-		many.Lines = append(many.Lines, ChartLine{
+		many.Lines = append(many.Lines, Line{
 			Label: unit, Unit: unit, Color: "unknown", Dashed: false,
-			Points: []ChartPoint{{Time: start, Min: 1, Avg: 1, Max: 1}},
+			Points: []Point{{Time: start, Min: 1, Avg: 1, Max: 1}},
 		})
 	}
 
@@ -140,15 +159,15 @@ func TestLayoutUnusual(t *testing.T) {
 	assert.Equal(t, "10-21", chart.formatTime(start, 30*24*time.Hour))
 }
 
-// TestChartSVG covers the drawn chart: the axes, the paths in their colors,
+// TestSVG covers the drawn chart: the axes, the paths in their colors,
 // the hover tooltips, and the legend.
-func TestChartSVG(t *testing.T) {
+func TestSVG(t *testing.T) {
 	t.Parallel()
 
 	chart := testChart()
 	chart.Band = true
 
-	svg := render(t, ChartSVG(chart, "Last 24 hours"))
+	svg := render(t, SVG(chart, "Last 24 hours"))
 	assert.Contains(t, svg, `aria-label="Last 24 hours"`)
 	assert.Contains(t, svg, `viewBox="0 0 600 200"`)
 	assert.Contains(t, svg, "stroke-series-fan")
@@ -157,7 +176,7 @@ func TestChartSVG(t *testing.T) {
 	assert.Contains(t, svg, "<title>")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	legend := render(t, ChartLegend(chart))
+	legend := render(t, Legend(chart))
 	assert.Contains(t, legend, "Fan speed")
 	assert.Contains(t, legend, "bg-series-fan")
 }

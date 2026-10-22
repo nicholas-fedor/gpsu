@@ -3,6 +3,8 @@
 
 package ui
 
+import "github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+
 // DashboardPage is the Overview: the dashboards a user may see, and one of
 // them drawn.
 type DashboardPage struct {
@@ -41,7 +43,7 @@ type DashboardTab struct {
 // WidgetView is one widget, ready to draw.
 type WidgetView struct {
 	// Chart is a chart widget's chart, or nil.
-	Chart *Chart
+	Chart *chart.Chart
 
 	// Value is a value widget's value, or nil.
 	Value *ValueView

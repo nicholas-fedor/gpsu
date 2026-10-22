@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 )
 
 // widgetBuilder turns a dashboard's widgets into what a page draws, for one
@@ -47,7 +48,7 @@ type seriesStyle struct {
 	label string
 
 	// color is its line's color.
-	color ui.SeriesColor
+	color chart.Color
 
 	// dashed draws its line dashed.
 	dashed bool
@@ -102,17 +103,17 @@ var chartHeights = map[dashboards.Height]float64{
 
 // metricStyles are how each metric looks in a chart.
 var metricStyles = map[store.Metric]seriesStyle{
-	store.MetricControlTemperature: {"Control", ui.ColorText, false},
-	store.MetricCPUMax:             {"CPU hottest", ui.ColorCPU1, false},
-	store.MetricCPUAverage:         {"CPU average", ui.ColorCPU2, false},
-	store.MetricCPUTemperature:     {"CPU", ui.ColorCPU1, false},
-	store.MetricInletTemperature:   {"Inlet", ui.ColorInlet, false},
-	store.MetricExhaustTemperature: {"Exhaust", ui.ColorExhaust, false},
-	store.MetricFanRPM:             {"Fan", ui.ColorFan, false},
-	store.MetricFanCommand:         {"Fan speed", ui.ColorFan, true},
-	store.MetricFanPolicy:          {"Policy target", ui.ColorFan, true},
-	store.MetricPower:              {"Power", ui.ColorPower, false},
-	store.MetricReadDuration:       {"Read time", ui.ColorConnection, false},
+	store.MetricControlTemperature: {"Control", chart.ColorText, false},
+	store.MetricCPUMax:             {"CPU hottest", chart.ColorCPU1, false},
+	store.MetricCPUAverage:         {"CPU average", chart.ColorCPU2, false},
+	store.MetricCPUTemperature:     {"CPU", chart.ColorCPU1, false},
+	store.MetricInletTemperature:   {"Inlet", chart.ColorInlet, false},
+	store.MetricExhaustTemperature: {"Exhaust", chart.ColorExhaust, false},
+	store.MetricFanRPM:             {"Fan", chart.ColorFan, false},
+	store.MetricFanCommand:         {"Fan speed", chart.ColorFan, true},
+	store.MetricFanPolicy:          {"Policy target", chart.ColorFan, true},
+	store.MetricPower:              {"Power", chart.ColorPower, false},
+	store.MetricReadDuration:       {"Read time", chart.ColorConnection, false},
 }
 
 // unitTexts are how each unit follows a value.
@@ -176,10 +177,10 @@ func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (u
 //   - widget: the widget.
 //
 // Returns:
-//   - ui.Chart: the chart.
-func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget) ui.Chart {
-	chart := ui.Chart{
-		From: result.From, To: result.To, Location: b.location, Lines: make([]ui.ChartLine, 0, len(result.Lines)),
+//   - chart.Chart: the chart.
+func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget) chart.Chart {
+	drawn := chart.Chart{
+		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
 		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
 		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
 		Band: widget.Options.Band, Bare: false,
@@ -189,20 +190,20 @@ func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget
 		line := &result.Lines[i]
 		style := styleOf(&line.Series)
 		unit, convert := b.unitOf(line.Series.Unit)
-		points := make([]ui.ChartPoint, 0, len(line.Buckets))
+		points := make([]chart.Point, 0, len(line.Buckets))
 
 		for _, bucket := range line.Buckets {
-			points = append(points, ui.ChartPoint{
+			points = append(points, chart.Point{
 				Time: bucket.Time, Min: convert(bucket.Min), Avg: convert(bucket.Avg), Max: convert(bucket.Max),
 			})
 		}
 
-		chart.Lines = append(chart.Lines, ui.ChartLine{
+		drawn.Lines = append(drawn.Lines, chart.Line{
 			Label: style.label, Unit: unit, Color: style.color, Points: points, Dashed: style.dashed,
 		})
 	}
 
-	return chart
+	return drawn
 }
 
 // eventOf converts an audit event of a server, when it is an override.
@@ -348,17 +349,17 @@ func (b *widgetBuilder) readings(
 		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
 	}
 
-	chart := b.chartOf(&result, widget)
+	drawn := b.chartOf(&result, widget)
 
 	if widget.Type == dashboards.WidgetValue {
-		view.Title = titleOr(widget.Title, chart.Lines[0].Label)
-		view.Value = valueOf(&chart)
+		view.Title = titleOr(widget.Title, drawn.Lines[0].Label)
+		view.Value = valueOf(&drawn)
 
 		return view, true, nil
 	}
 
 	view.Title = titleOr(widget.Title, "Last "+describeRange(wanted))
-	view.Chart = &chart
+	view.Chart = &drawn
 
 	return view, true, nil
 }
@@ -450,7 +451,7 @@ func describeRange(length time.Duration) string {
 func styleOf(info *charts.SeriesInfo) seriesStyle {
 	style, ok := metricStyles[info.Metric]
 	if !ok {
-		style = seriesStyle{label: string(info.Metric), color: ui.ColorText, dashed: false}
+		style = seriesStyle{label: string(info.Metric), color: chart.ColorText, dashed: false}
 	}
 
 	if info.Key != "" {
@@ -479,24 +480,24 @@ func titleOr(title, fallback string) string {
 // valueOf returns a value widget's latest value and its sparkline.
 //
 // Parameters:
-//   - chart: the widget's chart of its one series.
+//   - drawn: the widget's chart of its one series.
 //
 // Returns:
 //   - *ui.ValueView: the value.
-func valueOf(chart *ui.Chart) *ui.ValueView {
-	line := chart.Lines[0]
+func valueOf(drawn *chart.Chart) *ui.ValueView {
+	line := drawn.Lines[0]
 	if len(line.Points) == 0 {
 		return &ui.ValueView{Spark: nil, Text: "–", Unit: strings.TrimSpace(line.Unit), Note: "No readings in range."}
 	}
 
-	spark := *chart
+	spark := *drawn
 
 	spark.Width, spark.Height, spark.Bare = sparkWidth, sparkHeight, true
 
 	latest := line.Points[len(line.Points)-1]
 
 	return &ui.ValueView{
-		Spark: &spark, Text: ui.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
-		Note: "As of " + latest.Time.Add(chart.Step).In(chart.Location).Format("15:04"),
+		Spark: &spark, Text: chart.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
+		Note: "As of " + latest.Time.Add(drawn.Step).In(drawn.Location).Format("15:04"),
 	}
 }
