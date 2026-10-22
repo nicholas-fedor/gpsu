@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -86,6 +87,9 @@ var (
 
 	// errUnsupportedSuite reports a cipher suite ID gpsu does not implement.
 	errUnsupportedSuite = errors.New("cipher suite is not one of 3 or 17")
+
+	// errUnknownPrivilege reports a privilege level gpsu does not request.
+	errUnknownPrivilege = errors.New("privilege is not one of user, operator, or administrator")
 )
 
 // defaultSuites are the cipher suites [DefaultCipherSuites] lists.
@@ -238,4 +242,25 @@ func (b BMC) password(readFile ReadFile) (lanplus.Credential, error) {
 	}
 
 	return file, nil
+}
+
+// sessionPrivilege returns the privilege level a session requests.
+//
+// Parameters:
+//   - name: "user", "operator", "administrator", or "" for administrator.
+//
+// Returns:
+//   - ipmi.Privilege: the level.
+//   - error: [ErrInvalidSetting] for any other name.
+func sessionPrivilege(name string) (ipmi.Privilege, error) {
+	switch strings.ToLower(name) {
+	case "", "administrator":
+		return ipmi.PrivilegeAdministrator, nil
+	case "operator":
+		return ipmi.PrivilegeOperator, nil
+	case "user":
+		return ipmi.PrivilegeUser, nil
+	default:
+		return 0, fmt.Errorf("%w: privilege: %w: %q", ErrInvalidSetting, errUnknownPrivilege, name)
+	}
 }

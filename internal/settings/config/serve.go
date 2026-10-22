@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -103,6 +104,10 @@ const (
 	DefaultRollupRetention = 400 * 24 * time.Hour
 )
 
+// errObservePrivilege reports a server whose session cannot send fan
+// commands but is not in observe mode.
+var errObservePrivilege = errors.New("a privilege below administrator needs observe mode")
+
 // LoadServe loads a configuration file and resolves its settings.
 //
 // Parameters:
@@ -137,4 +142,24 @@ func LoadServe(path string, readFile ReadFile) (Serve, error) {
 	serve.Source = string(data)
 
 	return serve, nil
+}
+
+// Validate checks what the command-line flags can change, once they apply.
+// Fan commands need the administrator privilege. So a server with a lower
+// one must run in observe mode.
+//
+// Returns:
+//   - error: [ErrInvalidSetting] for a server below administrator that
+//     controls its fans.
+func (s *Serve) Validate() error {
+	for i := range s.Targets {
+		target := &s.Targets[i]
+
+		privilege := target.Session.Privilege
+		if privilege != 0 && privilege < ipmi.PrivilegeAdministrator && !target.Control.Observe {
+			return fmt.Errorf("%w: servers %q: %w", ErrInvalidSetting, target.Control.Name, errObservePrivilege)
+		}
+	}
+
+	return nil
 }

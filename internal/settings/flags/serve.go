@@ -77,5 +77,10 @@ func (s *Serve) Resolve(lookupEnv config.LookupEnv, readFile config.ReadFile) (c
 		}
 	}
 
+	err = serve.Validate()
+	if err != nil {
+		return config.Serve{}, err //nolint:wrapcheck // The error names its setting.
+	}
+
 	return serve, nil
 }

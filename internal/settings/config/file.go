@@ -106,6 +106,11 @@ type Server struct {
 	// Template names a built-in policy, in place of a custom one.
 	Template string `json:"template,omitempty" yaml:"template,omitempty"`
 
+	// Privilege is the session privilege level: "user", "operator", or
+	// "administrator", the default. Fan commands need administrator, so a
+	// lower level suits only a server in observe mode.
+	Privilege string `json:"privilege,omitempty" yaml:"privilege,omitempty"`
+
 	// CipherSuites are the cipher suites to propose, most preferred first.
 	CipherSuites []uint8 `json:"cipherSuites,omitempty" yaml:"cipherSuites,omitempty"`
 
@@ -117,6 +122,7 @@ type Server struct {
 type besideSettings struct {
 	// profiling is where pprof is served.
 	profiling Profiling
+
 	// backups are the backups.
 	backups Backups
 
@@ -545,12 +551,21 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 		}
 	}
 
+	privilege, err := sessionPrivilege(s.Privilege)
+	if err != nil {
+		return lanplus.Config{}, err
+	}
+
 	bmc := BMC{
 		Host: s.Host, Username: s.Username, Password: "", PasswordFile: s.PasswordFile,
 		CipherSuites: suites, Timeout: timeout,
 	}
 
-	return bmc.Session(readFile)
+	cfg, err := bmc.Session(readFile)
+
+	cfg.Privilege = privilege
+
+	return cfg, err
 }
 
 // postgresURI reads the PostgreSQL connection URI.

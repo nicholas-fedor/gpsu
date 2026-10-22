@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -63,7 +64,7 @@ func TestLoadServeMinimal(t *testing.T) {
 		Targets: []Target{{
 			Session: lanplus.Config{
 				Address: "idrac.example", Username: "gpsu", Password: nil, BMCKey: "",
-				CipherSuites: []uint8{17, 3}, Timeout: DefaultTimeout, Retries: 0, Privilege: 0,
+				CipherSuites: []uint8{17, 3}, Timeout: DefaultTimeout, Retries: 0, Privilege: ipmi.PrivilegeAdministrator,
 			},
 			Control: control.Config{
 				Name: "r730xd", Sensors: control.DefaultSensors(), Policy: legacy, Limits: DefaultLimits(),
@@ -91,6 +92,7 @@ servers:
     username: admin
     passwordFile: password
     cipherSuites: [3]
+    privilege: User
     timeout: 5s
     interval: 30s
     observe: true
@@ -123,6 +125,8 @@ servers:
 		RawRetention: 72 * time.Hour, RollupRetention: 8760 * time.Hour,
 	}, serve.Store)
 	assert.Equal(t, []uint8{3}, target.Session.CipherSuites)
+	assert.Equal(t, ipmi.PrivilegeUser, target.Session.Privilege)
+	require.NoError(t, serve.Validate(), "a user-level session suits observe mode")
 	assert.Equal(t, 5*time.Second, target.Session.Timeout)
 	assert.Equal(t, 30*time.Second, target.Control.Interval)
 	assert.True(t, target.Control.Observe)
@@ -180,6 +184,7 @@ func TestLoadServeRejects(t *testing.T) {
 		{name: "inlet required", config: "servers:" + server + "    sensors: {cpus: [{entity: 3}]}\n"},
 		{name: "invalid sensors", config: "servers:" + server + "    sensors: {cpus: [], inlet: {name: x}}\n"},
 		{name: "profiling without an API", config: "profiling: {api: true}\nservers:" + server},
+		{name: "unknown privilege", config: "servers:" + server + "    privilege: root\n"},
 	}
 
 	for _, test := range tests {
@@ -229,4 +234,35 @@ func TestLoadServeFileErrors(t *testing.T) {
 	_, err = LoadServe("config.yaml", func(string) ([]byte, error) { return nil, errDenied })
 	require.ErrorIs(t, err, ErrInvalidSetting)
 	require.ErrorIs(t, err, errDenied)
+}
+
+// TestServeValidate covers the privilege check. A session below
+// administrator cannot send fan commands, so it needs observe mode. A zero
+// privilege is lanplus's default of administrator.
+func TestServeValidate(t *testing.T) {
+	t.Parallel()
+
+	target := func(privilege ipmi.Privilege, observe bool) Target {
+		return Target{
+			Session: lanplus.Config{
+				Address: "idrac", Username: "gpsu", Password: nil, BMCKey: "", CipherSuites: nil, Timeout: 0,
+				Retries: 0, Privilege: privilege,
+			},
+			Control: control.Config{
+				Name: "r730xd", Sensors: control.Sensors{}, Policy: control.Policy{}, Limits: control.Limits{},
+				Interval: 0, Observe: observe,
+			},
+		}
+	}
+
+	for _, valid := range []Target{
+		target(0, false), target(ipmi.PrivilegeAdministrator, false), target(ipmi.PrivilegeUser, true),
+		target(ipmi.PrivilegeOperator, true),
+	} {
+		require.NoError(t, (&Serve{Targets: []Target{valid}}).Validate())
+	}
+
+	for _, invalid := range []Target{target(ipmi.PrivilegeUser, false), target(ipmi.PrivilegeOperator, false)} {
+		require.ErrorIs(t, (&Serve{Targets: []Target{invalid}}).Validate(), ErrInvalidSetting)
+	}
 }

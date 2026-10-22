@@ -48,9 +48,10 @@ Each server takes either a `template` or its own `policy`. The templates are `qu
 | `sensors` | The temperature sensors to use in place of the defaults |
 | `cipherSuites` | The IPMI cipher suites to propose, most preferred first |
 | `timeout` | The longest one exchange with the iDRAC may take |
+| `privilege` | The iDRAC privilege to log in with: `user`, `operator`, or `administrator`, the default |
 | `observe` | Decide and record fan speeds without sending them |
 
-The iDRAC user needs the Administrator privilege for IPMI over LAN.
+The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan commands require it. A server in observe mode only reads its sensors. Its iDRAC account needs only the User privilege, with `privilege: user`. gpsu refuses a lower privilege for a server it controls.
 
 gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor and fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
