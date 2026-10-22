@@ -227,7 +227,7 @@ servers:
   - name: r730xd
     host: `+server.Addr()+`
     username: gpsu
-    password: {file: `+passwordFile+`}
+    passwordFile: `+passwordFile+`
     template: r730xd-legacy
     interval: 1h
 `), 0o600))

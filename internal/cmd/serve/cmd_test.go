@@ -41,7 +41,7 @@ func noEnv(string) (string, bool) {
 func files(name string) ([]byte, error) {
 	switch name {
 	case "config.yaml":
-		return []byte("servers:\n  - {name: a, host: h, username: u, password: {file: p}, template: quiet}\n"), nil
+		return []byte("servers:\n  - {name: a, host: h, username: u, passwordFile: p, template: quiet}\n"), nil
 	case "p":
 		return []byte("secret"), nil
 	default:

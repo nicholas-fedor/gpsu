@@ -33,11 +33,11 @@ servers:
   - name: r730xd
     host: idrac.example
     username: gpsu
-    password: {file: /run/secrets/idrac/password}
+    passwordFile: /run/secrets/idrac/password
     template: balanced
 ```
 
-`password` says where the iDRAC password comes from. `file` names a file that holds it, such as a mounted Docker or Kubernetes secret. `vault` names a key in HashiCorp Vault or OpenBao instead, as the next section shows. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
+`passwordFile` names a file that holds the server's iDRAC password, such as a mounted Docker or Kubernetes secret. `passwordVault` names a key in HashiCorp Vault or OpenBao instead, as the next section shows. Set exactly one of them. Each server names its own password, so servers with different credentials each get their own secret. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
 
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
@@ -56,7 +56,7 @@ The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan co
 gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor and fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
 - SQLite is the default. It keeps a local file at `path`, which defaults to `/var/lib/gpsu/gpsu.db`. The file needs local block storage, such as a ReadWriteOnce volume. SQLite's write-ahead log does not work on network file systems.
-- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uri`, such as `uri: {file: ...}` naming the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
+- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret, or from `uriVault`. gpsu then keeps no state on its own volume.
 
 gpsu backs up what admins set up every day at 03:00 and keeps the newest 14.
 
@@ -88,7 +88,7 @@ api:
   oidc:
     issuer: https://auth.example.com/application/o/gpsu/
     clientID: gpsu-web
-    clientSecret: {file: /run/secrets/oidc/client-secret}
+    clientSecretFile: /run/secrets/oidc/client-secret
     cli:
       - issuer: https://auth.example.com/application/o/gpsu-cli/
         clientID: gpsu-cli
@@ -217,7 +217,7 @@ notifications:
   services: [gotify]
   targets:
     - name: phone
-      url: {file: /run/secrets/gotify-url}
+      urlFile: /run/secrets/gotify-url
       minSeverity: warning
 ```
 
@@ -239,7 +239,7 @@ A target's `url` is its shoutrrr URL, such as `gotify://gotify.example/<token>?u
 
 A target may reach private addresses, such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused, so a target cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
 
-Admins can also add targets in the web UI, beside those from the configuration file. Those need a key to seal their URLs in the database, so a copy of the database holds no usable credential. `key` names it like any other secret, such as `key: {file: /run/secrets/gpsu-notify-key}`. It needs at least 32 random characters, such as from `openssl rand -base64 48`. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeys`. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved, and the audit log records only each target's name and host.
+Admins can also add targets in the web UI, beside those from the configuration file. Those need a key to seal their URLs in the database, so a copy of the database holds no usable credential. `keyFile` names a file that holds it, such as `keyFile: /run/secrets/gpsu-notify-key`, and `keyVault` names a key in Vault instead. It needs at least 32 random characters, such as from `openssl rand -base64 48`. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeyFiles`, or under `previousKeyVault` for a key in Vault. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved, and the audit log records only each target's name and host.
 
 Admins list targets with `GET /api/v1/notifications` and add one with `POST`, such as `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one, and an empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test, at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent, newest first, with what became of each at each target: sent, failed with the target's reason, held by the rate limit, or dropped. `?before=` pages back from a time, and `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
 
@@ -247,7 +247,7 @@ Each target has its own queue. A slow or broken target delays no other, and a no
 
 ### Secrets in Vault
 
-gpsu can read its secrets from HashiCorp Vault or OpenBao, with no agent beside it. The `vault` block says how to reach Vault and log in. Each secret then names a key of a KV version 2 secret in place of a file:
+gpsu can read its secrets from HashiCorp Vault or OpenBao, with no agent beside it. The `vault` block says how to reach Vault and log in. Each secret's `Vault` setting then names a key of a KV version 2 secret in place of its `File` setting:
 
 ```yaml
 vault:
@@ -261,8 +261,7 @@ servers:
   - name: r730xd
     host: idrac.example
     username: gpsu
-    password:
-      vault: {mount: secret, path: gpsu/r730xd, key: password}
+    passwordVault: {mount: secret, path: gpsu/r730xd, key: password}
     template: balanced
 ```
 
@@ -275,7 +274,7 @@ servers:
 
 gpsu logs in again when two thirds of a token's lease have passed, and never renews a token. So an AppRole secret ID must stay usable for as long as gpsu runs. A secret ID limited to one use, or a response-wrapped one, works only for the first login. `mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address needs `allowHTTP: true`, such as for a Vault Agent listener on the loopback address. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
 
-gpsu keeps its Vault token in memory only, and revokes it when it stops. It logs in again before the token's lease ends, and whenever Vault refuses it. It reads the PostgreSQL URI and the OIDC client secret once at startup, from `uri: {vault: ...}` and `clientSecret: {vault: ...}`. It reads each iDRAC password at every login, so a rotation in Vault reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
+gpsu keeps its Vault token in memory only, and revokes it when it stops. It logs in again before the token's lease ends, and whenever Vault refuses it. It reads the PostgreSQL URI and the OIDC client secret once at startup, from `uriVault` and `clientSecretVault`. It reads each iDRAC password at every login, so a rotation in Vault reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
 
 ## Supported hardware
 

@@ -1,5 +1,8 @@
 # Copy this file to gpsu.yaml beside it, and set your iDRAC's host and user.
 # Put the iDRAC password in secrets/idrac-password. Both stay out of git.
+# Another server gets its own password file, such as
+# secrets/other-idrac-password. List it under compose.yaml's secrets, and
+# name it with that server's passwordFile.
 metrics:
   listen: ":9465"
 store:
@@ -13,7 +16,7 @@ servers:
   - name: r730xd
     host: idrac.example
     username: gpsu-observer
-    password: {file: /run/secrets/idrac-password}
+    passwordFile: /run/secrets/idrac-password
     # Observe mode only reads sensors, so an iDRAC user with the User
     # privilege is enough.
     privilege: user
@@ -25,4 +28,4 @@ servers:
 # notifications:
 #   targets:
 #     - name: phone
-#       url: {file: /run/secrets/gotify-url}
+#       urlFile: /run/secrets/gotify-url

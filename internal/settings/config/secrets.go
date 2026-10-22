@@ -12,17 +12,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// SecretRef names where a secret comes from. Exactly one source is set.
-type SecretRef struct {
-	// Vault names a key of a KV version 2 secret in Vault or OpenBao. It
-	// needs the vault block.
-	Vault *VaultSecret `json:"vault,omitempty" yaml:"vault,omitempty"`
-
-	// File is a file holding the secret, such as a mounted Docker or
-	// Kubernetes secret.
-	File string `json:"file,omitempty" yaml:"file,omitempty"`
-}
-
 // VaultSecret names one key of a KV version 2 secret.
 type VaultSecret struct {
 	// Mount is where the KV engine is mounted. It defaults to "secret".
@@ -33,6 +22,24 @@ type VaultSecret struct {
 
 	// Key is the key within the secret.
 	Key string `json:"key" yaml:"key"`
+}
+
+// secretRef names where a secret comes from: a file or a key in Vault.
+// Exactly one is set.
+type secretRef struct {
+	// vault names a key of a KV version 2 secret in Vault or OpenBao. It
+	// needs the vault block.
+	vault *VaultSecret
+
+	// file is a file holding the secret, such as a mounted Docker or
+	// Kubernetes secret.
+	file string
+
+	// fileSetting names the setting that holds file, for errors.
+	fileSetting string
+
+	// vaultSetting names the setting that holds vault, for errors.
+	vaultSetting string
 }
 
 // resolvedSecret is a secret read from its file, or the key in Vault that
@@ -54,72 +61,116 @@ const defaultKVMount = "secret"
 // Secret reference errors.
 var (
 	// errSecretSources reports a reference with both or neither source.
-	errSecretSources = errors.New("set exactly one of file and vault")
+	errSecretSources = errors.New("set exactly one")
 
 	// errNoVault reports a reference to Vault without the vault block.
-	errNoVault = errors.New("vault needs the vault block")
+	errNoVault = errors.New("needs the vault block")
 )
+
+// newSecretRef names a secret set by a pair of settings, such as
+// passwordFile and passwordVault.
+//
+// Parameters:
+//   - setting: the settings' name without the File or Vault suffix.
+//   - file: the file, or "".
+//   - inVault: the key in Vault, or nil.
+//
+// Returns:
+//   - secretRef: the reference.
+func newSecretRef(setting, file string, inVault *VaultSecret) secretRef {
+	return secretRef{vault: inVault, file: file, fileSetting: setting + "File", vaultSetting: setting + "Vault"}
+}
+
+// both reports whether the setting names both sources.
+//
+// Returns:
+//   - bool: true when the file and the key in Vault are both set.
+func (r secretRef) both() bool {
+	return r.file != "" && r.vault != nil
+}
 
 // read resolves a reference. A file is read now, without surrounding space.
 // A key in Vault is left for gpsu to read when it starts.
 //
 // Parameters:
-//   - key: the setting's name, for errors.
 //   - readFile: reads the file.
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
 //   - resolvedSecret: the value, or the key in Vault.
-//   - error: [ErrInvalidSetting] for a reference [SecretRef.source] refuses,
+//   - error: [ErrInvalidSetting] for a reference [secretRef.source] refuses,
 //     or a file that cannot be read or is empty.
-func (r SecretRef) read(key string, readFile ReadFile, secrets *vault.Config) (resolvedSecret, error) {
-	resolved, err := r.source(key, secrets)
+func (r secretRef) read(readFile ReadFile, secrets *vault.Config) (resolvedSecret, error) {
+	resolved, err := r.source(secrets)
 	if err != nil || resolved.ref != nil {
 		return resolved, err
 	}
 
 	contents, err := readFile(resolved.file)
 	if err != nil {
-		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, key, err)
+		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, r.fileSetting, err)
 	}
 
 	resolved.value = secret.Secret(strings.TrimSpace(string(contents)))
 	if resolved.value == "" {
-		return resolvedSecret{}, fmt.Errorf("%w: %s: %w: %s", ErrInvalidSetting, key, errEmptyFile, resolved.file)
+		return resolvedSecret{}, fmt.Errorf(
+			"%w: %s: %w: %s", ErrInvalidSetting, r.fileSetting, errEmptyFile, resolved.file,
+		)
 	}
 
 	return resolved, nil
 }
 
+// set reports whether the setting names a source.
+//
+// Returns:
+//   - bool: true when the file or the key in Vault is set.
+func (r secretRef) set() bool {
+	return r.file != "" || r.vault != nil
+}
+
+// setting names the setting that is set: the file's, or else Vault's.
+//
+// Returns:
+//   - string: the setting's name.
+func (r secretRef) setting() string {
+	if r.file != "" {
+		return r.fileSetting
+	}
+
+	return r.vaultSetting
+}
+
 // source checks a reference and names its source, without reading it.
 //
 // Parameters:
-//   - key: the setting's name, for errors.
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
 //   - resolvedSecret: the file or the key in Vault.
 //   - error: [ErrInvalidSetting] for both or neither source, a reference to
 //     Vault without the vault block, or an unsafe path.
-func (r SecretRef) source(key string, secrets *vault.Config) (resolvedSecret, error) {
+func (r secretRef) source(secrets *vault.Config) (resolvedSecret, error) {
 	switch {
-	case (r.File == "") == (r.Vault == nil):
-		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, key, errSecretSources)
-	case r.Vault == nil:
-		return resolvedSecret{ref: nil, file: r.File, value: ""}, nil
+	case r.set() == r.both():
+		return resolvedSecret{}, fmt.Errorf(
+			"%w: %s or %s: %w", ErrInvalidSetting, r.fileSetting, r.vaultSetting, errSecretSources,
+		)
+	case r.vault == nil:
+		return resolvedSecret{ref: nil, file: r.file, value: ""}, nil
 	case secrets == nil:
-		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, key, errNoVault)
+		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, r.vaultSetting, errNoVault)
 	default:
 	}
 
-	ref := vault.Ref{Mount: r.Vault.Mount, Path: r.Vault.Path, Key: r.Vault.Key}
+	ref := vault.Ref{Mount: r.vault.Mount, Path: r.vault.Path, Key: r.vault.Key}
 	if ref.Mount == "" {
 		ref.Mount = defaultKVMount
 	}
 
 	err := ref.Validate()
 	if err != nil {
-		return resolvedSecret{}, fmt.Errorf("%w: %s.vault: %w", ErrInvalidSetting, key, err)
+		return resolvedSecret{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, r.vaultSetting, err)
 	}
 
 	return resolvedSecret{ref: &ref, file: "", value: ""}, nil

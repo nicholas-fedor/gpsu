@@ -21,28 +21,36 @@ func TestSecretRefSource(t *testing.T) {
 
 	secrets := &vault.Config{}
 
-	resolved, err := SecretRef{Vault: nil, File: "/run/secrets/p"}.source("password", nil)
+	resolved, err := newSecretRef("password", "/run/secrets/p", nil).source(nil)
 	require.NoError(t, err)
 	assert.Equal(t, "/run/secrets/p", resolved.file)
 	assert.Nil(t, resolved.ref)
 
-	inVault := SecretRef{Vault: &VaultSecret{Mount: "", Path: "gpsu/a", Key: "p"}, File: ""}
+	inVault := newSecretRef("password", "", &VaultSecret{Mount: "", Path: "gpsu/a", Key: "p"})
 
-	resolved, err = inVault.source("password", secrets)
+	resolved, err = inVault.source(secrets)
 	require.NoError(t, err)
 	assert.Empty(t, resolved.file)
 	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/a", Key: "p"}, resolved.ref)
 
 	for name, test := range map[string]struct {
 		secrets *vault.Config
-		ref     SecretRef
+		want    string
+		ref     secretRef
 	}{
-		"both":     {ref: SecretRef{Vault: &VaultSecret{Mount: "", Path: "a", Key: "p"}, File: "f"}, secrets: secrets},
-		"neither":  {ref: SecretRef{Vault: nil, File: ""}, secrets: secrets},
-		"no block": {ref: SecretRef{Vault: &VaultSecret{Mount: "", Path: "a", Key: "p"}, File: ""}, secrets: nil},
+		"both": {
+			ref:     newSecretRef("password", "f", &VaultSecret{Mount: "", Path: "a", Key: "p"}),
+			secrets: secrets, want: "passwordFile or passwordVault",
+		},
+		"neither": {ref: newSecretRef("password", "", nil), secrets: secrets, want: "passwordFile or passwordVault"},
+		"no block": {
+			ref:     newSecretRef("password", "", &VaultSecret{Mount: "", Path: "a", Key: "p"}),
+			secrets: nil, want: "passwordVault",
+		},
 	} {
-		_, err = test.ref.source("password", test.secrets)
+		_, err = test.ref.source(test.secrets)
 		require.ErrorIs(t, err, ErrInvalidSetting, name)
+		assert.ErrorContains(t, err, test.want, name)
 	}
 }
 
@@ -54,17 +62,18 @@ func TestSecretRefRead(t *testing.T) {
 
 	read := filesOf(map[string]string{"secret": "  s3cret\n", "empty": "\n"})
 
-	resolved, err := SecretRef{Vault: nil, File: "secret"}.read("api.oidc.clientSecret", read, nil)
+	resolved, err := newSecretRef("api.oidc.clientSecret", "secret", nil).read(read, nil)
 	require.NoError(t, err)
 	assert.Equal(t, secret.Secret("s3cret"), resolved.value)
 
 	for _, file := range []string{"empty", "missing"} {
-		_, err = SecretRef{Vault: nil, File: file}.read("api.oidc.clientSecret", read, nil)
+		_, err = newSecretRef("api.oidc.clientSecret", file, nil).read(read, nil)
 		require.ErrorIs(t, err, ErrInvalidSetting, file)
+		require.ErrorContains(t, err, "api.oidc.clientSecretFile", file)
 	}
 
-	resolved, err = SecretRef{Vault: &VaultSecret{Mount: "kv", Path: "a", Key: "k"}, File: ""}.read(
-		"api.oidc.clientSecret", read, &vault.Config{},
+	resolved, err = newSecretRef("api.oidc.clientSecret", "", &VaultSecret{Mount: "kv", Path: "a", Key: "k"}).read(
+		read, &vault.Config{},
 	)
 	require.NoError(t, err)
 	assert.Empty(t, resolved.value)

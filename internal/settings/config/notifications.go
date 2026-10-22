@@ -26,15 +26,21 @@ type NotificationSettings struct {
 	// Empty allows every service.
 	Services []string `json:"services,omitempty" yaml:"services,omitempty"`
 
-	// Key is where the key that seals targets set in the web UI comes from:
-	// at least 32 random characters, such as from openssl rand -base64 48.
-	// Without it, the web UI cannot add or change targets.
-	Key *SecretRef `json:"key,omitempty" yaml:"key,omitempty"`
+	// KeyVault names the key's key in Vault, in place of KeyFile.
+	KeyVault *VaultSecret `json:"keyVault,omitempty" yaml:"keyVault,omitempty"`
 
-	// PreviousKeys are keys that sealed older targets. Targets sealed under
-	// one are sealed again under Key when gpsu starts, so a key can be
-	// rotated.
-	PreviousKeys []SecretRef `json:"previousKeys,omitempty" yaml:"previousKeys,omitempty"`
+	// KeyFile is a file holding the key that seals targets set in the web
+	// UI. The key is at least 32 random characters, such as from openssl
+	// rand -base64 48. Without it, the web UI cannot add or change targets.
+	KeyFile string `json:"keyFile,omitempty" yaml:"keyFile,omitempty"`
+
+	// PreviousKeyFiles are files holding keys that sealed older targets.
+	// Targets sealed under one are sealed again under the key when gpsu
+	// starts, so a key can be rotated.
+	PreviousKeyFiles []string `json:"previousKeyFiles,omitempty" yaml:"previousKeyFiles,omitempty"`
+
+	// PreviousKeyVault names previous keys in Vault, beside PreviousKeyFiles.
+	PreviousKeyVault []VaultSecret `json:"previousKeyVault,omitempty" yaml:"previousKeyVault,omitempty"`
 
 	// Targets are where notifications go.
 	Targets []NotificationTarget `json:"targets" yaml:"targets"`
@@ -42,9 +48,13 @@ type NotificationSettings struct {
 
 // NotificationTarget is one place notifications go.
 type NotificationTarget struct {
-	// URL is where the target's shoutrrr URL comes from. The URL holds the
+	// URLVault names the target's shoutrrr URL's key in Vault, in place of
+	// URLFile.
+	URLVault *VaultSecret `json:"urlVault,omitempty" yaml:"urlVault,omitempty"`
+
+	// URLFile is a file holding the target's shoutrrr URL. The URL holds the
 	// target's credentials, so it is kept like any other secret.
-	URL SecretRef `json:"url" yaml:"url"`
+	URLFile string `json:"urlFile,omitempty" yaml:"urlFile,omitempty"`
 
 	// Name names the target in logs.
 	Name string `json:"name" yaml:"name"`
@@ -145,6 +155,74 @@ func (s *NotificationSettings) Resolve(readFile ReadFile, secrets *vault.Config)
 	return resolved, nil
 }
 
+// keyRefs names the key and the previous keys, the key first.
+//
+// Returns:
+//   - []secretRef: the references. The first is the key, set or not.
+func (s *NotificationSettings) keyRefs() []secretRef {
+	refs := make([]secretRef, 0, 1+len(s.PreviousKeyFiles)+len(s.PreviousKeyVault))
+
+	refs = append(refs, newSecretRef("notifications.key", s.KeyFile, s.KeyVault))
+
+	for i, file := range s.PreviousKeyFiles {
+		setting := fmt.Sprintf("notifications.previousKeyFiles[%d]", i)
+
+		refs = append(refs, secretRef{vault: nil, file: file, fileSetting: setting, vaultSetting: setting})
+	}
+
+	for i := range s.PreviousKeyVault {
+		setting := fmt.Sprintf("notifications.previousKeyVault[%d]", i)
+
+		refs = append(refs, secretRef{
+			vault: &s.PreviousKeyVault[i], file: "", fileSetting: setting, vaultSetting: setting,
+		})
+	}
+
+	return refs
+}
+
+// keys resolves the key and the previous keys. A key from a file must be
+// long enough to seal with.
+//
+// Parameters:
+//   - readFile: reads the key files.
+//   - secrets: the vault block, or nil when there is none.
+//
+// Returns:
+//   - []Secret: the keys, the current one first, or nil without a key.
+//   - error: [ErrInvalidSetting] for previous keys without a key, or a key
+//     that cannot be read or is too short.
+func (s *NotificationSettings) keys(readFile ReadFile, secrets *vault.Config) ([]Secret, error) {
+	refs := s.keyRefs()
+	if !refs[0].set() {
+		if len(refs) > 1 {
+			return nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, refs[1].setting(), errNoKey)
+		}
+
+		return nil, nil
+	}
+
+	keys := make([]Secret, 0, len(refs))
+
+	for _, ref := range refs {
+		key, err := ref.read(readFile, secrets)
+		if err != nil {
+			return nil, err
+		}
+
+		if key.ref == nil {
+			_, err = seal.NewKey(key.value)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, ref.setting(), err)
+			}
+		}
+
+		keys = append(keys, Secret{Ref: key.ref, Value: key.value})
+	}
+
+	return keys, nil
+}
+
 // resolve validates one target and reads its URL from its file.
 //
 // Parameters:
@@ -170,7 +248,7 @@ func (t NotificationTarget) resolve(
 		}
 	}
 
-	url, err := t.URL.read(key+".url", readFile, secrets)
+	url, err := newSecretRef(key+".url", t.URLFile, t.URLVault).read(readFile, secrets)
 	if err != nil {
 		return Notification{}, err
 	}
@@ -185,51 +263,4 @@ func (t NotificationTarget) resolve(
 	}
 
 	return Notification{URLRef: url.ref, Target: target}, nil
-}
-
-// keys resolves the key and the previous keys. A key from a file must be
-// long enough to seal with.
-//
-// Parameters:
-//   - readFile: reads the key files.
-//   - secrets: the vault block, or nil when there is none.
-//
-// Returns:
-//   - []Secret: the keys, the current one first, or nil without a key.
-//   - error: [ErrInvalidSetting] for previous keys without a key, or a key
-//     that cannot be read or is too short.
-func (s *NotificationSettings) keys(readFile ReadFile, secrets *vault.Config) ([]Secret, error) {
-	if s.Key == nil {
-		if len(s.PreviousKeys) > 0 {
-			return nil, fmt.Errorf("%w: notifications.previousKeys: %w", ErrInvalidSetting, errNoKey)
-		}
-
-		return nil, nil
-	}
-
-	refs := append([]SecretRef{*s.Key}, s.PreviousKeys...)
-	keys := make([]Secret, 0, len(refs))
-
-	for i, ref := range refs {
-		setting := "notifications.key"
-		if i > 0 {
-			setting = fmt.Sprintf("notifications.previousKeys[%d]", i-1)
-		}
-
-		key, err := ref.read(setting, readFile, secrets)
-		if err != nil {
-			return nil, err
-		}
-
-		if key.ref == nil {
-			_, err = seal.NewKey(key.value)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, setting, err)
-			}
-		}
-
-		keys = append(keys, Secret{Ref: key.ref, Value: key.value})
-	}
-
-	return keys, nil
 }

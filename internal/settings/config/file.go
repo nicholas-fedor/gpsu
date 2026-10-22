@@ -67,13 +67,17 @@ type StoreSettings struct {
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
 
-	// URI is where the PostgreSQL connection URI comes from, such as the uri
-	// key of a CloudNativePG application secret.
-	URI *SecretRef `json:"uri,omitempty" yaml:"uri,omitempty"`
+	// URIVault names the PostgreSQL connection URI's key in Vault, in place
+	// of URIFile.
+	URIVault *VaultSecret `json:"uriVault,omitempty" yaml:"uriVault,omitempty"`
 
 	// Driver is "sqlite" for a local database file, or "postgres" for a remote
 	// database. The default is "sqlite".
 	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
+
+	// URIFile is a file holding the PostgreSQL connection URI, such as the
+	// uri key of a CloudNativePG application secret.
+	URIFile string `json:"uriFile,omitempty" yaml:"uriFile,omitempty"`
 
 	// Path is the SQLite database file. It must be on local block storage,
 	// since SQLite's write-ahead log does not work on network file systems.
@@ -108,8 +112,13 @@ type Server struct {
 	// Username is the BMC user name.
 	Username string `json:"username" yaml:"username"`
 
-	// Password is where the BMC password comes from.
-	Password SecretRef `json:"password" yaml:"password"`
+	// PasswordFile is a file holding the BMC password, such as a mounted
+	// Docker or Kubernetes secret.
+	PasswordFile string `json:"passwordFile,omitempty" yaml:"passwordFile,omitempty"`
+
+	// PasswordVault names the BMC password's key in Vault, in place of
+	// PasswordFile.
+	PasswordVault *VaultSecret `json:"passwordVault,omitempty" yaml:"passwordVault,omitempty"`
 
 	// Template names a built-in policy, in place of a custom one.
 	Template string `json:"template,omitempty" yaml:"template,omitempty"`
@@ -238,7 +247,7 @@ func DefaultLimits() control.Limits {
 // Returns:
 //   - Serve: the resolved configuration.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f File) Resolve(readFile ReadFile) (Serve, error) {
+func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 	if len(f.Servers) == 0 {
 		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
 	}
@@ -300,7 +309,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 // Returns:
 //   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f File) resolveBeside(rawRetention time.Duration, api *API) (besideSettings, error) {
+func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettings, error) {
 	backups, err := f.Backups.Resolve()
 	if err != nil {
 		return besideSettings{}, err
@@ -333,7 +342,7 @@ func (f File) resolveBeside(rawRetention time.Duration, api *API) (besideSetting
 // Returns:
 //   - []Target: the servers to control.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f File) resolveTargets(readFile ReadFile, secrets *vault.Config) ([]Target, error) {
+func (f *File) resolveTargets(readFile ReadFile, secrets *vault.Config) ([]Target, error) {
 	targets := make([]Target, 0, len(f.Servers))
 	names := make([]string, 0, len(f.Servers))
 
@@ -377,9 +386,9 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 	switch resolved.Driver {
 	case "", store.DriverSQLite:
 		resolved.Driver = store.DriverSQLite
-		resolved.Path, err = sqlitePath(s.Path, s.URI)
+		resolved.Path, err = sqlitePath(s.Path, s.uri())
 	case store.DriverPostgres:
-		resolved.URI, resolved.URIRef, err = postgresURI(s.Path, s.URI, readFile, secrets)
+		resolved.URI, resolved.URIRef, err = postgresURI(s.Path, s.uri(), readFile, secrets)
 	default:
 		err = fmt.Errorf("store.driver: %w %q, want sqlite or postgres", errUnknownValue, s.Driver)
 	}
@@ -614,7 +623,7 @@ func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Conf
 		return lanplus.Config{}, nil, err
 	}
 
-	password, err := s.Password.source("password", secrets)
+	password, err := newSecretRef("password", s.PasswordFile, s.PasswordVault).source(secrets)
 	if err != nil {
 		return lanplus.Config{}, nil, err
 	}
@@ -651,18 +660,14 @@ func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Conf
 //   - secret.Secret: the URI, or "" when it is in Vault.
 //   - *vault.Ref: the URI's key in Vault, or nil for a file.
 //   - error: a problem with the settings or the file.
-func postgresURI(path string, uri *SecretRef, readFile ReadFile, secrets *vault.Config) (
+func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.Config) (
 	secret.Secret, *vault.Ref, error,
 ) {
-	switch {
-	case path != "":
+	if path != "" {
 		return "", nil, fmt.Errorf("store.path: %w", errOtherDriver)
-	case uri == nil:
-		return "", nil, fmt.Errorf("store.uri: %w", errMissing)
-	default:
 	}
 
-	resolved, err := uri.read("store.uri", readFile, secrets)
+	resolved, err := uri.read(readFile, secrets)
 	if err != nil {
 		return "", nil, err
 	}
@@ -679,10 +684,10 @@ func postgresURI(path string, uri *SecretRef, readFile ReadFile, secrets *vault.
 // Returns:
 //   - string: the file.
 //   - error: a path with a "?", or a URI.
-func sqlitePath(path string, uri *SecretRef) (string, error) {
+func sqlitePath(path string, uri secretRef) (string, error) {
 	switch {
-	case uri != nil:
-		return "", fmt.Errorf("store.uri: %w", errOtherDriver)
+	case uri.set():
+		return "", fmt.Errorf("store.uriFile or store.uriVault: %w", errOtherDriver)
 	case path == "":
 		return DefaultStorePath, nil
 	case strings.ContainsRune(path, '?'):
@@ -690,4 +695,12 @@ func sqlitePath(path string, uri *SecretRef) (string, error) {
 	default:
 		return path, nil
 	}
+}
+
+// uri names where the PostgreSQL connection URI comes from.
+//
+// Returns:
+//   - secretRef: the URI's file or key in Vault.
+func (s StoreSettings) uri() secretRef {
+	return newSecretRef("store.uri", s.URIFile, s.URIVault)
 }

@@ -47,8 +47,12 @@ type OIDCSettings struct {
 	// ClientID is the web client's ID.
 	ClientID string `json:"clientID" yaml:"clientID"` //nolint:tagliatelle // "ID" is an initialism.
 
-	// ClientSecret is where the web client's secret comes from.
-	ClientSecret SecretRef `json:"clientSecret" yaml:"clientSecret"`
+	// ClientSecretFile is a file holding the web client's secret.
+	ClientSecretFile string `json:"clientSecretFile,omitempty" yaml:"clientSecretFile,omitempty"`
+
+	// ClientSecretVault names the web client's secret's key in Vault, in
+	// place of ClientSecretFile.
+	ClientSecretVault *VaultSecret `json:"clientSecretVault,omitempty" yaml:"clientSecretVault,omitempty"`
 
 	// CLI are the public clients whose access tokens the API accepts.
 	CLI []CLIClient `json:"cli,omitempty" yaml:"cli,omitempty"`
@@ -136,7 +140,9 @@ func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, e
 		return nil, err
 	}
 
-	clientSecret, err := s.OIDC.ClientSecret.read("api.oidc.clientSecret", readFile, secrets)
+	clientSecret, err := newSecretRef("api.oidc.clientSecret", s.OIDC.ClientSecretFile, s.OIDC.ClientSecretVault).read(
+		readFile, secrets,
+	)
 	if err != nil {
 		return nil, err
 	}

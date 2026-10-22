@@ -31,19 +31,19 @@ func TestLoadServeVault(t *testing.T) {
     tokenFile: /var/run/secrets/vault/token
 store:
   driver: postgres
-  uri: {vault: {path: gpsu/database, key: uri}}
+  uriVault: {path: gpsu/database, key: uri}
 api:
   publicURL: https://gpsu.example
   oidc:
     issuer: https://id.example
     clientID: gpsu
-    clientSecret: {vault: {mount: kv, path: gpsu/oidc, key: secret}}
+    clientSecretVault: {mount: kv, path: gpsu/oidc, key: secret}
   roles: {admins: [admins]}
 servers:
   - name: r730xd
     host: idrac.example
     username: gpsu
-    password: {vault: {path: gpsu/r730xd, key: password}}
+    passwordVault: {path: gpsu/r730xd, key: password}
     template: quiet
 `,
 		"ca.pem": testCA,
@@ -73,21 +73,21 @@ func TestLoadServeVaultRejects(t *testing.T) {
 
 	const (
 		vaultBlock = "vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}\n"
-		server     = "servers:\n  - {name: n, host: h, username: u, template: quiet, password: "
+		server     = "servers:\n  - {name: n, host: h, username: u, template: quiet, "
 	)
 
 	tests := map[string]string{
-		"no vault block":    server + "{vault: {path: p, key: k}}}\n",
-		"both sources":      vaultBlock + server + "{file: password, vault: {path: p, key: k}}}\n",
+		"no vault block":    server + "passwordVault: {path: p, key: k}}\n",
+		"both sources":      vaultBlock + server + "passwordFile: password, passwordVault: {path: p, key: k}}\n",
 		"no source":         server + "{}}\n",
-		"no key":            vaultBlock + server + "{vault: {path: p}}}\n",
-		"unsafe path":       vaultBlock + server + "{vault: {path: ../p, key: k}}}\n",
-		"plain http":        "vault: {address: http://vault.example, auth: {method: token, tokenFile: /t}}\n" + server + "{file: password}}\n",
-		"unknown method":    "vault: {address: https://vault.example, auth: {method: ldap}}\n" + server + "{file: password}}\n",
-		"no role":           "vault: {address: https://vault.example, auth: {method: jwt, tokenFile: /t}}\n" + server + "{file: password}}\n",
-		"missing CA":        "vault: {address: https://vault.example, caFile: missing, auth: {method: token, tokenFile: /t}}\n" + server + "{file: password}}\n",
-		"zero timeout":      "vault: {address: https://vault.example, timeout: 0s, auth: {method: token, tokenFile: /t}}\n" + server + "{file: password}}\n",
-		"URI with no block": "store: {driver: postgres, uri: {vault: {path: p, key: k}}}\n" + server + "{file: password}}\n",
+		"no key":            vaultBlock + server + "passwordVault: {path: p}}\n",
+		"unsafe path":       vaultBlock + server + "passwordVault: {path: ../p, key: k}}\n",
+		"plain http":        "vault: {address: http://vault.example, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
+		"unknown method":    "vault: {address: https://vault.example, auth: {method: ldap}}\n" + server + "passwordFile: password}\n",
+		"no role":           "vault: {address: https://vault.example, auth: {method: jwt, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
+		"missing CA":        "vault: {address: https://vault.example, caFile: missing, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
+		"zero timeout":      "vault: {address: https://vault.example, timeout: 0s, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
+		"URI with no block": "store: {driver: postgres, uriVault: {path: p, key: k}}\n" + server + "passwordFile: password}\n",
 	}
 
 	for name, config := range tests {

@@ -137,10 +137,10 @@ type Editor struct {
 
 // ConfigSnippet is an example notifications block of the configuration file.
 const ConfigSnippet = `notifications:
-  key: {file: /run/secrets/notify-key}
+  keyFile: /run/secrets/notify-key
   targets:
     - name: phone
-      url: {file: /run/secrets/gotify}
+      urlFile: /run/secrets/gotify
       minSeverity: warning`
 
 // Severities are the minimum severities a target can have.

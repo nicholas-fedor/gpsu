@@ -47,7 +47,7 @@ func TestNotificationsPage(t *testing.T) {
 		">Config<", ">Enter URL again<", "Web UI · off", `href="/settings/notifications?edit=t1"`,
 		`action="/settings/notifications/config-phone/test"`, `href="/older"`, "phone sent · team failed",
 		`popovertarget="reasons-n1"`, "Edit target · team", `formaction="/settings/notifications/t1/test"`,
-		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`, "gotify}\n      minSeverity: warning",
+		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`, "/run/secrets/gotify\n      minSeverity: warning",
 		"A scheduled backup fails", "Add target",
 	} {
 		assert.Contains(t, html, part)

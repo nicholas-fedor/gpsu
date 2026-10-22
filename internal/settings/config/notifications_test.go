@@ -19,7 +19,7 @@ import (
 const gotifyURL = "gotify://gotify.lan/Aabcdefghijklmn?useheader=yes"
 
 // notificationServer is a server entry for the notification tests.
-const notificationServer = "servers:\n  - {name: n, host: h, username: u, template: quiet, password: {file: password}}\n"
+const notificationServer = "servers:\n  - {name: n, host: h, username: u, template: quiet, passwordFile: password}\n"
 
 // TestLoadServeNotifications covers the notifications block. A URL from a
 // file is read. A URL in Vault is left for gpsu to read when it starts. The
@@ -33,8 +33,8 @@ func TestLoadServeNotifications(t *testing.T) {
 notifications:
   services: [gotify, ntfy]
   targets:
-    - {name: phone, url: {file: gotify-url}, minSeverity: warning}
-    - {name: team, url: {vault: {path: gpsu/ntfy, key: url}}}
+    - {name: phone, urlFile: gotify-url, minSeverity: warning}
+    - {name: team, urlVault: {path: gpsu/ntfy, key: url}}
 ` + notificationServer,
 		"gotify-url": gotifyURL + "\n",
 		"password":   "p",
@@ -65,12 +65,12 @@ func TestLoadServeNotificationsRejects(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]string{
-		"no name":          "notifications: {targets: [{url: {file: gotify-url}}]}\n",
-		"duplicate name":   "notifications: {targets: [{name: a, url: {file: gotify-url}}, {name: a, url: {file: gotify-url}}]}\n",
-		"unknown severity": "notifications: {targets: [{name: a, url: {file: gotify-url}, minSeverity: loud}]}\n",
+		"no name":          "notifications: {targets: [{urlFile: gotify-url}]}\n",
+		"duplicate name":   "notifications: {targets: [{name: a, urlFile: gotify-url}, {name: a, urlFile: gotify-url}]}\n",
+		"unknown severity": "notifications: {targets: [{name: a, urlFile: gotify-url, minSeverity: loud}]}\n",
 		"no URL":           "notifications: {targets: [{name: a, url: {}}]}\n",
-		"unknown service":  "notifications: {targets: [{name: a, url: {file: other-url}}]}\n",
-		"refused service":  "notifications: {services: [ntfy], targets: [{name: a, url: {file: gotify-url}}]}\n",
+		"unknown service":  "notifications: {targets: [{name: a, urlFile: other-url}]}\n",
+		"refused service":  "notifications: {services: [ntfy], targets: [{name: a, urlFile: gotify-url}]}\n",
 	}
 
 	for name, config := range tests {
@@ -98,8 +98,9 @@ func TestLoadServeNotificationKeys(t *testing.T) {
 
 	files["config.yaml"] = `vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}
 notifications:
-  key: {file: key}
-  previousKeys: [{file: old}, {vault: {path: gpsu/old-key, key: key}}]
+  keyFile: key
+  previousKeyFiles: [old]
+  previousKeyVault: [{path: gpsu/old-key, key: key}]
   targets: []
 ` + notificationServer
 
@@ -112,9 +113,9 @@ notifications:
 	}, serve.Notifications.Keys)
 
 	for name, config := range map[string]string{
-		"short key":        "notifications: {key: {file: short}, targets: []}\n",
-		"previous, no key": "notifications: {previousKeys: [{file: old}], targets: []}\n",
-		"missing key file": "notifications: {key: {file: missing}, targets: []}\n",
+		"short key":        "notifications: {keyFile: short, targets: []}\n",
+		"previous, no key": "notifications: {previousKeyFiles: [old], targets: []}\n",
+		"missing key file": "notifications: {keyFile: missing, targets: []}\n",
 	} {
 		files["config.yaml"] = config + notificationServer
 

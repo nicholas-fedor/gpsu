@@ -17,7 +17,7 @@ import (
 // serveConfig is a valid configuration file with one server that is not in
 // observe mode.
 const serveConfig = `servers:
-  - {name: r730xd, host: idrac.example, username: gpsu, password: {file: password}, template: quiet}
+  - {name: r730xd, host: idrac.example, username: gpsu, passwordFile: password, template: quiet}
 `
 
 // resolveServe binds the serve flags to a fresh flag set and parses args. It
