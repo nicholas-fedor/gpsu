@@ -56,6 +56,9 @@ type Client struct {
 	// backoff is the wait after the next refused login.
 	backoff time.Duration
 
+	// fallbackWait bounds resolving the password once one was accepted.
+	fallbackWait time.Duration
+
 	// failing reports that the last login failed, so a run of failures is
 	// logged once.
 	failing bool
@@ -124,6 +127,11 @@ const (
 	// MaxLoginBackoff is the longest wait between refused logins.
 	MaxLoginBackoff = 16 * time.Minute
 
+	// FallbackWait bounds resolving the password once one was accepted. A
+	// slow source, such as a secret manager that hangs, then falls back to
+	// the accepted password in time to hand fan control back.
+	FallbackWait = 2 * time.Second
+
 	// loginBackoffGrowth multiplies the wait after each refused login.
 	loginBackoffGrowth = 2
 )
@@ -146,7 +154,7 @@ var _ ipmi.Sender = (*Client)(nil)
 func NewClient(cfg Config, log Logger) *Client {
 	return &Client{
 		log: log, retryAt: time.Time{}, refused: nil, session: nil, accepted: "", cfg: cfg,
-		backoff: LoginBackoff, failing: false, mu: sync.Mutex{},
+		backoff: LoginBackoff, fallbackWait: FallbackWait, failing: false, mu: sync.Mutex{},
 	}
 }
 
@@ -219,7 +227,8 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 
 // login opens a session with the password resolved now. It falls back to the
 // last accepted password when the source fails or the BMC refuses the new
-// one.
+// one. Once a password was accepted, resolving waits at most
+// [FallbackWait].
 //
 // Parameters:
 //   - ctx: cancellation and deadline for opening the session.
@@ -229,7 +238,16 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 //   - error: a failure to resolve the password with none accepted before, or
 //     a failure to open the session.
 func (c *Client) login(ctx context.Context) (*Session, error) {
-	password, err := c.cfg.Password.Resolve(ctx)
+	resolveCtx := ctx
+
+	if c.accepted != "" {
+		var cancel context.CancelFunc
+
+		resolveCtx, cancel = context.WithTimeout(ctx, c.fallbackWait)
+		defer cancel()
+	}
+
+	password, err := c.cfg.Password.Resolve(resolveCtx)
 	if err != nil {
 		if c.accepted == "" {
 			return nil, fmt.Errorf("lanplus: password: %w", err)

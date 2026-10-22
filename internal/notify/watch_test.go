@@ -29,7 +29,8 @@ type ticker struct {
 	at time.Time
 }
 
-// next returns the next sample.
+// next returns the next sample. A reason other than "" or a failed read is
+// the policy's decision to hand off.
 //
 // Parameters:
 //   - mode: the mode in effect.
@@ -41,9 +42,12 @@ type ticker struct {
 func (k *ticker) next(mode control.Mode, reason control.Reason, readErr error) *control.Sample {
 	k.at = k.at.Add(10 * time.Second)
 
+	decided := reason != "" && reason != control.ReasonReadFailed && reason != control.ReasonOverride
+
 	return &control.Sample{
-		Time: k.at, ReadErr: readErr, Mode: mode, Decision: control.Decision{ControlTemp: 76.5},
-		Command: control.Command{Mode: mode, Reason: reason},
+		Time: k.at, ReadErr: readErr, Mode: mode, Sent: true,
+		Decision: control.Decision{ControlTemp: 76.5, Reason: reason, Handoff: decided},
+		Command:  control.Command{Mode: mode, Reason: reason},
 	}
 }
 

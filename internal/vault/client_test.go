@@ -4,6 +4,7 @@
 package vault
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -15,6 +16,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -493,4 +495,41 @@ func TestTimeout(t *testing.T) {
 	_, _, err := client.Read(t.Context(), testRef)
 	require.Error(t, err)
 	assert.Less(t, time.Since(start), 2*time.Second)
+}
+
+// TestReadDoesNotWait covers a read that hangs. Another read goes ahead
+// meanwhile, since the client holds no lock across a request.
+func TestReadDoesNotWait(t *testing.T) {
+	t.Parallel()
+
+	fake, client := newFake(t)
+	stalled := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if strings.Contains(request.URL.Path, "/slow") {
+			<-stalled
+		}
+
+		fake.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(func() {
+		close(stalled)
+		server.Close()
+	})
+
+	client.base.Host = server.Listener.Addr().String()
+	client.cfg.Timeout = 10 * time.Second
+
+	_, _, err := client.Read(t.Context(), testRef)
+	require.NoError(t, err, "log in first")
+
+	go func() { _, _, _ = client.Read(t.Context(), Ref{Mount: "secret", Path: "slow", Key: "password"}) }()
+
+	time.Sleep(50 * time.Millisecond)
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	value, _, err := client.Read(ctx, testRef)
+	require.NoError(t, err)
+	assert.Equal(t, secret.Secret("calvin"), value)
 }

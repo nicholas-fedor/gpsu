@@ -5,13 +5,11 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/diode"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -38,9 +36,6 @@ type timestamp struct{}
 const (
 	// bufferRecords is how many records the buffer holds before it drops.
 	bufferRecords = 1000
-
-	// bufferPoll is how often the buffer is drained.
-	bufferPoll = 10 * time.Millisecond
 )
 
 var _ control.Logger = (*logger)(nil)
@@ -71,13 +66,10 @@ func newLogger(writer io.Writer, settings config.Log) *logger {
 		})
 	}
 
-	buffer := diode.NewWriter(writer, bufferRecords, bufferPoll, func(missed int) {
-		_, _ = fmt.Fprintf(writer, "{\"level\":\"warn\",\"message\":\"Log records dropped\",\"missed\":%d}\n", missed)
-	})
+	held := newBuffer(writer, bufferRecords)
+	log := zerolog.New(held).Level(levels[settings.Level]).Hook(timestamp{})
 
-	log := zerolog.New(buffer).Level(levels[settings.Level]).Hook(timestamp{})
-
-	return &logger{buffer: buffer, log: log}
+	return &logger{buffer: held, log: log}
 }
 
 // Close writes the records the buffer holds.

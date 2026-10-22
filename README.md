@@ -51,7 +51,7 @@ Each server takes either a `template` or its own `policy`. The templates are `qu
 | `privilege` | The iDRAC privilege to log in with: `user`, `operator`, or `administrator`, the default |
 | `observe` | Decide and record fan speeds without sending them |
 
-The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan commands require it. A server in observe mode only reads its sensors. Its iDRAC account needs only the User privilege, with `privilege: user`. gpsu refuses a lower privilege for a server it controls.
+The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors, so its iDRAC account should need only that, with `privilege: user`. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
 
 gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor and fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
@@ -263,7 +263,7 @@ servers:
 | `approle` | `roleID` and `secretIDFile` | A host outside Kubernetes |
 | `token` | `tokenFile` with a Vault token, such as one Vault Agent keeps fresh | Development |
 
-`mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address needs `allowHTTP: true`, such as for a Vault Agent listener on the loopback address. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
+gpsu logs in again when two thirds of a token's lease have passed, and never renews a token. So an AppRole secret ID must stay usable for as long as gpsu runs. A secret ID limited to one use, or a response-wrapped one, works only for the first login. `mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address needs `allowHTTP: true`, such as for a Vault Agent listener on the loopback address. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
 
 gpsu keeps its Vault token in memory only, and revokes it when it stops. It logs in again before the token's lease ends, and whenever Vault refuses it. It reads the PostgreSQL URI and the OIDC client secret once at startup, from `uri: {vault: ...}` and `clientSecret: {vault: ...}`. It reads each iDRAC password at every login, so a rotation in Vault reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
 

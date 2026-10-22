@@ -58,6 +58,9 @@ type serverState struct {
 	// read counts the reads that worked in a row.
 	read int
 
+	// percent is the last manual speed sent, or 0 before any.
+	percent uint8
+
 	// unreadableSent reports that the failed reads were reported.
 	unreadableSent bool
 }
@@ -101,6 +104,10 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 		w.servers[server] = state
 	}
 
+	if sample.Mode == control.ModeManual && sample.Sent {
+		state.percent = sample.Command.Percent
+	}
+
 	w.readings(server, state, sample)
 	w.handoff(server, state, sample)
 }
@@ -133,7 +140,7 @@ func (w *Watch) event(server string, sample *control.Sample, severity Severity, 
 //   - Event: the event.
 func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 	event := w.event(server, sample, SeverityCritical, server+" handed fan control to the iDRAC",
-		fmt.Sprintf("Reason: %s. Control temperature %s °C.", reasonText(sample.Command.Reason),
+		fmt.Sprintf("Reason: %s. Control temperature %s °C.", reasonText(sample.Decision.Reason),
 			strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
 
 	if sample.Observe {
@@ -145,23 +152,25 @@ func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 	return event
 }
 
-// handoff reports a handoff to the iDRAC for temperature, and the return to
-// the curve. An override that hands control back is the user's own choice,
-// and is not reported.
+// handoff reports a handoff to the iDRAC that the policy decided, such as
+// for temperature, and the return to the curve. The governor also holds the
+// iDRAC in control for a while after failed reads. That hold is part of the
+// outage [Watch.readings] reports, so it is not a handoff here. An override
+// that hands control back is the user's own choice, and is not reported.
 //
 // Parameters:
 //   - server: the server's name.
 //   - state: what the watch remembers of it.
 //   - sample: the tick's sample.
 func (w *Watch) handoff(server string, state *serverState, sample *control.Sample) {
-	handedOff := sample.ReadErr == nil && sample.Override == nil && sample.Mode == control.ModeAuto
+	decided := sample.ReadErr == nil && sample.Override == nil && sample.Decision.Handoff
 
 	switch {
-	case handedOff && state.handoffSince.IsZero():
-		state.handoffSince, state.handoffReason = sample.Time, sample.Command.Reason
+	case decided && state.handoffSince.IsZero():
+		state.handoffSince, state.handoffReason = sample.Time, sample.Decision.Reason
 
 		w.sink.Notify(w.handedOff(server, sample))
-	case !handedOff && !state.handoffSince.IsZero() && sample.Mode == control.ModeManual:
+	case !state.handoffSince.IsZero() && sample.ReadErr == nil && sample.Mode == control.ModeManual:
 		title := server + " is back on its curve"
 		if sample.Observe {
 			title = server + " would be back on its curve"
@@ -193,13 +202,7 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 		if state.failed == failedToAlert && !state.unreadableSent {
 			state.unreadableSent = true
 
-			message := sample.ReadErr.Error() + ". gpsu hands fan control to the iDRAC until they read again."
-
-			if sample.Observe {
-				message = sample.ReadErr.Error() + "."
-			}
-
-			w.sink.Notify(w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read", message))
+			w.sink.Notify(w.unreadable(server, state, sample))
 		}
 
 		return
@@ -212,6 +215,36 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 			"After "+span(sample.Time.Sub(state.unreadableSince))+"."))
 
 		state.unreadableSent, state.unreadableSince = false, time.Time{}
+	}
+}
+
+// unreadable describes sensors that cannot be read. gpsu then hands control
+// to the iDRAC. When that handback fails too, the fans stay at the last
+// speed gpsu set, which is critical.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+//
+// Returns:
+//   - Event: the event.
+func (w *Watch) unreadable(server string, state *serverState, sample *control.Sample) Event {
+	switch {
+	case sample.Observe:
+		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read", sample.ReadErr.Error()+".")
+	case sample.SendErr != nil:
+		speed := "their last speed"
+		if state.percent > 0 {
+			speed = strconv.Itoa(int(state.percent)) + "%"
+		}
+
+		return w.event(server, sample, SeverityCritical, server+" cannot be read or handed back to the iDRAC",
+			sample.ReadErr.Error()+". gpsu could not reach the iDRAC to hand fan control back either. "+
+				"The fans stay at "+speed+" until it can.")
+	default:
+		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read",
+			sample.ReadErr.Error()+". gpsu handed fan control to the iDRAC until they read again.")
 	}
 }
 

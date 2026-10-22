@@ -126,3 +126,38 @@ func TestIsTerminal(t *testing.T) {
 
 	assert.False(t, isTerminal(file))
 }
+
+// closeCounter counts the times it is closed.
+type closeCounter struct {
+	bytes.Buffer
+
+	// closed counts the calls to Close.
+	closed int
+}
+
+// Close counts a call.
+//
+// Returns:
+//   - error: always nil.
+func (c *closeCounter) Close() error {
+	c.closed++
+
+	return nil
+}
+
+// TestLoggerLeavesWriterOpen covers closing a logger. Its writer, such as
+// the process's standard error, stays open for what comes after.
+func TestLoggerLeavesWriterOpen(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range []config.LogFormat{config.LogText, config.LogJSON} {
+		out := &closeCounter{Buffer: bytes.Buffer{}, closed: 0}
+
+		log := newLogger(out, config.Log{Level: config.LogInfo, Format: format})
+		log.Info(t.Context(), "Shown")
+		require.NoError(t, log.Close())
+
+		assert.Zero(t, out.closed, "%+v", format)
+		assert.Contains(t, out.String(), "Shown", "%+v", format)
+	}
+}

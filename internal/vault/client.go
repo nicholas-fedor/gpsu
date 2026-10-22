@@ -117,7 +117,8 @@ type Client struct {
 	// cfg is the configuration.
 	cfg Config
 
-	// mu serializes logins and guards the token.
+	// mu guards the token and its expiry. It is never held across a
+	// request.
 	mu sync.Mutex
 }
 
@@ -217,15 +218,17 @@ func New(cfg Config) (*Client, error) {
 //   - error: a failure to revoke.
 func (c *Client) Close(ctx context.Context) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 
-	if c.token == "" || c.cfg.Auth.Method == MethodToken {
+	issued := c.token
+
+	c.token = ""
+	c.mu.Unlock()
+
+	if issued == "" || c.cfg.Auth.Method == MethodToken {
 		return nil
 	}
 
-	_, err := c.do(ctx, http.MethodPost, "auth/token/revoke-self", c.token, nil)
-
-	c.token = ""
+	_, err := c.do(ctx, http.MethodPost, "auth/token/revoke-self", issued, nil)
 
 	return err
 }
@@ -246,9 +249,6 @@ func (c *Client) Read(ctx context.Context, ref Ref) (secret.Secret, int, error) 
 	if err != nil {
 		return "", 0, err
 	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
 
 	body, err := c.authorized(ctx, http.MethodGet, path)
 	if err != nil {
@@ -286,24 +286,66 @@ func (c *Client) Secret(ref Ref) Secret {
 //   - []byte: the response body.
 //   - error: the request's failure.
 func (c *Client) authorized(ctx context.Context, method, path string) ([]byte, error) {
-	err := c.ensureToken(ctx)
+	token, err := c.currentToken(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	body, err := c.do(ctx, method, path, c.token, nil)
+	body, err := c.do(ctx, method, path, token, nil)
 	if !errors.Is(err, ErrForbidden) {
 		return body, err
 	}
 
-	c.token = ""
+	c.forget(token)
 
-	err = c.ensureToken(ctx)
+	token, err = c.currentToken(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return c.do(ctx, method, path, c.token, nil)
+	return c.do(ctx, method, path, token, nil)
+}
+
+// currentToken returns a good token, logging in for a new one when needed.
+// A token from a file is read again each time, so the file's writer can
+// replace it. The lock guards only the token itself, never a request, so a
+// caller's deadline bounds every wait.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//
+// Returns:
+//   - secret.Secret: the token.
+//   - error: a failure to log in.
+func (c *Client) currentToken(ctx context.Context) (secret.Secret, error) {
+	if c.cfg.Auth.Method == MethodToken {
+		return c.cfg.Auth.readFile(ctx, c.cfg.Auth.TokenFile)
+	}
+
+	c.mu.Lock()
+
+	current, expires := c.token, c.expires
+	c.mu.Unlock()
+
+	if current != "" && (expires.IsZero() || time.Now().Before(expires)) {
+		return current, nil
+	}
+
+	issued, err := c.login(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.token, c.expires = issued.value, time.Time{}
+
+	if issued.lease > 0 {
+		c.expires = time.Now().Add(issued.lease * leaseShare / leaseParts)
+	}
+
+	return issued.value, nil
 }
 
 // do sends one request and checks its status.
@@ -357,52 +399,18 @@ func (c *Client) do(ctx context.Context, method, path string, token secret.Secre
 	return read, statusError(response.StatusCode, read)
 }
 
-// ensureToken logs in unless the current token is still good. A token from a
-// file is read again each time, so the file's writer can replace it.
+// forget drops a token Vault refused, unless another request already
+// replaced it.
 //
 // Parameters:
-//   - ctx: cancellation and deadline.
-//
-// Returns:
-//   - error: a failure to log in.
-func (c *Client) ensureToken(ctx context.Context) error {
-	if c.cfg.Auth.Method == MethodToken {
-		value, err := c.cfg.Auth.readFile(ctx, c.cfg.Auth.TokenFile)
-		if err != nil {
-			return err
-		}
+//   - refused: the token.
+func (c *Client) forget(refused secret.Secret) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-		c.token = value
-
-		return nil
+	if c.token == refused {
+		c.token = ""
 	}
-
-	if c.token != "" && (c.expires.IsZero() || time.Now().Before(c.expires)) {
-		return nil
-	}
-
-	payload, err := c.cfg.Auth.payload(ctx)
-	if err != nil {
-		return err
-	}
-
-	body, err := c.do(ctx, http.MethodPost, "auth/"+c.cfg.Auth.mount()+"/login", "", payload)
-	if err != nil {
-		return fmt.Errorf("log in with %s auth: %w", c.cfg.Auth.Method, err)
-	}
-
-	issued, err := decodeLogin(body)
-	if err != nil {
-		return fmt.Errorf("%w: log in with %s auth: %w", ErrResponse, c.cfg.Auth.Method, err)
-	}
-
-	c.token, c.expires = issued.value, time.Time{}
-
-	if issued.lease > 0 {
-		c.expires = time.Now().Add(issued.lease * leaseShare / leaseParts)
-	}
-
-	return nil
 }
 
 // headers sets the headers every request carries.
@@ -421,6 +429,33 @@ func (c *Client) headers(request *http.Request, token secret.Secret) {
 	if c.cfg.Namespace != "" {
 		request.Header.Set("X-Vault-Namespace", c.cfg.Namespace)
 	}
+}
+
+// login logs in with the configured auth method.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//
+// Returns:
+//   - token: the new token.
+//   - error: a credential file that cannot be read, or a failed login.
+func (c *Client) login(ctx context.Context) (token, error) {
+	payload, err := c.cfg.Auth.payload(ctx)
+	if err != nil {
+		return token{}, err
+	}
+
+	body, err := c.do(ctx, http.MethodPost, "auth/"+c.cfg.Auth.mount()+"/login", "", payload)
+	if err != nil {
+		return token{}, fmt.Errorf("log in with %s auth: %w", c.cfg.Auth.Method, err)
+	}
+
+	issued, err := decodeLogin(body)
+	if err != nil {
+		return token{}, fmt.Errorf("%w: log in with %s auth: %w", ErrResponse, c.cfg.Auth.Method, err)
+	}
+
+	return issued, nil
 }
 
 // Validate checks a configuration without contacting Vault.

@@ -413,3 +413,45 @@ func TestClientLogsUnreachableOnce(t *testing.T) {
 	assert.Equal(t, []string{"BMC login failed"}, log.messages("warn"))
 	assert.Zero(t, client.retryAt, "an unanswered login is no refusal")
 }
+
+// hanging is a password source that never answers until its context ends,
+// like a secret manager that hangs.
+type hanging struct{}
+
+// Resolve waits for ctx to end.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - secret.Secret: always "".
+//   - error: ctx's error.
+func (hanging) Resolve(ctx context.Context) (secret.Secret, error) {
+	<-ctx.Done()
+
+	return "", ctx.Err()
+}
+
+// TestClientHangingSource covers a password source that hangs once a
+// password was accepted. The login falls back to that password after a short
+// wait, well within the time a handback has.
+func TestClientHangingSource(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, rotatedPassword)
+	client := fix.client
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+
+	client.cfg.Password = hanging{}
+	client.fallbackWait = 50 * time.Millisecond
+
+	start := time.Now()
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), 2*time.Second)
+	assert.Contains(t, logOf(t, client).messages("warn"), "Password unavailable, using the last accepted one")
+}
