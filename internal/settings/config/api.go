@@ -140,7 +140,7 @@ func (s *APISettings) Resolve(readFile ReadFile) (*API, error) {
 	}
 
 	if len(s.Roles.Admins) == 0 && len(s.Roles.Operators) == 0 && len(s.Roles.Viewers) == 0 {
-		return nil, fmt.Errorf("%w: api.roles: %w", ErrInvalidSetting, errNoGroups)
+		return nil, fmt.Errorf("%w: rest.roles: %w", ErrInvalidSetting, errNoGroups)
 	}
 
 	listen := s.Listen
@@ -167,7 +167,7 @@ func (s *OIDCSettings) cli() ([]auth.Client, error) {
 
 	for i, client := range s.CLI {
 		if client.Issuer == "" || client.ClientID == "" {
-			return nil, fmt.Errorf("%w: api.oidc.cli[%d]: issuer and clientID: %w", ErrInvalidSetting, i, errMissing)
+			return nil, fmt.Errorf("%w: rest.oidc.cli[%d]: issuer and clientID: %w", ErrInvalidSetting, i, errMissing)
 		}
 
 		clients = append(clients, auth.Client{Issuer: client.Issuer, ID: client.ClientID, Secret: ""})
@@ -194,18 +194,18 @@ func (s *OIDCSettings) web(readFile ReadFile) (auth.Client, error) {
 		{key: "clientSecretFile", value: s.ClientSecretFile},
 	} {
 		if required.value == "" {
-			return auth.Client{}, fmt.Errorf("%w: api.oidc.%s: %w", ErrInvalidSetting, required.key, errMissing)
+			return auth.Client{}, fmt.Errorf("%w: rest.oidc.%s: %w", ErrInvalidSetting, required.key, errMissing)
 		}
 	}
 
 	contents, err := readFile(s.ClientSecretFile)
 	if err != nil {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecretFile: %w", ErrInvalidSetting, err)
+		return auth.Client{}, fmt.Errorf("%w: rest.oidc.clientSecretFile: %w", ErrInvalidSetting, err)
 	}
 
 	clientSecret := strings.TrimSpace(string(contents))
 	if clientSecret == "" {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecretFile: %w: %s",
+		return auth.Client{}, fmt.Errorf("%w: rest.oidc.clientSecretFile: %w: %s",
 			ErrInvalidSetting, errEmptyFile, s.ClientSecretFile)
 	}
 
@@ -223,7 +223,7 @@ func checkProxies(proxies []string) error {
 	for i, proxy := range proxies {
 		_, prefixErr := netip.ParsePrefix(proxy)
 		if prefixErr != nil && net.ParseIP(proxy) == nil {
-			return fmt.Errorf("%w: api.trustedProxies[%d]: %w: %q", ErrInvalidSetting, i, errProxy, proxy)
+			return fmt.Errorf("%w: rest.trustedProxies[%d]: %w: %q", ErrInvalidSetting, i, errProxy, proxy)
 		}
 	}
 
@@ -245,7 +245,7 @@ func parsePublicURL(raw string) (*url.URL, error) {
 	valid := err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" &&
 		strings.Trim(parsed.Path, "/") == "" && parsed.RawQuery == "" && parsed.Fragment == "" && parsed.User == nil
 	if !valid {
-		return nil, fmt.Errorf("%w: api.publicURL: %w: %q", ErrInvalidSetting, errPublicURL, raw)
+		return nil, fmt.Errorf("%w: rest.publicURL: %w: %q", ErrInvalidSetting, errPublicURL, raw)
 	}
 
 	parsed.Path = ""

@@ -15,7 +15,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/web/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
 )
 
 // TestAccessSettings covers the Access page's API: admins read, change, and
@@ -53,7 +54,7 @@ func TestAccessSettings(t *testing.T) {
 	response, body = fix.do(t, http.MethodGet, "/api/v1/me", viewer)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 	assert.True(t, me.Access.Can(access.SeeConnection), "the change applies to the next request")
@@ -74,9 +75,8 @@ func TestAccessSettings(t *testing.T) {
 func TestAccessFailures(t *testing.T) {
 	t.Parallel()
 
-	fix := newFixture(t)
 	failing := mocks.NewMockAccess(t)
-	fix.app.deps.Access = failing
+	fix := newFixture(t, func(deps *Deps) { deps.Access = failing })
 	admin := tokenFor(t, fix, "admin", "a", "admins")
 
 	broken := errors.New("database gone")
@@ -112,7 +112,7 @@ func TestReadOnlyToken(t *testing.T) {
 	code, body = send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"ci","duration":"1h"}`, operator)
 	require.Equal(t, http.StatusCreated, code, body)
 
-	var created CreatedToken
+	var created rest.CreatedToken
 
 	decode(t, body, &created)
 
@@ -121,7 +121,7 @@ func TestReadOnlyToken(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/me", personal)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 	assert.True(t, me.ReadOnly)
@@ -189,7 +189,7 @@ func TestOverrideActorHidden(t *testing.T) {
 		response, body := fix.do(t, http.MethodGet, "/api/v1/servers/r730xd", *header)
 		require.Equal(t, http.StatusOK, response.StatusCode)
 
-		var status ServerStatus
+		var status rest.ServerStatus
 
 		decode(t, body, &status)
 		require.NotNil(t, status.Override)
@@ -213,7 +213,7 @@ func TestHistoryRange(t *testing.T) {
 			fix.bearer(t, groups))
 		require.Equal(t, http.StatusOK, response.StatusCode, body)
 
-		var page HistoryPage
+		var page rest.HistoryPage
 
 		decode(t, body, &page)
 		assert.WithinDuration(t, time.Now().Add(-earliest), page.From, time.Minute, groups)

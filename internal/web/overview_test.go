@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -75,7 +76,7 @@ func TestSignOutForm(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/me", nil)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 

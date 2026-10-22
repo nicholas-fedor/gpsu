@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"context"
@@ -66,8 +66,8 @@ type OverrideRequest struct {
 
 // Audit actions of overrides.
 const (
-	actionOverrideSet   = "override-set"
-	actionOverrideClear = "override-clear"
+	ActionOverrideSet   = "override-set"
+	ActionOverrideClear = "override-clear"
 )
 
 // maxOverride is the longest an override may last, so a forgotten one ends.
@@ -85,7 +85,7 @@ var errBadOverride = fiber.NewError(fiber.StatusBadRequest,
 // Returns:
 //   - error: a 404 for a server gpsu does not control, or a failure to store
 //     the change.
-func (s *App) clearOverride(c fiber.Ctx) error {
+func (s *API) clearOverride(c fiber.Ctx) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
 		return errUnknownServer
@@ -96,7 +96,7 @@ func (s *App) clearOverride(c fiber.Ctx) error {
 		return fmt.Errorf("clear override: %w", err)
 	}
 
-	s.recordOn(c.Context(), authz.CallerOf(c).User.Subject, actionOverrideClear, name, "")
+	s.record(c.Context(), authz.CallerOf(c).User.Subject, ActionOverrideClear, name, "")
 
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -109,7 +109,7 @@ func (s *App) clearOverride(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 400 or 404 for a bad request, or a failure to store it.
-func (s *App) setOverride(c fiber.Ctx) error {
+func (s *API) setOverride(c fiber.Ctx) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
 		return errUnknownServer
@@ -152,7 +152,7 @@ func (s *App) setOverride(c fiber.Ctx) error {
 		return fmt.Errorf("set override: %w", err)
 	}
 
-	s.recordOn(c.Context(), actor, actionOverrideSet, name,
+	s.record(c.Context(), actor, ActionOverrideSet, name,
 		fmt.Sprintf("%s %g%% for %s", override.Kind, override.Percent, duration))
 
 	return c.JSON(override)

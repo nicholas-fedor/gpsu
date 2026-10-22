@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // site is the API for the daemon's lifetime. A nil *site is no API, and
@@ -57,7 +58,7 @@ type site struct {
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg config.Serve, past *history, overrides web.Overrides,
+	ctx context.Context, cfg config.Serve, past *history, overrides rest.Overrides,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.

@@ -11,7 +11,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/web"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // overrideBook applies overrides to the controllers and keeps them in the
@@ -34,7 +34,7 @@ const (
 	keyExpires = "expires"
 )
 
-var _ web.Overrides = (*overrideBook)(nil)
+var _ rest.Overrides = (*overrideBook)(nil)
 
 // errUnknownServer reports an override for a server gpsu does not control.
 var errUnknownServer = errors.New("serve: unknown server")

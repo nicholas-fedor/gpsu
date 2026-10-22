@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/web/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
 )
 
 // record stores ticks of r730xd in the fixture's database, one a minute up
@@ -122,9 +122,8 @@ func TestReadings(t *testing.T) {
 func TestReadingsFailures(t *testing.T) {
 	t.Parallel()
 
-	fix := newFixture(t)
 	failing := mocks.NewMockCharts(t)
-	fix.app.deps.Charts = failing
+	fix := newFixture(t, func(deps *Deps) { deps.Charts = failing })
 	viewer := fix.bearer(t, "viewers")
 
 	broken := errors.New("database gone")

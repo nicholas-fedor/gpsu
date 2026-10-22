@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"context"
@@ -58,7 +58,7 @@ var errBadReadings = fiber.NewError(fiber.StatusBadRequest,
 // Returns:
 //   - error: a 400, 403, or 404 for a request that cannot be answered, or a
 //     failed query.
-func (s *App) readings(c fiber.Ctx) error {
+func (s *API) readings(c fiber.Ctx) error {
 	query, err := readingsQuery(c)
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func (s *App) readings(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a server gpsu does not control, or a failed query.
-func (s *App) seriesCatalog(c fiber.Ctx) error {
+func (s *API) seriesCatalog(c fiber.Ctx) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
 		return errUnknownServer

@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // tokenFor returns a command-line token's header for a registered user.
@@ -124,7 +125,7 @@ func TestDisableTakesEffectAtOnce(t *testing.T) {
 	code, body := send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cron","duration":"24h"}`, user)
 	require.Equal(t, http.StatusCreated, code, body)
 
-	var created CreatedToken
+	var created rest.CreatedToken
 
 	decode(t, body, &created)
 
@@ -169,7 +170,7 @@ func TestPersonalTokens(t *testing.T) {
 	code, body := send(t, fix, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"cron","duration":"24h"}`, user)
 	require.Equal(t, http.StatusCreated, code, body)
 
-	var created CreatedToken
+	var created rest.CreatedToken
 
 	decode(t, body, &created)
 	assert.True(t, strings.HasPrefix(created.Secret, users.TokenPrefix))
@@ -219,7 +220,7 @@ func TestLoginsAndSignOut(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/users/me/logins", first)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 
-	var logins []LoginView
+	var logins []rest.LoginView
 
 	decode(t, body, &logins)
 	require.Len(t, logins, 2)

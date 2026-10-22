@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // send sends a request with a body and the given headers.
@@ -75,7 +76,7 @@ func TestOverrides(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/servers/r730xd", admin)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 
-	var status ServerStatus
+	var status rest.ServerStatus
 
 	decode(t, body, &status)
 	require.NotNil(t, status.Override)
@@ -92,8 +93,8 @@ func TestOverrides(t *testing.T) {
 	events, err := fix.history.Events(t.Context(), 10)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
-	assert.Equal(t, actionOverrideClear, events[0].Action)
-	assert.Equal(t, actionOverrideSet, events[1].Action)
+	assert.Equal(t, rest.ActionOverrideClear, events[0].Action)
+	assert.Equal(t, rest.ActionOverrideSet, events[1].Action)
 	assert.Equal(t, "r730xd", events[1].Server)
 	assert.Equal(t, "cli-user", events[1].Actor)
 	assert.Equal(t, "fixed 40% for 30m0s", events[1].Detail)
@@ -138,7 +139,7 @@ func TestOverridesRefused(t *testing.T) {
 
 	_, body := fix.do(t, http.MethodGet, "/api/v1/me", nil)
 
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 

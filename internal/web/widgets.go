@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -226,9 +227,9 @@ func (b *widgetBuilder) eventOf(event *store.Event) (ui.EventView, bool) {
 	at := event.Time.In(b.location).Format(layout)
 
 	switch event.Action {
-	case actionOverrideSet:
+	case rest.ActionOverrideSet:
 		return ui.EventView{Time: at, Label: "Override", Detail: detail, Tone: ui.ToneInfo}, true
-	case actionOverrideClear:
+	case rest.ActionOverrideClear:
 		return ui.EventView{Time: at, Label: "Override ended", Detail: detail, Tone: ui.ToneNormal}, true
 	default:
 		return ui.EventView{}, false

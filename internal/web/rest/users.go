@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"bytes"
@@ -105,7 +105,7 @@ var (
 //
 // Returns:
 //   - error: a 400, 404, or 409 for a change that fails.
-func (s *App) changeUser(c fiber.Ctx) error {
+func (s *API) changeUser(c fiber.Ctx) error {
 	var request UserChangeRequest
 
 	err := decodeStrict(c.Body(), &request)
@@ -135,7 +135,7 @@ func (s *App) changeUser(c fiber.Ctx) error {
 // Returns:
 //   - error: a 400 for a request that cannot be applied, or a 403 for a role
 //     that may not create tokens.
-func (s *App) createToken(c fiber.Ctx) error {
+func (s *API) createToken(c fiber.Ctx) error {
 	if !authz.CallerOf(c).Access.Can(access.CreateTokens) {
 		return authz.ErrForbidden
 	}
@@ -167,7 +167,7 @@ func (s *App) createToken(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a token that is not the user's.
-func (s *App) deleteToken(c fiber.Ctx) error {
+func (s *API) deleteToken(c fiber.Ctx) error {
 	err := s.deps.Users.DeleteToken(c.Context(), authz.CallerOf(c).User.Subject, subjectOf(c), c.Params("id"))
 	if err != nil {
 		return userError(err, errUnknownUser)
@@ -183,7 +183,7 @@ func (s *App) deleteToken(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a user that does not exist.
-func (s *App) getUser(c fiber.Ctx) error {
+func (s *API) getUser(c fiber.Ctx) error {
 	user, err := s.deps.Users.Get(c.Context(), subjectOf(c))
 	if err != nil {
 		return userError(err, errUnknownUser)
@@ -199,7 +199,7 @@ func (s *App) getUser(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) listLogins(c fiber.Ctx) error {
+func (s *API) listLogins(c fiber.Ctx) error {
 	logins, err := s.deps.Users.Logins(c.Context(), subjectOf(c))
 	if err != nil {
 		return fmt.Errorf("list logins: %w", err)
@@ -227,7 +227,7 @@ func (s *App) listLogins(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) listTokens(c fiber.Ctx) error {
+func (s *API) listTokens(c fiber.Ctx) error {
 	tokens, err := s.deps.Users.Tokens(c.Context(), subjectOf(c))
 	if err != nil {
 		return fmt.Errorf("list tokens: %w", err)
@@ -243,7 +243,7 @@ func (s *App) listTokens(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) listUsers(c fiber.Ctx) error {
+func (s *API) listUsers(c fiber.Ctx) error {
 	listed, err := s.deps.Users.List(c.Context())
 	if err != nil {
 		return fmt.Errorf("list users: %w", err)
@@ -259,7 +259,7 @@ func (s *App) listUsers(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) getPreferences(c fiber.Ctx) error {
+func (s *API) getPreferences(c fiber.Ctx) error {
 	preferences, err := s.deps.Users.Preferences(c.Context(), authz.CallerOf(c).User.Subject)
 	if err != nil {
 		return fmt.Errorf("read preferences: %w", err)
@@ -276,7 +276,7 @@ func (s *App) getPreferences(c fiber.Ctx) error {
 // Returns:
 //   - error: a 400 for preferences that cannot be applied, or a failed
 //     statement.
-func (s *App) putPreferences(c fiber.Ctx) error {
+func (s *API) putPreferences(c fiber.Ctx) error {
 	var preferences users.Preferences
 
 	err := decodeStrict(c.Body(), &preferences)
@@ -303,7 +303,7 @@ func (s *App) putPreferences(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a login that is not the user's.
-func (s *App) revokeLogin(c fiber.Ctx) error {
+func (s *API) revokeLogin(c fiber.Ctx) error {
 	subject := subjectOf(c)
 
 	err := s.deps.Users.RevokeLogin(c.Context(), authz.CallerOf(c).User.Subject, subject, c.Params("id"))
@@ -323,7 +323,7 @@ func (s *App) revokeLogin(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 403 for another user.
-func (*App) self(c fiber.Ctx) error {
+func (*API) self(c fiber.Ctx) error {
 	if subjectOf(c) != authz.CallerOf(c).User.Subject {
 		return authz.ErrForbidden
 	}
@@ -339,7 +339,7 @@ func (*App) self(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 403 for another user.
-func (*App) selfOrAdmin(c fiber.Ctx) error {
+func (*API) selfOrAdmin(c fiber.Ctx) error {
 	caller := authz.CallerOf(c)
 	if subjectOf(c) != caller.User.Subject && !caller.User.Role.Allows(auth.RoleAdmin) {
 		return authz.ErrForbidden
@@ -356,7 +356,7 @@ func (*App) selfOrAdmin(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a user that does not exist.
-func (s *App) signOutEverywhere(c fiber.Ctx) error {
+func (s *API) signOutEverywhere(c fiber.Ctx) error {
 	subject := subjectOf(c)
 
 	err := s.deps.Users.SignOutEverywhere(c.Context(), authz.CallerOf(c).User.Subject, subject)

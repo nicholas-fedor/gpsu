@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"fmt"
@@ -119,7 +119,7 @@ var (
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) auditLog(c fiber.Ctx) error {
+func (s *API) auditLog(c fiber.Ctx) error {
 	limit := min(max(fiber.Query(c, "limit", defaultAuditLimit), 1), maxAuditLimit)
 
 	events, err := s.deps.History.Events(c.Context(), limit)
@@ -135,7 +135,7 @@ func (s *App) auditLog(c fiber.Ctx) error {
 //
 // Returns:
 //   - fiber.Handler: the handler.
-func (s *App) events() fiber.Handler {
+func (s *API) events() fiber.Handler {
 	// The retry hint is the stream's first frame, which also sends the
 	// response headers at once rather than with the first heartbeat.
 	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
@@ -183,7 +183,7 @@ func (s *App) events() fiber.Handler {
 //
 // Returns:
 //   - error: a 400 or 404 for a bad request, or a failed query.
-func (s *App) history(c fiber.Ctx) error {
+func (s *API) history(c fiber.Ctx) error {
 	span, resolution, err := s.spanOf(c)
 	if err != nil {
 		return err
@@ -214,7 +214,7 @@ func (s *App) history(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failure to write.
-func (s *App) me(c fiber.Ctx) error {
+func (s *API) me(c fiber.Ctx) error {
 	caller := authz.CallerOf(c)
 
 	return c.JSON(Me{
@@ -230,7 +230,7 @@ func (s *App) me(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a server gpsu does not control.
-func (s *App) server(c fiber.Ctx) error {
+func (s *API) server(c fiber.Ctx) error {
 	server, ok := s.deps.Live.Server(c.Params("name"))
 	if !ok {
 		return errUnknownServer
@@ -246,7 +246,7 @@ func (s *App) server(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failure to write.
-func (s *App) servers(c fiber.Ctx) error {
+func (s *API) servers(c fiber.Ctx) error {
 	statuses := make([]ServerStatus, 0, len(s.deps.Live.Servers()))
 	for _, server := range s.deps.Live.Servers() {
 		statuses = append(statuses, s.status(c, server))
@@ -265,7 +265,7 @@ func (s *App) servers(c fiber.Ctx) error {
 //   - store.Span: the server and span.
 //   - string: the resolution.
 //   - error: a 400 or 404 for a bad request.
-func (s *App) spanOf(c fiber.Ctx) (store.Span, string, error) {
+func (s *API) spanOf(c fiber.Ctx) (store.Span, string, error) {
 	name := c.Params("name")
 	if _, ok := s.deps.Live.Server(name); !ok {
 		return store.Span{}, "", errUnknownServer
@@ -300,7 +300,7 @@ func (s *App) spanOf(c fiber.Ctx) (store.Span, string, error) {
 //
 // Returns:
 //   - [time.Time]: the time.
-func (*App) now() time.Time {
+func (*API) now() time.Time {
 	return time.Now()
 }
 
@@ -313,7 +313,7 @@ func (*App) now() time.Time {
 //
 // Returns:
 //   - ServerStatus: its status.
-func (s *App) status(c fiber.Ctx, server live.Server) ServerStatus {
+func (s *API) status(c fiber.Ctx, server live.Server) ServerStatus {
 	status := ServerStatus{Latest: nil, Override: s.deps.Overrides.Get(server.Name), Server: server}
 
 	if status.Override != nil && !authz.CallerOf(c).Access.Can(access.SeeOverrideActors) {

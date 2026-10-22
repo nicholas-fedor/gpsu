@@ -30,6 +30,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // Test clients and site.
@@ -161,11 +162,15 @@ func (discard) Warn(context.Context, string, ...any) {}
 // newFixture returns an API whose one server, "r730xd", has ticked once.
 //
 // Parameters:
+//
 //   - t: the test.
+//
+//   - options: changes to the dependencies, made before the server is
+//     built, such as a failing mock.
 //
 // Returns:
 //   - *fixture: the fixture.
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, options ...func(*Deps)) *fixture {
 	t.Helper()
 
 	provider := authtest.New(t)
@@ -185,31 +190,36 @@ func newFixture(t *testing.T) *fixture {
 		Decision: control.Decision{Reason: "", ControlTemp: 56, Percent: 11, Handoff: false},
 	})
 
-	return &fixture{
-		app: New(Deps{
-			Auth: auth.New(auth.Config{
-				Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
-				RedirectURL: siteURL + "/auth/callback",
-				CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
-				Roles: auth.Roles{
-					Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
-				},
-			}),
-			History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
-			Users: users.New(users.Config{
-				Access: roles, Store: history, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
-			}),
-			Access: roles,
-			Dashboards: dashboards.New(dashboards.Config{
-				Store: history, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
-			}),
-			Charts: charts.New(charts.Config{
-				Store: history, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
-			}),
-			Sessions: store.NewSessions(history), Log: discard{}, Live: hub,
-			PublicURL: public, TrustedProxies: nil,
+	deps := Deps{
+		Auth: auth.New(auth.Config{
+			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
+			RedirectURL: siteURL + "/auth/callback",
+			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
+			Roles: auth.Roles{
+				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
+			},
 		}),
-		provider: provider, history: history, cookies: make(map[string]string),
+		History: history, Overrides: &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}},
+		Users: users.New(users.Config{
+			Access: roles, Store: history, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
+		}),
+		Access: roles,
+		Dashboards: dashboards.New(dashboards.Config{
+			Store: history, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
+		}),
+		Charts: charts.New(charts.Config{
+			Store: history, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
+		}),
+		Sessions: store.NewSessions(history), Log: discard{}, Live: hub,
+		PublicURL: public, TrustedProxies: nil,
+	}
+
+	for _, option := range options {
+		option(&deps)
+	}
+
+	return &fixture{
+		app: New(deps), provider: provider, history: history, cookies: make(map[string]string),
 	}
 }
 
@@ -358,7 +368,7 @@ func TestBrowserSession(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/me", nil)
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 	assert.Equal(t, "web-user", me.User.Subject)
@@ -450,7 +460,7 @@ func TestBearer(t *testing.T) {
 
 	response, body := fix.do(t, http.MethodGet, "/api/v1/me", fix.bearer(t, "viewers"))
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
-	var me Me
+	var me rest.Me
 
 	decode(t, body, &me)
 	assert.Equal(t, "cli-user", me.User.Subject)
@@ -486,7 +496,7 @@ func TestServers(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/api/v1/servers", viewer)
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 
-	var statuses []ServerStatus
+	var statuses []rest.ServerStatus
 
 	decode(t, body, &statuses)
 	require.Len(t, statuses, 1)
@@ -507,10 +517,10 @@ func TestServers(t *testing.T) {
 		"/api/v1/servers/r730xd/history?from=2026-01-01T00:00:00Z&to=2026-01-03T00:00:00Z", admin)
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 
-	var page HistoryPage
+	var page rest.HistoryPage
 
 	decode(t, body, &page)
-	assert.Equal(t, resolutionRollup, page.Resolution, "two days default to summaries")
+	assert.Equal(t, "5m", page.Resolution, "two days default to summaries")
 	assert.Empty(t, page.Points)
 
 	for _, query := range []string{"from=yesterday", "from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z", "resolution=1m"} {

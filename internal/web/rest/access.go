@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"context"
@@ -55,7 +55,7 @@ type Access interface {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) getAccess(c fiber.Ctx) error {
+func (s *API) getAccess(c fiber.Ctx) error {
 	table, err := s.deps.Access.Table(c.Context())
 	if err != nil {
 		return fmt.Errorf("read access: %w", err)
@@ -73,7 +73,7 @@ func (s *App) getAccess(c fiber.Ctx) error {
 // Returns:
 //   - error: a 400 for settings an admin may not save, or a failed
 //     statement.
-func (s *App) putAccess(c fiber.Ctx) error {
+func (s *API) putAccess(c fiber.Ctx) error {
 	var settings access.Settings
 
 	err := decodeStrict(c.Body(), &settings)
@@ -100,7 +100,7 @@ func (s *App) putAccess(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed statement.
-func (s *App) resetAccess(c fiber.Ctx) error {
+func (s *API) resetAccess(c fiber.Ctx) error {
 	err := s.deps.Access.Reset(c.Context(), authz.CallerOf(c).User.Subject)
 	if err != nil {
 		return fmt.Errorf("reset access: %w", err)

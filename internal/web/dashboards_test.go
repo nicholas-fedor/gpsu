@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
-	"github.com/nicholas-fedor/gpsu/internal/web/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
 )
 
 // chartDraft is a dashboard of one chart of r730xd's hottest processor.
@@ -112,9 +112,8 @@ func TestDashboardLimits(t *testing.T) {
 func TestDashboardFailures(t *testing.T) {
 	t.Parallel()
 
-	fix := newFixture(t)
 	failing := mocks.NewMockDashboards(t)
-	fix.app.deps.Dashboards = failing
+	fix := newFixture(t, func(deps *Deps) { deps.Dashboards = failing })
 	viewer := fix.bearer(t, "viewers")
 
 	broken := errors.New("database gone")

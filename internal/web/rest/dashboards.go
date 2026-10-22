@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package web
+package rest
 
 import (
 	"context"
@@ -92,7 +92,7 @@ var errBadDashboard = fiber.NewError(fiber.StatusBadRequest,
 // Returns:
 //   - error: a 400 or 403 for a dashboard that cannot be saved, or a failed
 //     statement.
-func (s *App) createDashboard(c fiber.Ctx) error {
+func (s *API) createDashboard(c fiber.Ctx) error {
 	var draft dashboards.Draft
 
 	err := decodeStrict(c.Body(), &draft)
@@ -116,7 +116,7 @@ func (s *App) createDashboard(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 or 404 for a dashboard the caller may not delete, or a
 //     failed statement.
-func (s *App) deleteDashboard(c fiber.Ctx) error {
+func (s *API) deleteDashboard(c fiber.Ctx) error {
 	err := s.deps.Dashboards.Delete(c.Context(), dashboardCaller(c), c.Params("id"))
 	if err != nil {
 		return dashboardError(err)
@@ -132,7 +132,7 @@ func (s *App) deleteDashboard(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 404 for a dashboard the caller cannot see, or a failed query.
-func (s *App) getDashboard(c fiber.Ctx) error {
+func (s *API) getDashboard(c fiber.Ctx) error {
 	dashboard, err := s.deps.Dashboards.Get(c.Context(), dashboardCaller(c), c.Params("id"))
 	if err != nil {
 		return dashboardError(err)
@@ -148,7 +148,7 @@ func (s *App) getDashboard(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a failed query.
-func (s *App) listDashboards(c fiber.Ctx) error {
+func (s *API) listDashboards(c fiber.Ctx) error {
 	list, err := s.deps.Dashboards.List(c.Context(), dashboardCaller(c))
 	if err != nil {
 		return fmt.Errorf("list dashboards: %w", err)
@@ -165,7 +165,7 @@ func (s *App) listDashboards(c fiber.Ctx) error {
 // Returns:
 //   - error: a 400, 403, or 404 for a dashboard that cannot be saved, or a
 //     failed statement.
-func (s *App) updateDashboard(c fiber.Ctx) error {
+func (s *API) updateDashboard(c fiber.Ctx) error {
 	var draft dashboards.Draft
 
 	err := decodeStrict(c.Body(), &draft)

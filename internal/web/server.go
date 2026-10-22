@@ -23,13 +23,11 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/session"
 
-	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
-	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -71,71 +69,25 @@ type Authenticator interface {
 	Bearer(ctx context.Context, raw string) (auth.Identity, error)
 }
 
-// History reads and appends the stored history. [store.Store] implements it.
-type History interface {
-	// Samples returns a server's ticks in a span.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - span: the server, times, and limit.
-	//
-	// Returns:
-	//   - []store.Point: the ticks, oldest first.
-	//   - error: a failed query.
-	Samples(ctx context.Context, span store.Span) ([]store.Point, error)
-
-	// Rollups returns a server's five-minute summaries in a span.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - span: the server, times, and limit.
-	//
-	// Returns:
-	//   - []store.Point: the summaries, oldest first.
-	//   - error: a failed query.
-	Rollups(ctx context.Context, span store.Span) ([]store.Point, error)
-
-	// Events returns the audit log's newest events.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - limit: the most events.
-	//
-	// Returns:
-	//   - []store.Event: the events, newest first.
-	//   - error: a failed query.
-	Events(ctx context.Context, limit int) ([]store.Event, error)
-
-	// Audit appends an event to the audit log.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - event: the event.
-	//
-	// Returns:
-	//   - error: a failed insert.
-	Audit(ctx context.Context, event store.Event) error
-}
-
-// Deps are what the API serves from.
+// Deps are what the web server serves from.
 type Deps struct {
 	// Access shows and changes what each role may do.
-	Access Access
+	Access rest.Access
 
 	// Auth signs users in.
 	Auth Authenticator
 
 	// Charts serves chartable series and their readings.
-	Charts Charts
+	Charts rest.Charts
 
 	// Dashboards keeps the dashboards users build.
-	Dashboards Dashboards
+	Dashboards rest.Dashboards
 
 	// History is the stored history.
-	History History
+	History rest.History
 
 	// Overrides sets and clears overrides.
-	Overrides Overrides
+	Overrides rest.Overrides
 
 	// Users decides access and manages users.
 	Users users.Manager
@@ -288,45 +240,6 @@ func (s *App) Shutdown() error {
 	return nil
 }
 
-// apiRoutes installs the API's routes, each behind the role or capability it
-// needs.
-//
-// Parameters:
-//   - v1: the API's group, which authenticates every request.
-func (s *App) apiRoutes(v1 fiber.Router) {
-	v1.Get("/me", s.me)
-	v1.Get("/servers", s.servers)
-	v1.Get("/servers/:name", s.server)
-	v1.Get("/servers/:name/history", authz.RequireCapability(access.ChartReadings), s.history)
-	v1.Get("/servers/:name/series", s.seriesCatalog)
-	v1.Get("/readings", s.readings)
-	v1.Get("/dashboards", s.listDashboards)
-	v1.Post("/dashboards", s.createDashboard)
-	v1.Get("/dashboards/:id", s.getDashboard)
-	v1.Put("/dashboards/:id", s.updateDashboard)
-	v1.Delete("/dashboards/:id", s.deleteDashboard)
-	v1.Get("/events", s.events())
-	v1.Get("/audit", authz.RequireRole(auth.RoleAdmin), s.auditLog)
-	v1.Put("/servers/:name/override", s.setOverride)
-	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
-
-	admin, interactive := authz.RequireRole(auth.RoleAdmin), authz.RequireInteractive
-	v1.Get("/users", admin, s.listUsers)
-	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)
-	v1.Patch("/users/:subject", admin, interactive, s.changeUser)
-	v1.Get("/users/:subject/logins", s.selfOrAdmin, s.listLogins)
-	v1.Delete("/users/:subject/logins/:id", s.selfOrAdmin, interactive, s.revokeLogin)
-	v1.Post("/users/:subject/sign-out", s.selfOrAdmin, interactive, s.signOutEverywhere)
-	v1.Get("/users/:subject/preferences", s.self, s.getPreferences)
-	v1.Put("/users/:subject/preferences", s.self, s.putPreferences)
-	v1.Get("/users/:subject/tokens", s.selfOrAdmin, s.listTokens)
-	v1.Post("/users/:subject/tokens", s.self, interactive, s.createToken)
-	v1.Delete("/users/:subject/tokens/:id", s.selfOrAdmin, interactive, s.deleteToken)
-	v1.Get("/access", admin, s.getAccess)
-	v1.Put("/access", admin, interactive, s.putAccess)
-	v1.Delete("/access", admin, interactive, s.resetAccess)
-}
-
 // handleError answers a failed request with a JSON error. A *fiber.Error
 // shows its message. Anything else is logged and shown only as an internal
 // error, so failures never leak detail to clients.
@@ -377,6 +290,14 @@ func (s *App) logRequest(c fiber.Ctx, data *logger.Data, _ *logger.Config) error
 	return nil
 }
 
+// now returns the current time.
+//
+// Returns:
+//   - [time.Time]: the time.
+func (*App) now() time.Time {
+	return time.Now()
+}
+
 // routes installs the middleware and routes. The order matters: panics are
 // recovered first, then every request gets an ID, a log line, security
 // headers, and a host check. Sessions and CSRF apply only where a browser
@@ -423,7 +344,10 @@ func (s *App) routes() {
 	signIn.Get("/callback", s.callback)
 	signIn.Post("/logout", s.logout)
 
-	s.apiRoutes(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
+	rest.New(rest.Deps{
+		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
+		Overrides: s.deps.Overrides, Users: s.deps.Users, Log: s.deps.Log, Live: s.deps.Live,
+	}).Register(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
 	s.app.Get("/", sessions, forgery, s.signedIn, s.overview)
 	s.app.Get("/dashboards/:id", sessions, forgery, s.signedIn, s.overview)
 }

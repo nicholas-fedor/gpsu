@@ -4,12 +4,15 @@
 package web
 
 import (
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -27,11 +30,11 @@ func (s *App) overview(c fiber.Ctx) error {
 		return err
 	}
 
-	caller := dashboardCaller(c)
+	caller := boardCaller(c)
 
 	list, err := s.deps.Dashboards.List(c.Context(), caller)
 	if err != nil {
-		return dashboardError(err)
+		return boardError(err)
 	}
 
 	wanted := c.Params("id", view.preferences.StartDashboard)
@@ -42,7 +45,7 @@ func (s *App) overview(c fiber.Ctx) error {
 	}
 
 	if err != nil {
-		return dashboardError(err)
+		return boardError(err)
 	}
 
 	board, err := s.board(c, &view, list, &current)
@@ -128,4 +131,33 @@ func locationOf(view *page) *time.Location {
 	}
 
 	return location
+}
+
+// boardCaller returns the request's user as the dashboards see them.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - dashboards.Caller: the user.
+func boardCaller(c fiber.Ctx) dashboards.Caller {
+	caller := authz.CallerOf(c)
+
+	return dashboards.Caller{Access: caller.Access, Subject: caller.User.Subject}
+}
+
+// boardError maps a failure to draw a dashboard to its response: a 404 for
+// one the caller cannot see.
+//
+// Parameters:
+//   - err: the failure.
+//
+// Returns:
+//   - error: the response's error.
+func boardError(err error) error {
+	if errors.Is(err, dashboards.ErrNotFound) {
+		return fiber.ErrNotFound
+	}
+
+	return fmt.Errorf("draw dashboard: %w", err)
 }
