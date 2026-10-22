@@ -94,14 +94,18 @@ type Deps struct {
 	// Log records requests and failures.
 	Log control.Logger
 
-	// Live is the servers' live state.
-	Live *live.Hub
-
 	// Status reports how gpsu is doing, for the Status page.
 	Status pages.Status
 
 	// Backups keeps the backups and restores them, for the Backups page.
 	Backups pages.Backups
+
+	// Notifications keeps the notification targets, or is nil without a
+	// notifications block.
+	Notifications rest.Notifications
+
+	// Live is the servers' live state.
+	Live *live.Hub
 
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
@@ -300,7 +304,7 @@ func (s *App) routes() {
 	rest.New(rest.Deps{
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
-		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling,
+		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,

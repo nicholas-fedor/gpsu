@@ -346,7 +346,7 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
 	chosen, targets := s.curves(cfg, past)
 
-	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen)
+	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen, notifications.api())
 	if err != nil {
 		return err
 	}

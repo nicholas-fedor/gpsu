@@ -132,6 +132,7 @@ The API serves these routes under `/api/v1`:
 | `/events` | The live event stream |
 | `/dashboards` | The dashboards a user may see |
 | `/access` | Each role's capabilities, for admins |
+| `/notifications` | The notification targets, for admins, with the notifications block |
 | `/audit` | The audit log, for admins |
 | `/users` | Every user, for admins |
 | `/users/{subject}` | One user, with `me` standing for the caller |
@@ -239,6 +240,8 @@ A target's `url` is its shoutrrr URL, such as `gotify://gotify.example/<token>?u
 A target may reach private addresses, such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused, so a target cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
 
 Admins can also add targets in the web UI, beside those from the configuration file. Those need a key to seal their URLs in the database, so a copy of the database holds no usable credential. `key` names it like any other secret, such as `key: {file: /run/secrets/gpsu-notify-key}`. It needs at least 32 random characters, such as from `openssl rand -base64 48`. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeys`. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved, and the audit log records only each target's name and host.
+
+Admins list targets with `GET /api/v1/notifications` and add one with `POST`, such as `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one, and an empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test, at most once every 10 seconds. Changes need a browser sign-in.
 
 Each target has its own queue. A slow or broken target delays no other, and a notification never slows fan control. A target takes a burst of 5 notifications, then at most one every 3 minutes. The next one sent says how many were held back. A failed send is tried once more after 5 seconds.
 

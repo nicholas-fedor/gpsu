@@ -27,6 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // site is the API for the daemon's lifetime. A nil *site is no API, and
@@ -62,13 +63,14 @@ type site struct {
 //   - book: keeps the overrides and applies them to the controllers.
 //   - tracker: records each server's ticks for the Status page.
 //   - chosen: runs each server's chosen curve, which a restore applies again.
+//   - notifications: keeps the notification targets, or is nil without them.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
 	ctx context.Context, cfg *config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
-	chosen *curves.Service,
+	chosen *curves.Service, notifications rest.Notifications,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
@@ -79,21 +81,7 @@ func (s *Service) openSite(
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
 	}
 
-	servers := make([]live.Server, 0, len(cfg.Targets))
-	names := make([]string, 0, len(cfg.Targets))
-	configs := make(map[string]control.Config, len(cfg.Targets))
-
-	for i := range cfg.Targets {
-		target := &cfg.Targets[i].Control
-
-		names = append(names, target.Name)
-		configs[target.Name] = *target
-
-		servers = append(servers, live.Server{
-			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
-		})
-	}
-
+	servers, names, configs := siteServers(cfg)
 	hub := live.New(servers)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 	choices := defaults.New(defaults.Config{
@@ -121,6 +109,7 @@ func (s *Service) openSite(
 			Status:    s.statusOf(cfg, past, tracker),
 			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen}, nil),
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
+			Notifications: notifications,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
 				Scheduled: cfg.Backups.Scheduled,
@@ -220,4 +209,33 @@ func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tra
 			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
 		},
 	})
+}
+
+// siteServers describes the configured servers for the API and the pages.
+//
+// Parameters:
+//   - cfg: the configuration.
+//
+// Returns:
+//   - []live.Server: each server, for the live state.
+//   - []string: their names.
+//   - map[string]control.Config: each one's controller configuration, by
+//     name.
+func siteServers(cfg *config.Serve) ([]live.Server, []string, map[string]control.Config) {
+	servers := make([]live.Server, 0, len(cfg.Targets))
+	names := make([]string, 0, len(cfg.Targets))
+	configs := make(map[string]control.Config, len(cfg.Targets))
+
+	for i := range cfg.Targets {
+		target := &cfg.Targets[i].Control
+
+		names = append(names, target.Name)
+		configs[target.Name] = *target
+
+		servers = append(servers, live.Server{
+			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
+		})
+	}
+
+	return servers, names, configs
 }

@@ -96,6 +96,10 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
+	// Notifications keeps the notification targets, or is nil when the
+	// configuration has no notifications block.
+	Notifications Notifications
+
 	// Profiling serves pprof to admins under /api/v1/debug/pprof.
 	Profiling bool
 }
@@ -152,6 +156,7 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 
 	s.registerUsers(v1)
+	s.registerNotifications(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

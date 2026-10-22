@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // alerts are the running notifications.
@@ -43,6 +44,21 @@ type quiet struct{}
 // silenceCheck is how often the watch looks for control loops that stopped
 // ticking.
 const silenceCheck = 15 * time.Second
+
+// api returns the manager for the API, or nil without a notifications block.
+// It never returns a nil manager inside the interface.
+//
+// Returns:
+//   - rest.Notifications: the manager, or nil.
+//
+//nolint:ireturn // A missing manager must become a nil interface, not a nil pointer inside one.
+func (a alerts) api() rest.Notifications {
+	if a.manager == nil {
+		return nil
+	}
+
+	return a.manager
+}
 
 // Notify does nothing.
 //
