@@ -511,7 +511,8 @@ func TestIntegrationAccount(t *testing.T) {
 
 // TestIntegrationUsers covers an admin managing a user against the real
 // services. A role set in gpsu applies to the user's next request. Disabling
-// them after a typed confirmation shuts them out.
+// them after a typed confirmation shuts them out. The audit log records both
+// changes.
 func TestIntegrationUsers(t *testing.T) {
 	t.Parallel()
 
@@ -545,6 +546,14 @@ func TestIntegrationUsers(t *testing.T) {
 
 	response, _ = viewer.send(t, http.MethodGet, "/api/v1/me", "", nil)
 	assert.Equal(t, http.StatusForbidden, response.StatusCode, "a disabled user is shut out")
+
+	response, body = admin.send(t, http.MethodGet, "/audit?action=user-changed", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "Showing 2 of 2 events", "the role change and the disabling")
+
+	response, body = admin.send(t, http.MethodGet, "/audit/export?format=csv&action=user-changed", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Equal(t, 3, strings.Count(body, "\n"), "a header and two events")
 }
 
 // TestIntegrationDashboard covers a dashboard built over the API and drawn

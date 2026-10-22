@@ -242,7 +242,7 @@ func (s *Service) Set(ctx context.Context, actor Actor, server string, request R
 //   - detail: context for it.
 func (s *Service) audit(ctx context.Context, actor, action, server, detail string) {
 	err := s.cfg.Audit.Audit(ctx, store.Event{
-		Time: s.cfg.Now(), Actor: actor, Action: action, Server: server, Detail: detail,
+		Time: s.cfg.Now(), ID: 0, Actor: actor, Action: action, Server: server, Detail: detail,
 	})
 	if err != nil {
 		s.cfg.Log.Warn(ctx, "Recording an audit event failed", keyError, err)

@@ -364,7 +364,7 @@ func (s *Service) Update(ctx context.Context, caller Caller, id string, draft Dr
 //   - detail: the dashboard.
 func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 	err := s.cfg.Store.Audit(ctx, store.Event{
-		Time: s.cfg.Now(), Actor: actor, Action: action, Server: "", Detail: detail,
+		Time: s.cfg.Now(), ID: 0, Actor: actor, Action: action, Server: "", Detail: detail,
 	})
 	if err != nil {
 		s.cfg.Log.Warn(ctx, "Recording an audit event failed", keyError, err)

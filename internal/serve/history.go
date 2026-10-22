@@ -104,7 +104,7 @@ func (h *history) audit(ctx context.Context, action, detail string) {
 	defer cancel()
 
 	err := h.store.Audit(auditCtx, store.Event{
-		Time: h.now(), Actor: store.ActorDaemon, Action: action, Server: "", Detail: detail,
+		Time: h.now(), ID: 0, Actor: store.ActorDaemon, Action: action, Server: "", Detail: detail,
 	})
 	if err != nil {
 		h.log.Warn(ctx, "Recording an audit event failed", keyError, err)

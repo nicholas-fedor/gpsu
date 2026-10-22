@@ -33,6 +33,12 @@ type Access interface {
 	pages.Access
 }
 
+// History is the stored history, for the API and the pages.
+type History interface {
+	rest.History
+	pages.History
+}
+
 // Deps are what the web server serves from.
 type Deps struct {
 	// Access shows and changes what each role may do.
@@ -48,7 +54,7 @@ type Deps struct {
 	Dashboards rest.Dashboards
 
 	// History is the stored history.
-	History rest.History
+	History History
 
 	// Overrides sets and clears overrides.
 	Overrides rest.Overrides

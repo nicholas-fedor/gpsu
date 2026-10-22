@@ -4,11 +4,15 @@
 package pages
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/audit"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
@@ -24,11 +28,18 @@ type Users interface {
 	overview.Users
 	account.Users
 	users.Users
+	audit.Users
 }
 
 // Access reads what each role may do.
 type Access interface {
 	users.Access
+}
+
+// History reads the audit log.
+type History interface {
+	widgets.Events
+	audit.Events
 }
 
 // Deps are what the pages draw from.
@@ -46,7 +57,7 @@ type Deps struct {
 	Charts widgets.Charts
 
 	// History reads the audit log.
-	History widgets.Events
+	History History
 
 	// Overrides reads, sets, and ends overrides.
 	Overrides server.Overrides
@@ -99,4 +110,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Live: s.deps.Live,
 	}).Register(routes)
 	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
+	audit.New(audit.Deps{
+		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: slices.Sorted(maps.Keys(s.deps.Configs)),
+	}).Register(routes)
 }

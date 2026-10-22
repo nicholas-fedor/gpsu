@@ -190,7 +190,7 @@ func signedOut(c fiber.Ctx) error {
 //   - detail: context for it.
 func (s *Authn) record(ctx context.Context, actor, action, server, detail string) {
 	err := s.deps.Audit.Audit(ctx, store.Event{
-		Time: s.now(), Actor: actor, Action: action, Server: server, Detail: detail,
+		Time: s.now(), ID: 0, Actor: actor, Action: action, Server: server, Detail: detail,
 	})
 	if err != nil {
 		s.deps.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
