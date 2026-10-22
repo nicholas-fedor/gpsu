@@ -1,0 +1,653 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web_test
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"maps"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web"
+	"github.com/nicholas-fedor/gpsu/internal/web/authn"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+)
+
+// Client IDs.
+const (
+	// webID is the web client's ID.
+	webID = "gpsu-web"
+
+	// cliID is the command-line client's ID.
+	cliID = "gpsu-cli"
+)
+
+// discard drops log messages.
+type discard struct{}
+
+// book keeps overrides in memory, in place of the daemon's controllers.
+type book struct {
+	// overrides are the overrides, by server.
+	overrides map[string]control.Override
+
+	// mu guards overrides.
+	mu sync.Mutex
+}
+
+// site is the web server listening on loopback, over a real store and
+// services.
+type site struct {
+	// app is the server.
+	app *web.App
+
+	// provider is the identity provider.
+	provider *authtest.Provider
+
+	// store is the database.
+	store *store.Store
+
+	// hub is the live state.
+	hub *live.Hub
+
+	// book keeps the overrides.
+	book *book
+
+	// base is the server's URL.
+	base string
+}
+
+// reply is a response, its body already read and closed.
+type reply struct {
+	// Header are the response's headers.
+	Header http.Header
+
+	// cookies are the cookies it sets.
+	cookies []*http.Cookie
+
+	// StatusCode is the status code.
+	StatusCode int
+}
+
+// browser is one user's browser or command-line client.
+type browser struct {
+	// site is the site it talks to.
+	site *site
+
+	// client keeps its cookies and never follows redirects.
+	client *http.Client
+
+	// subject is its user.
+	subject string
+}
+
+// Debug discards a message.
+func (discard) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (discard) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+func (discard) Warn(context.Context, string, ...any) {}
+
+// Clear ends a server's override.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - error: nil.
+func (b *book) Clear(_ context.Context, server string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	delete(b.overrides, server)
+
+	return nil
+}
+
+// Get returns a server's override.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - *control.Override: the override, or nil.
+func (b *book) Get(server string) *control.Override {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	override, ok := b.overrides[server]
+	if !ok {
+		return nil
+	}
+
+	return &override
+}
+
+// Set replaces a server's override.
+//
+// Parameters:
+//   - server: the server.
+//   - override: the override.
+//
+// Returns:
+//   - error: [control.ErrOverride] for an invalid one.
+func (b *book) Set(_ context.Context, server string, override *control.Override) error {
+	err := override.Validate()
+	if err != nil {
+		return err
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.overrides[server] = *override
+
+	return nil
+}
+
+// newSite starts the web server on loopback for r730xd, and shuts it down
+// when the test ends.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *site: the site.
+func newSite(t *testing.T) *site {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	base := "http://" + listener.Addr().String()
+	public, err := url.Parse(base)
+	require.NoError(t, err)
+
+	provider := authtest.New(t)
+	roles := access.New(access.Config{Store: database, Now: time.Now, Log: discard{}})
+	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
+	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
+
+	app := web.New(web.Deps{
+		Access: roles,
+		Auth: auth.New(auth.Config{
+			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
+			RedirectURL: base + "/auth/callback",
+			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
+			Roles: auth.Roles{
+				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
+			},
+		}),
+		Charts: charts.New(charts.Config{
+			Store: database, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
+		}),
+		Dashboards: dashboards.New(dashboards.Config{
+			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
+		}),
+		History:   database,
+		Overrides: overrides.New(overrides.Config{Book: kept, Audit: database, Log: discard{}, Now: time.Now}),
+		Users: users.New(users.Config{
+			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
+		}),
+		Sessions: store.NewSessions(database), Log: discard{}, Live: hub,
+		Configs: map[string]control.Config{"r730xd": {
+			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
+			Policy: control.Policy{HandoffControlTemp: 75},
+		}},
+		PublicURL: public, TrustedProxies: nil,
+	})
+
+	served := make(chan error, 1)
+
+	go func() { served <- app.Serve(listener) }()
+
+	t.Cleanup(func() {
+		hub.Close()
+		assert.NoError(t, app.Shutdown())
+		assert.NoError(t, <-served)
+	})
+
+	return &site{app: app, provider: provider, store: database, hub: hub, book: kept, base: base}
+}
+
+// browserFor returns a new browser for a user.
+//
+// Parameters:
+//   - t: the test.
+//   - subject: the user.
+//
+// Returns:
+//   - *browser: the browser.
+func (s *site) browserFor(t *testing.T, subject string) *browser {
+	t.Helper()
+
+	jar, err := cookiejar.New(nil)
+	require.NoError(t, err)
+
+	return &browser{
+		site: s, subject: subject,
+		client: &http.Client{ //nolint:exhaustruct // The defaults suit the rest.
+			Jar:           jar,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			Timeout:       10 * time.Second,
+		},
+	}
+}
+
+// signIn signs the browser in with groups.
+//
+// Parameters:
+//   - t: the test.
+//   - groups: the user's groups.
+//
+// Returns:
+//   - *browser: the browser, signed in.
+func (b *browser) signIn(t *testing.T, groups ...string) *browser {
+	t.Helper()
+
+	login, _ := b.send(t, http.MethodGet, "/auth/login", "", nil)
+	require.Equal(t, http.StatusSeeOther, login.StatusCode)
+
+	state, code := b.site.provider.Authorize(t, login.Header.Get("Location"), map[string]any{
+		"sub": b.subject, "aud": webID, "name": b.subject, "groups": groups,
+	})
+
+	callback, body := b.send(t, http.MethodGet, "/auth/callback?state="+url.QueryEscape(state)+"&code="+code, "", nil)
+	require.Equal(t, http.StatusSeeOther, callback.StatusCode, body)
+
+	return b
+}
+
+// bearer returns a command-line token's header for the browser's user.
+//
+// Parameters:
+//   - t: the test.
+//   - groups: the user's groups.
+//
+// Returns:
+//   - http.Header: the header.
+func (b *browser) bearer(t *testing.T, groups ...string) http.Header {
+	t.Helper()
+
+	token := b.site.provider.Sign(t, map[string]any{
+		"sub": b.subject, "aud": cliID, "name": b.subject, "groups": groups, "sid": b.subject + "-cli",
+	})
+
+	return http.Header{"Authorization": {"Bearer " + token}}
+}
+
+// send makes a request with the browser's cookies.
+//
+// Parameters:
+//   - t: the test.
+//   - method: the method.
+//   - target: the path and query.
+//   - body: a JSON or form body, or "".
+//   - header: extra headers, or nil.
+//
+// Returns:
+//   - reply: the response.
+//   - string: its body.
+func (b *browser) send(t *testing.T, method, target, body string, header http.Header) (reply, string) {
+	t.Helper()
+
+	request, err := http.NewRequestWithContext(t.Context(), method, b.site.base+target, strings.NewReader(body))
+	require.NoError(t, err)
+
+	request.Header.Set("Content-Type", "application/json")
+
+	maps.Copy(request.Header, header)
+
+	response, err := b.client.Do(request)
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	read, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+
+	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(read)
+}
+
+// csrf returns the browser's CSRF token.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - string: the token.
+func (b *browser) csrf(t *testing.T) string {
+	t.Helper()
+
+	response, body := b.send(t, http.MethodGet, "/api/v1/me", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	var me struct {
+		CSRFToken string `json:"csrfToken"`
+	}
+
+	require.NoError(t, json.Unmarshal([]byte(body), &me))
+
+	return me.CSRFToken
+}
+
+// TestIntegrationSignedOut covers a visitor without a session: the API
+// refuses them, and the pages send them to sign in.
+func TestIntegrationSignedOut(t *testing.T) {
+	t.Parallel()
+
+	visitor := newSite(t).browserFor(t, "visitor")
+
+	for _, path := range []string{"/api/v1/me", "/api/v1/servers", "/api/v1/audit", "/api/v1/readings?series=1"} {
+		response, _ := visitor.send(t, http.MethodGet, path, "", nil)
+		assert.Equal(t, http.StatusUnauthorized, response.StatusCode, path)
+	}
+
+	response, _ := visitor.send(t, http.MethodGet, "/servers/r730xd", "", nil)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+	assert.Equal(t, "/auth/login?next=%2Fservers%2Fr730xd", response.Header.Get("Location"))
+}
+
+// TestIntegrationOverview covers a browser signing in and landing on the
+// Overview, with its server in the sidebar and its assets reachable.
+func TestIntegrationOverview(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	site.hub.Record("r730xd", &control.Sample{
+		Time: time.Now(), Mode: control.ModeManual,
+		Command: control.Command{Reason: "", Mode: control.ModeManual, Percent: 12, Send: true},
+	})
+
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+
+	response, body := viewer.send(t, http.MethodGet, "/", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "<title>Overview · gpsu</title>")
+	assert.Contains(t, body, `href="/servers/r730xd"`)
+	assert.Contains(t, body, "Curve · 12%")
+
+	start := strings.Index(body, `href="/static/app.`)
+	require.Positive(t, start)
+
+	path := body[start+len(`href="`):]
+	path = path[:strings.Index(path, `"`)]
+
+	response, _ = viewer.send(t, http.MethodGet, path, "", nil)
+	assert.Equal(t, http.StatusOK, response.StatusCode, path)
+}
+
+// TestIntegrationAccess covers an admin changing what a role may do: the
+// change applies to the role's next request.
+func TestIntegrationAccess(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins").bearer(t, "admins")
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+	token := `{"name":"ci","duration":"1h"}`
+
+	response, _ := viewer.send(t, http.MethodPost, "/api/v1/users/me/tokens", token, viewer.bearer(t, "viewers"))
+	assert.Equal(t, http.StatusForbidden, response.StatusCode, "viewers start without tokens")
+
+	response, body := site.browserFor(t, "nick").send(t, http.MethodPut, "/api/v1/access",
+		`{"roles":{"viewer":{"grants":{"createTokens":true}}}}`, admin)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	response, body = viewer.send(t, http.MethodPost, "/api/v1/users/me/tokens", token, viewer.bearer(t, "viewers"))
+	assert.Equal(t, http.StatusCreated, response.StatusCode, body)
+}
+
+// TestIntegrationOverride covers an override end to end: set over the API,
+// shown in the server's status and the audit log, and set again from the
+// server's page only with the session's CSRF token.
+func TestIntegrationOverride(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	operator := site.browserFor(t, "olive").signIn(t, "operators")
+	cli := operator.bearer(t, "operators")
+
+	response, body := operator.send(t, http.MethodPut, "/api/v1/servers/r730xd/override",
+		`{"kind":"fixed","percent":40,"duration":"30m"}`, cli)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	response, body = operator.send(t, http.MethodGet, "/api/v1/servers/r730xd", "", cli)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, `"actor":"olive"`)
+
+	events, err := site.store.Events(t.Context(), 20)
+	require.NoError(t, err)
+	assert.Contains(t, actionsOf(events), overrides.ActionSet)
+
+	form := url.Values{"kind": {"fixed"}, "percent": {"50"}, "duration": {"30m"}}
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+
+	response, _ = operator.send(t, http.MethodPost, "/servers/r730xd/override", form.Encode(), formHeader)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode, "a form without the CSRF token is refused")
+
+	form.Set("_csrf", operator.csrf(t))
+
+	response, _ = operator.send(t, http.MethodPost, "/servers/r730xd/override", form.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+	assert.InDelta(t, 50, site.book.Get("r730xd").Percent, 0)
+}
+
+// TestIntegrationDashboard covers a dashboard built over the API and drawn
+// on its page.
+func TestIntegrationDashboard(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	operator := site.browserFor(t, "olive").signIn(t, "operators")
+
+	response, body := operator.send(t, http.MethodPost, "/api/v1/dashboards",
+		`{"name":"Mine","shared":false,"layout":{"widgets":[{"id":"a","type":"control","server":"r730xd",`+
+			`"width":6,"height":"m","options":{"handoffLines":false,"shadeIdrac":false,"band":false}}]}}`,
+		operator.bearer(t, "operators"))
+	require.Equal(t, http.StatusCreated, response.StatusCode, body)
+
+	var created dashboards.Dashboard
+
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+
+	response, body = operator.send(t, http.MethodGet, "/dashboards/"+created.ID, "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, ">Mine")
+	assert.Contains(t, body, "Fan control")
+}
+
+// TestIntegrationReadings covers readings stored by the writer and read
+// back through the API.
+func TestIntegrationReadings(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	writer := store.NewWriter(site.store, discard{}, store.Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		writer.Run(ctx)
+	}()
+
+	for i := range 10 {
+		writer.Record("r730xd", &control.Sample{
+			Time: time.Now().Add(-time.Duration(10-i) * time.Minute), Mode: control.ModeAuto,
+			Readings: control.Readings{CPUs: []float64{45}},
+		})
+	}
+
+	require.NoError(t, writer.Flush(t.Context()))
+	cancel()
+	<-done
+
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+
+	response, body := viewer.send(t, http.MethodGet, "/api/v1/servers/r730xd/series", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	var catalog []charts.SeriesInfo
+
+	require.NoError(t, json.Unmarshal([]byte(body), &catalog))
+	require.NotEmpty(t, catalog)
+
+	response, body = viewer.send(t, http.MethodGet, "/api/v1/readings?series="+strconv.FormatInt(catalog[0].ID, 10), "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+	assert.Contains(t, body, `"buckets":[{`)
+}
+
+// TestIntegrationDisable covers an admin disabling a user: their token stops
+// working on its next request, and their event stream ends.
+func TestIntegrationDisable(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+	cli := viewer.bearer(t, "viewers")
+
+	stream, closeStream := follow(t, viewer, cli)
+	defer closeStream()
+
+	response, body := admin.send(t, http.MethodPatch, "/api/v1/users/sam", `{"disabled":true}`, admin.bearer(t, "admins"))
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	for stream.Scan() {
+		continue
+	}
+
+	response, _ = viewer.send(t, http.MethodGet, "/api/v1/me", "", cli)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+}
+
+// TestIntegrationLiveAndShutdown covers the event stream: it receives a
+// recorded sample, and shutting down ends it without waiting on it.
+func TestIntegrationLiveAndShutdown(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+
+	stream, closeStream := follow(t, viewer, viewer.bearer(t, "viewers"))
+	defer closeStream()
+
+	received, sent := make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(sent)
+
+		// The stream subscribes once its handler runs, so record until a
+		// sample arrives.
+		for {
+			site.hub.Record("r730xd", &control.Sample{Time: time.Unix(2000, 0), Mode: control.ModeAuto})
+
+			select {
+			case <-received:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}()
+
+	var data string
+
+	for stream.Scan() {
+		if payload, ok := strings.CutPrefix(stream.Text(), "data: "); ok {
+			data = payload
+
+			break
+		}
+	}
+
+	close(received)
+	<-sent
+	assert.Contains(t, data, `"server":"r730xd"`)
+
+	start := time.Now()
+
+	site.hub.Close()
+	require.NoError(t, site.app.Shutdown())
+	assert.Less(t, time.Since(start), 5*time.Second, "the open stream does not hold up shutdown")
+}
+
+// follow opens a client's event stream.
+//
+// Parameters:
+//   - t: the test.
+//   - b: the client.
+//   - header: its credentials.
+//
+// Returns:
+//   - *bufio.Scanner: the stream's lines.
+//   - func(): closes the stream.
+func follow(t *testing.T, b *browser, header http.Header) (*bufio.Scanner, func()) {
+	t.Helper()
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, b.site.base+"/api/v1/events", http.NoBody)
+	require.NoError(t, err)
+
+	request.Header = header.Clone()
+
+	response, err := http.DefaultClient.Do(request) //nolint:bodyclose // The returned func closes the open stream.
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+
+	return bufio.NewScanner(response.Body), func() { assert.NoError(t, response.Body.Close()) }
+}
+
+// actionsOf returns the actions of audit events.
+//
+// Parameters:
+//   - events: the events.
+//
+// Returns:
+//   - []string: their actions.
+func actionsOf(events []store.Event) []string {
+	actions := make([]string, 0, len(events))
+	for _, event := range events {
+		actions = append(actions, event.Action)
+	}
+
+	return actions
+}
+
+// Cookies returns the cookies a reply sets.
+//
+// Returns:
+//   - []*http.Cookie: the cookies.
+func (r reply) Cookies() []*http.Cookie {
+	return r.cookies
+}

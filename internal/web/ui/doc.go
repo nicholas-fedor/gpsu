@@ -8,8 +8,6 @@
 // follows the live event stream, so every page also works as plain HTML
 // forms and links. Charts are SVG drawn here, with no chart library.
 //
-// The stylesheet is built by Tailwind from the components, and every
-// embedded file is served under a name that carries a hash of its contents,
-// so browsers may cache it for good and a new release is never served from
-// an old cache.
+// The stylesheet is built by Tailwind from the components, and package
+// assets embeds and serves it with the scripts and images.
 package ui

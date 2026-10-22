@@ -1,0 +1,308 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package authn
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+)
+
+// Client IDs and the site's URL.
+const (
+	// webID is the web client's ID.
+	webID = "gpsu-web"
+
+	// cliID is the command-line client's ID.
+	cliID = "gpsu-cli"
+
+	// siteURL is gpsu's public URL.
+	siteURL = "http://gpsu.example"
+)
+
+// discard drops log messages.
+type discard struct{}
+
+// whoami is what the test routes answer: who the request comes from.
+type whoami struct {
+	// Subject is the caller's subject.
+	Subject string `json:"subject"`
+
+	// Role is the caller's role.
+	Role auth.Role `json:"role"`
+
+	// Via is how the caller signed in.
+	Via users.Via `json:"via"`
+
+	// CSRFToken is the session's CSRF token.
+	CSRFToken string `json:"csrfToken"`
+}
+
+// reply is a response, its body already read and closed.
+type reply struct {
+	// Header are the response's headers.
+	Header http.Header
+
+	// cookies are the cookies it sets.
+	cookies []*http.Cookie
+
+	// StatusCode is the status code.
+	StatusCode int
+}
+
+// fixture is authentication on a bare server: the sign-in routes, an API
+// route and a change behind Authenticate, and a page behind SignedIn.
+type fixture struct {
+	// app serves the routes.
+	app *fiber.App
+
+	// provider is the identity provider.
+	provider *authtest.Provider
+
+	// store keeps the users, logins, sessions, and audit log.
+	store *store.Store
+
+	// users decides who gets in.
+	users *users.Service
+
+	// cookies are the browser's cookies, by name.
+	cookies map[string]string
+}
+
+// Debug discards a message.
+func (discard) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (discard) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+func (discard) Warn(context.Context, string, ...any) {}
+
+// newFixture returns a fixture whose public URL is siteURL.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+
+	return newFixtureAt(t, siteURL)
+}
+
+// newFixtureAt returns a fixture at a public URL.
+//
+// Parameters:
+//   - t: the test.
+//   - site: the public URL.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureAt(t *testing.T, site string) *fixture {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	public, err := url.Parse(site)
+	require.NoError(t, err)
+
+	provider := authtest.New(t)
+	roles := access.New(access.Config{Store: database, Now: time.Now, Log: discard{}})
+	service := users.New(users.Config{
+		Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
+	})
+
+	signIn := New(Deps{
+		Auth: auth.New(auth.Config{
+			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
+			RedirectURL: site + "/auth/callback",
+			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
+			Roles: auth.Roles{
+				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
+			},
+		}),
+		Users: service, Audit: database, Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public,
+	})
+
+	app := fiber.New()
+	signIn.Register(app.Group("/auth"))
+
+	answer := func(c fiber.Ctx) error {
+		caller := authz.CallerOf(c)
+
+		return c.JSON(whoami{
+			Subject: caller.User.Subject, Role: caller.User.Role, Via: caller.Via,
+			CSRFToken: csrf.TokenFromContext(c),
+		})
+	}
+
+	app.Get("/api/me", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate, answer)
+	app.Post("/api/change", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate, answer)
+	app.Get("/page", signIn.Sessions(), signIn.Forgery(), signIn.SignedIn, answer)
+
+	return &fixture{
+		app: app, provider: provider, store: database, users: service, cookies: make(map[string]string),
+	}
+}
+
+// do sends a request with the browser's cookies, keeping any it sets.
+//
+// Parameters:
+//   - t: the test.
+//   - method: the method.
+//   - target: the path and query.
+//   - header: extra headers, or nil.
+//   - form: a form to post, or nil.
+//
+// Returns:
+//   - reply: the response.
+//   - string: its body.
+func (f *fixture) do(t *testing.T, method, target string, header http.Header, form url.Values) (reply, string) {
+	t.Helper()
+
+	var body io.Reader = http.NoBody
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+
+	request := httptest.NewRequestWithContext(t.Context(), method, siteURL+target, body)
+	maps.Copy(request.Header, header)
+
+	if form != nil {
+		request.Header.Set("Content-Type", fiber.MIMEApplicationForm)
+	}
+
+	for name, value := range f.cookies {
+		request.AddCookie(&http.Cookie{Name: name, Value: value}) //nolint:exhaustruct // A request cookie.
+	}
+
+	response, err := f.app.Test(request, fiber.TestConfig{Timeout: 10 * time.Second})
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	read, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+
+	for _, cookie := range response.Cookies() {
+		f.cookies[cookie.Name] = cookie.Value
+	}
+
+	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(read)
+}
+
+// signIn signs a browser in with groups, landing on next.
+//
+// Parameters:
+//   - t: the test.
+//   - next: where to land.
+//   - groups: the user's groups.
+//
+// Returns:
+//   - reply: the callback's response.
+func (f *fixture) signIn(t *testing.T, next string, groups ...string) reply {
+	t.Helper()
+
+	login, _ := f.do(t, http.MethodGet, "/auth/login?next="+url.QueryEscape(next), nil, nil)
+	require.Equal(t, http.StatusSeeOther, login.StatusCode)
+
+	state, code := f.provider.Authorize(t, login.Header.Get("Location"), map[string]any{
+		"sub": "web-user", "aud": webID, "name": "Nick", "groups": groups,
+	})
+
+	callback, _ := f.do(t, http.MethodGet, "/auth/callback?state="+url.QueryEscape(state)+"&code="+code, nil, nil)
+
+	return callback
+}
+
+// me returns who the browser is signed in as.
+//
+// Parameters:
+//   - t: the test.
+//   - header: extra headers, or nil.
+//
+// Returns:
+//   - int: the status code.
+//   - whoami: the caller.
+func (f *fixture) me(t *testing.T, header http.Header) (int, whoami) {
+	t.Helper()
+
+	response, body := f.do(t, http.MethodGet, "/api/me", header, nil)
+
+	var caller whoami
+	if response.StatusCode == http.StatusOK {
+		require.NoError(t, json.Unmarshal([]byte(body), &caller))
+	}
+
+	return response.StatusCode, caller
+}
+
+// bearer returns a command-line token's header for groups.
+//
+// Parameters:
+//   - t: the test.
+//   - subject: the user.
+//   - groups: the user's groups.
+//
+// Returns:
+//   - http.Header: the header.
+func (f *fixture) bearer(t *testing.T, subject string, groups ...string) http.Header {
+	t.Helper()
+
+	token := f.provider.Sign(t, map[string]any{
+		"sub": subject, "aud": cliID, "name": "CLI", "groups": groups, "sid": "cli-session",
+	})
+
+	return http.Header{"Authorization": {"Bearer " + token}}
+}
+
+// TestSecureCookies covers the session cookie: secure only when gpsu is
+// reached over HTTPS, and never readable by scripts.
+func TestSecureCookies(t *testing.T) {
+	t.Parallel()
+
+	for site, secure := range map[string]bool{siteURL: false, "https://gpsu.example": true} {
+		fix := newFixtureAt(t, site)
+
+		response, _ := fix.do(t, http.MethodGet, "/auth/login", nil, nil)
+
+		for _, cookie := range response.Cookies() {
+			if cookie.Name == sessionCookie {
+				assert.Equal(t, secure, cookie.Secure, site)
+				assert.True(t, cookie.HttpOnly, site)
+			}
+		}
+	}
+}
+
+// Cookies returns the cookies a reply sets.
+//
+// Returns:
+//   - []*http.Cookie: the cookies.
+func (r reply) Cookies() []*http.Cookie {
+	return r.cookies
+}

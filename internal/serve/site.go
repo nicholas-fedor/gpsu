@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
+	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
@@ -95,12 +96,12 @@ func (s *Service) openSite(
 
 	return &site{
 		log: s.log,
-		app: web.New(web.Deps{ //nolint:contextcheck // Each page stream uses its own request's context.
+		app: web.New(web.Deps{
 			Access: roles, Auth: auth.New(cfg.API.Auth), Charts: readings, Dashboards: boards,
 			History:   past.store,
 			Overrides: overrides.New(overrides.Config{Book: book, Audit: past.store, Log: s.log, Now: s.now}),
 			Users: users.New(users.Config{
-				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: web.SessionLifetime,
+				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store),
 			Log:      s.log, Live: hub, Configs: configs,

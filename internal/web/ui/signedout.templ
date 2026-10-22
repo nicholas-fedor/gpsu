@@ -3,6 +3,8 @@
 
 package ui
 
+import "github.com/nicholas-fedor/gpsu/internal/web/assets"
+
 // SignedOut is the page after signing out, with a way back in.
 templ SignedOut(version string) {
 	<!DOCTYPE html>
@@ -11,8 +13,8 @@ templ SignedOut(version string) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>Signed out · gpsu</title>
-			<link rel="icon" type="image/svg+xml" href={ AssetPath("favicon.svg") }/>
-			<link rel="stylesheet" href={ AssetPath("app.css") }/>
+			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
+			<link rel="stylesheet" href={ assets.Path("app.css") }/>
 		</head>
 		<body class="flex min-h-screen items-center justify-center font-sans text-sm antialiased">
 			<main class="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-surface p-8">

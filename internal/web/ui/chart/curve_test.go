@@ -1,0 +1,102 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package chart
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// testCurve returns a three-point curve that hands off at 75 °C, running
+// at 25% at 56 °C.
+//
+// Returns:
+//   - Curve: the curve.
+func testCurve() Curve {
+	return Curve{
+		Now: &CurvePoint{Temp: 56, Percent: 25}, Unit: "°C",
+		Points:  []CurvePoint{{Temp: 40, Percent: 10}, {Temp: 60, Percent: 30}, {Temp: 74, Percent: 100}},
+		Handoff: 75, MinPercent: 10, Width: 600, Height: 240,
+	}
+}
+
+// TestCurveExtent covers the temperatures a curve shows: its points, its
+// hand-off, and its operating point, or a default range for an empty curve.
+func TestCurveExtent(t *testing.T) {
+	t.Parallel()
+
+	curve := testCurve()
+
+	low, high := curve.extent()
+	assert.InDelta(t, 40, low, 0)
+	assert.InDelta(t, 75, high, 0, "the hand-off widens the range")
+
+	curve.Now = &CurvePoint{Temp: 30, Percent: 10}
+	low, _ = curve.extent()
+	assert.InDelta(t, 30, low, 0, "the operating point widens the range")
+
+	low, high = (&Curve{}).extent()
+	assert.InDelta(t, 0, low, 0)
+	assert.InDelta(t, fullSpeed, high, 0)
+}
+
+// TestCurveLayout covers a curve's geometry: one line through its points
+// from left to right, faster speeds higher up, the speed axis from 0 to
+// 100%, the floor band, the hand-off line, and the operating point.
+func TestCurveLayout(t *testing.T) {
+	t.Parallel()
+
+	curve := testCurve()
+	p := curve.layout()
+
+	assert.True(t, strings.HasPrefix(p.path, "M"))
+	assert.Equal(t, 2, strings.Count(p.path, "L"))
+	require.Len(t, p.dots, 3)
+	assert.Less(t, p.dots[0].x, p.dots[1].x)
+	assert.Greater(t, p.dots[0].y, p.dots[2].y, "a faster speed sits higher")
+	assert.InDelta(t, p.top, p.dots[2].y, 1e-9, "full speed reaches the top")
+
+	require.Len(t, p.percents, percentTicks+1)
+	assert.Equal(t, "0%", p.percents[0].text)
+	assert.Equal(t, "100%", p.percents[percentTicks].text)
+	assert.Len(t, p.grid, percentTicks+1)
+	assert.NotEmpty(t, p.temps)
+	assert.Less(t, p.temps[0].x, p.dots[0].x, "the axis starts before the curve")
+
+	assert.Greater(t, p.floor, p.top)
+	assert.Less(t, p.floor, p.bottom)
+	assert.Greater(t, p.handoff, p.dots[2].x)
+	assert.LessOrEqual(t, p.handoff, p.right)
+
+	require.NotNil(t, p.now)
+	assert.Equal(t, "now 56 °C → 25%", p.now.text)
+
+	empty := (&Curve{Width: 600, Height: 240}).layout()
+	assert.Empty(t, empty.path)
+	assert.Empty(t, empty.dots)
+	assert.Zero(t, empty.handoff)
+	assert.Nil(t, empty.now)
+}
+
+// TestCurveSVG covers the drawn curve: its title, its line, the hand-off
+// line, the operating point, and no inline styles.
+func TestCurveSVG(t *testing.T) {
+	t.Parallel()
+
+	svg := render(t, CurveSVG(testCurve(), "Fan speed for each control temperature"))
+	assert.Contains(t, svg, `aria-label="Fan speed for each control temperature"`)
+	assert.Contains(t, svg, `viewBox="0 0 600 240"`)
+	assert.Contains(t, svg, "stroke-accent")
+	assert.Contains(t, svg, "stroke-critical")
+	assert.Contains(t, svg, "now 56 °C → 25%")
+	assert.Equal(t, 3, strings.Count(svg, `r="3.5"`))
+	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
+
+	bare := render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
+	assert.NotContains(t, bare, "stroke-critical")
+	assert.NotContains(t, bare, "now ")
+}

@@ -1,0 +1,227 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package authn
+
+import (
+	"context"
+	"net/url"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/extractors"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
+	"github.com/gofiber/fiber/v3/middleware/session"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// Authenticator signs users in with the identity provider and verifies the
+// command-line clients' tokens. [auth.Authenticator] implements it.
+type Authenticator interface {
+	// Begin starts a browser sign-in.
+	//
+	// Parameters:
+	//   - ctx: carries values.
+	//
+	// Returns:
+	//   - auth.Login: the sign-in.
+	//   - error: [auth.ErrUnavailable] while the provider cannot be reached.
+	Begin(ctx context.Context) (auth.Login, error)
+
+	// Finish completes a browser sign-in.
+	//
+	// Parameters:
+	//   - ctx: carries values.
+	//   - login: the sign-in Begin started.
+	//   - state: the callback's state.
+	//   - code: the callback's authorization code.
+	//
+	// Returns:
+	//   - auth.Identity: the user's identity.
+	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
+	Finish(ctx context.Context, login auth.Login, state, code string) (auth.Identity, error)
+
+	// Bearer verifies a command-line client's access token.
+	//
+	// Parameters:
+	//   - ctx: carries values.
+	//   - raw: the token.
+	//
+	// Returns:
+	//   - auth.Identity: the user's identity.
+	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
+	Bearer(ctx context.Context, raw string) (auth.Identity, error)
+}
+
+// Users decides who gets in, records their sign-ins, and ends a login at
+// sign-out.
+type Users interface {
+	users.Gate
+
+	// RevokeLogin ends one of a user's logins.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who ends it.
+	//   - subject: the user.
+	//   - id: the login.
+	//
+	// Returns:
+	//   - error: [users.ErrNotFound], or a failed statement.
+	RevokeLogin(ctx context.Context, actor, subject, id string) error
+}
+
+// Auditor appends to the audit log.
+type Auditor interface {
+	// Audit appends an event to the audit log.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failed insert.
+	Audit(ctx context.Context, event store.Event) error
+}
+
+// Deps are what authentication needs.
+type Deps struct {
+	// Auth signs users in with the identity provider.
+	Auth Authenticator
+
+	// Users decides who gets in and records their logins.
+	Users Users
+
+	// Audit records sign-ins and sign-outs.
+	Audit Auditor
+
+	// Sessions keeps web sessions.
+	Sessions fiber.Storage
+
+	// Log records failures to write the audit log.
+	Log control.Logger
+
+	// PublicURL is the URL users reach gpsu at.
+	PublicURL *url.URL
+}
+
+// Authn authenticates requests: browsers by their session, and scripts by
+// their bearer token.
+type Authn struct {
+	// sessions is the session middleware.
+	sessions fiber.Handler
+
+	// forgery is the CSRF middleware.
+	forgery fiber.Handler
+
+	// deps are what it needs.
+	deps Deps
+}
+
+// Cookie and header names.
+const (
+	// sessionCookie names the session cookie.
+	sessionCookie = "gpsu_session"
+
+	// csrfHeader carries the CSRF token of a script's request.
+	csrfHeader = "X-Csrf-Token"
+)
+
+// Lifetimes and limits.
+const (
+	// sessionIdle ends a session unused this long.
+	sessionIdle = 12 * time.Hour
+
+	// SessionLifetime ends a session this long after it began.
+	SessionLifetime = 7 * 24 * time.Hour
+
+	// signInLimit is how many sign-in requests one client may make per
+	// signInWindow.
+	signInLimit = 30
+
+	// signInWindow is the sign-in rate limit's window.
+	signInWindow = time.Minute
+)
+
+// keyError is the log key of an error.
+const keyError = "error"
+
+// New returns authentication with its session and CSRF middleware. The
+// cookies are secure when gpsu's public URL is HTTPS.
+//
+// Parameters:
+//   - deps: what it needs.
+//
+// Returns:
+//   - *Authn: the authentication.
+func New(deps Deps) *Authn {
+	secure := deps.PublicURL.Scheme == "https"
+
+	sessions, sessionStore := session.NewWithStore(session.Config{
+		Storage:         deps.Sessions,
+		Next:            hasAuthorization,
+		Extractor:       extractors.FromCookie(sessionCookie),
+		CookieSecure:    secure,
+		CookieHTTPOnly:  true,
+		CookieSameSite:  fiber.CookieSameSiteLaxMode,
+		CookiePath:      "/",
+		IdleTimeout:     sessionIdle,
+		AbsoluteTimeout: SessionLifetime,
+	})
+
+	forgery := csrf.New(csrf.Config{
+		Session:        sessionStore,
+		Next:           hasAuthorization,
+		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(ui.CSRFField)),
+		CookieSecure:   secure,
+		CookieHTTPOnly: true,
+		CookieSameSite: fiber.CookieSameSiteLaxMode,
+		TrustedOrigins: []string{deps.PublicURL.Scheme + "://" + deps.PublicURL.Host},
+		IdleTimeout:    sessionIdle,
+	})
+
+	return &Authn{sessions: sessions, forgery: forgery, deps: deps}
+}
+
+// Forgery returns the CSRF middleware, which refuses a browser's change
+// without the session's token. Requests with a bearer token skip it.
+//
+// Returns:
+//   - fiber.Handler: the middleware.
+func (s *Authn) Forgery() fiber.Handler {
+	return s.forgery
+}
+
+// Register installs the sign-in routes, rate limited per client.
+//
+// Parameters:
+//   - router: where the routes go, such as /auth.
+func (s *Authn) Register(router fiber.Router) {
+	router.Use(limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}), s.sessions, s.forgery)
+	router.Get("/login", s.login)
+	router.Get("/callback", s.callback)
+	router.Post("/logout", s.logout)
+}
+
+// Sessions returns the session middleware. Requests with a bearer token
+// skip it.
+//
+// Returns:
+//   - fiber.Handler: the middleware.
+func (s *Authn) Sessions() fiber.Handler {
+	return s.sessions
+}
+
+// now returns the current time.
+//
+// Returns:
+//   - [time.Time]: the time.
+func (*Authn) now() time.Time {
+	return time.Now()
+}

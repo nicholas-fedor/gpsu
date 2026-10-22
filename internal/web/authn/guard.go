@@ -1,0 +1,225 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package authn
+
+import (
+	"errors"
+	"net/url"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+)
+
+// bearerScheme is the Authorization header's scheme for bearer tokens
+// (RFC 6750 §2.1).
+const bearerScheme = "bearer "
+
+// maxUserAgent is the most of a User-Agent header kept with a login.
+const maxUserAgent = 256
+
+// Responses of failed authentication and authorization.
+var (
+	// errSignedOut is a request without a valid session or token.
+	errSignedOut = fiber.NewError(fiber.StatusUnauthorized, "sign in first")
+
+	// errBadToken is a token or callback that did not verify.
+	errBadToken = fiber.NewError(fiber.StatusUnauthorized, "not authenticated")
+
+	// errNoAccess is a user who is disabled or has no role.
+	errNoAccess = fiber.NewError(fiber.StatusForbidden, "no access for this user")
+
+	// errNotRegistered is a command-line token of a user who never signed in
+	// with a browser.
+	errNotRegistered = fiber.NewError(fiber.StatusForbidden, "sign in with a browser first")
+
+	// errUnavailable is an identity provider that could not be reached.
+	errUnavailable = fiber.NewError(fiber.StatusServiceUnavailable, "identity provider unavailable")
+)
+
+// Authenticate finds the request's user: from its token when there is an
+// Authorization header, and from its session otherwise. A failed token is
+// never retried with the session. Either way, the user's record decides
+// whether they get in.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 401, 403, or 503 for a request without a valid user.
+func (s *Authn) Authenticate(c fiber.Ctx) error {
+	header := c.Get(fiber.HeaderAuthorization)
+	if header != "" {
+		caller, err := s.bearer(c, header)
+		if err != nil {
+			return err
+		}
+
+		if caller.ReadOnly && !authz.ReadOnlyAllows(c.Method()) {
+			return authz.ErrReadOnly
+		}
+
+		authz.SetCaller(c, &caller)
+
+		return c.Next()
+	}
+
+	sessions := session.FromContext(c)
+	if sessions == nil {
+		return errSignedOut
+	}
+
+	loginID := sessionString(sessions, keyLoginID)
+	if loginID == "" {
+		return errSignedOut
+	}
+
+	caller, err := s.deps.Users.Browser(c.Context(), loginID)
+	if err != nil {
+		return accessError(err)
+	}
+
+	authz.SetCaller(c, &caller)
+
+	return c.Next()
+}
+
+// bearer decides a request by its bearer token: a personal API token, or a
+// command-line client's access token.
+//
+// Parameters:
+//   - c: the request.
+//   - header: its Authorization header.
+//
+// Returns:
+//   - users.Caller: the request's user.
+//   - error: a 401, 403, or 503.
+func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
+	if len(header) <= len(bearerScheme) || !strings.EqualFold(header[:len(bearerScheme)], bearerScheme) {
+		return users.Caller{}, errBadToken
+	}
+
+	raw := header[len(bearerScheme):]
+
+	if strings.HasPrefix(raw, users.TokenPrefix) {
+		caller, err := s.deps.Users.Token(c.Context(), raw)
+		if err != nil {
+			return users.Caller{}, accessError(err)
+		}
+
+		return caller, nil
+	}
+
+	identity, err := s.deps.Auth.Bearer(c.Context(), raw)
+	if err != nil {
+		return users.Caller{}, authError(err)
+	}
+
+	caller, err := s.deps.Users.CLI(c.Context(), &identity, clientOf(c))
+	if err != nil {
+		return users.Caller{}, accessError(err)
+	}
+
+	return caller, nil
+}
+
+// SignedIn lets a browser with a session through to a page, and sends one
+// without a session to sign in, coming back to the page afterwards.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for a user without access, or a failed query.
+func (s *Authn) SignedIn(c fiber.Ctx) error {
+	loginID := sessionString(session.FromContext(c), keyLoginID)
+	if loginID == "" {
+		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+	}
+
+	caller, err := s.deps.Users.Browser(c.Context(), loginID)
+	if errors.Is(err, users.ErrSignedOut) {
+		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+	}
+
+	if err != nil {
+		return accessError(err)
+	}
+
+	authz.SetCaller(c, &caller)
+
+	return c.Next()
+}
+
+// accessError maps an access decision to its response.
+//
+// Parameters:
+//   - err: the decision's error.
+//
+// Returns:
+//   - error: the response's error.
+func accessError(err error) error {
+	switch {
+	case errors.Is(err, users.ErrSignedOut):
+		return errSignedOut
+	case errors.Is(err, users.ErrNoAccess):
+		return errNoAccess
+	case errors.Is(err, users.ErrNotRegistered):
+		return errNotRegistered
+	default:
+		return err
+	}
+}
+
+// authError maps a sign-in or token failure to its response.
+//
+// Parameters:
+//   - err: the failure.
+//
+// Returns:
+//   - error: the response's error.
+func authError(err error) error {
+	switch {
+	case errors.Is(err, auth.ErrUnavailable):
+		return errUnavailable
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return errBadToken
+	default:
+		return err
+	}
+}
+
+// clientOf describes the request's client for its login.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - users.Client: the client.
+func clientOf(c fiber.Ctx) users.Client {
+	agent := c.Get(fiber.HeaderUserAgent)
+	if len(agent) > maxUserAgent {
+		agent = agent[:maxUserAgent]
+	}
+
+	agent = strings.ToValidUTF8(agent, "")
+
+	return users.Client{UserAgent: agent, Address: c.IP()}
+}
+
+// hasAuthorization reports a request carrying an Authorization header, which
+// is judged by its token alone and so needs no session or CSRF token.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - bool: true when the header is present.
+func hasAuthorization(c fiber.Ctx) bool {
+	return c.Get(fiber.HeaderAuthorization) != ""
+}

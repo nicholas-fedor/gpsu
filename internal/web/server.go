@@ -4,7 +4,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -13,62 +12,20 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/extractors"
-	"github.com/gofiber/fiber/v3/middleware/csrf"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"github.com/gofiber/fiber/v3/middleware/hostauthorization"
-	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
-	"github.com/gofiber/fiber/v3/middleware/session"
 
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
+	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
-
-// Authenticator signs users in and verifies bearer tokens. [auth.Authenticator]
-// implements it.
-type Authenticator interface {
-	// Begin starts a browser sign-in.
-	//
-	// Parameters:
-	//   - ctx: carries values.
-	//
-	// Returns:
-	//   - auth.Login: the sign-in.
-	//   - error: [auth.ErrUnavailable] while the provider cannot be reached.
-	Begin(ctx context.Context) (auth.Login, error)
-
-	// Finish completes a browser sign-in.
-	//
-	// Parameters:
-	//   - ctx: carries values.
-	//   - login: the sign-in Begin started.
-	//   - state: the callback's state.
-	//   - code: the callback's authorization code.
-	//
-	// Returns:
-	//   - auth.Identity: the user's identity.
-	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
-	Finish(ctx context.Context, login auth.Login, state, code string) (auth.Identity, error)
-
-	// Bearer verifies a command-line client's access token.
-	//
-	// Parameters:
-	//   - ctx: carries values.
-	//   - raw: the token.
-	//
-	// Returns:
-	//   - auth.Identity: the user's identity.
-	//   - error: [auth.ErrUnauthenticated], or [auth.ErrUnavailable].
-	Bearer(ctx context.Context, raw string) (auth.Identity, error)
-}
 
 // Deps are what the web server serves from.
 type Deps struct {
@@ -76,7 +33,7 @@ type Deps struct {
 	Access rest.Access
 
 	// Auth signs users in.
-	Auth Authenticator
+	Auth authn.Authenticator
 
 	// Charts serves chartable series and their readings.
 	Charts rest.Charts
@@ -128,22 +85,10 @@ type errorBody struct {
 	Error string `json:"error"`
 }
 
-// Cookie and header names.
-const (
-	// sessionCookie names the session cookie.
-	sessionCookie = "gpsu_session"
-
-	// csrfHeader carries the CSRF token of a script's request.
-	csrfHeader = "X-Csrf-Token"
-
-	// contentSecurityPolicy lets pages load only gpsu's own scripts, styles,
-	// and images, and run no inline code.
-	contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
-		"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-
-	// csrfField carries the CSRF token of a form.
-	csrfField = "_csrf"
-)
+// contentSecurityPolicy lets pages load only gpsu's own scripts, styles, and
+// images, and run no inline code.
+const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // Server timeouts and limits. There is no write timeout, since event streams
 // stay open.
@@ -156,19 +101,6 @@ const (
 
 	// shutdownTimeout bounds closing open connections on shutdown.
 	shutdownTimeout = 5 * time.Second
-
-	// sessionIdle ends a session unused this long.
-	sessionIdle = 12 * time.Hour
-
-	// SessionLifetime ends a session this long after it began.
-	SessionLifetime = 7 * 24 * time.Hour
-
-	// signInLimit is how many sign-in requests one client may make per
-	// signInWindow.
-	signInLimit = 30
-
-	// signInWindow is the sign-in rate limit's window.
-	signInWindow = time.Minute
 )
 
 // Log keys.
@@ -294,21 +226,11 @@ func (s *App) logRequest(c fiber.Ctx, data *logger.Data, _ *logger.Config) error
 	return nil
 }
 
-// now returns the current time.
-//
-// Returns:
-//   - [time.Time]: the time.
-func (*App) now() time.Time {
-	return time.Now()
-}
-
 // routes installs the middleware and routes. The order matters: panics are
 // recovered first, then every request gets an ID, a log line, security
 // headers, and a host check. Sessions and CSRF apply only where a browser
 // signs in or calls the API.
 func (s *App) routes() {
-	secure := s.deps.PublicURL.Scheme == "https"
-
 	s.app.Use(
 		recoverer.New(recoverer.Config{EnableStackTrace: true, StackTraceHandler: s.logPanic}),
 		requestid.New(),
@@ -317,43 +239,20 @@ func (s *App) routes() {
 		hostauthorization.New(hostauthorization.Config{AllowedHosts: []string{s.deps.PublicURL.Host}}),
 	)
 
-	sessions, sessionStore := session.NewWithStore(session.Config{
-		Storage:         s.deps.Sessions,
-		Next:            hasAuthorization,
-		Extractor:       extractors.FromCookie(sessionCookie),
-		CookieSecure:    secure,
-		CookieHTTPOnly:  true,
-		CookieSameSite:  fiber.CookieSameSiteLaxMode,
-		CookiePath:      "/",
-		IdleTimeout:     sessionIdle,
-		AbsoluteTimeout: SessionLifetime,
+	signIn := authn.New(authn.Deps{
+		Auth: s.deps.Auth, Users: s.deps.Users, Audit: s.deps.History, Sessions: s.deps.Sessions, Log: s.deps.Log,
+		PublicURL: s.deps.PublicURL,
 	})
 
-	forgery := csrf.New(csrf.Config{
-		Session:        sessionStore,
-		Next:           hasAuthorization,
-		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(csrfField)),
-		CookieSecure:   secure,
-		CookieHTTPOnly: true,
-		CookieSameSite: fiber.CookieSameSiteLaxMode,
-		TrustedOrigins: []string{s.deps.PublicURL.Scheme + "://" + s.deps.PublicURL.Host},
-		IdleTimeout:    sessionIdle,
-	})
-
-	s.app.Get(ui.AssetPrefix+"*", staticAsset)
-
-	signIn := s.app.Group("/auth", limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}),
-		sessions, forgery)
-	signIn.Get("/login", s.login)
-	signIn.Get("/callback", s.callback)
-	signIn.Post("/logout", s.logout)
+	s.app.Get(assets.Prefix+"*", assets.Serve)
+	signIn.Register(s.app.Group("/auth"))
 
 	rest.New(rest.Deps{
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Users: s.deps.Users, Log: s.deps.Log, Live: s.deps.Live,
-	}).Register(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
+	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts, History: s.deps.History,
 		Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs,
-	}).Register(s.app, sessions, forgery, s.signedIn)
+	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

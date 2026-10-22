@@ -1,0 +1,157 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package authn
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+)
+
+// TestAuthenticateSignedOut covers a request without a session or token.
+func TestAuthenticateSignedOut(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+
+	response, body := fix.do(t, http.MethodGet, "/api/me", nil, nil)
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+	assert.Contains(t, body, "sign in first")
+}
+
+// TestBearer covers command-line tokens: roles from groups, no session or
+// CSRF token needed, a user never seen in a browser refused, and a failed
+// token never falling back to the session.
+func TestBearer(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+
+	response, body := fix.do(t, http.MethodGet, "/api/me", fix.bearer(t, "web-user", "viewers"), nil)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+	assert.Contains(t, body, "sign in with a browser first")
+
+	fix.signIn(t, "/", "admins")
+	fix.cookies = make(map[string]string)
+
+	status, caller := fix.me(t, fix.bearer(t, "web-user", "viewers"))
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, auth.RoleViewer, caller.Role)
+	assert.Equal(t, users.ViaCLI, caller.Via)
+	assert.Empty(t, caller.CSRFToken)
+	assert.Empty(t, fix.cookies, "a bearer request starts no session")
+
+	response, _ = fix.do(t, http.MethodPost, "/api/change", fix.bearer(t, "web-user", "viewers"), nil)
+	assert.Equal(t, http.StatusOK, response.StatusCode, "a bearer change needs no CSRF token")
+
+	status, _ = fix.me(t, fix.bearer(t, "web-user", "nobody"))
+	assert.Equal(t, http.StatusForbidden, status)
+
+	fix.signIn(t, "/", "admins")
+
+	for _, header := range []string{"Bearer forged", "Basic dXNlcjpwYXNz", "Bearer"} {
+		status, _ = fix.me(t, http.Header{"Authorization": {header}})
+		assert.Equal(t, http.StatusUnauthorized, status, "%s does not fall back to the session", header)
+	}
+}
+
+// TestPersonalToken covers a personal API token: its owner's role, and only
+// reads while the role's tokens may only read.
+func TestPersonalToken(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	fix.signIn(t, "/", "admins")
+	fix.cookies = make(map[string]string)
+
+	_, secret, err := fix.users.CreateToken(t.Context(), "web-user", "ci", time.Hour)
+	require.NoError(t, err)
+
+	personal := http.Header{"Authorization": {"Bearer " + secret}}
+
+	status, caller := fix.me(t, personal)
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, users.ViaToken, caller.Via)
+	assert.Equal(t, auth.RoleAdmin, caller.Role)
+
+	response, _ := fix.do(t, http.MethodPost, "/api/change", personal, nil)
+	assert.Equal(t, http.StatusOK, response.StatusCode, "an admin's token acts with the admin role")
+
+	require.NoError(t, fix.users.SignOutEverywhere(t.Context(), "web-user", "web-user"))
+
+	status, _ = fix.me(t, personal)
+	assert.Equal(t, http.StatusUnauthorized, status, "signing out everywhere ends the token")
+
+	status, _ = fix.me(t, http.Header{"Authorization": {"Bearer " + users.TokenPrefix + "forged"}})
+	assert.Equal(t, http.StatusUnauthorized, status)
+}
+
+// TestReadOnlyToken covers a token that may only read: reads pass, and a
+// change is refused before it runs.
+func TestReadOnlyToken(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	fix.signIn(t, "/", "viewers")
+	fix.cookies = make(map[string]string)
+
+	_, secret, err := fix.users.CreateToken(t.Context(), "web-user", "ci", time.Hour)
+	require.NoError(t, err)
+
+	personal := http.Header{"Authorization": {"Bearer " + secret}}
+
+	status, _ := fix.me(t, personal)
+	assert.Equal(t, http.StatusOK, status)
+
+	response, body := fix.do(t, http.MethodPost, "/api/change", personal, nil)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+	assert.Contains(t, body, "may only read")
+}
+
+// TestSignedIn covers a page: a browser without a session is sent to sign
+// in and back, and a signed-in one gets the page until its login ends.
+func TestSignedIn(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+
+	response, _ := fix.do(t, http.MethodGet, "/page?x=1", nil, nil)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+	assert.Equal(t, "/auth/login?next=%2Fpage%3Fx%3D1", response.Header.Get("Location"))
+
+	fix.signIn(t, "/page", "viewers")
+
+	response, _ = fix.do(t, http.MethodGet, "/page", nil, nil)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+
+	require.NoError(t, fix.users.SignOutEverywhere(t.Context(), "web-user", "web-user"))
+
+	response, _ = fix.do(t, http.MethodGet, "/page", nil, nil)
+	assert.Equal(t, http.StatusSeeOther, response.StatusCode, "an ended login signs in again")
+}
+
+// TestClientOf covers a login's client: its User-Agent kept within bounds.
+func TestClientOf(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	long := strings.Repeat("x", maxUserAgent+10)
+
+	login, _ := fix.do(t, http.MethodGet, "/auth/login", http.Header{"User-Agent": {long}}, nil)
+	require.Equal(t, http.StatusSeeOther, login.StatusCode)
+
+	fix.signIn(t, "/", "viewers")
+
+	logins, err := fix.store.Logins(t.Context(), "web-user", time.Now())
+	require.NoError(t, err)
+	require.NotEmpty(t, logins)
+	assert.LessOrEqual(t, len(logins[0].UserAgent), maxUserAgent)
+}

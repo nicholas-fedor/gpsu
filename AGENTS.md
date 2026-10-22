@@ -27,7 +27,7 @@ Single package: `go test ./internal/cmd -run TestNewRoot`.
 
 Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
 
-The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `static/app.css`: edit the `.templ` files and `styles/app.css`, run `task generate`, and commit what it writes, so `go build` works from a clean clone. Tailwind runs as its standalone binary, pinned by version and SHA-256 in the Taskfile, so there is no Node toolchain. htmx is vendored the same way by `task vendor:htmx` and is the only JavaScript. Generated templ code is left out of the coverage gate, and render tests cover the components.
+The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`: edit the `.templ` files and `internal/web/ui/styles/app.css`, run `task generate`, and commit what it writes, so `go build` works from a clean clone. Tailwind runs as its standalone binary, pinned by version and SHA-256 in the Taskfile, so there is no Node toolchain. htmx is vendored the same way by `task vendor:htmx` and is the only JavaScript. Generated templ code is left out of the coverage gate, and render tests cover the components.
 
 ## Test tiers
 
@@ -60,12 +60,14 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/settings/config` holds settings, their environment variables and defaults, and their validation. `internal/settings/flags` binds flags and applies them over `config`. Every invalid value wraps `config.ErrInvalidSetting`.
 - Domain packages, such as `internal/probe` and `internal/ipmi/...`, hold the use cases, the interfaces they are injected through (such as `probe.Prober`), their types, and how their results render and write. They never import `internal/cmd`.
 - A command package shares its name with the domain package it calls, such as `internal/cmd/version` and `internal/version`. A file that needs both aliases the command package as `<name>Cmd`, such as `versionCmd`. The golangci-lint importas rule enforces the alias.
-- `internal/web` composes the HTTP server: middleware, sign-in, static assets, and mounting its packages. It holds no route handlers of its own beyond sign-in.
+- `internal/web` composes the HTTP server: its middleware, error handling, and the packages it mounts. It holds no route handlers of its own.
+  - `internal/web/authn` keeps browser sessions and CSRF tokens, signs users in and out through the identity provider, and authenticates each request by session or bearer token.
   - `internal/web/authz` carries the request's caller and the role, capability, and token guards. It imports nothing else from `internal/web`.
   - `internal/web/live` keeps each server's latest sample for the API, the event stream, and the pages, and derives who controls each server's fans.
   - `internal/web/rest` serves the JSON API under `/api/v1`, with the interfaces it consumes.
   - `internal/web/pages` builds each page's views from the domain services and renders them with `ui`, with the interfaces it consumes.
-  - `internal/web/ui` holds the templ components and the embedded assets, and `internal/web/ui/chart` draws SVG charts. Neither reads a service.
+  - `internal/web/assets` embeds the static files and serves them under content-hashed names.
+  - `internal/web/ui` holds the templ components, and `internal/web/ui/chart` draws SVG charts. Neither reads a service.
 - `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
 - `internal/app` only wires dependencies, maps errors to exit codes, and adapts `log/slog` to the domain packages' `Logger` interfaces. It holds no use-case logic, and no other package touches `log/slog`.
 

@@ -4,6 +4,7 @@
 package ui
 
 import (
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"encoding/json"
 	"strings"
 )
@@ -16,11 +17,11 @@ templ Page(shell Shell) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ shell.Title } · gpsu</title>
-			<link rel="icon" type="image/svg+xml" href={ AssetPath("favicon.svg") }/>
-			<link rel="stylesheet" href={ AssetPath("app.css") }/>
+			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
+			<link rel="stylesheet" href={ assets.Path("app.css") }/>
 			<meta name="htmx-config" content={ htmxConfig }/>
-			<script src={ AssetPath("htmx.min.js") } defer></script>
-			<script src={ AssetPath("hx-sse.min.js") } defer></script>
+			<script src={ assets.Path("htmx.min.js") } defer></script>
+			<script src={ assets.Path("hx-sse.min.js") } defer></script>
 		</head>
 		<body class="min-h-screen font-sans text-sm antialiased" hx-headers:inherited={ csrfHeaders(shell.CSRFToken) }>
 			<div class="flex min-h-screen">

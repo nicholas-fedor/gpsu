@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 )
 
 // render renders a component to a string.
@@ -49,36 +50,6 @@ func shellFor(role auth.Role) Shell {
 	}
 }
 
-// TestAssets covers the embedded files: each served under a name with a
-// hash of its contents and its media type, and an unknown one never served.
-func TestAssets(t *testing.T) {
-	t.Parallel()
-
-	for name, contentType := range map[string]string{
-		"app.css":       "text/css; charset=utf-8",
-		"htmx.min.js":   "text/javascript; charset=utf-8",
-		"hx-sse.min.js": "text/javascript; charset=utf-8",
-		"favicon.svg":   "image/svg+xml",
-	} {
-		served := AssetPath(name)
-		assert.Regexp(t, `^/static/[a-z.-]+\.[0-9a-f]{12}\.[a-z0-9]+$`, served, name)
-
-		asset, ok := LookupAsset(served)
-		require.True(t, ok, name)
-		assert.Equal(t, contentType, asset.ContentType, name)
-		assert.NotEmpty(t, asset.Body, name)
-	}
-
-	missing := AssetPath("nothing.css")
-	assert.Equal(t, "/static/missing/nothing.css", missing)
-
-	_, ok := LookupAsset(missing)
-	assert.False(t, ok)
-
-	_, ok = LookupAsset("/static/app.css")
-	assert.False(t, ok, "only the hashed name is served")
-}
-
 // TestPage covers the page shell: the theme, the hashed assets, the servers
 // with the active one marked, the sign-out form, and the admin pages shown
 // only to admins.
@@ -89,8 +60,8 @@ func TestPage(t *testing.T) {
 
 	assert.Contains(t, admin, `data-theme="dark"`)
 	assert.Contains(t, admin, `<title>Overview · gpsu</title>`)
-	assert.Contains(t, admin, AssetPath("app.css"))
-	assert.Contains(t, admin, AssetPath("htmx.min.js"))
+	assert.Contains(t, admin, assets.Path("app.css"))
+	assert.Contains(t, admin, assets.Path("htmx.min.js"))
 	assert.Contains(t, admin, `href="/servers/r720"`)
 	assert.Contains(t, admin, `aria-current="page"`)
 	assert.Contains(t, admin, `name="_csrf" value="token"`)
@@ -125,4 +96,42 @@ func TestPageChildren(t *testing.T) {
 	assert.Contains(t, html.String(), "<main")
 	assert.Contains(t, html.String(), "<p>content</p>")
 	assert.Empty(t, roleName(""))
+}
+
+// TestNavStatus covers a server's sidebar entry: its name, its status, and
+// its tone's dot.
+func TestNavStatus(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, NavStatus(NavServer{Name: "r730xd", Status: "iDRAC", Tone: ToneWarn}))
+	assert.Contains(t, html, "r730xd")
+	assert.Contains(t, html, ">iDRAC<")
+	assert.Contains(t, html, dotClass(ToneWarn))
+}
+
+// TestLiveBar covers the live bar: following the stream while live, a way
+// to resume while paused, and nothing on a page without live updates.
+func TestLiveBar(t *testing.T) {
+	t.Parallel()
+
+	live := shellFor(auth.RoleViewer)
+	live.Stream, live.Pause, live.AsOf = "/servers/r730xd/live", "/servers/r730xd?paused=1", "12:00:05"
+
+	html := render(t, liveBar(live))
+	assert.Contains(t, html, `hx-sse:connect="/servers/r730xd/live"`)
+	assert.Contains(t, html, `data-as-of`)
+	assert.Contains(t, html, "12:00:05")
+	assert.Contains(t, html, `href="/servers/r730xd?paused=1"`)
+	assert.NotContains(t, html, "Resume")
+
+	paused := shellFor(auth.RoleViewer)
+	paused.Resume, paused.AsOf = "/servers/r730xd", "12:00:05"
+
+	html = render(t, liveBar(paused))
+	assert.Contains(t, html, "Paused")
+	assert.Contains(t, html, `href="/servers/r730xd"`)
+	assert.NotContains(t, html, "hx-sse:connect", "a paused page follows no stream")
+	assert.NotContains(t, html, "data-as-of", "live updates leave a paused page alone")
+
+	assert.Empty(t, render(t, liveBar(shellFor(auth.RoleViewer))))
 }

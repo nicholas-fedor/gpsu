@@ -35,6 +35,7 @@ vars:
   HTMX_VERSION: 4.0.0
   HTMX_SHA256: 858d5fb806ed3003704bc9c9a7fc7aad15213dcfc78c5b78b005fff4211ce57c
   UI: internal/web/ui
+  ASSETS: internal/web/assets/static
 
 env:
   CGO_ENABLED: "0"
@@ -83,7 +84,7 @@ tasks:
     deps: [tools:tailwind]
     cmds:
       - go tool templ generate -path {{.UI}} -log-level warn
-      - '{{.TAILWIND}} --input {{.UI}}/styles/app.css --output {{.UI}}/static/app.css --minify 2>/dev/null'
+      - '{{.TAILWIND}} --input {{.UI}}/styles/app.css --output {{.ASSETS}}/app.css --minify 2>/dev/null'
 
   tools:tailwind:
     desc: "Download the pinned Tailwind CSS standalone binary and check its SHA-256"
@@ -114,7 +115,7 @@ tasks:
         curl -fsSL -o "$work/htmx.zip" \
           "https://github.com/bigskysoftware/htmx/releases/download/v{{.HTMX_VERSION}}/htmx-{{.HTMX_VERSION}}-dist.zip"
         echo "{{.HTMX_SHA256}}  $work/htmx.zip" | shasum -a 256 -c - >/dev/null
-        unzip -q -o -j "$work/htmx.zip" dist/htmx.min.js dist/ext/hx-sse.min.js -d {{.UI}}/static
+        unzip -q -o -j "$work/htmx.zip" dist/htmx.min.js dist/ext/hx-sse.min.js -d {{.ASSETS}}
 
   vet:
     desc: "Run go vet"

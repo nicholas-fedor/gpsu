@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package ui
+package assets
 
 import (
 	"crypto/sha256"
@@ -32,8 +32,8 @@ type assetSet struct {
 	paths map[string]string
 }
 
-// AssetPrefix is the path every embedded file is served under.
-const AssetPrefix = "/static/"
+// Prefix is the path every embedded file is served under.
+const Prefix = "/static/"
 
 // hashLength is how many hex digits of a file's SHA-256 its name carries.
 const hashLength = 12
@@ -54,7 +54,7 @@ var contentTypes = map[string]string{
 // assets loads the embedded files once.
 var assets = sync.OnceValue(loadAssets)
 
-// AssetPath returns the path an embedded file is served at, which changes
+// Path returns the path an embedded file is served at, which changes
 // with its contents.
 //
 // Parameters:
@@ -62,16 +62,16 @@ var assets = sync.OnceValue(loadAssets)
 //
 // Returns:
 //   - string: the path, or one that is never served for an unknown name.
-func AssetPath(name string) string {
+func Path(name string) string {
 	served, ok := assets().paths[name]
 	if !ok {
-		return AssetPrefix + "missing/" + name
+		return Prefix + "missing/" + name
 	}
 
 	return served
 }
 
-// LookupAsset returns the embedded file served at a path.
+// Lookup returns the embedded file served at a path.
 //
 // Parameters:
 //   - served: the request's path.
@@ -79,7 +79,7 @@ func AssetPath(name string) string {
 // Returns:
 //   - Asset: the file.
 //   - bool: false for a path no file is served at.
-func LookupAsset(served string) (Asset, bool) {
+func Lookup(served string) (Asset, bool) {
 	asset, ok := assets().byPath[served]
 
 	return asset, ok
@@ -104,7 +104,7 @@ func loadAssets() *assetSet {
 		name := path.Base(file)
 		ext := path.Ext(name)
 		sum := sha256.Sum256(body)
-		served := AssetPrefix + strings.TrimSuffix(name, ext) + "." + hex.EncodeToString(sum[:])[:hashLength] + ext
+		served := Prefix + strings.TrimSuffix(name, ext) + "." + hex.EncodeToString(sum[:])[:hashLength] + ext
 
 		set.paths[name] = served
 		set.byPath[served] = Asset{ContentType: contentTypes[ext], Body: body}

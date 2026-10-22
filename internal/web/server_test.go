@@ -1,0 +1,191 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+)
+
+// recorder collects warnings.
+type recorder struct {
+	// warnings receives each warning's message.
+	warnings chan string
+}
+
+// Debug discards a message.
+func (recorder) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (recorder) Info(context.Context, string, ...any) {}
+
+// Warn records a message.
+//
+// Parameters:
+//   - msg: the message.
+func (l recorder) Warn(_ context.Context, msg string, _ ...any) {
+	select {
+	case l.warnings <- msg:
+	default:
+	}
+}
+
+// reply is a response, its body already read and closed.
+type reply struct {
+	// Header are the response's headers.
+	Header http.Header
+
+	// cookies are the cookies it sets.
+	cookies []*http.Cookie
+
+	// StatusCode is the status code.
+	StatusCode int
+}
+
+// newApp returns the server for gpsu.example, without servers.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *App: the server.
+//   - recorder: its logger.
+func newApp(t *testing.T) (*App, recorder) {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	public, err := url.Parse("http://gpsu.example")
+	require.NoError(t, err)
+
+	log := recorder{warnings: make(chan string, 4)}
+	roles := access.New(access.Config{Store: database, Now: time.Now, Log: log})
+
+	return New(Deps{
+		Access: roles, Auth: auth.New(auth.Config{}), Charts: nil, Dashboards: nil, History: database,
+		Overrides: nil, Users: users.New(users.Config{
+			Access: roles, Store: database, Now: time.Now, Log: log, SessionLifetime: time.Hour,
+		}),
+		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil), Configs: nil, PublicURL: public,
+		TrustedProxies: nil,
+	}), log
+}
+
+// get requests a path of gpsu.example.
+//
+// Parameters:
+//   - t: the test.
+//   - app: the server.
+//   - target: the URL.
+//
+// Returns:
+//   - reply: the response.
+//   - string: its body.
+func get(t *testing.T, app *App, target string) (reply, string) {
+	t.Helper()
+
+	response, err := app.app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody),
+		fiber.TestConfig{Timeout: 10 * time.Second})
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+
+	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(body)
+}
+
+// TestHostAndHeaders covers a request for another host being refused, and
+// the security headers on every response.
+func TestHostAndHeaders(t *testing.T) {
+	t.Parallel()
+
+	app, _ := newApp(t)
+
+	response, _ := get(t, app, "http://rebound.example/api/v1/me")
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+
+	response, body := get(t, app, "http://gpsu.example/api/v1/me")
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+	assert.JSONEq(t, `{"error":"sign in first"}`, body)
+	assert.Equal(t, contentSecurityPolicy, response.Header.Get("Content-Security-Policy"))
+	assert.NotEmpty(t, response.Header.Get("X-Request-ID"))
+}
+
+// TestRoutes covers what the server mounts: the assets, sign-in, the API,
+// and the pages.
+func TestRoutes(t *testing.T) {
+	t.Parallel()
+
+	app, _ := newApp(t)
+
+	for target, want := range map[string]int{
+		"http://gpsu.example" + assets.Path("app.css"): http.StatusOK,
+		"http://gpsu.example/api/v1/servers":           http.StatusUnauthorized,
+		"http://gpsu.example/":                         http.StatusSeeOther,
+		"http://gpsu.example/nothing":                  http.StatusNotFound,
+	} {
+		response, _ := get(t, app, target)
+		assert.Equal(t, want, response.StatusCode, target)
+	}
+}
+
+// TestPanicRecovered covers a handler that panics: the client gets a bare
+// 500, and the server goes on serving.
+func TestPanicRecovered(t *testing.T) {
+	t.Parallel()
+
+	app, _ := newApp(t)
+	app.app.Get("/panic", func(fiber.Ctx) error { panic("handler bug") })
+
+	response, body := get(t, app, "http://gpsu.example/panic")
+	assert.Equal(t, http.StatusInternalServerError, response.StatusCode)
+	assert.JSONEq(t, `{"error":"internal error"}`, body)
+
+	response, _ = get(t, app, "http://gpsu.example/api/v1/me")
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+}
+
+// TestUnexpectedError covers a handler failing with an error of its own: it
+// is logged, and the client sees only an internal error.
+func TestUnexpectedError(t *testing.T) {
+	t.Parallel()
+
+	app, log := newApp(t)
+	app.app.Get("/fail", func(fiber.Ctx) error { return errors.New("database password is hunter2") })
+
+	response, body := get(t, app, "http://gpsu.example/fail")
+	assert.Equal(t, http.StatusInternalServerError, response.StatusCode)
+	assert.NotContains(t, body, "hunter2")
+	assert.Equal(t, "Request failed", <-log.warnings)
+}
+
+// Cookies returns the cookies a reply sets.
+//
+// Returns:
+//   - []*http.Cookie: the cookies.
+func (r reply) Cookies() []*http.Cookie {
+	return r.cookies
+}

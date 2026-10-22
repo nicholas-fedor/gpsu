@@ -1,8 +1,9 @@
 /*
- * gpsu's stylesheet. Tailwind builds it into static/app.css from the
- * components it finds in the .templ files. Each theme sets the same tokens:
- * light by default, dark when a user picks it, and the device's choice when a
- * user picks the system theme, which leaves data-theme unset.
+ * gpsu's stylesheet. Tailwind builds it into
+ * internal/web/assets/static/app.css from the components it finds in the
+ * .templ files. Each theme sets the same tokens: light by default, dark when
+ * a user picks it, and the device's choice when a user picks the system
+ * theme, which leaves data-theme unset.
  */
 
 @import "tailwindcss" source(none);
