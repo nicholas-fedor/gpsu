@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/pprof"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
@@ -94,6 +95,9 @@ type Deps struct {
 
 	// Live is the servers' live state.
 	Live *live.Hub
+
+	// Profiling serves pprof to admins under /api/v1/debug/pprof.
+	Profiling bool
 }
 
 // API serves the JSON API, behind the web server's authentication.
@@ -101,6 +105,9 @@ type API struct {
 	// deps are what the routes serve from.
 	deps Deps
 }
+
+// Prefix is the path every API route sits under.
+const Prefix = "/api/v1"
 
 // New returns the API.
 //
@@ -144,6 +151,19 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Put("/servers/:name/override", s.setOverride)
 	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 
+	s.registerUsers(v1)
+
+	if s.deps.Profiling {
+		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))
+	}
+}
+
+// registerUsers installs the routes of users, their logins and tokens, and
+// the access settings.
+//
+// Parameters:
+//   - v1: the group the routes go under.
+func (s *API) registerUsers(v1 fiber.Router) {
 	admin, interactive := authz.RequireRole(auth.RoleAdmin), authz.RequireInteractive
 	v1.Get("/users", admin, s.listUsers)
 	v1.Get("/users/:subject", s.selfOrAdmin, s.getUser)

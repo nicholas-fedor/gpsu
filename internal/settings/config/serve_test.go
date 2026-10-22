@@ -179,6 +179,7 @@ func TestLoadServeRejects(t *testing.T) {
 		{name: "invalid limits", config: "servers:" + server + "    limits: {minPercent: 90, maxPercent: 50}\n"},
 		{name: "inlet required", config: "servers:" + server + "    sensors: {cpus: [{entity: 3}]}\n"},
 		{name: "invalid sensors", config: "servers:" + server + "    sensors: {cpus: [], inlet: {name: x}}\n"},
+		{name: "profiling without an API", config: "profiling: {api: true}\nservers:" + server},
 	}
 
 	for _, test := range tests {

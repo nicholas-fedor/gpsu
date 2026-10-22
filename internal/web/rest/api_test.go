@@ -7,12 +7,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
@@ -156,4 +158,34 @@ func (h *harness) do(t *testing.T, method, target, body string) (int, string) {
 	require.NoError(t, err)
 
 	return response.StatusCode, string(read)
+}
+
+// TestProfilingRoutes covers pprof under the API. Only admins reach it, and
+// only when it is turned on.
+func TestProfilingRoutes(t *testing.T) {
+	t.Parallel()
+
+	for role, want := range map[auth.Role]int{
+		auth.RoleAdmin: http.StatusOK, auth.RoleOperator: http.StatusForbidden, auth.RoleViewer: http.StatusForbidden,
+	} {
+		h := newHarness(t, role)
+		h.app = fiber.New()
+
+		v1 := h.app.Group(Prefix, func(c fiber.Ctx) error {
+			authz.SetCaller(c, &h.caller)
+
+			return c.Next()
+		})
+
+		New(Deps{
+			Access: h.access, Charts: h.charts, Dashboards: h.boards, History: h.history, Overrides: h.overrides,
+			Defaults: h.defaults, Curves: h.curves, Users: h.users, Log: h.log, Live: h.hub, Profiling: true,
+		}).Register(v1)
+
+		code, _ := h.do(t, http.MethodGet, Prefix+"/debug/pprof/", "")
+		assert.Equal(t, want, code, "%+v", role)
+	}
+
+	code, _ := newHarness(t, auth.RoleAdmin).do(t, http.MethodGet, Prefix+"/debug/pprof/", "")
+	assert.Equal(t, http.StatusNotFound, code, "profiling is off unless turned on")
 }

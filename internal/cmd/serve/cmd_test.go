@@ -56,7 +56,7 @@ func TestServeCommand(t *testing.T) {
 
 	daemon := mocks.NewMockDaemon(t)
 	daemon.EXPECT().
-		Serve(mock.Anything, mock.MatchedBy(func(cfg config.Serve) bool {
+		Serve(mock.Anything, mock.MatchedBy(func(cfg *config.Serve) bool {
 			return len(cfg.Targets) == 1 && cfg.Targets[0].Control.Observe
 		})).
 		Return(nil)

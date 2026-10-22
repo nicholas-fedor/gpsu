@@ -56,7 +56,7 @@ gpsu serve --config ./config.yaml --observe`,
 				return fmt.Errorf("serve: %w", err)
 			}
 
-			err = daemon.Serve(ctx, cfg)
+			err = daemon.Serve(ctx, &cfg)
 			if err != nil {
 				return fmt.Errorf("serve: %w", err)
 			}

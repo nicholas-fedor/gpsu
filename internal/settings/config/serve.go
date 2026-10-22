@@ -31,17 +31,20 @@ type Serve struct {
 	// Targets are the servers to control.
 	Targets []Target
 
+	// Profiling is where pprof is served, if anywhere.
+	Profiling Profiling
+
 	// Store is the database of samples and events.
 	Store Store
 
 	// Backups configures the backups.
 	Backups Backups
 
-	// LongestOverride is the longest an override may last.
-	LongestOverride time.Duration
-
 	// Learning is how learning proposes curves.
 	Learning Learning
+
+	// LongestOverride is the longest an override may last.
+	LongestOverride time.Duration
 }
 
 // Store is the resolved configuration of the database of samples and events.

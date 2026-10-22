@@ -51,7 +51,7 @@ func (_m *MockDaemon) EXPECT() *MockDaemon_Expecter {
 }
 
 // Serve provides a mock function for the type MockDaemon
-func (_mock *MockDaemon) Serve(ctx context.Context, cfg config.Serve) error {
+func (_mock *MockDaemon) Serve(ctx context.Context, cfg *config.Serve) error {
 	ret := _mock.Called(ctx, cfg)
 
 	if len(ret) == 0 {
@@ -59,7 +59,7 @@ func (_mock *MockDaemon) Serve(ctx context.Context, cfg config.Serve) error {
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, config.Serve) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *config.Serve) error); ok {
 		r0 = returnFunc(ctx, cfg)
 	} else {
 		r0 = ret.Error(0)
@@ -74,20 +74,20 @@ type MockDaemon_Serve_Call struct {
 
 // Serve is a helper method to define mock.On call
 //   - ctx context.Context
-//   - cfg config.Serve
+//   - cfg *config.Serve
 func (_e *MockDaemon_Expecter) Serve(ctx any, cfg any) *MockDaemon_Serve_Call {
 	return &MockDaemon_Serve_Call{Call: _e.mock.On("Serve", ctx, cfg)}
 }
 
-func (_c *MockDaemon_Serve_Call) Run(run func(ctx context.Context, cfg config.Serve)) *MockDaemon_Serve_Call {
+func (_c *MockDaemon_Serve_Call) Run(run func(ctx context.Context, cfg *config.Serve)) *MockDaemon_Serve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 config.Serve
+		var arg1 *config.Serve
 		if args[1] != nil {
-			arg1 = args[1].(config.Serve)
+			arg1 = args[1].(*config.Serve)
 		}
 		run(
 			arg0,
@@ -102,7 +102,7 @@ func (_c *MockDaemon_Serve_Call) Return(err error) *MockDaemon_Serve_Call {
 	return _c
 }
 
-func (_c *MockDaemon_Serve_Call) RunAndReturn(run func(ctx context.Context, cfg config.Serve) error) *MockDaemon_Serve_Call {
+func (_c *MockDaemon_Serve_Call) RunAndReturn(run func(ctx context.Context, cfg *config.Serve) error) *MockDaemon_Serve_Call {
 	_c.Call.Return(run)
 	return _c
 }

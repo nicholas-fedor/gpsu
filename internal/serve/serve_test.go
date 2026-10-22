@@ -219,7 +219,7 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 func (f *fixture) start(ctx context.Context, cfg config.Serve) chan error {
 	result := make(chan error, 1)
 
-	go func() { result <- f.service.Serve(ctx, cfg) }()
+	go func() { result <- f.service.Serve(ctx, &cfg) }()
 
 	return result
 }
@@ -337,7 +337,7 @@ func TestServeListenFails(t *testing.T) {
 	fix, cfg := newFixture(t, "a")
 	cfg.MetricsListen = "127.0.0.1:-1"
 
-	err := fix.service.Serve(t.Context(), cfg)
+	err := fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 
@@ -360,7 +360,7 @@ func TestServeHistoryFails(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 	cfg.Store.Path = filepath.Join(blocker, "gpsu.db")
 
-	err := fix.service.Serve(t.Context(), cfg)
+	err := fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 }
@@ -380,7 +380,7 @@ func TestServeListenerFails(t *testing.T) {
 		return failingListener{Listener: listener}, nil
 	}
 
-	err := fix.service.Serve(t.Context(), cfg)
+	err := fix.service.Serve(t.Context(), &cfg)
 	require.ErrorIs(t, err, ErrListener)
 	require.ErrorIs(t, err, errAccept)
 	assert.False(t, fix.manual("a"))
@@ -393,7 +393,7 @@ func TestServeInvalidController(t *testing.T) {
 	fix, cfg := newFixture(t, "a")
 	cfg.Targets[0].Control.Interval = 0
 
-	err := fix.service.Serve(t.Context(), cfg)
+	err := fix.service.Serve(t.Context(), &cfg)
 	require.ErrorIs(t, err, control.ErrConfig)
 }
 
@@ -485,7 +485,7 @@ func TestServeAPIListenFails(t *testing.T) {
 
 	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: auth.Config{}}
 
-	err = fix.service.Serve(t.Context(), cfg)
+	err = fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 }
@@ -501,7 +501,7 @@ func TestBackups(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	made, err := fix.service.backups(cfg, past.store, nil).Create(t.Context(), backup.KindManual)
+	made, err := fix.service.backups(&cfg, past.store, nil).Create(t.Context(), backup.KindManual)
 	require.NoError(t, err)
 
 	_, err = os.Stat(filepath.Join(cfg.Backups.Dir, made.ID+".gpsu"))
@@ -521,7 +521,7 @@ func TestBeforeUpgrade(t *testing.T) {
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
 	upgrade := store.Upgrade{From: 1, To: 2}
-	require.NoError(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, upgrade))
+	require.NoError(t, fix.service.beforeUpgrade(&cfg)(t.Context(), past.store, upgrade))
 
 	entries, err := os.ReadDir(cfg.Backups.Dir)
 	require.NoError(t, err)
@@ -532,5 +532,5 @@ func TestBeforeUpgrade(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 
 	cfg.Backups.Dir = filepath.Join(blocker, "backups")
-	require.Error(t, fix.service.beforeUpgrade(cfg)(t.Context(), past.store, upgrade))
+	require.Error(t, fix.service.beforeUpgrade(&cfg)(t.Context(), past.store, upgrade))
 }

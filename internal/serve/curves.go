@@ -55,7 +55,7 @@ func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
 // Returns:
 //   - *curves.Service: the service.
 //   - *curveTargets: what it runs the curves on.
-func (s *Service) curves(cfg config.Serve, past *history) (*curves.Service, *curveTargets) {
+func (s *Service) curves(cfg *config.Serve, past *history) (*curves.Service, *curveTargets) {
 	targets := &curveTargets{controllers: nil}
 
 	return curves.New(curves.Config{
@@ -73,7 +73,7 @@ func (s *Service) curves(cfg config.Serve, past *history) (*curves.Service, *cur
 //
 // Returns:
 //   - *learn.Learner: the learner.
-func (s *Service) learner(cfg config.Serve, past *history, chosen *curves.Service) *learn.Learner {
+func (s *Service) learner(cfg *config.Serve, past *history, chosen *curves.Service) *learn.Learner {
 	servers := make(map[string]learn.Server, len(cfg.Targets))
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i].Control

@@ -65,8 +65,8 @@ func TestLearner(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	chosen, _ := fix.service.curves(cfg, past)
-	fix.service.learner(cfg, past, chosen).Learn(t.Context())
+	chosen, _ := fix.service.curves(&cfg, past)
+	fix.service.learner(&cfg, past, chosen).Learn(t.Context())
 
 	revisions, err := past.store.Revisions(t.Context(), cfg.Targets[0].Control.Name, 1)
 	require.NoError(t, err)

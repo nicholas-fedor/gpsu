@@ -67,7 +67,7 @@ type site struct {
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
+	ctx context.Context, cfg *config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
 	chosen *curves.Service,
 ) (*site, error) {
 	if cfg.API == nil {
@@ -120,7 +120,7 @@ func (s *Service) openSite(
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
 			Status:    s.statusOf(cfg, past, tracker),
 			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen}),
-			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies,
+			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
 				Scheduled: cfg.Backups.Scheduled,
@@ -201,7 +201,7 @@ func (w *site) start(stop context.CancelCauseFunc) {
 //
 // Returns:
 //   - *status.Service: the service.
-func (s *Service) statusOf(cfg config.Serve, past *history, tracker *status.Tracker) *status.Service {
+func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tracker) *status.Service {
 	servers := make([]status.Server, 0, len(cfg.Targets))
 
 	for i := range cfg.Targets {

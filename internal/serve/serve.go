@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/http"
 	"sync"
 	"time"
 
@@ -40,7 +39,7 @@ type Daemon interface {
 	// Returns:
 	//   - error: a failure to start, or a controller that panicked. Nil when
 	//     ctx ended.
-	Serve(ctx context.Context, cfg config.Serve) error
+	Serve(ctx context.Context, cfg *config.Serve) error
 }
 
 // Logger records what the daemon, its controllers, and their BMC sessions
@@ -149,7 +148,7 @@ func New(log Logger) *Service {
 //   - error: a history database that cannot be opened, an invalid
 //     controller configuration, a listener that cannot start, [ErrPanic], or
 //     [ErrListener]. Nil when ctx ended.
-func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
+func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
 	registry := newRegistry()
 	tracker := status.NewTracker(s.now)
 
@@ -183,9 +182,9 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	chosen.Apply(ctx)
 	book.restore(ctx, s.log)
 
-	listener, err := s.listen(ctx, "tcp", cfg.MetricsListen)
+	bound, err := s.openListeners(ctx, cfg)
 	if err != nil {
-		return fmt.Errorf("listen for metrics on %s: %w", cfg.MetricsListen, err)
+		return err
 	}
 
 	past.start(ctx, len(controllers))
@@ -193,16 +192,16 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	stopMetrics := s.serveMetrics(ctx, listener, handler(registry, tracker), cancel)
+	stopListeners := s.serveListeners(ctx, bound, handler(registry, tracker), cancel)
 
 	site.start(cancel)
-	s.log.Info(ctx, "Serving", keyListen, listener.Addr().String(), keyServers, len(controllers))
+	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(controllers))
 
 	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen))
 
 	<-runCtx.Done()
 	running.Wait()
-	stopMetrics()
+	stopListeners()
 
 	cause := context.Cause(runCtx)
 	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
@@ -232,7 +231,7 @@ func (r recorders) Record(server string, sample *control.Sample) {
 //
 // Returns:
 //   - *backup.Service: the service.
-func (s *Service) backups(cfg config.Serve, database *store.Store, caches []backup.Cache) *backup.Service {
+func (s *Service) backups(cfg *config.Serve, database *store.Store, caches []backup.Cache) *backup.Service {
 	return backup.New(backup.Config{
 		Store: database, Audit: database, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
 		Caches: caches, Keep: cfg.Backups.Keep,
@@ -248,7 +247,7 @@ func (s *Service) backups(cfg config.Serve, database *store.Store, caches []back
 //
 // Returns:
 //   - store.BeforeMigrate: the hook.
-func (s *Service) beforeUpgrade(cfg config.Serve) store.BeforeMigrate {
+func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	return func(ctx context.Context, database *store.Store, upgrade store.Upgrade) error {
 		made, err := s.backups(cfg, database, nil).Create(ctx, backup.KindBeforeUpgrade)
 		if err != nil {
@@ -331,7 +330,7 @@ func (s *Service) run(
 // Returns:
 //   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
-	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg config.Serve,
+	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg *config.Serve,
 	past *history, learner *learn.Learner,
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
@@ -349,45 +348,6 @@ func (s *Service) runAll(
 	}
 
 	return &running
-}
-
-// serveMetrics serves the metrics and health checks on a bound listener. A
-// listener that fails stops the daemon.
-//
-// Parameters:
-//   - ctx: the daemon's context, whose values are kept.
-//   - listener: the bound listener.
-//   - routes: the metrics and health handler.
-//   - stop: stops the daemon with a cause.
-//
-// Returns:
-//   - func(): closes the listener and returns once it has stopped. It waits at
-//     most a few seconds for open requests.
-func (s *Service) serveMetrics(
-	ctx context.Context, listener net.Listener, routes http.Handler, stop context.CancelCauseFunc,
-) func() {
-	server := &http.Server{Handler: routes, ReadHeaderTimeout: readHeaderTimeout}
-
-	var done sync.WaitGroup
-
-	done.Go(func() {
-		err := server.Serve(listener)
-		if !errors.Is(err, http.ErrServerClosed) {
-			stop(fmt.Errorf("%w: %w", ErrListener, err))
-		}
-	})
-
-	return func() {
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-		defer cancel()
-
-		err := server.Shutdown(shutdownCtx)
-		if err != nil {
-			s.log.Warn(ctx, "Closing the metrics listener failed", keyError, err)
-		}
-
-		done.Wait()
-	}
 }
 
 // newRegistry returns a metrics registry with the Go runtime and process

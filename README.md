@@ -150,6 +150,16 @@ A fixed speed still stays within the server's hard limits. A temperature past a 
 
 The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick, and `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
 
+Go's profiler, pprof, stays off unless the `profiling` block turns it on:
+
+```yaml
+profiling:
+  listen: 127.0.0.1:6060
+  api: true
+```
+
+`listen` serves pprof at `/debug/pprof/` on a listener of its own. It has no sign-in, so keep it on the loopback address. In a container, publish it only to the host's loopback, such as `127.0.0.1:6060:6060`. `api` serves pprof to admins at `/api/v1/debug/pprof/`, and needs the `api` block. pprof never shares the metrics listener.
+
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select them by. `gpsu handoff` gives fan control back to the iDRAC at once.
 
 `gpsu login` signs the command line in to a running gpsu. It prints a link and a code. Open the link on any device and approve the sign-in there. The identity provider needs a public client for the command line with the device code flow turned on. Its ID goes in the `cli` list of the `api` block. gpsu names that client and its issuer at `GET /auth/cli`, which needs no sign-in. A user signs in with a browser once before the command line works.

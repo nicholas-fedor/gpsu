@@ -115,6 +115,9 @@ type Deps struct {
 
 	// BackupPlan is when backups are made and how many stay.
 	BackupPlan pages.BackupPlan
+
+	// Profiling serves pprof to admins under the API.
+	Profiling bool
 }
 
 // App is the API's HTTP server.
@@ -297,8 +300,8 @@ func (s *App) routes() {
 	rest.New(rest.Deps{
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
-		Log: s.deps.Log, Live: s.deps.Live,
-	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
+		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling,
+	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,

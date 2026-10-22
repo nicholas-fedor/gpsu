@@ -37,6 +37,9 @@ type File struct {
 	// Learning configures how learning proposes curves.
 	Learning LearningSettings `json:"learning" yaml:"learning"`
 
+	// Profiling serves Go's profiler, pprof. It stays off unless set.
+	Profiling Profiling `json:"profiling" yaml:"profiling"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -112,6 +115,8 @@ type Server struct {
 
 // besideSettings are the resolved settings of what runs beside the controllers.
 type besideSettings struct {
+	// profiling is where pprof is served.
+	profiling Profiling
 	// backups are the backups.
 	backups Backups
 
@@ -229,11 +234,6 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	beside, err := f.resolveBeside(storeSettings.RawRetention)
-	if err != nil {
-		return Serve{}, err
-	}
-
 	var api *API
 
 	if f.API != nil {
@@ -243,9 +243,15 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		}
 	}
 
+	beside, err := f.resolveBeside(storeSettings.RawRetention, api)
+	if err != nil {
+		return Serve{}, err
+	}
+
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
 		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
+		Profiling: beside.profiling,
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
@@ -272,15 +278,16 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 }
 
 // resolveBeside resolves the settings of what runs beside the controllers.
-// That is the backups, the longest override, and learning.
+// That is the backups, the longest override, learning, and profiling.
 //
 // Parameters:
 //   - rawRetention: how long every tick is kept.
+//   - api: the API, or nil when none is configured.
 //
 // Returns:
 //   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f File) resolveBeside(rawRetention time.Duration) (besideSettings, error) {
+func (f File) resolveBeside(rawRetention time.Duration, api *API) (besideSettings, error) {
 	backups, err := f.Backups.Resolve()
 	if err != nil {
 		return besideSettings{}, err
@@ -296,7 +303,12 @@ func (f File) resolveBeside(rawRetention time.Duration) (besideSettings, error) 
 		return besideSettings{}, err
 	}
 
-	return besideSettings{backups: backups, longest: longest, learning: learning}, nil
+	profiling, err := f.Profiling.Resolve(api)
+	if err != nil {
+		return besideSettings{}, err
+	}
+
+	return besideSettings{backups: backups, longest: longest, learning: learning, profiling: profiling}, nil
 }
 
 // Resolve applies the defaults to the store settings and validates them. It
