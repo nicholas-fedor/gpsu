@@ -127,6 +127,22 @@ func TestOpenAgain(t *testing.T) {
 	}
 }
 
+// oneBehind undoes the newest migration, so the database is one migration
+// behind. It follows the newest migration and changes with it.
+//
+// Parameters:
+//   - t: the test.
+//   - store: the store, at the newest schema.
+func oneBehind(t *testing.T, store *Store) {
+	t.Helper()
+
+	for _, statement := range []string{
+		"DROP TABLE curve_states", "DROP TABLE curve_revisions", "DELETE FROM schema_migrations WHERE version = 7",
+	} {
+		require.NoError(t, store.exec(t.Context(), store.db, statement))
+	}
+}
+
 // TestOpenWithUpgrade covers the hook that runs before an upgrade. A new
 // database runs no hook. An existing one a migration behind runs it with
 // the store at its old schema. A hook that fails stops the upgrade and
@@ -155,23 +171,18 @@ func TestOpenWithUpgrade(t *testing.T) {
 			assert.Empty(t, upgrades, "a new database is not upgraded")
 
 			latest := fresh.Schema()
-			for _, statement := range []string{
-				"DROP TABLE dashboards", "DROP TABLE preferences", "DROP TABLE settings",
-				"DELETE FROM schema_migrations WHERE version = 6",
-			} {
-				require.NoError(t, fresh.exec(t.Context(), fresh.db, statement))
-			}
+			oneBehind(t, fresh)
 
 			require.NoError(t, fresh.Close())
 
 			refusing := func(context.Context, *Store, Upgrade) error { return errors.New("no room") }
 
 			_, err = OpenWith(t.Context(), driver, source, refusing)
-			require.ErrorContains(t, err, "before upgrading from schema 5: no room")
+			require.ErrorContains(t, err, "before upgrading from schema 6: no room")
 
 			upgraded, err := OpenWith(t.Context(), driver, source, record)
 			require.NoError(t, err)
-			assert.Equal(t, []Upgrade{{From: 5, To: latest}}, upgrades)
+			assert.Equal(t, []Upgrade{{From: latest - 1, To: latest}}, upgrades)
 			assert.Equal(t, latest, upgraded.Schema())
 			require.NoError(t, upgraded.Close())
 		})
@@ -199,12 +210,7 @@ func TestSnapshotBeforeUpgrade(t *testing.T) {
 			_, err = fresh.Snapshot(t.Context())
 			require.NoError(t, err, "the newest schema can be backed up")
 
-			for _, statement := range []string{
-				"DROP TABLE dashboards", "DROP TABLE preferences", "DROP TABLE settings",
-				"DELETE FROM schema_migrations WHERE version = 6",
-			} {
-				require.NoError(t, fresh.exec(t.Context(), fresh.db, statement))
-			}
+			oneBehind(t, fresh)
 
 			require.NoError(t, fresh.Close())
 

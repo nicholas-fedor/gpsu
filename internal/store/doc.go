@@ -3,6 +3,8 @@
 
 // Package store keeps gpsu's history in a database. It holds every control
 // tick's sample, five-minute summaries of them, and an audit log of events.
+// It also keeps what people set up in gpsu. That is the users with their
+// dashboards, the settings, and each server's curve revisions.
 //
 // SQLite is the default and keeps a local file. PostgreSQL serves deployments
 // that keep their state off the pod. Queries are written once with $1-style
@@ -14,7 +16,8 @@
 // that transaction holds an advisory lock, so two processes never migrate at
 // once. Each migration is an embedded, numbered SQL file. The
 // schema_migrations table records which have run. A database migrated by a
-// newer gpsu is refused rather than changed.
+// newer gpsu is refused rather than changed. [OpenWith] runs a hook first
+// when an existing database has migrations to run, such as to back it up.
 //
 // [Writer] takes samples from the controllers without ever blocking them. A
 // sample that finds the queue full is dropped and counted. A slow or
