@@ -301,6 +301,51 @@ func TestLearn(t *testing.T) {
 	assert.Equal(t, ActionLearn, events[1].Action)
 }
 
+// TestLearned covers a revision learning proposes. It does nothing while
+// learning is off, or while the curve is pinned. Once learning is on, the
+// revision runs and is stored as gpsu's. A curve the controller refuses is
+// stored nowhere.
+func TestLearned(t *testing.T) {
+	t.Parallel()
+
+	f := newService(t)
+
+	_, stored, err := f.service.Learned(t.Context(), server, quiet, "learned")
+	require.NoError(t, err)
+	assert.False(t, stored, "learning is off")
+
+	require.NoError(t, f.service.Learn(t.Context(), admin, server))
+	require.NoError(t, f.service.Pin(t.Context(), admin, server))
+
+	_, stored, err = f.service.Learned(t.Context(), server, quiet, "learned")
+	require.NoError(t, err)
+	assert.False(t, stored, "the curve is pinned")
+
+	require.NoError(t, f.service.Unpin(t.Context(), admin, server))
+
+	revision, stored, err := f.service.Learned(t.Context(), server, quiet, "quieter at idle")
+	require.NoError(t, err)
+	assert.True(t, stored)
+	assert.Equal(t, store.ActorDaemon, revision.Author)
+	assert.Equal(t, quiet, f.controllers.runs(server))
+
+	_, _, err = f.service.Learned(t.Context(), server, curve.Curve{{Temp: 80, Percent: 10}}, "too hot")
+	require.ErrorIs(t, err, ErrInvalid)
+
+	_, _, err = f.service.Learned(t.Context(), "r720", quiet, "")
+	require.ErrorIs(t, err, ErrUnknownServer)
+
+	events, err := f.database.Events(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, ActionLearned, events[0].Action)
+	assert.Equal(t, store.ActorDaemon, events[0].Actor)
+
+	require.NoError(t, f.database.Close())
+
+	_, _, err = f.service.Learned(t.Context(), server, quiet, "")
+	require.Error(t, err)
+}
+
 // TestApply covers running each server's chosen revision, as when the
 // daemon starts or a restore replaces the curves. A revision the controller
 // refuses is logged, and the server keeps the curve it runs.

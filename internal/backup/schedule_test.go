@@ -112,15 +112,3 @@ func TestRun(t *testing.T) {
 		<-done
 	})
 }
-
-// TestNextRun covers the next time of day: later today, or tomorrow once it
-// has passed.
-func TestNextRun(t *testing.T) {
-	t.Parallel()
-
-	morning := time.Date(2026, time.October, 21, 2, 0, 0, 0, time.UTC)
-	assert.Equal(t, time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC), nextRun(morning, 3, 0, time.UTC))
-
-	at := time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC)
-	assert.Equal(t, time.Date(2026, time.October, 22, 3, 0, 0, 0, time.UTC), nextRun(at, 3, 0, time.UTC))
-}

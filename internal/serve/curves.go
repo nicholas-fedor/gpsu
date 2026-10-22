@@ -9,6 +9,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
@@ -60,6 +61,31 @@ func (s *Service) curves(cfg config.Serve, past *history) (*curves.Service, *cur
 	return curves.New(curves.Config{
 		Store: past.store, Apply: targets, Configured: configuredCurves(cfg.Targets), Now: s.now, Log: s.log,
 	}), targets
+}
+
+// learner returns the learner that proposes curves for the servers that
+// learn.
+//
+// Parameters:
+//   - cfg: the servers and learning's configuration.
+//   - past: the database whose ticks it learns from.
+//   - chosen: keeps the curves it proposes.
+//
+// Returns:
+//   - *learn.Learner: the learner.
+func (s *Service) learner(cfg config.Serve, past *history, chosen *curves.Service) *learn.Learner {
+	servers := make(map[string]learn.Server, len(cfg.Targets))
+	for i := range cfg.Targets {
+		target := &cfg.Targets[i].Control
+
+		servers[target.Name] = learn.Server{Limits: target.Limits, Interval: target.Interval}
+	}
+
+	return learn.New(learn.Config{
+		Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: servers, Target: cfg.Learning.Target,
+		Margin: cfg.Learning.Margin, Step: cfg.Learning.Step, Window: cfg.Learning.Window,
+		MinWindows: cfg.Learning.MinWindows,
+	})
 }
 
 // configuredCurves returns each server's curve from the configuration.

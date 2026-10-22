@@ -96,6 +96,9 @@ const (
 
 	// ActionUnlearn records learning turned off for a server.
 	ActionUnlearn = "curve-unlearn"
+
+	// ActionLearned records a revision learning made.
+	ActionLearned = "curve-learned"
 )
 
 // historyLimit is how many revisions a view holds.
@@ -207,6 +210,44 @@ func (s *Service) Learn(ctx context.Context, actor Actor, server string) error {
 	return s.change(ctx, actor, server, ActionLearn, func(state *store.CurveState) { state.Learning = true })
 }
 
+// Learned stores a revision learning proposed and runs it. It reads the
+// server's state again first. It does nothing when learning is off or the
+// curve is pinned by then, so a change racing the proposal wins.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - server: the server's name.
+//   - proposed: the proposed curve.
+//   - reason: what learning found.
+//
+// Returns:
+//   - store.Revision: the revision.
+//   - bool: false when nothing was stored.
+//   - error: [ErrUnknownServer], [ErrInvalid], or a failed statement.
+func (s *Service) Learned(
+	ctx context.Context, server string, proposed curve.Curve, reason string,
+) (store.Revision, bool, error) {
+	if _, ok := s.cfg.Configured[server]; !ok {
+		return store.Revision{}, false, ErrUnknownServer
+	}
+
+	state, err := s.cfg.Store.CurveState(ctx, server)
+	if err != nil {
+		return store.Revision{}, false, fmt.Errorf("curves: %w", err)
+	}
+
+	if !state.Learning || state.Pinned {
+		return store.Revision{}, false, nil
+	}
+
+	revision, err := s.commit(ctx, &state, proposed, store.ActorDaemon, reason, ActionLearned)
+	if err != nil {
+		return store.Revision{}, false, err
+	}
+
+	return revision, true, nil
+}
+
 // Pin keeps a server's curve as it is, so learning proposes nothing for it.
 //
 // Parameters:
@@ -284,33 +325,7 @@ func (s *Service) Save(
 		return store.Revision{}, err
 	}
 
-	previous, err := s.chosen(ctx, &state)
-	if err != nil {
-		return store.Revision{}, err
-	}
-
-	err = s.cfg.Apply.SetCurve(server, replacement)
-	if err != nil {
-		return store.Revision{}, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-
-	revision := store.Revision{
-		Created: s.cfg.Now(), Server: server, Author: actor.Subject, Reason: reason, Curve: replacement, ID: 0,
-	}
-
-	err = s.cfg.Store.AddRevision(ctx, &revision)
-	if err == nil {
-		state.RevisionID, state.Updated, state.UpdatedBy = revision.ID, revision.Created, actor.Subject
-		err = s.cfg.Store.SetCurveState(ctx, &state)
-	}
-
-	if err != nil {
-		return store.Revision{}, errors.Join(fmt.Errorf("curves: %w", err), s.cfg.Apply.SetCurve(server, previous))
-	}
-
-	s.audit(ctx, actor.Subject, ActionSave, server, revisionLabel(revision.ID)+": "+reason)
-
-	return revision, nil
+	return s.commit(ctx, &state, replacement, actor.Subject, reason, ActionSave)
 }
 
 // Unlearn stops gpsu from proposing revisions for a server.
@@ -436,6 +451,54 @@ func (s *Service) chosen(ctx context.Context, state *store.CurveState) (curve.Cu
 	}
 
 	return revision.Curve, nil
+}
+
+// commit runs a new revision on the server's controller, then stores it as
+// the one the server runs. A curve the controller refuses changes nothing.
+// When storing fails, the server runs its previous curve again.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - state: the server's state, which is updated.
+//   - replacement: the curve.
+//   - author: who made it.
+//   - reason: why.
+//   - action: the audit action.
+//
+// Returns:
+//   - store.Revision: the revision.
+//   - error: [ErrInvalid], or a failed statement.
+func (s *Service) commit(
+	ctx context.Context, state *store.CurveState, replacement curve.Curve, author, reason, action string,
+) (store.Revision, error) {
+	previous, err := s.chosen(ctx, state)
+	if err != nil {
+		return store.Revision{}, err
+	}
+
+	err = s.cfg.Apply.SetCurve(state.Server, replacement)
+	if err != nil {
+		return store.Revision{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	revision := store.Revision{
+		Created: s.cfg.Now(), Server: state.Server, Author: author, Reason: reason, Curve: replacement, ID: 0,
+	}
+
+	err = s.cfg.Store.AddRevision(ctx, &revision)
+	if err == nil {
+		state.RevisionID, state.Updated, state.UpdatedBy = revision.ID, revision.Created, author
+		err = s.cfg.Store.SetCurveState(ctx, state)
+	}
+
+	if err != nil {
+		return store.Revision{}, errors.Join(fmt.Errorf("curves: %w", err),
+			s.cfg.Apply.SetCurve(state.Server, previous))
+	}
+
+	s.audit(ctx, author, action, state.Server, revisionLabel(revision.ID)+": "+reason)
+
+	return revision, nil
 }
 
 // run applies a curve to the server's controller and records it as the one

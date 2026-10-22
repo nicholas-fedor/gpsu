@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -190,7 +191,7 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, listener.Addr().String(), keyServers, len(controllers))
 
-	running := s.runAll(runCtx, cancel, controllers, cfg, past)
+	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen))
 
 	<-runCtx.Done()
 	running.Wait()
@@ -317,22 +318,25 @@ func (s *Service) run(
 	controller.Run(ctx)
 }
 
-// runAll starts every controller and the daily backup.
+// runAll starts every controller, the daily backup, and daily learning.
 //
 // Parameters:
 //   - ctx: ends them.
 //   - cancel: stops every controller.
 //   - controllers: the controllers, by server name.
-//   - cfg: the backups' configuration.
+//   - cfg: the backups' and learning's configuration.
 //   - past: the database the backups hold.
+//   - learner: proposes curves for the servers that learn.
 //
 // Returns:
 //   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
 	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg config.Serve,
-	past *history,
+	past *history, learner *learn.Learner,
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
+
+	running.Go(func() { learner.Run(ctx, cfg.Learning.Hour, cfg.Learning.Minute, time.Local) })
 
 	for name, controller := range controllers {
 		running.Go(func() { s.run(ctx, cancel, name, controller) })

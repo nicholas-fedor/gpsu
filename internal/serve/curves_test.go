@@ -4,9 +4,11 @@
 package serve
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -50,4 +52,23 @@ func TestConfiguredCurves(t *testing.T) {
 	assert.Equal(t, map[string]curve.Curve{"r730xd": quiet}, configuredCurves([]config.Target{{
 		Control: control.Config{Name: "r730xd", Policy: control.Policy{Curve: quiet}},
 	}}))
+}
+
+// TestLearner covers the learner the daemon runs. Over a store without
+// readings and a server that does not learn, a run changes nothing.
+func TestLearner(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t, "a")
+
+	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry(), nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
+
+	chosen, _ := fix.service.curves(cfg, past)
+	fix.service.learner(cfg, past, chosen).Learn(t.Context())
+
+	revisions, err := past.store.Revisions(t.Context(), cfg.Targets[0].Control.Name, 1)
+	require.NoError(t, err)
+	assert.Empty(t, revisions)
 }

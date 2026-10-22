@@ -51,6 +51,10 @@ func TestLoadServeMinimal(t *testing.T) {
 		},
 		Backups:         Backups{Dir: DefaultBackupDir, Hour: 3, Minute: 0, Keep: DefaultBackupKeep, Scheduled: true},
 		LongestOverride: DefaultLongestOverride,
+		Learning: Learning{
+			Target: DefaultLearningTarget, Margin: DefaultLearningMargin, Step: DefaultLearningStep,
+			Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, Hour: 4, Minute: 0,
+		},
 		Targets: []Target{{
 			Session: lanplus.Config{
 				Address: "idrac.example", Username: "gpsu", Password: "hunter2", BMCKey: "",

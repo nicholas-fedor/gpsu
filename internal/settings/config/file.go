@@ -34,6 +34,9 @@ type File struct {
 	// Overrides configures the overrides users set.
 	Overrides OverrideSettings `json:"overrides" yaml:"overrides"`
 
+	// Learning configures how learning proposes curves.
+	Learning LearningSettings `json:"learning" yaml:"learning"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -105,6 +108,18 @@ type Server struct {
 
 	// Observe decides and records without sending any fan command.
 	Observe bool `json:"observe" yaml:"observe"`
+}
+
+// besideSettings are the resolved settings of what runs beside the controllers.
+type besideSettings struct {
+	// backups are the backups.
+	backups Backups
+
+	// learning is how learning proposes curves.
+	learning Learning
+
+	// longest is the longest an override may last.
+	longest time.Duration
 }
 
 // LimitOverrides override the default hard limits field by field.
@@ -214,7 +229,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	backups, longest, err := f.resolveSafeguards()
+	beside, err := f.resolveBeside(storeSettings.RawRetention)
 	if err != nil {
 		return Serve{}, err
 	}
@@ -230,7 +245,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
-		Backups: backups, LongestOverride: longest, Source: "",
+		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
@@ -256,25 +271,32 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 	return serve, nil
 }
 
-// resolveSafeguards resolves the settings that protect what users set: the
-// backups and the longest override.
+// resolveBeside resolves the settings of what runs beside the controllers.
+// That is the backups, the longest override, and learning.
+//
+// Parameters:
+//   - rawRetention: how long every tick is kept.
 //
 // Returns:
-//   - Backups: the backups.
-//   - [time.Duration]: the longest an override may last.
+//   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f File) resolveSafeguards() (Backups, time.Duration, error) {
+func (f File) resolveBeside(rawRetention time.Duration) (besideSettings, error) {
 	backups, err := f.Backups.Resolve()
 	if err != nil {
-		return Backups{}, 0, err
+		return besideSettings{}, err
 	}
 
 	longest, err := f.Overrides.Resolve()
 	if err != nil {
-		return Backups{}, 0, err
+		return besideSettings{}, err
 	}
 
-	return backups, longest, nil
+	learning, err := f.Learning.Resolve(rawRetention)
+	if err != nil {
+		return besideSettings{}, err
+	}
+
+	return besideSettings{backups: backups, longest: longest, learning: learning}, nil
 }
 
 // Resolve applies the defaults to the store settings and validates them. It

@@ -6,6 +6,8 @@ package backup
 import (
 	"context"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Run makes a scheduled backup every day at a time of day until ctx ends. A
@@ -17,42 +19,10 @@ import (
 //   - minute: its minute.
 //   - location: the time zone the time of day is in.
 func (s *Service) Run(ctx context.Context, hour, minute int, location *time.Location) {
-	for {
-		now := s.cfg.Now()
-		timer := time.NewTimer(nextRun(now, hour, minute, location).Sub(now))
-
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-
-			return
-		case <-timer.C:
-		}
-
+	util.Daily(ctx, s.cfg.Now, hour, minute, location, func(ctx context.Context) {
 		_, err := s.Create(ctx, KindScheduled)
 		if err != nil {
 			s.cfg.Log.Warn(ctx, "A scheduled backup failed", keyError, err)
 		}
-	}
-}
-
-// nextRun returns the next time of day after now.
-//
-// Parameters:
-//   - now: the current time.
-//   - hour: the hour.
-//   - minute: the minute.
-//   - location: the time zone the time of day is in.
-//
-// Returns:
-//   - [time.Time]: the next run.
-func nextRun(now time.Time, hour, minute int, location *time.Location) time.Time {
-	local := now.In(location)
-	next := time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, location)
-
-	if !next.After(now) {
-		next = next.AddDate(0, 0, 1)
-	}
-
-	return next
+	})
 }

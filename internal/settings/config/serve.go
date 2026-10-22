@@ -39,6 +39,9 @@ type Serve struct {
 
 	// LongestOverride is the longest an override may last.
 	LongestOverride time.Duration
+
+	// Learning is how learning proposes curves.
+	Learning Learning
 }
 
 // Store is the resolved configuration of the database of samples and events.
