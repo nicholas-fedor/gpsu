@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/nicholas-fedor/gpsu/internal/client"
 	"github.com/nicholas-fedor/gpsu/internal/client/credentials"
@@ -116,7 +117,8 @@ func (s ClientSettings) ResolveServer(store *credentials.Store) (*url.URL, error
 }
 
 // server parses the server's URL. It falls back to the stored server when
-// the settings name none.
+// the settings name none. A trailing slash is dropped, so the same server
+// always reads the same.
 //
 // Parameters:
 //   - fallback: the stored server, or "".
@@ -138,6 +140,8 @@ func (s ClientSettings) server(fallback string) (*url.URL, error) {
 	if err != nil || (server.Scheme != "http" && server.Scheme != "https") || server.Host == "" {
 		return nil, fmt.Errorf("%w: server %q %w", ErrInvalidSetting, raw, errServerURL)
 	}
+
+	server.Path = strings.TrimSuffix(server.Path, "/")
 
 	return server, nil
 }

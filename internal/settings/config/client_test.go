@@ -72,7 +72,8 @@ func TestClientSettings(t *testing.T) {
 }
 
 // TestClientSettingsSignedIn covers a stored sign-in. It names the server
-// when the settings do not. It authenticates its own server only. A
+// when the settings do not. It authenticates its own server only, written
+// with or without a trailing slash. A
 // personal API token wins over it. A sign-in that cannot be read is an
 // error.
 func TestClientSettingsSignedIn(t *testing.T) {
@@ -84,6 +85,10 @@ func TestClientSettingsSignedIn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "https://gpsu.example", cfg.Server.String())
 	assert.IsType(t, &credentials.Source{}, cfg.Tokens)
+
+	cfg, err = ClientSettings{Server: "https://gpsu.example/", Token: ""}.Resolve(store)
+	require.NoError(t, err, "a trailing slash names the same server")
+	assert.Equal(t, "https://gpsu.example", cfg.Server.String())
 
 	_, err = ClientSettings{Server: "https://other.example", Token: ""}.Resolve(store)
 	require.ErrorIs(t, err, ErrInvalidSetting, "the sign-in is for another server")

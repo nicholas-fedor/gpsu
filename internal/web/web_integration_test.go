@@ -529,6 +529,35 @@ func TestIntegrationClientMode(t *testing.T) {
 	assert.Equal(t, control.OverrideAuto, site.book.Get("r730xd").Kind)
 }
 
+// TestIntegrationReadOnlyHandAll covers a read-only personal token on the
+// hand-all route. The operator's role may hand off, but its tokens may only
+// read, so the token is refused and nothing is handed off.
+func TestIntegrationReadOnlyHandAll(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins").bearer(t, "admins")
+	operator := site.browserFor(t, "olive").signIn(t, "operators")
+
+	response, body := site.browserFor(t, "nick").send(t, http.MethodPut, "/api/v1/access",
+		`{"roles":{"operator":{"grants":{"createTokens":true}}}}`, admin)
+	require.Equal(t, http.StatusOK, response.StatusCode, body)
+
+	response, body = operator.send(t, http.MethodPost, "/api/v1/users/me/tokens", `{"name":"ro","duration":"1h"}`,
+		operator.bearer(t, "operators"))
+	require.Equal(t, http.StatusCreated, response.StatusCode, body)
+
+	var created rest.CreatedToken
+
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+
+	response, body = site.browserFor(t, "anyone").send(t, http.MethodPost, "/api/v1/servers/hand-all", "",
+		http.Header{"Authorization": {"Bearer " + created.Secret}})
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+	assert.Contains(t, body, "may only read")
+	assert.Nil(t, site.book.Get("r730xd"))
+}
+
 // prompted is a writer that says when it is first written to.
 type prompted struct {
 	// written closes on the first write.
