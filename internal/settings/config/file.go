@@ -59,6 +59,10 @@ type StoreSettings struct {
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
 
+	// URI is where the PostgreSQL connection URI comes from, such as the uri
+	// key of a CloudNativePG application secret.
+	URI *SecretRef `json:"uri,omitempty" yaml:"uri,omitempty"`
+
 	// Driver is "sqlite" for a local database file, or "postgres" for a remote
 	// database. The default is "sqlite".
 	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
@@ -66,10 +70,6 @@ type StoreSettings struct {
 	// Path is the SQLite database file. It must be on local block storage,
 	// since SQLite's write-ahead log does not work on network file systems.
 	Path string `json:"path,omitempty" yaml:"path,omitempty"`
-
-	// URIFile is the file holding the PostgreSQL connection URI, such as the
-	// uri key of a CloudNativePG application secret.
-	URIFile string `json:"uriFile,omitempty" yaml:"uriFile,omitempty"`
 }
 
 // Server is one server's entry in the configuration file. Fields left out take
@@ -100,8 +100,8 @@ type Server struct {
 	// Username is the BMC user name.
 	Username string `json:"username" yaml:"username"`
 
-	// PasswordFile is the file holding the BMC password.
-	PasswordFile string `json:"passwordFile" yaml:"passwordFile"`
+	// Password is where the BMC password comes from.
+	Password SecretRef `json:"password" yaml:"password"`
 
 	// Template names a built-in policy, in place of a custom one.
 	Template string `json:"template,omitempty" yaml:"template,omitempty"`
@@ -337,9 +337,9 @@ func (s StoreSettings) Resolve(readFile ReadFile) (Store, error) {
 	switch resolved.Driver {
 	case "", store.DriverSQLite:
 		resolved.Driver = store.DriverSQLite
-		resolved.Path, err = sqlitePath(s.Path, s.URIFile)
+		resolved.Path, err = sqlitePath(s.Path, fileOf(s.URI))
 	case store.DriverPostgres:
-		resolved.URI, err = postgresURI(s.Path, s.URIFile, readFile)
+		resolved.URI, err = postgresURI(s.Path, fileOf(s.URI), readFile)
 	default:
 		err = fmt.Errorf("store.driver: %w %q, want sqlite or postgres", errUnknownValue, s.Driver)
 	}
@@ -544,7 +544,7 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 	}{
 		{key: "host", value: s.Host},
 		{key: "username", value: s.Username},
-		{key: "passwordFile", value: s.PasswordFile},
+		{key: "password.file", value: s.Password.File},
 	} {
 		if required.value == "" {
 			return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
@@ -557,7 +557,7 @@ func (s *Server) session(readFile ReadFile) (lanplus.Config, error) {
 	}
 
 	bmc := BMC{
-		Host: s.Host, Username: s.Username, Password: "", PasswordFile: s.PasswordFile,
+		Host: s.Host, Username: s.Username, Password: "", PasswordFile: s.Password.File,
 		CipherSuites: suites, Timeout: timeout,
 	}
 
@@ -584,18 +584,18 @@ func postgresURI(path, uriFile string, readFile ReadFile) (secret.Secret, error)
 	case path != "":
 		return "", fmt.Errorf("store.path: %w", errOtherDriver)
 	case uriFile == "":
-		return "", fmt.Errorf("store.uriFile: %w", errMissing)
+		return "", fmt.Errorf("store.uri: %w", errMissing)
 	default:
 	}
 
 	contents, err := readFile(uriFile)
 	if err != nil {
-		return "", fmt.Errorf("store.uriFile: %w", err)
+		return "", fmt.Errorf("store.uri: %w", err)
 	}
 
 	uri := strings.TrimSpace(string(contents))
 	if uri == "" {
-		return "", fmt.Errorf("store.uriFile: %w: %s", errEmptyFile, uriFile)
+		return "", fmt.Errorf("store.uri: %w: %s", errEmptyFile, uriFile)
 	}
 
 	return secret.Secret(uri), nil
@@ -613,7 +613,7 @@ func postgresURI(path, uriFile string, readFile ReadFile) (secret.Secret, error)
 func sqlitePath(path, uriFile string) (string, error) {
 	switch {
 	case uriFile != "":
-		return "", fmt.Errorf("store.uriFile: %w", errOtherDriver)
+		return "", fmt.Errorf("store.uri: %w", errOtherDriver)
 	case path == "":
 		return DefaultStorePath, nil
 	case strings.ContainsRune(path, '?'):

@@ -15,7 +15,7 @@ import (
 
 // apiServers is a valid servers list for configuration files with an API.
 const apiServers = `servers:
-  - {name: r730xd, host: h, username: u, passwordFile: password, template: quiet}
+  - {name: r730xd, host: h, username: u, password: {file: password}, template: quiet}
 `
 
 // TestLoadServeAPI covers an API block. The web client's secret is read. The
@@ -31,7 +31,7 @@ func TestLoadServeAPI(t *testing.T) {
   oidc:
     issuer: https://auth.example/application/o/gpsu/
     clientID: web
-    clientSecretFile: /run/secrets/oidc
+    clientSecret: {file: /run/secrets/oidc}
     cli:
       - {issuer: https://auth.example/application/o/gpsu-cli/, clientID: cli}
   roles:
@@ -74,7 +74,7 @@ func TestLoadServeAPIRejects(t *testing.T) {
 	t.Parallel()
 
 	const oidc = `
-  oidc: {issuer: https://auth.example/, clientID: web, clientSecretFile: secret}
+  oidc: {issuer: https://auth.example/, clientID: web, clientSecret: {file: secret}}
   roles: {admins: [a]}
 `
 
@@ -90,26 +90,26 @@ func TestLoadServeAPIRejects(t *testing.T) {
 		{name: "bad proxy", api: "api:\n  publicURL: https://gpsu.example\n  trustedProxies: [gateway]" + oidc},
 		{
 			name: "no issuer",
-			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {clientID: w, clientSecretFile: secret}\n  roles: {admins: [a]}",
+			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {clientID: w, clientSecret: {file: secret}}\n  roles: {admins: [a]}",
 		},
 		{
 			name: "missing secret file",
 			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: missing}\n  roles: {admins: [a]}",
+				"  oidc: {issuer: i, clientID: w, clientSecret: {file: missing}}\n  roles: {admins: [a]}",
 		},
 		{
 			name: "empty secret file",
 			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: empty}\n  roles: {admins: [a]}",
+				"  oidc: {issuer: i, clientID: w, clientSecret: {file: empty}}\n  roles: {admins: [a]}",
 		},
 		{
 			name: "CLI client without an ID",
 			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: secret, cli: [{issuer: i}]}\n  roles: {admins: [a]}",
+				"  oidc: {issuer: i, clientID: w, clientSecret: {file: secret}, cli: [{issuer: i}]}\n  roles: {admins: [a]}",
 		},
 		{
 			name: "no roles",
-			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {issuer: i, clientID: w, clientSecretFile: secret}",
+			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {issuer: i, clientID: w, clientSecret: {file: secret}}",
 		},
 	}
 

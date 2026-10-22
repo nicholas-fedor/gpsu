@@ -33,11 +33,11 @@ servers:
   - name: r730xd
     host: idrac.example
     username: gpsu
-    passwordFile: /run/secrets/idrac/password
+    password: {file: /run/secrets/idrac/password}
     template: balanced
 ```
 
-`passwordFile` names a file that holds the iDRAC password, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
+`password` says where the iDRAC password comes from. `file` names a file that holds it, such as a mounted Docker or Kubernetes secret. gpsu reads it at startup and again at every login. A password rotated in the file therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
 
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
@@ -56,7 +56,7 @@ The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan co
 gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor and fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
 - SQLite is the default. It keeps a local file at `path`, which defaults to `/var/lib/gpsu/gpsu.db`. The file needs local block storage, such as a ReadWriteOnce volume. SQLite's write-ahead log does not work on network file systems.
-- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
+- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uri`, such as `uri: {file: ...}` naming the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
 
 gpsu backs up what admins set up every day at 03:00 and keeps the newest 14.
 
@@ -88,7 +88,7 @@ api:
   oidc:
     issuer: https://auth.example.com/application/o/gpsu/
     clientID: gpsu-web
-    clientSecretFile: /run/secrets/oidc/client-secret
+    clientSecret: {file: /run/secrets/oidc/client-secret}
     cli:
       - issuer: https://auth.example.com/application/o/gpsu-cli/
         clientID: gpsu-cli

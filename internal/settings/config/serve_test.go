@@ -31,7 +31,7 @@ func TestLoadServeMinimal(t *testing.T) {
   - name: r730xd
     host: idrac.example
     username: gpsu
-    passwordFile: /run/secrets/idrac
+    password: {file: /run/secrets/idrac}
     template: r730xd-legacy
 `,
 		"/run/secrets/idrac": "hunter2\n",
@@ -41,7 +41,7 @@ func TestLoadServeMinimal(t *testing.T) {
 	legacy, err := control.Template(control.TemplateLegacy)
 	require.NoError(t, err)
 
-	assert.Contains(t, serve.Source, "passwordFile: /run/secrets/idrac", "the source keeps the file as written")
+	assert.Contains(t, serve.Source, "password: {file: /run/secrets/idrac}", "the source keeps the file as written")
 	assert.NotContains(t, serve.Source, "hunter2", "the source never holds a secret")
 
 	serve.Source = ""
@@ -92,7 +92,7 @@ servers:
   - name: lab
     host: 192.0.2.10:6230
     username: admin
-    passwordFile: password
+    password: {file: password}
     cipherSuites: [3]
     privilege: User
     timeout: 5s
@@ -150,7 +150,7 @@ func TestLoadServeRejects(t *testing.T) {
   - name: r730xd
     host: idrac.example
     username: gpsu
-    passwordFile: password
+    password: {file: password}
     template: balanced
 `
 
@@ -162,22 +162,22 @@ func TestLoadServeRejects(t *testing.T) {
 		{name: "query in store path", config: "store: {path: 'gpsu.db?mode=ro'}\nservers:" + server},
 		{name: "zero retention", config: "store: {rawRetention: 0s}\nservers:" + server},
 		{name: "unknown driver", config: "store: {driver: mysql}\nservers:" + server},
-		{name: "sqlite with a URI file", config: "store: {uriFile: password}\nservers:" + server},
+		{name: "sqlite with a URI file", config: "store: {uri: {file: password}}\nservers:" + server},
 		{name: "postgres without a URI file", config: "store: {driver: postgres}\nservers:" + server},
-		{name: "postgres with a path", config: "store: {driver: postgres, path: x, uriFile: password}\nservers:" + server},
-		{name: "missing URI file", config: "store: {driver: postgres, uriFile: missing}\nservers:" + server},
-		{name: "empty URI file", config: "store: {driver: postgres, uriFile: empty}\nservers:" + server},
+		{name: "postgres with a path", config: "store: {driver: postgres, path: x, uri: {file: password}}\nservers:" + server},
+		{name: "missing URI file", config: "store: {driver: postgres, uri: {file: missing}}\nservers:" + server},
+		{name: "empty URI file", config: "store: {driver: postgres, uri: {file: empty}}\nservers:" + server},
 		{name: "unknown key", config: "servers:" + server + "    color: blue\n"},
 		{name: "duplicate name", config: "servers:" + server + server},
-		{name: "no name", config: "servers:\n  - {host: h, username: u, passwordFile: password, template: quiet}\n"},
-		{name: "no host", config: "servers:\n  - {name: n, username: u, passwordFile: password, template: quiet}\n"},
-		{name: "no user", config: "servers:\n  - {name: n, host: h, passwordFile: password, template: quiet}\n"},
+		{name: "no name", config: "servers:\n  - {host: h, username: u, password: {file: password}, template: quiet}\n"},
+		{name: "no host", config: "servers:\n  - {name: n, username: u, password: {file: password}, template: quiet}\n"},
+		{name: "no user", config: "servers:\n  - {name: n, host: h, password: {file: password}, template: quiet}\n"},
 		{name: "no password file", config: "servers:\n  - {name: n, host: h, username: u, template: quiet}\n"},
-		{name: "missing password file", config: "servers:\n  - {name: n, host: h, username: u, passwordFile: x, template: quiet}\n"},
-		{name: "no policy", config: "servers:\n  - {name: n, host: h, username: u, passwordFile: password}\n"},
+		{name: "missing password file", config: "servers:\n  - {name: n, host: h, username: u, password: {file: x}, template: quiet}\n"},
+		{name: "no policy", config: "servers:\n  - {name: n, host: h, username: u, password: {file: password}}\n"},
 		{name: "template and policy", config: "servers:" + server + "    policy: {curve: [{temp: 1, percent: 1}]}\n"},
-		{name: "unknown template", config: "servers:\n  - {name: n, host: h, username: u, passwordFile: password, template: loud}\n"},
-		{name: "invalid policy", config: "servers:\n  - {name: n, host: h, username: u, passwordFile: password, policy: {}}\n"},
+		{name: "unknown template", config: "servers:\n  - {name: n, host: h, username: u, password: {file: password}, template: loud}\n"},
+		{name: "invalid policy", config: "servers:\n  - {name: n, host: h, username: u, password: {file: password}, policy: {}}\n"},
 		{name: "unsupported suite", config: "servers:" + server + "    cipherSuites: [1]\n"},
 		{name: "zero timeout", config: "servers:" + server + "    timeout: 0s\n"},
 		{name: "integer interval", config: "servers:" + server + "    interval: 10\n"},
@@ -209,9 +209,9 @@ func TestLoadServePostgres(t *testing.T) {
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
 		"config.yaml": `store:
   driver: postgres
-  uriFile: /run/secrets/db/uri
+  uri: {file: /run/secrets/db/uri}
 servers:
-  - {name: r730xd, host: h, username: u, passwordFile: password, template: quiet}
+  - {name: r730xd, host: h, username: u, password: {file: password}, template: quiet}
 `,
 		"/run/secrets/db/uri": "postgres://gpsu:hunter2@gpsu-db-rw:5432/gpsu\n",
 		"password":            "p",

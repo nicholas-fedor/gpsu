@@ -46,8 +46,8 @@ type OIDCSettings struct {
 	// ClientID is the web client's ID.
 	ClientID string `json:"clientID" yaml:"clientID"` //nolint:tagliatelle // "ID" is an initialism.
 
-	// ClientSecretFile is the file holding the web client's secret.
-	ClientSecretFile string `json:"clientSecretFile" yaml:"clientSecretFile"`
+	// ClientSecret is where the web client's secret comes from.
+	ClientSecret SecretRef `json:"clientSecret" yaml:"clientSecret"`
 
 	// CLI are the public clients whose access tokens the API accepts.
 	CLI []CLIClient `json:"cli,omitempty" yaml:"cli,omitempty"`
@@ -191,22 +191,22 @@ func (s *OIDCSettings) web(readFile ReadFile) (auth.Client, error) {
 	}{
 		{key: "issuer", value: s.Issuer},
 		{key: "clientID", value: s.ClientID},
-		{key: "clientSecretFile", value: s.ClientSecretFile},
+		{key: "clientSecret.file", value: s.ClientSecret.File},
 	} {
 		if required.value == "" {
 			return auth.Client{}, fmt.Errorf("%w: api.oidc.%s: %w", ErrInvalidSetting, required.key, errMissing)
 		}
 	}
 
-	contents, err := readFile(s.ClientSecretFile)
+	contents, err := readFile(s.ClientSecret.File)
 	if err != nil {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecretFile: %w", ErrInvalidSetting, err)
+		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecret: %w", ErrInvalidSetting, err)
 	}
 
 	clientSecret := strings.TrimSpace(string(contents))
 	if clientSecret == "" {
-		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecretFile: %w: %s",
-			ErrInvalidSetting, errEmptyFile, s.ClientSecretFile)
+		return auth.Client{}, fmt.Errorf("%w: api.oidc.clientSecret: %w: %s",
+			ErrInvalidSetting, errEmptyFile, s.ClientSecret.File)
 	}
 
 	return auth.Client{Issuer: s.Issuer, ID: s.ClientID, Secret: secret.Secret(clientSecret)}, nil
