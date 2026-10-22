@@ -40,6 +40,9 @@ type Chart struct {
 
 	// Band draws each series' minimum and maximum around its average.
 	Band bool
+
+	// Bare draws only the lines, for a sparkline.
+	Bare bool
 }
 
 // ChartLine is one series of a chart.
@@ -250,8 +253,9 @@ const (
 	// maxAxes is the most value axes a chart draws.
 	maxAxes = 3
 
-	// gapSteps is how many steps without readings break a line.
-	gapSteps = 1.5
+	// gapSpacing is how many times its usual spacing two points of a line may
+	// lie apart before the line breaks between them.
+	gapSpacing = 2.5
 
 	// flat is the smallest range an axis spans before it is widened.
 	flat = 1e-9
@@ -386,7 +390,7 @@ func (c *Chart) hoverSlots(geometry *plot) []slot {
 				times = append(times, point.Time)
 			}
 
-			values[point.Time] = append(values[point.Time], line.Label+": "+formatValue(point.Avg)+line.Unit)
+			values[point.Time] = append(values[point.Time], line.Label+": "+FormatValue(point.Avg)+line.Unit)
 		}
 	}
 
@@ -417,7 +421,9 @@ func (c *Chart) layout() plot {
 		width: c.Width, height: c.Height,
 	}
 
-	if len(units) > 1 {
+	if c.Bare {
+		geometry.left, geometry.right, geometry.top, geometry.bottom = 1, c.Width-1, 1, c.Height-1
+	} else if len(units) > 1 {
 		geometry.right = c.Width - marginAxis*float64(len(units)-1)
 	}
 
@@ -433,13 +439,17 @@ func (c *Chart) layout() plot {
 		for value := bottom; value <= top+step/halves; value += step {
 			at := geometry.y(value, &scale)
 
-			tick := label{text: formatValue(value) + unit, x: scale.x, y: at + labelBaseline}
+			tick := label{text: FormatValue(value) + unit, x: scale.x, y: at + labelBaseline}
 
 			scale.labels = append(scale.labels, tick)
 
 			if i == 0 {
 				geometry.grid = append(geometry.grid, at)
 			}
+		}
+
+		if c.Bare {
+			scale.labels, geometry.grid = nil, nil
 		}
 
 		geometry.axes = append(geometry.axes, scale)
@@ -449,8 +459,10 @@ func (c *Chart) layout() plot {
 		geometry.lines = append(geometry.lines, c.plotLine(&geometry, &c.Lines[i]))
 	}
 
-	geometry.times = c.timeLabels(&geometry)
-	geometry.slots = c.hoverSlots(&geometry)
+	if !c.Bare {
+		geometry.times = c.timeLabels(&geometry)
+		geometry.slots = c.hoverSlots(&geometry)
+	}
 
 	return geometry
 }
@@ -478,10 +490,12 @@ func (c *Chart) plotLine(geometry *plot, line *ChartLine) plotLine {
 		last         time.Time
 	)
 
+	gap := time.Duration(gapSpacing * float64(max(c.Step, spacing(line.Points))))
+
 	for i, point := range line.Points {
 		across := geometry.x(c, point.Time.Add(c.Step/halves))
 
-		if i == 0 || point.Time.Sub(last) > time.Duration(gapSteps*float64(c.Step)) {
+		if i == 0 || point.Time.Sub(last) > gap {
 			path.WriteString("M")
 		} else {
 			path.WriteString("L")
@@ -623,7 +637,7 @@ func coordinates(across, down float64) string {
 	return fmt.Sprintf("%.1f,%.1f", across, down)
 }
 
-// formatValue formats a value with no more decimals than it needs: none from
+// FormatValue formats a value with no more decimals than it needs: none from
 // 100, one from 1, and two below.
 //
 // Parameters:
@@ -631,7 +645,7 @@ func coordinates(across, down float64) string {
 //
 // Returns:
 //   - string: the text.
-func formatValue(value float64) string {
+func FormatValue(value float64) string {
 	decimals := fineDecimals
 
 	if magnitude := math.Abs(value); magnitude >= wholeFrom {
@@ -650,6 +664,29 @@ func formatValue(value float64) string {
 	}
 
 	return text
+}
+
+// spacing returns the usual time between a line's points: the median of
+// the times between neighbors.
+//
+// Parameters:
+//   - points: the points, oldest first.
+//
+// Returns:
+//   - [time.Duration]: the spacing, or 0 for fewer than two points.
+func spacing(points []ChartPoint) time.Duration {
+	if len(points) < halves {
+		return 0
+	}
+
+	gaps := make([]time.Duration, 0, len(points)-1)
+	for i := 1; i < len(points); i++ {
+		gaps = append(gaps, points[i].Time.Sub(points[i-1].Time))
+	}
+
+	slices.Sort(gaps)
+
+	return gaps[len(gaps)/halves]
 }
 
 // niceScale widens a range to round tick values.

@@ -112,6 +112,20 @@ func Known(metric store.Metric) bool {
 	return ok
 }
 
+// Allowed reports whether a role may chart a metric.
+//
+// Parameters:
+//   - policy: the role's policy.
+//   - metric: the metric.
+//
+// Returns:
+//   - bool: true for a known metric the role has the capability to chart.
+func Allowed(policy access.Policy, metric store.Metric) bool {
+	info, ok := metrics[metric]
+
+	return ok && policy.Can(info.capability)
+}
+
 // infoOf describes a stored series.
 //
 // Parameters:

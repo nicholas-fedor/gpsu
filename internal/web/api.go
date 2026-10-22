@@ -178,6 +178,11 @@ const (
 	// csrfHeader carries the CSRF token of a script's request.
 	csrfHeader = "X-Csrf-Token"
 
+	// contentSecurityPolicy lets pages load only gpsu's own scripts, styles,
+	// and images, and run no inline code.
+	contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+		"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
 	// csrfField carries the CSRF token of a form.
 	csrfField = "_csrf"
 )
@@ -381,7 +386,7 @@ func (s *App) routes() {
 		recoverer.New(recoverer.Config{EnableStackTrace: true, StackTraceHandler: s.logPanic}),
 		requestid.New(),
 		logger.New(logger.Config{LoggerFunc: s.logRequest}),
-		helmet.New(helmet.Config{ContentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"}),
+		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy}),
 		hostauthorization.New(hostauthorization.Config{AllowedHosts: []string{s.deps.PublicURL.Host}}),
 	)
 
@@ -417,4 +422,6 @@ func (s *App) routes() {
 	signIn.Post("/logout", s.logout)
 
 	s.apiRoutes(s.app.Group("/api/v1", sessions, forgery, s.authenticate))
+	s.app.Get("/", sessions, forgery, s.signedIn, s.overview)
+	s.app.Get("/dashboards/:id", sessions, forgery, s.signedIn, s.overview)
 }

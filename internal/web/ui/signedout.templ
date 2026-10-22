@@ -1,0 +1,27 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+// SignedOut is the page after signing out, with a way back in.
+templ SignedOut(version string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Signed out · gpsu</title>
+			<link rel="icon" type="image/svg+xml" href={ AssetPath("favicon.svg") }/>
+			<link rel="stylesheet" href={ AssetPath("app.css") }/>
+		</head>
+		<body class="flex min-h-screen items-center justify-center font-sans text-sm antialiased">
+			<main class="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-surface p-8">
+				@Logo(40)
+				<h1 class="text-xl font-semibold">Signed out</h1>
+				<p class="text-text-muted">You have signed out of gpsu.</p>
+				<a href="/auth/login" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Sign in again</a>
+				<span class="font-mono text-xs text-text-subtle">gpsu { version }</span>
+			</main>
+		</body>
+	</html>
+}

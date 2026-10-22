@@ -17,6 +17,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
 // callerKey keys the request's user in its locals.
@@ -40,7 +42,7 @@ const (
 )
 
 // defaultNext is where a sign-in lands without a valid next path.
-const defaultNext = "/api/v1/me"
+const defaultNext = "/"
 
 // bearerScheme is the Authorization header's scheme for bearer tokens
 // (RFC 6750 §2.1).
@@ -237,13 +239,14 @@ func (s *App) login(c fiber.Ctx) error {
 	return c.Redirect().To(login.URL)
 }
 
-// logout ends the browser's session and its login.
+// logout ends the browser's session and its login. The sidebar's form gets
+// the signed-out page, and a script gets no content.
 //
 // Parameters:
 //   - c: the request, with its CSRF token.
 //
 // Returns:
-//   - error: a failure to end the session.
+//   - error: a failure to end the session or write the page.
 func (s *App) logout(c fiber.Ctx) error {
 	sessions := session.FromContext(c)
 
@@ -272,7 +275,30 @@ func (s *App) logout(c fiber.Ctx) error {
 		return err
 	}
 
-	return c.SendStatus(fiber.StatusNoContent)
+	return signedOut(c)
+}
+
+// signedOut answers a sign-out: the signed-out page for the sidebar's form,
+// and no content for a script.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write the page.
+func signedOut(c fiber.Ctx) error {
+	if !strings.HasPrefix(c.Get(fiber.HeaderContentType), fiber.MIMEApplicationForm) {
+		return c.SendStatus(fiber.StatusNoContent)
+	}
+
+	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+
+	err := ui.SignedOut(version.Version).Render(c.Context(), c.Response().BodyWriter())
+	if err != nil {
+		return fmt.Errorf("render signed out: %w", err)
+	}
+
+	return nil
 }
 
 // recordOn appends a user's action to the audit log, logging a failure.

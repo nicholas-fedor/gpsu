@@ -1,0 +1,501 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// widgetBuilder turns a dashboard's widgets into what a page draws, for one
+// caller.
+type widgetBuilder struct {
+	// now is the current time.
+	now time.Time
+
+	// app reads the series, readings, and live state.
+	app *App
+
+	// catalogs caches each server's series the caller may chart.
+	catalogs map[string][]charts.SeriesInfo
+
+	// location is the time zone of times shown.
+	location *time.Location
+
+	// policy is what the caller's role may do.
+	policy access.Policy
+
+	// preferences are the caller's preferences.
+	preferences users.Preferences
+}
+
+// seriesStyle is how a series looks in a chart.
+type seriesStyle struct {
+	// label names it.
+	label string
+
+	// color is its line's color.
+	color ui.SeriesColor
+
+	// dashed draws its line dashed.
+	dashed bool
+}
+
+// Widget sizes, in SVG units.
+const (
+	// columnWidth is the width of one of twelve columns.
+	columnWidth = 95
+
+	// pointsPerColumn is how many points a chart gets per column it spans.
+	pointsPerColumn = 25
+
+	// sparkWidth is a value widget's sparkline width.
+	sparkWidth = 240
+
+	// sparkHeight is its height.
+	sparkHeight = 48
+
+	// smallChart is the height of a small chart.
+	smallChart = 140
+
+	// mediumChart is the height of a chart of the usual height.
+	mediumChart = 220
+
+	// largeChart is the height of a tall chart.
+	largeChart = 300
+)
+
+// Events and conversions.
+const (
+	// maxEvents is the most events an events widget lists.
+	maxEvents = 8
+
+	// eventScan is how many audit events are scanned for a server's.
+	eventScan = 500
+
+	// fahrenheitScale and fahrenheitOffset convert Celsius to Fahrenheit.
+	fahrenheitScale, fahrenheitOffset = 9.0 / 5, 32
+
+	// hoursPerDay converts hours to days.
+	hoursPerDay = 24
+
+	// hoursNamedAsHours is the longest range named in hours.
+	hoursNamedAsHours = 48
+)
+
+// chartHeights are a chart's heights by its widget's height.
+var chartHeights = map[dashboards.Height]float64{
+	dashboards.HeightSmall: smallChart, dashboards.HeightMedium: mediumChart, dashboards.HeightLarge: largeChart,
+}
+
+// metricStyles are how each metric looks in a chart.
+var metricStyles = map[store.Metric]seriesStyle{
+	store.MetricControlTemperature: {"Control", ui.ColorText, false},
+	store.MetricCPUMax:             {"CPU hottest", ui.ColorCPU1, false},
+	store.MetricCPUAverage:         {"CPU average", ui.ColorCPU2, false},
+	store.MetricCPUTemperature:     {"CPU", ui.ColorCPU1, false},
+	store.MetricInletTemperature:   {"Inlet", ui.ColorInlet, false},
+	store.MetricExhaustTemperature: {"Exhaust", ui.ColorExhaust, false},
+	store.MetricFanRPM:             {"Fan", ui.ColorFan, false},
+	store.MetricFanCommand:         {"Fan speed", ui.ColorFan, true},
+	store.MetricFanPolicy:          {"Policy target", ui.ColorFan, true},
+	store.MetricPower:              {"Power", ui.ColorPower, false},
+	store.MetricReadDuration:       {"Read time", ui.ColorConnection, false},
+}
+
+// unitTexts are how each unit follows a value.
+var unitTexts = map[charts.Unit]string{
+	charts.UnitCelsius: "°C", charts.UnitPercent: "%", charts.UnitRPM: " rpm", charts.UnitWatts: " W",
+	charts.UnitSeconds: " s",
+}
+
+// build turns a widget into what a page draws.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//
+// Returns:
+//   - ui.WidgetView: the widget, ready to draw.
+//   - bool: false for a widget the caller's role may not see.
+//   - error: a failed query.
+func (b *widgetBuilder) build(ctx context.Context, widget *dashboards.Widget) (ui.WidgetView, bool, error) {
+	view := ui.WidgetView{
+		Chart: nil, Value: nil, Control: nil, ID: widget.ID, Title: widget.Title, Server: widget.Server,
+		Notice: "", Empty: "", Height: string(widget.Height), Events: nil, Width: widget.Width,
+	}
+
+	switch widget.Type {
+	case dashboards.WidgetChart, dashboards.WidgetValue:
+		return b.readings(ctx, widget, view)
+	case dashboards.WidgetControl, dashboards.WidgetServer:
+		state := b.app.controlOf(widget.Server)
+
+		view.Control = &ui.ControlView{Label: state.label, Detail: state.detail, Tone: state.tone}
+
+		view.Title = titleOr(widget.Title, widget.Server)
+		if widget.Type == dashboards.WidgetControl {
+			view.Title = titleOr(widget.Title, "Fan control")
+		}
+
+		return view, true, nil
+	case dashboards.WidgetEvents:
+		if !b.policy.Can(access.ChartControl) {
+			return view, false, nil
+		}
+
+		view.Title = titleOr(widget.Title, "Events")
+
+		events, err := b.events(ctx, widget)
+
+		view.Events = events
+
+		return view, true, err
+	default:
+		return view, false, nil
+	}
+}
+
+// chartOf converts readings to a chart in the caller's units, time zone,
+// and clock.
+//
+// Parameters:
+//   - result: the readings.
+//   - widget: the widget.
+//
+// Returns:
+//   - ui.Chart: the chart.
+func (b *widgetBuilder) chartOf(result *charts.Result, widget *dashboards.Widget) ui.Chart {
+	chart := ui.Chart{
+		From: result.From, To: result.To, Location: b.location, Lines: make([]ui.ChartLine, 0, len(result.Lines)),
+		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
+		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
+		Band: widget.Options.Band, Bare: false,
+	}
+
+	for i := range result.Lines {
+		line := &result.Lines[i]
+		style := styleOf(&line.Series)
+		unit, convert := b.unitOf(line.Series.Unit)
+		points := make([]ui.ChartPoint, 0, len(line.Buckets))
+
+		for _, bucket := range line.Buckets {
+			points = append(points, ui.ChartPoint{
+				Time: bucket.Time, Min: convert(bucket.Min), Avg: convert(bucket.Avg), Max: convert(bucket.Max),
+			})
+		}
+
+		chart.Lines = append(chart.Lines, ui.ChartLine{
+			Label: style.label, Unit: unit, Color: style.color, Points: points, Dashed: style.dashed,
+		})
+	}
+
+	return chart
+}
+
+// eventOf converts an audit event of a server, when it is an override.
+//
+// Parameters:
+//   - event: the event.
+//
+// Returns:
+//   - ui.EventView: the event.
+//   - bool: false for an event the widget does not list.
+func (b *widgetBuilder) eventOf(event *store.Event) (ui.EventView, bool) {
+	detail := event.Detail
+	if b.policy.Can(access.SeeOverrideActors) {
+		detail = strings.TrimSpace(detail + " by " + event.Actor)
+	}
+
+	layout := "Mon 15:04"
+	if b.preferences.Clock == users.Clock12 {
+		layout = "Mon 3:04 PM"
+	}
+
+	at := event.Time.In(b.location).Format(layout)
+
+	switch event.Action {
+	case actionOverrideSet:
+		return ui.EventView{Time: at, Label: "Override", Detail: detail, Tone: ui.ToneInfo}, true
+	case actionOverrideClear:
+		return ui.EventView{Time: at, Label: "Override ended", Detail: detail, Tone: ui.ToneNormal}, true
+	default:
+		return ui.EventView{}, false
+	}
+}
+
+// events lists a server's recent overrides, without who set them for a
+// role that may not see that.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the events widget.
+//
+// Returns:
+//   - []ui.EventView: the events, newest first.
+//   - error: a failed query.
+func (b *widgetBuilder) events(ctx context.Context, widget *dashboards.Widget) ([]ui.EventView, error) {
+	stored, err := b.app.deps.History.Events(ctx, eventScan)
+	if err != nil {
+		return nil, fmt.Errorf("read events: %w", err)
+	}
+
+	since := b.now.Add(-b.policy.Clamp(b.rangeOf(widget.Range)))
+	events := []ui.EventView{}
+
+	for _, event := range stored {
+		if event.Server != widget.Server || event.Time.Before(since) || len(events) == maxEvents {
+			continue
+		}
+
+		view, ok := b.eventOf(&event)
+		if ok {
+			events = append(events, view)
+		}
+	}
+
+	return events, nil
+}
+
+// rangeOf returns the length of a widget's range: its own, or the caller's
+// default.
+//
+// Parameters:
+//   - span: the widget's range, or "".
+//
+// Returns:
+//   - [time.Duration]: the length.
+func (b *widgetBuilder) rangeOf(span access.Range) time.Duration {
+	if span == "" {
+		span = b.preferences.DefaultRange
+	}
+
+	length, limited := span.Duration()
+	if !limited {
+		length, _ = access.RangeYear.Duration()
+	}
+
+	return length
+}
+
+// readings draws a chart or value widget from its series' readings. A
+// widget whose metrics the role may not chart is hidden, and one whose
+// series have no readings yet says so.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//   - view: the widget so far.
+//
+// Returns:
+//   - ui.WidgetView: the widget.
+//   - bool: false when the caller may chart none of its metrics.
+//   - error: a failed query.
+func (b *widgetBuilder) readings(
+	ctx context.Context, widget *dashboards.Widget, view ui.WidgetView,
+) (ui.WidgetView, bool, error) {
+	refs := make([]dashboards.SeriesRef, 0, len(widget.Series))
+	for _, ref := range widget.Series {
+		if charts.Allowed(b.policy, ref.Metric) {
+			refs = append(refs, ref)
+		}
+	}
+
+	if len(refs) == 0 {
+		return view, false, nil
+	}
+
+	infos, err := b.resolve(ctx, widget.Server, refs)
+	if err != nil {
+		return view, false, err
+	}
+
+	if len(infos) == 0 {
+		view.Title = titleOr(widget.Title, metricStyles[refs[0].Metric].label)
+		view.Empty = "No readings yet."
+
+		return view, true, nil
+	}
+
+	wanted := b.rangeOf(widget.Range)
+	allowed := b.policy.Clamp(wanted)
+
+	if allowed < wanted {
+		view.Notice = "Last " + describeRange(allowed)
+	}
+
+	ids := make([]int64, 0, len(infos))
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+
+	result, err := b.app.deps.Charts.Read(ctx, b.policy, charts.Query{
+		From: b.now.Add(-allowed), To: b.now, IDs: ids, Points: pointsPerColumn * widget.Width,
+	})
+	if err != nil {
+		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
+	}
+
+	chart := b.chartOf(&result, widget)
+
+	if widget.Type == dashboards.WidgetValue {
+		view.Title = titleOr(widget.Title, chart.Lines[0].Label)
+		view.Value = valueOf(&chart)
+
+		return view, true, nil
+	}
+
+	view.Title = titleOr(widget.Title, "Last "+describeRange(wanted))
+	view.Chart = &chart
+
+	return view, true, nil
+}
+
+// resolve finds series on a server among those the caller may chart.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - server: the server.
+//   - refs: the series.
+//
+// Returns:
+//   - []charts.SeriesInfo: the series found, in the order asked for.
+//   - error: a failed query.
+func (b *widgetBuilder) resolve(
+	ctx context.Context, server string, refs []dashboards.SeriesRef,
+) ([]charts.SeriesInfo, error) {
+	catalog, ok := b.catalogs[server]
+	if !ok {
+		var err error
+
+		catalog, err = b.app.deps.Charts.Catalog(ctx, server, b.policy)
+		if err != nil {
+			return nil, fmt.Errorf("read series of %s: %w", server, err)
+		}
+
+		b.catalogs[server] = catalog
+	}
+
+	found := make([]charts.SeriesInfo, 0, len(refs))
+
+	for _, ref := range refs {
+		index := slices.IndexFunc(catalog, func(info charts.SeriesInfo) bool {
+			return info.Metric == ref.Metric && info.Key == ref.Key
+		})
+		if index >= 0 {
+			found = append(found, catalog[index])
+		}
+	}
+
+	return found, nil
+}
+
+// unitOf returns how a unit shows for the caller, and the conversion of its
+// values.
+//
+// Parameters:
+//   - unit: the stored unit.
+//
+// Returns:
+//   - string: the unit's text.
+//   - func(float64) float64: converts a stored value.
+func (b *widgetBuilder) unitOf(unit charts.Unit) (string, func(float64) float64) {
+	if unit == charts.UnitCelsius && b.preferences.Temperature == users.Fahrenheit {
+		return "°F", func(celsius float64) float64 { return celsius*fahrenheitScale + fahrenheitOffset }
+	}
+
+	return unitTexts[unit], func(value float64) float64 { return value }
+}
+
+// describeRange names a range's length, such as "24 hours" or "7 days".
+//
+// Parameters:
+//   - length: the length.
+//
+// Returns:
+//   - string: its name.
+func describeRange(length time.Duration) string {
+	hours := int(length.Hours())
+
+	switch {
+	case hours <= 1:
+		return "hour"
+	case hours < hoursNamedAsHours:
+		return fmt.Sprintf("%d hours", hours)
+	default:
+		return fmt.Sprintf("%d days", hours/hoursPerDay)
+	}
+}
+
+// styleOf returns how a series looks: its metric's style, named after its
+// sensor when the metric has one series per sensor.
+//
+// Parameters:
+//   - info: the series.
+//
+// Returns:
+//   - seriesStyle: its style.
+func styleOf(info *charts.SeriesInfo) seriesStyle {
+	style, ok := metricStyles[info.Metric]
+	if !ok {
+		style = seriesStyle{label: string(info.Metric), color: ui.ColorText, dashed: false}
+	}
+
+	if info.Key != "" {
+		style.label = strings.TrimSpace(style.label + " " + info.Label + " " + info.Key)
+	}
+
+	return style
+}
+
+// titleOr returns a widget's title, or a fallback when it has none.
+//
+// Parameters:
+//   - title: the widget's title.
+//   - fallback: the title to use without one.
+//
+// Returns:
+//   - string: the title.
+func titleOr(title, fallback string) string {
+	if title != "" {
+		return title
+	}
+
+	return fallback
+}
+
+// valueOf returns a value widget's latest value and its sparkline.
+//
+// Parameters:
+//   - chart: the widget's chart of its one series.
+//
+// Returns:
+//   - *ui.ValueView: the value.
+func valueOf(chart *ui.Chart) *ui.ValueView {
+	line := chart.Lines[0]
+	if len(line.Points) == 0 {
+		return &ui.ValueView{Spark: nil, Text: "–", Unit: strings.TrimSpace(line.Unit), Note: "No readings in range."}
+	}
+
+	spark := *chart
+
+	spark.Width, spark.Height, spark.Bare = sparkWidth, sparkHeight, true
+
+	latest := line.Points[len(line.Points)-1]
+
+	return &ui.ValueView{
+		Spark: &spark, Text: ui.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
+		Note: "As of " + latest.Time.Add(chart.Step).In(chart.Location).Format("15:04"),
+	}
+}

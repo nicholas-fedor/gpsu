@@ -539,7 +539,7 @@ func TestHostAndHeaders(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, response.StatusCode)
 
 	ok, _ := fix.do(t, http.MethodGet, "/api/v1/me", nil)
-	assert.Equal(t, "default-src 'none'; frame-ancestors 'none'", ok.Header.Get("Content-Security-Policy"))
+	assert.Equal(t, contentSecurityPolicy, ok.Header.Get("Content-Security-Policy"))
 	assert.NotEmpty(t, ok.Header.Get("X-Request-ID"))
 }
 

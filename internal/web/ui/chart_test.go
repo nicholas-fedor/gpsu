@@ -70,7 +70,7 @@ func TestFormatValue(t *testing.T) {
 	for value, text := range map[float64]string{
 		112.4: "112", 56.26: "56.3", 40: "40", 0.25: "0.25", 0.1: "0.1", -0.001: "0", 3600: "3600",
 	} {
-		assert.Equal(t, text, formatValue(value), "%+v", value)
+		assert.Equal(t, text, FormatValue(value), "%+v", value)
 	}
 }
 

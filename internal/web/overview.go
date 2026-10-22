@@ -1,0 +1,131 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web
+
+import (
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// overview draws the Overview: the dashboard a request names, or else the
+// caller's start dashboard, or else their first.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for a dashboard the caller cannot see, or a failed query.
+func (s *App) overview(c fiber.Ctx) error {
+	view, err := s.pageOf(c, "Overview", "overview")
+	if err != nil {
+		return err
+	}
+
+	caller := dashboardCaller(c)
+
+	list, err := s.deps.Dashboards.List(c.Context(), caller)
+	if err != nil {
+		return dashboardError(err)
+	}
+
+	wanted := c.Params("id", view.preferences.StartDashboard)
+
+	current, err := s.deps.Dashboards.Get(c.Context(), caller, wanted)
+	if c.Params("id") == "" && err != nil {
+		current, err = list[0], nil
+	}
+
+	if err != nil {
+		return dashboardError(err)
+	}
+
+	board, err := s.board(c, &view, list, &current)
+	if err != nil {
+		return err
+	}
+
+	return render(c, view.shell, ui.Dashboard(board))
+}
+
+// board builds the drawn dashboard: its tabs, its owner when it is someone
+// else's shared one, and its widgets the caller may see.
+//
+// Parameters:
+//   - c: the request.
+//   - view: the page.
+//   - list: the dashboards the caller may see.
+//   - current: the dashboard to draw.
+//
+// Returns:
+//   - ui.DashboardPage: the dashboard.
+//   - error: a failed query.
+func (s *App) board(
+	c fiber.Ctx, view *page, list []dashboards.Dashboard, current *dashboards.Dashboard,
+) (ui.DashboardPage, error) {
+	board := ui.DashboardPage{
+		Name: current.Name, SharedBy: "", Tabs: make([]ui.DashboardTab, 0, len(list)),
+		Widgets: make([]ui.WidgetView, 0, len(current.Layout.Widgets)), Hidden: 0,
+	}
+
+	for _, dashboard := range list {
+		board.Tabs = append(board.Tabs, ui.DashboardTab{
+			ID: dashboard.ID, Name: dashboard.Name, Active: dashboard.ID == current.ID, Shared: dashboard.Shared,
+		})
+	}
+
+	if current.Owner != "" && current.Owner != view.caller.User.Subject && !current.Editable {
+		board.SharedBy = current.Owner
+
+		owner, err := s.deps.Users.Get(c.Context(), current.Owner)
+		if err == nil {
+			board.SharedBy = owner.Name
+		}
+	}
+
+	builder := widgetBuilder{
+		app: s, catalogs: make(map[string][]charts.SeriesInfo), location: locationOf(view),
+		preferences: view.preferences, policy: view.caller.Access, now: s.now(),
+	}
+
+	for i := range current.Layout.Widgets {
+		widget, visible, err := builder.build(c.Context(), &current.Layout.Widgets[i])
+		if err != nil {
+			return ui.DashboardPage{}, err
+		}
+
+		if visible {
+			board.Widgets = append(board.Widgets, widget)
+		} else {
+			board.Hidden++
+		}
+	}
+
+	return board, nil
+}
+
+// locationOf returns the time zone a page shows times in: the caller's, or
+// the server's when they follow their browser.
+//
+// Parameters:
+//   - view: the page.
+//
+// Returns:
+//   - *[time.Location]: the time zone.
+func locationOf(view *page) *time.Location {
+	if view.preferences.TimeZone == "" {
+		return time.Local
+	}
+
+	location, err := time.LoadLocation(view.preferences.TimeZone)
+	if err != nil {
+		return time.Local
+	}
+
+	return location
+}
