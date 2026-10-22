@@ -52,6 +52,84 @@ func (_m *MockUsers) EXPECT() *MockUsers_Expecter {
 	return &MockUsers_Expecter{mock: &_m.Mock}
 }
 
+// Change provides a mock function for the type MockUsers
+func (_mock *MockUsers) Change(ctx context.Context, actor string, subject string, change users.Change) (users.User, error) {
+	ret := _mock.Called(ctx, actor, subject, change)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Change")
+	}
+
+	var r0 users.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, users.Change) (users.User, error)); ok {
+		return returnFunc(ctx, actor, subject, change)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, users.Change) users.User); ok {
+		r0 = returnFunc(ctx, actor, subject, change)
+	} else {
+		r0 = ret.Get(0).(users.User)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, users.Change) error); ok {
+		r1 = returnFunc(ctx, actor, subject, change)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsers_Change_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Change'
+type MockUsers_Change_Call struct {
+	*mock.Call
+}
+
+// Change is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - subject string
+//   - change users.Change
+func (_e *MockUsers_Expecter) Change(ctx any, actor any, subject any, change any) *MockUsers_Change_Call {
+	return &MockUsers_Change_Call{Call: _e.mock.On("Change", ctx, actor, subject, change)}
+}
+
+func (_c *MockUsers_Change_Call) Run(run func(ctx context.Context, actor string, subject string, change users.Change)) *MockUsers_Change_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 users.Change
+		if args[3] != nil {
+			arg3 = args[3].(users.Change)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUsers_Change_Call) Return(user users.User, err error) *MockUsers_Change_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUsers_Change_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string, change users.Change) (users.User, error)) *MockUsers_Change_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateToken provides a mock function for the type MockUsers
 func (_mock *MockUsers) CreateToken(ctx context.Context, subject string, name string, lifetime time.Duration) (users.Token, string, error) {
 	ret := _mock.Called(ctx, subject, name, lifetime)
@@ -267,6 +345,68 @@ func (_c *MockUsers_Get_Call) Return(user users.User, err error) *MockUsers_Get_
 }
 
 func (_c *MockUsers_Get_Call) RunAndReturn(run func(ctx context.Context, subject string) (users.User, error)) *MockUsers_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// List provides a mock function for the type MockUsers
+func (_mock *MockUsers) List(ctx context.Context) ([]users.User, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for List")
+	}
+
+	var r0 []users.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]users.User, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []users.User); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]users.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsers_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
+type MockUsers_List_Call struct {
+	*mock.Call
+}
+
+// List is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockUsers_Expecter) List(ctx any) *MockUsers_List_Call {
+	return &MockUsers_List_Call{Call: _e.mock.On("List", ctx)}
+}
+
+func (_c *MockUsers_List_Call) Run(run func(ctx context.Context)) *MockUsers_List_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUsers_List_Call) Return(users1 []users.User, err error) *MockUsers_List_Call {
+	_c.Call.Return(users1, err)
+	return _c
+}
+
+func (_c *MockUsers_List_Call) RunAndReturn(run func(ctx context.Context) ([]users.User, error)) *MockUsers_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

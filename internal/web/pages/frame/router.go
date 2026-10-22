@@ -51,6 +51,18 @@ func (r Router) Post(path string, handler fiber.Handler) {
 	r.router.Post(path, chain[0], chain[1:]...)
 }
 
+// With returns a router whose routes also pass more guards, such as a role
+// check.
+//
+// Parameters:
+//   - guards: the guards, run after the router's own.
+//
+// Returns:
+//   - Router: the router.
+func (r Router) With(guards ...any) Router {
+	return Router{router: r.router, guards: append(slices.Clone(r.guards), guards...)}
+}
+
 // chain returns the guards followed by a handler.
 //
 // Parameters:

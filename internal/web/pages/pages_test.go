@@ -80,7 +80,7 @@ func TestRegister(t *testing.T) {
 
 	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
 	deps := Deps{
-		Users: people, Dashboards: boards, Charts: series, History: widgetsMocks.NewMockEvents(t), Overrides: overrides,
+		Users: people, Access: mocks.NewMockAccess(t), Dashboards: boards, Charts: series, History: widgetsMocks.NewMockEvents(t), Overrides: overrides,
 		Live: hub, Configs: map[string]control.Config{pagetest.Server: pagetest.Config()},
 	}
 	caller := users.Caller{
@@ -99,6 +99,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status(t, app, "/dashboards/default"))
 	assert.Equal(t, http.StatusOK, status(t, app, "/servers/"+pagetest.Server))
 	assert.Equal(t, http.StatusOK, status(t, app, "/account"))
+	assert.Equal(t, http.StatusForbidden, status(t, app, "/users"), "only admins manage users")
 
 	hub.Close()
 	assert.Equal(t, http.StatusOK, status(t, app, "/live"), "the stream ends at once when the live state is closed")

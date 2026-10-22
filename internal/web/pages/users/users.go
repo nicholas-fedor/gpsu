@@ -1,0 +1,486 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
+)
+
+// Users reads and changes users for an admin.
+type Users interface {
+	// Change sets a user's role in gpsu or disables them.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - subject: the user.
+	//   - change: what changes.
+	//
+	// Returns:
+	//   - users.User: the user after the change.
+	//   - error: [users.ErrInvalid], [users.ErrNotFound],
+	//     [users.ErrLastAdmin], or a failed statement.
+	Change(ctx context.Context, actor, subject string, change users.Change) (users.User, error)
+
+	// DeleteToken deletes one of a user's tokens.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - subject: the token's owner.
+	//   - id: the token.
+	//
+	// Returns:
+	//   - error: [users.ErrNotFound], or a failed statement.
+	DeleteToken(ctx context.Context, actor, subject, id string) error
+
+	// Get returns a user.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - users.User: the user.
+	//   - error: [users.ErrNotFound], or a failed query.
+	Get(ctx context.Context, subject string) (users.User, error)
+
+	// List returns every user.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []users.User: the users.
+	//   - error: a failed query.
+	List(ctx context.Context) ([]users.User, error)
+
+	// Logins returns a user's active logins.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - []store.Login: the logins, newest first.
+	//   - error: a failed query.
+	Logins(ctx context.Context, subject string) ([]store.Login, error)
+
+	// RevokeLogin ends one of a user's logins.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - subject: the login's user.
+	//   - id: the login.
+	//
+	// Returns:
+	//   - error: [users.ErrNotFound], or a failed statement.
+	RevokeLogin(ctx context.Context, actor, subject, id string) error
+
+	// SignOutEverywhere ends every login and token a user has.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - error: [users.ErrNotFound], or a failed statement.
+	SignOutEverywhere(ctx context.Context, actor, subject string) error
+
+	// Tokens returns a user's personal API tokens.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - []users.Token: the tokens, newest first.
+	//   - error: a failed query.
+	Tokens(ctx context.Context, subject string) ([]users.Token, error)
+}
+
+// Access reads what each role may do now.
+type Access interface {
+	// Policy returns what a role may do now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - role: the role.
+	//
+	// Returns:
+	//   - access.Policy: the policy.
+	//   - error: a failed query.
+	Policy(ctx context.Context, role auth.Role) (access.Policy, error)
+}
+
+// Deps are what the pages draw from.
+type Deps struct {
+	// Frame builds the pages' shell.
+	Frame *frame.Frame
+
+	// Users reads and changes users.
+	Users Users
+
+	// Access reads what each role's tokens may do.
+	Access Access
+
+	// Live ends a user's live streams when their access changes.
+	Live *live.Hub
+}
+
+// Page serves the Users pages.
+type Page struct {
+	// deps are what the pages draw from.
+	deps Deps
+}
+
+// filter is one tab that narrows the list.
+type filter struct {
+	// match reports a user the tab shows.
+	match func(user *users.User) bool
+
+	// key is the tab's ?filter= value, or "" for every user.
+	key string
+
+	// label names the tab.
+	label string
+}
+
+// filters are the list's tabs, in order.
+var filters = []filter{
+	{key: "", label: "All", match: func(*users.User) bool { return true }},
+	{key: "admin", label: "Admins", match: roleIs(auth.RoleAdmin)},
+	{key: "operator", label: "Operators", match: roleIs(auth.RoleOperator)},
+	{key: "viewer", label: "Viewers", match: roleIs(auth.RoleViewer)},
+	{key: "none", label: "No access", match: func(user *users.User) bool { return user.Role == "" && !user.Disabled }},
+	{key: "disabled", label: "Disabled", match: func(user *users.User) bool { return user.Disabled }},
+}
+
+// New returns the Users pages.
+//
+// Parameters:
+//   - deps: what they draw from.
+//
+// Returns:
+//   - *Page: the pages.
+func New(deps Deps) *Page {
+	return &Page{deps: deps}
+}
+
+// Register installs the pages' routes, which only admins reach.
+//
+// Parameters:
+//   - router: where the routes go, behind the sign-in handlers.
+func (s *Page) Register(router frame.Router) {
+	admins := router.With(authz.RequireRole(auth.RoleAdmin))
+
+	admins.Get("/users", s.list)
+	admins.Get("/users/:subject", s.show)
+	admins.Post("/users/:subject/role", s.setRole)
+	admins.Post("/users/:subject/disable", s.disable)
+	admins.Post("/users/:subject/enable", s.enable)
+	admins.Post("/users/:subject/sign-out", s.signOutEverywhere)
+	admins.Post("/users/:subject/logins/:id/revoke", s.revokeLogin)
+	admins.Post("/users/:subject/tokens/:id/revoke", s.revokeToken)
+}
+
+// list draws the Users page. ?q= searches names and email addresses, and
+// ?filter= picks a tab.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query, or a failure to write.
+func (s *Page) list(c fiber.Ctx) error {
+	view, err := s.deps.Frame.Page(c, "Users", "users")
+	if err != nil {
+		return err
+	}
+
+	everyone, err := s.deps.Users.List(c.Context())
+	if err != nil {
+		return fmt.Errorf("list users: %w", err)
+	}
+
+	query, chosen := strings.TrimSpace(c.Query("q")), c.Query("filter")
+	page := usersUI.List{Query: query, Filters: make([]usersUI.Filter, 0, len(filters)), Rows: nil}
+
+	for _, tab := range filters {
+		count := 0
+
+		for i := range everyone {
+			if tab.match(&everyone[i]) {
+				count++
+			}
+		}
+
+		page.Filters = append(page.Filters, usersUI.Filter{
+			Href: listHref(query, tab.key), Label: tab.label + " " + strconv.Itoa(count), Active: tab.key == chosen,
+		})
+	}
+
+	for i := range everyone {
+		user := &everyone[i]
+		if !matches(user, query) || !shown(user, chosen) {
+			continue
+		}
+
+		row, err := s.row(c.Context(), user, &view.Preferences)
+		if err != nil {
+			return err
+		}
+
+		page.Rows = append(page.Rows, row)
+	}
+
+	return frame.Render(c, view.Shell, usersUI.ListPage(page))
+}
+
+// row builds one user's row of the list.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - user: the user.
+//   - preferences: the admin's preferences.
+//
+// Returns:
+//   - usersUI.Row: the row.
+//   - error: a failed query.
+func (s *Page) row(ctx context.Context, user *users.User, preferences *users.Preferences) (usersUI.Row, error) {
+	logins, err := s.deps.Users.Logins(ctx, user.Subject)
+	if err != nil {
+		return usersUI.Row{}, fmt.Errorf("list logins: %w", err)
+	}
+
+	tokens, err := s.deps.Users.Tokens(ctx, user.Subject)
+	if err != nil {
+		return usersUI.Row{}, fmt.Errorf("list tokens: %w", err)
+	}
+
+	role, tone := roleOf(user.Role)
+	status, statusTone := statusOf(user)
+
+	return usersUI.Row{
+		Href: Href(user.Subject), Initials: initials(nameOf(user)), Name: nameOf(user), Email: user.Email, Role: role,
+		RoleNote: roleNote(user), Status: status, LastSeen: seen(user.LastSeen, preferences), RoleTone: tone,
+		StatusTone: statusTone, Logins: len(logins), Tokens: len(tokens),
+	}, nil
+}
+
+// Href returns the path of a user's page.
+//
+// Parameters:
+//   - subject: the user.
+//
+// Returns:
+//   - string: the path.
+func Href(subject string) string {
+	return "/users/" + url.PathEscape(subject)
+}
+
+// initials returns up to two initials of a name.
+//
+// Parameters:
+//   - name: the name.
+//
+// Returns:
+//   - string: the initials, such as "AK".
+func initials(name string) string {
+	var letters []rune
+
+	for word := range strings.FieldsSeq(name) {
+		first, _ := utf8.DecodeRuneInString(word)
+
+		letters = append(letters, unicode.ToUpper(first))
+
+		if len(letters) == 2 { //nolint:mnd // Two initials.
+			break
+		}
+	}
+
+	return string(letters)
+}
+
+// listHref returns the list's path with a search and a filter.
+//
+// Parameters:
+//   - query: the search, or "".
+//   - key: the filter, or "".
+//
+// Returns:
+//   - string: the path.
+func listHref(query, key string) string {
+	values := url.Values{}
+	if query != "" {
+		values.Set("q", query)
+	}
+
+	if key != "" {
+		values.Set("filter", key)
+	}
+
+	if len(values) == 0 {
+		return "/users"
+	}
+
+	return "/users?" + values.Encode()
+}
+
+// matches reports a user whose name or email address holds a search.
+//
+// Parameters:
+//   - user: the user.
+//   - query: the search, or "" for every user.
+//
+// Returns:
+//   - bool: true for a match.
+func matches(user *users.User, query string) bool {
+	query = strings.ToLower(query)
+
+	return query == "" || strings.Contains(strings.ToLower(user.Name), query) ||
+		strings.Contains(strings.ToLower(user.Email), query)
+}
+
+// nameOf returns a user's name, or their subject when they have none.
+//
+// Parameters:
+//   - user: the user.
+//
+// Returns:
+//   - string: the name.
+func nameOf(user *users.User) string {
+	if user.Name == "" {
+		return user.Subject
+	}
+
+	return user.Name
+}
+
+// roleIs returns a filter that matches the enabled users of a role.
+//
+// Parameters:
+//   - role: the role.
+//
+// Returns:
+//   - func(*users.User) bool: the filter.
+func roleIs(role auth.Role) func(*users.User) bool {
+	return func(user *users.User) bool { return user.Role == role && !user.Disabled }
+}
+
+// roleNote says where a user's role comes from.
+//
+// Parameters:
+//   - user: the user.
+//
+// Returns:
+//   - string: the note.
+func roleNote(user *users.User) string {
+	switch {
+	case user.RoleOverride != "":
+		group, _ := roleOf(user.GroupRole)
+
+		return "set in gpsu · groups say " + strings.ToLower(group)
+	case user.Role == "":
+		return "no mapped group"
+	default:
+		return "from groups"
+	}
+}
+
+// roleOf names a role and the tone of its badge.
+//
+// Parameters:
+//   - role: the role, or "" for none.
+//
+// Returns:
+//   - string: the name, such as "Operator" or "No role".
+//   - ui.Tone: the badge's tone.
+func roleOf(role auth.Role) (string, ui.Tone) {
+	switch role {
+	case auth.RoleAdmin:
+		return "Admin", ui.ToneInfo
+	case auth.RoleOperator:
+		return "Operator", ui.ToneInfo
+	case auth.RoleViewer:
+		return "Viewer", ui.ToneNormal
+	default:
+		return "No role", ui.ToneCritical
+	}
+}
+
+// seen formats when a user was last seen.
+//
+// Parameters:
+//   - at: when, or the zero time for never.
+//   - preferences: the admin's preferences.
+//
+// Returns:
+//   - string: the time, or "never".
+func seen(at time.Time, preferences *users.Preferences) string {
+	if at.IsZero() {
+		return "never"
+	}
+
+	return credentials.Stamp(at, preferences)
+}
+
+// shown reports a user the chosen tab shows.
+//
+// Parameters:
+//   - user: the user.
+//   - key: the tab's key.
+//
+// Returns:
+//   - bool: true when the tab shows them.
+func shown(user *users.User, key string) bool {
+	for _, tab := range filters {
+		if tab.key == key {
+			return tab.match(user)
+		}
+	}
+
+	return true
+}
+
+// statusOf says whether a user may sign in, and its tone.
+//
+// Parameters:
+//   - user: the user.
+//
+// Returns:
+//   - string: "Active", "No access", or "Disabled".
+//   - ui.Tone: the status's tone.
+func statusOf(user *users.User) (string, ui.Tone) {
+	switch {
+	case user.Disabled:
+		return "Disabled", ui.ToneCritical
+	case user.Role == "":
+		return "No access", ui.ToneWarn
+	default:
+		return "Active", ui.ToneNormal
+	}
+}

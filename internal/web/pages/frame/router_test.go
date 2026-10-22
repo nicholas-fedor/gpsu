@@ -38,3 +38,22 @@ func TestRouter(t *testing.T) {
 		}
 	}
 }
+
+// TestRouterWith covers more guards for some routes. They run after the
+// router's own, and the routes registered without them are not affected.
+func TestRouterWith(t *testing.T) {
+	t.Parallel()
+
+	app := fiber.New()
+	routes := NewRouter(app, func(c fiber.Ctx) error { return c.Next() })
+	routes.Get("/open", func(c fiber.Ctx) error { return c.SendStatus(http.StatusTeapot) })
+	routes.With(func(fiber.Ctx) error { return fiber.ErrForbidden }).
+		Get("/admin", func(c fiber.Ctx) error { return c.SendStatus(http.StatusTeapot) })
+
+	for target, want := range map[string]int{"/open": http.StatusTeapot, "/admin": http.StatusForbidden} {
+		response, err := app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody))
+		require.NoError(t, err)
+		require.NoError(t, response.Body.Close())
+		assert.Equal(t, want, response.StatusCode, target)
+	}
+}

@@ -1,0 +1,162 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// roles are the roles an admin may set in gpsu.
+var roles = []struct {
+	// value is what the form sends.
+	value string
+
+	// label is what the admin sees.
+	label string
+}{
+	{"", "Use group role"}, {"viewer", "Viewer"}, {"operator", "Operator"}, {"admin", "Admin"},
+}
+
+// UserPage draws a user's page.
+templ UserPage(user User) {
+	<header class="mb-5 flex flex-col gap-1">
+		<a href="/users" class="text-text-muted hover:text-text">Users</a>
+		<div class="flex flex-wrap items-center gap-3">
+			<h1 class="text-2xl font-semibold">{ user.Name }</h1>
+			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.RoleTone) }>{ user.Role }</span>
+			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.StatusTone) }>{ user.Status }</span>
+		</div>
+		<p class="text-text-muted">
+			if user.Email != "" {
+				{ user.Email } · 
+			}
+			first signed in { user.FirstSeen }
+		</p>
+	</header>
+	if user.Error != "" {
+		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ user.Error }</p>
+	}
+	if user.Notice != "" {
+		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok" role="status">{ user.Notice }</p>
+	}
+	if user.Confirm != nil {
+		@disableDialog(user)
+	}
+	<div class="grid grid-cols-12 gap-6">
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="logins-title">
+				<header class="flex flex-wrap items-start justify-between gap-3">
+					<div class="flex flex-col gap-0.5">
+						<h2 id="logins-title" class="text-base font-semibold">Logins</h2>
+						<p class="text-text-muted">Revoking one signs it out on its next request.</p>
+					</div>
+					@ui.DangerButton(templ.SafeURL(user.Base+"/sign-out"), "Sign out everywhere", user.CSRFToken)
+				</header>
+				@ui.LoginsTable(user.Logins, user.Base, user.CSRFToken)
+			</section>
+			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="tokens-title">
+				<header class="flex flex-col gap-0.5">
+					<h2 id="tokens-title" class="text-base font-semibold">Personal API tokens</h2>
+					<p class="text-text-muted">Only the user can create them. { user.TokenAccess }.</p>
+				</header>
+				@ui.TokensTable(user.Tokens, user.Base, user.CSRFToken)
+			</section>
+		</div>
+		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
+			@roleCard(user)
+			@disableCard(user)
+			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="details-title">
+				<h2 id="details-title" class="text-base font-semibold">Details</h2>
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+					<dt class="text-text-muted">Subject</dt>
+					<dd class="truncate text-right font-mono" title={ user.Subject }>{ user.Subject }</dd>
+					<dt class="text-text-muted">Groups give</dt>
+					<dd class="text-right">{ user.GroupRole }</dd>
+					<dt class="text-text-muted">First sign-in</dt>
+					<dd class="text-right font-mono">{ user.FirstSeen }</dd>
+					<dt class="text-text-muted">Last seen</dt>
+					<dd class="text-right font-mono">{ user.LastSeen }</dd>
+				</dl>
+			</section>
+		</aside>
+	</div>
+}
+
+// roleCard sets the user's role in gpsu, or hands it back to their groups.
+templ roleCard(user User) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="role-title">
+		<header class="flex flex-col gap-0.5">
+			<h2 id="role-title" class="text-base font-semibold">Role</h2>
+			<p class="text-text-muted">Applies on the user's next request.</p>
+		</header>
+		<form method="post" action={ templ.SafeURL(user.Base + "/role") } class="flex flex-col gap-3">
+			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
+					Role in gpsu
+					@ui.InfoTip("role-tip", "A role set here wins over the user's groups until it is cleared.")
+				</span>
+				<select name="role" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+					for _, role := range roles {
+						<option value={ role.value } selected?={ role.value == user.Override }>{ role.label }</option>
+					}
+				</select>
+			</label>
+			<p class="text-xs text-text-subtle">Groups give { user.GroupRole }.</p>
+			<button type="submit" class="self-start rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save role</button>
+		</form>
+	</section>
+}
+
+// disableCard blocks the user from signing in, or lets them sign in again.
+templ disableCard(user User) {
+	if user.Disabled {
+		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="disable-title">
+			<h2 id="disable-title" class="text-base font-semibold">Disabled</h2>
+			<p class="text-text-muted">The user may not sign in. Enabling them restores access.</p>
+			<form method="post" action={ templ.SafeURL(user.Base + "/enable") }>
+				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
+				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Enable { user.Name }</button>
+			</form>
+		</section>
+	} else {
+		<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="disable-title">
+			<h2 id="disable-title" class="text-base font-semibold">Disable</h2>
+			<p class="text-text-muted">Blocks every login and token at once, even while the identity provider still lets the user sign in. They stay listed, and you can enable them again.</p>
+			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Disable { user.Name }</a>
+		</section>
+	}
+}
+
+// disableDialog asks to confirm disabling the user by typing their name.
+templ disableDialog(user User) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center bg-black/50 px-4 pt-32">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="confirm-title"
+			aria-describedby="confirm-detail"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="confirm-title" class="text-lg font-semibold">Disable { user.Name }?</h2>
+			<dl id="confirm-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
+				<dt class="text-text-muted">At once</dt>
+				<dd>{ user.Confirm.Effect }</dd>
+				<dt class="text-text-muted">Kept</dt>
+				<dd>The user's record, tokens, and audit history. Enabling them restores access.</dd>
+				<dt class="text-text-muted">Recorded</dt>
+				<dd>In the audit log as { user.Confirm.Actor }.</dd>
+			</dl>
+			<form method="post" action={ templ.SafeURL(user.Base + "/disable") } class="flex flex-col gap-4">
+				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
+				<label class="flex flex-col gap-1.5">
+					<span class="text-xs font-medium text-text-muted">Type { user.Name } to confirm</span>
+					<input type="text" name="confirm" required autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				</label>
+				<div class="flex justify-end gap-3">
+					<a href={ templ.SafeURL(user.Base) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+					<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-white">Disable user</button>
+				</div>
+			</form>
+		</section>
+	</div>
+}

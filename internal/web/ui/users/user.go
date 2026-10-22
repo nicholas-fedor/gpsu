@@ -1,0 +1,78 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// User is a user's page.
+type User struct {
+	// Confirm asks to confirm disabling the user, or is nil.
+	Confirm *Confirm
+
+	// Base is the path of the user's page, which its forms post under.
+	Base string
+
+	// Name is the user's name.
+	Name string
+
+	// Email is their email address, or "".
+	Email string
+
+	// Subject is their subject at the identity provider.
+	Subject string
+
+	// Role names their role, such as "Operator", or "No role".
+	Role string
+
+	// Status says whether they may sign in, such as "Active".
+	Status string
+
+	// GroupRole names the role their groups give, or "No role".
+	GroupRole string
+
+	// Override is the role set in gpsu, or "" when their groups decide.
+	Override string
+
+	// FirstSeen says when they first signed in.
+	FirstSeen string
+
+	// LastSeen says when they were last seen.
+	LastSeen string
+
+	// TokenAccess says what their tokens may do.
+	TokenAccess string
+
+	// Notice confirms a change, or is "".
+	Notice string
+
+	// Error explains a change that failed, or is "".
+	Error string
+
+	// CSRFToken is the session's token, sent with every form.
+	CSRFToken string
+
+	// RoleTone is how the role's badge reads.
+	RoleTone ui.Tone
+
+	// StatusTone is how the status reads.
+	StatusTone ui.Tone
+
+	// Logins are their active logins.
+	Logins []ui.Login
+
+	// Tokens are their API tokens.
+	Tokens []ui.Token
+
+	// Disabled reports a user who may not sign in.
+	Disabled bool
+}
+
+// Confirm says what disabling a user does, before it is done.
+type Confirm struct {
+	// Effect says what stops at once.
+	Effect string
+
+	// Actor names the admin, as the audit log records them.
+	Actor string
+}

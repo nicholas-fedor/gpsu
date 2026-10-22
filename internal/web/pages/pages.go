@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 )
 
@@ -22,12 +23,21 @@ type Users interface {
 	frame.Users
 	overview.Users
 	account.Users
+	users.Users
+}
+
+// Access reads what each role may do.
+type Access interface {
+	users.Access
 }
 
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
 	Users Users
+
+	// Access reads what each role may do.
+	Access Access
 
 	// Dashboards reads dashboards.
 	Dashboards overview.Dashboards
@@ -88,4 +98,5 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	account.New(account.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Live: s.deps.Live,
 	}).Register(routes)
+	users.New(users.Deps{Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Live: s.deps.Live}).Register(routes)
 }

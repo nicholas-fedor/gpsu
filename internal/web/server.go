@@ -27,10 +27,16 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
+// Access shows and changes what each role may do, for the API and the pages.
+type Access interface {
+	rest.Access
+	pages.Access
+}
+
 // Deps are what the web server serves from.
 type Deps struct {
 	// Access shows and changes what each role may do.
-	Access rest.Access
+	Access Access
 
 	// Auth signs users in.
 	Auth authn.Authenticator
@@ -252,7 +258,8 @@ func (s *App) routes() {
 		Overrides: s.deps.Overrides, Users: s.deps.Users, Log: s.deps.Log, Live: s.deps.Live,
 	}).Register(s.app.Group("/api/v1", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(pages.Deps{
-		Users: s.deps.Users, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts, History: s.deps.History,
+		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
+		History:   s.deps.History,
 		Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

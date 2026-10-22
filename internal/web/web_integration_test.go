@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"html"
 	"io"
 	"maps"
 	"net"
@@ -506,6 +507,44 @@ func TestIntegrationAccount(t *testing.T) {
 
 	response, _ = admin.send(t, http.MethodGet, "/account", "", nil)
 	assert.Equal(t, http.StatusSeeOther, response.StatusCode, "the browser must sign in again")
+}
+
+// TestIntegrationUsers covers an admin managing a user against the real
+// services. A role set in gpsu applies to the user's next request. Disabling
+// them after a typed confirmation shuts them out.
+func TestIntegrationUsers(t *testing.T) {
+	t.Parallel()
+
+	site := newSite(t)
+	admin := site.browserFor(t, "nick").signIn(t, "admins")
+	viewer := site.browserFor(t, "sam").signIn(t, "viewers")
+	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
+	csrf := admin.csrf(t)
+
+	response, body := admin.send(t, http.MethodGet, "/users", "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, `href="/users/sam"`)
+
+	response, _ = viewer.send(t, http.MethodGet, "/users", "", nil)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+
+	response, _ = admin.send(t, http.MethodPost, "/users/sam/role",
+		url.Values{"_csrf": {csrf}, "role": {"operator"}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	_, body = viewer.send(t, http.MethodGet, "/api/v1/me", "", nil)
+	assert.Contains(t, body, `"role":"operator"`)
+
+	_, body = admin.send(t, http.MethodGet, "/users/sam?confirm=disable", "", nil)
+	name := regexp.MustCompile(`Type (.+) to confirm`).FindStringSubmatch(body)
+	require.Len(t, name, 2)
+
+	response, _ = admin.send(t, http.MethodPost, "/users/sam/disable",
+		url.Values{"_csrf": {csrf}, "confirm": {html.UnescapeString(name[1])}}.Encode(), formHeader)
+	require.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	response, _ = viewer.send(t, http.MethodGet, "/api/v1/me", "", nil)
+	assert.Equal(t, http.StatusForbidden, response.StatusCode, "a disabled user is shut out")
 }
 
 // TestIntegrationDashboard covers a dashboard built over the API and drawn

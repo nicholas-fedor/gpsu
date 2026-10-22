@@ -1,0 +1,69 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// List is the Users page.
+type List struct {
+	// Query is the search, or "".
+	Query string
+
+	// Filters are the tabs that narrow the list by role or status.
+	Filters []Filter
+
+	// Rows are the users shown.
+	Rows []Row
+}
+
+// Filter is one tab of the list.
+type Filter struct {
+	// Href links to the list with this filter.
+	Href string
+
+	// Label names it, with its count, such as "Admins 1".
+	Label string
+
+	// Active marks the filter shown.
+	Active bool
+}
+
+// Row is one user in the list.
+type Row struct {
+	// Href links to the user's page.
+	Href string
+
+	// Initials stand in for a picture.
+	Initials string
+
+	// Name is the user's name.
+	Name string
+
+	// Email is their email address, or "".
+	Email string
+
+	// Role names their role, such as "Operator", or "No role".
+	Role string
+
+	// RoleNote says where the role comes from.
+	RoleNote string
+
+	// Status says whether they may sign in, such as "Active".
+	Status string
+
+	// LastSeen says when they were last seen.
+	LastSeen string
+
+	// RoleTone is how the role's badge reads.
+	RoleTone ui.Tone
+
+	// StatusTone is how the status reads.
+	StatusTone ui.Tone
+
+	// Logins counts their active logins.
+	Logins int
+
+	// Tokens counts their API tokens.
+	Tokens int
+}

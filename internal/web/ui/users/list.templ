@@ -1,0 +1,86 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// ListPage draws the Users page.
+templ ListPage(list List) {
+	<header class="mb-5 flex flex-col gap-1">
+		<h1 class="text-2xl font-semibold">Users</h1>
+		<p class="text-text-muted">Users appear after their first browser sign-in. Their groups give them a starting role.</p>
+	</header>
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<form method="get" action="/users" class="w-full max-w-sm" role="search">
+			<input type="search" name="q" value={ list.Query } placeholder="Search by name or email" aria-label="Search users" class="w-full rounded-md border border-border-strong bg-surface px-3 py-2"/>
+		</form>
+		<nav class="flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1" aria-label="Filter users">
+			for _, filter := range list.Filters {
+				<a
+					href={ templ.SafeURL(filter.Href) }
+					class={ "rounded-md px-2.5 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", filter.Active),
+						templ.KV("text-text-muted hover:text-text", !filter.Active) }
+					if filter.Active {
+						aria-current="page"
+					}
+				>{ filter.Label }</a>
+			}
+		</nav>
+	</div>
+	<section class="rounded-xl border border-border bg-surface" aria-label="Users">
+		if len(list.Rows) == 0 {
+			<p class="px-5 py-8 text-center text-text-muted">No users match.</p>
+		} else {
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-4 py-2">User</th>
+							<th class="px-4 py-2">Role</th>
+							<th class="px-4 py-2">Status</th>
+							<th class="px-4 py-2">Last seen</th>
+							<th class="px-4 py-2">Logins</th>
+							<th class="px-4 py-2">Tokens</th>
+							<th class="px-4 py-2"><span class="sr-only">Action</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range list.Rows {
+							<tr class="border-t border-border">
+								<td class="px-4 py-2.5">
+									<span class="flex items-center gap-3">
+										<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-semibold text-text-muted" aria-hidden="true">{ row.Initials }</span>
+										<span class="flex flex-col">
+											<span class="font-semibold">{ row.Name }</span>
+											if row.Email != "" {
+												<span class="text-xs text-text-muted">{ row.Email }</span>
+											}
+										</span>
+									</span>
+								</td>
+								<td class="px-4 py-2.5">
+									<span class="flex flex-col items-start gap-0.5">
+										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.RoleTone) }>{ row.Role }</span>
+										<span class="whitespace-nowrap text-xs text-text-subtle">{ row.RoleNote }</span>
+									</span>
+								</td>
+								<td class="px-4 py-2.5"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.StatusTone) }>{ row.Status }</span></td>
+								<td class="whitespace-nowrap px-4 py-2.5 font-mono">{ row.LastSeen }</td>
+								<td class="px-4 py-2.5 font-mono">{ strconv.Itoa(row.Logins) }</td>
+								<td class="px-4 py-2.5 font-mono">{ strconv.Itoa(row.Tokens) }</td>
+								<td class="px-4 py-2.5 text-right">
+									<a href={ templ.SafeURL(row.Href) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Manage</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
