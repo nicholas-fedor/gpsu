@@ -29,17 +29,19 @@ func (failing) Write([]byte) (int, error) {
 	return 0, errors.New("closed")
 }
 
-// TestWriteCurve covers the curve a server runs. A line says which it is,
-// and whether it is pinned. Each point is a row.
+// TestWriteCurve covers the curve a server runs. A line says which it is.
+// It also says whether the curve is pinned and whether learning is on. Each
+// point is a row.
 func TestWriteCurve(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
 
 	require.NoError(t, WriteCurve(&out, "r730xd", &rest.CurveView{
-		State: rest.CurveState{RevisionID: 3, Pinned: true}, Active: quiet,
+		State: rest.CurveState{RevisionID: 3, Pinned: true, Learning: true}, Active: quiet,
 	}))
-	assert.Equal(t, "r730xd runs revision 3. It is pinned.\n\nTEMP   PERCENT\n45 °C  10%\n72 °C  50%\n", out.String())
+	assert.Equal(t, "r730xd runs revision 3. It is pinned. Learning is on.\n\nTEMP   PERCENT\n45 °C  10%\n72 °C  50%\n",
+		out.String())
 
 	out.Reset()
 	require.NoError(t, WriteCurve(&out, "r730xd", &rest.CurveView{Active: quiet}))
@@ -98,11 +100,15 @@ func TestWriteChanges(t *testing.T) {
 	require.NoError(t, WriteRolledBack(&out, "r730xd", 3))
 	require.NoError(t, WritePinned(&out, "r730xd"))
 	require.NoError(t, WriteUnpinned(&out, "r730xd"))
+	require.NoError(t, WriteLearning(&out, "r730xd"))
+	require.NoError(t, WriteUnlearned(&out, "r730xd"))
 	assert.Equal(t, "Saved revision 4. r730xd runs it.\n"+
 		"r730xd runs its configured curve again.\n"+
 		"r730xd runs revision 3 again.\n"+
 		"r730xd's curve is pinned. Learning leaves it alone.\n"+
-		"r730xd's curve is unpinned.\n", out.String())
+		"r730xd's curve is unpinned.\n"+
+		"Learning is on for r730xd. gpsu proposes revisions from its readings.\n"+
+		"Learning is off for r730xd.\n", out.String())
 
 	require.Error(t, WritePinned(failing{}, "r730xd"))
 	require.Error(t, WriteCurve(failing{}, "r730xd", &rest.CurveView{}))

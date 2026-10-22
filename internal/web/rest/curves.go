@@ -30,6 +30,18 @@ type Curves interface {
 	//   - error: [curves.ErrUnknownServer], or a failed query.
 	Get(ctx context.Context, server string) (curves.View, error)
 
+	// Learn lets gpsu propose revisions from a server's readings.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//     failed statement.
+	Learn(ctx context.Context, actor curves.Actor, server string) error
+
 	// Pin keeps a server's curve as it is.
 	//
 	// Parameters:
@@ -83,6 +95,18 @@ type Curves interface {
 	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
 	//     failed statement.
 	Unpin(ctx context.Context, actor curves.Actor, server string) error
+
+	// Unlearn stops gpsu from proposing revisions for a server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//     failed statement.
+	Unlearn(ctx context.Context, actor curves.Actor, server string) error
 }
 
 // CurveView is a server's curve and its history, as
@@ -173,6 +197,22 @@ func (s *API) curveOf(c fiber.Ctx) error {
 	return c.JSON(curveView(&view))
 }
 
+// learnCurve lets gpsu propose revisions for a server.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 or 404, or a failed statement.
+func (s *API) learnCurve(c fiber.Ctx) error {
+	err := s.deps.Curves.Learn(c.Context(), curveActor(c), c.Params("name"))
+	if err != nil {
+		return curveError(err)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 // pinCurve pins a server's curve.
 //
 // Parameters:
@@ -233,6 +273,22 @@ func (s *API) saveCurve(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(revisionOf(&revision))
+}
+
+// unlearnCurve stops gpsu from proposing revisions for a server.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 or 404, or a failed statement.
+func (s *API) unlearnCurve(c fiber.Ctx) error {
+	err := s.deps.Curves.Unlearn(c.Context(), curveActor(c), c.Params("name"))
+	if err != nil {
+		return curveError(err)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // unpinCurve unpins a server's curve.

@@ -105,8 +105,9 @@ func TestSaveCurve(t *testing.T) {
 	}
 }
 
-// TestRollbackAndPin covers rolling back, and pinning and unpinning. Each
-// reaches the curves with the caller and answers without a body. A revision
+// TestRollbackAndPin covers rolling back, pinning, and turning learning on
+// and off. Each reaches the curves with the caller and answers without a
+// body. A revision
 // that does not exist is not found. A bad revision never reaches the curves.
 func TestRollbackAndPin(t *testing.T) {
 	t.Parallel()
@@ -120,6 +121,10 @@ func TestRollbackAndPin(t *testing.T) {
 	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(curves.ErrForbidden).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(nil).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(errBroken).Once()
+	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(nil).Once()
+	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(curves.ErrForbidden).Once()
+	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(nil).Once()
+	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(curves.ErrUnknownServer).Once()
 
 	for _, step := range []struct {
 		method, target, body string
@@ -132,6 +137,10 @@ func TestRollbackAndPin(t *testing.T) {
 		{http.MethodPut, "/api/v1/servers/r730xd/curve/pin", "", http.StatusForbidden},
 		{http.MethodDelete, "/api/v1/servers/r730xd/curve/pin", "", http.StatusNoContent},
 		{http.MethodDelete, "/api/v1/servers/r730xd/curve/pin", "", http.StatusInternalServerError},
+		{http.MethodPut, "/api/v1/servers/r730xd/curve/learning", "", http.StatusNoContent},
+		{http.MethodPut, "/api/v1/servers/r730xd/curve/learning", "", http.StatusForbidden},
+		{http.MethodDelete, "/api/v1/servers/r730xd/curve/learning", "", http.StatusNoContent},
+		{http.MethodDelete, "/api/v1/servers/r730xd/curve/learning", "", http.StatusNotFound},
 	} {
 		code, _ := h.do(t, step.method, step.target, step.body)
 		assert.Equal(t, step.want, code, "%s %s %s", step.method, step.target, step.body)

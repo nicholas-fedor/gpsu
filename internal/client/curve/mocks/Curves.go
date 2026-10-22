@@ -135,6 +135,69 @@ func (_c *MockCurves_Import_Call) RunAndReturn(run func(ctx context.Context, cfg
 	return _c
 }
 
+// Learn provides a mock function for the type MockCurves
+func (_mock *MockCurves) Learn(ctx context.Context, cfg client.Config, server string) error {
+	ret := _mock.Called(ctx, cfg, server)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Learn")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, client.Config, string) error); ok {
+		r0 = returnFunc(ctx, cfg, server)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCurves_Learn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Learn'
+type MockCurves_Learn_Call struct {
+	*mock.Call
+}
+
+// Learn is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cfg client.Config
+//   - server string
+func (_e *MockCurves_Expecter) Learn(ctx any, cfg any, server any) *MockCurves_Learn_Call {
+	return &MockCurves_Learn_Call{Call: _e.mock.On("Learn", ctx, cfg, server)}
+}
+
+func (_c *MockCurves_Learn_Call) Run(run func(ctx context.Context, cfg client.Config, server string)) *MockCurves_Learn_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 client.Config
+		if args[1] != nil {
+			arg1 = args[1].(client.Config)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCurves_Learn_Call) Return(err error) *MockCurves_Learn_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCurves_Learn_Call) RunAndReturn(run func(ctx context.Context, cfg client.Config, server string) error) *MockCurves_Learn_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Pin provides a mock function for the type MockCurves
 func (_mock *MockCurves) Pin(ctx context.Context, cfg client.Config, server string) error {
 	ret := _mock.Called(ctx, cfg, server)
@@ -335,6 +398,69 @@ func (_c *MockCurves_Show_Call) Return(curveView rest.CurveView, err error) *Moc
 }
 
 func (_c *MockCurves_Show_Call) RunAndReturn(run func(ctx context.Context, cfg client.Config, server string) (rest.CurveView, error)) *MockCurves_Show_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Unlearn provides a mock function for the type MockCurves
+func (_mock *MockCurves) Unlearn(ctx context.Context, cfg client.Config, server string) error {
+	ret := _mock.Called(ctx, cfg, server)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Unlearn")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, client.Config, string) error); ok {
+		r0 = returnFunc(ctx, cfg, server)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCurves_Unlearn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Unlearn'
+type MockCurves_Unlearn_Call struct {
+	*mock.Call
+}
+
+// Unlearn is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cfg client.Config
+//   - server string
+func (_e *MockCurves_Expecter) Unlearn(ctx any, cfg any, server any) *MockCurves_Unlearn_Call {
+	return &MockCurves_Unlearn_Call{Call: _e.mock.On("Unlearn", ctx, cfg, server)}
+}
+
+func (_c *MockCurves_Unlearn_Call) Run(run func(ctx context.Context, cfg client.Config, server string)) *MockCurves_Unlearn_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 client.Config
+		if args[1] != nil {
+			arg1 = args[1].(client.Config)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCurves_Unlearn_Call) Return(err error) *MockCurves_Unlearn_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCurves_Unlearn_Call) RunAndReturn(run func(ctx context.Context, cfg client.Config, server string) error) *MockCurves_Unlearn_Call {
 	_c.Call.Return(run)
 	return _c
 }

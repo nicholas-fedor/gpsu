@@ -139,6 +139,8 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Post("/servers/:name/curve/rollback", s.rollbackCurve)
 	v1.Put("/servers/:name/curve/pin", s.pinCurve)
 	v1.Delete("/servers/:name/curve/pin", s.unpinCurve)
+	v1.Put("/servers/:name/curve/learning", s.learnCurve)
+	v1.Delete("/servers/:name/curve/learning", s.unlearnCurve)
 	v1.Put("/servers/:name/override", s.setOverride)
 	v1.Delete("/servers/:name/override", authz.RequireRole(auth.RoleOperator), s.clearOverride)
 

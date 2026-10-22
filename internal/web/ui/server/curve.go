@@ -19,6 +19,9 @@ type CurveCard struct {
 	// Pinned reports a curve learning leaves alone.
 	Pinned bool
 
+	// Learning reports that gpsu may propose revisions.
+	Learning bool
+
 	// Configured reports that the configured curve runs.
 	Configured bool
 

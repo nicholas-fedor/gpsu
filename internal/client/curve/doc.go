@@ -6,5 +6,6 @@
 //
 // It shows the curve a server runs and its history. It exports a curve as
 // YAML in the configuration file's form, and imports one as a new revision.
-// It also rolls back to an earlier revision and pins or unpins the curve.
+// It also rolls back to an earlier revision. It pins the curve and turns
+// learning on or off.
 package curve

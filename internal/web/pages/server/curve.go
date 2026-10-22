@@ -48,6 +48,7 @@ func (s *Page) curveCard(
 	card := &serverUI.CurveCard{
 		Chart: curveOf(config, &running, latest, degrees, convert), Running: "The configured curve runs.",
 		Revisions: make([]serverUI.Revision, 0, len(running.Revisions)), Pinned: running.State.Pinned,
+		Learning:   running.State.Learning,
 		Configured: running.State.RevisionID == 0, CanChange: view.Caller.User.Role.Allows(auth.RoleAdmin),
 	}
 
@@ -65,6 +66,19 @@ func (s *Page) curveCard(
 	}
 
 	return card, nil
+}
+
+// learnCurve turns learning on for a server, then shows the server again.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 or 404, or a failed statement.
+func (s *Page) learnCurve(c fiber.Ctx) error {
+	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+		return s.deps.Curves.Learn(c.Context(), actor, name)
+	})
 }
 
 // pinCurve pins a server's curve, then shows the server again.
@@ -96,6 +110,19 @@ func (s *Page) rollbackCurve(c fiber.Ctx) error {
 
 	return s.changeCurve(c, func(actor curves.Actor, name string) error {
 		return s.deps.Curves.Rollback(c.Context(), actor, name, revision)
+	})
+}
+
+// unlearnCurve turns learning off for a server, then shows the server again.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 or 404, or a failed statement.
+func (s *Page) unlearnCurve(c fiber.Ctx) error {
+	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+		return s.deps.Curves.Unlearn(c.Context(), actor, name)
 	})
 }
 

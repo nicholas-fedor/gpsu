@@ -269,6 +269,38 @@ func TestPin(t *testing.T) {
 	assert.Equal(t, ActionPin, events[1].Action)
 }
 
+// TestLearn covers turning learning on and off. It starts off. Each change
+// is recorded. Only an admin may make either.
+func TestLearn(t *testing.T) {
+	t.Parallel()
+
+	f := newService(t)
+
+	view, err := f.service.Get(t.Context(), server)
+	require.NoError(t, err)
+	assert.False(t, view.State.Learning)
+
+	require.NoError(t, f.service.Learn(t.Context(), admin, server))
+
+	view, err = f.service.Get(t.Context(), server)
+	require.NoError(t, err)
+	assert.True(t, view.State.Learning)
+
+	require.NoError(t, f.service.Unlearn(t.Context(), admin, server))
+
+	view, err = f.service.Get(t.Context(), server)
+	require.NoError(t, err)
+	assert.False(t, view.State.Learning)
+
+	require.ErrorIs(t, f.service.Learn(t.Context(), viewer, server), ErrForbidden)
+
+	events, err := f.database.Events(t.Context(), 10)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.Equal(t, ActionUnlearn, events[0].Action)
+	assert.Equal(t, ActionLearn, events[1].Action)
+}
+
 // TestApply covers running each server's chosen revision, as when the
 // daemon starts or a restore replaces the curves. A revision the controller
 // refuses is logged, and the server keeps the curve it runs.

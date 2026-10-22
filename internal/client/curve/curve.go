@@ -32,6 +32,17 @@ type Curves interface {
 	//   - error: a file that is not a curve, or a change gpsu refuses.
 	Import(ctx context.Context, cfg client.Config, server, path, reason string) (rest.CurveRevision, error)
 
+	// Learn lets gpsu propose revisions from a server's readings.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - cfg: the gpsu server and the token.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: a change gpsu refuses.
+	Learn(ctx context.Context, cfg client.Config, server string) error
+
 	// Pin keeps a server's curve as it is.
 	//
 	// Parameters:
@@ -66,6 +77,17 @@ type Curves interface {
 	//   - rest.CurveView: the curve and its history.
 	//   - error: a failed request.
 	Show(ctx context.Context, cfg client.Config, server string) (rest.CurveView, error)
+
+	// Unlearn stops gpsu from proposing revisions for a server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - cfg: the gpsu server and the token.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: a change gpsu refuses.
+	Unlearn(ctx context.Context, cfg client.Config, server string) error
 
 	// Unpin lets learning propose revisions again.
 	//
@@ -150,6 +172,24 @@ func (s *Service) Import(
 	return revision, nil
 }
 
+// Learn lets gpsu propose revisions from a server's readings.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - cfg: the gpsu server and the token.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: a change gpsu refuses.
+func (s *Service) Learn(ctx context.Context, cfg client.Config, server string) error {
+	err := client.New(cfg, s.http).Do(ctx, http.MethodPut, curvePath(server)+"/learning", nil, nil)
+	if err != nil {
+		return fmt.Errorf("turn learning on: %w", err)
+	}
+
+	return nil
+}
+
 // Pin keeps a server's curve as it is.
 //
 // Parameters:
@@ -207,6 +247,24 @@ func (s *Service) Show(ctx context.Context, cfg client.Config, server string) (r
 	}
 
 	return view, nil
+}
+
+// Unlearn stops gpsu from proposing revisions for a server.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - cfg: the gpsu server and the token.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: a change gpsu refuses.
+func (s *Service) Unlearn(ctx context.Context, cfg client.Config, server string) error {
+	err := client.New(cfg, s.http).Do(ctx, http.MethodDelete, curvePath(server)+"/learning", nil, nil)
+	if err != nil {
+		return fmt.Errorf("turn learning off: %w", err)
+	}
+
+	return nil
 }
 
 // Unpin lets learning propose revisions again.

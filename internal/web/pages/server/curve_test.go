@@ -93,8 +93,10 @@ func TestChangeCurve(t *testing.T) {
 	h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(2)).Return(nil).Once()
 	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(nil).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(nil).Once()
+	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(nil).Once()
+	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(nil).Once()
 
-	for _, path := range []string{"rollback", "pin", "unpin"} {
+	for _, path := range []string{"rollback", "pin", "unpin", "learn", "unlearn"} {
 		code, header, _ := post(t, h, "/servers/r730xd/curve/"+path, url.Values{"revision": {"2"}})
 		assert.Equal(t, http.StatusSeeOther, code, path)
 		assert.Equal(t, "/servers/r730xd", header.Get("Location"), path)

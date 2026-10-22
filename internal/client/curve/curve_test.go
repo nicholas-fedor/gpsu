@@ -38,8 +38,10 @@ func (f *fakeAPI) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	body, _ := io.ReadAll(request.Body)
 	f.calls = append(f.calls, request.Method+" "+request.URL.Path+" "+string(body))
 
-	if request.URL.Path != "/api/v1/servers/r730xd/curve" && request.URL.Path != "/api/v1/servers/r730xd/curve/pin" &&
-		request.URL.Path != "/api/v1/servers/r730xd/curve/rollback" {
+	switch request.URL.Path {
+	case "/api/v1/servers/r730xd/curve", "/api/v1/servers/r730xd/curve/pin",
+		"/api/v1/servers/r730xd/curve/rollback", "/api/v1/servers/r730xd/curve/learning":
+	default:
 		writer.WriteHeader(http.StatusNotFound)
 
 		return
@@ -101,8 +103,8 @@ func serve(t *testing.T, api *fakeAPI) (*Service, client.Config) {
 }
 
 // TestService covers each request. Show reads the curve. Import sends the
-// file's curve with the reason. Rollback sends the revision. Pin and unpin
-// need no body.
+// file's curve with the reason. Rollback sends the revision. Pinning and
+// learning need no body.
 func TestService(t *testing.T) {
 	t.Parallel()
 
@@ -120,6 +122,8 @@ func TestService(t *testing.T) {
 	require.NoError(t, service.Rollback(t.Context(), cfg, "r730xd", 0))
 	require.NoError(t, service.Pin(t.Context(), cfg, "r730xd"))
 	require.NoError(t, service.Unpin(t.Context(), cfg, "r730xd"))
+	require.NoError(t, service.Learn(t.Context(), cfg, "r730xd"))
+	require.NoError(t, service.Unlearn(t.Context(), cfg, "r730xd"))
 
 	assert.Equal(t, []string{
 		"GET /api/v1/servers/r730xd/curve ",
@@ -128,6 +132,8 @@ func TestService(t *testing.T) {
 		`POST /api/v1/servers/r730xd/curve/rollback {"revision":0}`,
 		"PUT /api/v1/servers/r730xd/curve/pin ",
 		"DELETE /api/v1/servers/r730xd/curve/pin ",
+		"PUT /api/v1/servers/r730xd/curve/learning ",
+		"DELETE /api/v1/servers/r730xd/curve/learning ",
 	}, api.calls)
 }
 
@@ -153,4 +159,6 @@ func TestServiceFails(t *testing.T) {
 	require.ErrorIs(t, service.Rollback(t.Context(), cfg, "r720", 1), client.ErrNotFound)
 	require.ErrorIs(t, service.Pin(t.Context(), cfg, "r720"), client.ErrNotFound)
 	require.ErrorIs(t, service.Unpin(t.Context(), cfg, "r720"), client.ErrNotFound)
+	require.ErrorIs(t, service.Learn(t.Context(), cfg, "r720"), client.ErrNotFound)
+	require.ErrorIs(t, service.Unlearn(t.Context(), cfg, "r720"), client.ErrNotFound)
 }

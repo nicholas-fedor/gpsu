@@ -48,6 +48,10 @@ func WriteCurve(out io.Writer, server string, view *rest.CurveView) error {
 		text.WriteString(" It is pinned.")
 	}
 
+	if view.State.Learning {
+		text.WriteString(" Learning is on.")
+	}
+
 	text.WriteString("\n\nTEMP\tPERCENT\n")
 
 	for _, point := range view.Active {
@@ -89,6 +93,18 @@ func WriteHistory(out io.Writer, server string, view *rest.CurveView) error {
 	return writeTable(out, text.String())
 }
 
+// WriteLearning says learning is on for a server.
+//
+// Parameters:
+//   - out: where it goes.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: a failure to write.
+func WriteLearning(out io.Writer, server string) error {
+	return writeLine(out, "Learning is on for "+server+". gpsu proposes revisions from its readings.")
+}
+
 // WritePinned says a server's curve is pinned.
 //
 // Parameters:
@@ -125,6 +141,18 @@ func WriteRolledBack(out io.Writer, server string, revision int64) error {
 //   - error: a failure to write.
 func WriteSaved(out io.Writer, server string, revision *rest.CurveRevision) error {
 	return writeLine(out, "Saved revision "+strconv.FormatInt(revision.ID, 10)+". "+server+" runs it.")
+}
+
+// WriteUnlearned says learning is off for a server.
+//
+// Parameters:
+//   - out: where it goes.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: a failure to write.
+func WriteUnlearned(out io.Writer, server string) error {
+	return writeLine(out, "Learning is off for "+server+".")
 }
 
 // WriteUnpinned says a server's curve is unpinned.

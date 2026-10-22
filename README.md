@@ -174,10 +174,13 @@ Each server's curve has a history of revisions. The configuration file's curve i
 | `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
 | `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}`, or the configured curve for `0` |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | Pins the curve so learning leaves it alone, or unpins it |
+| `PUT` and `DELETE /api/v1/servers/{name}/curve/learning` | Admins | Turns learning on or off for the server |
 
 A curve never moves the hard limits. They govern every speed it gives.
 
-`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form, and `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it.
+`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form, and `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
+
+Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing.
 
 ## Supported hardware
 

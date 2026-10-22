@@ -87,7 +87,7 @@ gpsu curve rollback r730xd configured`,
 	deps.clientFlags.Bind(command.PersistentFlags())
 
 	command.AddCommand(show(deps), history(deps), export(deps), importCurve(deps), rollback(deps), pin(deps),
-		unpin(deps))
+		unpin(deps), learn(deps), unlearn(deps))
 
 	return command
 }
@@ -201,6 +201,37 @@ policy cannot run is refused, and nothing changes.`,
 	return command
 }
 
+// learn returns the learn subcommand.
+//
+// Parameters:
+//   - deps: what it uses.
+//
+// Returns:
+//   - *cobra.Command: the subcommand.
+func learn(deps *commandDeps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "learn SERVER",
+		Short: "Let gpsu propose revisions of a server's curve from its readings",
+		Long: `Let gpsu propose revisions of a server's curve from its readings. Learning
+needs readings from while gpsu drove the fans, so observe mode teaches it
+nothing. A pinned curve stays as it is.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			cfg, err := deps.config()
+			if err != nil {
+				return err
+			}
+
+			err = deps.curves.Learn(deps.ctx, cfg, args[0])
+			if err != nil {
+				return fmt.Errorf("curve of %s: %w", args[0], err)
+			}
+
+			return curve.WriteLearning(deps.stdout, args[0])
+		},
+	}
+}
+
 // pin returns the pin subcommand.
 //
 // Parameters:
@@ -286,6 +317,34 @@ func show(deps *commandDeps) *cobra.Command {
 			}
 
 			return curve.WriteCurve(deps.stdout, args[0], &view)
+		},
+	}
+}
+
+// unlearn returns the unlearn subcommand.
+//
+// Parameters:
+//   - deps: what it uses.
+//
+// Returns:
+//   - *cobra.Command: the subcommand.
+func unlearn(deps *commandDeps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "unlearn SERVER",
+		Short: "Stop gpsu from proposing revisions of a server's curve",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			cfg, err := deps.config()
+			if err != nil {
+				return err
+			}
+
+			err = deps.curves.Unlearn(deps.ctx, cfg, args[0])
+			if err != nil {
+				return fmt.Errorf("curve of %s: %w", args[0], err)
+			}
+
+			return curve.WriteUnlearned(deps.stdout, args[0])
 		},
 	}
 }

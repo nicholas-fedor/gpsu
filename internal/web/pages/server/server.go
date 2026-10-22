@@ -104,6 +104,18 @@ type Curves interface {
 	//   - error: [curves.ErrUnknownServer], or a failed query.
 	Get(ctx context.Context, server string) (curves.View, error)
 
+	// Learn lets gpsu propose revisions from a server's readings.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//     failed statement.
+	Learn(ctx context.Context, actor curves.Actor, server string) error
+
 	// Pin keeps a server's curve as it is.
 	//
 	// Parameters:
@@ -138,6 +150,18 @@ type Curves interface {
 	// Returns:
 	//   - error: [curves.ErrForbidden], or a failed statement.
 	Unpin(ctx context.Context, actor curves.Actor, server string) error
+
+	// Unlearn stops gpsu from proposing revisions for a server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//     failed statement.
+	Unlearn(ctx context.Context, actor curves.Actor, server string) error
 }
 
 // Deps are what a server's page draws from.
@@ -235,6 +259,8 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/servers/:name/curve/rollback", s.rollbackCurve)
 	router.Post("/servers/:name/curve/pin", s.pinCurve)
 	router.Post("/servers/:name/curve/unpin", s.unpinCurve)
+	router.Post("/servers/:name/curve/learn", s.learnCurve)
+	router.Post("/servers/:name/curve/unlearn", s.unlearnCurve)
 	router.Get("/servers/:name", s.server)
 	router.Get("/servers/:name/override", s.reviewOverride)
 	router.Post("/servers/:name/override", s.setOverride)

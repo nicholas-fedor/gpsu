@@ -90,6 +90,12 @@ const (
 
 	// ActionUnpin records a curve unpinned.
 	ActionUnpin = "curve-unpin"
+
+	// ActionLearn records learning turned on for a server.
+	ActionLearn = "curve-learn"
+
+	// ActionUnlearn records learning turned off for a server.
+	ActionUnlearn = "curve-unlearn"
 )
 
 // historyLimit is how many revisions a view holds.
@@ -185,6 +191,20 @@ func (s *Service) Get(ctx context.Context, server string) (View, error) {
 	}
 
 	return view, nil
+}
+
+// Learn lets gpsu propose revisions from a server's readings. A pinned curve
+// still stays as it is.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: [ErrForbidden], [ErrUnknownServer], or a failed statement.
+func (s *Service) Learn(ctx context.Context, actor Actor, server string) error {
+	return s.change(ctx, actor, server, ActionLearn, func(state *store.CurveState) { state.Learning = true })
 }
 
 // Pin keeps a server's curve as it is, so learning proposes nothing for it.
@@ -291,6 +311,19 @@ func (s *Service) Save(
 	s.audit(ctx, actor.Subject, ActionSave, server, revisionLabel(revision.ID)+": "+reason)
 
 	return revision, nil
+}
+
+// Unlearn stops gpsu from proposing revisions for a server.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin.
+//   - server: the server's name.
+//
+// Returns:
+//   - error: [ErrForbidden], [ErrUnknownServer], or a failed statement.
+func (s *Service) Unlearn(ctx context.Context, actor Actor, server string) error {
+	return s.change(ctx, actor, server, ActionUnlearn, func(state *store.CurveState) { state.Learning = false })
 }
 
 // Unpin lets learning propose revisions for a server again.

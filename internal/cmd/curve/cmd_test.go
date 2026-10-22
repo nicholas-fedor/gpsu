@@ -73,6 +73,8 @@ func TestCurveCommand(t *testing.T) {
 	curves.EXPECT().Rollback(mock.Anything, server, "r730xd", int64(0)).Return(nil)
 	curves.EXPECT().Pin(mock.Anything, server, "r730xd").Return(nil)
 	curves.EXPECT().Unpin(mock.Anything, server, "r730xd").Return(nil)
+	curves.EXPECT().Learn(mock.Anything, server, "r730xd").Return(nil)
+	curves.EXPECT().Unlearn(mock.Anything, server, "r730xd").Return(nil)
 
 	for args, want := range map[string]string{
 		"show r730xd":    "r730xd runs revision 2.",
@@ -82,6 +84,8 @@ func TestCurveCommand(t *testing.T) {
 		"rollback r730xd configured":                 "r730xd runs its configured curve again.",
 		"pin r730xd":                                 "r730xd's curve is pinned.",
 		"unpin r730xd --server https://gpsu.example": "r730xd's curve is unpinned.",
+		"learn r730xd":                               "Learning is on for r730xd.",
+		"unlearn r730xd":                             "Learning is off for r730xd.",
 	} {
 		var out bytes.Buffer
 
@@ -114,6 +118,8 @@ func TestCurveCommandFails(t *testing.T) {
 	curves.EXPECT().Rollback(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(client.ErrForbidden)
 	curves.EXPECT().Pin(mock.Anything, mock.Anything, mock.Anything).Return(client.ErrForbidden)
 	curves.EXPECT().Unpin(mock.Anything, mock.Anything, mock.Anything).Return(client.ErrForbidden)
+	curves.EXPECT().Learn(mock.Anything, mock.Anything, mock.Anything).Return(client.ErrForbidden)
+	curves.EXPECT().Unlearn(mock.Anything, mock.Anything, mock.Anything).Return(client.ErrForbidden)
 
 	for args, want := range map[string]error{
 		"rollback r730xd latest":          config.ErrInvalidSetting,
@@ -131,6 +137,10 @@ func TestCurveCommandFails(t *testing.T) {
 		"rollback r730xd 2":               client.ErrForbidden,
 		"pin r730xd":                      client.ErrForbidden,
 		"unpin r730xd":                    client.ErrForbidden,
+		"learn r730xd":                    client.ErrForbidden,
+		"unlearn r730xd":                  client.ErrForbidden,
+		"learn r730xd --server gpsu":      config.ErrInvalidSetting,
+		"unlearn r730xd --server gpsu":    config.ErrInvalidSetting,
 	} {
 		command := commandOver(t, &bytes.Buffer{}, curves)
 		command.SetArgs(splitArgs(args))
