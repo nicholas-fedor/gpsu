@@ -24,21 +24,62 @@ templ Page(shell Shell) {
 			<script src={ assets.Path("hx-sse.min.js") } defer></script>
 		</head>
 		<body class="min-h-screen font-sans text-sm antialiased" hx-headers:inherited={ csrfHeaders(shell.CSRFToken) }>
-			<div class="flex min-h-screen">
-				@sidebar(shell)
-				<main class="min-w-0 flex-1 px-8 py-7">
+			<div class="flex min-h-screen flex-col md:flex-row">
+				@topBar(shell)
+				<div class="hidden md:flex">
+					@sidebar(shell, "Main")
+				</div>
+				<main class="min-w-0 flex-1 px-4 pt-5 pb-24 md:px-8 md:py-7">
 					@liveBar(shell)
 					{ children... }
 				</main>
+				@tabBar(shell)
 			</div>
 		</body>
 	</html>
 }
 
+// topBar is a phone's header. It holds the logo and a button that opens the
+// navigation as a popover, so a phone needs no script for it.
+templ topBar(shell Shell) {
+	<header class="flex items-center justify-between bg-nav-bg px-4 py-3 text-nav-text md:hidden">
+		<a href="/" class="flex items-center gap-2.5">
+			@Logo(24)
+			<span class="text-lg font-semibold text-white">gpsu</span>
+			<span class="font-mono text-xs text-text-subtle">{ shell.Version }</span>
+		</a>
+		<button type="button" popovertarget="menu" class="rounded-md px-2 py-1 text-lg text-white hover:bg-nav-active" aria-label="Menu">☰</button>
+	</header>
+	<div id="menu" popover class="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none border-0 bg-nav-bg p-0">
+		@sidebar(shell, "Menu")
+	</div>
+}
+
+// tabBar is a phone's bottom navigation. Its Servers tab opens the menu,
+// which lists the servers.
+templ tabBar(shell Shell) {
+	<nav class="fixed inset-x-0 bottom-0 grid grid-cols-3 border-t border-border bg-surface md:hidden" aria-label="Tabs">
+		@tabItem("/", "Overview", shell.Active == "overview")
+		<button type="button" popovertarget="menu" class="py-3 text-center text-text-muted">Servers</button>
+		@tabItem("/account", "Account", shell.Active == "account")
+	</nav>
+}
+
+// tabItem is one tab of the bottom navigation.
+templ tabItem(href, label string, active bool) {
+	<a
+		href={ templ.SafeURL(href) }
+		class={ "py-3 text-center", templ.KV("font-semibold text-accent", active), templ.KV("text-text-muted", !active) }
+		if active {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
 // sidebar is the navigation. It lists the servers and the signed-in user.
-// Admins also see the admin pages.
-templ sidebar(shell Shell) {
-	<nav class="flex w-58 shrink-0 flex-col justify-between bg-nav-bg px-4 py-5 text-nav-text" aria-label="Main">
+// Admins also see the admin pages. A phone shows it in the menu popover.
+templ sidebar(shell Shell, label string) {
+	<nav class="flex h-full w-58 shrink-0 flex-col justify-between bg-nav-bg px-4 py-5 text-nav-text" aria-label={ label }>
 		<div class="flex flex-col gap-1">
 			<a href="/" class="mb-4 flex items-center gap-2.5 px-2">
 				@Logo(28)

@@ -64,6 +64,24 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, page, ">Viewer<")
 }
 
+// TestPagePhone covers a phone's navigation. A top bar opens the menu as a
+// popover, which holds the same sidebar. A tab bar marks the page it is on.
+func TestPagePhone(t *testing.T) {
+	t.Parallel()
+
+	shell := shellFor(auth.RoleViewer)
+	shell.Active = "account"
+
+	html := uitest.Render(t, Page(shell))
+	assert.Contains(t, html, `id="menu" popover`)
+	assert.Equal(t, 2, strings.Count(html, `popovertarget="menu"`), "the menu button and the Servers tab")
+	assert.Contains(t, html, `aria-label="Main"`)
+	assert.Contains(t, html, `aria-label="Menu"`)
+	assert.Contains(t, html, `aria-label="Tabs"`)
+	assert.Equal(t, 2, strings.Count(html, `data-nav-status="r730xd"`), "live updates reach both sidebars")
+	assert.Contains(t, html, `href="/account" class="py-3 text-center font-semibold text-accent" aria-current="page"`)
+}
+
 // TestPageChildren covers a page's content rendered inside the shell.
 func TestPageChildren(t *testing.T) {
 	t.Parallel()

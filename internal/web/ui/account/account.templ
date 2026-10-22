@@ -39,14 +39,14 @@ templ Page(view View) {
 		@createdDialog(*view.Created)
 	}
 	<div class="grid grid-cols-12 gap-6">
-		<div class="col-span-12 flex flex-col gap-6 xl:col-span-8">
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
 			@preferencesCard(view.Preferences, view.CSRFToken)
 			@loginsCard(view.Logins, view.CSRFToken)
 			if view.Tokens != nil {
 				@tokensCard(*view.Tokens, view.CSRFToken)
 			}
 		</div>
-		<aside class="col-span-12 xl:col-span-4">
+		<aside class="col-span-12 min-w-0 xl:col-span-4">
 			@abilitiesCard(view)
 		</aside>
 	</div>
