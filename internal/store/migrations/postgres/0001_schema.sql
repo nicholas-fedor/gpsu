@@ -209,3 +209,19 @@ CREATE TABLE curve_states (
     updated_ms  BIGINT  NOT NULL,
     updated_by  TEXT    NOT NULL
 );
+
+-- Notification targets set in the web UI. Each URL holds its target's
+-- credentials, so it is kept sealed under a key from a file. key_id names
+-- that key. id is stable for the target's life, and the sealed URL is bound
+-- to it.
+CREATE TABLE notification_targets (
+    id           TEXT    PRIMARY KEY,
+    name         TEXT    NOT NULL UNIQUE,
+    enabled      BOOLEAN NOT NULL DEFAULT TRUE,
+    min_severity INTEGER NOT NULL,
+    display      TEXT    NOT NULL,
+    key_id       TEXT    NOT NULL,
+    sealed_url   BYTEA   NOT NULL,
+    updated_ms   BIGINT  NOT NULL,
+    updated_by   TEXT    NOT NULL
+);
