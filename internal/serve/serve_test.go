@@ -17,11 +17,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
@@ -166,6 +168,7 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 			RawRetention: time.Hour, RollupRetention: time.Hour,
 		},
 		Targets: nil,
+		Backups: config.Backups{Dir: filepath.Join(t.TempDir(), "backups"), Hour: 3, Minute: 0, Keep: 3, Scheduled: true},
 	}
 
 	for _, name := range names {
@@ -477,4 +480,22 @@ func TestServeAPIListenFails(t *testing.T) {
 	err = fix.service.Serve(t.Context(), cfg)
 	require.Error(t, err)
 	assert.Zero(t, fix.sessions["a"].sends.Load())
+}
+
+// TestBackups covers the backup service the daemon schedules. It writes its
+// backups to the configured directory.
+func TestBackups(t *testing.T) {
+	t.Parallel()
+
+	fix, cfg := newFixture(t)
+
+	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry())
+	require.NoError(t, err)
+	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
+
+	made, err := fix.service.backups(cfg, past, nil).Create(t.Context(), backup.KindManual)
+	require.NoError(t, err)
+
+	_, err = os.Stat(filepath.Join(cfg.Backups.Dir, made.ID+".gpsu"))
+	require.NoError(t, err)
 }

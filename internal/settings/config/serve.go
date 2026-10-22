@@ -33,6 +33,9 @@ type Serve struct {
 
 	// Store is the database of samples and events.
 	Store Store
+
+	// Backups configures the backups.
+	Backups Backups
 }
 
 // Store is the resolved configuration of the database of samples and events.

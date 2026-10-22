@@ -28,6 +28,9 @@ type File struct {
 	// API configures the API and sign-in. Without it, gpsu serves no API.
 	API *APISettings `json:"api,omitempty" yaml:"api,omitempty"`
 
+	// Backups configures the backups.
+	Backups BackupSettings `json:"backups" yaml:"backups"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -208,6 +211,11 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
+	backups, err := f.Backups.Resolve()
+	if err != nil {
+		return Serve{}, err
+	}
+
 	var api *API
 
 	if f.API != nil {
@@ -219,7 +227,7 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: make([]Target, 0, len(f.Servers)),
-		Source: "",
+		Backups: backups, Source: "",
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen

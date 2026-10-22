@@ -15,11 +15,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
 // Daemon runs the controllers and the metrics listener until the context ends.
@@ -181,14 +183,10 @@ func (s *Service) Serve(ctx context.Context, cfg config.Serve) error {
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, listener.Addr().String(), keyServers, len(controllers))
 
-	var controllersDone sync.WaitGroup
-
-	for name, controller := range controllers {
-		controllersDone.Go(func() { s.run(runCtx, cancel, name, controller) })
-	}
+	running := s.runAll(runCtx, cancel, controllers, cfg, past)
 
 	<-runCtx.Done()
-	controllersDone.Wait()
+	running.Wait()
 	stopMetrics()
 
 	cause := context.Cause(runCtx)
@@ -208,6 +206,22 @@ func (r recorders) Record(server string, sample *control.Sample) {
 	for _, recorder := range r {
 		recorder.Record(server, sample)
 	}
+}
+
+// backups returns the backup service.
+//
+// Parameters:
+//   - cfg: the backups' configuration.
+//   - past: the database the backups hold.
+//   - caches: hold stored state in memory, which a restore drops.
+//
+// Returns:
+//   - *backup.Service: the service.
+func (s *Service) backups(cfg config.Serve, past *history, caches []backup.Cache) *backup.Service {
+	return backup.New(backup.Config{
+		Store: past.store, Audit: past.store, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
+		Caches: caches, Keep: cfg.Backups.Keep,
+	})
 }
 
 // controllers builds one controller per target, with its session measured and
@@ -264,6 +278,36 @@ func (s *Service) run(
 	}()
 
 	controller.Run(ctx)
+}
+
+// runAll starts every controller and the daily backup.
+//
+// Parameters:
+//   - ctx: ends them.
+//   - cancel: stops every controller.
+//   - controllers: the controllers, by server name.
+//   - cfg: the backups' configuration.
+//   - past: the database the backups hold.
+//
+// Returns:
+//   - *[sync.WaitGroup]: done when every one has stopped.
+func (s *Service) runAll(
+	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg config.Serve,
+	past *history,
+) *sync.WaitGroup {
+	var running sync.WaitGroup
+
+	for name, controller := range controllers {
+		running.Go(func() { s.run(ctx, cancel, name, controller) })
+	}
+
+	if cfg.Backups.Scheduled {
+		backups := s.backups(cfg, past, nil)
+
+		running.Go(func() { backups.Run(ctx, cfg.Backups.Hour, cfg.Backups.Minute, time.Local) })
+	}
+
+	return &running
 }
 
 // serveMetrics serves the metrics and health checks on a bound listener. A

@@ -55,6 +55,17 @@ gpsu keeps its readings and an audit log in a database. It keeps every tick's re
 - SQLite is the default. It keeps a local file at `path`, which defaults to `/var/lib/gpsu/gpsu.db`. The file needs local block storage, such as a ReadWriteOnce volume. SQLite's write-ahead log does not work on network file systems.
 - PostgreSQL needs `driver: postgres`. It reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
 
+gpsu backs up what admins set up every day at 03:00, keeping the newest 14. A backup holds the users, their preferences, the settings, the dashboards, and the API tokens. It never holds readings, sessions, or overrides. The `backups` block changes where they go and when:
+
+```yaml
+backups:
+  dir: /var/lib/gpsu/backups
+  at: "03:00"
+  keep: 14
+```
+
+`at: "off"` turns the daily backup off. Every restore first backs up the state it replaces.
+
 The `api` block turns on the JSON API and browser sign-in, which always require OpenID Connect:
 
 ```yaml
