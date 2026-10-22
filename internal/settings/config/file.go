@@ -45,6 +45,9 @@ type File struct {
 	// it.
 	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
 
+	// Notifications say where gpsu sends notifications.
+	Notifications *NotificationSettings `json:"notifications,omitempty" yaml:"notifications,omitempty"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -269,9 +272,15 @@ func (f File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
+	notifications, err := f.Notifications.Resolve(readFile, secrets)
+	if err != nil {
+		return Serve{}, err
+	}
+
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: targets, Vault: secrets,
-		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
+		Notifications: notifications,
+		Backups:       beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
 		Profiling: beside.profiling,
 	}
 	if serve.MetricsListen == "" {

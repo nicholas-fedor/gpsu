@@ -1,0 +1,185 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package notify
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+)
+
+// events keeps the events a watch sends.
+type events []Event
+
+// Notify keeps an event.
+//
+// Parameters:
+//   - event: the event.
+func (e *events) Notify(event Event) { *e = append(*e, event) }
+
+// ticker builds a server's samples ten seconds apart.
+type ticker struct {
+	// at is the next sample's time.
+	at time.Time
+}
+
+// next returns the next sample.
+//
+// Parameters:
+//   - mode: the mode in effect.
+//   - reason: why.
+//   - readErr: the read failure, or nil.
+//
+// Returns:
+//   - *control.Sample: the sample.
+func (k *ticker) next(mode control.Mode, reason control.Reason, readErr error) *control.Sample {
+	k.at = k.at.Add(10 * time.Second)
+
+	return &control.Sample{
+		Time: k.at, ReadErr: readErr, Mode: mode, Decision: control.Decision{ControlTemp: 76.5},
+		Command: control.Command{Mode: mode, Reason: reason},
+	}
+}
+
+// watchOf returns a watch that keeps its events and links to each server.
+//
+// Returns:
+//   - *Watch: the watch.
+//   - *events: its events.
+func watchOf() (*Watch, *events) {
+	sent := &events{}
+
+	return NewWatch(sent, func(server string) string { return "https://gpsu.example/servers/" + server }), sent
+}
+
+// TestWatchHandoff covers a handoff to the iDRAC for temperature. It is
+// reported at once as critical, and once only. The return to the curve is
+// reported with how long the handoff lasted.
+func TestWatchHandoff(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+	watch.Record("r730xd", clock.next(control.ModeAuto, control.ReasonControlTemp, nil))
+	watch.Record("r730xd", clock.next(control.ModeAuto, control.ReasonControlTemp, nil))
+
+	for range 17 {
+		watch.Record("r730xd", clock.next(control.ModeAuto, "", nil))
+	}
+
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+
+	require.Len(t, *sent, 2)
+	assert.Equal(t, SeverityCritical, (*sent)[0].Severity)
+	assert.Equal(t, "r730xd handed fan control to the iDRAC", (*sent)[0].Title)
+	assert.Contains(t, (*sent)[0].Message, "the control temperature reached its limit")
+	assert.Contains(t, (*sent)[0].Message, "76.5 °C")
+	assert.Equal(t, "https://gpsu.example/servers/r730xd", (*sent)[0].Link)
+
+	assert.Equal(t, SeverityInfo, (*sent)[1].Severity)
+	assert.Equal(t, "r730xd is back on its curve", (*sent)[1].Title)
+	assert.Contains(t, (*sent)[1].Message, "After 3m 10s under the iDRAC")
+}
+
+// TestWatchObserve covers a server in observe mode. A handoff gpsu would
+// have made is a warning that says so.
+func TestWatchObserve(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	for _, mode := range []control.Mode{control.ModeAuto, control.ModeManual} {
+		sample := clock.next(mode, control.ReasonInlet, nil)
+		sample.Observe = true
+		watch.Record("r730xd", sample)
+	}
+
+	require.Len(t, *sent, 2)
+	assert.Equal(t, SeverityWarning, (*sent)[0].Severity)
+	assert.Equal(t, "r730xd would hand fan control to the iDRAC", (*sent)[0].Title)
+	assert.Contains(t, (*sent)[0].Message, "Observe mode sent no command.")
+	assert.Equal(t, "r730xd would be back on its curve", (*sent)[1].Title)
+}
+
+// TestWatchUnreadable covers sensors that fail to read. One failure is a
+// blip and is not reported. Two in a row are. The recovery waits for three
+// good reads.
+func TestWatchUnreadable(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+	failure := errors.New("no response from BMC")
+
+	watch.Record("r730xd", clock.next(control.ModeAuto, control.ReasonReadFailed, failure))
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+	assert.Empty(t, *sent, "one failure is a blip")
+
+	for range 3 {
+		watch.Record("r730xd", clock.next(control.ModeAuto, control.ReasonReadFailed, failure))
+	}
+
+	require.Len(t, *sent, 1)
+	assert.Equal(t, SeverityWarning, (*sent)[0].Severity)
+	assert.Equal(t, "r730xd's sensors cannot be read", (*sent)[0].Title)
+	assert.Contains(t, (*sent)[0].Message, "no response from BMC")
+
+	for range 2 {
+		watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+	}
+
+	assert.Len(t, *sent, 1, "two good reads are not yet a recovery")
+
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+
+	require.Len(t, *sent, 2)
+	assert.Equal(t, "r730xd's sensors read again", (*sent)[1].Title)
+	assert.Equal(t, "After 50s.", (*sent)[1].Message)
+}
+
+// TestWatchOverride covers an override that hands control to the iDRAC.
+// It is the user's choice, so it is not reported.
+func TestWatchOverride(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	sample := clock.next(control.ModeAuto, control.ReasonOverride, nil)
+	sample.Override = &control.Override{}
+	watch.Record("r730xd", sample)
+
+	assert.Empty(t, *sent)
+}
+
+// TestSpan covers describing lengths of time.
+func TestSpan(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "45s", span(45*time.Second))
+	assert.Equal(t, "7m 3s", span(7*time.Minute+3*time.Second))
+	assert.Equal(t, "2h 5m", span(2*time.Hour+5*time.Minute+30*time.Second))
+}
+
+// TestReasonText covers each reason's description.
+func TestReasonText(t *testing.T) {
+	t.Parallel()
+
+	for _, reason := range []control.Reason{
+		control.ReasonControlTemp, control.ReasonInlet, control.ReasonExhaust, control.ReasonNoCPU,
+		control.ReasonNoInlet,
+	} {
+		assert.NotEqual(t, string(reason), reasonText(reason), "%+v", reason)
+	}
+
+	assert.Equal(t, "other", reasonText("other"))
+}

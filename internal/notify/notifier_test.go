@@ -1,0 +1,187 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package notify
+
+import (
+	"context"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// warnings keeps the warnings a notifier logs.
+type warnings struct {
+	// messages are the warnings, oldest first.
+	messages []string
+
+	// mu guards messages.
+	mu sync.Mutex
+}
+
+// Warn keeps a warning.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: unused.
+func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.messages = append(w.messages, msg)
+}
+
+// newNotifier returns a notifier with one target, a fake Gotify.
+//
+// Parameters:
+//   - t: the test.
+//   - minimum: the target's minimum severity.
+//
+// Returns:
+//   - *Notifier: the notifier.
+//   - *fakeGotify: the target.
+//   - *warnings: the notifier's warnings.
+func newNotifier(t *testing.T, minimum Severity) (*Notifier, *fakeGotify, *warnings) {
+	t.Helper()
+
+	fake, target := startGotify(t)
+	target.MinSeverity = minimum
+	log := &warnings{messages: nil, mu: sync.Mutex{}}
+
+	notifier, err := New([]Target{target}, testPolicy, log)
+	require.NoError(t, err)
+
+	return notifier, fake, log
+}
+
+// TestNotifyFilters covers a target's minimum severity. Less urgent events
+// never reach its queue.
+func TestNotifyFilters(t *testing.T) {
+	t.Parallel()
+
+	notifier, _, _ := newNotifier(t, SeverityWarning)
+
+	notifier.Notify(Event{Title: "info", Severity: SeverityInfo})
+	notifier.Notify(Event{Title: "warning", Severity: SeverityWarning})
+	notifier.Notify(Event{Title: "critical", Severity: SeverityCritical})
+
+	assert.Len(t, notifier.workers[0].queue, 2)
+}
+
+// TestNotifyDrops covers a full queue. The event is dropped and counted, and
+// Notify never blocks.
+func TestNotifyDrops(t *testing.T) {
+	t.Parallel()
+
+	notifier, _, _ := newNotifier(t, SeverityInfo)
+
+	for range queueLength + 2 {
+		notifier.Notify(Event{Title: "t", Severity: SeverityInfo})
+	}
+
+	assert.Equal(t, int64(2), notifier.Dropped())
+}
+
+// TestRun covers delivery. An event queued while the notifier runs is sent.
+// One queued as it stops is still sent before Run returns.
+func TestRun(t *testing.T) {
+	t.Parallel()
+
+	notifier, fake, _ := newNotifier(t, SeverityInfo)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		notifier.Run(ctx)
+		close(done)
+	}()
+
+	notifier.Notify(Event{Title: "first", Message: "m", Severity: SeverityInfo})
+	require.Eventually(t, func() bool { return len(fake.received()) == 1 }, 5*time.Second, time.Millisecond)
+
+	notifier.Notify(Event{Title: "last", Message: "m", Severity: SeverityInfo})
+	cancel()
+	<-done
+
+	messages := fake.received()
+	require.Len(t, messages, 2)
+	assert.Equal(t, "last", messages[1].Title)
+}
+
+// TestDeliverRateLimit covers the rate limit. A burst passes. The next
+// event is held back, and the next one sent says how many were.
+func TestDeliverRateLimit(t *testing.T) {
+	t.Parallel()
+
+	notifier, fake, _ := newNotifier(t, SeverityInfo)
+	target := notifier.workers[0]
+
+	for range burst + 1 {
+		notifier.deliver(t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+	}
+
+	assert.Len(t, fake.received(), burst)
+	assert.Equal(t, 1, target.held)
+
+	target.last = target.last.Add(-refill)
+
+	notifier.deliver(t.Context(), target, &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+
+	messages := fake.received()
+	require.Len(t, messages, burst+1)
+	assert.Contains(t, messages[burst].Message, "held back earlier notifications: 1")
+	assert.Zero(t, target.held)
+}
+
+// TestTake covers the rate limit's bucket. It holds a burst, refills one
+// send for each refill period, and never holds more than a burst.
+func TestTake(t *testing.T) {
+	t.Parallel()
+
+	start := time.Unix(1000, 0)
+	bucket := &worker{last: time.Time{}, sender: nil, queue: nil, tokens: burst, held: 0}
+
+	for range burst {
+		assert.True(t, bucket.take(start))
+	}
+
+	assert.False(t, bucket.take(start))
+	assert.True(t, bucket.take(start.Add(refill)))
+	assert.False(t, bucket.take(start.Add(refill)))
+
+	for range burst {
+		assert.True(t, bucket.take(start.Add(100*refill)))
+	}
+
+	assert.False(t, bucket.take(start.Add(100*refill)))
+}
+
+// TestDeliverRetries covers a send that fails. It is tried once more, and a
+// second failure is logged.
+func TestDeliverRetries(t *testing.T) {
+	t.Parallel()
+
+	notifier, fake, log := newNotifier(t, SeverityInfo)
+	notifier.retryAfter = time.Millisecond
+
+	fake.mu.Lock()
+	fake.status = http.StatusServiceUnavailable
+	fake.mu.Unlock()
+
+	notifier.deliver(t.Context(), notifier.workers[0], &Event{Title: "t", Message: "m", Severity: SeverityInfo})
+
+	assert.Equal(t, []string{"Sending a notification failed"}, log.messages)
+}
+
+// TestNewRejects covers a target that cannot be used.
+func TestNewRejects(t *testing.T) {
+	t.Parallel()
+
+	_, err := New([]Target{{URL: "nosuch://x", Name: "x", MinSeverity: SeverityInfo}}, testPolicy, &warnings{})
+	require.ErrorIs(t, err, ErrTarget)
+}

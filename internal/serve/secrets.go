@@ -12,6 +12,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
+// pendingSecret is a secret in Vault that the configuration needs.
+type pendingSecret struct {
+	// ref is the secret's key in Vault.
+	ref *vault.Ref
+
+	// fill puts the value read where the configuration needs it.
+	fill func(value secret.Secret)
+
+	// setting names the setting, for errors.
+	setting string
+}
+
 // keySecrets counts the secrets read from Vault.
 const keySecrets = "secrets"
 
@@ -67,48 +79,66 @@ func (s *Service) openSecrets(ctx context.Context, cfg *config.Serve) (func(), e
 //   - int: how many secrets were read.
 //   - error: the first secret that cannot be read.
 func fillSecrets(ctx context.Context, client *vault.Client, cfg *config.Serve) (int, error) {
-	count := 0
+	pending := secretsIn(client, cfg)
 
-	read := func(ref *vault.Ref, setting string) (secret.Secret, error) {
-		value, _, err := client.Read(ctx, *ref)
+	for _, one := range pending {
+		value, _, err := client.Read(ctx, *one.ref)
 		if err != nil {
-			return "", fmt.Errorf("%s: %w", setting, err)
+			return 0, fmt.Errorf("%s: %w", one.setting, err)
 		}
 
-		count++
-
-		return value, nil
+		one.fill(value)
 	}
 
-	var err error
+	return len(pending), nil
+}
+
+// secretsIn lists the secrets a configuration keeps in Vault. A BMC password
+// is filled with a source that reads it again at each login.
+//
+// Parameters:
+//   - client: the Vault client, for the password sources.
+//   - cfg: the configuration.
+//
+// Returns:
+//   - []pendingSecret: the secrets.
+func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
+	var pending []pendingSecret
 
 	if cfg.Store.URIRef != nil {
-		cfg.Store.URI, err = read(cfg.Store.URIRef, "store.uri")
-		if err != nil {
-			return 0, err
-		}
+		pending = append(pending, pendingSecret{
+			ref: cfg.Store.URIRef, setting: "store.uri", fill: func(value secret.Secret) { cfg.Store.URI = value },
+		})
 	}
 
 	if cfg.API != nil && cfg.API.ClientSecretRef != nil {
-		cfg.API.Auth.Web.Secret, err = read(cfg.API.ClientSecretRef, "api.oidc.clientSecret")
-		if err != nil {
-			return 0, err
+		pending = append(pending, pendingSecret{
+			ref: cfg.API.ClientSecretRef, setting: "api.oidc.clientSecret",
+			fill: func(value secret.Secret) { cfg.API.Auth.Web.Secret = value },
+		})
+	}
+
+	if cfg.Notifications != nil {
+		for i := range cfg.Notifications.Targets {
+			notification := &cfg.Notifications.Targets[i]
+			if notification.URLRef != nil {
+				pending = append(pending, pendingSecret{
+					ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " url",
+					fill: func(value secret.Secret) { notification.Target.URL = value },
+				})
+			}
 		}
 	}
 
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i]
-		if target.PasswordRef == nil {
-			continue
+		if target.PasswordRef != nil {
+			pending = append(pending, pendingSecret{
+				ref: target.PasswordRef, setting: "servers " + target.Control.Name + " password",
+				fill: func(secret.Secret) { target.Session.Password = client.Secret(*target.PasswordRef) },
+			})
 		}
-
-		_, err = read(target.PasswordRef, "servers "+target.Control.Name+" password")
-		if err != nil {
-			return 0, err
-		}
-
-		target.Session.Password = client.Secret(*target.PasswordRef)
 	}
 
-	return count, nil
+	return pending
 }

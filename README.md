@@ -207,6 +207,34 @@ learning:
   at: "04:00"     # when learning runs each day
 ```
 
+### Notifications
+
+gpsu sends notifications through [shoutrrr](https://github.com/nicholas-fedor/shoutrrr), so any service it supports works. Gotify is the main target:
+
+```yaml
+notifications:
+  services: [gotify]
+  targets:
+    - name: phone
+      url: {file: /run/secrets/gotify-url}
+      minSeverity: warning
+```
+
+| Event | Severity |
+|---|---|
+| A server hands fan control to the iDRAC for temperature | Critical |
+| A server's sensors fail to read twice in a row | Warning |
+| A server is back on its curve, or its sensors read again | Info |
+| gpsu starts or stops | Info |
+
+In observe mode a handoff is a warning that says gpsu would have handed off. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.
+
+A target's `url` is its shoutrrr URL, such as `gotify://gotify.example/<token>?useheader=yes`. `useheader=yes` keeps the token out of proxy logs. The URL holds the target's credentials, so it comes from a file or from Vault like every other secret. `minSeverity` is `info` by default. `services` limits the services targets may use. Every service is allowed when it is unset.
+
+A target may reach private addresses, such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused, so a target cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
+
+Each target has its own queue. A slow or broken target delays no other, and a notification never slows fan control. A target takes a burst of 5 notifications, then at most one every 3 minutes. The next one sent says how many were held back. A failed send is tried once more after 5 seconds.
+
 ### Secrets in Vault
 
 gpsu can read its secrets from HashiCorp Vault or OpenBao, with no agent beside it. The `vault` block says how to reach Vault and log in. Each secret then names a key of a KV version 2 secret in place of a file:

@@ -1,0 +1,265 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package notify
+
+import (
+	"fmt"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+)
+
+// Sink takes events, such as a [Notifier].
+type Sink interface {
+	// Notify takes one event. It must not block.
+	//
+	// Parameters:
+	//   - event: the event.
+	Notify(event Event)
+}
+
+// Watch turns each server's control ticks into events. It reports a handoff
+// to the iDRAC at once, since it matters for safety. It reports sensors that
+// cannot be read once they fail twice in a row. Each alert sent is paired
+// with a recovery once the server is back to normal.
+type Watch struct {
+	// sink takes the events.
+	sink Sink
+
+	// link returns a server's page, or "" for none.
+	link func(server string) string
+
+	// servers are each server's state.
+	servers map[string]*serverState
+
+	// mu guards servers.
+	mu sync.Mutex
+}
+
+// serverState is what a watch remembers of one server.
+type serverState struct {
+	// handoffSince is when the handoff that was reported began, or the zero
+	// time for none.
+	handoffSince time.Time
+
+	// unreadableSince is when the sensors stopped reading, or the zero time
+	// while they read.
+	unreadableSince time.Time
+
+	// handoffReason is why control was handed off.
+	handoffReason control.Reason
+
+	// failed counts the reads that failed in a row.
+	failed int
+
+	// read counts the reads that worked in a row.
+	read int
+
+	// unreadableSent reports that the failed reads were reported.
+	unreadableSent bool
+}
+
+// How many ticks in a row change a condition.
+const (
+	// failedToAlert is how many failed reads in a row are reported.
+	failedToAlert = 2
+
+	// readToRecover is how many good reads in a row end a reported failure.
+	readToRecover = 3
+)
+
+var _ control.Recorder = (*Watch)(nil)
+
+// NewWatch returns a watch that sends its events to sink.
+//
+// Parameters:
+//   - sink: takes the events.
+//   - link: returns a server's page, or "" for none.
+//
+// Returns:
+//   - *Watch: the watch.
+func NewWatch(sink Sink, link func(server string) string) *Watch {
+	return &Watch{sink: sink, link: link, servers: map[string]*serverState{}, mu: sync.Mutex{}}
+}
+
+// Record reads one tick's sample. It only compares and queues, so it never
+// slows the tick.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+func (w *Watch) Record(server string, sample *control.Sample) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	state, ok := w.servers[server]
+	if !ok {
+		state = &serverState{}
+		w.servers[server] = state
+	}
+
+	w.readings(server, state, sample)
+	w.handoff(server, state, sample)
+}
+
+// event builds an event about a server.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample, for its time.
+//   - severity: how urgent it is.
+//   - title: the summary.
+//   - message: what happened.
+//
+// Returns:
+//   - Event: the event.
+func (w *Watch) event(server string, sample *control.Sample, severity Severity, title, message string) Event {
+	return Event{
+		Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server), Severity: severity,
+	}
+}
+
+// handedOff describes a handoff. In observe mode it is a warning that gpsu
+// would have handed off.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+//
+// Returns:
+//   - Event: the event.
+func (w *Watch) handedOff(server string, sample *control.Sample) Event {
+	event := w.event(server, sample, SeverityCritical, server+" handed fan control to the iDRAC",
+		fmt.Sprintf("Reason: %s. Control temperature %s °C.", reasonText(sample.Command.Reason),
+			strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
+
+	if sample.Observe {
+		event.Severity, event.Title = SeverityWarning, server+" would hand fan control to the iDRAC"
+
+		event.Message += " Observe mode sent no command."
+	}
+
+	return event
+}
+
+// handoff reports a handoff to the iDRAC for temperature, and the return to
+// the curve. An override that hands control back is the user's own choice,
+// and is not reported.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+func (w *Watch) handoff(server string, state *serverState, sample *control.Sample) {
+	handedOff := sample.ReadErr == nil && sample.Override == nil && sample.Mode == control.ModeAuto
+
+	switch {
+	case handedOff && state.handoffSince.IsZero():
+		state.handoffSince, state.handoffReason = sample.Time, sample.Command.Reason
+
+		w.sink.Notify(w.handedOff(server, sample))
+	case !handedOff && !state.handoffSince.IsZero() && sample.Mode == control.ModeManual:
+		title := server + " is back on its curve"
+		if sample.Observe {
+			title = server + " would be back on its curve"
+		}
+
+		w.sink.Notify(w.event(server, sample, SeverityInfo, title, fmt.Sprintf("After %s under the iDRAC (%s).",
+			span(sample.Time.Sub(state.handoffSince)), reasonText(state.handoffReason))))
+
+		state.handoffSince = time.Time{}
+	default:
+	}
+}
+
+// readings reports sensors that fail to read twice in a row, and their
+// recovery after three good reads.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+func (w *Watch) readings(server string, state *serverState, sample *control.Sample) {
+	if sample.ReadErr != nil {
+		state.failed, state.read = state.failed+1, 0
+
+		if state.failed == 1 {
+			state.unreadableSince = sample.Time
+		}
+
+		if state.failed == failedToAlert && !state.unreadableSent {
+			state.unreadableSent = true
+
+			message := sample.ReadErr.Error() + ". gpsu hands fan control to the iDRAC until they read again."
+
+			if sample.Observe {
+				message = sample.ReadErr.Error() + "."
+			}
+
+			w.sink.Notify(w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read", message))
+		}
+
+		return
+	}
+
+	state.failed, state.read = 0, state.read+1
+
+	if state.unreadableSent && state.read == readToRecover {
+		w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s sensors read again",
+			"After "+span(sample.Time.Sub(state.unreadableSince))+"."))
+
+		state.unreadableSent, state.unreadableSince = false, time.Time{}
+	}
+}
+
+// reasonText describes why control went to the iDRAC.
+//
+// Parameters:
+//   - reason: the reason.
+//
+// Returns:
+//   - string: the description.
+func reasonText(reason control.Reason) string {
+	switch reason {
+	case control.ReasonControlTemp:
+		return "the control temperature reached its limit"
+	case control.ReasonInlet:
+		return "the inlet temperature reached its limit"
+	case control.ReasonExhaust:
+		return "the exhaust temperature reached its limit"
+	case control.ReasonNoCPU:
+		return "no CPU temperature read"
+	case control.ReasonNoInlet:
+		return "no inlet temperature read"
+	default:
+		return string(reason)
+	}
+}
+
+// span describes a length of time in its two largest units, such as "2h 5m"
+// or "45s".
+//
+// Parameters:
+//   - length: the length.
+//
+// Returns:
+//   - string: the description.
+func span(length time.Duration) string {
+	length = length.Round(time.Second)
+
+	hours := int(length / time.Hour)
+	minutes := int(length % time.Hour / time.Minute)
+	seconds := int(length % time.Minute / time.Second)
+
+	switch {
+	case hours > 0:
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	case minutes > 0:
+		return fmt.Sprintf("%dm %ds", minutes, seconds)
+	default:
+		return fmt.Sprintf("%ds", seconds)
+	}
+}

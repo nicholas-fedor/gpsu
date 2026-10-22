@@ -19,3 +19,10 @@ servers:
     privilege: user
     observe: true
     template: r730xd-legacy
+# Notifications are optional. Put the Gotify URL, such as
+# gotify://gotify.lan/<token>?useheader=yes, in secrets/gotify-url and add it
+# to compose.yaml's secrets.
+# notifications:
+#   targets:
+#     - name: phone
+#       url: {file: /run/secrets/gotify-url}

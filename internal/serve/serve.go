@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
@@ -160,6 +161,25 @@ func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
 	return s.runDaemon(ctx, cfg)
 }
 
+// adopt hands the built controllers to what drives them. Each runs its
+// chosen curve and its stored override from the first tick.
+//
+// Parameters:
+//   - ctx: cancellation for applying.
+//   - controllers: the controllers by server name.
+//   - book: keeps the overrides.
+//   - targets: where curves are applied.
+//   - chosen: runs each server's chosen curve.
+func (s *Service) adopt(
+	ctx context.Context, controllers map[string]*control.Controller, book *overrideBook, targets *curveTargets,
+	chosen *curves.Service,
+) {
+	book.controllers, targets.controllers = controllers, controllers
+
+	chosen.Apply(ctx)
+	book.restore(ctx, s.log)
+}
+
 // backups returns the backup service.
 //
 // Parameters:
@@ -298,8 +318,7 @@ func (s *Service) runAll(
 // Returns:
 //   - error: as for [Service.Serve].
 func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
-	registry := newRegistry()
-	tracker := status.NewTracker(s.now)
+	registry, tracker := newRegistry(), status.NewTracker(s.now)
 
 	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry, s.beforeUpgrade(cfg))
 	if err != nil {
@@ -307,6 +326,13 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	}
 
 	defer past.close(ctx)
+
+	notifications, err := s.startNotifications(ctx, cfg)
+	if err != nil {
+		return err
+	}
+
+	defer notifications.stop()
 
 	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
 	chosen, targets := s.curves(cfg, past)
@@ -319,17 +345,14 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	defer site.close(ctx)
 
 	controllers, err := s.controllers(cfg.Targets, monitors{
-		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer}),
+		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer, notifications.recorder}),
 		tracker: tracker, ipmi: metrics.NewInstruments(registry),
 	})
 	if err != nil {
 		return err
 	}
 
-	book.controllers, targets.controllers = controllers, controllers
-
-	chosen.Apply(ctx)
-	book.restore(ctx, s.log)
+	s.adopt(ctx, controllers, book, targets, chosen)
 
 	bound, err := s.openListeners(ctx, cfg)
 	if err != nil {
@@ -352,12 +375,7 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	running.Wait()
 	stopListeners()
 
-	cause := context.Cause(runCtx)
-	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
-		return cause //nolint:wrapcheck // The cause is this package's own error, with its context.
-	}
-
-	return nil
+	return stopCause(runCtx)
 }
 
 // Record passes a sample to each recorder.
@@ -384,4 +402,21 @@ func newRegistry() *prometheus.Registry {
 	)
 
 	return registry
+}
+
+// stopCause returns why the daemon stopped, when that is a failure.
+//
+// Parameters:
+//   - runCtx: the daemon's run context, which has ended.
+//
+// Returns:
+//   - error: [ErrPanic] or [ErrListener] with its context, or nil when the
+//     daemon was asked to stop.
+func stopCause(runCtx context.Context) error {
+	cause := context.Cause(runCtx)
+	if errors.Is(cause, ErrPanic) || errors.Is(cause, ErrListener) {
+		return cause //nolint:wrapcheck // The cause is this package's own error, with its context.
+	}
+
+	return nil
 }
