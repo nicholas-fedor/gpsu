@@ -168,7 +168,9 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
-	stream.New(stream.Deps{Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs}).Register(routes)
+	stream.New(stream.Deps{
+		Dashboards: s.deps.Dashboards, Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
+	}).Register(routes)
 	account.New(account.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Defaults: s.deps.Defaults, Live: s.deps.Live,
 	}).Register(routes)

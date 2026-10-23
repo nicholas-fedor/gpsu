@@ -157,7 +157,7 @@ func (s *Page) editable(c fiber.Ctx) (dashboards.Dashboard, error) {
 // Returns:
 //   - []overviewUI.Card: the cards.
 func (s *Page) cards(ctx context.Context, view *frame.Page, draft *dashboards.Draft) []overviewUI.Card {
-	builder := widgets.NewBuilder(s.deps.Widgets, view, s.now())
+	builder := widgets.NewBuilder(s.deps.Widgets, view.Caller.Access, &view.Preferences, s.now())
 	cards := make([]overviewUI.Card, 0, len(draft.Layout.Widgets))
 
 	for i := range draft.Layout.Widgets {

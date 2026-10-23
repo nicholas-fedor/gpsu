@@ -4,6 +4,7 @@
 package stream
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,14 +13,79 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 )
+
+// errDown is a database that cannot be read.
+var errDown = errors.New("database down")
+
+// controlWidget returns a widget that shows who controls a server's fans.
+// It needs no readings.
+//
+// Parameters:
+//   - id: the widget's ID.
+//   - server: the server.
+//
+// Returns:
+//   - dashboards.Widget: the widget.
+func controlWidget(id, server string) dashboards.Widget {
+	return dashboards.Widget{
+		ID: id, Type: dashboards.WidgetControl, Title: "", Server: server, Height: dashboards.HeightSmall,
+		Range: "", Series: nil, Width: 4,
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+	}
+}
+
+// openView returns what an open page shows for a viewer with the default
+// preferences.
+//
+// Parameters:
+//   - server: the open server's page, or "".
+//   - span: its history range, or "".
+//   - board: the open dashboard's widgets, or nil.
+//
+// Returns:
+//   - *view: the view.
+func openView(server string, span access.Range, board []dashboards.Widget) *view {
+	return &view{
+		policy: access.DefaultPolicy(auth.RoleViewer), server: server, span: span, widgets: board,
+		preferences: users.DefaultPreferences(),
+	}
+}
+
+// newStream returns the stream over a harness, with charts that hold no
+// series.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the harness.
+//   - boards: reads dashboards, or nil.
+//
+// Returns:
+//   - *Stream: the stream.
+func newStream(t *testing.T, h *pagetest.Harness, boards Dashboards) *Stream {
+	t.Helper()
+
+	charts := widgetsMocks.NewMockCharts(t)
+	charts.EXPECT().Catalog(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+
+	return New(Deps{
+		Dashboards: boards, Frame: h.Frame, Live: h.Hub, Configs: h.Configs,
+		Widgets: widgets.Deps{Frame: h.Frame, Charts: charts, Events: nil},
+	})
+}
 
 // TestLiveUpdate covers what a sample changes on a page. Every page gets its
 // server's sidebar entry, fan control, badge, and time. Only the server's own
@@ -28,35 +94,104 @@ func TestLiveUpdate(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
-	pages := New(Deps{Frame: h.Frame, Live: h.Hub, Configs: h.Configs})
+	pages := newStream(t, h, nil)
 	percent := uint8(14)
 	sample := live.Sample{
 		Time: time.Date(2026, time.October, 21, 14, 30, 5, 0, time.Local), Server: "r730xd", Mode: control.ModeManual,
 		CommandPercent: &percent,
 	}
 
-	open, err := pages.liveUpdate(t.Context(), &sample, "r730xd", users.DefaultPreferences())
+	open, err := pages.liveUpdate(t.Context(), &sample, openView("r730xd", "", nil))
 	require.NoError(t, err)
 
 	for _, want := range []string{
-		`hx-swap-oob="innerHTML:[data-nav-status=&#39;r730xd&#39;]"`, `[data-control=&#39;r730xd&#39;]`,
+		`<hx-partial hx-target="[data-nav-status=&#39;r730xd&#39;]"`, `[data-control=&#39;r730xd&#39;]`,
 		`[data-control-badge=&#39;r730xd&#39;]`, `[data-tiles=&#39;r730xd&#39;]`, "As of 14:30:05",
 	} {
 		assert.Contains(t, open, want)
 	}
 
-	elsewhere, err := pages.liveUpdate(t.Context(), &sample, "", users.DefaultPreferences())
+	assert.NotContains(t, open, "data-history", "no range names a history to draw")
+
+	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
 	require.NoError(t, err)
 	assert.NotContains(t, elsewhere, "data-tiles")
 }
 
-// TestLiveStream covers the live stream: each new sample sent as page
-// fragments until the live state closes.
+// TestLiveUpdateHistory covers the history chart of an open server page. A
+// sample of that server redraws it. Another server's page leaves it alone.
+func TestLiveUpdateHistory(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	pages := newStream(t, h, nil)
+	sample := live.Sample{Time: time.Now(), Server: pagetest.Server, Mode: control.ModeAuto}
+
+	update, err := pages.liveUpdate(t.Context(), &sample, openView(pagetest.Server, access.RangeHour, nil))
+	require.NoError(t, err)
+	assert.Contains(t, update, `<hx-partial hx-target="[data-history=&#39;r730xd&#39;]"`)
+
+	update, err = pages.liveUpdate(t.Context(), &sample, openView("r720", access.RangeHour, nil))
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-history")
+}
+
+// TestLiveUpdateWidgets covers the open dashboard's widgets. A sample redraws
+// the widgets that show its server. It leaves the other servers' widgets
+// alone.
+func TestLiveUpdateWidgets(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	pages := newStream(t, h, nil)
+	sample := live.Sample{Time: time.Now(), Server: pagetest.Server, Mode: control.ModeAuto}
+	board := []dashboards.Widget{controlWidget("mine", pagetest.Server), controlWidget("theirs", "r720")}
+
+	update, err := pages.liveUpdate(t.Context(), &sample, openView("", "", board))
+	require.NoError(t, err)
+	assert.Contains(t, update, `<hx-partial hx-target="[data-widget=&#39;mine&#39;]"`)
+	assert.NotContains(t, update, "theirs")
+}
+
+// TestBoard covers reading the open dashboard's widgets. No dashboard has
+// none. Neither does one the caller can no longer see. A failed query ends
+// the stream.
+func TestBoard(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	boards := mocks.NewMockDashboards(t)
+	board := dashboards.Dashboard{Layout: dashboards.Layout{Widgets: []dashboards.Widget{controlWidget("w", "r730xd")}}}
+
+	boards.EXPECT().Get(mock.Anything, mock.Anything, "mine").Return(board, nil).Once()
+	boards.EXPECT().Get(mock.Anything, mock.Anything, "gone").Return(dashboards.Dashboard{}, dashboards.ErrNotFound).Once()
+	boards.EXPECT().Get(mock.Anything, mock.Anything, "down").Return(dashboards.Dashboard{}, errDown).Once()
+
+	pages := newStream(t, h, boards)
+
+	none, err := pages.board(t.Context(), &h.Caller, "")
+	require.NoError(t, err)
+	assert.Nil(t, none)
+
+	widgets, err := pages.board(t.Context(), &h.Caller, "mine")
+	require.NoError(t, err)
+	assert.Len(t, widgets, 1)
+
+	widgets, err = pages.board(t.Context(), &h.Caller, "gone")
+	require.NoError(t, err)
+	assert.Nil(t, widgets)
+
+	_, err = pages.board(t.Context(), &h.Caller, "down")
+	require.ErrorIs(t, err, errDown)
+}
+
+// TestLiveStream covers the live stream. It starts with the latest sample.
+// Each new sample follows as partials until the live state closes.
 func TestLiveStream(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
-	New(Deps{Frame: h.Frame, Live: h.Hub, Configs: h.Configs}).Register(h.Router())
+	newStream(t, h, nil).Register(h.Router())
 
 	go func() {
 		time.Sleep(100 * time.Millisecond)
@@ -65,7 +200,8 @@ func TestLiveStream(t *testing.T) {
 		h.Hub.Close()
 	}()
 
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/live?server=r730xd", http.NoBody)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/live?server=r730xd&range=1h",
+		http.NoBody)
 
 	response, err := h.App.Test(request, fiber.TestConfig{Timeout: 5 * time.Second})
 	require.NoError(t, err)
@@ -78,4 +214,5 @@ func TestLiveStream(t *testing.T) {
 	assert.Contains(t, string(body), "data: ")
 	assert.Contains(t, string(body), "iDRAC")
 	assert.Contains(t, string(body), "data-tiles")
+	assert.Contains(t, string(body), "data-history")
 }

@@ -212,5 +212,6 @@ func TestServerHelpers(t *testing.T) {
 
 	view := frame.Page{Preferences: preferences, Caller: users.Caller{Access: access.DefaultPolicy(auth.RoleViewer)}}
 	view.Preferences.DefaultRange = access.RangeWeek
-	assert.Equal(t, access.RangeHour, (&Page{}).historyRange(&view, ""), "a week is past a viewer's limit")
+	assert.Equal(t, access.RangeHour, HistoryRange(view.Caller.Access, &view.Preferences, ""),
+		"a week is past a viewer's limit")
 }

@@ -94,3 +94,24 @@ func TestHiddenText(t *testing.T) {
 	assert.Equal(t, "1 widget hidden: your role may not see what it shows.", hiddenText(1))
 	assert.Equal(t, "3 widgets hidden: your role may not see what they show.", hiddenText(3))
 }
+
+// TestLiveWidgets covers the live stream's widget partials. Each targets its
+// widget's card and holds the card's header and body.
+func TestLiveWidgets(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, LiveWidgets([]Widget{
+		{ID: "w1", Title: "Inlet", Server: "r730xd", Chart: testSeries(), Width: 6},
+		{ID: "w2", Title: "Power", Server: "r730xd", Value: &Value{Spark: nil, Text: "168", Unit: "W", Note: "As of 23:11"}},
+	}))
+
+	assert.Contains(t, html, `<hx-partial hx-target="[data-widget=&#39;w1&#39;]" hx-swap="innerHTML">`)
+	assert.Contains(t, html, `<hx-partial hx-target="[data-widget=&#39;w2&#39;]" hx-swap="innerHTML">`)
+	assert.Contains(t, html, "<svg")
+	assert.Contains(t, html, "168")
+	assert.Contains(t, html, "As of 23:11")
+	assert.NotContains(t, html, "<section", "a partial replaces what is inside the card")
+
+	page := uitest.Render(t, Page(View{Widgets: []Widget{{ID: "w1", Title: "Inlet", Chart: testSeries(), Width: 6}}}))
+	assert.Contains(t, page, `data-widget="w1"`)
+}

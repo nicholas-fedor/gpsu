@@ -13,8 +13,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestLive covers a live update: each fragment targets its server's parts of
-// the page, and tiles are left alone when the update has none.
+// TestLive covers a live update. Each partial targets its server's parts of
+// the page. Tiles are left alone when the update has none.
 func TestLive(t *testing.T) {
 	t.Parallel()
 
@@ -29,11 +29,13 @@ func TestLive(t *testing.T) {
 	page := uitest.Render(t, Live(update))
 
 	for _, target := range []string{
-		"innerHTML:[data-nav-status='r730xd']", "innerHTML:[data-control='r730xd']",
-		"innerHTML:[data-control-badge='r730xd']", "innerHTML:[data-tiles='r730xd']", "innerHTML:[data-as-of]",
+		"[data-nav-status='r730xd']", "[data-control='r730xd']", "[data-control-badge='r730xd']",
+		"[data-tiles='r730xd']", "[data-as-of]",
 	} {
-		assert.Contains(t, page, `hx-swap-oob="`+html.EscapeString(target)+`"`)
+		assert.Contains(t, page, `<hx-partial hx-target="`+html.EscapeString(target)+`" hx-swap="innerHTML">`)
 	}
+
+	assert.NotContains(t, page, "hx-swap-oob")
 
 	assert.Contains(t, page, "Curve · 12%")
 	assert.Contains(t, page, "Inlet")

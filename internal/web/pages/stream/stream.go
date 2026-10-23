@@ -5,6 +5,7 @@ package stream
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,17 +13,42 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/sse"
 
+	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
+	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
+	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
 )
+
+// Dashboards reads the dashboard an open Overview shows.
+type Dashboards interface {
+	// Get returns a dashboard the caller may see.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - caller: the user.
+	//   - id: the dashboard.
+	//
+	// Returns:
+	//   - dashboards.Dashboard: the dashboard.
+	//   - error: [dashboards.ErrNotFound] for one the caller cannot see, or a
+	//     failed query.
+	Get(ctx context.Context, caller dashboards.Caller, id string) (dashboards.Dashboard, error)
+}
 
 // Deps are what the stream draws from.
 type Deps struct {
+	// Dashboards reads the open dashboard. Without it, the stream leaves
+	// dashboards alone.
+	Dashboards Dashboards
+
 	// Frame reads preferences and says who controls each server's fans.
 	Frame *frame.Frame
 
@@ -31,12 +57,34 @@ type Deps struct {
 
 	// Configs are each server's configuration, by name.
 	Configs map[string]control.Config
+
+	// Widgets are what the open page's charts and values draw from.
+	Widgets widgets.Deps
 }
 
 // Stream serves the pages' live stream.
 type Stream struct {
 	// deps are what the stream draws from.
 	deps Deps
+}
+
+// view is what the open page shows beyond its frame. The stream keeps those
+// parts current too.
+type view struct {
+	// policy is what the caller's role may do.
+	policy access.Policy
+
+	// server is the server whose page is open, or "".
+	server string
+
+	// span is the open server page's history range, or "" for no history.
+	span access.Range
+
+	// widgets are the open dashboard's widgets, or nil for no dashboard.
+	widgets []dashboards.Widget
+
+	// preferences are the caller's preferences.
+	preferences users.Preferences
 }
 
 // liveRetry is how long a browser waits before following the stream again.
@@ -61,21 +109,46 @@ func (s *Stream) Register(router frame.Router) {
 	router.Get("/live", s.handler())
 }
 
-// follow sends each sample's page fragments down a stream until the samples
-// end or the browser leaves.
+// board returns the widgets of the dashboard an open Overview shows. A
+// dashboard the caller can no longer see has none.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - stream: the stream.
-//   - samples: the samples.
-//   - open: the server whose page is open, or "".
-//   - preferences: the caller's preferences.
+//   - caller: the user.
+//   - id: the dashboard, or "" when no Overview is open.
 //
 // Returns:
-//   - error: a failure to render or send.
-func (s *Stream) follow(
-	ctx context.Context, stream *sse.Stream, samples <-chan live.Sample, open string, preferences users.Preferences,
-) error {
+//   - []dashboards.Widget: the widgets.
+//   - error: a failed query.
+func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]dashboards.Widget, error) {
+	if id == "" || s.deps.Dashboards == nil {
+		return nil, nil
+	}
+
+	board, err := s.deps.Dashboards.Get(ctx, dashboards.Caller{Access: caller.Access, Subject: caller.User.Subject}, id)
+	if errors.Is(err, dashboards.ErrNotFound) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read dashboard %s: %w", id, err)
+	}
+
+	return board.Layout.Widgets, nil
+}
+
+// follow sends each new sample's partials until the stream or the samples
+// end.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - stream: the event stream.
+//   - samples: the new samples.
+//   - open: what the open page shows.
+//
+// Returns:
+//   - error: a failure to draw or send an update.
+func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan live.Sample, open *view) error {
 	for {
 		select {
 		case sample, more := <-samples:
@@ -83,7 +156,7 @@ func (s *Stream) follow(
 				return nil
 			}
 
-			update, err := s.liveUpdate(ctx, &sample, open, preferences)
+			update, err := s.liveUpdate(ctx, &sample, open)
 			if err != nil {
 				return err
 			}
@@ -98,9 +171,12 @@ func (s *Stream) follow(
 	}
 }
 
-// handler returns the handler of the pages' live stream: for each new
-// sample, the fragments of the page it changes. ?server= names the server
-// whose page is open, whose tiles it also sends.
+// handler returns the handler of the pages' live stream. For each new
+// sample, it sends partials of the parts of the page the sample changes.
+// Query parameters say what else the page shows:
+//   - server names the server whose page is open. Its tiles update too.
+//   - range is that page's history range. Its history chart updates too.
+//   - dashboard names the Overview's dashboard. Its widgets update too.
 //
 // Returns:
 //   - fiber.Handler: the handler.
@@ -113,6 +189,19 @@ func (s *Stream) handler() fiber.Handler {
 			return err
 		}
 
+		open := &view{
+			policy: caller.Access, server: c.Query("server"), span: "", widgets: nil, preferences: preferences,
+		}
+
+		if asked := c.Query("range"); asked != "" {
+			open.span = server.HistoryRange(caller.Access, &preferences, asked)
+		}
+
+		open.widgets, err = s.board(c.Context(), &caller, c.Query("dashboard"))
+		if err != nil {
+			return err
+		}
+
 		samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
 		if !ok {
 			return nil
@@ -120,34 +209,36 @@ func (s *Stream) handler() fiber.Handler {
 
 		defer unsubscribe()
 
-		return s.follow(c.Context(), stream, samples, c.Query("server"), preferences)
+		return s.follow(c.Context(), stream, samples, open)
 	}})
 }
 
-// liveUpdate renders what a sample changes on a page. That is its server's
-// sidebar entry and fan control, and the time the page's readings are from.
-// The server's tiles are included when its page is open.
+// liveUpdate renders what a sample changes on a page. Every page gets its
+// server's sidebar entry and fan control. Every page also gets the time its
+// readings are from. The server's own page also gets its tiles and history
+// chart. The open dashboard gets its widgets that show the server.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - sample: the sample.
-//   - open: the server whose page is open, or "".
-//   - preferences: the caller's preferences.
+//   - open: what the open page shows.
 //
 // Returns:
-//   - string: the fragments.
-//   - error: a failure to render them.
-func (s *Stream) liveUpdate(
-	ctx context.Context, sample *live.Sample, open string, preferences users.Preferences,
-) (string, error) {
+//   - string: the partials.
+//   - error: a failure to draw them.
+func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view) (string, error) {
 	fans := s.deps.Frame.Control(sample.Server)
 	update := layout.LiveUpdate{
 		Nav: fans.Nav(sample.Server), Control: fans.View(sample.Server), Server: sample.Server,
-		AsOf: frame.AsOf(sample.Time, &preferences), Tiles: nil,
+		AsOf: frame.AsOf(sample.Time, &open.preferences), Tiles: nil,
 	}
 
-	if config, ok := s.deps.Configs[sample.Server]; ok && sample.Server == open {
-		update.Tiles = server.Tiles(&config, sample, &preferences)
+	config, own := s.deps.Configs[sample.Server]
+
+	own = own && sample.Server == open.server
+
+	if own {
+		update.Tiles = server.Tiles(&config, sample, &open.preferences)
 	}
 
 	var html strings.Builder
@@ -157,5 +248,68 @@ func (s *Stream) liveUpdate(
 		return "", fmt.Errorf("render live update: %w", err)
 	}
 
+	builder := widgets.NewBuilder(s.deps.Widgets, open.policy, &open.preferences, time.Now())
+
+	if own && open.span != "" {
+		history, drawErr := server.History(ctx, builder, sample.Server, open.span)
+		if drawErr != nil {
+			return "", fmt.Errorf("live history: %w", drawErr)
+		}
+
+		err = serverUI.LiveHistory(sample.Server, history).Render(ctx, &html)
+		if err != nil {
+			return "", fmt.Errorf("render live history: %w", err)
+		}
+	}
+
+	err = s.renderWidgets(ctx, &html, builder, sample.Server, open.widgets)
+	if err != nil {
+		return "", err
+	}
+
 	return html.String(), nil
+}
+
+// renderWidgets renders the partials of the dashboard widgets that show a
+// server. A widget the caller's role may not see is left out.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partials go.
+//   - builder: draws for the caller.
+//   - name: the sample's server.
+//   - board: the open dashboard's widgets.
+//
+// Returns:
+//   - error: a failure to draw them.
+func (*Stream) renderWidgets(
+	ctx context.Context, html *strings.Builder, builder *widgets.Builder, name string, board []dashboards.Widget,
+) error {
+	drawn := make([]overviewUI.Widget, 0, len(board))
+
+	for i := range board {
+		if board[i].Server != "" && board[i].Server != name {
+			continue
+		}
+
+		widget, visible, err := builder.Build(ctx, &board[i])
+		if err != nil {
+			return fmt.Errorf("draw widget %s: %w", board[i].ID, err)
+		}
+
+		if visible {
+			drawn = append(drawn, widget)
+		}
+	}
+
+	if len(drawn) == 0 {
+		return nil
+	}
+
+	err := overviewUI.LiveWidgets(drawn).Render(ctx, html)
+	if err != nil {
+		return fmt.Errorf("render live widgets: %w", err)
+	}
+
+	return nil
 }

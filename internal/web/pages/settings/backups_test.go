@@ -251,6 +251,10 @@ func TestRestoreBackup(t *testing.T) {
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/backups?done=restored", reply.Header.Get("Location"))
 
+	// The stream started with the latest sample. It ends after that.
+	for range stream {
+	}
+
 	_, open := <-stream
 	assert.False(t, open, "the restored user's stream ends")
 }

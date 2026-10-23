@@ -61,13 +61,30 @@ templ Page(page View) {
 	</div>
 }
 
-// widgetCard draws one widget in its card.
+// widgetCard draws one widget in its card. The live stream replaces what is
+// inside it as new readings arrive.
 templ widgetCard(widget Widget) {
 	<section
 		id={ "widget-" + widget.ID }
+		data-widget={ widget.ID }
 		class={ "flex flex-col gap-3 rounded-xl border border-border bg-surface p-4", spanClass(widget.Width) }
 		aria-labelledby={ "widget-" + widget.ID + "-title" }
 	>
+		@widgetInner(widget)
+	</section>
+}
+
+// LiveWidgets are partials of the live stream that bring widgets up to date.
+templ LiveWidgets(widgets []Widget) {
+	for _, widget := range widgets {
+		<hx-partial hx-target={ "[data-widget='" + widget.ID + "']" } hx-swap="innerHTML">
+			@widgetInner(widget)
+		</hx-partial>
+	}
+}
+
+// widgetInner draws what is inside a widget's card: its header and its body.
+templ widgetInner(widget Widget) {
 		<header class="flex items-center justify-between gap-3">
 			<h2 id={ "widget-" + widget.ID + "-title" } class="flex items-baseline gap-2">
 				<span class="font-semibold">{ widget.Title }</span>
@@ -78,7 +95,6 @@ templ widgetCard(widget Widget) {
 			}
 		</header>
 		@widgetBody(widget)
-	</section>
 }
 
 // widgetBody draws what a widget shows, by its kind.

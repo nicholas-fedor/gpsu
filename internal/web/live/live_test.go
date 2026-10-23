@@ -41,6 +41,8 @@ func TestLive(t *testing.T) {
 
 	other, _, ok := live.Subscribe("v")
 	require.True(t, ok)
+	require.Len(t, other, 1, "a new stream starts with the latest sample")
+	<-other
 
 	live.Close()
 	live.Close()
@@ -74,4 +76,34 @@ func TestLiveDisconnect(t *testing.T) {
 	assert.Len(t, theirs, 1)
 
 	unsubscribe()
+}
+
+// TestLiveSubscribeCatchesUp covers a stream that starts after the servers
+// ticked. It gets each server's latest sample first, in configuration order.
+// A server that has not ticked yet sends nothing.
+func TestLiveSubscribeCatchesUp(t *testing.T) {
+	t.Parallel()
+
+	live := New([]Server{
+		{Name: "r730xd", IntervalSeconds: 10, Observe: false},
+		{Name: "r720", IntervalSeconds: 10, Observe: false},
+		{Name: "idle", IntervalSeconds: 10, Observe: false},
+	})
+
+	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
+	live.Record("r730xd", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
+	live.Record("r730xd", &control.Sample{Time: time.Unix(2, 0), Mode: control.ModeManual})
+
+	samples, unsubscribe, ok := live.Subscribe("u")
+	require.True(t, ok)
+	t.Cleanup(unsubscribe)
+
+	require.Len(t, samples, 2)
+
+	first := <-samples
+	assert.Equal(t, "r730xd", first.Server)
+	assert.Equal(t, time.Unix(2, 0), first.Time, "the latest sample, not an older one")
+
+	second := <-samples
+	assert.Equal(t, "r720", second.Server)
 }

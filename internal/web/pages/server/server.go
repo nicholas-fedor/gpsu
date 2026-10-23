@@ -267,8 +267,8 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/servers/:name/override/end", s.endOverride)
 }
 
-// history draws a server's history chart, or nil when the caller's role may
-// chart none of it or there are no readings yet.
+// history draws a server's history chart for its page. The chart is nil
+// when the caller's role may chart none of it or there are no readings yet.
 //
 // Parameters:
 //   - c: the request.
@@ -280,6 +280,25 @@ func (s *Page) Register(router frame.Router) {
 //   - *chart.Chart: the chart, or nil.
 //   - error: a failed query.
 func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.Range) (*chart.Chart, error) {
+	builder := widgets.NewBuilder(s.deps.Widgets, view.Caller.Access, &view.Preferences, s.now())
+
+	return History(c.Context(), builder, name, span)
+}
+
+// History draws a server's history chart. Its page draws it first. The live
+// stream draws it again with each sample.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - builder: draws for the caller.
+//   - name: the server's name.
+//   - span: the range.
+//
+// Returns:
+//   - *chart.Chart: the chart, or nil when the caller's role may chart none
+//     of it or there are no readings yet.
+//   - error: a failed query.
+func History(ctx context.Context, builder *widgets.Builder, name string, span access.Range) (*chart.Chart, error) {
 	widget := dashboards.Widget{
 		ID: "history", Type: dashboards.WidgetChart, Title: "History", Server: name,
 		Height: dashboards.HeightMedium, Range: span, Series: nil, Width: historyColumns,
@@ -290,7 +309,7 @@ func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.R
 		widget.Series = append(widget.Series, dashboards.SeriesRef{Metric: metric, Key: ""})
 	}
 
-	drawn, err := widgets.NewBuilder(s.deps.Widgets, view, s.now()).Chart(c.Context(), &widget)
+	drawn, err := builder.Chart(ctx, &widget)
 	if err != nil {
 		return nil, fmt.Errorf("draw history: %w", err)
 	}
@@ -298,23 +317,25 @@ func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.R
 	return drawn, nil
 }
 
-// historyRange returns the range a server's history shows: the one asked
-// for when the caller's role may chart it, or else their default.
+// HistoryRange returns the range a server's history shows. It is the range
+// asked for when the caller's role may chart it. Otherwise it is the caller's
+// default.
 //
 // Parameters:
-//   - view: the page.
+//   - policy: what the caller's role may do.
+//   - preferences: the caller's preferences.
 //   - asked: the range asked for, or "".
 //
 // Returns:
 //   - access.Range: the range.
-func (*Page) historyRange(view *frame.Page, asked string) access.Range {
+func HistoryRange(policy access.Policy, preferences *users.Preferences, asked string) access.Range {
 	span := access.Range(asked)
 	if !slices.Contains(historyRanges, span) {
-		span = view.Preferences.DefaultRange
+		span = preferences.DefaultRange
 	}
 
 	length, _ := span.Duration()
-	if view.Caller.Access.Clamp(length) < length || !slices.Contains(historyRanges, span) {
+	if policy.Clamp(length) < length || !slices.Contains(historyRanges, span) {
 		return access.RangeHour
 	}
 
@@ -398,9 +419,10 @@ func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 		return frame.Page{}, serverUI.View{}, err
 	}
 
-	span := s.historyRange(&view, c.Query("range"))
+	span := HistoryRange(view.Caller.Access, &view.Preferences, c.Query("range"))
 
 	server.Ranges = rangeTabs(view.Caller.Access, span)
+	view.Follow("range", string(span))
 
 	server.History, err = s.history(c, &view, name, span)
 	if err != nil {

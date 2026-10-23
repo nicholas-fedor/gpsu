@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -196,4 +197,24 @@ func (f *Frame) Preferences(ctx context.Context, subject string) (users.Preferen
 //   - [time.Time]: the time.
 func (*Frame) now() time.Time {
 	return time.Now()
+}
+
+// Follow tells the page's live stream about more that the page shows. The
+// stream then keeps that current too. The Overview passes its dashboard this
+// way. A paused page has no stream. Follow does nothing for it.
+//
+// Parameters:
+//   - key: the stream's query parameter.
+//   - value: its value.
+func (p *Page) Follow(key, value string) {
+	if p.Shell.Stream == "" {
+		return
+	}
+
+	separator := "?"
+	if strings.Contains(p.Shell.Stream, "?") {
+		separator = "&"
+	}
+
+	p.Shell.Stream += separator + key + "=" + url.QueryEscape(value)
 }

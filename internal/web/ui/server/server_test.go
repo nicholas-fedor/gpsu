@@ -83,3 +83,19 @@ func TestPageBare(t *testing.T) {
 	assert.NotContains(t, html, `role="alert"`)
 	assert.NotContains(t, html, "<svg")
 }
+
+// TestLiveHistory covers the live stream's history partial. It targets its
+// server's history and redraws the chart. Without readings it says so.
+func TestLiveHistory(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, LiveHistory("r730xd", &chart.Chart{
+		From: time.Unix(0, 0), To: time.Unix(3600, 0), Location: time.UTC, Step: time.Minute, Width: 600,
+		Height: 200, Lines: nil,
+	}))
+	assert.Contains(t, html, `<hx-partial hx-target="[data-history=&#39;r730xd&#39;]" hx-swap="innerHTML">`)
+	assert.Contains(t, html, "<svg")
+
+	assert.Contains(t, uitest.Render(t, LiveHistory("r730xd", nil)), "No readings yet.")
+	assert.Contains(t, uitest.Render(t, Page(View{Name: "r720"})), `data-history="r720"`)
+}

@@ -137,7 +137,9 @@ templ NavStatus(server NavServer) {
 }
 
 // liveBar says whether the page updates live and when its readings are
-// from. It links to pause or resume. While live it follows the stream.
+// from. It links to pause or resume. While live it follows the stream. The
+// stream's messages hold only partials. Each partial names the part of the
+// page it updates.
 templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
 		<div class="mb-2 flex items-center justify-end gap-3 text-xs text-text-muted">
@@ -148,8 +150,7 @@ templ liveBar(shell Shell) {
 				</span>
 				<span data-as-of class="font-mono">{ shell.AsOf }</span>
 				<a href={ templ.SafeURL(shell.Pause) } class="hover:text-text">Pause</a>
-				<div hx-sse:connect={ shell.Stream } hx-target="#live-sink" hx-swap="innerHTML"></div>
-				<div id="live-sink" hidden></div>
+				<div hx-sse:connect={ shell.Stream }></div>
 			} else {
 				<span class="font-semibold">Paused</span>
 				<span class="font-mono">{ shell.AsOf }</span>

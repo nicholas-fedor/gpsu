@@ -188,19 +188,20 @@ func Label(info *charts.SeriesInfo) string {
 	return styleOf(info).label
 }
 
-// NewBuilder returns a builder for one caller's page.
+// NewBuilder returns a builder for one caller.
 //
 // Parameters:
 //   - deps: what the widgets draw from.
-//   - view: the caller's page.
+//   - policy: what the caller's role may do.
+//   - preferences: the caller's preferences.
 //   - now: the current time.
 //
 // Returns:
 //   - *Builder: the builder.
-func NewBuilder(deps Deps, view *frame.Page, now time.Time) *Builder {
+func NewBuilder(deps Deps, policy access.Policy, preferences *users.Preferences, now time.Time) *Builder {
 	return &Builder{
 		now: now, deps: deps, catalogs: make(map[string][]charts.SeriesInfo),
-		location: view.Preferences.Location(), policy: view.Caller.Access, preferences: view.Preferences,
+		location: preferences.Location(), policy: policy, preferences: *preferences,
 	}
 }
 

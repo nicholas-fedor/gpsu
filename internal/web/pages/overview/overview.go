@@ -203,7 +203,7 @@ func (s *Page) board(
 		}
 	}
 
-	builder := widgets.NewBuilder(s.deps.Widgets, view, s.now())
+	builder := widgets.NewBuilder(s.deps.Widgets, view.Caller.Access, &view.Preferences, s.now())
 
 	for i := range current.Layout.Widgets {
 		widget, visible, err := builder.Build(c.Context(), &current.Layout.Widgets[i])
@@ -296,6 +296,8 @@ func (s *Page) overview(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+
+	view.Follow("dashboard", current.ID)
 
 	board.Fleet, err = s.fleet(c.Context(), &view)
 	if err != nil {

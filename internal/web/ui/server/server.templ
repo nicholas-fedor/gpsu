@@ -61,12 +61,9 @@ templ Page(page View) {
 						}
 					</nav>
 				</header>
-				if page.History != nil {
-					@chart.SVG(*page.History, "History")
-					@chart.Legend(*page.History)
-				} else {
-					<p class="py-6 text-center text-text-muted">No readings yet.</p>
-				}
+				<div data-history={ page.Name } class="flex flex-col gap-3">
+					@historyBody(page.History)
+				</div>
 			</section>
 		</div>
 		<aside class="col-span-12 flex flex-col gap-6 xl:col-span-4">
@@ -87,4 +84,23 @@ templ Page(page View) {
 			</section>
 		</aside>
 	</div>
+}
+
+// LiveHistory is a partial of the live stream that brings a server's history
+// chart up to date.
+templ LiveHistory(server string, history *chart.Chart) {
+	<hx-partial hx-target={ "[data-history='" + server + "']" } hx-swap="innerHTML">
+		@historyBody(history)
+	</hx-partial>
+}
+
+// historyBody draws a server's history chart. Without readings it says there
+// is nothing to draw yet.
+templ historyBody(history *chart.Chart) {
+	if history != nil {
+		@chart.SVG(*history, "History")
+		@chart.Legend(*history)
+	} else {
+		<p class="py-6 text-center text-text-muted">No readings yet.</p>
+	}
 }

@@ -5,22 +5,22 @@ package layout
 
 import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
-// Live is one live update: fragments that replace the parts of the page a
-// new sample changes, wherever they appear.
+// Live is one live update. Its partials replace the parts of the page that a
+// new sample changes. Each partial updates its part wherever it appears.
 templ Live(update LiveUpdate) {
-	<span hx-swap-oob={ "innerHTML:[data-nav-status='" + update.Server + "']" }>
+	<hx-partial hx-target={ "[data-nav-status='" + update.Server + "']" } hx-swap="innerHTML">
 		@NavStatus(update.Nav)
-	</span>
-	<div hx-swap-oob={ "innerHTML:[data-control='" + update.Server + "']" }>
+	</hx-partial>
+	<hx-partial hx-target={ "[data-control='" + update.Server + "']" } hx-swap="innerHTML">
 		@ui.ControlInner(update.Control)
-	</div>
-	<span hx-swap-oob={ "innerHTML:[data-control-badge='" + update.Server + "']" }>
+	</hx-partial>
+	<hx-partial hx-target={ "[data-control-badge='" + update.Server + "']" } hx-swap="innerHTML">
 		@ui.ControlBadge(update.Control)
-	</span>
+	</hx-partial>
 	if update.Tiles != nil {
-		<div hx-swap-oob={ "innerHTML:[data-tiles='" + update.Server + "']" }>
+		<hx-partial hx-target={ "[data-tiles='" + update.Server + "']" } hx-swap="innerHTML">
 			@ui.Tiles(update.Tiles)
-		</div>
+		</hx-partial>
 	}
-	<span hx-swap-oob="innerHTML:[data-as-of]">{ update.AsOf }</span>
+	<hx-partial hx-target="[data-as-of]" hx-swap="innerHTML">{ update.AsOf }</hx-partial>
 }

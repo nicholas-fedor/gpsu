@@ -175,8 +175,10 @@ func (h *Hub) Servers() []Server {
 	return h.servers
 }
 
-// Subscribe opens an event stream's channel of samples. The channel closes
-// when the hub closes, or when the stream's user is disconnected.
+// Subscribe opens an event stream's channel of samples. It starts with each
+// server's latest sample. A page that connects late or reconnects then
+// catches up at once. The channel closes when the hub closes. It also closes
+// when the stream's user is disconnected.
 //
 // Parameters:
 //   - subject: the stream's user.
@@ -194,6 +196,12 @@ func (h *Hub) Subscribe(subject string) (<-chan Sample, func(), bool) {
 	}
 
 	subscriber := make(chan Sample, subscriberBuffer)
+
+	for _, server := range h.servers {
+		if sample, ok := h.latest[server.Name]; ok && len(subscriber) < subscriberBuffer {
+			subscriber <- sample
+		}
+	}
 
 	h.subscribers[subscriber] = subject
 
