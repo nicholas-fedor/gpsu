@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -35,7 +36,7 @@ func TestMembers(t *testing.T) {
 		Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideFixed, Percent: 40,
 	}))
 
-	servers := rosterOf(t, cfg.Targets[0].Control)
+	servers := rosterOf(t, controlOf(t, "a"))
 	registry := prometheus.NewRegistry()
 	tracker, hub := status.NewTracker(time.Now), live.New(nil)
 	observer := &members{
@@ -45,7 +46,7 @@ func TestMembers(t *testing.T) {
 		book:   &overrideBook{store: past.store, now: time.Now, servers: servers},
 	}
 
-	observer.Joined(&fleet.Spec{Session: cfg.Targets[0].Session, Control: cfg.Targets[0].Control})
+	observer.Joined(&fleet.Spec{Session: lanplus.Config{Address: "a"}, Control: controlOf(t, "a")})
 
 	_, ok := hub.Server("a")
 	assert.True(t, ok)

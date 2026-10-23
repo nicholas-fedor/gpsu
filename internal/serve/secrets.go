@@ -28,36 +28,36 @@ type pendingSecret struct {
 const keySecrets = "secrets"
 
 // openSecrets reads the secrets kept in Vault when the configuration names
-// any. Each BMC password gets a source that reads it again at each login. A
-// rotation in Vault then reaches the next login. Each password is also read
-// once now. A missing secret then stops gpsu before it touches a fan. The
-// PostgreSQL URI and the OIDC client secret are read once.
+// any. They are read once. The client stays open for the servers' passwords
+// in Vault. Each of those is read again at each login. A rotation in Vault
+// then reaches the next login.
 //
 // Parameters:
 //   - ctx: cancellation for reading.
 //   - cfg: the configuration. Its secrets in Vault are filled in.
 //
 // Returns:
+//   - *vault.Client: the client, or nil without Vault.
 //   - func(): revokes gpsu's Vault token. It does nothing without Vault.
 //   - error: a client that cannot be made, or a secret that cannot be read.
-func (s *Service) openSecrets(ctx context.Context, cfg *config.Serve) (func(), error) {
+func (s *Service) openSecrets(ctx context.Context, cfg *config.Serve) (*vault.Client, func(), error) {
 	if cfg.Vault == nil {
-		return func() {}, nil
+		return nil, func() {}, nil //nolint:nilnil // No vault block is configured, and that is not a failure.
 	}
 
 	client, err := vault.New(*cfg.Vault)
 	if err != nil {
-		return nil, fmt.Errorf("vault: %w", err)
+		return nil, nil, fmt.Errorf("vault: %w", err)
 	}
 
 	count, err := fillSecrets(ctx, client, cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	s.log.Info(ctx, "Read secrets from Vault", keySecrets, count)
 
-	return func() {
+	return client, func() {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
 
@@ -79,7 +79,7 @@ func (s *Service) openSecrets(ctx context.Context, cfg *config.Serve) (func(), e
 //   - int: how many secrets were read.
 //   - error: the first secret that cannot be read.
 func fillSecrets(ctx context.Context, client *vault.Client, cfg *config.Serve) (int, error) {
-	pending := secretsIn(client, cfg)
+	pending := secretsIn(cfg)
 
 	for _, one := range pending {
 		value, _, err := client.Read(ctx, *one.ref)
@@ -93,16 +93,14 @@ func fillSecrets(ctx context.Context, client *vault.Client, cfg *config.Serve) (
 	return len(pending), nil
 }
 
-// secretsIn lists the secrets a configuration keeps in Vault. A BMC password
-// is filled with a source that reads it again at each login.
+// secretsIn lists the secrets a configuration keeps in Vault.
 //
 // Parameters:
-//   - client: the Vault client for the password sources.
 //   - cfg: the configuration.
 //
 // Returns:
 //   - []pendingSecret: the secrets.
-func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
+func secretsIn(cfg *config.Serve) []pendingSecret {
 	var pending []pendingSecret
 
 	if cfg.Store.URIRef != nil {
@@ -132,16 +130,6 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 
 	pending = append(pending, notificationSecrets(cfg.Notifications)...)
 	pending = append(pending, sealSecrets(cfg.Seal)...)
-
-	for i := range cfg.Targets {
-		target := &cfg.Targets[i]
-		if target.PasswordRef != nil {
-			pending = append(pending, pendingSecret{
-				ref: target.PasswordRef, setting: "servers " + target.Control.Name + " passwordVault",
-				fill: func(secret.Secret) { target.Session.Password = client.Secret(*target.PasswordRef) },
-			})
-		}
-	}
 
 	return pending
 }

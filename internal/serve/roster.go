@@ -10,6 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
@@ -21,7 +22,8 @@ import (
 
 // roster answers what the API, curves, and learning ask of the servers gpsu
 // runs. It reads the fleet at each question. A server that joins or leaves
-// therefore shows at once.
+// therefore shows at once. The inventory changes the fleet through it. The
+// inventory can then exist before the fleet does.
 type roster struct {
 	// fleet runs the servers. It is set before any server joins.
 	fleet *fleet.Fleet
@@ -66,8 +68,20 @@ var (
 	_ pages.Configs     = (*roster)(nil)
 	_ revisions.Servers = (*roster)(nil)
 	_ learn.Servers     = (*roster)(nil)
+	_ inventory.Fleet   = (*roster)(nil)
 	_ fleet.Observer    = (*members)(nil)
 )
+
+// Add starts a server's controller.
+//
+// Parameters:
+//   - spec: the server.
+//
+// Returns:
+//   - error: a server the fleet refuses.
+func (r *roster) Add(spec *fleet.Spec) error {
+	return r.fleet.Add(spec) //nolint:wrapcheck // The roster only passes the fleet's call through.
+}
 
 // Config returns a server's controller configuration.
 //
@@ -103,6 +117,29 @@ func (r *roster) Configured(server string) (curve.Curve, bool) {
 //   - []string: the names.
 func (r *roster) Names() []string {
 	return r.fleet.Names()
+}
+
+// Remove stops a server's controller. It hands the fans back first.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - error: a server the fleet does not have, or the failure to hand the
+//     fans back.
+func (r *roster) Remove(name string) error {
+	return r.fleet.Remove(name) //nolint:wrapcheck // The roster only passes the fleet's call through.
+}
+
+// Replace restarts a server's controller with a new configuration.
+//
+// Parameters:
+//   - spec: the server.
+//
+// Returns:
+//   - error: a server the fleet does not have or refuses.
+func (r *roster) Replace(spec *fleet.Spec) error {
+	return r.fleet.Replace(spec) //nolint:wrapcheck // The roster only passes the fleet's call through.
 }
 
 // Server returns what learning needs of a server.

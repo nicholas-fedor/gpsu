@@ -67,6 +67,19 @@ var (
 	errNoVault = errors.New("needs the vault block")
 )
 
+// Ref returns the key in Vault. The mount defaults to "secret".
+//
+// Returns:
+//   - vault.Ref: the key.
+func (v *VaultSecret) Ref() vault.Ref {
+	ref := vault.Ref{Mount: v.Mount, Path: v.Path, Key: v.Key}
+	if ref.Mount == "" {
+		ref.Mount = defaultKVMount
+	}
+
+	return ref
+}
+
 // newSecretRef names a secret set by a pair of settings such as passwordFile
 // and passwordVault.
 //
@@ -164,10 +177,7 @@ func (r secretRef) source(secrets *vault.Config) (resolvedSecret, error) {
 	default:
 	}
 
-	ref := vault.Ref{Mount: r.vault.Mount, Path: r.vault.Path, Key: r.vault.Key}
-	if ref.Mount == "" {
-		ref.Mount = defaultKVMount
-	}
+	ref := r.vault.Ref()
 
 	err := ref.Validate()
 	if err != nil {

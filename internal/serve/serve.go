@@ -17,10 +17,13 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -68,6 +71,24 @@ type Service struct {
 
 // recorders passes every sample to each recorder.
 type recorders []control.Recorder
+
+// serverState is what the daemon keeps for the servers it runs.
+type serverState struct {
+	// running answers lookups through the fleet.
+	running *roster
+
+	// stock keeps the servers in the database.
+	stock *inventory.Service
+
+	// book keeps the overrides and applies them to the controllers.
+	book *overrideBook
+
+	// chosen runs each server's chosen curve.
+	chosen *revisions.Service
+
+	// tracker records each server's ticks for the Status page.
+	tracker *status.Tracker
+}
 
 // Log keys.
 const (
@@ -124,10 +145,10 @@ func New(log Logger) *Service {
 	}
 }
 
-// Serve runs one controller per target until ctx ends or a controller panics.
-// It serves /metrics, /healthz, and /readyz. It also serves the API when it is
-// configured. Secrets in Vault are read first. The history database is opened
-// and both listeners bound before any controller starts. On stop, every
+// Serve runs one controller per server in the database until ctx ends or a
+// controller panics. It serves /metrics, /healthz, and /readyz. It also
+// serves the API when it is configured. Secrets in Vault are read first. The
+// database is opened and both listeners bound before any controller starts. On stop, every
 // controller hands its fans back before the API, the listeners, and the
 // database close.
 //
@@ -136,18 +157,29 @@ func New(log Logger) *Service {
 //   - cfg: the servers and the listener. Its secrets in Vault are filled in.
 //
 // Returns:
-//   - error: a secret that cannot be read, a history database that cannot be
-//     opened, an invalid controller configuration, a listener that cannot
-//     start, [ErrPanic], or [ErrListener]. Nil when ctx ended.
+//   - error: a secret that cannot be read, a seal key that cannot be used, a
+//     history database that cannot be opened, a listener that cannot start,
+//     [ErrPanic], or [ErrListener]. Nil when ctx ended.
 func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
-	closeSecrets, err := s.openSecrets(ctx, cfg)
+	client, closeSecrets, err := s.openSecrets(ctx, cfg)
 	if err != nil {
 		return err
 	}
 
 	defer closeSecrets()
 
-	return s.runDaemon(ctx, cfg)
+	keys, err := keyringOf(cfg.Seal)
+	if err != nil {
+		return err
+	}
+
+	var secrets inventory.Secrets
+
+	if client != nil {
+		secrets = client
+	}
+
+	return s.runDaemon(ctx, cfg, keys, secrets)
 }
 
 // backups returns the backup service.
@@ -192,26 +224,22 @@ func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	}
 }
 
-// fleetOf gives the roster the fleet that runs every server's controller. It
-// then adds the configured servers. The roster answers before the first
-// server joins. Each server's session is measured. Each controller's samples
+// fleetOf gives the roster the fleet that runs every server's controller.
+// The roster then answers before the first server joins. Each server's
+// session is measured. Each controller's samples
 // reach the recorders and the server's metrics. A panic stops the daemon.
 //
 // Parameters:
 //   - ctx: carries values for logging a panic.
 //   - stop: stops the daemon with a cause.
-//   - cfg: the configured servers.
 //   - registry: holds the metrics.
 //   - servers: the roster that gets the fleet.
 //   - observer: keeps what is held for each server in step.
 //   - record: the other recorders.
-//
-// Returns:
-//   - error: a server the fleet refuses.
 func (s *Service) fleetOf(
-	ctx context.Context, stop context.CancelCauseFunc, cfg *config.Serve, registry *prometheus.Registry,
-	servers *roster, observer *members, record recorders,
-) error {
+	ctx context.Context, stop context.CancelCauseFunc, registry *prometheus.Registry, servers *roster,
+	observer *members, record recorders,
+) {
 	meters, ipmi := metrics.New(registry), metrics.NewInstruments(registry)
 
 	observer.meters, observer.ipmi = meters, ipmi
@@ -226,15 +254,6 @@ func (s *Service) fleetOf(
 			stop(fmt.Errorf("%w: %w", ErrPanic, err))
 		},
 	})
-
-	for i := range cfg.Targets {
-		err := servers.fleet.Add(&fleet.Spec{Session: cfg.Targets[i].Session, Control: cfg.Targets[i].Control})
-		if err != nil {
-			return fmt.Errorf("server %s: %w", cfg.Targets[i].Control.Name, err)
-		}
-	}
-
-	return nil
 }
 
 // runAll runs the fleet, the daily backup, and daily learning.
@@ -276,11 +295,15 @@ func (s *Service) runAll(
 // Parameters:
 //   - ctx: ends the daemon.
 //   - cfg: the configuration with its secrets.
+//   - keys: seal secrets in the database, or are nil without a key.
+//   - secrets: reads servers' passwords from Vault, or is nil without Vault.
 //
 // Returns:
 //   - error: as for [Service.Serve].
-func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
-	registry, tracker := newRegistry(), status.NewTracker(s.now)
+func (s *Service) runDaemon(
+	ctx context.Context, cfg *config.Serve, keys *seal.Keyring, secrets inventory.Secrets,
+) error {
+	registry := newRegistry()
 
 	past, err := openHistory(ctx, cfg.Store, s.log, s.now, registry, s.beforeUpgrade(cfg))
 	if err != nil {
@@ -289,19 +312,16 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 
 	defer past.close(ctx)
 
-	notifications, err := s.startNotifications(ctx, cfg, past.store)
+	notifications, err := s.startNotifications(ctx, cfg, keys, past.store)
 	if err != nil {
 		return err
 	}
 
-	servers := &roster{fleet: nil}
+	held := s.serversOf(cfg, past, keys, secrets)
 
-	defer servers.stopped(notifications)
+	defer held.running.stopped(notifications)
 
-	book := &overrideBook{store: past.store, now: s.now, servers: servers}
-	chosen := s.curves(past, servers)
-
-	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen, notifications.api(), servers)
+	site, err := s.openSite(ctx, cfg, past, notifications.api(), held)
 	if err != nil {
 		return err
 	}
@@ -311,33 +331,65 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	err = s.fleetOf(ctx, cancel, cfg, registry, servers, &members{
-		ctx: ctx, log: s.log, now: s.now, tracker: tracker, watch: notifications.watch, meters: nil, ipmi: nil,
-		hub: site.live(), chosen: chosen, book: book,
-	}, site.recorders(recorders{tracker, past.writer, notifications.recorder}))
-	if err != nil {
-		return err
-	}
+	s.fleetOf(ctx, cancel, registry, held.running, &members{
+		ctx: ctx, log: s.log, now: s.now, tracker: held.tracker, watch: notifications.watch, meters: nil, ipmi: nil,
+		hub: site.live(), chosen: held.chosen, book: held.book,
+	}, site.recorders(recorders{held.tracker, past.writer, notifications.recorder}))
 
 	bound, err := s.openListeners(ctx, cfg)
 	if err != nil {
 		return err
 	}
 
-	past.start(ctx, len(servers.Names()))
+	err = held.stock.Load(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // The inventory's error names the inventory.
+	}
 
-	stopListeners := s.serveListeners(ctx, bound, handler(registry, tracker), cancel)
+	past.start(ctx, len(held.running.Names()))
+	notifications.started(len(held.running.Names()))
+
+	stopListeners := s.serveListeners(ctx, bound, handler(registry, held.tracker), cancel)
 
 	site.start(cancel)
-	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(servers.Names()))
+	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(held.running.Names()))
 
-	running := s.runAll(runCtx, servers.fleet, cfg, past, s.learner(cfg, past, chosen, servers), notifications)
+	running := s.runAll(runCtx, held.running.fleet, cfg, past, s.learner(cfg, past, held.chosen, held.running),
+		notifications)
 
 	<-runCtx.Done()
 	running.Wait()
 	stopListeners()
 
 	return stopCause(runCtx)
+}
+
+// serversOf returns what the daemon keeps for its servers. The roster has
+// no fleet yet. The inventory changes the fleet through it.
+//
+// Parameters:
+//   - cfg: the configuration.
+//   - past: the database.
+//   - keys: seal the servers' passwords, or are nil without a key.
+//   - secrets: reads servers' passwords from Vault, or is nil without Vault.
+//
+// Returns:
+//   - *serverState: what the daemon keeps.
+func (s *Service) serversOf(
+	cfg *config.Serve, past *history, keys *seal.Keyring, secrets inventory.Secrets,
+) *serverState {
+	running := &roster{fleet: nil}
+
+	return &serverState{
+		running: running,
+		stock: inventory.New(inventory.Config{
+			Store: past.store, Fleet: running, Keys: keys, Secrets: secrets, Log: s.log, Now: s.now,
+			Observe: cfg.Observe,
+		}),
+		book:    &overrideBook{store: past.store, now: s.now, servers: running},
+		chosen:  s.curves(past, running),
+		tracker: status.NewTracker(s.now),
+	}
 }
 
 // Record passes a sample to each recorder.

@@ -35,6 +35,9 @@ type alerts struct {
 	// watch reports servers that stop ticking, or is nil without targets.
 	watch *notify.Watch
 
+	// started says gpsu started watching some number of servers.
+	started func(servers int)
+
 	// stop says which servers failed to hand fan control back. It says gpsu
 	// stopped watching some number of servers. It sends what is queued and
 	// returns once done.
@@ -79,22 +82,26 @@ func (quiet) Record(string, *control.Sample) {}
 
 // startNotifications starts sending notifications when the configuration
 // has a notifications block. It loads the targets set in the web UI beside
-// those from the configuration file. It says gpsu started. It watches each
-// server for a control loop that stops. Notifications run on their own
-// context. The last ones then still go out after the controllers stop.
+// those from the configuration file. It watches each server for a control
+// loop that stops. Notifications run on their own context. The last ones
+// then still go out after the controllers stop.
 //
 // Parameters:
 //   - ctx: the daemon's context. Its values are kept.
 //   - cfg: the configuration, with its secrets.
+//   - keys: seal the targets set in the web UI, or are nil without a key.
 //   - database: keeps the targets set in the web UI.
 //
 // Returns:
 //   - alerts: the running notifications.
-//   - error: a target or key that cannot be used, or a failed query.
-func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, database *store.Store) (alerts, error) {
+//   - error: a target that cannot be used, or a failed query.
+func (s *Service) startNotifications(
+	ctx context.Context, cfg *config.Serve, keys *seal.Keyring, database *store.Store,
+) (alerts, error) {
 	if cfg.Notifications == nil {
 		return alerts{
-			recorder: quiet{}, sink: quiet{}, manager: nil, watch: nil, stop: func(map[string]error, int) {},
+			recorder: quiet{}, sink: quiet{}, manager: nil, watch: nil, started: func(int) {},
+			stop: func(map[string]error, int) {},
 		}, nil
 	}
 
@@ -114,7 +121,7 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
 
-	manager, err := s.manage(ctx, cfg, notifier, targets, database)
+	manager, err := s.manage(ctx, keys, notifier, targets, database)
 	if err != nil {
 		return alerts{}, err
 	}
@@ -128,10 +135,11 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 	running.Go(func() { notifier.Run(runCtx) })
 	running.Go(func() { s.checkSilence(runCtx, watch) })
 
-	notifier.Notify(s.lifecycle("gpsu started", "Watching "+util.Counted(len(cfg.Targets), "server")+"."))
-
 	return alerts{
 		recorder: watch, sink: notifier, manager: manager, watch: watch,
+		started: func(servers int) {
+			notifier.Notify(s.lifecycle("gpsu started", "Watching "+util.Counted(servers, "server")+"."))
+		},
 		stop: func(released map[string]error, servers int) {
 			for name, err := range released {
 				notifier.Notify(notify.NotHandedBack(name, err, s.now()))
@@ -149,27 +157,22 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 //
 // Parameters:
 //   - ctx: cancellation for loading.
-//   - cfg: the configuration, with its secrets.
+//   - keys: seal the targets set in the web UI, or are nil without a key.
 //   - notifier: sends to the targets.
 //   - targets: the targets from the configuration file.
 //   - database: keeps the targets set in the web UI.
 //
 // Returns:
 //   - *notify.Manager: the manager.
-//   - error: a key that cannot be used, or a failure to load the targets.
+//   - error: a failure to load the targets.
 func (s *Service) manage(
-	ctx context.Context, cfg *config.Serve, notifier *notify.Notifier, targets []notify.Target, database *store.Store,
+	ctx context.Context, keys *seal.Keyring, notifier *notify.Notifier, targets []notify.Target, database *store.Store,
 ) (*notify.Manager, error) {
-	keys, err := keyringOf(cfg.Seal)
-	if err != nil {
-		return nil, err
-	}
-
 	manager := notify.NewManager(notify.ManagerConfig{
 		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now, Static: targets,
 	})
 
-	err = manager.Load(ctx)
+	err := manager.Load(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("notifications: %w", err)
 	}
@@ -196,7 +199,7 @@ func (s *Service) checkSilence(ctx context.Context, watch *notify.Watch) {
 	}
 }
 
-// keyringOf derives the keys that seal targets set in the web UI.
+// keyringOf derives the keys that seal secrets in the database.
 //
 // Parameters:
 //   - keys: the key material with the current key first.

@@ -25,9 +25,12 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -54,6 +57,10 @@ type session struct {
 
 // logger discards every message.
 type logger struct{}
+
+// idleFleet accepts every server and runs none. It lets the tests store
+// servers before the daemon starts.
+type idleFleet struct{}
 
 // failingListener is a listener whose Accept fails at once.
 type failingListener struct {
@@ -132,6 +139,39 @@ func (logger) Info(context.Context, string, ...any) {}
 //   - args: unused.
 func (logger) Warn(context.Context, string, ...any) {}
 
+// Add accepts a server.
+//
+// Parameters:
+//   - spec: unused.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Add(*fleet.Spec) error { return nil }
+
+// Replace accepts a server.
+//
+// Parameters:
+//   - spec: unused.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Replace(*fleet.Spec) error { return nil }
+
+// Remove accepts a server.
+//
+// Parameters:
+//   - name: unused.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Remove(string) error { return nil }
+
+// Names returns no names.
+//
+// Returns:
+//   - []string: always nil.
+func (idleFleet) Names() []string { return nil }
+
 // Accept fails.
 //
 // Returns:
@@ -154,7 +194,8 @@ type fixture struct {
 	address chan string
 }
 
-// newFixture returns a daemon over R730xd-like fake BMCs for each name.
+// newFixture returns a daemon over R730xd-like fake BMCs for each name. Each
+// server is stored in the database with a sealed password.
 //
 // Parameters:
 //   - names: the server names.
@@ -165,9 +206,6 @@ type fixture struct {
 func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	t.Helper()
 
-	policy, err := control.Template(control.TemplateLegacy)
-	require.NoError(t, err)
-
 	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 2)}
 	cfg := config.Serve{
 		MetricsListen: "127.0.0.1:0",
@@ -175,7 +213,7 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 			Driver: store.DriverSQLite, Path: filepath.Join(t.TempDir(), "gpsu.db"), URI: "",
 			RawRetention: time.Hour, RollupRetention: time.Hour,
 		},
-		Targets: nil,
+		Seal:    []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}},
 		Backups: config.Backups{Dir: filepath.Join(t.TempDir(), "backups"), Hour: 3, Minute: 0, Keep: 3, Scheduled: true},
 	}
 
@@ -183,14 +221,9 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 		fix.sessions[name] = &session{Server: fakebmc.New(fakebmc.Config{
 			Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(),
 		})}
-		cfg.Targets = append(cfg.Targets, config.Target{
-			Session: lanplus.Config{Address: name},
-			Control: control.Config{
-				Name: name, Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
-				Interval: time.Hour, Observe: false,
-			},
-		})
 	}
+
+	seed(t, &cfg, names...)
 
 	fix.service.dial = func(cfg lanplus.Config) control.Session { return fix.sessions[cfg.Address] }
 	listen := fix.service.listen
@@ -206,6 +239,61 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	}
 
 	return fix, cfg
+}
+
+// seed stores a server for each name. Each one's host is its name. Its
+// controller ticks once an hour.
+//
+// Parameters:
+//   - t: the test.
+//   - cfg: the configuration whose database and seal key keep the servers.
+//   - names: the server names.
+func seed(t *testing.T, cfg *config.Serve, names ...string) {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), cfg.Store.Driver, cfg.Store.Path)
+	require.NoError(t, err)
+
+	defer func() { require.NoError(t, database.Close()) }()
+
+	keys, err := keyringOf(cfg.Seal)
+	require.NoError(t, err)
+
+	stock := inventory.New(inventory.Config{
+		Store: database, Fleet: idleFleet{}, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Observe: false,
+	})
+	hourly := time.Hour
+
+	for _, name := range names {
+		_, err = stock.Create(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin}, &inventory.Change{
+			Password: "calvin",
+			Settings: config.Server{
+				Name: name, Host: name, Username: "root", Template: control.TemplateLegacy, Interval: &hourly,
+			},
+		})
+		require.NoError(t, err)
+	}
+}
+
+// controlOf returns a server's controller configuration as the fixture
+// stores it.
+//
+// Parameters:
+//   - t: the test.
+//   - name: the server's name.
+//
+// Returns:
+//   - control.Config: the configuration.
+func controlOf(t *testing.T, name string) control.Config {
+	t.Helper()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	return control.Config{
+		Name: name, Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
+		Interval: time.Hour, Observe: false,
+	}
 }
 
 // start runs the daemon in the background.
@@ -306,7 +394,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 
 	events, err := past.Events(t.Context(), 10)
 	require.NoError(t, err)
-	require.Len(t, events, 2)
+	require.Len(t, events, 4, "two servers added, then a start and a stop")
 	assert.Equal(t, store.ActionStop, events[0].Action)
 	assert.Equal(t, store.ActionStart, events[1].Action)
 	assert.Equal(t, "2 servers", events[1].Detail)
@@ -347,7 +435,8 @@ func TestServeListenFails(t *testing.T) {
 
 	events, err := past.Events(t.Context(), 10)
 	require.NoError(t, err)
-	assert.Empty(t, events, "nothing started, so nothing stopped")
+	require.Len(t, events, 1, "nothing started, so nothing stopped")
+	assert.Equal(t, inventory.ActionAdd, events[0].Action)
 }
 
 // TestServeHistoryFails covers a history database that cannot be opened:
@@ -386,15 +475,29 @@ func TestServeListenerFails(t *testing.T) {
 	assert.False(t, fix.manual("a"))
 }
 
-// TestServeInvalidController covers a configuration the controller rejects.
-func TestServeInvalidController(t *testing.T) {
+// TestServeSkipsBrokenServer covers a stored server that does not resolve.
+// It is left out. The other servers still run.
+func TestServeSkipsBrokenServer(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	cfg.Targets[0].Control.Interval = 0
 
-	err := fix.service.Serve(t.Context(), &cfg)
-	require.ErrorIs(t, err, control.ErrConfig)
+	database, err := store.Open(t.Context(), cfg.Store.Driver, cfg.Store.Path)
+	require.NoError(t, err)
+	require.NoError(t, database.CreateServer(t.Context(), &store.Server{
+		Created: time.Now(), Updated: time.Now(), Name: "broken", Settings: `{"template": "loud"}`, KeyID: "",
+		CreatedBy: "test", UpdatedBy: "test", SealedPassword: []byte("x"),
+	}))
+	require.NoError(t, database.Close())
+
+	ctx, cancel := context.WithCancel(t.Context())
+	result := fix.start(ctx, cfg)
+	<-fix.address
+
+	require.Eventually(t, func() bool { return fix.manual("a") }, 5*time.Second, time.Millisecond)
+
+	cancel()
+	require.NoError(t, <-result)
 }
 
 // TestRecordersFanOut covers every recorder receiving each sample.

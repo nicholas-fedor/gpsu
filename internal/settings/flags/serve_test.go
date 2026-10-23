@@ -14,15 +14,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// serveConfig is a valid configuration file with one server that is not in
-// observe mode.
-const serveConfig = `servers:
-  - {name: r730xd, host: idrac.example, username: gpsu, passwordFile: password, template: quiet}
-`
+// serveConfig is a valid configuration file.
+const serveConfig = "metrics: {listen: ':9000'}\n"
 
 // resolveServe binds the serve flags to a fresh flag set and parses args. It
-// then resolves against env and a password file beside a configuration file at
-// configPath.
+// then resolves against env and a configuration file at configPath.
 //
 // Parameters:
 //   - t: the test.
@@ -51,8 +47,6 @@ func resolveServe(t *testing.T, args []string, env map[string]string, configPath
 			switch name {
 			case configPath:
 				return []byte(serveConfig), nil
-			case "password":
-				return []byte("p"), nil
 			default:
 				return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 			}
@@ -85,18 +79,19 @@ func TestServeResolvePath(t *testing.T) {
 
 			serve, err := resolveServe(t, test.args, test.env, test.want)
 			require.NoError(t, err)
-			assert.False(t, serve.Targets[0].Control.Observe)
+			assert.Equal(t, ":9000", serve.MetricsListen)
+			assert.False(t, serve.Observe)
 		})
 	}
 }
 
-// TestServeResolveObserve covers --observe overriding every server.
+// TestServeResolveObserve covers --observe for every server.
 func TestServeResolveObserve(t *testing.T) {
 	t.Parallel()
 
 	serve, err := resolveServe(t, []string{"--observe", "--config", "c.yaml"}, nil, "c.yaml")
 	require.NoError(t, err)
-	assert.True(t, serve.Targets[0].Control.Observe)
+	assert.True(t, serve.Observe)
 }
 
 // TestServeResolveInvalid covers a missing file staying an invalid setting. It

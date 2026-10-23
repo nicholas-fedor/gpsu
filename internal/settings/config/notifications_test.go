@@ -17,9 +17,6 @@ import (
 // gotifyURL is a Gotify target's URL with a token in Gotify's legacy form.
 const gotifyURL = "gotify://gotify.lan/Aabcdefghijklmn?useheader=yes"
 
-// notificationServer is a server entry for the notification tests.
-const notificationServer = "servers:\n  - {name: n, host: h, username: u, template: quiet, passwordFile: password}\n"
-
 // TestLoadServeNotifications covers the notifications block. A URL from a file
 // is read. A URL in Vault is left for gpsu to read when it starts. The minimum
 // severity defaults to info. Private networks are allowed unless turned off.
@@ -33,7 +30,7 @@ notifications:
   targets:
     - {name: phone, urlFile: gotify-url, minSeverity: warning}
     - {name: team, urlVault: {path: gpsu/ntfy, key: url}}
-` + notificationServer,
+`,
 		"gotify-url": gotifyURL + "\n",
 		"password":   "p",
 	}))
@@ -51,7 +48,7 @@ notifications:
 	}, serve.Notifications.Targets)
 
 	serve, err = LoadServe("config.yaml", filesOf(map[string]string{
-		"config.yaml": "notifications: {allowPrivateNetworks: false, targets: []}\n" + notificationServer,
+		"config.yaml": "notifications: {allowPrivateNetworks: false, targets: []}\n",
 		"password":    "p",
 	}))
 	require.NoError(t, err)
@@ -76,7 +73,7 @@ func TestLoadServeNotificationsRejects(t *testing.T) {
 			t.Parallel()
 
 			_, err := LoadServe("config.yaml", filesOf(map[string]string{
-				"config.yaml": config + notificationServer, "password": "p",
+				"config.yaml": config, "password": "p",
 				"gotify-url": gotifyURL, "other-url": "nosuch://host/x",
 			}))
 			require.ErrorIs(t, err, ErrInvalidSetting)

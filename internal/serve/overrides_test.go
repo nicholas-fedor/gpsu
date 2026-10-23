@@ -52,7 +52,7 @@ func TestOverrideBook(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, past.Close()) })
 
-	servers := rosterOf(t, cfg.Targets[0].Control)
+	servers := rosterOf(t, controlOf(t, "a"))
 	controller, ok := servers.controller("a")
 	require.True(t, ok)
 

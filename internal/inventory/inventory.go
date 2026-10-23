@@ -1,0 +1,403 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package inventory
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/vault"
+)
+
+// Store keeps the servers and the audit log.
+type Store interface {
+	// CreateServer adds a server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - server: the server.
+	//
+	// Returns:
+	//   - error: [store.ErrServerExists], or a failed statement.
+	CreateServer(ctx context.Context, server *store.Server) error
+
+	// UpdateServer replaces a server's settings and password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - server: the server.
+	//
+	// Returns:
+	//   - error: [store.ErrNotFound], or a failed statement.
+	UpdateServer(ctx context.Context, server *store.Server) error
+
+	// DeleteServer removes a server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - error: [store.ErrNotFound], or a failed statement.
+	DeleteServer(ctx context.Context, name string) error
+
+	// Server returns one server.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - store.Server: the server.
+	//   - error: [store.ErrNotFound], or a failed query.
+	Server(ctx context.Context, name string) (store.Server, error)
+
+	// Servers returns every server sorted by name.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []store.Server: the servers.
+	//   - error: a failed query.
+	Servers(ctx context.Context) ([]store.Server, error)
+
+	// Audit appends an event to the audit log.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failed insert.
+	Audit(ctx context.Context, event store.Event) error
+}
+
+// Fleet runs a controller for each server.
+type Fleet interface {
+	// Add starts a server's controller.
+	//
+	// Parameters:
+	//   - spec: the server.
+	//
+	// Returns:
+	//   - error: a server the fleet refuses.
+	Add(spec *fleet.Spec) error
+
+	// Replace restarts a server's controller with a new configuration.
+	//
+	// Parameters:
+	//   - spec: the server.
+	//
+	// Returns:
+	//   - error: a server the fleet does not have or refuses.
+	Replace(spec *fleet.Spec) error
+
+	// Remove stops a server's controller. It hands the fans back first.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - error: a server the fleet does not have, or the failure to hand
+	//     the fans back.
+	Remove(name string) error
+
+	// Names returns every running server's name in order.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
+// Secrets reads secrets from Vault at each login.
+type Secrets interface {
+	// Secret returns a credential for a key in Vault.
+	//
+	// Parameters:
+	//   - ref: the key.
+	//
+	// Returns:
+	//   - vault.Secret: the credential.
+	Secret(ref vault.Ref) vault.Secret
+}
+
+// Config is what a [Service] needs.
+type Config struct {
+	// Store keeps the servers.
+	Store Store
+
+	// Fleet runs them.
+	Fleet Fleet
+
+	// Keys seal the passwords, or are nil without a seal key.
+	Keys *seal.Keyring
+
+	// Secrets reads passwords from Vault, or is nil without Vault.
+	Secrets Secrets
+
+	// Log records servers that cannot start.
+	Log control.Logger
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Observe observes every server whatever its own setting says.
+	Observe bool
+}
+
+// Service keeps the servers gpsu controls.
+type Service struct {
+	// cfg is the configuration.
+	cfg Config
+
+	// mu serializes changes. The store and the fleet then change in step.
+	mu sync.Mutex
+}
+
+// Server is a server as admins see it. It never holds a password.
+type Server struct {
+	// Created is when it was added.
+	Created time.Time
+
+	// Updated is when it last changed.
+	Updated time.Time
+
+	// CreatedBy is who added it.
+	CreatedBy string
+
+	// UpdatedBy is who last changed it.
+	UpdatedBy string
+
+	// Settings are its settings.
+	Settings config.Server
+
+	// Sealed reports a password sealed in the database. Otherwise the
+	// password is named in Vault.
+	Sealed bool
+}
+
+// Actor is who changes a server.
+type Actor struct {
+	// Subject is the user.
+	Subject string
+
+	// Role is their role.
+	Role auth.Role
+}
+
+// Audit actions.
+const (
+	// ActionAdd is a server added.
+	ActionAdd = "server-add"
+
+	// ActionChange is a server changed.
+	ActionChange = "server-change"
+
+	// ActionRemove is a server removed.
+	ActionRemove = "server-remove"
+)
+
+// keyServer is the log key of a server's name.
+const keyServer = "server"
+
+// keyError is the log key of an error.
+const keyError = "error"
+
+// Errors.
+var (
+	// ErrForbidden reports a caller who is not an admin.
+	ErrForbidden = errors.New("inventory: only an admin may change servers")
+
+	// ErrUnknown reports a server gpsu does not have.
+	ErrUnknown = errors.New("inventory: unknown server")
+
+	// ErrExists reports a server whose name another server has.
+	ErrExists = errors.New("inventory: a server with that name exists")
+
+	// ErrInvalid reports settings gpsu cannot use.
+	ErrInvalid = errors.New("inventory: invalid server")
+
+	// ErrPassword reports a password missing, given twice, or with nowhere
+	// to keep it.
+	ErrPassword = errors.New("inventory: invalid password")
+)
+
+// New returns the service.
+//
+// Parameters:
+//   - cfg: the service's configuration.
+//
+// Returns:
+//   - *Service: the service.
+func New(cfg Config) *Service {
+	return &Service{cfg: cfg, mu: sync.Mutex{}}
+}
+
+// Get returns one server.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - name: the server's name.
+//
+// Returns:
+//   - Server: the server.
+//   - error: [ErrUnknown], or a failed query.
+func (s *Service) Get(ctx context.Context, name string) (Server, error) {
+	row, err := s.cfg.Store.Server(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return Server{}, fmt.Errorf("%w: %s", ErrUnknown, name)
+	}
+
+	if err != nil {
+		return Server{}, fmt.Errorf("inventory: %w", err)
+	}
+
+	return serverOf(&row)
+}
+
+// List returns every server sorted by name.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - []Server: the servers.
+//   - error: a failed query or a stored server that does not read.
+func (s *Service) List(ctx context.Context) ([]Server, error) {
+	rows, err := s.cfg.Store.Servers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: %w", err)
+	}
+
+	servers := make([]Server, 0, len(rows))
+
+	for i := range rows {
+		server, err := serverOf(&rows[i])
+		if err != nil {
+			return nil, err
+		}
+
+		servers = append(servers, server)
+	}
+
+	return servers, nil
+}
+
+// Load starts every stored server. A password sealed under a previous key is
+// sealed again under the current one. A server that cannot start is logged
+// and left out. The others still start.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: a failed query.
+func (s *Service) Load(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	rows, err := s.cfg.Store.Servers(ctx)
+	if err != nil {
+		return fmt.Errorf("inventory: %w", err)
+	}
+
+	for i := range rows {
+		err = s.reseal(ctx, &rows[i])
+		if err != nil {
+			s.cfg.Log.Warn(ctx, "A password was not sealed again", keyServer, rows[i].Name, keyError, err)
+		}
+
+		err = s.start(&rows[i])
+		if err != nil {
+			s.cfg.Log.Warn(ctx, "A server did not start", keyServer, rows[i].Name, keyError, err)
+		}
+	}
+
+	return nil
+}
+
+// spec resolves a stored server into what the fleet runs. Its password
+// resolves at each login.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - *fleet.Spec: the server.
+//   - error: [ErrInvalid] for settings that do not resolve, or
+//     [ErrPassword] for a password gpsu cannot reach.
+func (s *Service) spec(row *store.Server) (*fleet.Spec, error) {
+	server, err := serverOf(row)
+	if err != nil {
+		return nil, err
+	}
+
+	credential, err := s.credential(&server.Settings, row.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	target, err := server.Settings.Resolve(credential, s.cfg.Observe)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	return &fleet.Spec{Session: target.Session, Control: target.Control}, nil
+}
+
+// start adds a stored server to the fleet.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - error: settings that do not resolve, or a server the fleet refuses.
+func (s *Service) start(row *store.Server) error {
+	spec, err := s.spec(row)
+	if err != nil {
+		return err
+	}
+
+	err = s.cfg.Fleet.Add(spec)
+	if err != nil {
+		return fmt.Errorf("inventory: %w", err)
+	}
+
+	return nil
+}
+
+// serverOf reads a stored server.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - Server: the server.
+//   - error: [ErrInvalid] for settings that do not parse.
+func serverOf(row *store.Server) (Server, error) {
+	var settings config.Server
+
+	err := json.Unmarshal([]byte(row.Settings), &settings)
+	if err != nil {
+		return Server{}, fmt.Errorf("%w: %s: %w", ErrInvalid, row.Name, err)
+	}
+
+	settings.Name = row.Name
+
+	return Server{
+		Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+		Settings: settings, Sealed: row.SealedPassword != nil,
+	}, nil
+}

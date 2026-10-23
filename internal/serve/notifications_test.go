@@ -124,7 +124,7 @@ func TestStartNotificationsNone(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 
-	running, err := fix.service.startNotifications(t.Context(), &cfg, nil)
+	running, err := fix.service.startNotifications(t.Context(), &cfg, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, quiet{}, running.recorder)
 
@@ -143,7 +143,7 @@ func TestStartNotificationsFails(t *testing.T) {
 		Policy:  notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: false},
 	}
 
-	_, err := fix.service.startNotifications(t.Context(), &cfg, nil)
+	_, err := fix.service.startNotifications(t.Context(), &cfg, nil, nil)
 	require.ErrorIs(t, err, notify.ErrTarget)
 }
 
@@ -178,7 +178,10 @@ func TestStartNotificationsStored(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
-	first, err := fix.service.startNotifications(t.Context(), &cfg, database)
+	keys, err := keyringOf(cfg.Seal)
+	require.NoError(t, err)
+
+	first, err := fix.service.startNotifications(t.Context(), &cfg, keys, database)
 	require.NoError(t, err)
 	require.True(t, first.manager.Editable())
 
@@ -187,13 +190,14 @@ func TestStartNotificationsStored(t *testing.T) {
 	require.NoError(t, err)
 	first.stop(nil, 0)
 
-	second, err := fix.service.startNotifications(t.Context(), &cfg, database)
+	second, err := fix.service.startNotifications(t.Context(), &cfg, keys, database)
 	require.NoError(t, err)
+	second.started(1)
 	second.stop(nil, 0)
 
 	views := second.manager.List()
 	require.Len(t, views, 1)
 	assert.False(t, views[0].NeedsURL)
 	assert.Equal(t, []string{"gpsu stopped", "gpsu started", "gpsu stopped"}, titles(),
-		"the first start went out before the target existed, and the second run sends to it")
+		"the first run stops after its target exists, and the second run sends to it")
 }

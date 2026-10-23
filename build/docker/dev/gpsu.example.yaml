@@ -1,8 +1,5 @@
-# Copy this file to gpsu.yaml beside it. Set your iDRAC's host and user.
-# Put the iDRAC password in secrets/idrac-password. Both stay out of git.
-# Another server gets its own password file such as
-# secrets/other-idrac-password. List it under compose.yaml's secrets. Name it
-# with that server's passwordFile.
+# Copy this file to gpsu.yaml beside it. Both stay out of git. Servers live in
+# gpsu's database rather than here.
 api:
   listen: ":8080"
   publicURL: http://127.0.0.1:8080
@@ -23,16 +20,10 @@ backups:
 profiling:
   # compose.yaml publishes it on the host's loopback address only.
   listen: ":6060"
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu-observer
-    passwordFile: /run/secrets/idrac-password
-    # Observe mode only reads sensors. An iDRAC user with the User privilege
-    # is therefore enough.
-    privilege: user
-    observe: true
-    template: r730xd-legacy
+# The key seals each server's iDRAC password in the database. Make it with:
+#   openssl rand -base64 48 > build/docker/dev/secrets/seal-key
+seal:
+  keyFile: /run/secrets/seal-key
 # Notifications are optional. Put the Gotify URL in secrets/gotify-url and
 # add it to compose.yaml's secrets. One example URL is
 # gotify://gotify.lan/<token>?useheader=yes.

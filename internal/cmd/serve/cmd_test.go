@@ -30,7 +30,7 @@ func noEnv(string) (string, bool) {
 	return "", false
 }
 
-// files serves a valid configuration file and its password file.
+// files serves a valid configuration file.
 //
 // Parameters:
 //   - name: the file name.
@@ -41,9 +41,7 @@ func noEnv(string) (string, bool) {
 func files(name string) ([]byte, error) {
 	switch name {
 	case "config.yaml":
-		return []byte("servers:\n  - {name: a, host: h, username: u, passwordFile: p, template: quiet}\n"), nil
-	case "p":
-		return []byte("secret"), nil
+		return []byte("metrics: {listen: ':9000'}\n"), nil
 	default:
 		return nil, fs.ErrNotExist
 	}
@@ -57,7 +55,7 @@ func TestServeCommand(t *testing.T) {
 	daemon := mocks.NewMockDaemon(t)
 	daemon.EXPECT().
 		Serve(mock.Anything, mock.MatchedBy(func(cfg *config.Serve) bool {
-			return len(cfg.Targets) == 1 && cfg.Targets[0].Control.Observe
+			return cfg.MetricsListen == ":9000" && cfg.Observe
 		})).
 		Return(nil)
 

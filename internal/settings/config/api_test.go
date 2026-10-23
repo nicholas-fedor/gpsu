@@ -13,11 +13,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// apiServers is a valid servers list for configuration files with an API.
-const apiServers = `servers:
-  - {name: r730xd, host: h, username: u, passwordFile: password, template: quiet}
-`
-
 // TestLoadServeAPI covers an API block. The web client's secret is read. The
 // command-line clients and roles are carried over. The callback is built on the
 // public URL.
@@ -38,7 +33,7 @@ func TestLoadServeAPI(t *testing.T) {
     admins: [gpsu-admins]
     operators: [gpsu-operators]
     viewers: [gpsu-viewers]
-` + apiServers,
+`,
 		"/run/secrets/oidc": "s3cret\n",
 		"password":          "p",
 	}))
@@ -64,7 +59,7 @@ func TestLoadServeAPI(t *testing.T) {
 func TestLoadServeNoAPI(t *testing.T) {
 	t.Parallel()
 
-	serve, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": apiServers, "password": "p"}))
+	serve, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": "{}\n", "password": "p"}))
 	require.NoError(t, err)
 	assert.Nil(t, serve.API)
 }
@@ -118,7 +113,7 @@ func TestLoadServeAPIRejects(t *testing.T) {
 			t.Parallel()
 
 			_, err := LoadServe("config.yaml", filesOf(map[string]string{
-				"config.yaml": test.api + "\n" + apiServers, "password": "p", "secret": "s", "empty": " \n",
+				"config.yaml": test.api, "password": "p", "secret": "s", "empty": " \n",
 			}))
 			require.ErrorIs(t, err, ErrInvalidSetting)
 		})

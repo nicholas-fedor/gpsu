@@ -1,0 +1,135 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package inventory
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// TestCreateStartFails covers a server the fleet refuses. It is not kept.
+func TestCreateStartFails(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.fleet.EXPECT().Add(mock.Anything).Return(errBroken)
+
+	_, err := f.service.Create(t.Context(), admin, &Change{Password: "calvin", Settings: settings("r730xd")})
+	require.ErrorIs(t, err, errBroken)
+
+	_, err = f.database.Server(t.Context(), "r730xd")
+	require.ErrorIs(t, err, store.ErrNotFound)
+}
+
+// TestUpdateRestartFails covers new settings the fleet refuses. The stored
+// server keeps its old settings.
+func TestUpdateRestartFails(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
+	f.fleet.EXPECT().Replace(mock.Anything).Return(errBroken)
+
+	changed := settings("r730xd")
+	changed.Observe = true
+
+	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
+	require.ErrorIs(t, err, errBroken)
+
+	kept, err := f.service.Get(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.False(t, kept.Settings.Observe)
+}
+
+// TestUpdateStartsStoppedServer covers changing a server the fleet does not
+// run. That is one that could not start before. The change starts it.
+func TestUpdateStartsStoppedServer(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	f.fleet.EXPECT().Names().Return(nil)
+	f.fleet.EXPECT().Add(mock.Anything).Return(nil)
+
+	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: settings("r730xd")})
+	require.NoError(t, err)
+}
+
+// TestDeleteReleaseFails covers a controller that cannot hand its fans
+// back. The server is removed anyway. The failure is reported.
+func TestDeleteReleaseFails(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	f.fleet.EXPECT().Remove("r730xd").Return(errBroken)
+
+	require.ErrorIs(t, f.service.Delete(t.Context(), admin, "r730xd"), errBroken)
+
+	_, err := f.database.Server(t.Context(), "r730xd")
+	require.ErrorIs(t, err, store.ErrNotFound)
+}
+
+// TestSyncLogsFailures covers a server that does not stop and one that does
+// not start. Each is logged.
+func TestSyncLogsFailures(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	f.fleet.EXPECT().Names().Return([]string{"r720"}).Once()
+	f.fleet.EXPECT().Remove("r720").Return(errBroken)
+	f.fleet.EXPECT().Names().Return([]string{"r720"}).Once()
+	f.fleet.EXPECT().Add(mock.Anything).Return(errBroken)
+
+	f.service.Sync(t.Context())
+	assert.Equal(t, []string{"Stopping a server failed", "A server did not start"}, f.log.logged())
+}
+
+// TestAuditFails covers an audit log that cannot be written. The change
+// stands. The failure is logged.
+func TestAuditFails(t *testing.T) {
+	t.Parallel()
+
+	database := mocks.NewMockStore(t)
+	database.EXPECT().CreateServer(mock.Anything, mock.Anything).Return(nil)
+	database.EXPECT().Audit(mock.Anything, mock.Anything).Return(errBroken)
+
+	running := mocks.NewMockFleet(t)
+	running.EXPECT().Add(mock.Anything).Return(nil)
+
+	log := &warnings{}
+	service := New(Config{
+		Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now, Observe: false,
+	})
+
+	_, err := service.Create(t.Context(), admin, &Change{Password: "calvin", Settings: settings("r730xd")})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Writing the audit log failed"}, log.logged())
+}
+
+// TestChanged covers naming what a change altered. A change of nothing
+// says so. Moving the password to Vault counts as a password change.
+func TestChanged(t *testing.T) {
+	t.Parallel()
+
+	sealed := &store.Server{Settings: `{"host": "a"}`, SealedPassword: []byte("x")}
+	inVault := &store.Server{Settings: `{"host": "a", "passwordVault": {"path": "p"}}`, SealedPassword: nil}
+
+	assert.Equal(t, []string{"nothing"}, changed(sealed, sealed, ""))
+	assert.Equal(t, []string{"password", "passwordVault"}, changed(sealed, inVault, ""))
+	assert.Equal(t, []string{"password", "passwordVault"}, changed(inVault, sealed, ""))
+}

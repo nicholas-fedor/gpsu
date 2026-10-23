@@ -31,9 +31,9 @@ func NewCommand(
 
 	command := &cobra.Command{
 		Use:   "serve",
-		Short: "Control the fans of every configured server until stopped",
-		Long: `Control the fans of every server in the configuration file. Serve
-Prometheus metrics at /metrics, liveness at /healthz, and readiness at /readyz.
+		Short: "Control the fans of every server until stopped",
+		Long: `Control the fans of every server in gpsu's database. Serve Prometheus
+metrics at /metrics, liveness at /healthz, and readiness at /readyz.
 
 Each server's controller reads its temperatures every interval and picks a
 fan speed from its policy. It sets that speed within the configured hard

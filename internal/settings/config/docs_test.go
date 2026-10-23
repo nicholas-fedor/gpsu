@@ -5,6 +5,7 @@ package config
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,13 +21,15 @@ import (
 var docsContent = filepath.Join("..", "..", "..", "docs", "content")
 
 // TestDocsNameEveryKey covers the documentation site against the
-// configuration file. Every key the file accepts must appear on some page.
+// configuration file and a server's settings. Every key either accepts must
+// appear on some page.
 func TestDocsNameEveryKey(t *testing.T) {
 	t.Parallel()
 
 	docs := readDocs(t)
 	keys := yamlKeys(reflect.TypeFor[File](), map[reflect.Type]bool{})
-	require.Greater(t, len(keys), 100, "the walk misses the file's nested settings")
+	maps.Copy(keys, yamlKeys(reflect.TypeFor[Server](), map[reflect.Type]bool{}))
+	require.Greater(t, len(keys), 90, "the walk misses the nested settings")
 
 	for key := range keys {
 		assert.Regexp(t, `\b`+regexp.QuoteMeta(key)+`\b`, docs, "no documentation page names the key %q", key)

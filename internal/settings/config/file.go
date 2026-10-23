@@ -6,11 +6,13 @@ package config
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -20,26 +22,11 @@ import (
 
 // File is the configuration file of the serve command.
 type File struct {
-	// Metrics configures the metrics and health listener.
-	Metrics Metrics `json:"metrics" yaml:"metrics"`
-
-	// Store configures the database of samples and events.
-	Store StoreSettings `json:"store" yaml:"store"`
-
 	// API configures the API and sign-in. Without it, gpsu serves no API.
 	API *APISettings `json:"api,omitempty" yaml:"api,omitempty"`
 
-	// Backups configures the backups.
-	Backups BackupSettings `json:"backups" yaml:"backups"`
-
 	// Overrides configures the overrides users set.
 	Overrides OverrideSettings `json:"overrides" yaml:"overrides"`
-
-	// Learning configures how learning proposes curves.
-	Learning LearningSettings `json:"learning" yaml:"learning"`
-
-	// Profiling serves the pprof profiler. It stays off unless set.
-	Profiling Profiling `json:"profiling" yaml:"profiling"`
 
 	// Vault says how to reach Vault or OpenBao for the secrets that name it.
 	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
@@ -50,8 +37,20 @@ type File struct {
 	// Seal names the key that seals the secrets gpsu keeps in its database.
 	Seal *SealSettings `json:"seal,omitempty" yaml:"seal,omitempty"`
 
-	// Servers are the servers to control.
-	Servers []Server `json:"servers" yaml:"servers"`
+	// Store configures the database of samples and events.
+	Store StoreSettings `json:"store" yaml:"store"`
+
+	// Learning configures how learning proposes curves.
+	Learning LearningSettings `json:"learning" yaml:"learning"`
+
+	// Backups configures the backups.
+	Backups BackupSettings `json:"backups" yaml:"backups"`
+
+	// Metrics configures the metrics and health listener.
+	Metrics Metrics `json:"metrics" yaml:"metrics"`
+
+	// Profiling serves the pprof profiler. It stays off unless set.
+	Profiling Profiling `json:"profiling" yaml:"profiling"`
 }
 
 // Metrics configures the metrics and health listener.
@@ -86,17 +85,14 @@ type StoreSettings struct {
 	Path string `json:"path,omitempty" yaml:"path,omitempty"`
 }
 
-// Server is one server's entry in the configuration file. Fields left out take
-// their defaults.
+// Server is one server's settings. gpsu keeps them in its database. Fields
+// left out take their defaults. They never hold a password.
 type Server struct {
 	// Limits override the default hard limits field by field.
 	Limits LimitOverrides `json:"limits" yaml:"limits"`
 
 	// Timeout bounds one attempt of one exchange with the BMC.
 	Timeout *time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
-
-	// Policy is a custom policy used in place of a template.
-	Policy *control.Policy `json:"policy,omitempty" yaml:"policy,omitempty"`
 
 	// Sensors select the temperatures. When set, it replaces the defaults
 	// as a whole.
@@ -105,11 +101,14 @@ type Server struct {
 	// Interval is the time between control ticks.
 	Interval *time.Duration `json:"interval,omitempty" yaml:"interval,omitempty"`
 
-	// Hysteresis overrides the template's or the policy's
-	// [control.Policy.Hysteresis].
+	// Hysteresis overrides the template's [control.Policy.Hysteresis].
 	Hysteresis *float64 `json:"hysteresis,omitempty" yaml:"hysteresis,omitempty"`
 
-	// Name identifies the server in logs and metrics.
+	// PasswordVault names the BMC password's key in Vault. Without it, gpsu
+	// keeps the password sealed in its database.
+	PasswordVault *VaultSecret `json:"passwordVault,omitempty" yaml:"passwordVault,omitempty"`
+
+	// Name identifies the server for its whole life.
 	Name string `json:"name" yaml:"name"`
 
 	// Host is the BMC's address with an optional port.
@@ -118,16 +117,8 @@ type Server struct {
 	// Username is the BMC user name.
 	Username string `json:"username" yaml:"username"`
 
-	// PasswordFile is a file holding the BMC password. One example is a
-	// mounted Docker or Kubernetes secret.
-	PasswordFile string `json:"passwordFile,omitempty" yaml:"passwordFile,omitempty"`
-
-	// PasswordVault names the BMC password's key in Vault. It takes the place
-	// of PasswordFile.
-	PasswordVault *VaultSecret `json:"passwordVault,omitempty" yaml:"passwordVault,omitempty"`
-
-	// Template names a built-in policy used in place of a custom one.
-	Template string `json:"template,omitempty" yaml:"template,omitempty"`
+	// Template names the built-in policy the server starts from.
+	Template string `json:"template" yaml:"template"`
 
 	// Privilege is the session privilege level. It is "user", "operator", or
 	// "administrator". The default is "administrator". Fan commands need
@@ -209,17 +200,16 @@ const (
 	defaultReturnMargin = 3
 )
 
+// serverName is what a server's name may be. It shows in links. It starts
+// with a lowercase letter or a digit. Dots, dashes, and underscores may
+// follow. It holds at most 63 characters.
+var serverName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
+
 // Serve configuration errors.
 var (
-	// errNoServers reports a configuration with nothing to control.
-	errNoServers = errors.New("no servers configured")
 
-	// errDuplicateName reports two servers with the same name.
-	errDuplicateName = errors.New("server name is used twice")
-
-	// errPolicyChoice reports a server with both or neither of a template and
-	// a policy.
-	errPolicyChoice = errors.New("set exactly one of template and policy")
+	// errServerName reports a server name gpsu cannot use.
+	errServerName = errors.New("use lowercase letters, digits, dots, dashes, and underscores")
 
 	// errQueryInPath reports a database path with a "?". The "?" would start
 	// the driver's connection parameters.
@@ -264,10 +254,6 @@ func DefaultLimits() control.Limits {
 //   - Serve: the resolved configuration.
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (f *File) Resolve(readFile ReadFile) (Serve, error) {
-	if len(f.Servers) == 0 {
-		return Serve{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errNoServers)
-	}
-
 	secrets, err := f.Vault.Resolve(readFile)
 	if err != nil {
 		return Serve{}, err
@@ -292,21 +278,16 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	targets, err := f.resolveTargets(readFile, secrets)
-	if err != nil {
-		return Serve{}, err
-	}
-
 	notifications, keys, err := f.resolveSecrets(readFile, secrets)
 	if err != nil {
 		return Serve{}, err
 	}
 
 	serve := Serve{
-		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: targets, Vault: secrets,
+		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Vault: secrets,
 		Notifications: notifications, Seal: keys,
 		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
-		Profiling: beside.profiling,
+		Profiling: beside.profiling, Observe: false,
 	}
 	if serve.MetricsListen == "" {
 		serve.MetricsListen = DefaultMetricsListen
@@ -373,37 +354,6 @@ func (f *File) resolveSecrets(readFile ReadFile, secrets *vault.Config) (*Notifi
 	return notifications, keys, nil
 }
 
-// resolveTargets resolves every server. Each needs a name of its own.
-//
-// Parameters:
-//   - readFile: reads the password files.
-//   - secrets: the vault block, or nil when there is none.
-//
-// Returns:
-//   - []Target: the servers to control.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func (f *File) resolveTargets(readFile ReadFile, secrets *vault.Config) ([]Target, error) {
-	targets := make([]Target, 0, len(f.Servers))
-	names := make([]string, 0, len(f.Servers))
-
-	for i, server := range f.Servers {
-		if slices.Contains(names, server.Name) {
-			return nil, fmt.Errorf("%w: servers[%d]: %w: %q", ErrInvalidSetting, i, errDuplicateName, server.Name)
-		}
-
-		names = append(names, server.Name)
-
-		target, err := server.Resolve(readFile, secrets)
-		if err != nil {
-			return nil, fmt.Errorf("servers[%d] %q: %w", i, server.Name, err)
-		}
-
-		targets = append(targets, target)
-	}
-
-	return targets, nil
-}
-
 // Resolve applies the defaults to the store settings and validates them. It
 // also reads the PostgreSQL URI from its file. A URI in Vault is left for
 // gpsu to read when it starts.
@@ -460,22 +410,21 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 	return resolved, nil
 }
 
-// Resolve applies the defaults to one server and validates it. It also reads
-// its password file.
+// Resolve applies the defaults to a server and validates it.
 //
 // Parameters:
-//   - readFile: reads the password file.
-//   - secrets: the vault block, or nil when there is none.
+//   - password: resolves the BMC password at each login.
+//   - observe: observes the server whatever its own setting says.
 //
 // Returns:
 //   - Target: the server to control.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *Server) Resolve(readFile ReadFile, secrets *vault.Config) (Target, error) {
-	if s.Name == "" {
-		return Target{}, fmt.Errorf("%w: name: %w", ErrInvalidSetting, errMissing)
+func (s *Server) Resolve(password lanplus.Credential, observe bool) (Target, error) {
+	if !serverName.MatchString(s.Name) {
+		return Target{}, fmt.Errorf("%w: name: %w: %q", ErrInvalidSetting, errServerName, s.Name)
 	}
 
-	session, passwordRef, err := s.session(readFile, secrets)
+	session, err := s.session(password)
 	if err != nil {
 		return Target{}, err
 	}
@@ -490,7 +439,13 @@ func (s *Server) Resolve(readFile ReadFile, secrets *vault.Config) (Target, erro
 		return Target{}, err
 	}
 
-	return Target{Session: session, Control: cfg, PasswordRef: passwordRef}, nil
+	cfg.Observe = cfg.Observe || observe
+
+	if session.Privilege < ipmi.PrivilegeAdministrator && !cfg.Observe {
+		return Target{}, fmt.Errorf("%w: privilege: %w", ErrInvalidSetting, errObservePrivilege)
+	}
+
+	return Target{Session: session, Control: cfg}, nil
 }
 
 // Apply overrides limits with every field that is set.
@@ -602,34 +557,26 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 	return suites, timeout, nil
 }
 
-// policy resolves the server's template or custom policy.
+// policy resolves the server's template with its hysteresis.
 //
 // Returns:
 //   - control.Policy: the policy.
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (s *Server) policy() (control.Policy, error) {
-	if (s.Template == "") == (s.Policy == nil) {
-		return control.Policy{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errPolicyChoice)
+	if s.Template == "" {
+		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, errMissing)
 	}
 
-	var policy control.Policy
-
-	if s.Policy != nil {
-		policy = *s.Policy
-	} else {
-		var err error
-
-		policy, err = control.Template(s.Template)
-		if err != nil {
-			return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
-		}
+	policy, err := control.Template(s.Template)
+	if err != nil {
+		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
 	}
 
 	if s.Hysteresis != nil {
 		policy.Hysteresis = *s.Hysteresis
 	}
 
-	err := policy.Validate()
+	err = policy.Validate()
 	if err != nil {
 		return control.Policy{}, fmt.Errorf("%w: policy: %w", ErrInvalidSetting, err)
 	}
@@ -637,22 +584,18 @@ func (s *Server) policy() (control.Policy, error) {
 	return policy, nil
 }
 
-// session resolves how to log in to the server's BMC. A password in a file
-// is read now. A password in Vault is left for gpsu to read when it starts.
+// session resolves how to log in to the server's BMC.
 //
 // Parameters:
-//   - readFile: reads the password file.
-//   - secrets: the vault block, or nil when there is none.
+//   - password: resolves the BMC password at each login.
 //
 // Returns:
-//   - lanplus.Config: the session configuration. It has no password when the
-//     password is in Vault.
-//   - *vault.Ref: the password's key in Vault, or nil for a file.
+//   - lanplus.Config: the session configuration.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Config, *vault.Ref, error) {
+func (s *Server) session(password lanplus.Credential) (lanplus.Config, error) {
 	suites, timeout, err := s.exchange()
 	if err != nil {
-		return lanplus.Config{}, nil, err
+		return lanplus.Config{}, err
 	}
 
 	for _, required := range []struct {
@@ -663,37 +606,26 @@ func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Conf
 		{key: "username", value: s.Username},
 	} {
 		if required.value == "" {
-			return lanplus.Config{}, nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
+			return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
+		}
+	}
+
+	if s.PasswordVault != nil {
+		err = s.PasswordVault.Ref().Validate()
+		if err != nil {
+			return lanplus.Config{}, fmt.Errorf("%w: passwordVault: %w", ErrInvalidSetting, err)
 		}
 	}
 
 	privilege, err := sessionPrivilege(s.Privilege)
 	if err != nil {
-		return lanplus.Config{}, nil, err
+		return lanplus.Config{}, err
 	}
 
-	password, err := newSecretRef("password", s.PasswordFile, s.PasswordVault).source(secrets)
-	if err != nil {
-		return lanplus.Config{}, nil, err
-	}
-
-	if password.ref != nil {
-		return lanplus.Config{
-			Address: s.Host, Username: s.Username, Password: nil, BMCKey: "", CipherSuites: suites,
-			Timeout: timeout, Retries: 0, Privilege: privilege,
-		}, password.ref, nil
-	}
-
-	bmc := BMC{
-		Host: s.Host, Username: s.Username, Password: "", PasswordFile: password.file, CipherSuites: suites,
-		Timeout: timeout,
-	}
-
-	cfg, err := bmc.Session(readFile)
-
-	cfg.Privilege = privilege
-
-	return cfg, nil, err
+	return lanplus.Config{
+		Address: s.Host, Username: s.Username, Password: password, BMCKey: "", CipherSuites: suites,
+		Timeout: timeout, Retries: 0, Privilege: privilege,
+	}, nil
 }
 
 // postgresURI finds the PostgreSQL connection URI. It reads the URI from its

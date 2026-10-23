@@ -19,7 +19,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/password"
-	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -64,18 +63,15 @@ type site struct {
 //   - cfg: the daemon's configuration. Without its API settings, there is
 //     no API.
 //   - past: the history the API reads. Sessions live there too.
-//   - book: keeps the overrides and applies them to the controllers.
-//   - tracker: records each server's ticks for the Status page.
-//   - chosen: runs each server's chosen curve. A restore applies it again.
 //   - notifications: keeps the notification targets, or is nil without them.
-//   - servers: the servers gpsu runs.
+//   - held: what the daemon keeps for its servers. A restore loads the
+//     servers and their curves again.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg *config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
-	chosen *revisions.Service, notifications rest.Notifications, servers *roster,
+	ctx context.Context, cfg *config.Serve, past *history, notifications rest.Notifications, held *serverState,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
@@ -97,7 +93,7 @@ func (s *Service) openSite(
 		Store: past.store, Now: s.now, Log: s.log, Longest: cfg.LongestOverride,
 	})
 	boards := dashboards.New(dashboards.Config{
-		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: servers.Names,
+		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: held.running.Names,
 	})
 	readings := charts.New(charts.Config{
 		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
@@ -111,15 +107,15 @@ func (s *Service) openSite(
 			ProviderName: cfg.API.ProviderName,
 			Charts:       readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
-				Book: book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
+				Book: held.book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
-			Defaults: choices, Curves: chosen,
+			Defaults: choices, Curves: held.chosen,
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
-			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: servers,
-			Status:    s.statusOf(cfg, past, tracker, servers),
-			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen, themes}, nil),
+			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: held.running,
+			Status:    s.statusOf(cfg, past, held.tracker, held.running),
+			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, held.chosen, themes, held.stock}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			Notifications: notifications,

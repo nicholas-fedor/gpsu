@@ -39,12 +39,6 @@ api:
     clientID: gpsu
     clientSecretVault: {mount: kv, path: gpsu/oidc, key: secret}
   roles: {admins: [admins]}
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu
-    passwordVault: {path: gpsu/r730xd, key: password}
-    template: quiet
 `,
 		"ca.pem": testCA,
 	}))
@@ -61,33 +55,24 @@ servers:
 	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/database", Key: "uri"}, serve.Store.URIRef)
 	assert.Empty(t, serve.API.Auth.Web.Secret)
 	assert.Equal(t, &vault.Ref{Mount: "kv", Path: "gpsu/oidc", Key: "secret"}, serve.API.ClientSecretRef)
-
-	target := serve.Targets[0]
-	assert.Nil(t, target.Session.Password)
-	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/r730xd", Key: "password"}, target.PasswordRef)
 }
 
 // TestLoadServeVaultRejects covers each invalid use of Vault.
 func TestLoadServeVaultRejects(t *testing.T) {
 	t.Parallel()
 
-	const (
-		vaultBlock = "vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}\n"
-		server     = "servers:\n  - {name: n, host: h, username: u, template: quiet, "
-	)
+	const vaultBlock = "vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}\n"
 
 	tests := map[string]string{
-		"no vault block":    server + "passwordVault: {path: p, key: k}}\n",
-		"both sources":      vaultBlock + server + "passwordFile: password, passwordVault: {path: p, key: k}}\n",
-		"no source":         server + "{}}\n",
-		"no key":            vaultBlock + server + "passwordVault: {path: p}}\n",
-		"unsafe path":       vaultBlock + server + "passwordVault: {path: ../p, key: k}}\n",
-		"plain http":        "vault: {address: http://vault.example, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
-		"unknown method":    "vault: {address: https://vault.example, auth: {method: ldap}}\n" + server + "passwordFile: password}\n",
-		"no role":           "vault: {address: https://vault.example, auth: {method: jwt, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
-		"missing CA":        "vault: {address: https://vault.example, caFile: missing, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
-		"zero timeout":      "vault: {address: https://vault.example, timeout: 0s, auth: {method: token, tokenFile: /t}}\n" + server + "passwordFile: password}\n",
-		"URI with no block": "store: {driver: postgres, uriVault: {path: p, key: k}}\n" + server + "passwordFile: password}\n",
+		"no vault block": "store: {driver: postgres, uriVault: {path: p, key: k}}\n",
+		"both sources":   vaultBlock + "store: {driver: postgres, uriFile: password, uriVault: {path: p, key: k}}\n",
+		"no key":         vaultBlock + "store: {driver: postgres, uriVault: {path: p}}\n",
+		"unsafe path":    vaultBlock + "store: {driver: postgres, uriVault: {path: ../p, key: k}}\n",
+		"plain http":     "vault: {address: http://vault.example, auth: {method: token, tokenFile: /t}}\n",
+		"unknown method": "vault: {address: https://vault.example, auth: {method: ldap}}\n",
+		"no role":        "vault: {address: https://vault.example, auth: {method: jwt, tokenFile: /t}}\n",
+		"missing CA":     "vault: {address: https://vault.example, caFile: missing, auth: {method: token, tokenFile: /t}}\n",
+		"zero timeout":   "vault: {address: https://vault.example, timeout: 0s, auth: {method: token, tokenFile: /t}}\n",
 	}
 
 	for name, config := range tests {

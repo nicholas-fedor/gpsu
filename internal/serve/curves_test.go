@@ -124,11 +124,11 @@ func TestLearner(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	servers := rosterOf(t, cfg.Targets[0].Control)
+	servers := rosterOf(t, controlOf(t, "a"))
 	chosen := fix.service.curves(past, servers)
 	fix.service.learner(&cfg, past, chosen, servers).Learn(t.Context())
 
-	revisions, err := past.store.Revisions(t.Context(), cfg.Targets[0].Control.Name, 1)
+	revisions, err := past.store.Revisions(t.Context(), "a", 1)
 	require.NoError(t, err)
 	assert.Empty(t, revisions)
 }

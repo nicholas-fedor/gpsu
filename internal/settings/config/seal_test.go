@@ -29,7 +29,7 @@ seal:
   keyFile: key
   previousKeyFiles: [old]
   previousKeyVault: [{path: gpsu/old-key, key: key}]
-` + notificationServer
+`
 
 	serve, err := LoadServe("config.yaml", filesOf(files))
 	require.NoError(t, err)
@@ -44,7 +44,7 @@ seal:
 		"previous, no key": "seal: {previousKeyFiles: [old]}\n",
 		"missing key file": "seal: {keyFile: missing}\n",
 	} {
-		files["config.yaml"] = config + notificationServer
+		files["config.yaml"] = config
 
 		_, err = LoadServe("config.yaml", filesOf(files))
 		require.ErrorIs(t, err, ErrInvalidSetting, name)

@@ -10,16 +10,23 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 )
 
@@ -207,29 +214,100 @@ func TestHandoffEndToEnd(t *testing.T) {
 	assert.False(t, server.Fans().Manual)
 }
 
+// idleFleet accepts every server and runs none. It lets a test store a
+// server before gpsu starts.
+type idleFleet struct{}
+
+// Add accepts a server.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Add(*fleet.Spec) error { return nil }
+
+// Replace accepts a server.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Replace(*fleet.Spec) error { return nil }
+
+// Remove accepts a server.
+//
+// Returns:
+//   - error: always nil.
+func (idleFleet) Remove(string) error { return nil }
+
+// Names returns no names.
+//
+// Returns:
+//   - []string: always nil.
+func (idleFleet) Names() []string { return nil }
+
+// storeServer stores a server in a new database with its password sealed.
+//
+// Parameters:
+//   - t: the test.
+//   - path: the database file.
+//   - keyMaterial: the seal key.
+//   - settings: the server.
+func storeServer(t *testing.T, path string, keyMaterial secret.Secret, settings *config.Server) {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, path)
+	require.NoError(t, err)
+
+	defer func() { require.NoError(t, database.Close()) }()
+
+	key, err := seal.NewKey(keyMaterial)
+	require.NoError(t, err)
+
+	stock := inventory.New(inventory.Config{
+		Store: database, Fleet: idleFleet{}, Keys: seal.NewKeyring(key), Secrets: nil, Log: discard{}, Now: time.Now,
+		Observe: false,
+	})
+
+	_, err = stock.Create(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin},
+		&inventory.Change{Password: "calvin", Settings: *settings})
+	require.NoError(t, err)
+}
+
+// discard drops every message.
+type discard struct{}
+
+// Debug drops a message.
+func (discard) Debug(context.Context, string, ...any) {}
+
+// Info drops a message.
+func (discard) Info(context.Context, string, ...any) {}
+
+// Warn drops a message.
+func (discard) Warn(context.Context, string, ...any) {}
+
 // TestServeEndToEnd covers gpsu serve through the real command tree, a lanplus
-// session, and a fake BMC. The fans are taken over. On stop, they are handed
-// back and the session is closed before execute returns.
+// session, and a fake BMC. The server comes from the database. Its sealed
+// password logs in. The fans are taken over. On stop, they are handed back
+// and the session is closed before execute returns.
 func TestServeEndToEnd(t *testing.T) {
 	t.Parallel()
 
 	server := startBMC(t)
 	dir := t.TempDir()
-	passwordFile := filepath.Join(dir, "password")
+	keyFile := filepath.Join(dir, "seal-key")
 	configFile := filepath.Join(dir, "config.yaml")
+	database := filepath.Join(dir, "gpsu.db")
+	key := strings.Repeat("k", 48)
+	hourly := time.Hour
 
-	require.NoError(t, os.WriteFile(passwordFile, []byte("calvin\n"), 0o600))
+	storeServer(t, database, secret.Secret(key), &config.Server{
+		Name: "r730xd", Host: server.Addr(), Username: "gpsu", Template: "r730xd-legacy", Interval: &hourly,
+	})
+
+	require.NoError(t, os.WriteFile(keyFile, []byte(key+"\n"), 0o600))
 	require.NoError(t, os.WriteFile(configFile, []byte(`metrics:
   listen: 127.0.0.1:0
 store:
-  path: `+filepath.Join(dir, "gpsu.db")+`
-servers:
-  - name: r730xd
-    host: `+server.Addr()+`
-    username: gpsu
-    passwordFile: `+passwordFile+`
-    template: r730xd-legacy
-    interval: 1h
+  path: `+database+`
+seal:
+  keyFile: `+keyFile+`
 `), 0o600))
 
 	ctx, cancel := context.WithCancel(t.Context())

@@ -31,7 +31,7 @@ api:
     users:
       - {username: admin, role: admin, passwordHashFile: /run/secrets/admin}
       - {username: ops, role: operator, passwordHashVault: {path: gpsu/ops, key: hash}}
-` + apiServers,
+`,
 		"/run/secrets/admin": adminHash + "\n",
 		"password":           "p",
 	}))
@@ -62,7 +62,7 @@ func TestLoadServeLocalAndProvider(t *testing.T) {
   roles: {admins: [gpsu-admins]}
   local:
     users: [{username: breakglass, role: admin, passwordHashFile: hash}]
-` + apiServers,
+`,
 		"secret": "s", "hash": adminHash, "password": "p",
 	}))
 	require.NoError(t, err)
@@ -98,7 +98,7 @@ func TestLoadServeLocalRejects(t *testing.T) {
 			t.Parallel()
 
 			_, err := LoadServe("config.yaml", filesOf(map[string]string{
-				"config.yaml": test.api + "\n" + apiServers, "password": "p", "hash": adminHash,
+				"config.yaml": test.api, "password": "p", "hash": adminHash,
 			}))
 			require.ErrorIs(t, err, ErrInvalidSetting)
 			assert.ErrorContains(t, err, test.want)

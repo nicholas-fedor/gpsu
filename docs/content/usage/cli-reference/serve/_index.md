@@ -1,14 +1,14 @@
 ---
 title: "gpsu serve"
 linkTitle: "serve"
-description: "Control the fans of every configured server until stopped"
+description: "Control the fans of every server until stopped"
 type: docs
 ---
 
-Control the fans of every configured server until stopped
+Control the fans of every server until stopped
 
-Control the fans of every server in the configuration file. Serve
-Prometheus metrics at /metrics, liveness at /healthz, and readiness at /readyz.
+Control the fans of every server in gpsu's database. Serve Prometheus
+metrics at /metrics, liveness at /healthz, and readiness at /readyz.
 
 Each server's controller reads its temperatures every interval and picks a
 fan speed from its policy. It sets that speed within the configured hard

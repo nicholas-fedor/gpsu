@@ -22,10 +22,9 @@ services:
     volumes:
       - ./gpsu.yaml:/etc/gpsu/config.yaml:ro
       - ./data:/var/lib/gpsu
-    # Each server's password is its own secret. That server's passwordFile in
-    # gpsu.yaml names it.
+    # The seal key seals each server's iDRAC password in the database.
     secrets:
-      - idrac-password
+      - seal-key
       - admin-password-hash
     networks: [bmc, telemetry]
     ports:
@@ -97,8 +96,8 @@ networks:
   console:
 
 secrets:
-  idrac-password:
-    file: ./secrets/idrac-password
+  seal-key:
+    file: ./secrets/seal-key
   admin-password-hash:
     file: ./secrets/admin-password-hash
 

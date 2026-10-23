@@ -71,16 +71,7 @@ func (s *Serve) Resolve(lookupEnv config.LookupEnv, readFile config.ReadFile) (c
 		return config.Serve{}, fmt.Errorf("load configuration: %w", err)
 	}
 
-	if s.Observe {
-		for i := range serve.Targets {
-			serve.Targets[i].Control.Observe = true
-		}
-	}
-
-	err = serve.Validate()
-	if err != nil {
-		return config.Serve{}, err //nolint:wrapcheck // The error names its setting.
-	}
+	serve.Observe = s.Observe
 
 	return serve, nil
 }

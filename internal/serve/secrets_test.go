@@ -64,8 +64,8 @@ func kvServer(t *testing.T, secrets map[string]string) *vault.Config {
 }
 
 // TestOpenSecrets covers reading the secrets a configuration keeps in Vault.
-// The URI, the client secret, and a local account's hash are filled in. Each
-// password gets a source that reads it again at each login.
+// The URI, the client secret, and a local account's hash are filled in. The
+// client stays open for the servers' passwords.
 func TestOpenSecrets(t *testing.T) {
 	t.Parallel()
 
@@ -82,9 +82,8 @@ func TestOpenSecrets(t *testing.T) {
 			{HashRef: &vault.Ref{Mount: "secret", Path: "hash", Key: "value"}, Username: "admin", Role: "admin", Hash: ""},
 		}},
 	}
-	cfg.Targets[0].PasswordRef = &vault.Ref{Mount: "secret", Path: "bmc", Key: "value"}
 
-	closeSecrets, err := fix.service.openSecrets(t.Context(), &cfg)
+	client, closeSecrets, err := fix.service.openSecrets(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(closeSecrets)
 
@@ -92,7 +91,7 @@ func TestOpenSecrets(t *testing.T) {
 	assert.Equal(t, secret.Secret("client-secret"), cfg.API.Auth.Web.Secret)
 	assert.Equal(t, secret.Secret("$argon2id$v=19$m=19456,t=2,p=1$x$y"), cfg.API.Local.Users[0].Hash)
 
-	password, err := cfg.Targets[0].Session.Password.Resolve(t.Context())
+	password, err := client.Secret(vault.Ref{Mount: "secret", Path: "bmc", Key: "value"}).Resolve(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, secret.Secret("calvin"), password)
 }
@@ -104,11 +103,11 @@ func TestOpenSecretsFails(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 	cfg.Vault = kvServer(t, nil)
-	cfg.Targets[0].PasswordRef = &vault.Ref{Mount: "secret", Path: "bmc", Key: "value"}
+	cfg.Store.URIRef = &vault.Ref{Mount: "secret", Path: "uri", Key: "value"}
 
 	err := fix.service.Serve(t.Context(), &cfg)
 	require.ErrorIs(t, err, vault.ErrNotFound)
-	assert.Contains(t, err.Error(), "servers a passwordVault")
+	assert.Contains(t, err.Error(), "store.uriVault")
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 }
 
@@ -118,8 +117,9 @@ func TestOpenSecretsNone(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 
-	closeSecrets, err := fix.service.openSecrets(t.Context(), &cfg)
+	client, closeSecrets, err := fix.service.openSecrets(t.Context(), &cfg)
 	require.NoError(t, err)
+	assert.Nil(t, client)
 
 	closeSecrets()
 }

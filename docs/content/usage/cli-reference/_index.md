@@ -48,6 +48,6 @@ gpsu [command]
 | [gpsu password](/usage/cli-reference/password/) | Work with the passwords of local accounts |
 | [gpsu password hash](/usage/cli-reference/password/hash/) | Hash a password for a local account |
 | [gpsu probe](/usage/cli-reference/probe/) | Log in to a BMC and report what it is and what its sensors read |
-| [gpsu serve](/usage/cli-reference/serve/) | Control the fans of every configured server until stopped |
+| [gpsu serve](/usage/cli-reference/serve/) | Control the fans of every server until stopped |
 | [gpsu status](/usage/cli-reference/status/) | Show who controls each server's fans and their latest readings |
 | [gpsu version](/usage/cli-reference/version/) | Print version |

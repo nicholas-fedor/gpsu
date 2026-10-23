@@ -1,0 +1,235 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package inventory
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// warnings keeps the warnings logged.
+type warnings struct {
+	// messages are the warnings in order.
+	messages []string
+
+	// mu guards messages.
+	mu sync.Mutex
+}
+
+// errBroken stands in for a store or fleet that fails.
+var errBroken = errors.New("broken")
+
+// admin is an admin who changes servers.
+var admin = Actor{Subject: "sam", Role: auth.RoleAdmin}
+
+// Debug discards a message.
+func (*warnings) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (*warnings) Info(context.Context, string, ...any) {}
+
+// Warn records a message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: unused.
+func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.messages = append(w.messages, msg)
+}
+
+// logged returns the warnings logged.
+//
+// Returns:
+//   - []string: the warnings in order.
+func (w *warnings) logged() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]string(nil), w.messages...)
+}
+
+// fixture is a service over a SQLite store and a mocked fleet.
+type fixture struct {
+	// service is the service.
+	service *Service
+
+	// database keeps the servers.
+	database *store.Store
+
+	// fleet is the mocked fleet.
+	fleet *mocks.MockFleet
+
+	// log keeps the warnings.
+	log *warnings
+}
+
+// newFixture returns a service over a fresh SQLite database.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *fixture: the service.
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	running, log := mocks.NewMockFleet(t), &warnings{messages: nil, mu: sync.Mutex{}}
+
+	return &fixture{
+		database: database, fleet: running, log: log,
+		service: New(Config{
+			Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now,
+			Observe: false,
+		}),
+	}
+}
+
+// key derives a seal key from a repeated character.
+//
+// Parameters:
+//   - t: the test.
+//   - character: the character repeated into the key.
+//
+// Returns:
+//   - *seal.Key: the key.
+func key(t *testing.T, character string) *seal.Key {
+	t.Helper()
+
+	derived, err := seal.NewKey(secret.Secret(strings.Repeat(character, 32)))
+	require.NoError(t, err)
+
+	return derived
+}
+
+// keyring returns a keyring of one key made of a repeated character.
+//
+// Parameters:
+//   - t: the test.
+//   - character: the character repeated into the key.
+//
+// Returns:
+//   - *seal.Keyring: the keyring.
+func keyring(t *testing.T, character string) *seal.Keyring {
+	t.Helper()
+
+	return seal.NewKeyring(key(t, character))
+}
+
+// settings returns a server's settings that set only what has no default.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - config.Server: the settings.
+func settings(name string) config.Server {
+	return config.Server{
+		Limits: config.LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil,
+		PasswordVault: nil, Name: name, Host: name + ".example", Username: "gpsu", Template: control.TemplateQuiet,
+		Privilege: "", CipherSuites: nil, Observe: false,
+	}
+}
+
+// add stores a server and lets the mocked fleet start it.
+//
+// Parameters:
+//   - t: the test.
+//   - f: the fixture.
+//   - name: the server's name.
+func add(t *testing.T, f *fixture, name string) {
+	t.Helper()
+
+	f.fleet.EXPECT().Add(mock.Anything).Return(nil).Once()
+
+	_, err := f.service.Create(t.Context(), admin, &Change{Password: "calvin", Settings: settings(name)})
+	require.NoError(t, err)
+}
+
+// TestGetAndListUnreadable covers a stored server whose settings do not
+// parse. Reading it is an invalid server.
+func TestGetAndListUnreadable(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	require.NoError(t, f.database.CreateServer(t.Context(), &store.Server{
+		Created: time.Now(), Updated: time.Now(), Name: "r730xd", Settings: "{", KeyID: "", CreatedBy: "sam",
+		UpdatedBy: "sam", SealedPassword: nil,
+	}))
+
+	_, err := f.service.Get(t.Context(), "r730xd")
+	require.ErrorIs(t, err, ErrInvalid)
+
+	_, err = f.service.List(t.Context())
+	require.ErrorIs(t, err, ErrInvalid)
+}
+
+// TestReadsFail covers a store that fails. Each read reports it.
+func TestReadsFail(t *testing.T) {
+	t.Parallel()
+
+	database := mocks.NewMockStore(t)
+	database.EXPECT().Server(mock.Anything, "r730xd").Return(store.Server{}, errBroken)
+	database.EXPECT().Servers(mock.Anything).Return(nil, errBroken)
+
+	log := &warnings{}
+	service := New(Config{
+		Store: database, Fleet: mocks.NewMockFleet(t), Keys: nil, Secrets: nil, Log: log, Now: time.Now,
+		Observe: false,
+	})
+
+	_, err := service.Get(t.Context(), "r730xd")
+	require.ErrorIs(t, err, errBroken)
+
+	_, err = service.List(t.Context())
+	require.ErrorIs(t, err, errBroken)
+
+	require.ErrorIs(t, service.Load(t.Context()), errBroken)
+
+	service.Sync(t.Context())
+	assert.Equal(t, []string{"Reading the servers failed"}, log.logged())
+}
+
+// TestLoadLeavesOutBrokenServers covers servers that cannot start. Each is
+// logged. The others still start. A password no key opens stays as it is.
+func TestLoadLeavesOutBrokenServers(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r720")
+	add(t, f, "r730xd")
+
+	f.service.cfg.Keys = keyring(t, "b")
+	f.fleet.EXPECT().Add(mock.Anything).Return(errBroken).Once()
+	f.fleet.EXPECT().Add(mock.Anything).Return(nil).Once()
+
+	require.NoError(t, f.service.Load(t.Context()))
+	assert.Equal(t, []string{
+		"A password was not sealed again", "A server did not start", "A password was not sealed again",
+	}, f.log.logged())
+}

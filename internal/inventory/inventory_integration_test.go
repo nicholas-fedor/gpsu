@@ -1,0 +1,500 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package inventory_test
+
+import (
+	"context"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+)
+
+// logger discards everything.
+type logger struct{}
+
+// Debug discards a message.
+func (logger) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (logger) Info(context.Context, string, ...any) {}
+
+// Warn discards a message.
+func (logger) Warn(context.Context, string, ...any) {}
+
+// recordingFleet keeps the servers it runs and what was asked of it.
+type recordingFleet struct {
+	// specs are the running servers by name.
+	specs map[string]*fleet.Spec
+
+	// calls lists "add name", "replace name", and "remove name" in order.
+	calls []string
+
+	// mu guards specs and calls.
+	mu sync.Mutex
+}
+
+// admin is an admin who changes servers.
+var admin = inventory.Actor{Subject: "sam", Role: auth.RoleAdmin}
+
+// Add runs a server.
+//
+// Parameters:
+//   - spec: the server.
+//
+// Returns:
+//   - error: [fleet.ErrExists] for a server it runs.
+func (f *recordingFleet) Add(spec *fleet.Spec) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if _, ok := f.specs[spec.Control.Name]; ok {
+		return fleet.ErrExists
+	}
+
+	f.specs[spec.Control.Name] = spec
+	f.calls = append(f.calls, "add "+spec.Control.Name)
+
+	return nil
+}
+
+// Replace runs a server with new settings.
+//
+// Parameters:
+//   - spec: the server.
+//
+// Returns:
+//   - error: [fleet.ErrUnknown] for a server it does not run.
+func (f *recordingFleet) Replace(spec *fleet.Spec) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if _, ok := f.specs[spec.Control.Name]; !ok {
+		return fleet.ErrUnknown
+	}
+
+	f.specs[spec.Control.Name] = spec
+	f.calls = append(f.calls, "replace "+spec.Control.Name)
+
+	return nil
+}
+
+// Remove stops a server.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - error: [fleet.ErrUnknown] for a server it does not run.
+func (f *recordingFleet) Remove(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if _, ok := f.specs[name]; !ok {
+		return fleet.ErrUnknown
+	}
+
+	delete(f.specs, name)
+	f.calls = append(f.calls, "remove "+name)
+
+	return nil
+}
+
+// Names returns the running servers' names in order.
+//
+// Returns:
+//   - []string: the names.
+func (f *recordingFleet) Names() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Sorted(maps.Keys(f.specs))
+}
+
+// spec returns a running server.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - *fleet.Spec: the server, or nil.
+func (f *recordingFleet) spec(name string) *fleet.Spec {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.specs[name]
+}
+
+// harness is an inventory over a SQLite store and a recording fleet.
+type harness struct {
+	// stock is the inventory.
+	stock *inventory.Service
+
+	// database keeps the servers.
+	database *store.Store
+
+	// fleet runs them.
+	fleet *recordingFleet
+}
+
+// keyOf derives a seal key from repeated characters.
+//
+// Parameters:
+//   - t: the test.
+//   - character: the character repeated into the key.
+//
+// Returns:
+//   - *seal.Key: the key.
+func keyOf(t *testing.T, character string) *seal.Key {
+	t.Helper()
+
+	key, err := seal.NewKey(secret.Secret(strings.Repeat(character, 32)))
+	require.NoError(t, err)
+
+	return key
+}
+
+// newHarness returns an inventory over a fresh SQLite database.
+//
+// Parameters:
+//   - t: the test.
+//   - keys: seal the passwords, or nil for none.
+//
+// Returns:
+//   - *harness: the inventory.
+func newHarness(t *testing.T, keys *seal.Keyring) *harness {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	return reopen(database, keys)
+}
+
+// reopen returns an inventory over an existing database and a new fleet. It
+// stands in for gpsu starting again.
+//
+// Parameters:
+//   - database: the database.
+//   - keys: seal the passwords, or nil for none.
+//
+// Returns:
+//   - *harness: the inventory.
+func reopen(database *store.Store, keys *seal.Keyring) *harness {
+	running := &recordingFleet{specs: map[string]*fleet.Spec{}, calls: nil, mu: sync.Mutex{}}
+
+	return &harness{
+		database: database, fleet: running,
+		stock: inventory.New(inventory.Config{
+			Store: database, Fleet: running, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Observe: false,
+		}),
+	}
+}
+
+// settings returns a server's settings that set only what has no default.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - config.Server: the settings.
+func settings(name string) config.Server {
+	return config.Server{
+		Limits: config.LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil,
+		PasswordVault: nil, Name: name, Host: name + ".example", Username: "gpsu", Template: control.TemplateQuiet,
+		Privilege: "", CipherSuites: nil, Observe: false,
+	}
+}
+
+// password resolves a running server's password.
+//
+// Parameters:
+//   - t: the test.
+//   - spec: the server.
+//
+// Returns:
+//   - secret.Secret: the password.
+func password(t *testing.T, spec *fleet.Spec) secret.Secret {
+	t.Helper()
+
+	require.NotNil(t, spec)
+
+	value, err := spec.Session.Password.Resolve(t.Context())
+	require.NoError(t, err)
+
+	return value
+}
+
+// add stores a server with a sealed password and starts it.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the inventory.
+//   - name: the server's name.
+func add(t *testing.T, h *harness, name string) {
+	t.Helper()
+
+	_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings(name)})
+	require.NoError(t, err)
+}
+
+// TestInventoryLifecycle covers a server's life. Adding it seals its
+// password and starts its controller. Changing it restarts the controller
+// and keeps the password. Removing it stops the controller. Each change is
+// audited without the password.
+func TestInventoryLifecycle(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+
+	added, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings("r730xd")})
+	require.NoError(t, err)
+	assert.True(t, added.Sealed)
+	assert.Equal(t, "sam", added.CreatedBy)
+	assert.Equal(t, secret.Secret("calvin"), password(t, h.fleet.spec("r730xd")))
+
+	row, err := h.database.Server(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.NotContains(t, string(row.SealedPassword), "calvin")
+	assert.NotContains(t, row.Settings, "calvin")
+
+	changed := settings("r730xd")
+	changed.Hysteresis, changed.Observe = new(1.0), true
+
+	updated, err := h.stock.Update(t.Context(), admin, "r730xd", &inventory.Change{Password: "", Settings: changed})
+	require.NoError(t, err)
+	assert.Equal(t, "r730xd", updated.Settings.Name)
+	assert.True(t, h.fleet.spec("r730xd").Control.Observe)
+	assert.InDelta(t, 1, h.fleet.spec("r730xd").Control.Policy.Hysteresis, 0)
+	assert.Equal(t, secret.Secret("calvin"), password(t, h.fleet.spec("r730xd")), "the sealed password stays")
+
+	_, err = h.stock.Update(t.Context(), admin, "r730xd", &inventory.Change{Password: "hunter2", Settings: changed})
+	require.NoError(t, err)
+	assert.Equal(t, secret.Secret("hunter2"), password(t, h.fleet.spec("r730xd")))
+
+	listed, err := h.stock.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "r730xd.example", listed[0].Settings.Host)
+
+	require.NoError(t, h.stock.Delete(t.Context(), admin, "r730xd"))
+	assert.Empty(t, h.fleet.Names())
+
+	_, err = h.stock.Get(t.Context(), "r730xd")
+	require.ErrorIs(t, err, inventory.ErrUnknown)
+
+	assert.Equal(t, []string{"add r730xd", "replace r730xd", "replace r730xd", "remove r730xd"}, h.fleet.calls)
+
+	events, err := h.database.Events(t.Context(), 10)
+	require.NoError(t, err)
+	require.Len(t, events, 4)
+
+	details := make([]string, 0, len(events))
+	for _, event := range slices.Backward(events) {
+		assert.Equal(t, "sam", event.Actor)
+		assert.Equal(t, "r730xd", event.Server)
+		details = append(details, event.Action+": "+event.Detail)
+	}
+
+	assert.Equal(t, []string{
+		"server-add: Added at r730xd.example on the quiet template",
+		"server-change: Changed hysteresis, observe",
+		"server-change: Changed password",
+		"server-remove: Removed",
+	}, details)
+}
+
+// TestInventoryRefuses covers each change the inventory refuses. Nothing is
+// stored and no controller starts.
+func TestInventoryRefuses(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	add(t, h, "r730xd")
+
+	viewer := inventory.Actor{Subject: "lee", Role: auth.RoleOperator}
+	unknownTemplate := settings("r720")
+	unknownTemplate.Template = "loud"
+	inVault := settings("r720")
+	inVault.PasswordVault = &config.VaultSecret{Mount: "", Path: "gpsu/r720", Key: "password"}
+
+	tests := map[string]struct {
+		change func() error
+		want   error
+	}{
+		"operator adds": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), viewer, &inventory.Change{Password: "p", Settings: settings("r720")})
+
+				return err
+			},
+			want: inventory.ErrForbidden,
+		},
+		"operator changes": {
+			change: func() error {
+				_, err := h.stock.Update(t.Context(), viewer, "r730xd", &inventory.Change{Password: "", Settings: settings("")})
+
+				return err
+			},
+			want: inventory.ErrForbidden,
+		},
+		"operator removes": {
+			change: func() error { return h.stock.Delete(t.Context(), viewer, "r730xd") },
+			want:   inventory.ErrForbidden,
+		},
+		"name taken": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "p", Settings: settings("r730xd")})
+
+				return err
+			},
+			want: inventory.ErrExists,
+		},
+		"unknown template": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "p", Settings: unknownTemplate})
+
+				return err
+			},
+			want: inventory.ErrInvalid,
+		},
+		"no password": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "", Settings: settings("r720")})
+
+				return err
+			},
+			want: inventory.ErrPassword,
+		},
+		"password and Vault": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "p", Settings: inVault})
+
+				return err
+			},
+			want: inventory.ErrPassword,
+		},
+		"Vault without a vault block": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "", Settings: inVault})
+
+				return err
+			},
+			want: inventory.ErrPassword,
+		},
+		"renamed": {
+			change: func() error {
+				_, err := h.stock.Update(t.Context(), admin, "r730xd", &inventory.Change{Password: "", Settings: settings("r720")})
+
+				return err
+			},
+			want: inventory.ErrInvalid,
+		},
+		"unknown server changed": {
+			change: func() error {
+				_, err := h.stock.Update(t.Context(), admin, "r720", &inventory.Change{Password: "", Settings: settings("")})
+
+				return err
+			},
+			want: inventory.ErrUnknown,
+		},
+		"unknown server removed": {
+			change: func() error { return h.stock.Delete(t.Context(), admin, "r720") },
+			want:   inventory.ErrUnknown,
+		},
+	}
+
+	t.Cleanup(func() {
+		assert.Equal(t, []string{"r730xd"}, h.fleet.Names())
+
+		listed, err := h.stock.List(context.WithoutCancel(t.Context()))
+		require.NoError(t, err)
+		assert.Len(t, listed, 1)
+	})
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			require.ErrorIs(t, test.change(), test.want)
+		})
+	}
+}
+
+// TestInventoryWithoutKey covers gpsu without a seal key. A typed password
+// has nowhere to go.
+func TestInventoryWithoutKey(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, nil)
+
+	_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings("r730xd")})
+	require.ErrorIs(t, err, inventory.ErrPassword)
+}
+
+// TestInventoryLoad covers gpsu starting again. Every stored server starts.
+// A password sealed under a previous key is sealed again under the current
+// one and still opens.
+func TestInventoryLoad(t *testing.T) {
+	t.Parallel()
+
+	old, current := keyOf(t, "a"), keyOf(t, "b")
+	h := newHarness(t, seal.NewKeyring(old))
+
+	add(t, h, "r720")
+	add(t, h, "r730xd")
+
+	again := reopen(h.database, seal.NewKeyring(current, old))
+	require.NoError(t, again.stock.Load(t.Context()))
+	assert.Equal(t, []string{"r720", "r730xd"}, again.fleet.Names())
+
+	row, err := h.database.Server(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.Equal(t, current.ID(), row.KeyID, "sealed again under the current key")
+
+	onlyCurrent := reopen(h.database, seal.NewKeyring(current))
+	require.NoError(t, onlyCurrent.stock.Load(t.Context()))
+	assert.Equal(t, secret.Secret("calvin"), password(t, onlyCurrent.fleet.spec("r730xd")))
+}
+
+// TestInventorySync covers a restore that replaces the stored servers. The
+// fleet then runs what the store holds. A server gone from the store stops.
+// One that stays restarts with its stored settings. A new one starts.
+func TestInventorySync(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+
+	add(t, h, "r720")
+	add(t, h, "r730xd")
+
+	r740, err := h.database.Server(t.Context(), "r720")
+	require.NoError(t, err)
+
+	r740.Name = "r740"
+	require.NoError(t, h.database.DeleteServer(t.Context(), "r720"))
+	require.NoError(t, h.database.CreateServer(t.Context(), &r740))
+
+	h.fleet.calls = nil
+	h.stock.Forget()
+
+	assert.Equal(t, []string{"r730xd", "r740"}, h.fleet.Names())
+	assert.Equal(t, []string{"remove r720", "replace r730xd", "add r740"}, h.fleet.calls)
+}

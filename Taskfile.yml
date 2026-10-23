@@ -262,9 +262,9 @@ tasks:
     dir: build/docker/dev
     preconditions:
       - sh: test -f gpsu.yaml
-        msg: "Copy build/docker/dev/gpsu.example.yaml to gpsu.yaml and set your iDRAC first"
-      - sh: test -f secrets/idrac-password
-        msg: "Put the iDRAC password in build/docker/dev/secrets/idrac-password first"
+        msg: "Copy build/docker/dev/gpsu.example.yaml to gpsu.yaml first"
+      - sh: test -f secrets/seal-key
+        msg: "Make the seal key first: openssl rand -base64 48 > build/docker/dev/secrets/seal-key"
       - sh: test -f secrets/admin-password-hash
         msg: "Hash the web UI's admin password first: go run . password hash > build/docker/dev/secrets/admin-password-hash"
     cmds:
