@@ -43,7 +43,7 @@ Each server takes either a `template` or its own `policy`. The templates are `qu
 
 | Setting | Purpose |
 |---|---|
-| `interval` | The time between control ticks with a default of `10s` |
+| `interval` | The time between control ticks with a default of `5s`. An iDRAC8 refreshes its CPU temperatures and fan speeds every 5 seconds. |
 | `limits` | Overrides of the default hard limits field by field |
 | `sensors` | The temperature sensors to use in place of the defaults |
 | `cipherSuites` | The IPMI cipher suites to propose in order of preference |

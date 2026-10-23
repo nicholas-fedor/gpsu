@@ -103,8 +103,10 @@ const (
 	// DefaultMetricsListen is the metrics and health listener's address.
 	DefaultMetricsListen = ":9465"
 
-	// DefaultInterval is the time between control ticks.
-	DefaultInterval = 10 * time.Second
+	// DefaultInterval is the time between control ticks. An iDRAC8 refreshes
+	// its CPU temperatures and fan speeds every 5 seconds. A shorter interval
+	// reads the same values again.
+	DefaultInterval = 5 * time.Second
 
 	// DefaultStorePath is the SQLite database file on the persistent volume.
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
