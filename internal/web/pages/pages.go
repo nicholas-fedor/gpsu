@@ -88,6 +88,12 @@ type Accounts interface {
 	account.Accounts
 }
 
+// Themes picks and lists the themes.
+type Themes interface {
+	frame.Themes
+	account.Themes
+}
+
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
@@ -127,6 +133,9 @@ type Deps struct {
 	// Accounts adds local accounts, or is nil without them.
 	Accounts Accounts
 
+	// Themes picks and lists the themes.
+	Themes Themes
+
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL string
 
@@ -165,7 +174,8 @@ func New(deps *Deps) *Pages {
 //   - guards: the session, CSRF, and sign-in handlers, in order.
 func (s *Pages) Register(router fiber.Router, guards ...any) {
 	shared := frame.New(frame.Deps{
-		Users: s.deps.Users, Overrides: s.deps.Overrides, Live: s.deps.Live, Configs: s.deps.Configs,
+		Users: s.deps.Users, Overrides: s.deps.Overrides, Themes: s.deps.Themes, Live: s.deps.Live,
+		Configs: s.deps.Configs,
 	})
 	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Events: s.deps.History}
 	routes := frame.NewRouter(router, guards...)
@@ -184,8 +194,8 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Dashboards: s.deps.Dashboards, Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
 	account.New(account.Deps{
-		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Defaults: s.deps.Defaults, Live: s.deps.Live,
-		Accounts: s.deps.Accounts,
+		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Themes: s.deps.Themes,
+		Defaults: s.deps.Defaults, Live: s.deps.Live, Accounts: s.deps.Accounts,
 	}).Register(routes)
 	users.New(users.Deps{
 		Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Defaults: s.deps.Defaults, Live: s.deps.Live,

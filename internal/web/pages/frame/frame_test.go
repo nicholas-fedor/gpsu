@@ -4,6 +4,7 @@
 package frame
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -49,8 +51,24 @@ func serve(t *testing.T, preferences *users.Preferences, target string) (int, st
 	overrides := mocks.NewMockOverrides(t)
 	overrides.EXPECT().Get("r730xd").Return(nil).Maybe()
 
+	themes := mocks.NewMockThemes(t)
+	themes.EXPECT().Pick(mock.Anything, mock.Anything).RunAndReturn(
+		func(_ context.Context, choice theme.Choice) (theme.Selection, error) {
+			light, _ := theme.BuiltinTheme("github-light")
+			dark, _ := theme.BuiltinTheme("dracula")
+			mode := choice.Mode
+			if mode == "" {
+				mode = theme.ModeSystem
+			}
+
+			return theme.Selection{
+				Light: &theme.Entry{Theme: light, Hash: "l1"}, Dark: &theme.Entry{Theme: dark, Hash: "d1"}, Mode: mode,
+			}, nil
+		},
+	).Maybe()
+
 	shared := New(Deps{
-		Users: people, Overrides: overrides, Live: live.New([]live.Server{{Name: "r730xd"}}),
+		Users: people, Overrides: overrides, Themes: themes, Live: live.New([]live.Server{{Name: "r730xd"}}),
 		Configs: map[string]control.Config{"r730xd": {Name: "r730xd"}},
 	})
 	caller := users.Caller{
@@ -83,29 +101,31 @@ func serve(t *testing.T, preferences *users.Preferences, target string) (int, st
 	return response.StatusCode, string(body)
 }
 
-// TestPage covers the shell around a page. The system theme follows the
-// device and any other theme is the user's. The sidebar lists each server. A
+// TestPage covers the shell around a page. The system mode links both of
+// the user's themes, each under its media query. A dark mode links only the
+// dark theme and marks the page dark. The sidebar lists each server. A
 // failure to read the preferences is answered.
 func TestPage(t *testing.T) {
 	t.Parallel()
 
-	for theme, want := range map[users.Theme]string{users.ThemeSystem: "", users.ThemeDark: `data-theme="dark"`} {
-		preferences := users.DefaultPreferences()
-		preferences.Theme = theme
+	preferences := users.DefaultPreferences()
 
-		code, body := serve(t, &preferences, "/overview")
-		require.Equal(t, http.StatusOK, code)
-		assert.Contains(t, body, "<p>content</p>")
-		assert.Contains(t, body, `href="/servers/r730xd"`)
+	code, body := serve(t, &preferences, "/overview")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, "<p>content</p>")
+	assert.Contains(t, body, `href="/servers/r730xd"`)
+	assert.NotContains(t, body, "data-theme")
+	assert.Contains(t, body, `href="/themes/github-light.css?v=l1" media="(prefers-color-scheme: light)"`)
+	assert.Contains(t, body, `href="/themes/dracula.css?v=d1" media="(prefers-color-scheme: dark)"`)
 
-		if want == "" {
-			assert.NotContains(t, body, "data-theme", "%+v", theme)
-		} else {
-			assert.Contains(t, body, want, "%+v", theme)
-		}
-	}
+	preferences.Mode = theme.ModeDark
 
-	code, _ := serve(t, nil, "/overview")
+	_, body = serve(t, &preferences, "/overview")
+	assert.Contains(t, body, `data-theme="dark"`)
+	assert.Contains(t, body, `<link rel="stylesheet" href="/themes/dracula.css?v=d1">`)
+	assert.NotContains(t, body, "github-light")
+
+	code, _ = serve(t, nil, "/overview")
 	assert.Equal(t, http.StatusInternalServerError, code)
 }
 

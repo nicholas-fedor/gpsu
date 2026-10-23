@@ -23,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web"
@@ -100,6 +101,7 @@ func (s *Service) openSite(
 	readings := charts.New(charts.Config{
 		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
 	})
+	themes := theme.New(theme.Config{Store: past.store, Log: s.log, Now: s.now})
 
 	return &site{
 		log: s.log,
@@ -116,7 +118,8 @@ func (s *Service) openSite(
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
 			Status:    s.statusOf(cfg, past, tracker),
-			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen}, nil),
+			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen, themes}, nil),
+			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			Notifications: notifications,
 			BackupPlan: pages.BackupPlan{

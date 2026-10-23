@@ -4,6 +4,7 @@
 package uitest
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -22,9 +23,25 @@ import (
 func Render(tb testing.TB, component templ.Component) string {
 	tb.Helper()
 
+	return RenderIn(tb.Context(), tb, component)
+}
+
+// RenderIn renders a component with a context. It fails the test on an
+// error.
+//
+// Parameters:
+//   - ctx: the context the component reads.
+//   - tb: the test.
+//   - component: the component.
+//
+// Returns:
+//   - string: the HTML.
+func RenderIn(ctx context.Context, tb testing.TB, component templ.Component) string {
+	tb.Helper()
+
 	var html strings.Builder
 
-	require.NoError(tb, component.Render(tb.Context(), &html))
+	require.NoError(tb, component.Render(ctx, &html))
 
 	return html.String()
 }

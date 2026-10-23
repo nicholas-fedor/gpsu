@@ -21,7 +21,7 @@ func testView() View {
 	return View{
 		Name: "Alex Kim", Email: "alex@example.com", Role: "Operator", RoleTone: ui.ToneInfo,
 		RoleFrom: "From your groups", CSRFToken: "token", AskAdmin: true,
-		Preferences: Preferences{Theme: "dark", Temperature: "celsius", Clock: "24h", Live: true},
+		Preferences: Preferences{Mode: "dark", Temperature: "celsius", Clock: "24h", Live: true},
 		Abilities: []Ability{
 			{Label: "Chart temperatures, fans, and power", Note: "Up to 30 days back.", Granted: true},
 			{Label: "See connection health", Note: "", Granted: false},

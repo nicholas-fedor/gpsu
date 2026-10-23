@@ -243,7 +243,7 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 
 	var html strings.Builder
 
-	err := layout.Live(update).Render(ctx, &html)
+	err := layout.Live(update).Render(ctx, &html) //nolint:contextcheck // A templ component renders with this ctx.
 	if err != nil {
 		return "", fmt.Errorf("render live update: %w", err)
 	}

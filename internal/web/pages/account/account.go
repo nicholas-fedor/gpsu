@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -151,6 +152,29 @@ type Dashboards interface {
 	List(ctx context.Context, caller dashboards.Caller) ([]dashboards.Dashboard, error)
 }
 
+// Themes lists the themes a user may pick.
+type Themes interface {
+	// Catalog returns every theme.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []theme.Entry: the themes.
+	//   - error: a failed query.
+	Catalog(ctx context.Context) ([]theme.Entry, error)
+
+	// Defaults returns the site's default themes.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - theme.Choice: the defaults.
+	//   - error: a failed query.
+	Defaults(ctx context.Context) (theme.Choice, error)
+}
+
 // Deps are what the page draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -161,6 +185,9 @@ type Deps struct {
 
 	// Dashboards lists the dashboards to start on.
 	Dashboards Dashboards
+
+	// Themes lists the themes to pick from.
+	Themes Themes
 
 	// Defaults are the choices of an API token's lifetime.
 	Defaults Defaults

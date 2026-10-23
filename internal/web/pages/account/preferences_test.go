@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
@@ -27,7 +28,8 @@ func TestSavePreferences(t *testing.T) {
 
 	h := newFixture(t, auth.RoleViewer)
 	want := users.Preferences{
-		Theme: users.ThemeDark, Temperature: users.Fahrenheit, Clock: users.Clock12, TimeZone: "Europe/Berlin",
+		Mode: theme.ModeDark, LightTheme: "", DarkTheme: "dracula", Temperature: users.Fahrenheit, Clock: users.Clock12,
+		TimeZone:       "Europe/Berlin",
 		StartDashboard: "fleet", DefaultRange: access.RangeHour, Live: false,
 	}
 	h.users.EXPECT().SavePreferences(mock.Anything, "viewer", want).Return(nil).Once()
@@ -36,7 +38,7 @@ func TestSavePreferences(t *testing.T) {
 	h.users.EXPECT().SavePreferences(mock.Anything, "viewer", mock.Anything).Return(errors.New("gone")).Once()
 
 	form := url.Values{
-		"theme": {"dark"}, "temperature": {"fahrenheit"}, "clock": {"12h"}, "timeZone": {"Europe/Berlin"},
+		"mode": {"dark"}, "darkTheme": {"dracula"}, "temperature": {"fahrenheit"}, "clock": {"12h"}, "timeZone": {"Europe/Berlin"},
 		"startDashboard": {"fleet"}, "defaultRange": {"1h"},
 	}
 
@@ -52,6 +54,7 @@ func TestSavePreferences(t *testing.T) {
 	assert.Contains(t, reply.Body, "The preferences were not saved. The clock must be 24h or 12h.")
 	assert.Contains(t, reply.Body, `value="fahrenheit" checked`, "the form shows what was sent")
 	assert.Contains(t, reply.Body, `name="live" value="on" checked`)
+	assert.Contains(t, reply.Body, `<option value="dracula" selected>`)
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/account/preferences", form).Status)
 }

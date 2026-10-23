@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -88,7 +89,7 @@ func newApp(t *testing.T) (*App, recorder) {
 			Access: roles, Store: database, Now: time.Now, Log: log, SessionLifetime: time.Hour,
 		}),
 		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil), Configs: nil, PublicURL: public,
-		TrustedProxies: nil,
+		TrustedProxies: nil, Themes: theme.New(theme.Config{Store: database, Log: log, Now: time.Now}),
 	}), log
 }
 

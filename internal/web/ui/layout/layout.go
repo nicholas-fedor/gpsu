@@ -9,16 +9,13 @@ import (
 )
 
 // Shell is what every signed-in page shares. It holds the sidebar and the
-// signed-in user. It also holds the page's theme.
+// signed-in user. The request's context carries the page's themes.
 type Shell struct {
 	// Title is the page's title.
 	Title string
 
 	// Version is gpsu's version. It shows beside gpsu's name.
 	Version string
-
-	// Theme is "light" or "dark", or "" to follow the device.
-	Theme string
 
 	// Active names the sidebar entry of the page. Examples are "overview" and
 	// a server's name.

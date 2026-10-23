@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
@@ -46,11 +47,28 @@ func (s *Page) preferencesForm(
 		return accountUI.Preferences{}, fmt.Errorf("list dashboards: %w", err)
 	}
 
+	entries, err := s.deps.Themes.Catalog(c.Context())
+	if err != nil {
+		return accountUI.Preferences{}, fmt.Errorf("list themes: %w", err)
+	}
+
+	defaults, err := s.deps.Themes.Defaults(c.Context())
+	if err != nil {
+		return accountUI.Preferences{}, fmt.Errorf("read default themes: %w", err)
+	}
+
+	mode := chosen.Mode
+	if mode == "" {
+		mode = defaults.Mode
+	}
+
 	form := accountUI.Preferences{
-		Theme: string(chosen.Theme), Temperature: string(chosen.Temperature), Clock: string(chosen.Clock),
-		TimeZone: chosen.TimeZone, StartDashboard: chosen.StartDashboard, DefaultRange: string(chosen.DefaultRange),
+		Mode: string(mode), LightTheme: chosen.LightTheme, DarkTheme: chosen.DarkTheme,
+		Temperature: string(chosen.Temperature), Clock: string(chosen.Clock), TimeZone: chosen.TimeZone,
+		StartDashboard: chosen.StartDashboard, DefaultRange: string(chosen.DefaultRange),
 		Zones: zoneOptions(chosen.TimeZone), Dashboards: []accountUI.Option{{Value: "", Label: "First dashboard"}},
-		Ranges: rangeOptions(view.Caller.Access), Live: chosen.Live,
+		Ranges: rangeOptions(view.Caller.Access), LightThemes: themeOptions(entries, defaults.Light, theme.Light),
+		DarkThemes: themeOptions(entries, defaults.Dark, theme.Dark), Live: chosen.Live,
 	}
 
 	for _, board := range boards {
@@ -70,7 +88,8 @@ func (s *Page) preferencesForm(
 //   - error: a failed statement, or a failure to write.
 func (s *Page) savePreferences(c fiber.Ctx) error {
 	sent := users.Preferences{
-		Theme: users.Theme(c.FormValue("theme")), Temperature: users.TemperatureUnit(c.FormValue("temperature")),
+		Mode: theme.Mode(c.FormValue("mode")), LightTheme: c.FormValue("lightTheme"),
+		DarkTheme: c.FormValue("darkTheme"), Temperature: users.TemperatureUnit(c.FormValue("temperature")),
 		Clock: users.Clock(c.FormValue("clock")), TimeZone: c.FormValue("timeZone"),
 		StartDashboard: c.FormValue("startDashboard"), DefaultRange: access.Range(c.FormValue("defaultRange")),
 		Live: c.FormValue("live") == "on",
@@ -104,6 +123,35 @@ func rangeOptions(policy access.Policy) []accountUI.Option {
 		if policy.Allows(span) {
 			options = append(options, accountUI.Option{Value: string(span), Label: span.Label()})
 		}
+	}
+
+	return options
+}
+
+// themeOptions lists the themes of a kind to choose from. The site's default
+// comes first under its own name.
+//
+// Parameters:
+//   - entries: every theme.
+//   - fallback: the site's default theme of the kind.
+//   - kind: light or dark.
+//
+// Returns:
+//   - []accountUI.Option: the themes.
+func themeOptions(entries []theme.Entry, fallback string, kind theme.Kind) []accountUI.Option {
+	options := []accountUI.Option{{Value: "", Label: "Site default"}}
+
+	for i := range entries {
+		entry := &entries[i].Theme
+		if entry.Kind != kind {
+			continue
+		}
+
+		if entry.ID == fallback {
+			options[0].Label = "Site default (" + entry.Name + ")"
+		}
+
+		options = append(options, accountUI.Option{Value: entry.ID, Label: entry.Name})
 	}
 
 	return options

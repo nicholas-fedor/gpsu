@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -37,6 +38,34 @@ type fixture struct {
 
 	// boards is the dashboards.
 	boards *mocks.MockDashboards
+
+	// themes is the themes to pick from.
+	themes *mocks.MockThemes
+}
+
+// builtinThemes returns themes that list gpsu's bundled themes with gpsu's
+// own as the defaults.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *mocks.MockThemes: the themes.
+func builtinThemes(t *testing.T) *mocks.MockThemes {
+	t.Helper()
+
+	builtins := theme.Builtins()
+
+	entries := make([]theme.Entry, 0, len(builtins))
+	for _, builtin := range builtins {
+		entries = append(entries, theme.Entry{Resolved: theme.Resolved{}, Theme: builtin, Hash: "h", CSS: nil})
+	}
+
+	themes := mocks.NewMockThemes(t)
+	themes.EXPECT().Catalog(mock.Anything).Return(entries, nil).Maybe()
+	themes.EXPECT().Defaults(mock.Anything).Return(theme.DefaultChoice(), nil).Maybe()
+
+	return themes
 }
 
 // choices returns the built-in API token choices.
@@ -83,7 +112,10 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
 	t.Helper()
 
-	h := &fixture{page: pagetest.New(t, role), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t)}
+	h := &fixture{
+		page: pagetest.New(t, role), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t),
+		themes: builtinThemes(t),
+	}
 	subject := string(role)
 
 	h.users.EXPECT().Get(mock.Anything, subject).Return(users.User{
@@ -99,8 +131,8 @@ func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
 	}, nil).Maybe()
 
 	New(Deps{
-		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub,
-		Accounts: local,
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Themes: h.themes, Defaults: choices(t),
+		Live: h.page.Hub, Accounts: local,
 	}).Register(h.page.Router())
 
 	return h
@@ -160,6 +192,19 @@ func TestShowFailures(t *testing.T) {
 			h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
 			h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, errors.New("gone"))
 		},
+		"themes": func(h *fixture) {
+			h.users.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam"}, nil)
+			h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
+			h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
+			h.themes.EXPECT().Catalog(mock.Anything).Return(nil, errors.New("gone"))
+		},
+		"default themes": func(h *fixture) {
+			h.users.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam"}, nil)
+			h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
+			h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
+			h.themes.EXPECT().Catalog(mock.Anything).Return(nil, nil)
+			h.themes.EXPECT().Defaults(mock.Anything).Return(theme.Choice{}, errors.New("gone"))
+		},
 		"tokens": func(h *fixture) {
 			h.users.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam"}, nil)
 			h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
@@ -169,9 +214,15 @@ func TestShowFailures(t *testing.T) {
 	} {
 		h := &fixture{
 			page: pagetest.New(t, auth.RoleViewer), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t),
+			themes: mocks.NewMockThemes(t),
 		}
 		fail(h)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
+		h.themes.EXPECT().Catalog(mock.Anything).Return(nil, nil).Maybe()
+		h.themes.EXPECT().Defaults(mock.Anything).Return(theme.DefaultChoice(), nil).Maybe()
+		New(Deps{
+			Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Themes: h.themes, Defaults: choices(t),
+			Live: h.page.Hub,
+		}).Register(h.page.Router())
 
 		assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/account").Status, name)
 	}
@@ -182,7 +233,10 @@ func TestShowFailures(t *testing.T) {
 func TestTokenChoicesFail(t *testing.T) {
 	t.Parallel()
 
-	h := &fixture{page: pagetest.New(t, auth.RoleViewer), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t)}
+	h := &fixture{
+		page: pagetest.New(t, auth.RoleViewer), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t),
+		themes: builtinThemes(t),
+	}
 	h.users.EXPECT().Get(mock.Anything, "viewer").Return(users.User{Name: "Sam"}, nil)
 	h.users.EXPECT().Logins(mock.Anything, "viewer").Return(nil, nil)
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
@@ -190,8 +244,10 @@ func TestTokenChoicesFail(t *testing.T) {
 
 	failing := mocks.NewMockDefaults(t)
 	failing.EXPECT().Tokens(mock.Anything).Return(defaults.Tokens{}, errors.New("gone"))
-	New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: failing, Live: h.page.Hub}).
-		Register(h.page.Router())
+	New(Deps{
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Themes: h.themes, Defaults: failing,
+		Live: h.page.Hub,
+	}).Register(h.page.Router())
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/account").Status)
 }

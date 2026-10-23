@@ -46,6 +46,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
@@ -291,6 +292,7 @@ func newSite(t *testing.T) *site {
 			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
 		}),
 		Sessions: store.NewSessions(database), Log: discard{}, Live: hub,
+		Themes: theme.New(theme.Config{Store: database, Log: discard{}, Now: time.Now}),
 		Status: status.New(status.Config{
 			Tracker: tracker, Database: database, Now: time.Now,
 			Servers: []status.Server{{Name: "r730xd", Address: "192.0.2.120"}},
@@ -763,7 +765,8 @@ func TestIntegrationAccount(t *testing.T) {
 
 	csrf := admin.csrf(t)
 	form := url.Values{
-		"_csrf": {csrf}, "theme": {"dark"}, "temperature": {"celsius"}, "clock": {"24h"}, "defaultRange": {"24h"},
+		"_csrf": {csrf}, "mode": {"dark"}, "darkTheme": {"dracula"}, "temperature": {"celsius"}, "clock": {"24h"},
+		"defaultRange": {"24h"},
 	}
 
 	response, _ = admin.send(t, http.MethodPost, "/account/preferences", form.Encode(), formHeader)
@@ -771,7 +774,17 @@ func TestIntegrationAccount(t *testing.T) {
 
 	_, body = admin.send(t, http.MethodGet, "/account?done=preferences", "", nil)
 	assert.Contains(t, body, `data-theme="dark"`)
+	assert.Contains(t, body, `href="/themes/dracula.css?v=`)
+	assert.NotContains(t, body, "gpsu-light.css", "a dark page links only its dark theme")
 	assert.Contains(t, body, "Preferences saved.")
+
+	sheet := regexp.MustCompile(`href="(/themes/dracula\.css\?v=[0-9a-f]+)"`).FindStringSubmatch(body)
+	require.Len(t, sheet, 2)
+
+	response, body = admin.send(t, http.MethodGet, sheet[1], "", nil)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, body, "--gpsu-surface: #282A36;")
+	assert.Equal(t, "public, max-age=31536000, immutable", response.Header.Get("Cache-Control"))
 
 	response, body = admin.send(t, http.MethodPost, "/account/tokens",
 		url.Values{"_csrf": {csrf}, "name": {"cron"}, "lifetime": {"168h0m0s"}}.Encode(), formHeader)
@@ -786,6 +799,8 @@ func TestIntegrationAccount(t *testing.T) {
 	response, body = admin.send(t, http.MethodPost, "/account/sign-out", url.Values{"_csrf": {csrf}}.Encode(), formHeader)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Contains(t, body, "Signed out")
+	assert.Contains(t, body, `href="/themes/gpsu-light.css?v=`, "a page before sign-in takes the site's themes")
+	assert.Contains(t, body, `href="/themes/gpsu-dark.css?v=`)
 
 	response, _ = admin.send(t, http.MethodGet, "/account", "", nil)
 	assert.Equal(t, http.StatusSeeOther, response.StatusCode, "the browser must sign in again")

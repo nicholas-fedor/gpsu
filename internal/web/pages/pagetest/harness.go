@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -162,11 +163,29 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 	})
 	harness.Users.EXPECT().Preferences(mock.Anything, string(role)).Return(users.DefaultPreferences(), nil).Maybe()
 
+	themes := mocks.NewMockThemes(t)
+	themes.EXPECT().Pick(mock.Anything, mock.Anything).Return(Selection(), nil).Maybe()
+
 	harness.Frame = frame.New(frame.Deps{
-		Users: harness.Users, Overrides: overrides, Live: harness.Hub, Configs: harness.Configs,
+		Users: harness.Users, Overrides: overrides, Themes: themes, Live: harness.Hub, Configs: harness.Configs,
 	})
 
 	return harness
+}
+
+// Selection returns gpsu's own themes in the system mode.
+//
+// Returns:
+//   - theme.Selection: the themes.
+func Selection() theme.Selection {
+	light, _ := theme.BuiltinTheme(theme.LightID)
+	dark, _ := theme.BuiltinTheme(theme.DarkID)
+
+	return theme.Selection{
+		Light: &theme.Entry{Resolved: light.Resolve(), Theme: light, Hash: "light", CSS: nil},
+		Dark:  &theme.Entry{Resolved: dark.Resolve(), Theme: dark, Hash: "dark", CSS: nil},
+		Mode:  theme.ModeSystem,
+	}
 }
 
 // Get requests a page.

@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/nicholas-fedor/gpsu/internal/password"
-	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -67,15 +66,7 @@ templ SetupGone(version string) {
 
 // card draws a signed-out page: one centered card under gpsu's mark.
 templ card(title string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ title } · gpsu</title>
-			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
-			<link rel="stylesheet" href={ assets.Path("app.css") }/>
-		</head>
+	@document(title, nil) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
 			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
 				<div class="flex items-center gap-2.5">
@@ -85,5 +76,5 @@ templ card(title string) {
 				{ children... }
 			</main>
 		</body>
-	</html>
+	}
 }

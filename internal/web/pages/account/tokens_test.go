@@ -84,12 +84,18 @@ func TestTokensCard(t *testing.T) {
 	}
 
 	for role, form := range map[auth.Role]bool{auth.RoleOperator: false, auth.RoleAdmin: true} {
-		h := &fixture{page: pagetest.New(t, role), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t)}
+		h := &fixture{
+			page: pagetest.New(t, role), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t),
+			themes: builtinThemes(t),
+		}
 		h.users.EXPECT().Get(mock.Anything, string(role)).Return(users.User{Name: "Alex", Role: role}, nil)
 		h.users.EXPECT().Logins(mock.Anything, string(role)).Return(nil, nil)
 		h.users.EXPECT().Tokens(mock.Anything, string(role)).Return(tokens, nil)
 		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return(nil, nil)
-		New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
+		New(Deps{
+			Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Themes: h.themes, Defaults: choices(t),
+			Live: h.page.Hub,
+		}).Register(h.page.Router())
 
 		body := h.page.Get(t, "/account").Body
 		assert.Contains(t, body, "id A", "%+v", role)

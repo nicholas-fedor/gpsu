@@ -4,6 +4,7 @@
 package users
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 )
 
 // TestPreferences covers a user's preferences. They are the defaults until
@@ -29,7 +31,8 @@ func TestPreferences(t *testing.T) {
 	assert.Equal(t, DefaultPreferences(), preferences)
 
 	saved := Preferences{
-		Theme: ThemeDark, Temperature: Fahrenheit, Clock: Clock12, TimeZone: "America/Los_Angeles",
+		Mode: theme.ModeDark, LightTheme: "github-light", DarkTheme: "dracula", Temperature: Fahrenheit, Clock: Clock12,
+		TimeZone:       "America/Los_Angeles",
 		StartDashboard: "abc", DefaultRange: access.RangeWeek, Live: false,
 	}
 	require.NoError(t, fix.service.SavePreferences(t.Context(), "sam", saved))
@@ -38,7 +41,7 @@ func TestPreferences(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, saved, preferences)
 
-	require.NoError(t, fix.store.PutPreferences(t.Context(), "sam", `{"theme":"neon"}`, time.Unix(0, 0)))
+	require.NoError(t, fix.store.PutPreferences(t.Context(), "sam", `{"mode":"neon"}`, time.Unix(0, 0)))
 
 	preferences, err = fix.service.Preferences(t.Context(), "sam")
 	require.NoError(t, err)
@@ -50,6 +53,7 @@ func TestPreferences(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Clock12, preferences.Clock)
 	assert.True(t, preferences.Live, "a field never saved keeps its default")
+	assert.Equal(t, theme.Choice{Mode: "", Light: "", Dark: ""}, preferences.Themes(), "the site's themes apply")
 }
 
 // TestSavePreferencesRefuses covers preferences gpsu cannot apply. Each is
@@ -61,7 +65,8 @@ func TestSavePreferencesRefuses(t *testing.T) {
 	fix.signIn(t, "sam", auth.RoleViewer)
 
 	for name, change := range map[string]func(*Preferences){
-		"theme":       func(p *Preferences) { p.Theme = "neon" },
+		"mode":        func(p *Preferences) { p.Mode = "neon" },
+		"theme":       func(p *Preferences) { p.DarkTheme = strings.Repeat("x", 65) },
 		"temperature": func(p *Preferences) { p.Temperature = "kelvin" },
 		"clock":       func(p *Preferences) { p.Clock = "36h" },
 		"range":       func(p *Preferences) { p.DefaultRange = "2w" },

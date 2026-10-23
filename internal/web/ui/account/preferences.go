@@ -5,8 +5,14 @@ package account
 
 // Preferences is the preferences form.
 type Preferences struct {
-	// Theme is the chosen theme.
-	Theme string
+	// Mode is the chosen mode: system, light, or dark.
+	Mode string
+
+	// LightTheme is the chosen light theme's ID, or "" for the site's.
+	LightTheme string
+
+	// DarkTheme is the chosen dark theme's ID, or "" for the site's.
+	DarkTheme string
 
 	// Temperature is the chosen temperature unit.
 	Temperature string
@@ -31,6 +37,12 @@ type Preferences struct {
 
 	// Ranges are the chart ranges the role may choose.
 	Ranges []Option
+
+	// LightThemes are the light themes to choose from.
+	LightThemes []Option
+
+	// DarkThemes are the dark themes to choose from.
+	DarkThemes []Option
 
 	// Live reports that pages update as readings arrive.
 	Live bool

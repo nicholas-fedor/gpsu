@@ -3,23 +3,12 @@
 
 package layout
 
-import (
-	"github.com/nicholas-fedor/gpsu/internal/web/assets"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
-)
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // SignIn is the sign-in page of local accounts. It offers the identity
 // provider too when one is set.
 templ SignIn(page *SignInPage) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>Sign in · gpsu</title>
-			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
-			<link rel="stylesheet" href={ assets.Path("app.css") }/>
-		</head>
+	@document("Sign in", nil) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
 			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
 				<div class="flex items-center gap-2.5">
@@ -82,5 +71,5 @@ templ SignIn(page *SignInPage) {
 				<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
 			</main>
 		</body>
-	</html>
+	}
 }

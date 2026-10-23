@@ -3,19 +3,9 @@
 
 package layout
 
-import "github.com/nicholas-fedor/gpsu/internal/web/assets"
-
 // SignedOut is the page after signing out. It offers a way back in.
 templ SignedOut(version string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>Signed out · gpsu</title>
-			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
-			<link rel="stylesheet" href={ assets.Path("app.css") }/>
-		</head>
+	@document("Signed out", nil) {
 		<body class="flex min-h-screen items-center justify-center font-sans text-sm antialiased">
 			<main class="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-surface p-8">
 				@Logo(40)
@@ -25,5 +15,5 @@ templ SignedOut(version string) {
 				<span class="font-mono text-xs text-text-subtle">gpsu { version }</span>
 			</main>
 		</body>
-	</html>
+	}
 }

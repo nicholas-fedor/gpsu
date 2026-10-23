@@ -13,12 +13,19 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 )
 
 // Preferences are how one user likes gpsu to look. Only they see them.
 type Preferences struct {
-	// Theme is the color theme.
-	Theme Theme `json:"theme"`
+	// Mode is light, dark, or system, or "" for the site's default.
+	Mode theme.Mode `json:"mode"`
+
+	// LightTheme is the theme of light pages, or "" for the site's default.
+	LightTheme string `json:"lightTheme"`
+
+	// DarkTheme is the theme of dark pages, or "" for the site's default.
+	DarkTheme string `json:"darkTheme"`
 
 	// Temperature is the unit temperatures show in.
 	Temperature TemperatureUnit `json:"temperature"`
@@ -40,26 +47,11 @@ type Preferences struct {
 	Live bool `json:"live"`
 }
 
-// Theme is a color theme.
-type Theme string
-
 // TemperatureUnit is a unit of temperature.
 type TemperatureUnit string
 
 // Clock is how times show.
 type Clock string
-
-// Themes.
-const (
-	// ThemeSystem follows the device.
-	ThemeSystem Theme = "system"
-
-	// ThemeLight is light.
-	ThemeLight Theme = "light"
-
-	// ThemeDark is dark.
-	ThemeDark Theme = "dark"
-)
 
 // Temperature units.
 const (
@@ -97,7 +89,7 @@ const (
 //   - Preferences: the preferences.
 func DefaultPreferences() Preferences {
 	return Preferences{
-		Theme: ThemeSystem, Temperature: Celsius, Clock: Clock24, TimeZone: "", StartDashboard: "",
+		Mode: "", LightTheme: "", DarkTheme: "", Temperature: Celsius, Clock: Clock24, TimeZone: "", StartDashboard: "",
 		DefaultRange: access.RangeDay, Live: true,
 	}
 }
@@ -213,14 +205,24 @@ func (p *Preferences) Location() *time.Location {
 	return location
 }
 
-// choiceError reports an unknown theme, temperature unit, or clock.
+// Themes returns the user's choice of themes.
+//
+// Returns:
+//   - theme.Choice: the choice. An empty field means the site's default.
+func (p *Preferences) Themes() theme.Choice {
+	return theme.Choice{Mode: p.Mode, Light: p.LightTheme, Dark: p.DarkTheme}
+}
+
+// choiceError reports an unknown mode, temperature unit, or clock.
 //
 // Returns:
 //   - error: [ErrInvalid] naming the first unknown choice, or nil.
 func (p *Preferences) choiceError() error {
+	themes := p.Themes()
+
 	switch {
-	case p.Theme != ThemeSystem && p.Theme != ThemeLight && p.Theme != ThemeDark:
-		return fmt.Errorf("%w: the theme must be system, light, or dark", ErrInvalid)
+	case themes.Validate() != nil:
+		return fmt.Errorf("%w: %w", ErrInvalid, themes.Validate())
 	case p.Temperature != Celsius && p.Temperature != Fahrenheit:
 		return fmt.Errorf("%w: the temperature must be celsius or fahrenheit", ErrInvalid)
 	case p.Clock != Clock24 && p.Clock != Clock12:

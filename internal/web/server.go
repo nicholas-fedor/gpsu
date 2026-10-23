@@ -19,12 +19,14 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // Access shows and changes what each role may do for the API and the pages.
@@ -57,6 +59,12 @@ type Defaults interface {
 type History interface {
 	rest.History
 	pages.History
+}
+
+// Themes picks, lists, and serves the themes for the pages.
+type Themes interface {
+	pages.Themes
+	assets.Themes
 }
 
 // Deps are what the web server serves from.
@@ -110,6 +118,9 @@ type Deps struct {
 
 	// Backups keeps the backups and restores them for the Backups page.
 	Backups pages.Backups
+
+	// Themes picks, lists, and serves the themes.
+	Themes Themes
 
 	// Notifications keeps the notification targets, or is nil without a
 	// notifications block.
@@ -302,6 +313,7 @@ func (s *App) routes() {
 		logger.New(logger.Config{LoggerFunc: s.logRequest}),
 		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy}),
 		hostauthorization.New(hostauthorization.Config{AllowedHosts: []string{s.deps.PublicURL.Host}}),
+		s.siteThemes,
 	)
 
 	signIn := authn.New(authn.Deps{
@@ -310,6 +322,7 @@ func (s *App) routes() {
 	})
 
 	s.app.Get(assets.Prefix+"*", assets.Serve)
+	s.app.Get(theme.SheetPrefix+":file", assets.ThemeSheets(s.deps.Themes))
 	signIn.Register(s.app.Group("/auth"))
 
 	rest.New(rest.Deps{
@@ -322,6 +335,28 @@ func (s *App) routes() {
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
 		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
-		PublicURL: s.deps.PublicURL.String(),
+		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(),
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
+}
+
+// siteThemes gives every request the site's default themes. A page drawn
+// before sign-in links them. A signed-in page replaces them with the
+// user's own. A failure to read them leaves the built-in colors.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: what the next handler returns.
+func (s *App) siteThemes(c fiber.Ctx) error {
+	selection, err := s.deps.Themes.Pick(c.Context(), theme.Choice{Mode: "", Light: "", Dark: ""})
+	if err != nil {
+		s.deps.Log.Warn(c.Context(), "Reading the site's themes failed", keyError, err)
+
+		return c.Next()
+	}
+
+	c.SetContext(layout.WithThemes(c.Context(), layout.ThemesOf(&selection)))
+
+	return c.Next()
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/csrf"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -36,6 +37,21 @@ type Users interface {
 	Preferences(ctx context.Context, subject string) (users.Preferences, error)
 }
 
+// Themes picks the themes a page draws with.
+type Themes interface {
+	// Pick returns the themes of a choice. Its empty fields take the site's
+	// defaults.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - choice: the themes someone picked.
+	//
+	// Returns:
+	//   - theme.Selection: the themes.
+	//   - error: a failed query.
+	Pick(ctx context.Context, choice theme.Choice) (theme.Selection, error)
+}
+
 // Overrides reads the servers' active overrides.
 type Overrides interface {
 	// Get returns a server's active override.
@@ -55,6 +71,9 @@ type Deps struct {
 
 	// Overrides reads overrides.
 	Overrides Overrides
+
+	// Themes picks the caller's themes.
+	Themes Themes
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -145,13 +164,15 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 		return Page{}, err
 	}
 
-	theme := string(preferences.Theme)
-	if preferences.Theme == users.ThemeSystem {
-		theme = ""
+	selection, err := f.deps.Themes.Pick(c.Context(), preferences.Themes())
+	if err != nil {
+		return Page{}, fmt.Errorf("pick themes: %w", err)
 	}
 
+	c.SetContext(layout.WithThemes(c.Context(), layout.ThemesOf(&selection)))
+
 	shell := layout.Shell{
-		Title: title, Version: version.Version, Theme: theme, Active: active, UserName: caller.User.Name,
+		Title: title, Version: version.Version, Active: active, UserName: caller.User.Name,
 		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
 		Servers: make([]layout.NavServer, 0, len(f.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
 		Resume: "", AsOf: AsOf(f.now(), &preferences),

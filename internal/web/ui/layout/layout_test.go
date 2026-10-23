@@ -28,7 +28,7 @@ import (
 //   - Shell: the shell.
 func shellFor(role auth.Role) Shell {
 	return Shell{
-		Title: "Overview", Version: "v0.4.0", Theme: "dark", Active: "r730xd", UserName: "Sam Reyes",
+		Title: "Overview", Version: "v0.4.0", Active: "r730xd", UserName: "Sam Reyes",
 		CSRFToken: "token", Role: role,
 		Servers: []NavServer{{Name: "r730xd", Status: "11%", Tone: ui.ToneNormal}, {Name: "r720", Status: "iDRAC", Tone: ui.ToneWarn}},
 	}
@@ -40,9 +40,13 @@ func shellFor(role auth.Role) Shell {
 func TestPage(t *testing.T) {
 	t.Parallel()
 
-	admin := uitest.Render(t, Page(shellFor(auth.RoleAdmin)))
+	dark := WithThemes(t.Context(), Themes{Scheme: "dark", Sheets: []Stylesheet{{Href: "/themes/nord.css?v=1", Media: ""}}})
+	admin := uitest.RenderIn(dark, t, Page(shellFor(auth.RoleAdmin)))
 
 	assert.Contains(t, admin, `data-theme="dark"`)
+	assert.Contains(t, admin, `<link rel="stylesheet" href="/themes/nord.css?v=1">`)
+	assert.Less(t, strings.Index(admin, assets.Path("app.css")), strings.Index(admin, "nord.css"),
+		"a theme loads after the built-in stylesheet")
 	assert.Contains(t, admin, `<title>Overview · gpsu</title>`)
 	assert.Contains(t, admin, assets.Path("app.css"))
 	assert.Contains(t, admin, assets.Path("htmx.min.js"))
@@ -56,7 +60,6 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, admin, ">Admin<")
 
 	viewer := shellFor(auth.RoleViewer)
-	viewer.Theme = ""
 
 	page := uitest.Render(t, Page(viewer))
 	assert.NotContains(t, page, "data-theme")

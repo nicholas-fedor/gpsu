@@ -151,7 +151,7 @@ func TestPreferenceRoutes(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, code)
 
 	for _, want := range []int{http.StatusOK, http.StatusBadRequest, http.StatusInternalServerError} {
-		code, _ = h.do(t, http.MethodPut, "/api/v1/users/me/preferences", `{"theme":"dark"}`)
+		code, _ = h.do(t, http.MethodPut, "/api/v1/users/me/preferences", `{"mode":"dark"}`)
 		assert.Equal(t, want, code)
 	}
 

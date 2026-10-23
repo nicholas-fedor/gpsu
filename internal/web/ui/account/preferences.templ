@@ -9,8 +9,8 @@ import (
 
 // Choices of the preferences form's radio buttons.
 var (
-	// themes are the themes to choose from.
-	themes = []Option{{Value: "system", Label: "System"}, {Value: "light", Label: "Light"}, {Value: "dark", Label: "Dark"}}
+	// modes are the modes to choose from.
+	modes = []Option{{Value: "system", Label: "System"}, {Value: "light", Label: "Light"}, {Value: "dark", Label: "Dark"}}
 
 	// temperatures are the temperature units to choose from.
 	temperatures = []Option{{Value: "celsius", Label: "°C"}, {Value: "fahrenheit", Label: "°F"}}
@@ -27,11 +27,15 @@ templ preferencesCard(form Preferences, csrf string) {
 			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 			<fieldset class="flex flex-col gap-1.5">
 				<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
-					Theme
-					@ui.InfoTip("theme-tip", "System follows your device's light or dark setting.")
+					Mode
+					@ui.InfoTip("mode-tip", "System follows your device's light or dark setting.")
 				</legend>
-				@segmented("theme", themes, form.Theme)
+				@segmented("mode", modes, form.Mode)
 			</fieldset>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				@selectField("lightTheme", "Light theme", "", form.LightThemes, form.LightTheme)
+				@selectField("darkTheme", "Dark theme", "", form.DarkThemes, form.DarkTheme)
+			</div>
 			<div class="flex flex-wrap gap-6">
 				<fieldset class="flex flex-col gap-1.5">
 					<legend class="mb-1.5 text-xs font-medium text-text-muted">Temperature</legend>

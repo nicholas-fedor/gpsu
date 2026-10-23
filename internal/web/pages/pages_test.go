@@ -22,6 +22,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -88,11 +89,16 @@ func TestRegister(t *testing.T) {
 		Active: pagetest.Config().Policy.Curve, Configured: pagetest.Config().Policy.Curve,
 	}, nil)
 
+	themes := mocks.NewMockThemes(t)
+	themes.EXPECT().Pick(mock.Anything, mock.Anything).Return(pagetest.Selection(), nil)
+	themes.EXPECT().Catalog(mock.Anything).Return(nil, nil)
+	themes.EXPECT().Defaults(mock.Anything).Return(theme.DefaultChoice(), nil)
+
 	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
 	deps := Deps{
 		Users: people, Access: mocks.NewMockAccess(t), Status: mocks.NewMockStatus(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
 		Live: hub, Configs: map[string]control.Config{pagetest.Server: pagetest.Config()}, Defaults: choices,
-		Curves: running,
+		Curves: running, Themes: themes,
 	}
 	caller := users.Caller{
 		Access: access.DefaultPolicy(auth.RoleViewer), Via: users.ViaBrowser, LoginID: "login", TokenID: "",

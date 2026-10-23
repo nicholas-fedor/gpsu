@@ -1,0 +1,34 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import "github.com/nicholas-fedor/gpsu/internal/web/assets"
+
+// document draws every page around its body. It names the page and links
+// the stylesheets. The request's themes load after the built-in stylesheet.
+// Their colors therefore win. The page's own head elements follow, or none
+// when extra is nil.
+templ document(title string, extra templ.Component) {
+	<!DOCTYPE html>
+	<html lang="en" if scheme := themesFrom(ctx).Scheme; scheme != "" { data-theme={ scheme } }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · gpsu</title>
+			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
+			<link rel="stylesheet" href={ assets.Path("app.css") }/>
+			for _, sheet := range themesFrom(ctx).Sheets {
+				if sheet.Media != "" {
+					<link rel="stylesheet" href={ sheet.Href } media={ sheet.Media }/>
+				} else {
+					<link rel="stylesheet" href={ sheet.Href }/>
+				}
+			}
+			if extra != nil {
+				@extra
+			}
+		</head>
+		{ children... }
+	</html>
+}

@@ -89,11 +89,6 @@ type Sections struct {
 	Curves bool
 }
 
-// querier runs queries in the database or a transaction.
-type querier interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // Snapshot reads a consistent copy of the state a backup keeps.
 //
 // Parameters:
@@ -582,7 +577,10 @@ func readPreferences(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error 
 //
 // Returns:
 //   - error: a failed query or read.
-func readRows(ctx context.Context, tx querier, query string, read func(*sql.Rows) error) error {
+func readRows(ctx context.Context, tx interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}, query string, read func(*sql.Rows) error,
+) error {
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("query: %w", err)
