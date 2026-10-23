@@ -438,6 +438,36 @@ func TestInventoryRefuses(t *testing.T) {
 	}
 }
 
+// TestInventoryObservesAll covers gpsu run with --observe. Every server
+// runs in observe mode. A server stored then must still hold without it. A
+// session below administrator therefore needs observe mode in its own
+// settings.
+func TestInventoryObservesAll(t *testing.T) {
+	t.Parallel()
+
+	observing := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	observing.stock = inventory.New(inventory.Config{
+		Store: observing.database, Fleet: observing.fleet, Keys: seal.NewKeyring(keyOf(t, "a")), Secrets: nil,
+		Log: logger{}, Now: time.Now, Observe: true,
+	})
+
+	reader := settings("r730xd")
+	reader.Privilege = "user"
+
+	_, err := observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
+	require.ErrorIs(t, err, inventory.ErrInvalid)
+
+	reader.Observe = true
+
+	_, err = observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
+	require.NoError(t, err)
+
+	added := settings("r720")
+	_, err = observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: added})
+	require.NoError(t, err)
+	assert.True(t, observing.fleet.spec("r720").Control.Observe, "--observe reaches every server")
+}
+
 // TestInventoryWithoutKey covers gpsu without a seal key. A typed password
 // has nowhere to go.
 func TestInventoryWithoutKey(t *testing.T) {

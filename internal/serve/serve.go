@@ -336,14 +336,14 @@ func (s *Service) runDaemon(
 		hub: site.live(), chosen: held.chosen, book: held.book,
 	}, site.recorders(recorders{held.tracker, past.writer, notifications.recorder}))
 
-	bound, err := s.openListeners(ctx, cfg)
-	if err != nil {
-		return err
-	}
-
 	err = held.stock.Load(ctx)
 	if err != nil {
 		return err //nolint:wrapcheck // The inventory's error names the inventory.
+	}
+
+	bound, err := s.openListeners(ctx, cfg)
+	if err != nil {
+		return err
 	}
 
 	past.start(ctx, len(held.running.Names()))

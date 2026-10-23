@@ -266,7 +266,8 @@ func (s *Service) restart(row *store.Server) error {
 }
 
 // rowOf validates new settings and builds the stored server. Its password is
-// sealed or named in Vault.
+// sealed or named in Vault. The settings must hold without --observe. A
+// stored server then still starts when gpsu runs without it.
 //
 // Parameters:
 //   - settings: the settings.
@@ -280,7 +281,7 @@ func (s *Service) restart(row *store.Server) error {
 func (s *Service) rowOf(
 	settings *config.Server, password secret.Secret, existing *store.Server, actor Actor,
 ) (*store.Server, error) {
-	_, err := settings.Resolve(password, s.cfg.Observe)
+	_, err := settings.Resolve(password, false)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
