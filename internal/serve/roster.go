@@ -156,6 +156,20 @@ func (r *roster) Server(name string) (learn.Server, bool) {
 	return learn.Server{Limits: spec.Control.Limits, Interval: spec.Control.Interval}, ok
 }
 
+// Session returns a running server's session with its BMC.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - control.Session: the session.
+//   - bool: false for a server gpsu does not run.
+//
+//nolint:ireturn // The roster only passes the fleet's call through.
+func (r *roster) Session(name string) (control.Session, bool) {
+	return r.fleet.Session(name)
+}
+
 // controller returns a server's controller.
 //
 // Parameters:

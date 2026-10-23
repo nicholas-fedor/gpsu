@@ -65,11 +65,11 @@ func TestProbe(t *testing.T) {
 
 	assert.Equal(t, probe.Sensor{
 		Name: "Exhaust Temp", Value: 0, Number: fakebmc.R730xdExhaust, Entity: sdr.EntitySystemBoard,
-		Instance: 1, Unit: sdr.UnitCelsius, Valid: false,
+		Instance: 1, Unit: sdr.UnitCelsius, Type: sdr.SensorTemperature, Valid: false,
 	}, report.Sensors[0], "an unavailable reading is reported, not dropped")
 	assert.Equal(t, probe.Sensor{
 		Name: "Temp", Value: 40, Number: fakebmc.R730xdCPU1, Entity: sdr.EntityProcessor,
-		Instance: 1, Unit: sdr.UnitCelsius, Valid: true,
+		Instance: 1, Unit: sdr.UnitCelsius, Type: sdr.SensorTemperature, Valid: true,
 	}, report.Sensors[2])
 	assert.Zero(t, server.ActiveSessions())
 }

@@ -87,6 +87,9 @@ type member struct {
 	// controller runs the server's fans.
 	controller *control.Controller
 
+	// session is the controller's session with the BMC.
+	session control.Session
+
 	// cancel stops the controller. It is nil until the controller starts.
 	cancel context.CancelFunc
 
@@ -135,12 +138,14 @@ func New(cfg Config) *Fleet {
 func (f *Fleet) Add(spec *Spec) error {
 	name := spec.Control.Name
 
-	controller, err := control.New(&spec.Control, f.cfg.Connect(spec), f.cfg.Log, f.cfg.Recorder)
+	session := f.cfg.Connect(spec)
+
+	controller, err := control.New(&spec.Control, session, f.cfg.Log, f.cfg.Recorder)
 	if err != nil {
 		return fmt.Errorf("server %s: %w", name, err)
 	}
 
-	added := &member{controller: controller, cancel: nil, done: nil, spec: *spec}
+	added := &member{controller: controller, session: session, cancel: nil, done: nil, spec: *spec}
 
 	f.mu.Lock()
 
@@ -312,6 +317,29 @@ func (f *Fleet) Run(ctx context.Context) {
 	<-runCtx.Done()
 	f.running.Wait()
 	cancel()
+}
+
+// Session returns a running server's session with its BMC. Requests sent on
+// it share the controller's login and its wait after a refused login.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - control.Session: the session.
+//   - bool: false for a server the fleet does not have.
+//
+//nolint:ireturn // The session is whatever Connect made.
+func (f *Fleet) Session(name string) (control.Session, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	found, ok := f.members[name]
+	if !ok {
+		return nil, false
+	}
+
+	return found.session, true
 }
 
 // Spec returns a server's configuration.

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -48,6 +50,11 @@ type recordingFleet struct {
 
 	// mu guards specs and calls.
 	mu sync.Mutex
+}
+
+// bmc is a fake R730xd BMC as a running server's session.
+type bmc struct {
+	*fakebmc.Server
 }
 
 // admin is an admin who changes servers.
@@ -126,6 +133,33 @@ func (f *recordingFleet) Names() []string {
 
 	return slices.Sorted(maps.Keys(f.specs))
 }
+
+// Session returns a fake R730xd BMC for a running server.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - control.Session: the session.
+//   - bool: false for a server it does not run.
+func (f *recordingFleet) Session(name string) (control.Session, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if _, ok := f.specs[name]; !ok {
+		return nil, false
+	}
+
+	return bmc{Server: fakebmc.New(fakebmc.Config{
+		Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(),
+	})}, true
+}
+
+// Close does nothing.
+//
+// Returns:
+//   - error: always nil.
+func (bmc) Close(context.Context) error { return nil }
 
 // spec returns a running server.
 //
@@ -527,4 +561,55 @@ func TestInventorySync(t *testing.T) {
 
 	assert.Equal(t, []string{"r730xd", "r740"}, h.fleet.Names())
 	assert.Equal(t, []string{"remove r720", "replace r730xd", "add r740"}, h.fleet.calls)
+}
+
+// TestInventoryTest covers testing a running server. It reads the BMC over
+// the server's own session. It marks the sensors gpsu reads. A server that
+// did not start shows why. Testing it says why too.
+func TestInventoryTest(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	add(t, h, "r730xd")
+
+	check, err := h.stock.Test(t.Context(), admin, "r730xd")
+	require.NoError(t, err)
+	assert.Equal(t, "r730xd.example", check.Report.Address)
+	require.Len(t, check.Roles, len(check.Report.Sensors))
+
+	roles := map[string]control.Role{}
+	for i, sensor := range check.Report.Sensors {
+		if check.Roles[i] != "" {
+			roles[sensor.Name+" "+strconv.Itoa(int(sensor.Instance))] = check.Roles[i]
+		}
+	}
+
+	assert.Equal(t, map[string]control.Role{
+		"Exhaust Temp 1": control.RoleExhaust, "Inlet Temp 1": control.RoleInlet, "Temp 1": control.RoleCPU,
+		"Temp 2": control.RoleCPU,
+	}, roles)
+
+	require.NoError(t, h.database.CreateServer(t.Context(), &store.Server{
+		Created: time.Now(), Updated: time.Now(), Name: "r720", Settings: `{"host": "h", "username": "u", "template": "loud"}`,
+		KeyID: "", CreatedBy: "sam", UpdatedBy: "sam", SealedPassword: []byte("x"),
+	}))
+	h.stock.Forget()
+
+	listed, err := h.stock.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+	assert.False(t, listed[0].Running)
+	assert.Contains(t, listed[0].Problem, "loud")
+	assert.True(t, listed[1].Running)
+	assert.Empty(t, listed[1].Problem)
+
+	_, err = h.stock.Test(t.Context(), admin, "r720")
+	require.ErrorIs(t, err, inventory.ErrNotRunning)
+	assert.Contains(t, err.Error(), "loud")
+
+	_, err = h.stock.Test(t.Context(), admin, "r740")
+	require.ErrorIs(t, err, inventory.ErrUnknown)
+
+	_, err = h.stock.Test(t.Context(), inventory.Actor{Subject: "lee", Role: auth.RoleOperator}, "r730xd")
+	require.ErrorIs(t, err, inventory.ErrForbidden)
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
@@ -241,6 +242,13 @@ func (idleFleet) Remove(string) error { return nil }
 // Returns:
 //   - []string: always nil.
 func (idleFleet) Names() []string { return nil }
+
+// Session has no session.
+//
+// Returns:
+//   - control.Session: always nil.
+//   - bool: always false.
+func (idleFleet) Session(string) (control.Session, bool) { return nil, false }
 
 // storeServer stores a server in a new database with its password sealed.
 //

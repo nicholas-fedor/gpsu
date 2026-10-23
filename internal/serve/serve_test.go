@@ -172,6 +172,13 @@ func (idleFleet) Remove(string) error { return nil }
 //   - []string: always nil.
 func (idleFleet) Names() []string { return nil }
 
+// Session has no session.
+//
+// Returns:
+//   - control.Session: always nil.
+//   - bool: always false.
+func (idleFleet) Session(string) (control.Session, bool) { return nil, false }
+
 // Accept fails.
 //
 // Returns:

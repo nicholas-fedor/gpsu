@@ -118,7 +118,7 @@ func (s *Service) openSite(
 			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, held.chosen, themes, held.stock}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
-			Notifications: notifications,
+			Notifications: notifications, Inventory: held.stock,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
 				Scheduled: cfg.Backups.Scheduled,

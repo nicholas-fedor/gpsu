@@ -76,9 +76,11 @@ func TestDeleteReleaseFails(t *testing.T) {
 
 	f.fleet.EXPECT().Remove("r730xd").Return(errBroken)
 
-	require.ErrorIs(t, f.service.Delete(t.Context(), admin, "r730xd"), errBroken)
+	err := f.service.Delete(t.Context(), admin, "r730xd")
+	require.ErrorIs(t, err, ErrNotHandedBack)
+	require.ErrorIs(t, err, errBroken)
 
-	_, err := f.database.Server(t.Context(), "r730xd")
+	_, err = f.database.Server(t.Context(), "r730xd")
 	require.ErrorIs(t, err, store.ErrNotFound)
 }
 

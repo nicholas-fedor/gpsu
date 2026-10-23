@@ -197,6 +197,42 @@ func (s Selector) Matches(sensor sdr.FullSensor) bool {
 		(s.Name == "" || s.Name == sensor.Name)
 }
 
+// Roles returns the role the selectors give each sensor. Only temperature
+// sensors get one. The first sensor the inlet selector matches is the inlet.
+// The same holds for the exhaust. Every other temperature a CPU selector
+// matches is a CPU.
+//
+// Parameters:
+//   - sensors: the sensors' records in repository order.
+//
+// Returns:
+//   - []Role: each sensor's role in the same order, or "" for none.
+func (s Sensors) Roles(sensors []sdr.FullSensor) []Role {
+	roles := make([]Role, 0, len(sensors))
+	inlet, exhaust := false, false
+
+	for i := range sensors {
+		sensor := &sensors[i]
+
+		var role Role
+
+		switch {
+		case sensor.Type != sdr.SensorTemperature:
+		case !inlet && s.Inlet.Matches(*sensor):
+			role, inlet = RoleInlet, true
+		case !exhaust && s.Exhaust.Matches(*sensor):
+			role, exhaust = RoleExhaust, true
+		case matchesAny(s.CPUs, *sensor):
+			role = RoleCPU
+		default:
+		}
+
+		roles = append(roles, role)
+	}
+
+	return roles
+}
+
 // Validate checks that at least one CPU selector exists and each selects
 // something.
 //
@@ -239,8 +275,9 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 
 	found := &discovery{inlet: nil, exhaust: nil, cpus: nil, fans: nil, hasPower: false}
 
+	roles := selectors.Roles(sensors)
 	for i := range sensors {
-		found.add(&sensors[i], selectors)
+		found.add(&sensors[i], roles[i])
 	}
 
 	if len(found.cpus) == 0 {
@@ -253,21 +290,20 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 	return found, nil
 }
 
-// add files one sensor under the role its selectors give it.
+// add files one sensor under its role. A fan speed sensor needs no role.
 //
 // Parameters:
 //   - sensor: the sensor's record.
-//   - selectors: the sensor selectors.
-func (d *discovery) add(sensor *sdr.FullSensor, selectors Sensors) {
+//   - role: the role its selectors give it, or "" for none.
+func (d *discovery) add(sensor *sdr.FullSensor, role Role) {
 	switch {
 	case sensor.Type == sdr.SensorFan && sensor.Unit == sdr.UnitRPM:
 		d.fans = append(d.fans, *sensor)
-	case sensor.Type != sdr.SensorTemperature:
-	case d.inlet == nil && selectors.Inlet.Matches(*sensor):
+	case role == RoleInlet:
 		d.inlet = sensor
-	case d.exhaust == nil && selectors.Exhaust.Matches(*sensor):
+	case role == RoleExhaust:
 		d.exhaust = sensor
-	case matchesAny(selectors.CPUs, *sensor):
+	case role == RoleCPU:
 		d.cpus = append(d.cpus, *sensor)
 	default:
 	}

@@ -8,6 +8,7 @@
 package mocks
 
 import (
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -243,6 +244,68 @@ func (_c *MockFleet_Replace_Call) Return(err error) *MockFleet_Replace_Call {
 }
 
 func (_c *MockFleet_Replace_Call) RunAndReturn(run func(spec *fleet.Spec) error) *MockFleet_Replace_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Session provides a mock function for the type MockFleet
+func (_mock *MockFleet) Session(name string) (control.Session, bool) {
+	ret := _mock.Called(name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Session")
+	}
+
+	var r0 control.Session
+	var r1 bool
+	if returnFunc, ok := ret.Get(0).(func(string) (control.Session, bool)); ok {
+		return returnFunc(name)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) control.Session); ok {
+		r0 = returnFunc(name)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(control.Session)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) bool); ok {
+		r1 = returnFunc(name)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	return r0, r1
+}
+
+// MockFleet_Session_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Session'
+type MockFleet_Session_Call struct {
+	*mock.Call
+}
+
+// Session is a helper method to define mock.On call
+//   - name string
+func (_e *MockFleet_Expecter) Session(name any) *MockFleet_Session_Call {
+	return &MockFleet_Session_Call{Call: _e.mock.On("Session", name)}
+}
+
+func (_c *MockFleet_Session_Call) Run(run func(name string)) *MockFleet_Session_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFleet_Session_Call) Return(session control.Session, b bool) *MockFleet_Session_Call {
+	_c.Call.Return(session, b)
+	return _c
+}
+
+func (_c *MockFleet_Session_Call) RunAndReturn(run func(name string) (control.Session, bool)) *MockFleet_Session_Call {
 	_c.Call.Return(run)
 	return _c
 }

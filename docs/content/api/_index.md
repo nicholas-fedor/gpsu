@@ -27,6 +27,7 @@ The API serves these routes under `/api/v1`:
 | `/events` | The live event stream |
 | `/dashboards` | The dashboards a user may see |
 | `/access` | Each role's capabilities for admins |
+| `/settings/servers` | Each server's settings for admins |
 | `/notifications` | The notification targets for admins when the notifications block is set |
 | `/audit` | The audit log for admins |
 | `/users` | Every user for admins |
@@ -42,15 +43,32 @@ The API serves the override choices at `GET /api/v1/overrides`. `POST /api/v1/se
 
 ## Curves
 
-Each server's curve has a history of revisions. The configuration file's curve is where every server starts.
+Each server's curve has a history of revisions. Its template's curve is where it starts.
 
 | Request | Who | What it does |
 |---|---|---|
 | `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its configured curve, and its revisions |
 | `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
-| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the configured curve for `0` |
+| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the template's curve for `0` |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | `PUT` pins the curve so learning leaves it alone and `DELETE` unpins it |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/learning` | Admins | Turns learning on or off for the server |
+
+## Servers
+
+Admins manage the servers gpsu controls under `/api/v1/settings/servers`. Each change reaches the server's controller at once. A personal API token may make these changes. A read-only one may only list them.
+
+| Request | What it does |
+|---|---|
+| `GET /api/v1/settings/servers` | Lists every server's settings with whether it runs and why it did not start |
+| `POST /api/v1/settings/servers` | Adds a server and starts its controller |
+| `GET /api/v1/settings/servers/{name}` | Shows one server's settings |
+| `PUT /api/v1/settings/servers/{name}` | Replaces a server's settings and restarts its controller |
+| `DELETE /api/v1/settings/servers/{name}` | Hands the server's fans back to the iDRAC and removes it |
+| `POST /api/v1/settings/servers/{name}/test` | Reads the server's BMC and marks the sensors gpsu reads |
+
+A change sends `{"settings": {...}, "password": "..."}`. The settings are those on the [Servers](/configuration/servers/) page. gpsu seals the password in its database. A server whose settings name `passwordVault` sends no password. A change without one keeps the sealed password. No answer holds a password. A server's name stays as it was added.
+
+A test runs over the server's own session with its BMC. It opens no second session. It logs in no more often than the controller may. A server that waits after a refused login answers `503` with the time it may try again. A server that does not run answers `409` with the reason.
 
 ## Notifications
 

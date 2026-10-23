@@ -55,6 +55,9 @@ type Sensor struct {
 	// Unit is the reading's unit.
 	Unit sdr.Unit
 
+	// Type is what the sensor measures.
+	Type sdr.SensorType
+
 	// Valid reports a reading that is available and converts.
 	Valid bool
 }
@@ -104,7 +107,7 @@ func (Service) Probe(ctx context.Context, cfg lanplus.Config) (Report, error) {
 		return Report{}, fmt.Errorf("open session: %w", err)
 	}
 
-	report, err := describe(ctx, session)
+	report, err := Describe(ctx, session)
 
 	report.Address = cfg.Address
 	report.CipherSuite = session.Suite().ID
@@ -122,16 +125,17 @@ func (Service) Probe(ctx context.Context, cfg lanplus.Config) (Report, error) {
 	return report, closeErr
 }
 
-// describe reads the device, sensors, and power reading.
+// Describe reads the device, sensors, and power reading over a session that
+// is already open. The report leaves the address and session fields unset.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
-//   - sender: the open session.
+//   - sender: the session.
 //
 // Returns:
 //   - Report: the device, sensors, and power reading.
 //   - error: a read failure. A BMC without DCMI is not a failure.
-func describe(ctx context.Context, sender ipmi.Sender) (Report, error) {
+func Describe(ctx context.Context, sender ipmi.Sender) (Report, error) {
 	device, err := ipmi.GetDeviceID(ctx, sender)
 	if err != nil {
 		return Report{}, fmt.Errorf("read device ID: %w", err)
@@ -205,7 +209,7 @@ func readSensors(ctx context.Context, sender ipmi.Sender) ([]Sensor, error) {
 
 		sensor := Sensor{
 			Name: record.Name, Value: 0, Number: record.Number, Entity: record.Entity,
-			Instance: record.EntityInstance, Unit: record.Unit, Valid: false,
+			Instance: record.EntityInstance, Unit: record.Unit, Type: record.Type, Valid: false,
 		}
 
 		reading, readErr := sdr.GetSensorReading(ctx, sender, record.Number)

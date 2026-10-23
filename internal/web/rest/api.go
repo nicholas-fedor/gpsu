@@ -100,6 +100,10 @@ type Deps struct {
 	// configuration has no notifications block.
 	Notifications Notifications
 
+	// Inventory keeps the servers gpsu controls, or is nil for no routes
+	// that manage them.
+	Inventory Inventory
+
 	// Profiling serves pprof to admins under /api/v1/debug/pprof.
 	Profiling bool
 }
@@ -157,6 +161,7 @@ func (s *API) Register(v1 fiber.Router) {
 
 	s.registerUsers(v1)
 	s.registerNotifications(v1)
+	s.registerInventory(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

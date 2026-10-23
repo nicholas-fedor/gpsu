@@ -119,6 +119,16 @@ type Fleet interface {
 	// Returns:
 	//   - []string: the names.
 	Names() []string
+
+	// Session returns a running server's session with its BMC.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Session: the session.
+	//   - bool: false for a server the fleet does not run.
+	Session(name string) (control.Session, bool)
 }
 
 // Secrets reads secrets from Vault at each login.
@@ -159,11 +169,18 @@ type Config struct {
 
 // Service keeps the servers gpsu controls.
 type Service struct {
+	// started holds how each server's last start went. A nil error is a
+	// server that runs. A server it lacks has not started.
+	started map[string]error
+
 	// cfg is the configuration.
 	cfg Config
 
 	// mu serializes changes. The store and the fleet then change in step.
 	mu sync.Mutex
+
+	// startedMu guards started.
+	startedMu sync.Mutex
 }
 
 // Server is a server as admins see it. It never holds a password.
@@ -180,12 +197,18 @@ type Server struct {
 	// UpdatedBy is who last changed it.
 	UpdatedBy string
 
+	// Problem says why the server did not start, or is "".
+	Problem string
+
 	// Settings are its settings.
 	Settings config.Server
 
 	// Sealed reports a password sealed in the database. Otherwise the
 	// password is named in Vault.
 	Sealed bool
+
+	// Running reports a server whose controller runs.
+	Running bool
 }
 
 // Actor is who changes a server.
@@ -232,6 +255,16 @@ var (
 	// ErrPassword reports a password missing, given twice, or with nowhere
 	// to keep it.
 	ErrPassword = errors.New("inventory: invalid password")
+
+	// ErrNotRunning reports a server whose controller does not run.
+	ErrNotRunning = errors.New("inventory: the server is not running")
+
+	// ErrTest reports a test whose reads from the BMC failed.
+	ErrTest = errors.New("inventory: the test could not read the BMC")
+
+	// ErrNotHandedBack reports a server removed whose fans the iDRAC did not
+	// take back.
+	ErrNotHandedBack = errors.New("inventory: the server was removed, but its fans were not handed back")
 )
 
 // New returns the service.
@@ -242,7 +275,7 @@ var (
 // Returns:
 //   - *Service: the service.
 func New(cfg Config) *Service {
-	return &Service{cfg: cfg, mu: sync.Mutex{}}
+	return &Service{cfg: cfg, started: map[string]error{}, mu: sync.Mutex{}, startedMu: sync.Mutex{}}
 }
 
 // Get returns one server.
@@ -264,7 +297,7 @@ func (s *Service) Get(ctx context.Context, name string) (Server, error) {
 		return Server{}, fmt.Errorf("inventory: %w", err)
 	}
 
-	return serverOf(&row)
+	return s.stateOf(&row)
 }
 
 // List returns every server sorted by name.
@@ -284,7 +317,7 @@ func (s *Service) List(ctx context.Context) ([]Server, error) {
 	servers := make([]Server, 0, len(rows))
 
 	for i := range rows {
-		server, err := serverOf(&rows[i])
+		server, err := s.stateOf(&rows[i])
 		if err != nil {
 			return nil, err
 		}
@@ -328,6 +361,23 @@ func (s *Service) Load(ctx context.Context) error {
 	return nil
 }
 
+// noteStart notes how a server's start went.
+//
+// Parameters:
+//   - name: the server's name.
+//   - err: the start's failure, or nil for a server that runs.
+//
+// Returns:
+//   - error: err.
+func (s *Service) noteStart(name string, err error) error {
+	s.startedMu.Lock()
+	defer s.startedMu.Unlock()
+
+	s.started[name] = err
+
+	return err
+}
+
 // spec resolves a stored server into what the fleet runs. Its password
 // resolves at each login.
 //
@@ -357,7 +407,7 @@ func (s *Service) spec(row *store.Server) (*fleet.Spec, error) {
 	return &fleet.Spec{Session: target.Session, Control: target.Control}, nil
 }
 
-// start adds a stored server to the fleet.
+// start adds a stored server to the fleet. It notes how the start went.
 //
 // Parameters:
 //   - row: the stored server.
@@ -366,16 +416,62 @@ func (s *Service) spec(row *store.Server) (*fleet.Spec, error) {
 //   - error: settings that do not resolve, or a server the fleet refuses.
 func (s *Service) start(row *store.Server) error {
 	spec, err := s.spec(row)
-	if err != nil {
-		return err
+	if err == nil {
+		err = s.cfg.Fleet.Add(spec)
+		if err != nil {
+			err = fmt.Errorf("inventory: %w", err)
+		}
 	}
 
-	err = s.cfg.Fleet.Add(spec)
+	return s.noteStart(row.Name, err)
+}
+
+// stateOf reads a stored server with whether it runs.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - Server: the server.
+//   - error: [ErrInvalid] for settings that do not parse.
+func (s *Service) stateOf(row *store.Server) (Server, error) {
+	server, err := serverOf(row)
 	if err != nil {
-		return fmt.Errorf("inventory: %w", err)
+		return Server{}, err
 	}
 
-	return nil
+	s.withState(&server)
+
+	return server, nil
+}
+
+// stopped forgets how a server's start went once it no longer runs.
+//
+// Parameters:
+//   - name: the server's name.
+func (s *Service) stopped(name string) {
+	s.startedMu.Lock()
+	defer s.startedMu.Unlock()
+
+	delete(s.started, name)
+}
+
+// withState adds whether a server runs to what was read of it. It also adds
+// why it did not start.
+//
+// Parameters:
+//   - server: the server read. Its state is filled in.
+func (s *Service) withState(server *Server) {
+	s.startedMu.Lock()
+	defer s.startedMu.Unlock()
+
+	failure, ok := s.started[server.Settings.Name]
+
+	server.Running = ok && failure == nil
+
+	if failure != nil {
+		server.Problem = failure.Error()
+	}
 }
 
 // serverOf reads a stored server.
@@ -398,6 +494,6 @@ func serverOf(row *store.Server) (Server, error) {
 
 	return Server{
 		Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-		Settings: settings, Sealed: row.SealedPassword != nil,
+		Settings: settings, Problem: "", Sealed: row.SealedPassword != nil, Running: false,
 	}, nil
 }

@@ -245,12 +245,19 @@ func TestFleetLifecycle(t *testing.T) {
 		_, ok := h.fleet.Controller("r720")
 		assert.True(t, ok)
 
+		link, ok := h.fleet.Session("r720")
+		require.True(t, ok)
+		assert.Same(t, h.session("r720"), link, "the session is the controller's own")
+
 		require.NoError(t, h.fleet.Remove("r720"))
 		assert.False(t, h.session("r720").Fans().Manual, "the fans went back to the iDRAC")
 		assert.True(t, h.session("r720").closed)
 		assert.Equal(t, []string{"r730xd"}, h.fleet.Names())
 
 		_, ok = h.fleet.Controller("r720")
+		assert.False(t, ok)
+
+		_, ok = h.fleet.Session("r720")
 		assert.False(t, ok)
 
 		stop()

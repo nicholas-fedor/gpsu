@@ -35,3 +35,26 @@ func TestSensorsValidate(t *testing.T) {
 	require.ErrorIs(t, Sensors{}.Validate(), ErrSelector)
 	require.ErrorIs(t, Sensors{CPUs: []Selector{{}}}.Validate(), ErrSelector)
 }
+
+// TestSensorsRoles covers the role each sensor gets. Only temperatures get
+// one. The first inlet and exhaust matches win. A CPU selector may match
+// several sensors.
+func TestSensorsRoles(t *testing.T) {
+	t.Parallel()
+
+	temperature := func(name string, number uint8, entity sdr.EntityID) sdr.FullSensor {
+		return sdr.FullSensor{Name: name, Number: number, Entity: entity, Type: sdr.SensorTemperature}
+	}
+
+	sensors := []sdr.FullSensor{
+		temperature("Inlet Temp", 0x04, sdr.EntitySystemBoard),
+		temperature("Inlet Temp", 0x05, sdr.EntitySystemBoard),
+		temperature("Temp", 0x0E, sdr.EntityProcessor),
+		temperature("Temp", 0x0F, sdr.EntityProcessor),
+		temperature("Exhaust Temp", 0x01, sdr.EntitySystemBoard),
+		{Name: "Fan1 RPM", Number: 0x30, Entity: sdr.EntityFan, Type: sdr.SensorFan},
+		{Name: "Temp", Number: 0x10, Entity: sdr.EntityProcessor, Type: sdr.SensorVoltage},
+	}
+
+	assert.Equal(t, []Role{RoleInlet, "", RoleCPU, RoleCPU, RoleExhaust, "", ""}, DefaultSensors().Roles(sensors))
+}

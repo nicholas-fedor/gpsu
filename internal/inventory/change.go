@@ -68,13 +68,15 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 
 	err = s.start(row)
 	if err != nil {
+		s.stopped(row.Name)
+
 		return Server{}, errors.Join(err, s.cfg.Store.DeleteServer(ctx, row.Name))
 	}
 
 	detail := "Added at " + change.Settings.Host + " on the " + change.Settings.Template + " template"
 	s.audit(ctx, actor, ActionAdd, row.Name, detail)
 
-	return serverOf(row)
+	return s.stateOf(row)
 }
 
 // Delete stops a server's controller and removes the server. The controller
@@ -87,8 +89,8 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 //   - name: the server's name.
 //
 // Returns:
-//   - error: [ErrForbidden], [ErrUnknown], a failed statement, or the failure
-//     to hand the fans back.
+//   - error: [ErrForbidden], [ErrUnknown], a failed statement, or
+//     [ErrNotHandedBack].
 func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	if !actor.Role.Allows(auth.RoleAdmin) {
 		return ErrForbidden
@@ -112,10 +114,11 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 		return fmt.Errorf("inventory: %w", err)
 	}
 
+	s.stopped(name)
 	s.audit(ctx, actor, ActionRemove, name, "Removed")
 
 	if released != nil {
-		return fmt.Errorf("inventory: %w", released)
+		return fmt.Errorf("%w: %w", ErrNotHandedBack, released)
 	}
 
 	return nil
@@ -155,6 +158,8 @@ func (s *Service) Sync(ctx context.Context) {
 			if err != nil {
 				s.cfg.Log.Warn(ctx, "Stopping a server failed", keyServer, name, keyError, err)
 			}
+
+			s.stopped(name)
 		}
 	}
 
@@ -220,7 +225,7 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 
 	s.audit(ctx, actor, ActionChange, name, "Changed "+strings.Join(changed(&existing, row, change.Password), ", "))
 
-	return serverOf(row)
+	return s.stateOf(row)
 }
 
 // audit records a change. A failure to record it is logged.
@@ -259,10 +264,10 @@ func (s *Service) restart(row *store.Server) error {
 
 	err = s.cfg.Fleet.Replace(spec)
 	if err != nil {
-		return fmt.Errorf("inventory: %w", err)
+		return s.noteStart(row.Name, fmt.Errorf("inventory: %w", err))
 	}
 
-	return nil
+	return s.noteStart(row.Name, nil)
 }
 
 // rowOf validates new settings and builds the stored server. Its password is
