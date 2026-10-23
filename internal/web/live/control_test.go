@@ -40,6 +40,12 @@ func TestControlOf(t *testing.T) {
 			true,
 		},
 		"curve": {curve, nil, Control{Controller: ControllerCurve, Percent: 12}, true},
+		"maximum": {
+			Sample{Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: new(uint8(100))},
+			nil,
+			Control{Controller: ControllerMaximum, Reason: control.ReasonControlTemp, Percent: 100},
+			true,
+		},
 	} {
 		assert.Equal(t, test.want, ControlOf(&test.latest, test.ok, test.override), name)
 	}

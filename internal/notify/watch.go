@@ -54,6 +54,10 @@ type serverState struct {
 	// time for none.
 	handoffSince time.Time
 
+	// maximumSince is when the reported maximum speed for a temperature at
+	// its limit began, or the zero time for none.
+	maximumSince time.Time
+
 	// unreadableSince is when the sensors stopped reading, or the zero time
 	// while they read.
 	unreadableSince time.Time
@@ -61,7 +65,8 @@ type serverState struct {
 	// override is the override in effect at the last tick, or nil.
 	override *control.Override
 
-	// handoffReason is why control was handed off.
+	// handoffReason is why control was handed off or the fans went to their
+	// maximum.
 	handoffReason control.Reason
 
 	// interval is the server's tick interval, or zero when it is not
@@ -191,7 +196,45 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 //   - message: what happened.
 //
 // Returns:
+// atMaximum describes the fans going to their maximum for a temperature at
+// its limit. In observe mode it is a warning that gpsu would have done it.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+//
+// Returns:
 //   - Event: the event.
+func (w *Watch) atMaximum(server string, sample *control.Sample) Event {
+	event := w.event(server, sample, SeverityCritical, server+" runs its fans at the maximum speed",
+		fmt.Sprintf("Reason: %s. Control temperature %s °C. gpsu hands off to the iDRAC if it keeps rising.",
+			reasonText(sample.Decision.Reason), strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
+
+	if sample.Observe {
+		event.Severity, event.Title = SeverityWarning, server+" would run its fans at the maximum speed"
+
+		event.Message += " Observe mode sent no command."
+	}
+
+	return event
+}
+
+// backOnCurve reports whether a reported handoff or maximum speed has ended
+// with the curve back in control.
+//
+// Parameters:
+//   - state: what the watch remembers of the server.
+//   - sample: the tick's sample.
+//
+// Returns:
+//   - bool: true when the curve sets the speed again.
+func (*Watch) backOnCurve(state *serverState, sample *control.Sample) bool {
+	reported := !state.handoffSince.IsZero() || !state.maximumSince.IsZero()
+
+	return reported && sample.ReadErr == nil && sample.Mode == control.ModeManual && sample.Command.Reason == ""
+}
+
+// - Event: the event.
 func (w *Watch) event(server string, sample *control.Sample, severity Severity, title, message string) Event {
 	return Event{
 		id: "", Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server),
@@ -248,10 +291,11 @@ func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 }
 
 // handoff reports a handoff to the iDRAC that the policy decided. One example
-// is a handoff for temperature. It also reports the return to the curve. The
-// governor also holds the iDRAC in control for a while after failed reads.
-// That hold is part of the outage [Watch.readings] reports. It is not a
-// handoff here. An override that hands control back is the user's own
+// is a handoff for temperature. It reports the fans going to their maximum
+// for a temperature at its limit. It also reports the return to the curve.
+// The governor also holds the iDRAC in control for a while after failed
+// reads. That hold is part of the outage [Watch.readings] reports. It is not
+// a handoff here. An override that hands control back is the user's own
 // choice. It is not reported.
 //
 // Parameters:
@@ -259,23 +303,22 @@ func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 //   - state: what the watch remembers of it.
 //   - sample: the tick's sample.
 func (w *Watch) handoff(server string, state *serverState, sample *control.Sample) {
-	decided := sample.ReadErr == nil && sample.Override == nil && sample.Decision.Handoff
+	handed, held := decidedBy(sample)
 
 	switch {
-	case decided && state.handoffSince.IsZero():
-		state.handoffSince, state.handoffReason = sample.Time, sample.Decision.Reason
+	case handed && state.handoffSince.IsZero():
+		state.handoffSince, state.maximumSince = sample.Time, time.Time{}
+		state.handoffReason = sample.Decision.Reason
 
 		w.sink.Notify(w.handedOff(server, sample))
-	case !state.handoffSince.IsZero() && sample.ReadErr == nil && sample.Mode == control.ModeManual:
-		title := server + " is back on its curve"
-		if sample.Observe {
-			title = server + " would be back on its curve"
-		}
+	case held && state.maximumSince.IsZero() && state.handoffSince.IsZero():
+		state.maximumSince, state.handoffReason = sample.Time, sample.Decision.Reason
 
-		w.sink.Notify(w.event(server, sample, SeverityInfo, title, fmt.Sprintf("After %s under the iDRAC (%s).",
-			span(sample.Time.Sub(state.handoffSince)), reasonText(state.handoffReason))))
+		w.sink.Notify(w.atMaximum(server, sample))
+	case w.backOnCurve(state, sample):
+		w.sink.Notify(w.returned(server, state, sample))
 
-		state.handoffSince = time.Time{}
+		state.handoffSince, state.maximumSince = time.Time{}, time.Time{}
 	default:
 	}
 }
@@ -312,6 +355,31 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 
 		state.unreadableSent, state.unreadableSince = false, time.Time{}
 	}
+}
+
+// returned describes the curve back in control after a reported handoff or
+// maximum speed.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample.
+//
+// Returns:
+//   - Event: the event.
+func (w *Watch) returned(server string, state *serverState, sample *control.Sample) Event {
+	title := server + " is back on its curve"
+	if sample.Observe {
+		title = server + " would be back on its curve"
+	}
+
+	since, where := state.handoffSince, "under the iDRAC"
+	if since.IsZero() {
+		since, where = state.maximumSince, "at the maximum speed"
+	}
+
+	return w.event(server, sample, SeverityInfo, title, fmt.Sprintf("After %s %s (%s).",
+		span(sample.Time.Sub(since)), where, reasonText(state.handoffReason)))
 }
 
 // ticked notes a tick. It reports a control loop that runs again after a
@@ -362,6 +430,21 @@ func (w *Watch) unreadable(server string, state *serverState, sample *control.Sa
 		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read",
 			sample.ReadErr.Error()+". gpsu handed fan control to the iDRAC until they read again.")
 	}
+}
+
+// decidedBy reports what the governor did with a handoff the policy decided.
+// A failed read and an override are not the policy's decisions.
+//
+// Parameters:
+//   - sample: the tick's sample.
+//
+// Returns:
+//   - handed: control went to the iDRAC.
+//   - held: the fans run at their maximum for a temperature at its limit.
+func decidedBy(sample *control.Sample) (handed, held bool) { //nolint:nonamedreturns // Same-type returns need names.
+	decided := sample.ReadErr == nil && sample.Override == nil && sample.Decision.Handoff
+
+	return decided && sample.Command.Mode == control.ModeAuto, decided && sample.Command.Mode == control.ModeManual
 }
 
 // reasonText describes why control went to the iDRAC.

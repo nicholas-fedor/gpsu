@@ -91,6 +91,78 @@ func TestGovernHandoff(t *testing.T) {
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 30, Send: true}, govern(governor, speed(30, 72), 210), "returns")
 }
 
+// hot returns a decision for a control temperature past a handoff
+// temperature of 75.
+//
+// Parameters:
+//   - temp: the control temperature.
+//
+// Returns:
+//   - Decision: the decision.
+func hot(temp float64) Decision {
+	return Decision{Reason: ReasonControlTemp, ControlTemp: temp, Excess: temp - 75, Percent: 0, Handoff: true}
+}
+
+// TestGovernMaximum covers a temperature at its limit with a minute at the
+// maximum before a handoff. The fans go to the maximum at once. They stay
+// there through the hold and the margin. Then they fall by the step limit.
+func TestGovernMaximum(t *testing.T) {
+	t.Parallel()
+
+	limits := testLimits
+	limits.HandoffAfter = time.Minute
+
+	governor := NewGovernor(limits, 75)
+	govern(governor, speed(30, 60), 0)
+
+	maximum := Command{Reason: ReasonControlTemp, Mode: ModeManual, Percent: 90, Send: true}
+	assert.Equal(t, maximum, govern(governor, hot(77), 10), "maximum at once")
+	assert.Equal(t, ModeManual, governor.Mode())
+
+	maximum.Send = false
+	assert.Equal(t, maximum, govern(governor, hot(80), 50), "hotter, but not for a minute yet")
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeManual, Percent: 90, Send: true},
+		govern(governor, hot(77), 70), "a minute on but no hotter, reasserted")
+	assert.Equal(t, maximum, govern(governor, speed(30, 74), 80), "below the limit, within the margin")
+	assert.Equal(t, maximum, govern(governor, speed(30, 70), 100), "below the margin, within the hold")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 85, Send: true}, govern(governor, speed(30, 70), 130),
+		"the curve takes over and falls by 5")
+}
+
+// TestGovernMaximumHandsOff covers a temperature that keeps rising at the
+// maximum. Control goes to the iDRAC once it has had its minute. It stays
+// there while the temperature is at its limit.
+func TestGovernMaximumHandsOff(t *testing.T) {
+	t.Parallel()
+
+	limits := testLimits
+	limits.HandoffAfter = time.Minute
+
+	governor := NewGovernor(limits, 75)
+	govern(governor, hot(76), 0)
+
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeAuto, Send: true}, govern(governor, hot(78), 60))
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeAuto, Send: false}, govern(governor, hot(76), 70),
+		"the iDRAC keeps the fans")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 30, Send: true}, govern(governor, speed(30, 72), 180),
+		"after the hold and below the margin, the curve")
+}
+
+// TestGovernMaximumReadFailed covers a failed read while the fans run at
+// their maximum. It hands off at once.
+func TestGovernMaximumReadFailed(t *testing.T) {
+	t.Parallel()
+
+	limits := testLimits
+	limits.HandoffAfter = time.Minute
+
+	governor := NewGovernor(limits, 75)
+	govern(governor, hot(76), 0)
+
+	command := governor.ReadFailed(start.Add(10 * time.Second))
+	assert.Equal(t, Command{Reason: ReasonReadFailed, Mode: ModeAuto, Send: true}, command)
+}
+
 // TestGovernResendsAfterFailure covers a command that never reached the BMC:
 // it stays due until it is sent.
 func TestGovernResendsAfterFailure(t *testing.T) {
@@ -129,6 +201,7 @@ func TestLimitsValidate(t *testing.T) {
 		"no step":         func(l *Limits) { l.MaxStepDown = 0 },
 		"no reassert":     func(l *Limits) { l.ReassertEvery = 0 },
 		"negative hold":   func(l *Limits) { l.HandoffHold = -time.Second },
+		"negative after":  func(l *Limits) { l.HandoffAfter = -time.Second },
 		"negative margin": func(l *Limits) { l.ReturnMargin = -1 },
 	} {
 		limits := testLimits

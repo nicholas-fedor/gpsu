@@ -128,6 +128,26 @@ var testLimits = control.Limits{
 func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Controller, *session, *recorder) {
 	t.Helper()
 
+	return newLimited(t, bmc, observe, testLimits)
+}
+
+// newLimited builds a controller like [newController] with its own limits.
+//
+// Parameters:
+//   - t: the test.
+//   - bmc: the fake BMC's settings.
+//   - observe: whether to run in observe mode.
+//   - limits: the hard limits.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - *session: its session.
+//   - *recorder: its recorder.
+func newLimited(
+	t *testing.T, bmc fakebmc.Config, observe bool, limits control.Limits,
+) (*control.Controller, *session, *recorder) {
+	t.Helper()
+
 	if bmc.Sensors == nil {
 		bmc.Sensors = fakebmc.R730xdSensors()
 	}
@@ -143,7 +163,7 @@ func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Con
 	samples := &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0}
 
 	controller, err := control.New(&control.Config{
-		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: limits,
 		Interval: 10 * time.Second, Observe: observe,
 	}, link, logger{}, samples)
 	require.NoError(t, err)
@@ -195,6 +215,25 @@ func TestTickHandsOff(t *testing.T) {
 	sample := controller.Tick(t.Context())
 	assert.Equal(t, control.ReasonControlTemp, sample.Command.Reason)
 	assert.False(t, link.Fans().Manual)
+}
+
+// TestTickMaximum covers a hot CPU with time at the maximum before a
+// handoff. The fans run at the maximum under manual control.
+func TestTickMaximum(t *testing.T) {
+	t.Parallel()
+
+	limits := testLimits
+	limits.HandoffAfter = time.Minute
+
+	controller, link, _ := newLimited(t, fakebmc.Config{}, false, limits)
+	controller.Tick(t.Context())
+
+	link.SetReading(fakebmc.R730xdCPU1, 75, false)
+
+	sample := controller.Tick(t.Context())
+	assert.Equal(t, control.Command{Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100, Send: true},
+		sample.Command)
+	assert.Equal(t, fakebmc.FanState{Speed: 100, Manual: true, PCIeCooling: true}, link.Fans())
 }
 
 // TestObserve covers observe mode. Decisions are made and recorded. The fans

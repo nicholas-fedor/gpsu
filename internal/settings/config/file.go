@@ -158,6 +158,9 @@ type LimitOverrides struct {
 	// HandoffHold overrides [control.Limits.HandoffHold].
 	HandoffHold *time.Duration `json:"handoffHold,omitempty" yaml:"handoffHold,omitempty"`
 
+	// HandoffAfter overrides [control.Limits.HandoffAfter].
+	HandoffAfter *time.Duration `json:"handoffAfter,omitempty" yaml:"handoffAfter,omitempty"`
+
 	// MinPercent overrides [control.Limits.MinPercent].
 	MinPercent *float64 `json:"minPercent,omitempty" yaml:"minPercent,omitempty"`
 
@@ -179,6 +182,11 @@ const (
 	// defaultHandoffHold keeps control with the iDRAC for two minutes after a
 	// handoff.
 	defaultHandoffHold = 2 * time.Minute
+
+	// defaultHandoffAfter runs the fans at their maximum for a minute before
+	// a temperature that keeps rising hands off. The fans reach their speed
+	// within a few seconds.
+	defaultHandoffAfter = time.Minute
 
 	// defaultMinPercent is the lowest fan speed gpsu sets.
 	defaultMinPercent = 10
@@ -231,6 +239,7 @@ func DefaultLimits() control.Limits {
 	return control.Limits{
 		ReassertEvery: defaultReassertEvery,
 		HandoffHold:   defaultHandoffHold,
+		HandoffAfter:  defaultHandoffAfter,
 		MinPercent:    defaultMinPercent,
 		MaxPercent:    defaultMaxPercent,
 		MaxStepDown:   defaultMaxStepDown,
@@ -467,6 +476,7 @@ func (o LimitOverrides) Apply(limits control.Limits) control.Limits {
 	}{
 		{override: o.ReassertEvery, target: &limits.ReassertEvery},
 		{override: o.HandoffHold, target: &limits.HandoffHold},
+		{override: o.HandoffAfter, target: &limits.HandoffAfter},
 	} {
 		if duration.override != nil {
 			*duration.target = *duration.override

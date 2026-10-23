@@ -56,6 +56,10 @@ func (f *Frame) Control(server string) Control {
 		return Control{Short: "iDRAC", Label: "iDRAC", Detail: handoffDetail(state.Reason), Tone: ui.ToneWarn}
 	case live.ControllerCurve:
 		return Control{Short: percent, Label: "Curve · " + percent, Detail: "", Tone: ui.ToneNormal}
+	case live.ControllerMaximum:
+		return Control{
+			Short: "max", Label: "Maximum · " + percent, Detail: hotDetail(state.Reason), Tone: ui.ToneCritical,
+		}
 	default:
 		return Control{Short: "…", Label: "Waiting", Detail: "No readings yet.", Tone: ui.ToneNormal}
 	}
@@ -81,6 +85,17 @@ func (c Control) Nav(server string) layout.NavServer {
 //   - ui.ControlView: the view.
 func (c Control) View(server string) ui.ControlView {
 	return ui.ControlView{Server: server, Label: c.Label, Detail: c.Detail, Tone: c.Tone}
+}
+
+// hotDetail says why the fans run at their maximum.
+//
+// Parameters:
+//   - reason: the governor's reason.
+//
+// Returns:
+//   - string: the explanation.
+func hotDetail(reason control.Reason) string {
+	return "At its limit: " + string(reason) + "."
 }
 
 // handoffDetail says why the iDRAC has the fans.

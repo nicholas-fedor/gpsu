@@ -14,14 +14,14 @@ import (
 func TestLimitOverridesApply(t *testing.T) {
 	t.Parallel()
 
-	step, reassert := 10.0, 30*time.Second
+	step, reassert, after := 10.0, 30*time.Second, 2*time.Minute
 	limits := LimitOverrides{
-		ReassertEvery: &reassert, HandoffHold: nil, MinPercent: nil, MaxPercent: nil, MaxStepDown: &step,
-		ReturnMargin: nil,
+		ReassertEvery: &reassert, HandoffHold: nil, HandoffAfter: &after, MinPercent: nil, MaxPercent: nil,
+		MaxStepDown: &step, ReturnMargin: nil,
 	}.Apply(DefaultLimits())
 
 	want := DefaultLimits()
-	want.ReassertEvery, want.MaxStepDown = reassert, step
+	want.ReassertEvery, want.HandoffAfter, want.MaxStepDown = reassert, after, step
 
 	assert.Equal(t, want, limits)
 }

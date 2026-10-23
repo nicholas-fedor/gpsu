@@ -38,6 +38,12 @@ func TestControl(t *testing.T) {
 			&control.Sample{Mode: control.ModeManual, Command: control.Command{Mode: control.ModeManual, Percent: percent}},
 			nil, "12%", ui.ToneNormal,
 		},
+		"maximum": {
+			&control.Sample{Mode: control.ModeManual, Command: control.Command{
+				Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100,
+			}},
+			nil, "max", ui.ToneCritical,
+		},
 		"fixed override": {&control.Sample{Mode: control.ModeManual}, &control.Override{
 			Expires: expires, Kind: control.OverrideFixed, Percent: 40,
 		}, "40% ovr", ui.ToneInfo},
@@ -61,6 +67,7 @@ func TestControl(t *testing.T) {
 
 	assert.Equal(t, "The iDRAC controls the fans.", handoffDetail(""))
 	assert.Equal(t, "Handed off: inlet.", handoffDetail("inlet"))
+	assert.Equal(t, "At its limit: control_temperature.", hotDetail(control.ReasonControlTemp))
 }
 
 // TestControlViews covers the sidebar entry and the control view built from

@@ -103,10 +103,13 @@ func TestControlOf(t *testing.T) {
 	watched := sampled("e", control.ModeManual)
 	watched.Latest.Observe = true
 	idrac := sampled("f", control.ModeAuto)
+	maximum := sampled("g", control.ModeManual)
+	maximum.Latest.Reason = control.ReasonControlTemp
 
 	for want, server := range map[string]rest.ServerStatus{
 		"override iDRAC until 13:00": auto, "override 40% until 13:00": fixed, "iDRAC, inlet too hot": handed,
 		"no readings, iDRAC": unread, "observe": watched, "iDRAC": idrac,
+		"maximum 12%, control_temperature": maximum,
 	} {
 		assert.Equal(t, want, controlOf(&server), want)
 	}

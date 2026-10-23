@@ -101,8 +101,9 @@ func TestWatchObserve(t *testing.T) {
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
 
-	for _, mode := range []control.Mode{control.ModeAuto, control.ModeManual} {
-		sample := clock.next(mode, control.ReasonInlet, nil)
+	for _, sample := range []*control.Sample{
+		clock.next(control.ModeAuto, control.ReasonInlet, nil), clock.next(control.ModeManual, "", nil),
+	} {
 		sample.Observe = true
 		watch.Record("r730xd", sample)
 	}
@@ -112,6 +113,59 @@ func TestWatchObserve(t *testing.T) {
 	assert.Equal(t, "r730xd would hand fan control to the iDRAC", (*sent)[0].Title)
 	assert.Contains(t, (*sent)[0].Message, "Observe mode sent no command.")
 	assert.Equal(t, "r730xd would be back on its curve", (*sent)[1].Title)
+}
+
+// TestWatchMaximum covers the fans at their maximum for a temperature at its
+// limit. It is reported at once as critical and only once. The return to the
+// curve says how long the maximum lasted.
+func TestWatchMaximum(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	watch.Record("r730xd", clock.next(control.ModeManual, control.ReasonControlTemp, nil))
+	watch.Record("r730xd", clock.next(control.ModeManual, control.ReasonControlTemp, nil))
+
+	held := clock.next(control.ModeManual, "", nil)
+	held.Command.Reason = control.ReasonControlTemp
+	watch.Record("r730xd", held)
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+
+	require.Len(t, *sent, 2)
+	assert.Equal(t, SeverityCritical, (*sent)[0].Severity)
+	assert.Equal(t, "r730xd runs its fans at the maximum speed", (*sent)[0].Title)
+	assert.Contains(t, (*sent)[0].Message, "the control temperature reached its limit")
+	assert.Contains(t, (*sent)[0].Message, "if it keeps rising")
+	assert.Equal(t, "r730xd is back on its curve", (*sent)[1].Title)
+	assert.Contains(t, (*sent)[1].Message, "After 30s at the maximum speed")
+}
+
+// TestWatchMaximumHandsOff covers a temperature that keeps rising at the
+// maximum. The handoff is reported after the maximum. In observe mode the
+// maximum is a warning.
+func TestWatchMaximumHandsOff(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	for _, sample := range []*control.Sample{
+		clock.next(control.ModeManual, control.ReasonExhaust, nil),
+		clock.next(control.ModeAuto, control.ReasonExhaust, nil),
+		clock.next(control.ModeAuto, control.ReasonExhaust, nil),
+		clock.next(control.ModeManual, "", nil),
+	} {
+		sample.Observe = true
+		watch.Record("r730xd", sample)
+	}
+
+	require.Len(t, *sent, 3)
+	assert.Equal(t, SeverityWarning, (*sent)[0].Severity)
+	assert.Equal(t, "r730xd would run its fans at the maximum speed", (*sent)[0].Title)
+	assert.Contains(t, (*sent)[0].Message, "Observe mode sent no command.")
+	assert.Equal(t, "r730xd would hand fan control to the iDRAC", (*sent)[1].Title)
+	assert.Contains(t, (*sent)[2].Message, "After 20s under the iDRAC")
 }
 
 // TestWatchUnreadable covers sensors that fail to read. One failure is a

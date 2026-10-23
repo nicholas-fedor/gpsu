@@ -104,6 +104,7 @@ servers:
     limits:
       minPercent: 20
       handoffHold: 5m
+      handoffAfter: 0s
     policy:
       aggregate: average
       handoffControlTemp: 80
@@ -119,7 +120,7 @@ servers:
 	target := serve.Targets[0]
 	number := uint8(14)
 	limits := DefaultLimits()
-	limits.MinPercent, limits.HandoffHold = 20, 5*time.Minute
+	limits.MinPercent, limits.HandoffHold, limits.HandoffAfter = 20, 5*time.Minute, 0
 
 	assert.Equal(t, "127.0.0.1:9000", serve.MetricsListen)
 	assert.Equal(t, Store{

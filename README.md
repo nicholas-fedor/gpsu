@@ -17,7 +17,7 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 ## What it does
 
-- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it hands off. A stale reading hands control back too. So does a temperature past a configured limit. So does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
+- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it hands off. A stale reading hands control back too. So does gpsu stopping. A temperature past a configured limit runs the fans at their maximum first. gpsu hands control back only if the temperature keeps rising there. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
 - **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider. They can also sign in to local accounts with a password.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.
@@ -50,6 +50,20 @@ Each server takes either a `template` or its own `policy`. The templates are `qu
 | `timeout` | The longest one exchange with the iDRAC may take |
 | `privilege` | The iDRAC privilege to log in with: `user`, `operator`, or the default `administrator` |
 | `observe` | Decide and record fan speeds without sending them |
+
+The hard limits and their defaults are:
+
+| Limit | Default | Purpose |
+|---|---|---|
+| `minPercent` | `10` | The slowest fan speed gpsu sets |
+| `maxPercent` | `100` | The fastest fan speed gpsu sets |
+| `maxStepDown` | `5` | The most the fan speed falls in one tick in percent. Rises are never limited. |
+| `reassertEvery` | `1m` | How often gpsu sends the current command again |
+| `handoffHold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
+| `handoffAfter` | `1m` | How long the fans run at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
+| `returnMargin` | `3` | How many degrees below its limit the control temperature must fall before the curve takes over again |
+
+A temperature at its limit runs the fans at `maxPercent` at once. The limits cover the control temperature, the inlet, and the exhaust. The fans stay at the maximum at least for `handoffHold`. The curve takes over again once the control temperature is `returnMargin` below its limit. A temperature further past its limit after `handoffAfter` at the maximum goes to the iDRAC. The iDRAC's own algorithm can run the fans slower than gpsu's maximum. That is why gpsu tries the maximum first. A failed or missing reading still hands off at once.
 
 The iDRAC user needs the Administrator privilege for IPMI over LAN. Fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors. Its iDRAC account should therefore need only that. Set `privilege: user` for it. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
 
@@ -160,7 +174,7 @@ overrides:
   longest: 24h
 ```
 
-A fixed speed still stays within the server's hard limits. A temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire. The audit log records every change.
+A fixed speed still stays within the server's hard limits. A temperature past a limit still runs the fans at their maximum. Overrides survive a restart until they expire. The audit log records every change.
 
 The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick. `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
 
@@ -235,6 +249,7 @@ notifications:
 
 | Event | Severity |
 |---|---|
+| A server runs its fans at the maximum for temperature | Critical |
 | A server hands fan control to the iDRAC for temperature | Critical |
 | A server's control loop stops ticking for three intervals | Critical |
 | A server's sensors and its handback to the iDRAC both fail | Critical |
@@ -245,7 +260,7 @@ notifications:
 | An override expires | Info |
 | gpsu starts or stops | Info |
 
-In observe mode a handoff is a warning that says gpsu would have handed off. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.
+In observe mode a handoff or a maximum speed is a warning that says gpsu would have done it. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.
 
 A target's `url` is its shoutrrr URL such as `gotify://gotify.example/<token>?useheader=yes`. `useheader=yes` keeps the token out of proxy logs. The URL holds the target's credentials. It therefore comes from a file or from Vault like every other secret. `minSeverity` is `info` by default. `services` limits the services targets may use. Every service is allowed when it is unset.
 

@@ -18,8 +18,15 @@ type Limits struct {
 	ReassertEvery time.Duration `json:"reassertEvery" yaml:"reassertEvery"`
 
 	// HandoffHold keeps control with the iDRAC at least this long after a
-	// handoff.
+	// handoff. It also keeps the fans at their maximum at least this long
+	// after a temperature reached its limit.
 	HandoffHold time.Duration `json:"handoffHold" yaml:"handoffHold"`
+
+	// HandoffAfter is how long the fans run at their maximum past a
+	// temperature's limit before gpsu hands control to the iDRAC. It hands
+	// off then only when the temperature is further past its limit than
+	// when the maximum began. Zero hands off at once.
+	HandoffAfter time.Duration `json:"handoffAfter" yaml:"handoffAfter"`
 
 	// MinPercent is the lowest fan speed gpsu sets.
 	MinPercent float64 `json:"minPercent" yaml:"minPercent"`
@@ -44,6 +51,10 @@ type Governor struct {
 	// sentAt is when the last command was sent.
 	sentAt time.Time
 
+	// hotSince is when the fans went to their maximum for a temperature at
+	// its limit. It is zero when they are not held there.
+	hotSince time.Time
+
 	// reason is why control is with the iDRAC.
 	reason Reason
 
@@ -56,6 +67,10 @@ type Governor struct {
 	// handoffTemp is the policy's handoff control temperature.
 	handoffTemp float64
 
+	// hotExcess is how far past its limit the temperature was when the fans
+	// went to their maximum.
+	hotExcess float64
+
 	// percent is the last manual speed sent.
 	percent float64
 }
@@ -65,7 +80,7 @@ type Mode string
 
 // Command is what a governor decided to send.
 type Command struct {
-	// Reason explains a handoff.
+	// Reason explains a handoff or a manual speed held at the maximum.
 	Reason Reason
 
 	// Mode is who should control the fans.
@@ -112,9 +127,11 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 	return &Governor{
 		handoffAt:   time.Time{},
 		sentAt:      time.Time{},
+		hotSince:    time.Time{},
 		reason:      "",
 		limits:      limits,
 		handoffTemp: handoffTemp,
+		hotExcess:   0,
 		percent:     0,
 		mode:        ModeUnknown,
 	}
@@ -122,10 +139,14 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 
 // Govern returns the command for one decision.
 //
-// A handoff takes effect at once and holds for HandoffHold. After that,
-// control returns only when the control temperature is at least ReturnMargin
-// below the handoff temperature. A manual speed is kept within MinPercent and
-// MaxPercent. It rises at once and falls by at most MaxStepDown per command.
+// A temperature at its limit runs the fans at MaxPercent at once. They stay
+// there at least for HandoffHold. Control goes to the iDRAC after
+// HandoffAfter at the maximum if the temperature is further past its limit
+// by then. Any other handoff takes effect at once and holds for HandoffHold.
+// After either hold, the curve takes over again only when the control
+// temperature is at least ReturnMargin below the handoff temperature. A
+// manual speed is kept within MinPercent and MaxPercent. It rises at once and
+// falls by at most MaxStepDown per command.
 //
 // Parameters:
 //   - decision: the policy's decision.
@@ -135,17 +156,19 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 //   - Command: what to send and whether it is due.
 func (g *Governor) Govern(decision Decision, now time.Time) Command {
 	if decision.Handoff {
-		if g.mode != ModeAuto {
-			g.handoffAt = now
-		}
+		return g.handOff(decision, now)
+	}
 
-		g.reason = decision.Reason
-
+	if g.mode == ModeAuto && !g.mayReturn(g.handoffAt, decision, now) {
 		return g.command(ModeAuto, 0, now)
 	}
 
-	if g.mode == ModeAuto && !g.mayReturn(decision, now) {
-		return g.command(ModeAuto, 0, now)
+	if !g.hotSince.IsZero() {
+		if !g.mayReturn(g.hotSince, decision, now) {
+			return g.command(ModeManual, g.limits.MaxPercent, now)
+		}
+
+		g.hotSince = time.Time{}
 	}
 
 	target := min(max(decision.Percent, g.limits.MinPercent), g.limits.MaxPercent)
@@ -175,7 +198,7 @@ func (g *Governor) Mode() Mode {
 // Returns:
 //   - Command: the handoff.
 func (g *Governor) ReadFailed(now time.Time) Command {
-	return g.Govern(Decision{Reason: ReasonReadFailed, ControlTemp: 0, Percent: 0, Handoff: true}, now)
+	return g.Govern(Decision{Reason: ReasonReadFailed, ControlTemp: 0, Excess: 0, Percent: 0, Handoff: true}, now)
 }
 
 // Sent records that a command reached the BMC. The command is not resent
@@ -200,8 +223,8 @@ func (l Limits) Validate() error {
 		return fmt.Errorf("%w: speeds must satisfy 0 <= minPercent <= maxPercent <= 100", ErrLimits)
 	case l.MaxStepDown <= 0:
 		return fmt.Errorf("%w: maxStepDown must be positive", ErrLimits)
-	case l.ReassertEvery <= 0 || l.HandoffHold < 0 || l.ReturnMargin < 0:
-		return fmt.Errorf("%w: reassertEvery must be positive, and handoffHold and returnMargin not negative",
+	case l.ReassertEvery <= 0 || l.HandoffHold < 0 || l.HandoffAfter < 0 || l.ReturnMargin < 0:
+		return fmt.Errorf("%w: reassertEvery must be positive, and the holds and returnMargin not negative",
 			ErrLimits)
 	default:
 		return nil
@@ -223,24 +246,70 @@ func (g *Governor) command(mode Mode, percent float64, now time.Time) Command {
 	due := mode != g.mode || (mode == ModeManual && float64(rounded) != g.percent) ||
 		now.Sub(g.sentAt) >= g.limits.ReassertEvery
 
-	reason := Reason("")
-	if mode == ModeAuto {
-		reason = g.reason
-	}
-
-	return Command{Reason: reason, Mode: mode, Percent: rounded, Send: due}
+	return Command{Reason: g.reason, Mode: mode, Percent: rounded, Send: due}
 }
 
-// mayReturn reports whether control may come back from the iDRAC.
+// escalates reports whether the fans held at their maximum for a hot
+// decision should go to the iDRAC.
 //
 // Parameters:
+//   - decision: a decision with a hot reason.
+//   - now: the current time.
+//
+// Returns:
+//   - bool: true when HandoffAfter is zero. Otherwise true when the fans have
+//     run at the maximum for HandoffAfter and the temperature is further
+//     past its limit than when they began.
+func (g *Governor) escalates(decision Decision, now time.Time) bool {
+	if g.limits.HandoffAfter == 0 {
+		return true
+	}
+
+	return !g.hotSince.IsZero() && now.Sub(g.hotSince) >= g.limits.HandoffAfter && decision.Excess > g.hotExcess
+}
+
+// handOff returns the command for a decision the policy could not set a
+// speed for. A temperature at its limit runs the fans at their maximum until
+// it escalates. Control with the iDRAC stays there.
+//
+// Parameters:
+//   - decision: a decision with a handoff.
+//   - now: the current time.
+//
+// Returns:
+//   - Command: the maximum speed or the handoff.
+func (g *Governor) handOff(decision Decision, now time.Time) Command {
+	g.reason = decision.Reason
+
+	if decision.Reason.Hot() && g.mode != ModeAuto && !g.escalates(decision, now) {
+		if g.hotSince.IsZero() {
+			g.hotSince, g.hotExcess = now, decision.Excess
+		}
+
+		return g.command(ModeManual, g.limits.MaxPercent, now)
+	}
+
+	if g.mode != ModeAuto {
+		g.handoffAt = now
+	}
+
+	g.hotSince = time.Time{}
+
+	return g.command(ModeAuto, 0, now)
+}
+
+// mayReturn reports whether the curve may take over again after a handoff
+// or a maximum speed.
+//
+// Parameters:
+//   - since: when the handoff or the maximum began.
 //   - decision: a decision without a handoff.
 //   - now: the current time.
 //
 // Returns:
 //   - bool: true when the hold has passed and the control temperature is far
 //     enough below the handoff temperature.
-func (g *Governor) mayReturn(decision Decision, now time.Time) bool {
-	return now.Sub(g.handoffAt) >= g.limits.HandoffHold &&
+func (g *Governor) mayReturn(since time.Time, decision Decision, now time.Time) bool {
+	return now.Sub(since) >= g.limits.HandoffHold &&
 		decision.ControlTemp <= g.handoffTemp-g.limits.ReturnMargin
 }

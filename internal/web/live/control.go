@@ -20,7 +20,8 @@ type Control struct {
 	// Controller is who controls the fans.
 	Controller Controller
 
-	// Reason is why the iDRAC has the fans, or "".
+	// Reason is why the iDRAC has the fans or why they run at their maximum,
+	// or "".
 	Reason control.Reason
 
 	// Override is an override's kind, or "".
@@ -50,11 +51,16 @@ const (
 
 	// ControllerCurve is gpsu following its curve.
 	ControllerCurve Controller = "curve"
+
+	// ControllerMaximum is gpsu running the fans at their maximum because a
+	// temperature reached its limit.
+	ControllerMaximum Controller = "maximum"
 )
 
 // ControlOf derives who controls a server's fans. Nobody is known before the
 // first tick. After a failed read or a hand-off, the iDRAC has them. Otherwise
-// a person's override or gpsu has them. In observe mode, gpsu only watches.
+// a person's override or gpsu has them. gpsu follows its curve or holds the
+// maximum for a temperature at its limit. In observe mode, gpsu only watches.
 //
 // Parameters:
 //   - latest: the server's latest sample.
@@ -77,6 +83,9 @@ func ControlOf(latest *Sample, ok bool, override *control.Override) Control {
 		state.Percent = override.Percent
 	case latest.Mode != control.ModeManual || latest.CommandPercent == nil:
 		state.Controller, state.Reason = ControllerIDRAC, latest.Reason
+	case latest.Reason != "":
+		state.Controller, state.Reason = ControllerMaximum, latest.Reason
+		state.Percent = float64(*latest.CommandPercent)
 	default:
 		state.Controller, state.Percent = ControllerCurve, float64(*latest.CommandPercent)
 	}

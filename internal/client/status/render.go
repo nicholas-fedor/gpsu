@@ -96,6 +96,8 @@ func controlOf(server *rest.ServerStatus) string {
 		return "iDRAC"
 	case live.ControllerCurve:
 		return "curve " + percent
+	case live.ControllerMaximum:
+		return "maximum " + percent + ", " + string(state.Reason)
 	default:
 		return "waiting"
 	}

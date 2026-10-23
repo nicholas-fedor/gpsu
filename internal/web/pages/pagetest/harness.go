@@ -100,7 +100,8 @@ func Config() control.Config {
 			RequireInlet: false, TruncateAverage: false,
 		},
 		Limits: control.Limits{
-			ReassertEvery: 0, HandoffHold: 0, MinPercent: 10, MaxPercent: 100, MaxStepDown: 5, ReturnMargin: 0,
+			ReassertEvery: 0, HandoffHold: 0, HandoffAfter: 0, MinPercent: 10, MaxPercent: 100, MaxStepDown: 5,
+			ReturnMargin: 0,
 		},
 		Interval: intervalSeconds * time.Second,
 		Observe:  false,
@@ -157,7 +158,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		Time: time.Unix(latestUnix, 0), ReadErr: nil, SendErr: nil, Power: nil, Override: nil, Mode: control.ModeManual,
 		Command: control.Command{Reason: "", Mode: control.ModeManual, Percent: latestPercent, Send: true},
 		Fans:    nil, Temperatures: nil, Misses: nil,
-		Decision:     control.Decision{Reason: "", ControlTemp: 0, Percent: 0, Handoff: false},
+		Decision:     control.Decision{Reason: "", ControlTemp: 0, Excess: 0, Percent: 0, Handoff: false},
 		Readings:     control.Readings{CPUs: nil, Inlet: 0, Exhaust: 0, HasInlet: false, HasExhaust: false},
 		ReadDuration: 0, Sent: false, Observe: false,
 	})

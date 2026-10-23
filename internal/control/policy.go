@@ -14,9 +14,10 @@ import (
 // Policy decides a fan speed from one set of readings.
 //
 // The control temperature is the CPU aggregate plus the inlet offset. The
-// speed is the curve at that temperature. Control goes back to the iDRAC when
-// the control temperature, the inlet, or the exhaust reaches its handoff
-// limit. It also goes back when a required reading is missing.
+// speed is the curve at that temperature. The policy decides a handoff when
+// the control temperature, the inlet, or the exhaust reaches its limit. The
+// [Governor] then runs the fans at their maximum first. The policy also
+// decides a handoff when a required reading is missing.
 type Policy struct {
 	// Aggregate combines the CPU temperatures.
 	Aggregate Aggregate `json:"aggregate" yaml:"aggregate"`
@@ -32,16 +33,16 @@ type Policy struct {
 	// by more than this many degrees. Zero never switches.
 	SpreadLimit float64 `json:"spreadLimit" yaml:"spreadLimit"`
 
-	// HandoffControlTemp hands control to the iDRAC at or above this control
-	// temperature.
+	// HandoffControlTemp is the control temperature's limit. At or above it
+	// the fans run at their maximum or go to the iDRAC.
 	HandoffControlTemp float64 `json:"handoffControlTemp" yaml:"handoffControlTemp"`
 
-	// HandoffInlet hands control to the iDRAC at or above this inlet
-	// temperature. Zero means no limit.
+	// HandoffInlet is the inlet temperature's limit. At or above it the fans
+	// run at their maximum or go to the iDRAC. Zero means no limit.
 	HandoffInlet float64 `json:"handoffInlet" yaml:"handoffInlet"`
 
-	// HandoffExhaust hands control to the iDRAC at or above this exhaust
-	// temperature. Zero means no limit.
+	// HandoffExhaust is the exhaust temperature's limit. At or above it the
+	// fans run at their maximum or go to the iDRAC. Zero means no limit.
 	HandoffExhaust float64 `json:"handoffExhaust" yaml:"handoffExhaust"`
 
 	// RequireInlet hands control to the iDRAC when the inlet reading is
@@ -83,14 +84,19 @@ type Decision struct {
 	// ControlTemp is the control temperature when the CPUs were read.
 	ControlTemp float64
 
+	// Excess is how far past its limit the temperature that set Reason is.
+	// It is set when [Reason.Hot] is true.
+	Excess float64
+
 	// Percent is the fan speed when Handoff is false.
 	Percent float64
 
-	// Handoff reports that control goes back to the iDRAC.
+	// Handoff reports that the policy cannot set a speed. For a hot reason
+	// the governor runs the fans at their maximum before it hands off.
 	Handoff bool
 }
 
-// Reason explains why a policy handed control to the iDRAC.
+// Reason explains a handoff to the iDRAC or a maximum speed.
 type Reason string
 
 // CPU aggregates.
@@ -130,7 +136,7 @@ const (
 //   - Decision: the speed or the handoff and its reason.
 func (p Policy) Decide(readings Readings) Decision {
 	if reason, handoff := p.checkInputs(readings); handoff {
-		return Decision{Reason: reason, ControlTemp: 0, Percent: 0, Handoff: true}
+		return Decision{Reason: reason, ControlTemp: 0, Excess: p.excess(reason, readings), Percent: 0, Handoff: true}
 	}
 
 	control := p.cpuTemp(readings.CPUs)
@@ -139,10 +145,26 @@ func (p Policy) Decide(readings Readings) Decision {
 	}
 
 	if control >= p.HandoffControlTemp {
-		return Decision{Reason: ReasonControlTemp, ControlTemp: control, Percent: 0, Handoff: true}
+		return Decision{
+			Reason: ReasonControlTemp, ControlTemp: control, Excess: control - p.HandoffControlTemp, Percent: 0,
+			Handoff: true,
+		}
 	}
 
-	return Decision{Reason: "", ControlTemp: control, Percent: p.Curve.Percent(control), Handoff: false}
+	return Decision{Reason: "", ControlTemp: control, Excess: 0, Percent: p.Curve.Percent(control), Handoff: false}
+}
+
+// Hot reports whether the reason is a temperature at its limit.
+//
+// Returns:
+//   - bool: true for the control temperature, the inlet, or the exhaust.
+func (r Reason) Hot() bool {
+	switch r {
+	case ReasonControlTemp, ReasonInlet, ReasonExhaust:
+		return true
+	default:
+		return false
+	}
 }
 
 // Validate checks the policy's curve, steps, aggregate, and limits.
@@ -226,6 +248,25 @@ func (p Policy) cpuTemp(cpus []float64) float64 {
 	}
 
 	return average
+}
+
+// excess returns how far the inlet or the exhaust is past its limit.
+//
+// Parameters:
+//   - reason: why control goes to the iDRAC.
+//   - readings: the sample.
+//
+// Returns:
+//   - float64: the degrees past the limit, or zero for another reason.
+func (p Policy) excess(reason Reason, readings Readings) float64 {
+	switch reason {
+	case ReasonInlet:
+		return readings.Inlet - p.HandoffInlet
+	case ReasonExhaust:
+		return readings.Exhaust - p.HandoffExhaust
+	default:
+		return 0
+	}
 }
 
 // atLimit reports a valid reading at or above a limit. A zero limit never

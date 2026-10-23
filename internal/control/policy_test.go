@@ -129,7 +129,8 @@ func TestLegacyMatchesScript(t *testing.T) {
 }
 
 // TestDecideReasons covers each handoff reason and a normal decision of a
-// template on the hottest CPU.
+// template on the hottest CPU. A temperature at its limit says how far past
+// it the temperature is. A missing reading is not hot.
 func TestDecideReasons(t *testing.T) {
 	t.Parallel()
 
@@ -139,12 +140,13 @@ func TestDecideReasons(t *testing.T) {
 	tests := []struct {
 		readings Readings
 		want     Reason
+		excess   float64
 	}{
 		{readings: Readings{CPUs: nil, Inlet: 22, HasInlet: true}, want: ReasonNoCPU},
 		{readings: Readings{CPUs: []float64{50}, HasInlet: false}, want: ReasonNoInlet},
-		{readings: Readings{CPUs: []float64{50}, Inlet: 35, HasInlet: true}, want: ReasonInlet},
-		{readings: Readings{CPUs: []float64{50}, Inlet: 22, HasInlet: true, Exhaust: 70, HasExhaust: true}, want: ReasonExhaust},
-		{readings: Readings{CPUs: []float64{50, 86}, Inlet: 22, HasInlet: true}, want: ReasonControlTemp},
+		{readings: Readings{CPUs: []float64{50}, Inlet: 36, HasInlet: true}, want: ReasonInlet, excess: 1},
+		{readings: Readings{CPUs: []float64{50}, Inlet: 22, HasInlet: true, Exhaust: 72, HasExhaust: true}, want: ReasonExhaust, excess: 2},
+		{readings: Readings{CPUs: []float64{50, 86}, Inlet: 22, HasInlet: true}, want: ReasonControlTemp, excess: 1},
 	}
 
 	for _, test := range tests {
@@ -152,10 +154,12 @@ func TestDecideReasons(t *testing.T) {
 
 		assert.True(t, decision.Handoff, string(test.want))
 		assert.Equal(t, test.want, decision.Reason)
+		assert.Equal(t, test.excess != 0, decision.Reason.Hot(), string(test.want))
+		assert.InDelta(t, test.excess, decision.Excess, 1e-9, string(test.want))
 	}
 
 	decision := policy.Decide(Readings{CPUs: []float64{40, 65}, Inlet: 22, HasInlet: true})
-	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Percent: 35, Handoff: false}, decision,
+	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Excess: 0, Percent: 35, Handoff: false}, decision,
 		"the hottest CPU sets the speed")
 }
 
