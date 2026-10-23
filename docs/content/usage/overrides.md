@@ -1,7 +1,7 @@
 ---
 title: Overrides
 description: Hold a fixed speed or hand a server to the iDRAC for a while
-weight: 1
+weight: 2
 ---
 
 Operators override a server from its page. A fixed speed holds the fans at one speed. Handing off gives the fans to the iDRAC. Both last for a duration from the list. The admin's default applies when none is picked. An override ends early from the same panel.

@@ -1,9 +1,7 @@
 ---
 title: Web UI
 description: What each page of the web UI shows and who may use it
-weight: 3
-cascade:
-  type: docs
+weight: 1
 ---
 
 The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign-in/) shows how to turn it on. Every page works with plain links and forms. Live pages update as each tick arrives. A signed-out browser is sent to sign in and then brought back.
@@ -18,9 +16,9 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 | Settings | Access, defaults, themes, notifications, and backups | Admins |
 | My account | Your preferences, logins, tokens, and password | Everyone |
 
-- [Overrides](/web-ui/overrides/): hold a fixed speed or hand a server to the iDRAC for a while.
-- [Curves](/web-ui/curves/): each server's curve, its revisions, and learning.
-- [Themes](/web-ui/themes/): the bundled themes, your own, and imports from other apps.
+- [Overrides](/usage/overrides/): hold a fixed speed or hand a server to the iDRAC for a while.
+- [Curves](/usage/curves/): each server's curve, its revisions, and learning.
+- [Themes](/usage/themes/): the bundled themes, your own, and imports from other apps.
 
 ## Overview
 

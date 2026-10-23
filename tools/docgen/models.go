@@ -29,7 +29,7 @@ type commandDoc struct {
 	Dir string
 
 	// URL is the page's address on the site such as
-	// "/cli-reference/curve/show/".
+	// "/usage/cli-reference/curve/show/".
 	URL string
 
 	// Usage lists the usage lines the command's help prints.

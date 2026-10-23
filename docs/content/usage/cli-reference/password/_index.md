@@ -17,4 +17,4 @@ gpsu password [command]
 
 | Command | Description |
 | --- | --- |
-| [gpsu password hash](/cli-reference/password/hash/) | Hash a password for a local account |
+| [gpsu password hash](/usage/cli-reference/password/hash/) | Hash a password for a local account |

@@ -21,7 +21,7 @@ const (
 
 	// sectionURL is the address of the reference on the site. Every page's
 	// address starts with it.
-	sectionURL = "/cli-reference/"
+	sectionURL = "/usage/cli-reference/"
 )
 
 // zeroDefaults lists the default values cobra's help leaves out. Each is the
@@ -111,7 +111,7 @@ func pageDir(cmd *cobra.Command) string {
 //   - dir: the page's directory, or "" for the index.
 //
 // Returns:
-//   - string: the address such as "/cli-reference/curve/show/".
+//   - string: the address such as "/usage/cli-reference/curve/show/".
 func pageURL(dir string) string {
 	if dir == "" {
 		return sectionURL

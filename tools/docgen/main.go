@@ -26,7 +26,7 @@ const (
 
 // defaultOut is the directory the pages go to without -out. It is the CLI
 // reference section of the Hugo site under docs.
-const defaultOut = "./docs/content/cli-reference"
+const defaultOut = "./docs/content/usage/cli-reference"
 
 // main writes the CLI reference and exits with the status of the run.
 func main() {

@@ -18,7 +18,7 @@ task modernize      # fails when go fix would change code, and FIX=true applies 
 task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
-task docs           # regenerate the CLI reference under docs/content/cli-reference
+task docs           # regenerate the CLI reference under docs/content/usage/cli-reference
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
 task changelog      # regenerate CHANGELOG.md with git-cliff
@@ -32,7 +32,7 @@ Single package: `go test ./internal/cmd -run TestNewRoot`.
 
 Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
 
-Never edit `docs/content/cli-reference`. `tools/docgen` writes it from the command tree with `task docs`. Commit what it writes. `TestReferenceIsCurrent` fails when a command's help changed without it.
+Never edit `docs/content/usage/cli-reference`. `tools/docgen` writes it from the command tree with `task docs`. Commit what it writes. `TestReferenceIsCurrent` fails when a command's help changed without it.
 
 The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. htmx is the only JavaScript. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
 
@@ -57,7 +57,7 @@ Write short sentences that each say one thing. Never chain three or more items o
 
 No Markdown file is hard-wrapped. Every paragraph and list item is one line. Code blocks, tables, and the centered HTML header keep their own lines.
 
-`docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. The home page has `type: docs` so every section shows in the sidebar. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
+`docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. Each top-level section is a navbar entry with its own sidebar. A section without a page of its own sets `layout: redirect` to send readers to its first page. Navbar entries and page titles use title case. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
 
 The pages hold what the README describes and more. A change to behavior or settings updates the matching page. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a configuration key or a `GPSU_` variable appears on no page.
 

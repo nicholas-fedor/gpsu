@@ -1,7 +1,7 @@
 ---
-title: How it works
+title: How It Works
 description: The control loop and the safety rules around it
-weight: 3
+weight: 2
 ---
 
 gpsu runs one controller per server. Each controller keeps one IPMI session open to its iDRAC. Every tick it reads the sensors and decides a speed. It then sends that speed.

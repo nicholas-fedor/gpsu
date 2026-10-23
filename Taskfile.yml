@@ -203,9 +203,9 @@ tasks:
       - govulncheck ./...
 
   docs:
-    desc: "Regenerate the CLI reference under docs/content/cli-reference"
+    desc: "Regenerate the CLI reference under docs/content/usage/cli-reference"
     cmds:
-      - go run ./tools/docgen -out ./docs/content/cli-reference
+      - go run ./tools/docgen -out ./docs/content/usage/cli-reference
 
   docs:build:
     desc: "Build the documentation site into docs/public"

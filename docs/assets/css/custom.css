@@ -338,3 +338,66 @@ a[href="#content"]:focus-visible {
   background-color: var(--gpsu-surface);
   color: var(--gpsu-text-muted);
 }
+
+/* The footer's link columns and its bottom row. */
+.gpsu-footer {
+  padding: 2.5rem 0 2rem;
+}
+
+.gpsu-footer-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 2rem;
+}
+
+.gpsu-footer-heading {
+  margin-bottom: 0.75rem;
+  color: var(--gpsu-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.gpsu-footer ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gpsu-footer a {
+  color: var(--gpsu-text-muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.gpsu-footer a:hover {
+  color: var(--gpsu-accent);
+  text-decoration: underline;
+}
+
+.gpsu-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--gpsu-border);
+  color: var(--gpsu-text-muted);
+  font-size: 0.75rem;
+}
+
+.gpsu-footer-bottom a {
+  font-size: 0.75rem;
+}
+
+/*
+ * Hextra pushes a card's text to the bottom for cards with an image above it.
+ * These cards have no image. Their text starts at the top. Titles in a row
+ * then line up when one subtitle wraps and another does not.
+ */
+.hextra-card > div {
+  margin-top: 0;
+}

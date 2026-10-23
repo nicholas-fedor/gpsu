@@ -1,7 +1,7 @@
 ---
 title: Themes
 description: The bundled themes, your own themes, and imports from other apps
-weight: 3
+weight: 4
 ---
 
 Each user picks a mode on My account. The mode is System, Light, or Dark. Each user also picks a light theme and a dark theme. System follows the device's setting. Until a user picks, the site's defaults apply. Admins set those on the Themes tab of Settings.

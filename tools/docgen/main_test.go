@@ -81,7 +81,7 @@ func TestDocument(t *testing.T) {
 
 // TestReferenceIsCurrent covers the CLI reference in the docs site. The pages
 // gpsu's command tree generates now must match the committed pages under
-// docs/content/cli-reference file for file. No page may be missing and none
+// docs/content/usage/cli-reference file for file. No page may be missing and none
 // may be left over. Run task docs to bring the pages up to date.
 func TestReferenceIsCurrent(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestReferenceIsCurrent(t *testing.T) {
 	require.NoError(t, generate(document(), out))
 
 	want := readTree(t, out)
-	got := readTree(t, filepath.Join("..", "..", "docs", "content", "cli-reference"))
+	got := readTree(t, filepath.Join("..", "..", "docs", "content", "usage", "cli-reference"))
 
 	require.NotEmpty(t, want)
 

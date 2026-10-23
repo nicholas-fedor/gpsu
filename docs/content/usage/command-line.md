@@ -1,12 +1,10 @@
 ---
-title: Command line
+title: Command Line
 description: Check a running gpsu from a terminal and change who controls the fans
-weight: 4
-cascade:
-  type: docs
+weight: 5
 ---
 
-The `gpsu` binary is also the command-line client. The [CLI reference](/cli-reference/) lists every command and flag.
+The `gpsu` binary is also the command-line client. The [CLI reference](/usage/cli-reference/) lists every command and flag.
 
 ## Talking to an iDRAC
 
@@ -35,7 +33,7 @@ GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 
 ## Curves
 
-`gpsu curve` manages each server's [curve](/web-ui/curves/). `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
+`gpsu curve` manages each server's [curve](/usage/curves/). `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
 
 ## Passwords
 

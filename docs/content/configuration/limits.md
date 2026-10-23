@@ -1,5 +1,5 @@
 ---
-title: Hard limits
+title: Hard Limits
 description: The limits around every fan speed and what happens at a temperature limit
 weight: 2
 ---

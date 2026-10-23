@@ -2,8 +2,6 @@
 title: Troubleshooting
 description: Fixes for logins, sensors, fan commands, sign-in, and storage
 weight: 6
-cascade:
-  type: docs
 ---
 
 ## The iDRAC refuses the privilege

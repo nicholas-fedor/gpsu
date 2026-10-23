@@ -1,7 +1,8 @@
 ---
 title: Configuration
 description: The configuration file and every block it holds
-weight: 2
+weight: 3
+type: docs
 cascade:
   type: docs
 ---

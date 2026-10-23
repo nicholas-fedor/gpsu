@@ -1,6 +1,6 @@
 # docgen
 
-docgen writes gpsu's CLI reference as Hugo content into `docs/content/cli-reference/`. Each command gets one page with front matter.
+docgen writes gpsu's CLI reference as Hugo content into `docs/content/usage/cli-reference/`. Each command gets one page with front matter.
 
 ## How it works
 
@@ -37,12 +37,12 @@ task docs
 or directly:
 
 ```bash
-go run ./tools/docgen -out ./docs/content/cli-reference
+go run ./tools/docgen -out ./docs/content/usage/cli-reference
 ```
 
 | Flag | Default | Description |
 |---|---|---|
-| `-out` | `./docs/content/cli-reference` | Directory to write the Hugo pages to |
+| `-out` | `./docs/content/usage/cli-reference` | Directory to write the Hugo pages to |
 
 A run removes the `_index.md` of every directory whose command the tree no longer has. It then removes each directory left empty. Every other file stays.
 

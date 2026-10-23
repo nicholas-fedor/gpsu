@@ -38,15 +38,15 @@ gpsu curve rollback r730xd configured
 
 | Command | Description |
 | --- | --- |
-| [gpsu curve export](/cli-reference/curve/export/) | Write the curve a server runs as YAML |
-| [gpsu curve history](/cli-reference/curve/history/) | List a server's curve revisions newest first |
-| [gpsu curve import](/cli-reference/curve/import/) | Save a YAML curve as a server's new revision and run it |
-| [gpsu curve learn](/cli-reference/curve/learn/) | Let gpsu propose revisions of a server's curve from its readings |
-| [gpsu curve pin](/cli-reference/curve/pin/) | Keep a server's curve so learning leaves it alone |
-| [gpsu curve rollback](/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its configured curve |
-| [gpsu curve show](/cli-reference/curve/show/) | Show the curve a server runs |
-| [gpsu curve unlearn](/cli-reference/curve/unlearn/) | Stop gpsu from proposing revisions of a server's curve |
-| [gpsu curve unpin](/cli-reference/curve/unpin/) | Let learning propose revisions for a server again |
+| [gpsu curve export](/usage/cli-reference/curve/export/) | Write the curve a server runs as YAML |
+| [gpsu curve history](/usage/cli-reference/curve/history/) | List a server's curve revisions newest first |
+| [gpsu curve import](/usage/cli-reference/curve/import/) | Save a YAML curve as a server's new revision and run it |
+| [gpsu curve learn](/usage/cli-reference/curve/learn/) | Let gpsu propose revisions of a server's curve from its readings |
+| [gpsu curve pin](/usage/cli-reference/curve/pin/) | Keep a server's curve so learning leaves it alone |
+| [gpsu curve rollback](/usage/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its configured curve |
+| [gpsu curve show](/usage/cli-reference/curve/show/) | Show the curve a server runs |
+| [gpsu curve unlearn](/usage/cli-reference/curve/unlearn/) | Stop gpsu from proposing revisions of a server's curve |
+| [gpsu curve unpin](/usage/cli-reference/curve/unpin/) | Let learning propose revisions for a server again |
 
 ## Flags
 

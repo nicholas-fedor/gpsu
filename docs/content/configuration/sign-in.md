@@ -1,5 +1,5 @@
 ---
-title: Sign-in and the API
+title: Sign-In and the API
 description: The web UI and API listener, identity providers, local accounts, roles, and tokens
 weight: 4
 ---

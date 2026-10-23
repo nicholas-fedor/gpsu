@@ -1,5 +1,5 @@
 ---
-title: Storage and backups
+title: Storage and Backups
 description: The database, retention, and backups
 weight: 3
 ---

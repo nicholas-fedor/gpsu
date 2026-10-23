@@ -23,23 +23,32 @@ markup:
 # https://gohugo.io/configuration/menus/
 menus:
   main:
-    - name: Documentation
+    - name: Getting Started
       pageRef: /getting-started
       weight: 1
-    - name: CLI Reference
-      pageRef: /cli-reference
+    - name: Installation
+      pageRef: /installation
       weight: 2
-    - name: Search
+    - name: Configuration
+      pageRef: /configuration
       weight: 3
+    - name: Usage
+      pageRef: /usage
+      weight: 4
+    - name: API
+      pageRef: /api
+      weight: 5
+    - name: Search
+      weight: 6
       params:
         type: search
     - name: GitHub
-      weight: 4
+      weight: 7
       url: "https://github.com/nicholas-fedor/gpsu"
       params:
         icon: github
     - name: Theme Toggle
-      weight: 5
+      weight: 8
       params:
         type: theme-toggle
         label: true
@@ -76,8 +85,9 @@ params:
   externalLinkDecoration: true
 
   # https://imfing.github.io/hextra/docs/guide/configuration/#footer
+  # The custom footer partial shows the copyright and the theme credit.
   footer:
-    displayCopyright: true
+    displayCopyright: false
     displayPoweredBy: false
 
   # https://imfing.github.io/hextra/docs/guide/syntax-highlighting/#copy-button

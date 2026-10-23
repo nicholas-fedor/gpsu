@@ -1,8 +1,13 @@
 ---
-title: First run
+title: Quick Start
 description: Watch a server in observe mode and then let gpsu control its fans
-weight: 2
+weight: 1
 ---
+
+> [!WARNING]
+> gpsu is in early development. Run it in observe mode beside your existing fan control until you trust it.
+
+[Install gpsu](/installation/) and check that it reaches your iDRAC first.
 
 Only one program may control a server's fans at a time. Start gpsu in observe mode beside your current fan control. It then decides and records a speed every tick but sends no fan command.
 

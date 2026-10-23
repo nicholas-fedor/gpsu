@@ -1,0 +1,44 @@
+{{- /*
+  The site footer. It links to the documentation sections and the project. It
+  then shows the copyright, the license, and the theme credit. The footer
+  settings in hugo.yaml turn off Hextra's own copyright row. This replaces it.
+*/ -}}
+<div class="gpsu-footer">
+  <nav class="gpsu-footer-columns" aria-label="Footer">
+    <div>
+      <p class="gpsu-footer-heading">Documentation</p>
+      <ul>
+        <li><a href="{{ "getting-started/" | relURL }}">Getting Started</a></li>
+        <li><a href="{{ "installation/" | relURL }}">Installation</a></li>
+        <li><a href="{{ "configuration/" | relURL }}">Configuration</a></li>
+        <li><a href="{{ "usage/" | relURL }}">Usage</a></li>
+        <li><a href="{{ "api/" | relURL }}">API</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="gpsu-footer-heading">Reference</p>
+      <ul>
+        <li><a href="{{ "configuration/limits/" | relURL }}">Hard Limits</a></li>
+        <li><a href="{{ "configuration/monitoring/" | relURL }}">Monitoring</a></li>
+        <li><a href="{{ "usage/troubleshooting/" | relURL }}">Troubleshooting</a></li>
+        <li><a href="{{ "usage/cli-reference/" | relURL }}">CLI Reference</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="gpsu-footer-heading">Project</p>
+      <ul>
+        <li><a href="https://github.com/nicholas-fedor/gpsu">GitHub</a></li>
+        <li><a href="https://github.com/nicholas-fedor/gpsu/issues">Issues</a></li>
+        <li><a href="https://github.com/nicholas-fedor/gpsu/blob/main/THIRD_PARTY_NOTICES.md">Third-Party Notices</a></li>
+        <li><a href="https://github.com/nicholas-fedor/gpsu#contributing">Contributing</a></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="gpsu-footer-bottom">
+    <span>{{ T "copyright" }}</span>
+    <span aria-hidden="true">·</span>
+    <a href="https://github.com/nicholas-fedor/gpsu/blob/main/LICENSE.md">AGPL-3.0-or-later</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://github.com/imfing/hextra">Built with Hextra</a>
+  </div>
+</div>

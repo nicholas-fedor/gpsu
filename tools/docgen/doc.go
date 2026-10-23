@@ -6,5 +6,5 @@
 // section of the site under docs. They come from the same cobra command tree
 // the binary runs. No command is executed.
 //
-//	go run ./tools/docgen -out ./docs/content/cli-reference
+//	go run ./tools/docgen -out ./docs/content/usage/cli-reference
 package main

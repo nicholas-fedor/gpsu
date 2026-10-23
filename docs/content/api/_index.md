@@ -2,6 +2,7 @@
 title: API
 description: The JSON API under /api/v1 and its live event stream
 weight: 5
+type: docs
 cascade:
   type: docs
 ---
@@ -10,7 +11,7 @@ The `api` block serves the JSON API under `/api/v1` beside the web UI. [Sign-in 
 
 ## Authentication
 
-A request carries a browser session or a bearer token. The bearer token is an identity provider's access token from the [command line's sign-in](/command-line/#signing-in) or a personal API token. A change made with a browser session also needs the session's CSRF token. Every request is checked against the caller's role and capabilities. The API therefore refuses whatever the web UI hides.
+A request carries a browser session or a bearer token. The bearer token is an identity provider's access token from the [command line's sign-in](/usage/command-line/#signing-in) or a personal API token. A change made with a browser session also needs the session's CSRF token. Every request is checked against the caller's role and capabilities. The API therefore refuses whatever the web UI hides.
 
 ## Routes
 
