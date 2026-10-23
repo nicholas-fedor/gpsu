@@ -304,7 +304,18 @@ func toByte(v float64) uint8 {
 // Returns:
 //   - float64: linear light from 0 to 1.
 func toLinear(channel uint8) float64 {
-	v := float64(channel) / maxChannel
+	return decode(float64(channel) / maxChannel)
+}
+
+// decode converts an encoded channel from 0 to 1 to linear light. sRGB and
+// Display P3 share the curve.
+//
+// Parameters:
+//   - v: the encoded channel.
+//
+// Returns:
+//   - float64: linear light.
+func decode(v float64) float64 {
 	if v <= linearBelow {
 		return v / linearSlope
 	}

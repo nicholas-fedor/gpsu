@@ -4,12 +4,18 @@
 package settings
 
 import (
+	"bytes"
 	"errors"
+	"html"
+	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -245,4 +251,121 @@ func validEntry() theme.Entry {
 	dracula.ID, dracula.Source = "t1", theme.Added
 
 	return theme.Entry{Resolved: dracula.Resolve(), Theme: dracula, Hash: "h", CSS: nil}
+}
+
+// themeUpload builds a request that uploads a theme file.
+//
+// Parameters:
+//   - t: the test.
+//   - name: the file's name.
+//   - data: the file, or nil for a form without one.
+//
+// Returns:
+//   - *http.Request: the request.
+func themeUpload(t *testing.T, name string, data []byte) *http.Request {
+	t.Helper()
+
+	var body bytes.Buffer
+
+	writer := multipart.NewWriter(&body)
+
+	if data != nil {
+		part, err := writer.CreateFormFile("file", name)
+		require.NoError(t, err)
+
+		_, err = part.Write(data)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, writer.Close())
+
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/settings/themes/import", &body)
+	request.Header.Set(fiber.HeaderContentType, writer.FormDataContentType())
+
+	return request
+}
+
+// TestImportTheme covers importing a theme file. The dialog first asks for a
+// file. A file gpsu reads is shown with its format and what gpsu raised. The
+// admin may rename it before importing it. The import opens in the editor. A
+// name another theme has and a file gpsu cannot read are explained.
+func TestImportTheme(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+
+	reply := h.page.Get(t, "/settings/themes?import=1")
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, `action="/settings/themes/import" enctype="multipart/form-data"`)
+	assert.Contains(t, reply.Body, ".itermcolors")
+
+	scheme := `{"name": "Paper Night", "background": "#1A1A1A", "foreground": "#DDDDDD", "blue": "#3355AA",
+		"red": "#CC3333", "green": "#33AA33"}`
+
+	reply = h.page.Send(t, themeUpload(t, "paper.json", []byte(scheme)))
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	for _, part := range []string{
+		`action="/settings/themes/import/confirm"`, `value="Paper Night"`, `name="kind" value="dark" checked`,
+		"gpsu read the file in the Windows Terminal format.", "It raised", "accent", `name="document"`,
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	document := regexp.MustCompile(`name="document" value="([^"]*)"`).FindStringSubmatch(reply.Body)
+	require.Len(t, document, 2)
+
+	sent := url.Values{"document": {html.UnescapeString(document[1])}, "name": {"Paper"}, "kind": {"dark"}}
+
+	reply = h.page.Post(t, "/settings/themes/import/confirm", sent)
+	require.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.True(t, strings.HasSuffix(reply.Header.Get("Location"), "?done=imported"))
+
+	reply = h.page.Get(t, reply.Header.Get("Location"))
+	assert.Contains(t, reply.Body, "Theme imported. Check its colors below.")
+	assert.Contains(t, reply.Body, `value="Paper"`)
+
+	reply = h.page.Get(t, "/settings/themes")
+	assert.Contains(t, reply.Body, "Imported")
+
+	reply = h.page.Post(t, "/settings/themes/import/confirm", sent)
+	require.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was imported. Another theme has that name.")
+	assert.Contains(t, reply.Body, `action="/settings/themes/import/confirm"`, "the dialog stays open")
+
+	sent.Set("kind", "dim")
+	reply = h.page.Post(t, "/settings/themes/import/confirm", sent)
+	require.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was imported. The kind must be light or dark.")
+
+	reply = h.page.Post(t, "/settings/themes/import/confirm", url.Values{"document": {"{"}})
+	require.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was imported. Read the file again.")
+
+	reply = h.page.Send(t, themeUpload(t, "x.json", []byte(`{"hello": 1}`)))
+	require.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "That file cannot be read. The file is JSON but not a theme gpsu knows.")
+
+	reply = h.page.Send(t, themeUpload(t, "", nil))
+	require.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Choose a theme file.")
+}
+
+// TestImportThemeFails covers an import the store refuses. It is an error.
+func TestImportThemeFails(t *testing.T) {
+	t.Parallel()
+
+	page := pagetest.New(t, auth.RoleAdmin)
+	themes := mocks.NewMockThemes(t)
+	themes.EXPECT().Add(mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("database gone"))
+	New(Deps{
+		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plan: Plan{},
+		Notifications: nil, Themes: themes,
+	}).Register(page.Router())
+
+	dracula, _ := theme.BuiltinTheme("dracula")
+	reply := page.Post(t, "/settings/themes/import/confirm", url.Values{
+		"document": {string(theme.Encode(&dracula))}, "name": {"Night"}, "kind": {"dark"},
+	})
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
 }

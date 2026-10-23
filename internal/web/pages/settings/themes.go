@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -62,6 +63,19 @@ type Themes interface {
 	// Returns:
 	//   - error: [theme.ErrInvalid], or a failed statement.
 	SaveDefaults(ctx context.Context, actor string, defaults theme.Choice) error
+
+	// Add stores a theme an admin made or imported.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - added: the theme.
+	//
+	// Returns:
+	//   - string: the theme's ID.
+	//   - error: [theme.ErrInvalid], [theme.ErrNameTaken], or a failed
+	//     statement.
+	Add(ctx context.Context, actor string, added theme.Theme) (string, error)
 
 	// Duplicate adds a copy of a theme.
 	//
@@ -120,6 +134,7 @@ var themeNotices = map[string]string{
 	"defaults":   "Default themes saved.",
 	"duplicated": "Theme copied. Edit it below.",
 	"saved":      "Theme saved.",
+	"imported":   "Theme imported. Check its colors below.",
 	"deleted":    "Theme deleted.",
 }
 
@@ -198,6 +213,30 @@ func (s *Page) drawEditor(c fiber.Ctx, status int, edited *theme.Theme, notice, 
 // Returns:
 //   - error: a failed query, or a failure to write.
 func (s *Page) drawThemes(c fiber.Ctx, status int, notice, problem string) error {
+	var dialog *settingsUI.ThemeImport
+
+	if c.Query("import") != "" {
+		dialog = &settingsUI.ThemeImport{Error: "", Name: "", Kind: "", Notice: "", Document: "", Swatches: nil}
+	}
+
+	return s.drawThemesWith(c, status, notice, problem, dialog)
+}
+
+// drawThemesWith draws the Themes page with the import dialog open or
+// closed.
+//
+// Parameters:
+//   - c: the request.
+//   - status: the response's status.
+//   - notice: a confirmation, or "".
+//   - problem: why a change failed, or "".
+//   - dialog: the import dialog, or nil to leave it closed.
+//
+// Returns:
+//   - error: a failed query, or a failure to write.
+func (s *Page) drawThemesWith(
+	c fiber.Ctx, status int, notice, problem string, dialog *settingsUI.ThemeImport,
+) error {
 	view, err := s.deps.Frame.Page(c, "Settings", "settings")
 	if err != nil {
 		return err
@@ -214,8 +253,9 @@ func (s *Page) drawThemes(c fiber.Ctx, status int, notice, problem string) error
 	}
 
 	page := settingsUI.Themes{
-		Deleting: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken, Summary: summaryOf(entries),
-		Tabs: tabsOf("themes"), Rows: themeRows(entries, defaults), Defaults: defaultsFormOf(entries, defaults),
+		Deleting: nil, Import: dialog, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
+		Summary: summaryOf(entries), Tabs: tabsOf("themes"), Rows: themeRows(entries, defaults),
+		Defaults: defaultsFormOf(entries, defaults),
 	}
 
 	if id := c.Query("delete"); id != "" {
@@ -300,6 +340,48 @@ func (s *Page) exportTheme(c fiber.Ctx) error {
 	return c.Send(theme.Encode(&entry.Theme))
 }
 
+// importTheme imports the theme a confirmed import dialog holds. A name
+// another theme has is shown again with the reason.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed statement, or a failure to write.
+func (s *Page) importTheme(c fiber.Ctx) error {
+	read, err := theme.Decode([]byte(c.FormValue("document")))
+	if err != nil {
+		return s.drawThemesWith(c, fiber.StatusBadRequest, "", "", &settingsUI.ThemeImport{
+			Error: "Nothing was imported. Read the file again.", Name: "", Kind: "", Notice: "", Document: "",
+			Swatches: nil,
+		})
+	}
+
+	read.Name, read.Kind, read.Source = strings.TrimSpace(c.FormValue("name")), theme.Kind(c.FormValue("kind")),
+		theme.Imported
+
+	id, err := s.deps.Themes.Add(c.Context(), authz.CallerOf(c).User.Subject, read)
+
+	var problem string
+
+	switch {
+	case err == nil:
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/themes/" + id + "?done=imported")
+	case errors.Is(err, theme.ErrNameTaken):
+		problem = "Nothing was imported. Another theme has that name."
+	case errors.Is(err, theme.ErrInvalid):
+		problem = "Nothing was imported. " + sentence(err, theme.ErrInvalid)
+	default:
+		return fmt.Errorf("import theme: %w", err)
+	}
+
+	dialog := importDialogOf(read, "")
+
+	dialog.Error = problem
+
+	return s.drawThemesWith(c, fiber.StatusBadRequest, "", "", &dialog)
+}
+
 // previewTheme draws the editor with the colors as sent without saving
 // them.
 //
@@ -317,6 +399,48 @@ func (s *Page) previewTheme(c fiber.Ctx) error {
 	sent := themeOf(c, &entry.Theme)
 
 	return s.drawEditor(c, fiber.StatusOK, &sent, "Preview only. Save to keep these colors.", "")
+}
+
+// readThemeFile reads an uploaded theme file. It shows what gpsu read in the
+// import dialog. A file gpsu cannot read is shown with the reason.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to open the upload, or a failure to write.
+func (s *Page) readThemeFile(c fiber.Ctx) error {
+	refuse := func(reason string) error {
+		return s.drawThemesWith(c, fiber.StatusBadRequest, "", "", &settingsUI.ThemeImport{
+			Error: reason, Name: "", Kind: "", Notice: "", Document: "", Swatches: nil,
+		})
+	}
+
+	header, err := c.FormFile("file")
+	if err != nil {
+		return refuse("Choose a theme file.")
+	}
+
+	upload, err := header.Open()
+	if err != nil {
+		return fmt.Errorf("open upload: %w", err)
+	}
+
+	defer upload.Close()
+
+	data, err := io.ReadAll(io.LimitReader(upload, theme.MaxImport+1))
+	if err != nil {
+		return fmt.Errorf("read upload: %w", err)
+	}
+
+	read, err := theme.Import(header.Filename, data)
+	if err != nil {
+		return refuse("That file cannot be read. " + sentence(err, theme.ErrInvalid))
+	}
+
+	dialog := importDialogOf(read.Theme, read.Format)
+
+	return s.drawThemesWith(c, fiber.StatusOK, "", "", &dialog)
 }
 
 // saveTheme saves the editor's form. A theme gpsu cannot use is shown again
@@ -401,6 +525,45 @@ func (s *Page) showEditor(c fiber.Ctx) error {
 //   - error: a failed query, or a failure to write.
 func (s *Page) showThemes(c fiber.Ctx) error {
 	return s.drawThemes(c, fiber.StatusOK, themeNotices[c.Query("done")], "")
+}
+
+// importDialogOf builds the import dialog's second step for a theme read
+// from a file.
+//
+// Parameters:
+//   - read: the theme.
+//   - format: the format it was read as, or "" when it is not known.
+//
+// Returns:
+//   - settingsUI.ThemeImport: the dialog.
+func importDialogOf(read theme.Theme, format theme.Format) settingsUI.ThemeImport {
+	resolved := read.Resolve()
+
+	notice := "gpsu read the file."
+	if format != "" {
+		notice = "gpsu read the file in the " + string(format) + " format."
+	}
+
+	raised := resolved.Raised()
+	if len(raised) > 0 {
+		names := make([]string, 0, len(raised))
+		for _, adjustment := range raised {
+			names = append(names, string(adjustment.Token))
+		}
+
+		notice += " It raised " + colorCount(len(raised)) + " to reach contrast: " + strings.Join(names, ", ") + "."
+	}
+
+	dialog := settingsUI.ThemeImport{
+		Error: "", Name: read.Name, Kind: string(read.Kind), Notice: notice, Document: string(theme.Encode(&read)),
+		Swatches: make([]string, 0, len(swatchTokens)),
+	}
+
+	for _, token := range swatchTokens {
+		dialog.Swatches = append(dialog.Swatches, resolved.Colors[token].Hex())
+	}
+
+	return dialog
 }
 
 // checkRows describes each contrast check.

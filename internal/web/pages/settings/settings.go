@@ -104,6 +104,8 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/notifications/:id/test", s.testTarget)
 	admins.Get("/settings/themes", s.showThemes)
 	admins.Post("/settings/themes/defaults", s.saveThemeDefaults)
+	admins.Post("/settings/themes/import", s.readThemeFile)
+	admins.Post("/settings/themes/import/confirm", s.importTheme)
 	admins.Get("/settings/themes/:id", s.showEditor)
 	admins.Post("/settings/themes/:id", s.saveTheme)
 	admins.Post("/settings/themes/:id/preview", s.previewTheme)

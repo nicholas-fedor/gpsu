@@ -49,6 +49,13 @@ var (
 		{7918.0 / 409605, 87881.0 / 737289, 1001167.0 / 1053270},
 	}
 
+	// p3ToXYZ converts linear Display P3 to CIE XYZ relative to D65.
+	p3ToXYZ = matrix{
+		{608311.0 / 1250200, 189793.0 / 714400, 198249.0 / 1000160},
+		{35783.0 / 156275, 247089.0 / 357200, 198249.0 / 2500400},
+		{0, 32229.0 / 714400, 5220557.0 / 5000800},
+	}
+
 	// xyzToLinear converts CIE XYZ relative to D65 to linear sRGB.
 	xyzToLinear = matrix{
 		{12831.0 / 3959, -329.0 / 214, -1974.0 / 3959},
@@ -84,6 +91,24 @@ var (
 		{1, -0.0894841775298119, -1.2914855480194092},
 	}
 )
+
+// FromP3 returns the sRGB color nearest a Display P3 color. A P3 color
+// outside sRGB keeps its lightness and hue with less chroma.
+//
+// Parameters:
+//   - r: red from 0 to 1.
+//   - g: green from 0 to 1.
+//   - b: blue from 0 to 1.
+//
+// Returns:
+//   - RGB: the color.
+func FromP3(r, g, b float64) RGB {
+	x, y, z := p3ToXYZ.apply(decode(r), decode(g), decode(b))
+	long, medium, short := xyzToLMS.apply(x, y, z)
+	l, a, bb := lmsToOKLab.apply(math.Cbrt(long), math.Cbrt(medium), math.Cbrt(short))
+
+	return lab{l: l, a: a, b: bb}.rgb()
+}
 
 // Mix returns a mix of two colors in OKLab. It mixes as CSS color-mix() does
 // without an interpolation method (CSS Color Module Level 5 §3).

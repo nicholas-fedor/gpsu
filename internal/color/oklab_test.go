@@ -90,3 +90,21 @@ func TestReach(t *testing.T) {
 	assert.GreaterOrEqual(t, min(Contrast(best, RGB{}), Contrast(best, RGB{R: 255, G: 255, B: 255})),
 		min(Contrast(gray, RGB{}), Contrast(gray, RGB{R: 255, G: 255, B: 255})))
 }
+
+// TestFromP3 covers Display P3 colors. White, black, and the grays are the
+// same in both spaces. P3's full red lies outside sRGB and stays a strong
+// red. A P3 color inside sRGB converts back to its sRGB value. The P3
+// values of #996633 come from the matrices of CSS Color Module Level 4.
+func TestFromP3(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, RGB{R: 255, G: 255, B: 255}, FromP3(1, 1, 1))
+	assert.Equal(t, RGB{}, FromP3(0, 0, 0))
+	assert.Equal(t, RGB{R: 0x80, G: 0x80, B: 0x80}, FromP3(128.0/255, 128.0/255, 128.0/255))
+
+	red := FromP3(1, 0, 0)
+	assert.Greater(t, int(red.R), int(red.G)+150)
+	assert.Greater(t, int(red.R), int(red.B)+150)
+
+	assert.Equal(t, RGB{R: 0x99, G: 0x66, B: 0x33}, FromP3(0.570855, 0.408678, 0.23534))
+}

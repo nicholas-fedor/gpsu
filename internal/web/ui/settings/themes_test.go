@@ -58,3 +58,34 @@ func TestThemesPage(t *testing.T) {
 	assert.Contains(t, html, "Delete Night?")
 	assert.Contains(t, html, `action="/settings/themes/custom-1/delete"`)
 }
+
+// TestImportDialog covers the import dialog. It first asks for a file and
+// lists the formats. With a file read, it shows the theme's colors and what
+// gpsu changed. It carries the theme to import.
+func TestImportDialog(t *testing.T) {
+	t.Parallel()
+
+	view := Themes{Import: &ThemeImport{Error: "That file cannot be read."}, CSRFToken: "token"}
+
+	html := uitest.Render(t, ThemesPage(view))
+	assert.Contains(t, html, `enctype="multipart/form-data"`)
+	assert.Contains(t, html, "That file cannot be read.")
+	assert.Contains(t, html, "Ghostty theme")
+	assert.Contains(t, html, `href="/settings/themes?import=1"`)
+
+	view.Import = &ThemeImport{
+		Name: "Kanagawa", Kind: "dark", Notice: "gpsu read the file in the Ghostty format.", Document: `{"name":"K"}`,
+		Swatches: []string{"#1F1F28"},
+	}
+
+	html = uitest.Render(t, ThemesPage(view))
+
+	for _, part := range []string{
+		`action="/settings/themes/import/confirm"`, `name="document" value="{&#34;name&#34;:&#34;K&#34;}"`,
+		`value="Kanagawa"`, `name="kind" value="dark" checked`, "gpsu read the file in the Ghostty format.", `fill="#1F1F28"`,
+	} {
+		assert.Contains(t, html, part)
+	}
+
+	assert.NotContains(t, html, `type="file"`)
+}

@@ -50,6 +50,78 @@ func (_m *MockThemes) EXPECT() *MockThemes_Expecter {
 	return &MockThemes_Expecter{mock: &_m.Mock}
 }
 
+// Add provides a mock function for the type MockThemes
+func (_mock *MockThemes) Add(ctx context.Context, actor string, added theme.Theme) (string, error) {
+	ret := _mock.Called(ctx, actor, added)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Add")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, theme.Theme) (string, error)); ok {
+		return returnFunc(ctx, actor, added)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, theme.Theme) string); ok {
+		r0 = returnFunc(ctx, actor, added)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, theme.Theme) error); ok {
+		r1 = returnFunc(ctx, actor, added)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockThemes_Add_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Add'
+type MockThemes_Add_Call struct {
+	*mock.Call
+}
+
+// Add is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - added theme.Theme
+func (_e *MockThemes_Expecter) Add(ctx any, actor any, added any) *MockThemes_Add_Call {
+	return &MockThemes_Add_Call{Call: _e.mock.On("Add", ctx, actor, added)}
+}
+
+func (_c *MockThemes_Add_Call) Run(run func(ctx context.Context, actor string, added theme.Theme)) *MockThemes_Add_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 theme.Theme
+		if args[2] != nil {
+			arg2 = args[2].(theme.Theme)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockThemes_Add_Call) Return(s string, err error) *MockThemes_Add_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockThemes_Add_Call) RunAndReturn(run func(ctx context.Context, actor string, added theme.Theme) (string, error)) *MockThemes_Add_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Catalog provides a mock function for the type MockThemes
 func (_mock *MockThemes) Catalog(ctx context.Context) ([]theme.Entry, error) {
 	ret := _mock.Called(ctx)

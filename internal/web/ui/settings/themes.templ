@@ -19,12 +19,18 @@ templ ThemesPage(view Themes) {
 	if view.Deleting != nil {
 		@deleteTheme(view.Deleting.ID, view.Deleting.Name, view.CSRFToken)
 	}
-	<div class="mb-5 flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3">
-		<p class="font-semibold">Users pick a light and a dark theme on My account. Until they do, the defaults below apply.</p>
-		<p class="flex items-center gap-1.5 text-xs text-text-muted">
-			{ view.Summary }
-			@ui.InfoTip("fixed-tip", "gpsu raises any color that falls short of WCAG 2.2 contrast. A theme's row counts the palette colors it raised. Colors set by hand are checked but never changed.")
-		</p>
+	if view.Import != nil {
+		@importTheme(*view.Import, view.CSRFToken)
+	}
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+		<div class="flex flex-col gap-0.5">
+			<p class="font-semibold">Users pick a light and a dark theme on My account. Until they do, the defaults below apply.</p>
+			<p class="flex items-center gap-1.5 text-xs text-text-muted">
+				{ view.Summary }
+				@ui.InfoTip("fixed-tip", "gpsu raises any color that falls short of WCAG 2.2 contrast. A theme's row counts the palette colors it raised. Colors set by hand are checked but never changed.")
+			</p>
+		</div>
+		<a href="/settings/themes?import=1" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Import theme</a>
 	</div>
 	<div class="flex flex-col gap-6">
 		@themeDefaults(view.Defaults, view.CSRFToken)
@@ -174,6 +180,75 @@ templ deleteTheme(id, name, csrf string) {
 				<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
 				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Delete</button>
 			</form>
+		</section>
+	</div>
+}
+
+// importTheme is the dialog that imports a theme file.
+templ importTheme(dialog ThemeImport, csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="import-title"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="import-title" class="text-lg font-semibold">Import a theme</h2>
+			if dialog.Error != "" {
+				<p class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text" role="alert">{ dialog.Error }</p>
+			}
+			if dialog.Document == "" {
+				<form method="post" action="/settings/themes/import" enctype="multipart/form-data" class="flex flex-col gap-4">
+					<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+					<label class="flex flex-col gap-1.5">
+						<span class="text-xs font-medium text-text-muted">File</span>
+						<input type="file" name="file" required class="text-sm"/>
+					</label>
+					<p class="text-text-muted">gpsu reads these files:</p>
+					<ul class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs">
+						<li>gpsu theme</li>
+						<li>.json</li>
+						<li>VS Code color theme</li>
+						<li>.json</li>
+						<li>Windows Terminal scheme</li>
+						<li>.json</li>
+						<li>iTerm2 preset</li>
+						<li>.itermcolors</li>
+						<li>Ghostty theme</li>
+						<li>theme file</li>
+					</ul>
+					<div class="flex justify-end gap-3">
+						<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+						<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Read file</button>
+					</div>
+				</form>
+			} else {
+				<form method="post" action="/settings/themes/import/confirm" class="flex flex-col gap-4">
+					<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+					<input type="hidden" name="document" value={ dialog.Document }/>
+					@swatches(dialog.Swatches)
+					<label class="flex flex-col gap-1.5">
+						<span class="text-xs font-medium text-text-muted">Name</span>
+						<input type="text" name="name" value={ dialog.Name } required maxlength="64" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+					</label>
+					<fieldset class="flex flex-col gap-1.5">
+						<legend class="mb-1.5 text-xs font-medium text-text-muted">Kind</legend>
+						<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+							for _, option := range kindOptions {
+								<label class="cursor-pointer">
+									<input type="radio" name="kind" value={ option.Value } checked?={ option.Value == dialog.Kind } class="peer sr-only"/>
+									<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+								</label>
+							}
+						</div>
+					</fieldset>
+					<p class="rounded-lg bg-info-soft px-3 py-2.5 text-info-text" role="status">{ dialog.Notice }</p>
+					<div class="flex justify-end gap-3">
+						<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+						<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Import</button>
+					</div>
+				</form>
+			}
 		</section>
 	</div>
 }

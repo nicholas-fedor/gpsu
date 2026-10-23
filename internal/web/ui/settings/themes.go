@@ -8,6 +8,9 @@ type Themes struct {
 	// Deleting is the theme whose deletion waits for confirmation, or nil.
 	Deleting *ThemeRow
 
+	// Import is the import dialog, or nil when it is closed.
+	Import *ThemeImport
+
 	// Notice confirms a change, or is "".
 	Notice string
 
@@ -91,4 +94,26 @@ type ThemeDefaults struct {
 
 	// DarkOptions are the dark themes.
 	DarkOptions []Option
+}
+
+// ThemeImport is the dialog that imports a theme file. It first asks for the
+// file. It then shows what gpsu read before the admin imports it.
+type ThemeImport struct {
+	// Error explains why the file could not be read or imported, or is "".
+	Error string
+
+	// Name is the theme's name. The admin may change it.
+	Name string
+
+	// Kind is "light" or "dark". The admin may change it.
+	Kind string
+
+	// Notice says how gpsu read the file and what it raised for contrast.
+	Notice string
+
+	// Document is the theme as a gpsu theme file, or "" before a file is read.
+	Document string
+
+	// Swatches are a few of its colors as hex.
+	Swatches []string
 }
