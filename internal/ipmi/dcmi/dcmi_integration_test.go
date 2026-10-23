@@ -18,7 +18,7 @@ import (
 )
 
 // TestGetPowerReading covers the request and response through a real session.
-// It also covers a BMC without DCMI, whose refusal is an error.
+// It also covers a BMC without DCMI. Its refusal is an error.
 func TestGetPowerReading(t *testing.T) {
 	t.Parallel()
 

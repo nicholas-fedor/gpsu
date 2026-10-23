@@ -135,7 +135,7 @@ func (s *Authn) drawSignIn(c fiber.Ctx, status int, page *layout.SignInPage) err
 }
 
 // loggedName returns a username for the log. A username that names no
-// account is left out, since it may be a password typed in the wrong field.
+// account is left out. It may be a password typed in the wrong field.
 //
 // Parameters:
 //   - username: the username, as typed.
@@ -150,8 +150,8 @@ func (s *Authn) loggedName(username string) string {
 	return username
 }
 
-// waitText says how long a throttled username waits, in whole seconds or
-// minutes rounded up.
+// waitText says how long a throttled username waits. It counts in whole
+// seconds or minutes rounded up.
 //
 // Parameters:
 //   - wait: the wait.

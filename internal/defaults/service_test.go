@@ -35,8 +35,8 @@ func (l logger) Warn(_ context.Context, msg string, _ ...any) {
 	l.warnings <- msg
 }
 
-// newService returns a service over a new store, under a cap on the longest
-// override.
+// newService returns a service over a new store. The service runs under a
+// cap on the longest override.
 //
 // Parameters:
 //   - t: the test.
@@ -155,9 +155,9 @@ func TestSaveRefuses(t *testing.T) {
 	assert.False(t, got.Changed)
 }
 
-// TestLoadFitsLoweredCap covers stored defaults under a cap lowered since
-// they were saved. Presets past the new cap are dropped, and the longest
-// override and the start fall within it.
+// TestLoadFitsLoweredCap covers stored defaults under a cap lowered since they
+// were saved. Presets past the new cap are dropped. The longest override and the
+// start fall within it.
 func TestLoadFitsLoweredCap(t *testing.T) {
 	t.Parallel()
 
@@ -176,9 +176,9 @@ func TestLoadFitsLoweredCap(t *testing.T) {
 	}, overrides)
 }
 
-// TestLoadFillsMissing covers a row saved before handing all to the iDRAC
-// had a duration. The duration takes its built-in value, and the row's other
-// choices still apply.
+// TestLoadFillsMissing covers a row saved before handing all to the iDRAC had a
+// duration. The duration takes its built-in value. The row's other choices still
+// apply.
 func TestLoadFillsMissing(t *testing.T) {
 	t.Parallel()
 

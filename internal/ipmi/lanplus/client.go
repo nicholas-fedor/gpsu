@@ -20,20 +20,20 @@ import (
 //
 // A BMC reset, a network outage, or an idle timeout ends a session without
 // notice. The request that finds out fails. The next one opens a fresh
-// session, so a long-running controller heals without restarting.
+// session. A long-running controller then heals without restarting.
 //
 // A BMC may block an address after a few failed logins. So after a login the
 // BMC refuses, the client waits before it tries again. The wait starts at
-// [LoginBackoff] and doubles after each refusal, up to [MaxLoginBackoff].
-// Requests in the meantime fail with [ErrLoginBackoff] and never reach the
-// BMC. The password is resolved again at each login, so a rotated one is
-// picked up by the next attempt.
+// [LoginBackoff] and doubles after each refusal until it reaches
+// [MaxLoginBackoff]. Requests in the meantime fail with [ErrLoginBackoff] and
+// never reach the BMC. The password is resolved again at each login. The next
+// attempt then picks up a rotated one.
 //
 // The client keeps the last password the BMC accepted. Manual fan control
-// outlives a session, so handing control back needs a fresh login. The kept
-// password covers two cases. A source that fails, such as a secret manager
-// that is down, falls back to it. A new password the BMC refuses is tried
-// again with it, since a file can change before the BMC does.
+// outlives a session. Handing control back then needs a fresh login. The kept
+// password covers two cases. A source that fails falls back to it. One example
+// is a secret manager that is down. A new password the BMC refuses is tried
+// again with it. A file can change before the BMC does.
 type Client struct {
 	// log records the client's sessions and exchanges.
 	log Logger
@@ -59,7 +59,7 @@ type Client struct {
 	// fallbackWait bounds resolving the password once one was accepted.
 	fallbackWait time.Duration
 
-	// failing reports that the last login failed, so a run of failures is
+	// failing reports that the last login failed. A run of failures is then
 	// logged once.
 	failing bool
 
@@ -128,8 +128,8 @@ const (
 	MaxLoginBackoff = 16 * time.Minute
 
 	// FallbackWait bounds resolving the password once one was accepted. A
-	// slow source, such as a secret manager that hangs, then falls back to
-	// the accepted password in time to hand fan control back.
+	// slow source then falls back to the accepted password in time to hand
+	// fan control back. One example is a secret manager that hangs.
 	FallbackWait = 2 * time.Second
 
 	// loginBackoffGrowth multiplies the wait after each refused login.
@@ -158,8 +158,8 @@ func NewClient(cfg Config, log Logger) *Client {
 	}
 }
 
-// Close closes the current session, if any. The client can still be used, and
-// opens a new session on the next request.
+// Close closes the current session if one is open. The client can still be
+// used. It opens a new session on the next request.
 //
 // Parameters:
 //   - ctx: cancellation for the Close Session request.
@@ -183,7 +183,7 @@ func (c *Client) Close(ctx context.Context) error {
 	return err
 }
 
-// Send sends one request, opening a session first when none is open.
+// Send sends one request. It opens a session first when none is open.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for opening the session and the
@@ -191,7 +191,7 @@ func (c *Client) Close(ctx context.Context) error {
 //   - req: the request.
 //
 // Returns:
-//   - ipmi.Response: the response, whatever its completion code.
+//   - ipmi.Response: the response for any completion code.
 //   - error: [ErrLoginBackoff] while waiting after a refused login, or a
 //     failure to open the session or to exchange the request. The session
 //     is dropped either way. The next request opens a new one.
@@ -281,8 +281,8 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 }
 
 // loginFailed records a failed login. A refusal starts or lengthens the wait
-// and is always logged. Other failures, such as an unreachable BMC, are
-// logged once per run.
+// and is always logged. Other failures are logged once per run. One example
+// is an unreachable BMC.
 //
 // Parameters:
 //   - ctx: the request scope.
@@ -354,8 +354,8 @@ func (c *Client) openWith(ctx context.Context, password secret.Secret) (*Session
 	return Open(ctx, cfg)
 }
 
-// refusedLogin reports whether the BMC refused a login, as opposed to the
-// login failing before it reached the BMC.
+// refusedLogin reports whether the BMC refused a login. A login that failed
+// before it reached the BMC was not refused.
 //
 // Parameters:
 //   - err: the login's error.

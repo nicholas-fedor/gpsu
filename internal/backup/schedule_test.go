@@ -18,8 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// emptyStore is a store with nothing in it, whose snapshots can be made to
-// fail.
+// emptyStore is a store with nothing in it. Its snapshots can be made to fail.
 type emptyStore struct {
 	// failing makes every snapshot fail.
 	failing atomic.Bool
@@ -49,7 +48,7 @@ func (*emptyStore) Schema() int {
 	return 1
 }
 
-// Snapshot returns an empty state, or fails when the store is failing.
+// Snapshot returns an empty state or fails when the store is failing.
 //
 // Returns:
 //   - store.Snapshot: the state.
@@ -67,9 +66,9 @@ func (c *counter) Warn(context.Context, string, ...any) {
 	c.warnings.Add(1)
 }
 
-// TestRun covers the daily schedule. A backup is made at the time of day,
-// then again a day later. A failure is logged and the schedule goes on. The
-// schedule ends with its context.
+// TestRun covers the daily schedule. A backup is made at the time of day.
+// Another follows a day later. A failure is logged and the schedule goes on.
+// The schedule ends with its context.
 func TestRun(t *testing.T) {
 	t.Parallel()
 

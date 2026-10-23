@@ -24,7 +24,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
-// fixture is the Users pages behind a harness, over mocks of what they
+// fixture is the Users pages behind a harness. Mocks stand in for what they
 // consume.
 type fixture struct {
 	// page signs requests in and holds the frame.
@@ -140,8 +140,8 @@ func TestListAdminsOnly(t *testing.T) {
 	}
 }
 
-// TestListFailures covers a list that cannot be read, and a user whose logins
-// or tokens cannot be.
+// TestListFailures covers a list that cannot be read. It also covers a user
+// whose logins or tokens cannot be.
 func TestListFailures(t *testing.T) {
 	t.Parallel()
 

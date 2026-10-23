@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestLearningSettings covers the learning settings. Left out, they take
-// their defaults. Each value set within its bounds applies. A value out of
-// bounds is refused. So is a window longer than the readings kept, or a time
-// of day that cannot be read.
+// TestLearningSettings covers the learning settings. Left out, they take their
+// defaults. Each value set within its bounds applies. A value out of bounds is
+// refused. So is a window longer than the readings kept. So is a time of day
+// that cannot be read.
 func TestLearningSettings(t *testing.T) {
 	t.Parallel()
 

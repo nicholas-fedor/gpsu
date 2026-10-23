@@ -14,9 +14,9 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// TestProvider covers the provider as a relying party sees it. Discovery
-// works and signed tokens verify. A code is exchanged only with its PKCE
-// verifier, and only once.
+// TestProvider covers the provider as a relying party sees it. Discovery works
+// and signed tokens verify. A code is exchanged only with its PKCE verifier.
+// It is exchanged only once.
 func TestProvider(t *testing.T) {
 	t.Parallel()
 
@@ -53,8 +53,8 @@ func TestProvider(t *testing.T) {
 	assert.Equal(t, "nonce", idToken.Nonce)
 }
 
-// TestProviderDownAndBadRequest covers discovery while down, and a token
-// request that is not a form.
+// TestProviderDownAndBadRequest covers discovery while the provider is down.
+// It also covers a token request that is not a form.
 func TestProviderDownAndBadRequest(t *testing.T) {
 	t.Parallel()
 

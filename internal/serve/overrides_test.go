@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// TestServeRestoresOverride covers an override stored before a restart: the
-// daemon applies it, and the fans run at its speed.
+// TestServeRestoresOverride covers an override stored before a restart. The
+// daemon applies it. The fans run at its speed.
 func TestServeRestoresOverride(t *testing.T) {
 	t.Parallel()
 

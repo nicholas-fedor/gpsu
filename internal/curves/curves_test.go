@@ -106,7 +106,7 @@ func (l logger) Warn(_ context.Context, msg string, _ ...any) {
 	l.warnings <- msg
 }
 
-// fixture is a service over a new store, with what it uses.
+// fixture is a service over a new store and what it uses.
 type fixture struct {
 	// service is the service.
 	service *Service
@@ -203,9 +203,9 @@ func TestSave(t *testing.T) {
 	assert.Equal(t, "revision 1: quieter at idle", events[0].Detail)
 }
 
-// TestRollback covers running an earlier revision, and going back to the
-// configured curve. A revision of another server is not found. Neither is
-// one that does not exist.
+// TestRollback covers running an earlier revision and going back to the
+// configured curve. A revision of another server is not found. Neither is one
+// that does not exist.
 func TestRollback(t *testing.T) {
 	t.Parallel()
 
@@ -301,10 +301,9 @@ func TestLearn(t *testing.T) {
 	assert.Equal(t, ActionLearn, events[1].Action)
 }
 
-// TestLearned covers a revision learning proposes. It does nothing while
-// learning is off, or while the curve is pinned. Once learning is on, the
-// revision runs and is stored as gpsu's. A curve the controller refuses is
-// stored nowhere.
+// TestLearned covers a revision learning proposes. It does nothing while learning
+// is off or while the curve is pinned. Once learning is on, the revision runs and
+// is stored as gpsu's. A curve the controller refuses is stored nowhere.
 func TestLearned(t *testing.T) {
 	t.Parallel()
 
@@ -346,9 +345,9 @@ func TestLearned(t *testing.T) {
 	require.Error(t, err)
 }
 
-// TestApply covers running each server's chosen revision, as when the
+// TestApply covers running each server's chosen revision. That happens when the
 // daemon starts or a restore replaces the curves. A revision the controller
-// refuses is logged, and the server keeps the curve it runs.
+// refuses is logged. The server keeps the curve it runs.
 func TestApply(t *testing.T) {
 	t.Parallel()
 
@@ -376,8 +375,8 @@ func TestApply(t *testing.T) {
 	assert.Equal(t, "Running a server's chosen curve failed", <-f.log.warnings)
 }
 
-// TestSaveUnstored covers a revision the store cannot keep. The controller
-// goes back to the curve it ran before, so it never runs an unsaved curve.
+// TestSaveUnstored covers a revision the store cannot keep. The controller goes
+// back to the curve it ran before. It never runs an unsaved curve.
 func TestSaveUnstored(t *testing.T) {
 	t.Parallel()
 
@@ -395,8 +394,8 @@ func TestSaveUnstored(t *testing.T) {
 	assert.Equal(t, first.ID, view.State.RevisionID)
 }
 
-// TestStoreFails covers a store that is gone. Reads and changes fail, and a
-// failed save leaves the controller running what it ran.
+// TestStoreFails covers a store that is gone. Reads and changes fail. A failed
+// save leaves the controller running what it ran.
 func TestStoreFails(t *testing.T) {
 	t.Parallel()
 

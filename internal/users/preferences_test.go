@@ -16,7 +16,7 @@ import (
 )
 
 // TestPreferences covers a user's preferences. They are the defaults until
-// saved, and then what was saved. A stored field that no longer applies
+// saved. Then they are what was saved. A stored field that no longer applies
 // falls back to its default.
 func TestPreferences(t *testing.T) {
 	t.Parallel()

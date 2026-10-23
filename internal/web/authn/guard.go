@@ -42,8 +42,8 @@ var (
 	errUnavailable = fiber.NewError(fiber.StatusServiceUnavailable, "identity provider unavailable")
 )
 
-// Authenticate finds the request's user: from its token when there is an
-// Authorization header, and from its session otherwise. A failed token is
+// Authenticate finds the request's user. It uses the token when there is an
+// Authorization header. Otherwise it uses the session. A failed token is
 // never retried with the session. Either way, the user's record decides
 // whether they get in.
 //
@@ -89,8 +89,8 @@ func (s *Authn) Authenticate(c fiber.Ctx) error {
 	return c.Next()
 }
 
-// bearer decides a request by its bearer token: a personal API token, or a
-// command-line client's access token.
+// bearer decides a request by its bearer token. That is a personal API token
+// or a command-line client's access token.
 //
 // Parameters:
 //   - c: the request.
@@ -133,7 +133,8 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 }
 
 // SignedIn lets a browser with a session through to a page. It sends one
-// without a session to sign in, then back to the page afterwards.
+// without a session to sign in. Afterwards it sends that browser back to the
+// page.
 //
 // Parameters:
 //   - c: the request.
@@ -217,7 +218,7 @@ func clientOf(c fiber.Ctx) users.Client {
 }
 
 // hasAuthorization reports a request carrying an Authorization header. Such a
-// request is judged by its token alone, so it needs no session or CSRF token.
+// request is judged by its token alone. It needs no session or CSRF token.
 //
 // Parameters:
 //   - c: the request.

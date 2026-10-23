@@ -34,7 +34,7 @@ type Instruments struct {
 	errors *prometheus.CounterVec
 }
 
-// IPMI error kinds. They are metric label values, so the set is fixed.
+// IPMI error kinds. They are metric label values. The set must stay fixed.
 const (
 	// kindTransport is a request that got no response.
 	kindTransport = "transport"
@@ -51,11 +51,12 @@ const labelKind = "kind"
 
 var _ control.Session = (*Session)(nil)
 
-// requestBuckets are the request duration buckets, from a fast reply on the
-// local network to a request that waited out its retries.
+// requestBuckets are the request duration buckets. They run from a fast reply
+// on the local network to a request that waited out its retries.
 var requestBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
 
-// NewInstruments returns the IPMI request metrics, registered with registerer.
+// NewInstruments returns the IPMI request metrics. It registers them with
+// registerer.
 //
 // Parameters:
 //   - registerer: where to register the metrics.

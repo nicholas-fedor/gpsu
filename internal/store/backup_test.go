@@ -130,9 +130,9 @@ func TestRestore(t *testing.T) {
 
 // TestRestoreCurves covers curve revisions and states in a backup. A
 // snapshot holds them all. Restoring it undoes revisions made since and
-// gives the old ones back their IDs, so the states still name them. A new
+// gives the old ones back their IDs. The states then still name them. A new
 // revision then gets the next ID. A snapshot of a schema without curves
-// leaves them as they are, even when asked to restore them.
+// leaves them as they are. It does so even when asked to restore them.
 func TestRestoreCurves(t *testing.T) {
 	t.Parallel()
 

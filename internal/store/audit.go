@@ -21,13 +21,13 @@ type Event struct {
 	// Actor is who did it: a user's identity, or "gpsu" for the daemon.
 	Actor string
 
-	// Action is what happened, such as "start".
+	// Action is what happened. An example is "start".
 	Action string
 
 	// Server is the server it concerns, or "" for none.
 	Server string
 
-	// Detail adds context, such as the number of servers.
+	// Detail adds context such as the number of servers.
 	Detail string
 
 	// ID identifies it. Later events have larger IDs.
@@ -51,7 +51,7 @@ type EventQuery struct {
 	// Server is the server it concerns, or "" for any.
 	Server string
 
-	// Search is text the detail holds, ignoring case, or "" for any.
+	// Search is text the detail holds in any case, or "" for any.
 	Search string
 
 	// Before picks only events older than this ID, or 0 for no limit.
@@ -72,12 +72,12 @@ const (
 	// ActionStart is the daemon starting.
 	ActionStart = "start"
 
-	// ActionStop is the daemon stopping, with every server handed back.
+	// ActionStop is the daemon stopping after it handed every server back.
 	ActionStop = "stop"
 )
 
-// likeEscaper escapes the characters LIKE treats as wildcards, and its
-// escape character, so a search matches them as written.
+// likeEscaper escapes the characters LIKE treats as wildcards and its escape
+// character. A search then matches them as written.
 var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 
 // Audit appends an event to the audit log.
@@ -99,7 +99,7 @@ func (s *Store) Audit(ctx context.Context, event Event) error {
 	return nil
 }
 
-// Events returns the audit log's newest events, newest first.
+// Events returns the audit log's newest events sorted newest first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -119,8 +119,8 @@ func (s *Store) Events(ctx context.Context, limit int) ([]Event, error) {
 	return scanEvents(rows)
 }
 
-// CountEvents counts the events a query picks, ignoring its cursors and its
-// limit.
+// CountEvents counts the events a query picks. It ignores the query's cursors
+// and limit.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -173,15 +173,15 @@ func (s *Store) Event(ctx context.Context, id int64) (Event, error) {
 	return events[0], nil
 }
 
-// EventValues returns the distinct actors and actions in the audit log,
-// for choosing among.
+// EventValues returns the distinct actors and actions in the audit log. They
+// are the values to choose among.
 //
 // Parameters:
 //   - ctx: cancellation.
 //
 // Returns:
-//   - actors: every actor, sorted.
-//   - actions: every action, sorted.
+//   - actors: every actor in sorted order.
+//   - actions: every action in sorted order.
 //   - err: a failed query.
 //
 //nolint:nonamedreturns // Same-type returns need names.
@@ -199,8 +199,9 @@ func (s *Store) EventValues(ctx context.Context) (actors, actions []string, err 
 	return actors, actions, nil
 }
 
-// QueryEvents returns the events a query picks, newest first. With After,
-// they are the oldest events newer than it, still newest first.
+// QueryEvents returns the events a query picks sorted newest first. With
+// After, they are the oldest events newer than it. They still come newest
+// first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -243,10 +244,10 @@ func (s *Store) QueryEvents(ctx context.Context, query EventQuery) ([]Event, err
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - column: the column, which only this package names.
+//   - column: a column only this package names.
 //
 // Returns:
-//   - []string: the values, sorted.
+//   - []string: the values in sorted order.
 //   - error: a failed query.
 func (s *Store) distinct(ctx context.Context, column string) ([]string, error) {
 	//nolint:gosec // The column is one this package names, never input.
@@ -279,7 +280,7 @@ func (s *Store) distinct(ctx context.Context, column string) ([]string, error) {
 }
 
 // where returns the WHERE clause that picks a query's events and its
-// arguments, numbered from $1.
+// arguments. The arguments are numbered from $1.
 //
 // Returns:
 //   - string: the clause, or "" when it picks everything.
@@ -331,7 +332,7 @@ func (q *EventQuery) where() (string, []any) {
 // scanEvents reads events from rows and closes them.
 //
 // Parameters:
-//   - rows: the rows, of id, time_ms, actor, action, server, and detail.
+//   - rows: rows of id, time_ms, actor, action, server, and detail.
 //
 // Returns:
 //   - []Event: the events.

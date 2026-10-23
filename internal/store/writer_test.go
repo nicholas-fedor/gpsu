@@ -42,7 +42,8 @@ func (logger) Debug(context.Context, string, ...any) {}
 //   - args: unused.
 func (logger) Info(context.Context, string, ...any) {}
 
-// Warn passes a warning's message on, or drops it when nobody listens.
+// Warn passes a warning's message on. It drops the message when nobody
+// listens.
 //
 // Parameters:
 //   - ctx: unused.
@@ -258,8 +259,8 @@ func TestFlushFails(t *testing.T) {
 	}
 }
 
-// TestWriterFinalWrite covers stopping: what is still queued is written, even
-// when the loop takes it from the queue after ctx ended.
+// TestWriterFinalWrite covers stopping. What is still queued is written. That
+// holds even when the loop takes it from the queue after ctx ended.
 func TestWriterFinalWrite(t *testing.T) {
 	t.Parallel()
 

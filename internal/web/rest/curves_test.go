@@ -24,8 +24,8 @@ import (
 var quiet = curve.Curve{{Temp: 45, Percent: 10}, {Temp: 72, Percent: 50}}
 
 // TestCurveOf covers a server's curve and its history. A server that was
-// never changed has no update time. An unknown server is not found, and a
-// failed query is an error.
+// never changed has no update time. An unknown server is not found. A failed
+// query is an error.
 func TestCurveOf(t *testing.T) {
 	t.Parallel()
 

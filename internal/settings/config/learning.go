@@ -12,13 +12,14 @@ import (
 // LearningSettings configure how learning proposes curves. Fields left out
 // take their defaults. Learning itself is turned on per server in gpsu.
 type LearningSettings struct {
-	// Target is the hottest a CPU should run, in degrees Celsius.
+	// Target is the hottest a CPU should run in degrees Celsius.
 	Target *float64 `json:"target,omitempty" yaml:"target,omitempty"`
 
 	// Margin keeps predictions this far under the target.
 	Margin *float64 `json:"margin,omitempty" yaml:"margin,omitempty"`
 
-	// Step is the most a curve point moves in one proposal, in percent.
+	// Step is the most a curve point moves in one proposal. It is a
+	// percentage.
 	Step *float64 `json:"step,omitempty" yaml:"step,omitempty"`
 
 	// Window is how far back the readings a proposal learns from reach.
@@ -27,19 +28,20 @@ type LearningSettings struct {
 	// MinWindows is the fewest steady windows a curve point needs to move.
 	MinWindows *int `json:"minWindows,omitempty" yaml:"minWindows,omitempty"`
 
-	// At is the time of day learning runs, such as "04:00".
+	// At is the time of day learning runs. One example is "04:00".
 	At string `json:"at,omitempty" yaml:"at,omitempty"`
 }
 
 // Learning is the resolved configuration of learning.
 type Learning struct {
-	// Target is the hottest a CPU should run, in degrees Celsius.
+	// Target is the hottest a CPU should run in degrees Celsius.
 	Target float64
 
 	// Margin keeps predictions this far under the target.
 	Margin float64
 
-	// Step is the most a curve point moves in one proposal, in percent.
+	// Step is the most a curve point moves in one proposal. It is a
+	// percentage.
 	Step float64
 
 	// Window is how far back the readings a proposal learns from reach.

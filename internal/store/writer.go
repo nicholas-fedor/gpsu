@@ -16,7 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// Writer stores the controllers' samples from a queue, so recording never
+// Writer stores the controllers' samples from a queue. Recording then never
 // blocks a controller.
 type Writer struct {
 	// store is the database.
@@ -25,7 +25,7 @@ type Writer struct {
 	// log records write failures.
 	log control.Logger
 
-	// now returns the current time, for retention.
+	// now returns the current time for retention checks.
 	now func() time.Time
 
 	// rows is the queue of samples to write.
@@ -99,7 +99,7 @@ type seriesRef struct {
 	key string
 }
 
-// seriesEntry is a stored series, as cached.
+// seriesEntry is a stored series as cached.
 type seriesEntry struct {
 	// label is the label stored.
 	label string
@@ -205,12 +205,12 @@ func (w *Writer) Flush(ctx context.Context) error {
 	}
 }
 
-// Record queues a sample, or drops and counts it when the queue is full. It
-// never blocks and never panics.
+// Record queues a sample. When the queue is full, it drops and counts the
+// sample instead. It never blocks and never panics.
 //
 // Parameters:
 //   - server: the server's name.
-//   - sample: the tick's sample, copied before Record returns.
+//   - sample: the tick's sample. Record copies it before it returns.
 func (w *Writer) Record(server string, sample *control.Sample) {
 	select {
 	case w.rows <- rowOf(server, sample):
@@ -276,7 +276,7 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 // It logs any failure.
 //
 // Parameters:
-//   - ctx: the writer's context, whose values are kept.
+//   - ctx: the writer's context. Its values are kept.
 func (w *Writer) maintain(ctx context.Context) {
 	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operationTimeout)
 	defer cancel()
@@ -298,11 +298,11 @@ func (w *Writer) report(ctx context.Context, err error) {
 	}
 }
 
-// writeBatch writes rows in one transaction, counting the rows a failure
+// writeBatch writes rows in one transaction. It counts the rows a failure
 // loses.
 //
 // Parameters:
-//   - ctx: the writer's context, whose values are kept.
+//   - ctx: the writer's context. Its values are kept.
 //   - rows: the rows.
 //
 // Returns:
@@ -362,7 +362,7 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 	return nil
 }
 
-// insertReadings inserts rows' readings within a transaction, storing each
+// insertReadings inserts rows' readings within a transaction. It stores each
 // series not yet stored. A reading for a series and time already stored is
 // skipped.
 //
@@ -370,8 +370,8 @@ func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
 //   - ctx: cancellation.
 //   - tx: the transaction.
 //   - rows: the rows.
-//   - added: receives the series stored or relabeled, to cache once the
-//     transaction commits.
+//   - added: receives the series stored or relabeled. They are cached once
+//     the transaction commits.
 //
 // Returns:
 //   - error: a failed statement.
@@ -404,14 +404,15 @@ func (s *Store) insertReadings(ctx context.Context, tx *sql.Tx, rows []sampleRow
 	return nil
 }
 
-// seriesID returns a reading's series. It stores the series, or the series'
-// new label, when the cache does not hold it.
+// seriesID returns a reading's series. It stores the series or its new label
+// when the cache does not hold them.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the transaction.
 //   - value: the reading.
-//   - added: the series stored in this transaction, read first and extended.
+//   - added: the series stored in this transaction. It is read first and then
+//     extended.
 //
 // Returns:
 //   - int64: the series' ID.
@@ -611,7 +612,7 @@ func readingsOf(server string, sample *control.Sample) []reading {
 	return readings
 }
 
-// sensorKey returns the series key of a sensor number, such as 0x0e.
+// sensorKey returns the series key of a sensor number such as 0x0e.
 //
 // Parameters:
 //   - number: the sensor number.

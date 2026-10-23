@@ -13,18 +13,19 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// Hashes made by the reference argon2 command, an independent implementation.
+// Hashes made by the reference argon2 command. It is an independent
+// implementation.
 const (
 	// referenceHash is "correct horse battery staple" with the salt
 	// "saltsaltsaltsalt", 2 passes, 19 MiB, and 1 lane.
 	referenceHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-	// composedHash is "Ångström température" in NFC, with a 16-byte key.
+	// composedHash is "Ångström température" in NFC with a 16-byte key.
 	composedHash = "$argon2id$v=19$m=19456,t=1,p=2$MDEyMzQ1Njc4OWFiY2RlZg$KbEZ99tyV+vjBPKwYoxKxQ"
 )
 
 // TestParseVerifyReference covers hashes from the reference implementation.
-// The right password matches, and any other does not. A password typed in
+// The right password matches. Any other does not. A password typed in
 // decomposed form matches a hash of its composed form.
 func TestParseVerifyReference(t *testing.T) {
 	t.Parallel()
@@ -71,8 +72,8 @@ func TestNew(t *testing.T) {
 	require.ErrorIs(t, err, ErrTooLong)
 }
 
-// TestCheck covers the length rules. Length counts characters after NFKC,
-// not bytes, so a decomposed accent counts once.
+// TestCheck covers the length rules. Length counts characters after NFKC
+// rather than bytes. A decomposed accent therefore counts once.
 func TestCheck(t *testing.T) {
 	t.Parallel()
 

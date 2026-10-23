@@ -13,7 +13,7 @@ import (
 
 // FanState is the fake BMC's fan control state.
 type FanState struct {
-	// Speed is the last manual fan speed set, in percent.
+	// Speed is the last manual fan speed set in percent.
 	Speed uint8
 
 	// Manual reports fan control taken from the iDRAC.
@@ -24,7 +24,7 @@ type FanState struct {
 	PCIeCooling bool
 }
 
-// Dell fan control request layouts, from the dell package's documentation.
+// Dell fan control request layouts from the dell package's documentation.
 const (
 	// modeRequestLength is the subcommand and the mode.
 	modeRequestLength = 2
@@ -42,7 +42,7 @@ const (
 	pcieValueOffset = 8
 )
 
-// Dell OEM request and response bytes, from the dell package's documentation.
+// Dell OEM request and response bytes from the dell package's documentation.
 const (
 	subcommandMode, subcommandSpeed = 0x01, 0x02
 	modeManual, modeAuto            = 0x00, 0x01
@@ -71,7 +71,7 @@ func (s *Server) Fans() FanState {
 	return s.fans
 }
 
-// dell answers Dell's OEM fan and PCIe cooling commands, which need the
+// dell answers Dell's OEM fan and PCIe cooling commands. They need the
 // Administrator privilege level.
 //
 // Parameters:

@@ -14,17 +14,17 @@ type Sample struct {
 	// Time is when the tick ran.
 	Time time.Time `json:"time"`
 
-	// ControlTemp is the temperature the curve was read at, when the sensors
-	// read.
+	// ControlTemp is the temperature the curve was read at. It is set when the
+	// sensors read.
 	ControlTemp *float64 `json:"controlTemp"`
 
-	// PolicyPercent is the speed the curve gave, before the hard limits.
+	// PolicyPercent is the speed the curve gave before the hard limits.
 	PolicyPercent *float64 `json:"policyPercent"`
 
-	// CommandPercent is the speed gpsu set, while it controls the fans.
+	// CommandPercent is the speed gpsu set while it controls the fans.
 	CommandPercent *uint8 `json:"commandPercent"`
 
-	// PowerWatts is the system power, when the BMC reports it.
+	// PowerWatts is the system power when the BMC reports it.
 	PowerWatts *uint16 `json:"powerWatts"`
 
 	// Server is the server's name.

@@ -15,13 +15,12 @@
 // token. [Authenticator.Bearer] verifies the token against the issuer it
 // names. It accepts the token only when its audience or authorized party is
 // one of the configured command-line clients. Tokens of the web client are
-// never accepted as bearer tokens, since the web client's tokens stay on the
-// server.
+// never accepted as bearer tokens. The web client's tokens stay on the server.
 //
-// Authentication here only proves who the user is. [Identity] carries the
-// role the user's groups map to, and that role becomes the user's starting
-// role in gpsu. On every request, the user's record in gpsu decides whether
-// the user may do anything and what they may do.
+// Authentication here only proves who the user is. [Identity] carries the role
+// the user's groups map to. That role becomes the user's starting role in
+// gpsu. On every request, the user's record in gpsu decides whether the user
+// may do anything and what they may do.
 //
 // Discovery runs on first use rather than at startup. A failure is retried on
 // a later request. An identity provider that starts after gpsu therefore

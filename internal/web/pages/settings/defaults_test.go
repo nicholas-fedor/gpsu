@@ -70,9 +70,9 @@ func TestShowDefaultsFails(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/defaults").Status)
 }
 
-// TestSaveDefaults covers saving the Defaults form. Every choice is read as
-// a duration. A form the service refuses is explained, as is one that
-// cannot be read. Any other failure is an error.
+// TestSaveDefaults covers saving the Defaults form. Every choice is read as a
+// duration. A form the service refuses is explained. So is one that cannot be
+// read. Any other failure is an error.
 func TestSaveDefaults(t *testing.T) {
 	t.Parallel()
 
@@ -112,7 +112,7 @@ func TestSaveDefaults(t *testing.T) {
 	assert.Contains(t, reply.Body, "That form cannot be read.")
 }
 
-// TestResetDefaults covers resetting the defaults, and a reset that fails.
+// TestResetDefaults covers resetting the defaults and a reset that fails.
 func TestResetDefaults(t *testing.T) {
 	t.Parallel()
 

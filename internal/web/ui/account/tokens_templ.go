@@ -144,7 +144,7 @@ func tokensCard(tokens Tokens, csrf string) templ.Component {
 	})
 }
 
-// createdDialog shows a new token's secret, the only time gpsu shows it.
+// createdDialog shows a new token's secret. It is the only time gpsu shows it.
 func createdDialog(created Created) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

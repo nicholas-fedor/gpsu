@@ -159,7 +159,7 @@ func Page(view View) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</tbody></table></div></section><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"config-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"config-title\" class=\"text-base font-semibold\">Configuration</h2><p class=\"text-text-muted\">The file as gpsu read it. It holds paths to secrets, never the secrets. Change it in the file.</p></header><pre class=\"overflow-x-auto rounded-lg bg-nav-bg p-4 font-mono text-xs text-nav-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</tbody></table></div></section><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"config-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"config-title\" class=\"text-base font-semibold\">Configuration</h2><p class=\"text-text-muted\">The file as gpsu read it. It holds paths to secrets. It never holds the secrets. Change it in the file.</p></header><pre class=\"overflow-x-auto rounded-lg bg-nav-bg p-4 font-mono text-xs text-nav-text\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

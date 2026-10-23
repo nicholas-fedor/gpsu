@@ -31,8 +31,8 @@ func newTestKey(t *testing.T, seed string) *Key {
 	return key
 }
 
-// TestSealOpen covers a round trip. The ciphertext hides the secret, differs
-// each time, and opens only with its own label.
+// TestSealOpen covers a round trip. The ciphertext hides the secret. It
+// differs each time. It opens only with its own label.
 func TestSealOpen(t *testing.T) {
 	t.Parallel()
 
@@ -76,8 +76,8 @@ func TestKeyring(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnknownKey)
 }
 
-// TestNewKey covers key material that is too short, and the same material
-// giving the same key ID.
+// TestNewKey covers key material that is too short. It also covers the same
+// material giving the same key ID.
 func TestNewKey(t *testing.T) {
 	t.Parallel()
 

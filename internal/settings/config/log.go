@@ -27,13 +27,13 @@ type LogFormat string
 
 // Log levels.
 const (
-	// LogTrace writes every message, including each IPMI exchange.
+	// LogTrace writes every message. That includes each IPMI exchange.
 	LogTrace LogLevel = "trace"
 
 	// LogDebug writes every message but the per-exchange ones.
 	LogDebug LogLevel = "debug"
 
-	// LogInfo writes changes worth knowing about, and failures.
+	// LogInfo writes failures and changes worth knowing about.
 	LogInfo LogLevel = "info"
 
 	// LogWarn writes only failures.
@@ -42,8 +42,8 @@ const (
 
 // Log formats.
 const (
-	// LogText writes readable lines for a terminal, in color when the output
-	// is one.
+	// LogText writes readable lines for a terminal. They are in color when the
+	// output is a terminal.
 	LogText LogFormat = "text"
 
 	// LogJSON writes one JSON object per line for a log collector.

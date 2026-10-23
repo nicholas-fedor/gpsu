@@ -22,7 +22,7 @@ import (
 type Driver string
 
 // dialect is what differs between the databases. Queries are written once
-// with $1-style placeholders, and the dialect rewrites them for its database.
+// with $1-style placeholders. The dialect rewrites them for its database.
 type dialect struct {
 	// open opens a database from its source.
 	open func(ctx context.Context, source string) (*sql.DB, error)
@@ -36,8 +36,8 @@ type dialect struct {
 	lock func(key int64) string
 
 	// resetIdentity returns a statement that moves a table's ID sequence past
-	// its largest ID, after rows were written with their IDs. The statement
-	// is "" when the database finds the next ID itself.
+	// its largest ID. It runs after rows were written with their IDs. The
+	// statement is "" when the database finds the next ID itself.
 	resetIdentity func(table string) string
 
 	// migrationDir holds the database's numbered migrations.
@@ -53,13 +53,13 @@ const (
 	DriverPostgres Driver = "postgres"
 )
 
-// Store directory permissions: the owner only, since the audit log names
+// Store directory permissions allow the owner only. The audit log names
 // users.
 const dirMode = 0o700
 
 // Connection pool sizes.
 const (
-	// sqliteConnections is one, so writes never wait on each other.
+	// sqliteConnections is one. Writes then never wait on each other.
 	sqliteConnections = 1
 
 	// postgresConnections allows the API's reads beside the writer.
@@ -79,8 +79,8 @@ const (
 var placeholder = regexp.MustCompile(`\$(\d+)`)
 
 // sqlitePragmas apply to every SQLite connection. A connection waits for a
-// lock rather than failing, and it enforces foreign keys. It logs ahead and
-// syncs at checkpoints only, which the write-ahead log keeps safe.
+// lock rather than failing. It enforces foreign keys. It logs ahead and syncs
+// at checkpoints only. The write-ahead log keeps that safe.
 var sqlitePragmas = []string{
 	"busy_timeout(5000)",
 	"foreign_keys(1)",
@@ -96,7 +96,7 @@ var dialects = map[Driver]dialect{
 		rebind:       func(query string) string { return placeholder.ReplaceAllString(query, "?$1") },
 		migrationDir: "migrations/sqlite",
 		// Every SQLite write transaction begins immediate and holds the
-		// database's write lock, so it needs no advisory lock.
+		// database's write lock. It then needs no advisory lock.
 		lock: func(int64) string { return "" },
 		// An INTEGER PRIMARY KEY takes the next ID after the largest.
 		resetIdentity: func(string) string { return "" },
@@ -113,10 +113,10 @@ var dialects = map[Driver]dialect{
 	},
 }
 
-// openSQLite opens a SQLite database file, creating its directory.
+// openSQLite opens a SQLite database file. It creates the file's directory.
 //
 // Parameters:
-//   - ctx: unused, since opening a file does not connect.
+//   - ctx: unused. Opening a file does not connect.
 //   - file: the database file.
 //
 // Returns:
@@ -144,7 +144,7 @@ func openSQLite(_ context.Context, file string) (*sql.DB, error) {
 //
 // Parameters:
 //   - ctx: cancellation for the first connection.
-//   - uri: the connection URI, with its credentials. It never appears in an
+//   - uri: the connection URI and its credentials. It never appears in an
 //     error.
 //
 // Returns:

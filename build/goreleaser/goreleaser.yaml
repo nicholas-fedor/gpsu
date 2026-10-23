@@ -112,7 +112,7 @@ dockers_v2:
 # https://goreleaser.com/customization/package/nfpm/
 #
 # Attaches .deb, .rpm, .apk, and Arch packages to the release.
-# File names match the archives, so every artifact follows one naming scheme.
+# File names match the archives. Every artifact follows one naming scheme.
 ################################################################################
 nfpms:
   - id: gpsu

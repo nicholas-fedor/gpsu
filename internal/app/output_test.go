@@ -40,8 +40,8 @@ func TestStdStreams(t *testing.T) {
 	assert.Same(t, os.Stderr, out.Stderr)
 }
 
-// TestWriteDiagnostic checks text reaches the stream, and a broken stream is
-// tolerated because there is nowhere left to report the failure.
+// TestWriteDiagnostic checks text reaches the stream. A broken stream is
+// tolerated. There is nowhere left to report the failure.
 func TestWriteDiagnostic(t *testing.T) {
 	t.Parallel()
 

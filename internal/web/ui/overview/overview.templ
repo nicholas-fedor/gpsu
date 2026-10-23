@@ -11,7 +11,7 @@ import (
 )
 
 // Page draws the Overview. Who controls each server's fans comes first. The
-// dashboard tabs follow, then the drawn dashboard's widgets on a
+// dashboard tabs follow. The drawn dashboard's widgets come last on a
 // twelve-column grid.
 templ Page(page View) {
 	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
@@ -97,7 +97,7 @@ templ widgetInner(widget Widget) {
 		@widgetBody(widget)
 }
 
-// widgetBody draws what a widget shows, by its kind.
+// widgetBody draws what a widget shows. Its kind decides how.
 templ widgetBody(widget Widget) {
 	switch {
 		case widget.Empty != "":
@@ -128,15 +128,15 @@ templ valueBody(value Value) {
 	}
 }
 
-// controlBody draws who controls a server's fans, which live updates
-// replace.
+// controlBody draws who controls a server's fans. Live updates replace
+// it.
 templ controlBody(control ui.ControlView) {
 	<div data-control={ control.Server } class="flex flex-col gap-1 rounded-lg border border-border p-3">
 		@ui.ControlInner(control)
 	</div>
 }
 
-// eventsBody lists a server's events, newest first.
+// eventsBody lists a server's events from newest to oldest.
 templ eventsBody(events []Event) {
 	if len(events) == 0 {
 		<p class="py-6 text-center text-text-muted">Nothing happened in this range.</p>

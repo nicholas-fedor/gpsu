@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Render renders a component to a string, failing the test on an error.
+// Render renders a component to a string. It fails the test on an error.
 //
 // Parameters:
 //   - tb: the test.

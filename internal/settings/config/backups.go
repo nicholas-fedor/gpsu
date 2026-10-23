@@ -14,11 +14,11 @@ type BackupSettings struct {
 	// Keep is how many backups stay. Older ones are deleted.
 	Keep *int `json:"keep,omitempty" yaml:"keep,omitempty"`
 
-	// Dir is the directory the backups live in, on the persistent volume.
+	// Dir is the directory the backups live in on the persistent volume.
 	Dir string `json:"dir,omitempty" yaml:"dir,omitempty"`
 
-	// At is the time of day of the daily backup, such as "03:00", or "off"
-	// for none.
+	// At is the time of day of the daily backup. One example is "03:00". The
+	// value "off" turns the daily backup off.
 	At string `json:"at,omitempty" yaml:"at,omitempty"`
 }
 
@@ -43,7 +43,7 @@ type Backups struct {
 
 // Backup defaults and bounds.
 const (
-	// DefaultBackupDir is the backups' directory, on the persistent volume.
+	// DefaultBackupDir is the backups' directory on the persistent volume.
 	DefaultBackupDir = "/var/lib/gpsu/backups"
 
 	// DefaultBackupAt is the time of day of the daily backup.

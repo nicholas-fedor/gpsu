@@ -8,8 +8,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 )
 
-// View is the Overview: the dashboards a user may see, and one of
-// them drawn.
+// View is the Overview. It holds the dashboards a user may see. One of
+// them is drawn.
 type View struct {
 	// Name is the drawn dashboard's name.
 	Name string
@@ -22,7 +22,7 @@ type View struct {
 	// may not change it.
 	EditHref string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// Tabs are the dashboards the user may see.
@@ -56,7 +56,7 @@ type Tab struct {
 	Shared bool
 }
 
-// Widget is one widget, ready to draw.
+// Widget is one widget that is ready to draw.
 type Widget struct {
 	// Chart is a chart widget's chart, or nil.
 	Chart *chart.Chart
@@ -103,7 +103,7 @@ type Value struct {
 	// Unit is its unit.
 	Unit string
 
-	// Note says more about it, such as its time.
+	// Note says more about it. It may give its time.
 	Note string
 }
 
@@ -112,7 +112,7 @@ type Event struct {
 	// Time is when it happened.
 	Time string
 
-	// Label names it, such as "Override".
+	// Label names it. An example is "Override".
 	Label string
 
 	// Detail says more about it.
@@ -122,8 +122,8 @@ type Event struct {
 	Tone ui.Tone
 }
 
-// spans are the classes of each widget width, spelled out in full so
-// Tailwind finds them. A widget spans the whole row on a phone and half of
+// spans are the classes of each widget width. They are spelled out in full
+// so Tailwind finds them. A widget spans the whole row on a phone and half of
 // it on a tablet.
 var spans = map[int]string{
 	3:  "col-span-12 md:col-span-6 xl:col-span-3",
@@ -136,10 +136,10 @@ var spans = map[int]string{
 // spanClass returns the classes of a widget width.
 //
 // Parameters:
-//   - width: the width, in columns of twelve.
+//   - width: the width in columns of twelve.
 //
 // Returns:
-//   - string: the classes, the whole row's for an unknown width.
+//   - string: the classes, or the whole row's for an unknown width.
 func spanClass(width int) string {
 	if class, ok := spans[width]; ok {
 		return class

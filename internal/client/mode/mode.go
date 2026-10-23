@@ -52,9 +52,9 @@ type Result struct {
 }
 
 // Changer changes who controls the fans. [Service] implements it. The mode
-// command takes it, so the command can be tested with a fake.
+// command takes it. The command can then be tested with a fake.
 type Changer interface {
-	// Change changes who controls a server's fans, or every server's.
+	// Change changes who controls a server's fans or every server's.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -81,7 +81,7 @@ const (
 	// ModeFixed holds a fixed speed.
 	ModeFixed Mode = "fixed"
 
-	// ModeCurve ends the override, so the curve sets the speed.
+	// ModeCurve ends the override. The curve then sets the speed.
 	ModeCurve Mode = "curve"
 )
 
@@ -98,7 +98,7 @@ func New(httpClient *http.Client) *Service {
 	return &Service{http: httpClient}
 }
 
-// Change changes who controls a server's fans, or every server's.
+// Change changes who controls a server's fans or every server's.
 //
 // Parameters:
 //   - ctx: cancellation.

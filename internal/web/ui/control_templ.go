@@ -92,7 +92,7 @@ func ControlInner(control ControlView) templ.Component {
 	})
 }
 
-// ControlBadge is who controls a server's fans, as a badge.
+// ControlBadge shows who controls a server's fans as a badge.
 func ControlBadge(control ControlView) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

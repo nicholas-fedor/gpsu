@@ -27,12 +27,12 @@ type Limits struct {
 	// MaxPercent is the highest fan speed gpsu sets.
 	MaxPercent float64 `json:"maxPercent" yaml:"maxPercent"`
 
-	// MaxStepDown is the most the fan speed falls in one step, in percent.
+	// MaxStepDown is the most percent the fan speed falls in one step.
 	// Increases are never limited.
 	MaxStepDown float64 `json:"maxStepDown" yaml:"maxStepDown"`
 
-	// ReturnMargin is how far below the handoff temperature the control
-	// temperature must fall before gpsu takes control back, in degrees.
+	// ReturnMargin is how many degrees below the handoff temperature the
+	// control temperature must fall before gpsu takes control back.
 	ReturnMargin float64 `json:"returnMargin" yaml:"returnMargin"`
 }
 
@@ -71,7 +71,7 @@ type Command struct {
 	// Mode is who should control the fans.
 	Mode Mode
 
-	// Percent is the manual speed, when Mode is [ModeManual].
+	// Percent is the manual speed when Mode is [ModeManual].
 	Percent uint8
 
 	// Send reports that the command must be sent now. A command already in
@@ -79,7 +79,7 @@ type Command struct {
 	Send bool
 }
 
-// Fan control modes. They are metric label values, so the set is fixed.
+// Fan control modes. They are metric label values. The set must stay fixed.
 const (
 	// ModeUnknown means no command was sent yet.
 	ModeUnknown Mode = "unknown"
@@ -132,7 +132,7 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 //   - now: the current time.
 //
 // Returns:
-//   - Command: what to send, and whether it is due.
+//   - Command: what to send and whether it is due.
 func (g *Governor) Govern(decision Decision, now time.Time) Command {
 	if decision.Handoff {
 		if g.mode != ModeAuto {
@@ -178,8 +178,8 @@ func (g *Governor) ReadFailed(now time.Time) Command {
 	return g.Govern(Decision{Reason: ReasonReadFailed, ControlTemp: 0, Percent: 0, Handoff: true}, now)
 }
 
-// Sent records that a command reached the BMC, so it is not resent until it is
-// due.
+// Sent records that a command reached the BMC. The command is not resent
+// until it is due.
 //
 // Parameters:
 //   - command: the command that was sent.

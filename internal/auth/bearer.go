@@ -31,7 +31,7 @@ var errAudience = errors.New("token was not issued to a command-line client")
 // CLIClients returns the public clients the command line signs in through.
 //
 // Returns:
-//   - []Client: the clients, which hold no secret.
+//   - []Client: the clients. They hold no secret.
 func (a *Authenticator) CLIClients() []Client {
 	clients := make([]Client, 0, len(a.cfg.CLI))
 	for _, client := range a.cfg.CLI {
@@ -81,8 +81,8 @@ func (a *Authenticator) Bearer(ctx context.Context, raw string) (Identity, error
 	requestCtx, cancel := a.requestContext(ctx)
 	defer cancel()
 
-	// The audience is checked below against every command-line client of
-	// the issuer, since the verifier checks a single client ID.
+	// The verifier checks a single client ID. The audience is checked below
+	// against every command-line client of the issuer.
 	verifier := discovered.Verifier(&oidc.Config{
 		ClientID: "", SupportedSigningAlgs: nil, SkipClientIDCheck: true, SkipExpiryCheck: false,
 		SkipIssuerCheck: false, InsecureSkipSignatureCheck: false, Now: a.now,

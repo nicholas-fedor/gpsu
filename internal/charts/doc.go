@@ -3,7 +3,7 @@
 
 // Package charts serves the readings a chart draws.
 //
-// Every stored series can be charted, as long as the caller's role has the
+// Any stored series can be charted. The caller's role must hold the
 // capability its metric needs. A request names its series, a time range, and
 // about how many points it wants. The range is cut to what the role may look
 // back on. The step between points follows from the range and the points.

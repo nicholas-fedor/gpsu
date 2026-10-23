@@ -52,7 +52,8 @@ func modelOf(resistances map[float64]float64) Model {
 }
 
 // TestProposeLowers covers a point running faster than it needs to. It
-// falls one step toward the slowest safe speed, with its predicted CPU.
+// falls one step toward the slowest safe speed. The proposal gives its
+// predicted CPU.
 // Points without windows stay.
 func TestProposeLowers(t *testing.T) {
 	t.Parallel()
@@ -70,7 +71,7 @@ func TestProposeLowers(t *testing.T) {
 
 // TestProposeRaises covers a point whose own speed the model knows to be
 // too slow. It rises one step. A point faster than every speed the model
-// knows stays, since nothing says it is too slow.
+// knows stays. Nothing says it is too slow.
 func TestProposeRaises(t *testing.T) {
 	t.Parallel()
 
@@ -86,8 +87,8 @@ func TestProposeRaises(t *testing.T) {
 }
 
 // TestProposeKeepsOrder covers a point that would fall below the one
-// before. It stops at that point's speed, so the speed never falls as the
-// temperature rises.
+// before. It stops at that point's speed. That way the speed never falls as
+// the temperature rises.
 func TestProposeKeepsOrder(t *testing.T) {
 	t.Parallel()
 
@@ -115,8 +116,8 @@ func TestProposeLimits(t *testing.T) {
 	assert.InDelta(t, 19, proposal.Curve[0].Percent, 0)
 }
 
-// TestProposeWithoutEvidence covers a model that knows no fan speed, and
-// too few windows. Nothing moves.
+// TestProposeWithoutEvidence covers a model that knows no fan speed. It also
+// covers too few windows. Nothing moves.
 func TestProposeWithoutEvidence(t *testing.T) {
 	t.Parallel()
 

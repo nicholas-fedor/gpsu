@@ -44,7 +44,7 @@ func TestPage(t *testing.T) {
 
 	for _, part := range []string{
 		"My account", "Alex Kim", "· alex@example.com", ">Operator<", "From your groups",
-		`action="/account/sign-out"`, "Ends every login and token, this one too.",
+		`action="/account/sign-out"`, "Ends every login and token. That includes this one.",
 		`role="alert"`, "Preferences saved.", "Up to 30 days back.", "(not allowed)", "Need more? Ask an admin.",
 		`id="preferences-title"`, `id="logins-title"`, `id="tokens-title"`,
 	} {

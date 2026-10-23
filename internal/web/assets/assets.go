@@ -13,7 +13,7 @@ import (
 	"sync"
 )
 
-// Asset is one embedded file, as served.
+// Asset is one embedded file as it is served.
 type Asset struct {
 	// ContentType is its media type.
 	ContentType string
@@ -22,8 +22,8 @@ type Asset struct {
 	Body []byte
 }
 
-// assetSet is every embedded file, by its name and by the path it is served
-// at.
+// assetSet is every embedded file. It finds each by its name and by the path
+// it is served at.
 type assetSet struct {
 	// byPath maps a served path to its file.
 	byPath map[string]Asset
@@ -54,8 +54,8 @@ var contentTypes = map[string]string{
 // assets loads the embedded files once.
 var assets = sync.OnceValue(loadAssets)
 
-// Path returns the path an embedded file is served at, which changes
-// with its contents.
+// Path returns the path an embedded file is served at. The path changes with
+// its contents.
 //
 // Parameters:
 //   - name: the file's name under static, such as "app.css".
@@ -86,7 +86,7 @@ func Lookup(served string) (Asset, bool) {
 }
 
 // loadAssets reads the embedded files and names each by a hash of its
-// contents, such as /static/app.3f2a9c0d1e2b.css.
+// contents. An example is /static/app.3f2a9c0d1e2b.css.
 //
 // Returns:
 //   - *assetSet: the files.

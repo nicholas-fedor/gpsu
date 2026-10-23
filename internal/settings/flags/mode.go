@@ -17,8 +17,8 @@ import (
 
 // Mode holds the flags of one mode command.
 type Mode struct {
-	// set is the flag set the flags were bound to, used to tell which flags
-	// the user passed.
+	// set is the flag set the flags were bound to. It tells which flags the
+	// user passed.
 	set *pflag.FlagSet
 
 	// For is the --for value.
@@ -74,14 +74,15 @@ var (
 func (m *Mode) Bind(set *pflag.FlagSet) {
 	m.set = set
 
-	set.DurationVar(&m.For, FlagFor, 0, "how long the override lasts, such as 30m (default: the admin's default)")
-	set.BoolVar(&m.All, FlagAll, false, "hand every server to the iDRAC, for as long as the admin's default")
+	set.DurationVar(&m.For, FlagFor, 0,
+		"how long the override lasts as a duration like 30m (default: the admin's default)")
+	set.BoolVar(&m.All, FlagAll, false, "hand every server to the iDRAC for as long as the admin's default")
 }
 
 // Resolve reads the command's arguments and flags as a change.
 //
 // Parameters:
-//   - args: the server and the mode, and a percent for a fixed speed. With
+//   - args: the server, the mode, and a percent for a fixed speed. With
 //     --all, idrac alone.
 //
 // Returns:

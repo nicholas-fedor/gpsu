@@ -26,7 +26,7 @@ const (
 // client is the tests' client.
 var client = Client{UserAgent: "test", Address: "192.0.2.1"}
 
-// fixture is a service over a temporary store, with a clock the test sets.
+// fixture is a service over a temporary store and a clock the test sets.
 type fixture struct {
 	// service is the service.
 	service *Service
@@ -139,8 +139,8 @@ func TestSignInAndBrowser(t *testing.T) {
 	require.ErrorIs(t, err, ErrSignedOut)
 }
 
-// TestSignInNoAccess covers a user with no role. The user is recorded, so an
-// admin can grant one. The user gets no session.
+// TestSignInNoAccess covers a user with no role. The user is recorded. An
+// admin can then grant one. The user gets no session.
 func TestSignInNoAccess(t *testing.T) {
 	t.Parallel()
 

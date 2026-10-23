@@ -6,5 +6,5 @@
 //
 // It sends the bearer token the settings name and turns the API's error
 // responses into errors. Each command's use case lives in a subpackage named
-// after it, such as status.
+// after it. One example is status.
 package client

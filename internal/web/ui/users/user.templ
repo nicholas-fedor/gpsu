@@ -81,7 +81,7 @@ templ UserPage(user User) {
 	</div>
 }
 
-// roleCard sets the user's role in gpsu, or hands it back to their groups.
+// roleCard sets the user's role in gpsu or hands it back to their groups.
 templ roleCard(user User) {
 	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="role-title">
 		<header class="flex flex-col gap-0.5">
@@ -107,7 +107,7 @@ templ roleCard(user User) {
 	</section>
 }
 
-// disableCard blocks the user from signing in, or lets them sign in again.
+// disableCard blocks the user from signing in or lets them sign in again.
 templ disableCard(user User) {
 	if user.Disabled {
 		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="disable-title">
@@ -121,7 +121,7 @@ templ disableCard(user User) {
 	} else {
 		<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="disable-title">
 			<h2 id="disable-title" class="text-base font-semibold">Disable</h2>
-			<p class="text-text-muted">Blocks every login and token at once, even while the identity provider still lets the user sign in. They stay listed, and you can enable them again.</p>
+			<p class="text-text-muted">Blocks every login and token at once. This holds even while the identity provider still lets the user sign in. They stay listed. You can enable them again.</p>
 			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Disable { user.Name }</a>
 		</section>
 	}

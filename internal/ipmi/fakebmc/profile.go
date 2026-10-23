@@ -12,7 +12,7 @@ import (
 )
 
 // Sensor numbers of the R730xd-like profile. They follow the numbers a 13th
-// generation PowerEdge reports, such as 04h for the inlet temperature.
+// generation PowerEdge reports such as 04h for the inlet temperature.
 const (
 	// R730xdExhaust is the exhaust temperature sensor.
 	R730xdExhaust uint8 = 0x01
@@ -26,15 +26,15 @@ const (
 	// R730xdCPU2 is the second processor's temperature sensor.
 	R730xdCPU2 uint8 = 0x0F
 
-	// R730xdFan1 is the first of six fan sensors, numbered consecutively.
+	// R730xdFan1 is the first of six consecutively numbered fan sensors.
 	R730xdFan1 uint8 = 0x30
 
 	// R730xdPower is the system power consumption sensor.
 	R730xdPower uint8 = 0x77
 )
 
-// Idle readings and thresholds of the profile, in degrees Celsius for the
-// temperatures.
+// Idle readings and thresholds of the profile. Temperatures are in degrees
+// Celsius.
 const (
 	exhaustIdle, exhaustCritical, exhaustWarning = 31, 75, 70
 	inletIdle, inletCritical, inletWarning       = 22, 42, 38
@@ -68,11 +68,11 @@ const (
 	// lowerCriticalReadable marks the lower critical threshold as readable.
 	lowerCriticalReadable = 0x02
 
-	// bmcOwner is the BMC's slave address, which owns every sensor.
+	// bmcOwner is the BMC's slave address. The BMC owns every sensor.
 	bmcOwner = 0x20
 )
 
-// DCMI power statistics of the profile, in watts.
+// DCMI power statistics of the profile in watts.
 const (
 	powerNow, powerMin, powerMax, powerAverage = 112, 98, 180, 115
 
@@ -80,13 +80,13 @@ const (
 	powerTimestamp = 1_800_000_000
 )
 
-// R730xdSensors returns sensors shaped like a PowerEdge R730xd's, at idle
+// R730xdSensors returns sensors shaped like a PowerEdge R730xd's at idle
 // readings. There are four temperatures: the exhaust, the inlet, and two CPUs.
 // Six fans and the power consumption follow.
 //
 // The names, numbers, and entities follow what a 13th generation PowerEdge
-// reports. The conversion factors and thresholds are plausible
-// stand-ins, not copied from a real repository.
+// reports. The conversion factors and thresholds are plausible stand-ins.
+// They are not copied from a real repository.
 //
 // Returns:
 //   - []Sensor: the sensors.
@@ -129,9 +129,9 @@ func R730xdPowerReading() *dcmi.PowerReading {
 //   - number: the sensor number.
 //   - entity: the monitored entity.
 //   - instance: the entity instance.
-//   - raw: the raw reading, in degrees.
-//   - critical: the upper critical threshold, in degrees.
-//   - warning: the upper non-critical threshold, in degrees.
+//   - raw: the raw reading in degrees.
+//   - critical: the upper critical threshold in degrees.
+//   - warning: the upper non-critical threshold in degrees.
 //
 // Returns:
 //   - Sensor: the sensor.
@@ -149,7 +149,7 @@ func temperature(name string, number uint8, entity sdr.EntityID, instance, raw, 
 // fan returns a fan speed sensor.
 //
 // Parameters:
-//   - instance: the fan's number, from 1.
+//   - instance: the fan's number counted from 1.
 //
 // Returns:
 //   - Sensor: the sensor.
@@ -177,7 +177,7 @@ func power() Sensor {
 	return Sensor{Record: record, Raw: powerIdle, Unavailable: false}
 }
 
-// base returns a threshold sensor record owned by the BMC, with no
+// base returns a threshold sensor record owned by the BMC. It has no
 // thresholds and zero factors for the caller to fill in.
 //
 // Parameters:

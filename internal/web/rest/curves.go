@@ -54,7 +54,7 @@ type Curves interface {
 	//     failed statement.
 	Pin(ctx context.Context, actor curves.Actor, server string) error
 
-	// Rollback runs an earlier revision, or the configured curve.
+	// Rollback runs an earlier revision or the configured curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -109,7 +109,7 @@ type Curves interface {
 	Unlearn(ctx context.Context, actor curves.Actor, server string) error
 }
 
-// CurveView is a server's curve and its history, as
+// CurveView is a server's curve and its history as
 // /api/v1/servers/{name}/curve shows it.
 type CurveView struct {
 	// Active is the curve the server runs.
@@ -118,7 +118,7 @@ type CurveView struct {
 	// Configured is the curve in the configuration file.
 	Configured curve.Curve `json:"configured"`
 
-	// Revisions are the newest revisions, newest first.
+	// Revisions are the newest revisions from newest to oldest.
 	Revisions []CurveRevision `json:"revisions"`
 	// State is which revision runs and how the curve may change.
 	State CurveState `json:"state"`

@@ -65,8 +65,7 @@ func openView(server string, span access.Range, board []dashboards.Widget) *view
 	}
 }
 
-// newStream returns the stream over a harness, with charts that hold no
-// series.
+// newStream returns the stream over a harness. Its charts hold no series.
 //
 // Parameters:
 //   - t: the test.

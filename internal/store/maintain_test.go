@@ -47,9 +47,9 @@ func count(t *testing.T, store *Store, table string) int {
 	return rows
 }
 
-// TestMaintainRollsUp covers summaries. Only finished buckets are summarized,
-// from every sample in them. NULLs are skipped. Each bucket is summarized
-// once.
+// TestMaintainRollsUp covers summaries. Only finished buckets are summarized.
+// A summary covers every sample in its bucket. NULLs are skipped. Each bucket
+// is summarized once.
 func TestMaintainRollsUp(t *testing.T) {
 	t.Parallel()
 

@@ -17,8 +17,8 @@ import (
 // keyPassword is the log key the redaction test writes under.
 const keyPassword = "password"
 
-// TestSecretRedacts covers every way a Secret can be rendered, because one
-// missed path is enough to leak a BMC password into a log.
+// TestSecretRedacts covers every way a Secret can be rendered. One missed
+// path is enough to leak a BMC password into a log.
 func TestSecretRedacts(t *testing.T) {
 	t.Parallel()
 
@@ -56,7 +56,7 @@ func TestSecretReveal(t *testing.T) {
 	assert.Equal(t, "calvin", Secret("calvin").Reveal())
 }
 
-// TestSecretResolve covers a secret held in memory, which resolves to itself.
+// TestSecretResolve covers a secret held in memory. It resolves to itself.
 func TestSecretResolve(t *testing.T) {
 	t.Parallel()
 

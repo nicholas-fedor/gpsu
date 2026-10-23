@@ -5,7 +5,7 @@ package ui
 
 import "fmt"
 
-// Tiles are a server's latest readings, which live updates replace.
+// Tiles are a server's latest readings. Live updates replace them.
 templ Tiles(tiles []Tile) {
 	for _, tile := range tiles {
 		<div class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">

@@ -55,7 +55,7 @@ type tab struct {
 	label string
 }
 
-// tabs are the Settings pages, in order.
+// tabs are the Settings pages in order.
 var tabs = []tab{
 	{key: "access", label: "Access"},
 	{key: "defaults", label: "Defaults"},
@@ -74,7 +74,7 @@ func New(deps Deps) *Page {
 	return &Page{deps: deps}
 }
 
-// Register installs the pages' routes, which only admins reach.
+// Register installs the pages' routes. Only admins reach them.
 //
 // Parameters:
 //   - router: where the routes go, behind the sign-in handlers.

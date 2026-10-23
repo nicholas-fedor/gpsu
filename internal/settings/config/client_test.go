@@ -71,11 +71,10 @@ func TestClientSettings(t *testing.T) {
 	assert.Equal(t, ClientSettings{Server: "", Token: ""}, empty)
 }
 
-// TestClientSettingsSignedIn covers a stored sign-in. It names the server
-// when the settings do not. It authenticates its own server only, written
-// with or without a trailing slash. A
-// personal API token wins over it. A sign-in that cannot be read is an
-// error.
+// TestClientSettingsSignedIn covers a stored sign-in. It names the server when
+// the settings do not. It authenticates its own server only. That server may
+// be written with or without a trailing slash. A personal API token wins over
+// it. A sign-in that cannot be read is an error.
 func TestClientSettingsSignedIn(t *testing.T) {
 	t.Parallel()
 

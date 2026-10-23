@@ -58,8 +58,8 @@ func codeOf(t *testing.T, app *fiber.App, target string) int {
 }
 
 // TestRegister covers every page package mounted behind the guards it was
-// given. Every page answers, and so does the live stream. A guard that
-// refuses stops every page.
+// given. Every page answers. So does the live stream. A guard that refuses
+// stops every page.
 func TestRegister(t *testing.T) {
 	t.Parallel()
 

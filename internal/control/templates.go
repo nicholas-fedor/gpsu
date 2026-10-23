@@ -21,7 +21,7 @@ const (
 	// before gpsu.
 	TemplateLegacy = "r730xd-legacy"
 
-	// TemplateQuiet favors silence, letting the CPUs run warm.
+	// TemplateQuiet favors silence. It lets the CPUs run warm.
 	TemplateQuiet = "quiet"
 
 	// TemplateBalanced trades noise and temperature evenly.
@@ -37,7 +37,7 @@ const (
 	templateExtension = ".yaml"
 )
 
-// templateFiles are the built-in templates, one policy per YAML file.
+// templateFiles are the built-in templates. Each YAML file holds one policy.
 //
 //go:embed templates/*.yaml
 var templateFiles embed.FS
@@ -100,7 +100,7 @@ func Template(name string) (Policy, error) {
 	return policy, nil
 }
 
-// TemplateNames returns the built-in template names, sorted.
+// TemplateNames returns the built-in template names in sorted order.
 //
 // Returns:
 //   - []string: the names.

@@ -25,7 +25,7 @@ import (
 // curveDate formats a revision's date.
 const curveDate = "2006-01-02 15:04"
 
-// curveCard builds the curve a server runs, with its revisions.
+// curveCard builds the curve a server runs and its revisions.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -68,7 +68,7 @@ func (s *Page) curveCard(
 	return card, nil
 }
 
-// learnCurve turns learning on for a server, then shows the server again.
+// learnCurve turns learning on for a server. It then shows the server again.
 //
 // Parameters:
 //   - c: the request.
@@ -81,7 +81,7 @@ func (s *Page) learnCurve(c fiber.Ctx) error {
 	})
 }
 
-// pinCurve pins a server's curve, then shows the server again.
+// pinCurve pins a server's curve. It then shows the server again.
 //
 // Parameters:
 //   - c: the request.
@@ -94,8 +94,8 @@ func (s *Page) pinCurve(c fiber.Ctx) error {
 	})
 }
 
-// rollbackCurve runs an earlier revision of a server's curve, then shows
-// the server again.
+// rollbackCurve runs an earlier revision of a server's curve. It then shows the
+// server again.
 //
 // Parameters:
 //   - c: the request.
@@ -113,7 +113,7 @@ func (s *Page) rollbackCurve(c fiber.Ctx) error {
 	})
 }
 
-// unlearnCurve turns learning off for a server, then shows the server again.
+// unlearnCurve turns learning off for a server. It then shows the server again.
 //
 // Parameters:
 //   - c: the request.
@@ -126,7 +126,7 @@ func (s *Page) unlearnCurve(c fiber.Ctx) error {
 	})
 }
 
-// unpinCurve unpins a server's curve, then shows the server again.
+// unpinCurve unpins a server's curve. It then shows the server again.
 //
 // Parameters:
 //   - c: the request.
@@ -139,7 +139,7 @@ func (s *Page) unpinCurve(c fiber.Ctx) error {
 	})
 }
 
-// changeCurve makes a change to a server's curve, then shows the server
+// changeCurve makes a change to a server's curve. It then shows the server
 // again. A curve the server cannot run is explained on the page.
 //
 // Parameters:

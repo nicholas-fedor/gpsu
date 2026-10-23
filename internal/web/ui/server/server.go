@@ -14,7 +14,7 @@ type View struct {
 	// History is its history chart, or nil without readings.
 	History *chart.Chart
 
-	// Curve is the curve it runs, with its revisions.
+	// Curve is the curve it runs with its revisions.
 	Curve *CurveCard
 
 	// Override is the override form, or nil for a role that may not set
@@ -39,13 +39,13 @@ type View struct {
 	// Error says why the last change failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every change.
+	// CSRFToken is the session's token. Every change sends it.
 	CSRFToken string
 
 	// Tiles are its latest readings.
 	Tiles []ui.Tile
 
-	// Limits are its policy and limits, from the configuration file.
+	// Limits are its policy and limits from the configuration file.
 	Limits []Limit
 
 	// Ranges are the history's range tabs.
@@ -63,7 +63,7 @@ type Limit struct {
 
 // Range is one range of a history chart.
 type Range struct {
-	// Label names the range, such as "24 h".
+	// Label names the range. An example is "24 h".
 	Label string
 
 	// Href links to the page with the range.

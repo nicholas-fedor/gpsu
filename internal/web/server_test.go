@@ -49,7 +49,7 @@ func (l recorder) Warn(_ context.Context, msg string, _ ...any) {
 	}
 }
 
-// reply is a response, its body already read and closed.
+// reply is a response whose body is already read and closed.
 type reply struct {
 	// Header are the response's headers.
 	Header http.Header
@@ -61,7 +61,7 @@ type reply struct {
 	StatusCode int
 }
 
-// newApp returns the server for gpsu.example, without servers.
+// newApp returns the server for gpsu.example. It has no servers.
 //
 // Parameters:
 //   - t: the test.
@@ -117,8 +117,8 @@ func get(t *testing.T, app *App, target string) (reply, string) {
 	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(body)
 }
 
-// TestHostAndHeaders covers a request for another host being refused, and
-// the security headers on every response.
+// TestHostAndHeaders covers a request for another host being refused. It also
+// covers the security headers on every response.
 func TestHostAndHeaders(t *testing.T) {
 	t.Parallel()
 
@@ -152,8 +152,8 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
-// TestPanicRecovered covers a handler that panics: the client gets a bare
-// 500, and the server goes on serving.
+// TestPanicRecovered covers a handler that panics. The client gets a bare 500.
+// The server goes on serving.
 func TestPanicRecovered(t *testing.T) {
 	t.Parallel()
 
@@ -168,8 +168,8 @@ func TestPanicRecovered(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
 }
 
-// TestUnexpectedError covers a handler failing with an error of its own: it
-// is logged, and the client sees only an internal error.
+// TestUnexpectedError covers a handler failing with an error of its own. The
+// error is logged. The client sees only an internal error.
 func TestUnexpectedError(t *testing.T) {
 	t.Parallel()
 

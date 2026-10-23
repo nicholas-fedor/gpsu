@@ -67,7 +67,7 @@ func TestUserRoutes(t *testing.T) {
 }
 
 // TestLoginRoutes covers a user's logins. They are listed with the current one
-// marked. They are revoked one at a time, or all ended at once.
+// marked. They are revoked one at a time or all ended at once.
 func TestLoginRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -95,7 +95,7 @@ func TestLoginRoutes(t *testing.T) {
 }
 
 // TestTokenRoutes covers personal tokens. They are created only by a role that
-// may, then listed and deleted. Bad requests are refused.
+// may. They are then listed and deleted. Bad requests are refused.
 func TestTokenRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -131,8 +131,8 @@ func TestTokenRoutes(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, code, "tokens are made only for oneself")
 }
 
-// TestPreferenceRoutes covers a user's preferences: read and saved by the
-// user, with bad preferences and failures answered.
+// TestPreferenceRoutes covers a user's preferences. The user reads and saves
+// them. Bad preferences and failures are answered.
 func TestPreferenceRoutes(t *testing.T) {
 	t.Parallel()
 

@@ -1,12 +1,12 @@
-# Copy this file to gpsu.yaml beside it, and set your iDRAC's host and user.
+# Copy this file to gpsu.yaml beside it. Set your iDRAC's host and user.
 # Put the iDRAC password in secrets/idrac-password. Both stay out of git.
-# Another server gets its own password file, such as
-# secrets/other-idrac-password. List it under compose.yaml's secrets, and
-# name it with that server's passwordFile.
+# Another server gets its own password file such as
+# secrets/other-idrac-password. List it under compose.yaml's secrets. Name it
+# with that server's passwordFile.
 api:
   listen: ":8080"
   publicURL: http://127.0.0.1:8080
-  # A local admin signs in with a password, without an identity provider.
+  # A local admin signs in with a password. It needs no identity provider.
   # Hash the password into secrets/admin-password-hash with:
   #   go run . password hash > build/docker/dev/secrets/admin-password-hash
   local:
@@ -21,21 +21,21 @@ store:
 backups:
   dir: /var/lib/gpsu/backups
 profiling:
-  # Published on the host's loopback address only, by compose.yaml.
+  # compose.yaml publishes it on the host's loopback address only.
   listen: ":6060"
 servers:
   - name: r730xd
     host: idrac.example
     username: gpsu-observer
     passwordFile: /run/secrets/idrac-password
-    # Observe mode only reads sensors, so an iDRAC user with the User
-    # privilege is enough.
+    # Observe mode only reads sensors. An iDRAC user with the User privilege
+    # is therefore enough.
     privilege: user
     observe: true
     template: r730xd-legacy
-# Notifications are optional. Put the Gotify URL, such as
-# gotify://gotify.lan/<token>?useheader=yes, in secrets/gotify-url and add it
-# to compose.yaml's secrets.
+# Notifications are optional. Put the Gotify URL in secrets/gotify-url and
+# add it to compose.yaml's secrets. One example URL is
+# gotify://gotify.lan/<token>?useheader=yes.
 # notifications:
 #   targets:
 #     - name: phone

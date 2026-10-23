@@ -145,8 +145,8 @@ func TestShowNotificationsHistory(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/notifications").Status)
 }
 
-// TestCreateTarget covers adding a target. A refusal draws the page again
-// with the reason and what was entered, but never the URL.
+// TestCreateTarget covers adding a target. A refusal draws the page again with
+// the reason and what was entered. It never shows the URL.
 func TestCreateTarget(t *testing.T) {
 	t.Parallel()
 
@@ -236,8 +236,8 @@ func TestDeleteTarget(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/notifications/t2/delete", url.Values{}).Status)
 }
 
-// TestTestTarget covers sending a test, and each way it fails: no such
-// target, too soon, a URL to enter again, and a target that refuses.
+// TestTestTarget covers sending a test and each way it fails: no such target,
+// too soon, a URL to enter again, and a target that refuses.
 func TestTestTarget(t *testing.T) {
 	t.Parallel()
 

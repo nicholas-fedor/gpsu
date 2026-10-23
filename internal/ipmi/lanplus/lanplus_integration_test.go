@@ -65,8 +65,8 @@ func (quiet) Info(context.Context, string, ...any) {}
 //   - args: unused.
 func (quiet) Warn(context.Context, string, ...any) {}
 
-// startBMC starts a fake BMC with an administrator and an operator, and stops
-// it when the test ends.
+// startBMC starts a fake BMC with an administrator and an operator. It stops
+// the BMC when the test ends.
 //
 // Parameters:
 //   - t: the test.
@@ -238,7 +238,7 @@ func TestAuthenticationFailures(t *testing.T) {
 	}
 }
 
-// TestTwoKeyLogin covers a BMC with a non-default BMC key, KG. The client
+// TestTwoKeyLogin covers a BMC with a non-default BMC key (KG). The client
 // must use that key to derive the session integrity key.
 func TestTwoKeyLogin(t *testing.T) {
 	t.Parallel()
@@ -326,7 +326,7 @@ func TestCancellation(t *testing.T) {
 }
 
 // TestClientReconnects covers the client healing after the BMC forgets its
-// session, as after a BMC reset. The request that finds out fails. The next
+// session. A BMC reset does this. The request that finds out fails. The next
 // one opens a new session.
 func TestClientReconnects(t *testing.T) {
 	t.Parallel()

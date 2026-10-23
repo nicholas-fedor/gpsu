@@ -40,7 +40,7 @@ type Sensor struct {
 	// Name is the sensor ID string.
 	Name string
 
-	// Value is the reading in Unit, valid when Valid is true.
+	// Value is the reading in Unit. It is valid when Valid is true.
 	Value float64
 
 	// Number is the sensor number.
@@ -60,7 +60,7 @@ type Sensor struct {
 }
 
 // Prober logs in to a BMC and describes it. [Service] implements it. The
-// probe command takes it, so the command can be tested with a fake.
+// probe command takes it. That way the command can be tested with a fake.
 type Prober interface {
 	// Probe opens a session and reads what the BMC reports. It then closes the
 	// session.
@@ -152,7 +152,7 @@ func describe(ctx context.Context, sender ipmi.Sender) (Report, error) {
 	}, nil
 }
 
-// readPower reads the DCMI power reading, if the BMC has DCMI.
+// readPower reads the DCMI power reading if the BMC has DCMI.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

@@ -18,28 +18,28 @@ import (
 //
 // See IPMI v2.0 rev 1.1 §13.31, "RMCP+ Authenticated Key-Exchange Protocol".
 type Handshake struct {
-	// Username is the user name sent in RAKP Message 1, UNameM.
+	// Username is the user name sent in RAKP Message 1 (UNameM).
 	Username string
 
 	// Suite is the negotiated cipher suite.
 	Suite CipherSuite
 
-	// ConsoleRandom is the remote console random number, RM.
+	// ConsoleRandom is the remote console random number (RM).
 	ConsoleRandom [RandomLength]byte
 
-	// BMCRandom is the managed system random number, RC.
+	// BMCRandom is the managed system random number (RC).
 	BMCRandom [RandomLength]byte
 
-	// BMCGUID is the managed system GUID, GUIDC.
+	// BMCGUID is the managed system GUID (GUIDC).
 	BMCGUID [GUIDLength]byte
 
-	// ConsoleSessionID is the remote console session ID, SIDM.
+	// ConsoleSessionID is the remote console session ID (SIDM).
 	ConsoleSessionID uint32
 
-	// BMCSessionID is the managed system session ID, SIDC.
+	// BMCSessionID is the managed system session ID (SIDC).
 	BMCSessionID uint32
 
-	// Role is the whole requested role byte of RAKP Message 1, RoleM. It
+	// Role is the whole requested role byte of RAKP Message 1 (RoleM). It
 	// includes the name-only lookup bit.
 	Role uint8
 }
@@ -52,7 +52,7 @@ const (
 	// GUIDLength is the length of GUIDC.
 	GUIDLength = 16
 
-	// KeyLength is the length of a user key, K[UID], and of the BMC key, KG.
+	// KeyLength is the length of a user key (K[UID]) and of the BMC key (KG).
 	// A password shorter than this is padded with zeros. IPMI v2.0 rev 1.1
 	// §13.33.
 	KeyLength = 20
@@ -65,7 +65,7 @@ const (
 
 	// additionalKeyLength is the length of the constant that generates K1 and
 	// K2. IPMI v2.0 rev 1.1 §13.32 lists each constant as 20 octets. Its text
-	// says "up to the HMAC block size", but BMCs use the listed 20 octets for
+	// says "up to the HMAC block size". BMCs use the listed 20 octets for
 	// SHA-256 suites too.
 	additionalKeyLength = 20
 
@@ -79,7 +79,7 @@ var ErrKeyTooLong = errors.New("rmcpplus: key longer than 20 bytes")
 
 // UserKey returns a password or BMC key padded with zeros to [KeyLength].
 //
-// IPMI v2.0 rev 1.1 §13.33: user passwords and KG are 20-byte keys, and a
+// IPMI v2.0 rev 1.1 §13.33 makes user passwords and KG 20-byte keys. A
 // shorter value is padded with 00h bytes.
 //
 // Parameters:
@@ -105,7 +105,7 @@ func UserKey(key string) ([]byte, error) {
 // RoleM, ULengthM, and UNameM. IPMI v2.0 rev 1.1 §13.31 and Table 13-12.
 //
 // Parameters:
-//   - userKey: the 20-byte user key, K[UID].
+//   - userKey: the 20-byte user key (K[UID]).
 //
 // Returns:
 //   - []byte: the full-length HMAC.
@@ -126,7 +126,7 @@ func (h Handshake) RAKP2AuthCode(userKey []byte) []byte {
 // and UNameM. IPMI v2.0 rev 1.1 §13.31 and Table 13-13.
 //
 // Parameters:
-//   - userKey: the 20-byte user key, K[UID].
+//   - userKey: the 20-byte user key (K[UID]).
 //
 // Returns:
 //   - []byte: the full-length HMAC.
@@ -162,8 +162,8 @@ func (h Handshake) RAKP4ICV(sik []byte) []byte {
 // RC, RoleM, ULengthM, and UNameM. It is not truncated. IPMI v2.0 rev 1.1
 // §13.31.
 //
-// With a default (all zero) BMC key the user key takes KG's place, which the
-// spec calls a 'one-key' login.
+// With a default (all zero) BMC key the user key takes KG's place. The spec
+// calls this a 'one-key' login.
 //
 // Parameters:
 //   - kg: the 20-byte BMC key, or the user key for a one-key login.
@@ -191,8 +191,8 @@ func (h Handshake) writeUser(mac hash.Hash) {
 	mac.Write([]byte(h.Username))
 }
 
-// additionalKey returns K_N: HMAC of N repeated 20 times, keyed with the SIK.
-// IPMI v2.0 rev 1.1 §13.32.
+// additionalKey returns K_N. It is an HMAC keyed with the SIK over N repeated
+// 20 times. IPMI v2.0 rev 1.1 §13.32.
 //
 // Parameters:
 //   - suite: the cipher suite whose authentication hash is used.
@@ -208,8 +208,8 @@ func additionalKey(suite CipherSuite, sik []byte, n byte) []byte {
 	return mac.Sum(nil)
 }
 
-// writeSessionID writes a session ID least significant byte first, as every
-// RAKP HMAC input does. IPMI v2.0 rev 1.1 §13.31.
+// writeSessionID writes a session ID least significant byte first. Every RAKP
+// HMAC input orders it that way. IPMI v2.0 rev 1.1 §13.31.
 //
 // Parameters:
 //   - mac: the HMAC being computed.

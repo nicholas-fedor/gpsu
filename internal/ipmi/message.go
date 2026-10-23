@@ -11,7 +11,7 @@ import (
 
 // Request is an IPMI request message.
 type Request struct {
-	// Data is the request data, without the command or checksums.
+	// Data is the request data. It excludes the command and checksums.
 	Data []byte
 
 	// NetFn is the request's network function.
@@ -70,7 +70,7 @@ const (
 // Offsets of the fields shared by requests and responses. IPMI v2.0 rev 1.1
 // §13.8.
 const (
-	// offsetTarget is the responder address of a request, or the requester
+	// offsetTarget is the responder address of a request or the requester
 	// address of a response.
 	offsetTarget = 0
 
@@ -80,7 +80,7 @@ const (
 	// offsetHeaderChecksum is the checksum over the first two bytes.
 	offsetHeaderChecksum = 2
 
-	// offsetSource is the requester address of a request, or the responder
+	// offsetSource is the requester address of a request or the responder
 	// address of a response.
 	offsetSource = 3
 
@@ -122,7 +122,8 @@ func EncodeRequest(req Request, sequence uint8) []byte {
 // A BMC sends it. gpsu uses it in the fake BMC its tests talk to.
 //
 // Parameters:
-//   - header: the request being answered, with its request network function.
+//   - header: the request being answered. It holds the request network
+//     function.
 //   - resp: the completion code and response data.
 //
 // Returns:
@@ -192,7 +193,7 @@ func DecodeResponse(message []byte) (Header, Response, error) {
 //   - source: the second address byte.
 //   - sequence: the requester sequence number.
 //   - command: the command number.
-//   - prefix: bytes before data, such as a completion code.
+//   - prefix: bytes before data such as a completion code.
 //   - data: the message data.
 //
 // Returns:
@@ -218,7 +219,7 @@ func encode(target uint8, netFn NetFn, source, sequence, command uint8, prefix, 
 //
 // Returns:
 //   - Header: the network function, command, and sequence number.
-//   - []byte: the body after the command, without the trailing checksum.
+//   - []byte: the body after the command. It excludes the trailing checksum.
 //   - error: [ErrMalformedMessage] for a short message or a wrong checksum.
 func decode(message []byte, overhead int) (Header, []byte, error) {
 	if len(message) < overhead {
@@ -244,11 +245,11 @@ func decode(message []byte, overhead int) (Header, []byte, error) {
 	return header, append([]byte(nil), message[offsetBody:last]...), nil
 }
 
-// littleEndian24 reads a 3-byte little-endian number, such as an IANA
+// littleEndian24 reads a 3-byte little-endian number such as an IANA
 // enterprise number.
 //
 // Parameters:
-//   - data: at least 3 bytes, least significant first.
+//   - data: at least 3 bytes with the least significant first.
 //
 // Returns:
 //   - uint32: the number.

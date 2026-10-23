@@ -31,8 +31,8 @@ func noEnv(string) (string, bool) {
 	return "", false
 }
 
-// TestLoginCommand covers the server flag reaching the sign-in, with the
-// prompt on stderr and the result on stdout.
+// TestLoginCommand covers the server flag reaching the sign-in. The prompt
+// goes to stderr and the result to stdout.
 func TestLoginCommand(t *testing.T) {
 	t.Parallel()
 
@@ -58,8 +58,8 @@ func TestLoginCommand(t *testing.T) {
 	assert.Equal(t, "Signed in to https://gpsu.example as Nick (admin).\n", out.String())
 }
 
-// TestLoginCommandFails covers a missing server, which never reaches the
-// sign-in, and a sign-in that fails.
+// TestLoginCommandFails covers a missing server and a sign-in that fails. A
+// missing server never reaches the sign-in.
 func TestLoginCommandFails(t *testing.T) {
 	t.Parallel()
 

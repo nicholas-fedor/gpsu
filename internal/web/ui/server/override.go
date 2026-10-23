@@ -26,10 +26,10 @@ type OverrideForm struct {
 
 // DurationOption is one duration an override form offers.
 type DurationOption struct {
-	// Value is its value, such as "2h0m0s".
+	// Value is its value. An example is "2h0m0s".
 	Value string
 
-	// Label names it, such as "2 hours".
+	// Label names it. An example is "2 hours".
 	Label string
 
 	// Selected marks the one the form starts with.
@@ -38,7 +38,7 @@ type DurationOption struct {
 
 // ActiveOverride is a server's override in effect.
 type ActiveOverride struct {
-	// Label says what it does, such as "Fixed at 40%".
+	// Label says what it does. An example is "Fixed at 40%".
 	Label string
 
 	// Ends says when it ends.
@@ -53,7 +53,7 @@ type ActiveOverride struct {
 
 // OverrideConfirm asks to confirm an override before it is set.
 type OverrideConfirm struct {
-	// Question asks it, such as "Set r730xd's fans to 40% for 2 hours?".
+	// Question asks it. An example is "Set r730xd's fans to 40% for 2 hours?".
 	Question string
 
 	// Detail says what follows.

@@ -62,7 +62,7 @@ const maxUsername = 64
 
 // Errors.
 var (
-	// ErrRefused reports a wrong username or password, without saying which.
+	// ErrRefused reports a wrong username or password. It does not say which.
 	ErrRefused = errors.New("accounts: wrong username or password")
 
 	// ErrThrottled reports a username that must wait. A [*ThrottledError]
@@ -80,11 +80,11 @@ var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 // New returns a service over the given accounts.
 //
 // Parameters:
-//   - accounts: the accounts, with distinct valid usernames.
+//   - accounts: the accounts with distinct valid usernames.
 //
 // Returns:
 //   - *Service: the service.
-//   - error: [ErrUsername] for an invalid username, or a duplicate.
+//   - error: [ErrUsername] for an invalid or duplicate username.
 func New(accounts []Account) (*Service, error) {
 	byName := make(map[string]Account, len(accounts))
 
@@ -160,7 +160,7 @@ func (*ThrottledError) Is(target error) bool {
 // Known reports whether a username names an account.
 //
 // Parameters:
-//   - username: the username, as typed.
+//   - username: the username as typed.
 //
 // Returns:
 //   - bool: true when it names one.
@@ -174,7 +174,7 @@ func (s *Service) Known(username string) bool {
 //
 // Parameters:
 //   - ctx: cancellation while waiting to compute the hash.
-//   - username: the username, as typed. Case and surrounding space are
+//   - username: the username as typed. Case and surrounding space are
 //     ignored.
 //   - typed: the password.
 //

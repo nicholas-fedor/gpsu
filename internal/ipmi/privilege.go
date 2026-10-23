@@ -5,7 +5,7 @@ package ipmi
 
 import "fmt"
 
-// Privilege is a session privilege level, also called a role.
+// Privilege is a session privilege level. It is also called a role.
 //
 // See IPMI v2.0 rev 1.1 §6.8, "Channel Privilege Levels", and the privilege
 // fields of Table 13-9 and Table 13-11.

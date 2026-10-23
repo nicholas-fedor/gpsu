@@ -14,7 +14,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "fmt"
 
-// Tiles are a server's latest readings, which live updates replace.
+// Tiles are a server's latest readings. Live updates replace them.
 func Tiles(tiles []Tile) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

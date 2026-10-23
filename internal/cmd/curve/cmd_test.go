@@ -36,7 +36,7 @@ func env(key string) (string, bool) {
 	return value, ok
 }
 
-// commandOver returns the curve command over a fake, without a stored
+// commandOver returns the curve command over a fake. It has no stored
 // sign-in.
 //
 // Parameters:
@@ -57,8 +57,8 @@ func commandOver(t *testing.T, out *bytes.Buffer, curves *mocks.MockCurves) *cob
 }
 
 // TestCurveCommand covers each subcommand reaching the curves with the
-// resolved settings, and writing what it did. The command alone writes its
-// help.
+// resolved settings. Each subcommand writes what it did. The command alone
+// writes its help.
 func TestCurveCommand(t *testing.T) {
 	t.Parallel()
 
@@ -106,8 +106,7 @@ func TestCurveCommand(t *testing.T) {
 }
 
 // TestCurveCommandFails covers settings that cannot be read. One is a
-// revision, and another is the server. It also covers each request gpsu
-// refuses.
+// revision. Another is the server. It also covers each request gpsu refuses.
 func TestCurveCommandFails(t *testing.T) {
 	t.Parallel()
 

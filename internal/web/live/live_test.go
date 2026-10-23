@@ -55,7 +55,8 @@ func TestLive(t *testing.T) {
 	assert.False(t, ok, "no stream starts after Close")
 }
 
-// TestLiveDisconnect covers ending one user's streams, leaving others open.
+// TestLiveDisconnect covers ending one user's streams. Other users' streams
+// stay open.
 func TestLiveDisconnect(t *testing.T) {
 	t.Parallel()
 
@@ -79,7 +80,7 @@ func TestLiveDisconnect(t *testing.T) {
 }
 
 // TestLiveSubscribeCatchesUp covers a stream that starts after the servers
-// ticked. It gets each server's latest sample first, in configuration order.
+// ticked. It gets each server's latest sample first in configuration order.
 // A server that has not ticked yet sends nothing.
 func TestLiveSubscribeCatchesUp(t *testing.T) {
 	t.Parallel()

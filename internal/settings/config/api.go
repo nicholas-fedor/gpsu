@@ -17,8 +17,8 @@ import (
 )
 
 // APISettings configure the API and sign-in. Without them, gpsu serves no API.
-// The API is never served without sign-in, so at least one of OIDC and Local
-// is set.
+// The API is never served without sign-in. At least one of OIDC and Local is
+// set.
 type APISettings struct {
 	// OIDC configures sign-in through an OpenID Connect provider.
 	OIDC *OIDCSettings `json:"oidc,omitempty" yaml:"oidc,omitempty"`
@@ -26,10 +26,10 @@ type APISettings struct {
 	// Local configures sign-in to local accounts with a password.
 	Local *LocalSettings `json:"local,omitempty" yaml:"local,omitempty"`
 
-	// Listen is the address to listen on, such as ":8080".
+	// Listen is the address to listen on. One example is ":8080".
 	Listen string `json:"listen,omitempty" yaml:"listen,omitempty"`
 
-	// PublicURL is the URL users reach gpsu at, such as
+	// PublicURL is the URL users reach gpsu at. One example is
 	// "https://gpsu.example.com". It sets the sign-in callback and whether
 	// cookies are sent over HTTPS only.
 	PublicURL string `json:"publicURL" yaml:"publicURL"` //nolint:tagliatelle // "URL" is an initialism.
@@ -45,11 +45,10 @@ type APISettings struct {
 
 // OIDCSettings configure the OpenID Connect clients.
 type OIDCSettings struct {
-	// Name names the provider on the sign-in page, such as "Authentik".
+	// Name names the provider on the sign-in page. One example is "Authentik".
 	Name string `json:"name,omitempty" yaml:"name,omitempty"`
 
-	// Issuer is the web client's issuer URL, exactly as the provider states
-	// it.
+	// Issuer is the web client's issuer URL exactly as the provider states it.
 	Issuer string `json:"issuer" yaml:"issuer"`
 
 	// ClientID is the web client's ID.
@@ -58,8 +57,8 @@ type OIDCSettings struct {
 	// ClientSecretFile is a file holding the web client's secret.
 	ClientSecretFile string `json:"clientSecretFile,omitempty" yaml:"clientSecretFile,omitempty"`
 
-	// ClientSecretVault names the web client's secret's key in Vault, in
-	// place of ClientSecretFile.
+	// ClientSecretVault names the web client's secret's key in Vault. It takes
+	// the place of ClientSecretFile.
 	ClientSecretVault *VaultSecret `json:"clientSecretVault,omitempty" yaml:"clientSecretVault,omitempty"`
 
 	// CLI are the public clients whose access tokens the API accepts.
@@ -93,8 +92,8 @@ type API struct {
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
 
-	// ClientSecretRef is the web client's secret in Vault, which gpsu reads
-	// when it starts. It is nil when the secret came from a file.
+	// ClientSecretRef is the web client's secret in Vault. gpsu reads it when
+	// it starts. It is nil when the secret came from a file.
 	ClientSecretRef *vault.Ref
 
 	// Listen is the address to listen on.
@@ -194,7 +193,7 @@ func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, e
 // resolveOIDC resolves sign-in through the identity provider into api.
 //
 // Parameters:
-//   - api: the API configuration, with its public URL.
+//   - api: the API configuration with its public URL.
 //   - readFile: reads the client secret file.
 //   - secrets: the vault block, or nil when there is none.
 //
@@ -294,14 +293,14 @@ func checkProxies(proxies []string) error {
 	return nil
 }
 
-// parsePublicURL parses the public URL: an http or https URL of a host, and
-// nothing more.
+// parsePublicURL parses the public URL. It must be an http or https URL of a
+// host and nothing more.
 //
 // Parameters:
 //   - raw: the URL.
 //
 // Returns:
-//   - *[url.URL]: the URL, without a trailing slash.
+//   - *[url.URL]: the URL without a trailing slash.
 //   - error: [ErrInvalidSetting] for any other URL.
 func parsePublicURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(raw)

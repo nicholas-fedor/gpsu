@@ -20,18 +20,18 @@ type pendingSecret struct {
 	// fill puts the value read where the configuration needs it.
 	fill func(value secret.Secret)
 
-	// setting names the setting, for errors.
+	// setting names the setting for errors.
 	setting string
 }
 
 // keySecrets counts the secrets read from Vault.
 const keySecrets = "secrets"
 
-// openSecrets reads the secrets kept in Vault, when the configuration names
-// any. Each BMC password gets a source that reads it again at each login, so
-// a rotation in Vault reaches the next login. It is read once now as well, so
-// a missing secret stops gpsu before it touches a fan. The PostgreSQL URI
-// and the OIDC client secret are read once.
+// openSecrets reads the secrets kept in Vault when the configuration names
+// any. Each BMC password gets a source that reads it again at each login. A
+// rotation in Vault then reaches the next login. Each password is also read
+// once now. A missing secret then stops gpsu before it touches a fan. The
+// PostgreSQL URI and the OIDC client secret are read once.
 //
 // Parameters:
 //   - ctx: cancellation for reading.
@@ -97,7 +97,7 @@ func fillSecrets(ctx context.Context, client *vault.Client, cfg *config.Serve) (
 // is filled with a source that reads it again at each login.
 //
 // Parameters:
-//   - client: the Vault client, for the password sources.
+//   - client: the Vault client for the password sources.
 //   - cfg: the configuration.
 //
 // Returns:
@@ -145,8 +145,8 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 	return pending
 }
 
-// notificationSecrets lists the notification secrets kept in Vault: the keys
-// that seal targets set in the web UI, and the targets' URLs.
+// notificationSecrets lists the notification secrets kept in Vault. They are
+// the keys that seal targets set in the web UI and the targets' URLs.
 //
 // Parameters:
 //   - notifications: the notification settings, or nil for none.

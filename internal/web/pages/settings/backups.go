@@ -57,7 +57,7 @@ type Backups interface {
 	//   - error: [backup.ErrUnreadable], or a failure to write it.
 	Import(reader io.Reader) (backup.Backup, error)
 
-	// List returns the backups, newest first.
+	// List returns the backups with the newest first.
 	//
 	// Returns:
 	//   - []backup.Backup: the backups.
@@ -101,7 +101,7 @@ type Backups interface {
 	Restore(ctx context.Context, actor string, file *backup.File, sections store.Sections) (backup.Backup, error)
 }
 
-// Plan is when backups are made and how many stay, as configured.
+// Plan is when backups are made and how many stay as configured.
 type Plan struct {
 	// Dir is the directory the backups live in.
 	Dir string
@@ -134,7 +134,7 @@ var backupNotices = map[string]string{
 	"restored": "Restored. The state it replaced was backed up first.",
 }
 
-// kindNames name each kind of backup, with its badge's tone.
+// kindNames name each kind of backup and its badge's tone.
 var kindNames = map[backup.Kind]struct {
 	// name names it.
 	name string
@@ -244,7 +244,7 @@ func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string) erro
 }
 
 // restoreBackup restores the chosen sections of a backup. Every user's live
-// streams end, so each comes back with what is restored.
+// streams end. That way each comes back with what is restored.
 //
 // Parameters:
 //   - c: the request.
@@ -394,7 +394,7 @@ func contentsOf(made *backup.Backup) string {
 	return counted(made.Users, "user") + " · " + counted(made.Dashboards, "dashboard")
 }
 
-// counted says how many of a thing there are, such as "2 users".
+// counted says how many of a thing there are. An example is "2 users".
 //
 // Parameters:
 //   - count: how many.
@@ -410,8 +410,8 @@ func counted(count int, thing string) string {
 	return strconv.Itoa(count) + " " + thing + "s"
 }
 
-// gone says how many things made since a restore would remove, or that none
-// would.
+// gone says how many things made since a restore would remove. It says so when
+// none would.
 //
 // Parameters:
 //   - count: how many.
@@ -452,7 +452,7 @@ func planOf(plan *Plan) []settingsUI.Fact {
 	}
 }
 
-// sizeOf names a file's size, such as "2.4 MB".
+// sizeOf names a file's size. An example is "2.4 MB".
 //
 // Parameters:
 //   - size: the size in bytes.

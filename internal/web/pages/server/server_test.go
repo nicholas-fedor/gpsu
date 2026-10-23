@@ -28,7 +28,7 @@ import (
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 )
 
-// fixture is the server page behind a harness, over mocks of what it
+// fixture is the server page behind a harness. Mocks stand in for what it
 // consumes.
 type fixture struct {
 	// page signs requests in and holds the frame.
@@ -47,7 +47,7 @@ type fixture struct {
 // longest is the longest an override may last in the tests.
 const longest = 24 * time.Hour
 
-// configuredView returns r730xd running its configured curve, without
+// configuredView returns r730xd running its configured curve. It has no
 // revisions.
 //
 // Returns:
@@ -61,8 +61,8 @@ func configuredView() curves.View {
 }
 
 // newFixture returns the server page for a caller of a role. r730xd has no
-// override, and it runs its configured curve. Override forms offer the
-// built-in presets.
+// override. It runs its configured curve. Override forms offer the built-in
+// presets.
 //
 // Parameters:
 //   - t: the test.
@@ -76,9 +76,9 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 	return newFixtureWith(t, role, configuredView(), nil)
 }
 
-// newFixtureWith returns the server page for a caller of a role, with the
-// curve r730xd runs. r730xd has no override. Override forms offer the
-// built-in presets.
+// newFixtureWith returns the server page for a caller of a role. r730xd runs
+// the given curve. r730xd has no override. Override forms offer the built-in
+// presets.
 //
 // Parameters:
 //   - t: the test.
@@ -174,8 +174,8 @@ func TestServerPage(t *testing.T) {
 }
 
 // TestServerPageWithoutHistory covers a role that may not chart readings. The
-// page still shows who controls the fans, but without a history. An unknown
-// range falls back to the default.
+// page still shows who controls the fans. It shows no history. An unknown range
+// falls back to the default.
 func TestServerPageWithoutHistory(t *testing.T) {
 	t.Parallel()
 

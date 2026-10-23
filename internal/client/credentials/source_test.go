@@ -19,8 +19,8 @@ import (
 // claims are the claims of the tokens a refresh gets.
 var claims = map[string]any{"sub": "nick", "aud": "gpsu-cli"}
 
-// TestSourceFresh covers a token far from its expiry. It is used as it is,
-// without a refresh.
+// TestSourceFresh covers a token far from its expiry. It is used as it is.
+// No refresh happens.
 func TestSourceFresh(t *testing.T) {
 	t.Parallel()
 
@@ -37,8 +37,9 @@ func TestSourceFresh(t *testing.T) {
 }
 
 // TestSourceRefreshes covers a token near its expiry. It is refreshed and
-// the refresh is saved. The provider rotates refresh tokens, so a second
-// refresh an hour later, from the saved file, needs the saved one.
+// the refresh is saved. The provider rotates refresh tokens. A second
+// refresh an hour later reads the saved file. It needs the saved refresh
+// token.
 func TestSourceRefreshes(t *testing.T) {
 	t.Parallel()
 
@@ -94,7 +95,7 @@ func TestSourceExpired(t *testing.T) {
 }
 
 // TestSourceUnreachable covers a provider that does not answer. The refresh
-// fails, but the sign-in may still work later.
+// fails. The sign-in may still work later.
 func TestSourceUnreachable(t *testing.T) {
 	t.Parallel()
 

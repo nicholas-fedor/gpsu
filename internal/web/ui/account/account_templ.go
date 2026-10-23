@@ -131,7 +131,7 @@ func Page(view View) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\"> <button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft\">Sign out everywhere</button> <span class=\"text-xs text-text-subtle\">Ends every login and token, this one too.</span></form></header>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\"> <button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft\">Sign out everywhere</button> <span class=\"text-xs text-text-subtle\">Ends every login and token. That includes this one.</span></form></header>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

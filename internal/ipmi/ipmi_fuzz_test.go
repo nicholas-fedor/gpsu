@@ -68,7 +68,7 @@ func FuzzDecodeRequest(f *testing.F) {
 }
 
 // normalizeAddresses rewrites a valid response's addresses and LUNs to the
-// values [EncodeResponse] writes, so fuzzed messages compare on content.
+// values [EncodeResponse] writes. Fuzzed messages then compare on content.
 //
 // Parameters:
 //   - message: a response that decoded without error.

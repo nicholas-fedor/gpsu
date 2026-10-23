@@ -129,7 +129,7 @@ func TestPageLive(t *testing.T) {
 	assert.Contains(t, body, `href="/r730xd" class="hover:text-text">Resume`)
 }
 
-// TestAsOf covers when readings are from, in the caller's time zone.
+// TestAsOf covers when readings are from in the caller's time zone.
 func TestAsOf(t *testing.T) {
 	t.Parallel()
 

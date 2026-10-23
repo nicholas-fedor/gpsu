@@ -12,8 +12,8 @@ import (
 )
 
 // TestOverrideSettings covers the override settings. Left out, the longest
-// override takes its default. A value within bounds applies, and one out of
-// bounds is refused.
+// override takes its default. A value within bounds applies. One out of bounds
+// is refused.
 func TestOverrideSettings(t *testing.T) {
 	t.Parallel()
 

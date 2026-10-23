@@ -69,8 +69,8 @@ func (t *titles) Notify(event notify.Event) {
 	*t = append(*t, event.Severity.String()+": "+event.Title)
 }
 
-// controlled returns a controller for an R730xd-like fake BMC, with a watch
-// as its recorder.
+// controlled returns a controller for an R730xd-like fake BMC. A watch is
+// its recorder.
 //
 // Parameters:
 //   - t: the test.
@@ -114,11 +114,11 @@ func tick(ctx context.Context, controller *control.Controller, n int) {
 	}
 }
 
-// TestWatchOutage covers a BMC that stops answering, with the real
-// controller. Its reads fail, and so does the handback, so the fans stay at
-// the last speed set. That is critical. When the BMC answers again, the
-// governor holds the iDRAC in control for a while. That hold is part of the
-// outage, so no handoff is reported.
+// TestWatchOutage covers a BMC that stops answering. It uses the real
+// controller. Its reads fail. The handback fails too. The fans therefore
+// stay at the last speed set. That is critical. When the BMC answers again,
+// the governor holds the iDRAC in control for a while. That hold is part of
+// the outage. No handoff is reported for it.
 func TestWatchOutage(t *testing.T) {
 	t.Parallel()
 
@@ -138,7 +138,7 @@ func TestWatchOutage(t *testing.T) {
 	})
 }
 
-// TestWatchTemperature covers a hot CPU, with the real controller. The
+// TestWatchTemperature covers a hot CPU. It uses the real controller. The
 // handoff is critical. The return to the curve follows once the CPU cools
 // and the hold passes.
 func TestWatchTemperature(t *testing.T) {

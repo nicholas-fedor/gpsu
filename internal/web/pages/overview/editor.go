@@ -23,8 +23,7 @@ import (
 // seriesSeparator joins a series' metric and key in the form.
 const seriesSeparator = "|"
 
-// categories name each category of series, in the order the editor lists
-// them.
+// categories name each category of series in the order the editor lists them.
 var categories = []struct {
 	// category is the category.
 	category charts.Category
@@ -152,8 +151,8 @@ func (s *Page) editorStep(c fiber.Ctx, id string, draft *dashboards.Draft, op, t
 	return s.drawEdit(c, id, draft, editor, "")
 }
 
-// blankWidget returns a new chart widget of the first server, over the
-// longest range up to a day the caller's role may chart.
+// blankWidget returns a new chart widget of the first server. Its range is the
+// longest up to a day that the caller's role may chart.
 //
 // Parameters:
 //   - policy: the caller's role's policy.

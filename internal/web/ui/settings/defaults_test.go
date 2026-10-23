@@ -12,9 +12,9 @@ import (
 )
 
 // TestDefaultsPage covers the Defaults page. A pick offers each choice as a
-// checkbox, checked when offered. A field selects its current choice and
-// ties its label to the select. Changed defaults say so. The reset form
-// warns what it does.
+// checkbox. A choice that is offered is checked. A field selects its current
+// choice and ties its label to the select. Changed defaults say so. The
+// reset form warns what it does.
 func TestDefaultsPage(t *testing.T) {
 	t.Parallel()
 
@@ -45,7 +45,7 @@ func TestDefaultsPage(t *testing.T) {
 	assert.NotContains(t, html, `name="presets" value="2h0m0s" checked`)
 }
 
-// TestDefaultsPageUnchanged covers built-in defaults, which do not say they
+// TestDefaultsPageUnchanged covers built-in defaults. They do not say they
 // changed.
 func TestDefaultsPageUnchanged(t *testing.T) {
 	t.Parallel()

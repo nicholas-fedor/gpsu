@@ -22,7 +22,7 @@ type SeriesInfo struct {
 	// Metric is what the series measures.
 	Metric store.Metric `json:"metric"`
 
-	// Key tells apart a metric's series, such as a sensor number. It may be
+	// Key tells apart a metric's series such as a sensor number. It may be
 	// "".
 	Key string `json:"key"`
 
@@ -69,13 +69,13 @@ const (
 	UnitSeconds Unit = "seconds"
 )
 
-// Categories, in the order the metric picker shows them.
+// Categories follow the order the metric picker shows them.
 const (
 	// CategoryTemperatures are temperature sensors and the control
 	// temperature.
 	CategoryTemperatures Category = "temperatures"
 
-	// CategoryFans are fan speeds, measured and set.
+	// CategoryFans are fan speeds both measured and set.
 	CategoryFans Category = "fans"
 
 	// CategoryPower is the system power.
@@ -135,7 +135,7 @@ func Allowed(policy access.Policy, metric store.Metric) bool {
 // Returns:
 //   - SeriesInfo: its description.
 //   - access.Capability: what a role needs to chart it.
-//   - bool: false for a metric this gpsu does not know, which no one charts.
+//   - bool: false for a metric this gpsu does not know. No one charts it.
 func infoOf(series *store.Series) (SeriesInfo, access.Capability, bool) {
 	metric, ok := metrics[series.Metric]
 	if !ok {

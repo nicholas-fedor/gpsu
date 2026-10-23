@@ -59,9 +59,9 @@ func TestFit(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// TestFitNeverRises covers resistances that rise with the fan speed, which
-// the physics forbids. Neighbors are pooled, weighted by their windows,
-// until none rises.
+// TestFitNeverRises covers resistances that rise with the fan speed. The
+// physics forbids that. Neighbors are pooled until none rises. Each is
+// weighted by its windows.
 func TestFitNeverRises(t *testing.T) {
 	t.Parallel()
 

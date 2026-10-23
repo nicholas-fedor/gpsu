@@ -114,8 +114,8 @@ func TestSaveAndReset(t *testing.T) {
 	assert.Equal(t, "change access", events[1].Action)
 }
 
-// TestSaveRefuses covers settings an admin may not save, each wrapping
-// [ErrInvalid] and leaving the stored settings as they were.
+// TestSaveRefuses covers settings an admin may not save. Each refusal wraps
+// [ErrInvalid]. It leaves the stored settings as they were.
 func TestSaveRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -171,7 +171,8 @@ func TestInvalidStoredSettings(t *testing.T) {
 	}
 }
 
-// TestMaxLimits covers the bounds of the limits, which every default fits.
+// TestMaxLimits covers the bounds of the limits. Every default fits within
+// them.
 func TestMaxLimits(t *testing.T) {
 	t.Parallel()
 

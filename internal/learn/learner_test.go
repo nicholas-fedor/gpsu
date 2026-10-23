@@ -21,8 +21,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// fakeHistory serves ticks from a simulated server: 25 percent holds its
-// hottest CPU at 67 degrees, and slower runs it hotter.
+// fakeHistory serves ticks from a simulated server. At 25 percent its
+// hottest CPU holds at 67 degrees. Slower speeds run it hotter.
 type fakeHistory struct {
 	// err fails every read when set.
 	err error
@@ -33,7 +33,7 @@ type fakeCurves struct {
 	// views are each server's curve and state.
 	views map[string]curves.View
 
-	// learned are the curves learning stored, by server.
+	// learned are the curves learning stored by server.
 	learned map[string]curve.Curve
 
 	// err fails every call when set.
@@ -45,14 +45,15 @@ type fakeCurves struct {
 
 // logger records what learning says.
 type logger struct {
-	// messages are the messages, in order.
+	// messages are the messages in order.
 	messages []string
 
 	// mu guards messages.
 	mu sync.Mutex
 }
 
-// ControlTicks returns three days of four fan speeds, each held 30 minutes.
+// ControlTicks returns three days of four fan speeds. Each speed holds for 30
+// minutes.
 //
 // Parameters:
 //   - span: the server and the times.
@@ -174,8 +175,8 @@ func newLearner(history *fakeHistory, running *fakeCurves, log *logger) *Learner
 	})
 }
 
-// curvesOf returns the four servers' curves, each with a point at 30
-// percent near the readings.
+// curvesOf returns the four servers' curves. Each has a point at 30 percent
+// near the readings.
 //
 // Returns:
 //   - *fakeCurves: the curves.
@@ -209,7 +210,7 @@ func TestLearn(t *testing.T) {
 }
 
 // TestLearnFails covers curves and readings that cannot be read. Each
-// server's failure is logged, and nothing is learned.
+// server's failure is logged. Nothing is learned.
 func TestLearnFails(t *testing.T) {
 	t.Parallel()
 
@@ -254,7 +255,7 @@ func TestRun(t *testing.T) {
 }
 
 // TestReasonOf covers the reason a revision gives. It counts the points
-// that slow and speed up, and says the hottest CPU predicted.
+// that slow and speed up. It also says the hottest CPU predicted.
 func TestReasonOf(t *testing.T) {
 	t.Parallel()
 

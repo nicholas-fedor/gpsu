@@ -13,7 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
-// Report is each server a gpsu server controls, as of one moment.
+// Report is each server a gpsu server controls as of one moment.
 type Report struct {
 	// At is when the report was read.
 	At time.Time
@@ -23,7 +23,7 @@ type Report struct {
 }
 
 // Reporter reads a gpsu server's servers. [Service] implements it. The
-// status command takes it, so the command can be tested with a fake.
+// status command takes it. The command can then be tested with a fake.
 type Reporter interface {
 	// Report reads every server's latest sample.
 	//

@@ -12,7 +12,7 @@ import (
 )
 
 // sampleSensor is a Full Sensor Record with every field set. Its 10-bit
-// factors and its exponents include negative values, so a round trip
+// factors and its exponents include negative values. A round trip then
 // exercises each sign extension.
 var sampleSensor = FullSensor{
 	Name: "Inlet Temp",
@@ -29,7 +29,7 @@ var sampleSensor = FullSensor{
 }
 
 // TestFullSensorRoundTrip covers every field through Marshal and
-// ParseFullSensor, including the header Marshal writes.
+// ParseFullSensor. It includes the header Marshal writes.
 func TestFullSensorRoundTrip(t *testing.T) {
 	t.Parallel()
 

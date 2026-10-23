@@ -12,8 +12,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// TestRevision covers the revision a rollback runs. A number names a
-// revision, and "configured" the configured curve. Anything else is an
+// TestRevision covers the revision a rollback runs. A number names a revision.
+// The value "configured" names the configured curve. Anything else is an
 // invalid setting.
 func TestRevision(t *testing.T) {
 	t.Parallel()

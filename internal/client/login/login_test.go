@@ -32,9 +32,9 @@ const gpsuHost = "gpsu.example"
 // cliID is the command line's client ID.
 const cliID = "gpsu-cli"
 
-// router sends requests for gpsu.example to a fake gpsu server, and every
-// other request to the provider. Neither uses a socket, so a sign-in can
-// run under [testing/synctest].
+// router sends requests for gpsu.example to a fake gpsu server. It sends
+// every other request to the provider. Neither uses a socket. A sign-in can
+// therefore run under [testing/synctest].
 type router struct {
 	// gpsu answers for the gpsu server.
 	gpsu http.Handler
@@ -78,7 +78,7 @@ func (r router) RoundTrip(request *http.Request) (*http.Response, error) {
 }
 
 // newFixture returns a sign-in whose gpsu server names clients. It accepts
-// any signed token as nick, an admin.
+// any signed token as the admin nick.
 //
 // Parameters:
 //   - t: the test.
@@ -114,7 +114,7 @@ func newFixture(t *testing.T, provider *authtest.Provider, clients []authn.CLICl
 
 // TestLogin covers a device sign-in end to end. The user is told what to
 // open and enter. The sign-in waits until they approve. gpsu accepts the
-// tokens, and they are kept with how to refresh them.
+// tokens. They are kept with how to refresh them.
 func TestLogin(t *testing.T) {
 	t.Parallel()
 
@@ -182,7 +182,7 @@ func TestLoginRefused(t *testing.T) {
 }
 
 // TestLoginNotApproved covers a sign-in the user never approves. It ends
-// when the device code expires, and nothing is kept.
+// when the device code expires. Nothing is kept.
 func TestLoginNotApproved(t *testing.T) {
 	t.Parallel()
 

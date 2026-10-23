@@ -4,7 +4,7 @@ Fan control for Dell PowerEdge servers over IPMI. It uses Go 1.27 and Cobra with
 
 ## Commands
 
-Taskfile, not Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
+Tasks run through Taskfile rather than Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
 
 ```bash
 task check          # generate, fmt, vet, modernize, test, lint, vuln: run before every commit
@@ -29,24 +29,24 @@ Single package: `go test ./internal/cmd -run TestNewRoot`.
 
 Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
 
-The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes, so `go build` works from a clean clone. Tailwind runs as its standalone binary, pinned by version and SHA-256 in the Taskfile. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way, and htmx is the only JavaScript. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
+The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. htmx is the only JavaScript. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
 
 ## Test tiers
 
 Keep a test in the lowest tier that can prove the thing.
 
 - **Unit (white-box):** `package foo` in `<file>_test.go` beside the code. Tests use testify. They call `t.Parallel()` unless they touch package globals or use `t.Setenv`. Most tests live here.
-- **Integration (black-box):** `package foo_test`, `<package>_integration_test.go`. No build tag, so it runs in `go test ./...`. Exercises a package's exported surface against real collaborators, and never contacts real hardware or an external service.
-- **Fuzz:** `<package>_fuzz_test.go`, with regression seeds under `testdata/fuzz/`. Every decoder of bytes from the network gets one.
-- **E2E:** `//go:build e2e` under `testing/e2e/<area>/`. Not in `go test ./...`. Needs Docker. It runs ipmitool against the fake BMC in `internal/ipmi/fakebmc`. ipmitool is an independent IPMI implementation. The lanplus client and the fake BMC share `internal/ipmi/rmcpplus`, so they cannot catch a mistake they share.
+- **Integration (black-box):** `package foo_test` in `<package>_integration_test.go`. It has no build tag. It therefore runs in `go test ./...`. It exercises a package's exported surface against real collaborators. It never contacts real hardware or an external service.
+- **Fuzz:** `<package>_fuzz_test.go` with regression seeds under `testdata/fuzz/`. Every decoder of bytes from the network gets one.
+- **E2E:** `//go:build e2e` under `testing/e2e/<area>/`. Not in `go test ./...`. Needs Docker. It runs ipmitool against the fake BMC in `internal/ipmi/fakebmc`. ipmitool is an independent IPMI implementation. The lanplus client and the fake BMC share `internal/ipmi/rmcpplus`. They therefore cannot catch a mistake they share.
 
-Anything driven by time uses `testing/synctest`. A cleanup that needs a context uses `context.WithoutCancel(t.Context())`, because `t.Context()` ends before cleanups run.
+Anything driven by time uses `testing/synctest`. A cleanup that needs a context uses `context.WithoutCancel(t.Context())`. `t.Context()` ends before cleanups run.
 
 ## Doc comments
 
-Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections, omitting a section with nothing in it. Comments describe what the code does now and why, never its history. They cite specifications by name, version, section, and table. They never mention other projects or their files. A test that runs another tool may name the tool it runs. Every `//nolint` names the linter and gives a reason.
+Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections. They omit a section with nothing in it. Comments describe what the code does now and why. They never describe its history. They cite specifications by name, version, section, and table. They never mention other projects or their files. A test that runs another tool may name the tool it runs. Every `//nolint` names the linter and gives a reason.
 
-Write short sentences that each say one thing. Never chain three or more items or clauses with commas. Split them into separate sentences, or use a list or table. No em dashes, and no semicolons joining clauses. This applies to comments, Markdown, help text, and page text.
+Write short sentences that each say one thing. Never chain three or more items or clauses with commas. Split them into separate sentences or use a list or table. Use no em dashes. Use no semicolons joining clauses. This applies to comments, Markdown, help text, and page text.
 
 ## Docs
 
@@ -60,33 +60,33 @@ Prefer the standard library and small code written here over a dependency that d
 
 ## Layout
 
-- `internal/cmd/<name>` holds only a command definition. That is its cobra command and its flags, bound through `internal/settings/flags`. It makes one call to an injected use case and one call that writes the result. Domain logic, interfaces, settings resolution, and output formatting all live elsewhere.
+- `internal/cmd/<name>` holds only a command definition. That is its cobra command and its flags. The flags are bound through `internal/settings/flags`. It makes one call to an injected use case and one call that writes the result. Domain logic, interfaces, settings resolution, and output formatting all live elsewhere.
 - `internal/settings/config` holds settings with their environment variables and defaults. It also validates them. `internal/settings/flags` binds flags and applies them over `config`. Every invalid value wraps `config.ErrInvalidSetting`.
-- Domain packages such as `internal/probe` and `internal/ipmi/...` hold the use cases and their types. They also hold the interfaces the use cases are injected through, such as `probe.Prober`. How a result renders and writes lives with its use case. Domain packages never import `internal/cmd`.
-- A command package shares its name with the domain package it calls, such as `internal/cmd/version` and `internal/version`. A file that needs both aliases the command package as `<name>Cmd`, such as `versionCmd`. The golangci-lint importas rule enforces the alias.
+- Domain packages such as `internal/probe` and `internal/ipmi/...` hold the use cases and their types. They also hold the interfaces the use cases are injected through such as `probe.Prober`. How a result renders and writes lives with its use case. Domain packages never import `internal/cmd`.
+- A command package shares its name with the domain package it calls. `internal/cmd/version` and `internal/version` are one such pair. A file that needs both aliases the command package as `<name>Cmd` such as `versionCmd`. The golangci-lint importas rule enforces the alias.
 - `internal/web` composes the HTTP server. It sets up the middleware and error handling and mounts the packages below. It holds no route handlers of its own.
   - `internal/web/authn` keeps browser sessions and CSRF tokens. It signs users in and out through the identity provider. It authenticates each request by session or bearer token.
   - `internal/web/authz` carries the request's caller. It also holds the guards that check roles, capabilities, and tokens. It imports nothing else from `internal/web`.
   - `internal/web/live` keeps each server's latest sample for the API and the pages. It feeds the event stream and derives who controls each server's fans.
-  - `internal/web/rest` serves the JSON API under `/api/v1`, with the interfaces it consumes.
+  - `internal/web/rest` serves the JSON API under `/api/v1`. It holds the interfaces it consumes.
   - `internal/web/pages` wires the pages together and mounts their routes. Each page has its own subpackage that mirrors its `ui` package. A page package holds its handlers and the interfaces it consumes. `frame` builds the shell every page shares and says who controls each server's fans. `widgets` turns dashboard widgets into views for the Overview and a server's history. `credentials` turns logins and API tokens into table rows for My account and the user pages. `stream` serves the live updates. `pagetest` serves a page in tests.
   - `internal/web/assets` embeds the static files and serves them under content-hashed names.
-  - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. `overview` draws the Overview. `server` draws a server's page. `account` draws My account. `users` draws the admin's Users pages. `audit` draws the Audit log. `status` draws the Status page. `settings` draws the Settings pages. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI`, such as `serverUI`. A test that needs another package's mocks beside its own aliases them as `<name>Mocks`.
-- `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>`, such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
-- `internal/util` holds small generic helpers that belong to no domain, such as `ParsePositiveDuration`.
-- `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues, so it never slows a tick.
+  - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. `overview` draws the Overview. `server` draws a server's page. `account` draws My account. `users` draws the admin's Users pages. `audit` draws the Audit log. `status` draws the Status page. `settings` draws the Settings pages. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI` such as `serverUI`. A test that needs another package's mocks beside its own aliases them as `<name>Mocks`.
+- `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>` such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
+- `internal/util` holds small generic helpers that belong to no domain such as `ParsePositiveDuration`.
+- `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues. It therefore never slows a tick.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
-- `internal/accounts` signs users in to local accounts with a password, without an identity provider. It slows usernames that keep failing.
-- `internal/seal` encrypts secrets gpsu keeps in its database, such as targets set in the web UI, with a key from a file.
-- `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library, with no Vault module.
-- `internal/app` only wires dependencies and maps errors to exit codes. It also adapts zerolog to the domain packages' `Logger` interfaces. It holds no use-case logic. No other package imports zerolog. A secret reaches a log only as a `secret.Secret`, which redacts itself in every format.
+- `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It slows usernames that keep failing.
+- `internal/seal` encrypts secrets gpsu keeps in its database such as targets set in the web UI. It uses a key from a file.
+- `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library. It uses no Vault module.
+- `internal/app` only wires dependencies and maps errors to exit codes. It also adapts zerolog to the domain packages' `Logger` interfaces. It holds no use-case logic. No other package imports zerolog. A secret reaches a log only as a `secret.Secret`. That type redacts itself in every format.
 
 ## Domain
 
 - **Safety first.** A failure to read sensors hands fan control back to the iDRAC (Dell auto mode). So does a stale reading or a temperature past a configured limit. Shutdown stops the control loop first. It then restores auto mode and closes the session last.
 - **Hard limits come from configuration only.** Learning never changes them. They are the minimum and maximum speed, the slew limit, and the handoff temperatures.
-- **A completion code other than 0x00 is an error,** never a silent success.
+- **A completion code other than 0x00 is an error.** It is never a silent success.
 - **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
 - **A failed login closes what it opened.** Once RAKP Message 4 is verified, the BMC holds a session. An iDRAC has only a few sessions. Every error path after that point sends Close Session.
 - **Logs never carry handshake material.** Log IPMI exchanges by network function, command, completion code, length, and timing only. Never log a password, a key, a RAKP code, a random, or a raw packet. A RAKP Message 2 code lets anyone who reads the log guess the password offline (CVE-2013-4786).
-- **A refused login waits before the next.** An iDRAC can block an address after a few failed logins. The lanplus client backs off after each refusal and never retries a refused login on every tick. It resolves the password again at each login, so a rotated one needs no restart. It keeps the last password the BMC accepted and falls back to it. Manual fan mode outlives a session, so gpsu must always be able to log in again to hand control back.
+- **A refused login waits before the next.** An iDRAC can block an address after a few failed logins. The lanplus client backs off after each refusal and never retries a refused login on every tick. It resolves the password again at each login. A rotated one therefore needs no restart. It keeps the last password the BMC accepted and falls back to it. Manual fan mode outlives a session. gpsu must therefore always be able to log in again to hand control back.

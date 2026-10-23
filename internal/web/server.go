@@ -27,7 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
-// Access shows and changes what each role may do, for the API and the pages.
+// Access shows and changes what each role may do for the API and the pages.
 type Access interface {
 	rest.Access
 	pages.Access
@@ -39,21 +39,21 @@ type Overrides interface {
 	pages.Overrides
 }
 
-// Curves reads and changes which curve each server runs, for the API and
-// the pages.
+// Curves reads and changes which curve each server runs for the API and the
+// pages.
 type Curves interface {
 	rest.Curves
 	pages.Curves
 }
 
-// Defaults are the choices forms offer and start with, for the API and the
+// Defaults are the choices forms offer and start with for the API and the
 // pages.
 type Defaults interface {
 	rest.Defaults
 	pages.Defaults
 }
 
-// History is the stored history, for the API and the pages.
+// History is the stored history for the API and the pages.
 type History interface {
 	rest.History
 	pages.History
@@ -102,10 +102,10 @@ type Deps struct {
 	// Log records requests and failures.
 	Log control.Logger
 
-	// Status reports how gpsu is doing, for the Status page.
+	// Status reports how gpsu is doing for the Status page.
 	Status pages.Status
 
-	// Backups keeps the backups and restores them, for the Backups page.
+	// Backups keeps the backups and restores them for the Backups page.
 	Backups pages.Backups
 
 	// Notifications keeps the notification targets, or is nil without a
@@ -115,7 +115,7 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Configs are each server's configuration, by name.
+	// Configs holds each server's configuration by name.
 	Configs map[string]control.Config
 
 	// PublicURL is the URL users reach gpsu at.
@@ -152,8 +152,8 @@ type errorBody struct {
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
 	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
-// Server timeouts and limits. There is no write timeout, since event streams
-// stay open.
+// Server timeouts and limits. There is no write timeout. Event streams stay
+// open.
 const (
 	// readTimeout bounds reading a request.
 	readTimeout = 30 * time.Second
@@ -222,8 +222,8 @@ func (s *App) Serve(listener net.Listener) error {
 	return nil
 }
 
-// Shutdown ends the event streams, then closes the server. It waits at most a
-// few seconds for open requests.
+// Shutdown ends the event streams. It then closes the server. It waits at most
+// a few seconds for open requests.
 //
 // Returns:
 //   - error: a failure to close.
@@ -240,7 +240,7 @@ func (s *App) Shutdown() error {
 
 // handleError answers a failed request with a JSON error. A *fiber.Error
 // shows its message. Anything else is logged and shown only as an internal
-// error, so failures never leak detail to clients.
+// error. That way failures never leak detail to clients.
 //
 // Parameters:
 //   - c: the request.

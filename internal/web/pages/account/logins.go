@@ -32,8 +32,8 @@ func (s *Page) revokeLogin(c fiber.Ctx) error {
 	return changed(c, "login")
 }
 
-// signOutEverywhere ends every login and token the user has, this browser's
-// too. It then shows the signed-out page.
+// signOutEverywhere ends every login and token the user has. That includes this
+// browser's. It then shows the signed-out page.
 //
 // Parameters:
 //   - c: the request.

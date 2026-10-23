@@ -23,7 +23,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 )
 
-// fixture is the Overview behind a harness, over mocks of what it consumes.
+// fixture is the Overview behind a harness. Mocks stand in for what it
+// consumes.
 type fixture struct {
 	// page signs requests in and holds the frame.
 	page *pagetest.Harness
@@ -38,8 +39,8 @@ type fixture struct {
 	defaults *mocks.MockDefaults
 }
 
-// newFixture returns the Overview for a caller of a role. It shows one
-// server, and handing all to the iDRAC lasts an hour.
+// newFixture returns the Overview for a caller of a role. It shows one server.
+// Handing all to the iDRAC lasts an hour.
 //
 // Parameters:
 //   - t: the test.
@@ -80,10 +81,10 @@ func (h *fixture) get(t *testing.T, target string) (int, string) {
 	return reply.Status, reply.Body
 }
 
-// TestFleet covers who controls each server's fans on the Overview. Every
-// role sees each server's badge, which the live stream updates. A role that
-// may hand off is offered handing all to the iDRAC for as long as the
-// defaults say. Defaults that cannot be read fail the page.
+// TestFleet covers who controls each server's fans on the Overview. Every role
+// sees each server's badge. The live stream updates it. A role that may hand
+// off is offered handing all to the iDRAC for as long as the defaults say.
+// Defaults that cannot be read fail the page.
 func TestFleet(t *testing.T) {
 	t.Parallel()
 

@@ -56,7 +56,7 @@ type Recorder struct {
 	// lastSuccess is gpsu_last_control_success_timestamp_seconds.
 	lastSuccess *prometheus.GaugeVec
 
-	// modes are the modes last recorded, by server.
+	// modes are the modes last recorded by server.
 	modes map[string]control.Mode
 
 	// mu guards modes and serializes each sample's updates.
@@ -79,7 +79,7 @@ const namespace = "gpsu"
 
 var _ control.Recorder = (*Recorder)(nil)
 
-// modes are every mode, so gpsu_mode has a series for each.
+// modes are every mode. That way gpsu_mode has a series for each.
 var modes = []control.Mode{control.ModeUnknown, control.ModeManual, control.ModeAuto}
 
 // New returns a recorder whose metrics are registered with registerer.

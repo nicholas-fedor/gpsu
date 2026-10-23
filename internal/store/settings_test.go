@@ -72,7 +72,7 @@ func TestPreferences(t *testing.T) {
 
 // TestDashboards covers dashboards. A dashboard is created and listed by
 // owner and by sharing. An update leaves its owner unchanged. A dashboard can
-// be deleted, and a missing one is reported as not found.
+// be deleted. A missing one is reported as not found.
 func TestDashboards(t *testing.T) {
 	t.Parallel()
 

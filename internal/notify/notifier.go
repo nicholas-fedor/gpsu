@@ -24,8 +24,8 @@ type Logger interface {
 	Warn(ctx context.Context, msg string, args ...any)
 }
 
-// Notifier delivers events to targets. Each target has its own queue and
-// worker, and its own rate limit. Its targets can change while it runs.
+// Notifier delivers events to targets. Each target has its own queue,
+// worker, and rate limit. Its targets can change while it runs.
 type Notifier struct {
 	// log records failed sends.
 	log Logger
@@ -36,7 +36,7 @@ type Notifier struct {
 	// history saves each notification and its outcomes, or is nil.
 	history *historian
 
-	// workers send to each target, by name.
+	// workers maps each target's name to the worker that sends to it.
 	workers map[string]*worker
 
 	// policy limits where targets may send.
@@ -54,7 +54,7 @@ type Notifier struct {
 	// mu guards launch, workers, and stopped.
 	mu sync.Mutex
 
-	// stopped reports that Run is ending, so no worker may start.
+	// stopped reports that Run is ending. No worker may start then.
 	stopped bool
 }
 
@@ -177,7 +177,7 @@ func (n *Notifier) Notify(event Event) {
 }
 
 // Run sends queued events until ctx ends. It then sends what is still
-// queued, for a few seconds at most, and returns.
+// queued for a few seconds at most. Then it returns.
 //
 // Parameters:
 //   - ctx: ends the notifier.
@@ -222,8 +222,8 @@ func (n *Notifier) Run(ctx context.Context) {
 	recording.Wait()
 }
 
-// Send sends one event to one target now, outside its queue and rate limit,
-// such as for a test from the web UI.
+// Send sends one event to one target now. It skips the target's queue and
+// rate limit. A test from the web UI uses it.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -232,7 +232,7 @@ func (n *Notifier) Run(ctx context.Context) {
 //
 // Returns:
 //   - error: [ErrTarget] for a target that cannot be used, or the send's
-//     failure, which never holds the target's URL.
+//     failure. The failure never holds the target's URL.
 func (n *Notifier) Send(ctx context.Context, target Target, event *Event) error {
 	sender, err := newSender(target, n.policy)
 	if err != nil {
@@ -309,12 +309,12 @@ func (n *Notifier) Set(targets []Target) error {
 	return nil
 }
 
-// deliver sends one event within the target's rate limit, retrying once.
-// An event the rate limit holds back is counted, and the next one sent says
-// how many were held.
+// deliver sends one event within the target's rate limit. It retries once.
+// An event the rate limit holds back is counted. The next one sent says how
+// many were held.
 //
 // Parameters:
-//   - stopping: ends when the worker stops, which skips the retry.
+//   - stopping: ends when the worker stops. That skips the retry.
 //   - sending: bounds the send. A send already under way finishes even as
 //     the worker stops.
 //   - target: the target's worker.
@@ -352,11 +352,11 @@ func (n *Notifier) deliver(stopping, sending context.Context, target *worker, ev
 	}
 }
 
-// flush sends what a target still has queued once ctx has ended, for a few
-// seconds at most.
+// flush sends what a target still has queued once ctx has ended. It sends
+// for a few seconds at most.
 //
 // Parameters:
-//   - ctx: the ended context, whose values are kept.
+//   - ctx: the ended context. Its values are kept.
 //   - target: the target's worker.
 //   - first: an event already taken from the queue, or nil.
 func (n *Notifier) flush(ctx context.Context, target *worker, first *Event) {
@@ -377,7 +377,7 @@ func (n *Notifier) flush(ctx context.Context, target *worker, first *Event) {
 	}
 }
 
-// serve sends one target's events until ctx ends, then flushes its queue.
+// serve sends one target's events until ctx ends. It then flushes its queue.
 //
 // Parameters:
 //   - ctx: ends the worker.
@@ -413,7 +413,7 @@ func (n *Notifier) start(target *worker) {
 	n.launch(target)
 }
 
-// take spends one send from the target's rate limit, refilling it first.
+// take refills the target's rate limit and then spends one send from it.
 //
 // Parameters:
 //   - now: the time.
@@ -452,8 +452,8 @@ func outcomeOf(target string, err error) Delivery {
 	return Delivery{Target: target, Outcome: OutcomeSent, Reason: ""}
 }
 
-// recordFor starts a history record for an event, pending at each target
-// that takes it.
+// recordFor starts a history record for an event. The record is pending at
+// each target that takes it.
 //
 // Parameters:
 //   - event: the event.

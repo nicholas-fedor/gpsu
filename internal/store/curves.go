@@ -57,17 +57,17 @@ type CurveState struct {
 	Learning bool
 }
 
-// Curves are every server's curve revisions and states, as a backup keeps
+// Curves are every server's curve revisions and states as a backup keeps
 // them.
 type Curves struct {
-	// Revisions are every revision, oldest first.
+	// Revisions are every revision sorted oldest first.
 	Revisions []Revision
 
 	// States are every server's state that ever changed.
 	States []CurveState
 }
 
-// revisionColumns are a revision's columns, in the order
+// revisionColumns are a revision's columns in the order
 // [Store.queryRevisions] reads them.
 const revisionColumns = "id, server, created_ms, author, reason, points"
 
@@ -154,7 +154,7 @@ func (s *Store) Revision(ctx context.Context, id int64) (Revision, error) {
 	return revisions[0], nil
 }
 
-// Revisions returns a server's newest revisions, newest first.
+// Revisions returns a server's newest revisions sorted newest first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -173,10 +173,10 @@ func (s *Store) Revisions(ctx context.Context, server string, limit int) ([]Revi
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - state: the state, found by its server.
+//   - state: the state. Its server picks the state it replaces.
 //
 // Returns:
-//   - error: a failed statement, such as for a revision that does not
+//   - error: a failed statement such as one naming a revision that does not
 //     exist.
 func (s *Store) SetCurveState(ctx context.Context, state *CurveState) error {
 	revision := sql.NullInt64{Int64: state.RevisionID, Valid: state.RevisionID != 0}
@@ -197,7 +197,7 @@ func (s *Store) SetCurveState(ctx context.Context, state *CurveState) error {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - query: the query, written with $1-style placeholders. It selects
+//   - query: a query written with $1-style placeholders. It selects
 //     [revisionColumns].
 //   - args: the query's arguments.
 //

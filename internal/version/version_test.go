@@ -14,8 +14,8 @@ import (
 
 // stampForTest sets the link-time variables and restores them after the test.
 //
-// The variables are package globals, so tests that use this helper do not run
-// in parallel.
+// The variables are package globals. Tests that use this helper therefore do
+// not run in parallel.
 //
 // Parameters:
 //   - t: the test that owns the cleanup.
@@ -36,7 +36,7 @@ func stampForTest(t *testing.T, version, commitSHA, buildTime string) {
 
 // TestGetVersionPrefersStampedValue checks a release build reports its stamp.
 //
-// The stamp is what a user quotes in a bug report, so it has to win over
+// The stamp is what a user quotes in a bug report. It has to win over
 // whatever the module cache happens to hold.
 func TestGetVersionPrefersStampedValue(t *testing.T) {
 	stampForTest(t, "v1.2.3", unknown, unknown)
@@ -47,8 +47,8 @@ func TestGetVersionPrefersStampedValue(t *testing.T) {
 // TestGetVersionFallsBackToBuildInfo checks a dev build still reports a
 // version and leaves the Version variable unchanged.
 //
-// Mutating the package variable would make the first call sticky, so a later
-// stamp would be ignored.
+// Mutating the package variable would make the first call sticky. A later
+// stamp would then be ignored.
 func TestGetVersionFallsBackToBuildInfo(t *testing.T) {
 	stampForTest(t, devVersion, unknown, unknown)
 
@@ -76,8 +76,8 @@ func TestUnstampedDefaultsAreVisible(t *testing.T) {
 	assert.Equal(t, unknown, info.BuildTime)
 }
 
-// TestWrite checks the version line names the program and its version, and
-// that a broken stream is reported.
+// TestWrite checks the version line names the program and its version. It
+// also checks that a broken stream is reported.
 func TestWrite(t *testing.T) {
 	stampForTest(t, "v1.2.3", unknown, unknown)
 

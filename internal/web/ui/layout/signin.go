@@ -19,7 +19,7 @@ type SignInPage struct {
 	// Next is where the sign-in lands afterwards.
 	Next string
 
-	// CSRFToken is the session's token, sent with the form.
+	// CSRFToken is the session's token. The form sends it.
 	CSRFToken string
 
 	// Provider names the identity provider on its button, or is "" without

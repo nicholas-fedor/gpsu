@@ -61,17 +61,17 @@ func NewCommand(
 		Use:   "curve",
 		Short: "Read and change a server's curve",
 		Long: `Read and change the curve a server runs on a running gpsu. Every change is a
-revision, and the configuration file's curve is where each server starts.
+revision. The configuration file's curve is where each server starts.
 Only admins change curves. The hard limits govern every speed a curve gives.`,
-		Example: `# Show the curve r730xd runs, then its history.
+		Example: `# Show the curve r730xd runs. Then show its history.
 gpsu curve show r730xd
 gpsu curve history r730xd
 
-# Export the curve, edit it, and save it as a new revision.
+# Export the curve. Edit it and save it as a new revision.
 gpsu curve export r730xd > curve.yaml
 gpsu curve import r730xd curve.yaml --reason "quieter at idle"
 
-# Go back to revision 3, then to the configured curve.
+# Go back to revision 3. Then go back to the configured curve.
 gpsu curve rollback r730xd 3
 gpsu curve rollback r730xd configured`,
 		Args: cobra.NoArgs,
@@ -147,7 +147,7 @@ it back.`,
 func history(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "history SERVER",
-		Short: "List a server's curve revisions, newest first",
+		Short: "List a server's curve revisions newest first",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -178,9 +178,9 @@ func importCurve(deps *commandDeps) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "import SERVER FILE",
 		Short: "Save a YAML curve as a server's new revision and run it",
-		Long: `Save the curve in a YAML file as a server's new revision, and run it at once.
+		Long: `Save the curve in a YAML file as a server's new revision and run it at once.
 The file has the form the export subcommand writes. A curve the server's
-policy cannot run is refused, and nothing changes.`,
+policy cannot run is refused. Nothing changes.`,
 		Args: cobra.ExactArgs(2), //nolint:mnd // A server and a file.
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -196,7 +196,7 @@ policy cannot run is refused, and nothing changes.`,
 			return curve.WriteSaved(deps.stdout, args[0], &revision)
 		},
 	}
-	command.Flags().StringVar(&reason, "reason", "", "why the curve changes, for the history")
+	command.Flags().StringVar(&reason, "reason", "", "the reason the history records for the change")
 
 	return command
 }
@@ -213,8 +213,8 @@ func learn(deps *commandDeps) *cobra.Command {
 		Use:   "learn SERVER",
 		Short: "Let gpsu propose revisions of a server's curve from its readings",
 		Long: `Let gpsu propose revisions of a server's curve from its readings. Learning
-needs readings from while gpsu drove the fans, so observe mode teaches it
-nothing. A pinned curve stays as it is.`,
+needs readings from while gpsu drove the fans. Observe mode therefore teaches
+it nothing. A pinned curve stays as it is.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -242,7 +242,7 @@ nothing. A pinned curve stays as it is.`,
 func pin(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "pin SERVER",
-		Short: "Keep a server's curve as it is, so learning leaves it alone",
+		Short: "Keep a server's curve so learning leaves it alone",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -270,7 +270,7 @@ func pin(deps *commandDeps) *cobra.Command {
 func rollback(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "rollback SERVER REVISION|configured",
-		Short: "Run an earlier revision of a server's curve, or its configured curve",
+		Short: "Run an earlier revision of a server's curve or its configured curve",
 		Args:  cobra.ExactArgs(2), //nolint:mnd // A server and a revision.
 		RunE: func(_ *cobra.Command, args []string) error {
 			revision, err := flags.Revision(args[1])

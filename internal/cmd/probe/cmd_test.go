@@ -40,8 +40,8 @@ func env(key string) (string, bool) {
 	return value, ok
 }
 
-// TestProbeCommand covers the resolved settings reaching the prober, with the
-// flag winning over the environment. The rendered report reaches stdout.
+// TestProbeCommand covers the resolved settings reaching the prober. The flag
+// wins over the environment. The rendered report reaches stdout.
 func TestProbeCommand(t *testing.T) {
 	t.Parallel()
 
@@ -68,8 +68,8 @@ func TestProbeCommand(t *testing.T) {
 	assert.Equal(t, probe.Render(report), out.String())
 }
 
-// TestProbeCommandInvalidSetting covers a setting that fails validation: the
-// prober is never called and the error exits with code 2.
+// TestProbeCommandInvalidSetting covers a setting that fails validation. The
+// prober is never called. The error exits with code 2.
 func TestProbeCommandInvalidSetting(t *testing.T) {
 	t.Parallel()
 
@@ -80,7 +80,7 @@ func TestProbeCommandInvalidSetting(t *testing.T) {
 	require.ErrorIs(t, command.ExecuteContext(t.Context()), config.ErrInvalidSetting)
 }
 
-// TestProbeCommandFailure covers a failed probe, whose error names the BMC.
+// TestProbeCommandFailure covers a failed probe. Its error names the BMC.
 func TestProbeCommandFailure(t *testing.T) {
 	t.Parallel()
 

@@ -13,9 +13,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// TestLoadServeVault covers secrets kept in Vault. The vault block resolves
-// to the client's settings. Each secret in Vault is left empty with its key
-// recorded, for gpsu to read when it starts.
+// TestLoadServeVault covers secrets kept in Vault. The vault block resolves to
+// the client's settings. Each secret in Vault is left empty with its key
+// recorded. gpsu reads it when it starts.
 func TestLoadServeVault(t *testing.T) {
 	t.Parallel()
 

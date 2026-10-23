@@ -12,7 +12,7 @@ import (
 
 // TestBuiltin covers the built-in defaults. Under the usual cap they offer
 // every built-in preset and start at two hours. A lower cap drops the
-// presets past it, and the start falls back to the longest one left.
+// presets past it. The start then falls back to the longest one left.
 func TestBuiltin(t *testing.T) {
 	t.Parallel()
 
@@ -30,8 +30,8 @@ func TestBuiltin(t *testing.T) {
 }
 
 // TestChoicesUnder covers the choices under a cap. Presets past the cap are
-// left out. The cap itself is a choice of the longest override, even when it
-// is not a preset.
+// left out. The cap itself is a choice of the longest override. That holds
+// even when it is not a preset.
 func TestChoicesUnder(t *testing.T) {
 	t.Parallel()
 

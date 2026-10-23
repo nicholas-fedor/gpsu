@@ -13,7 +13,7 @@ import (
 )
 
 // TestCLI covers how the command line signs in. Anyone may read it without
-// a session or a token. It names each public client and its issuer, and it
+// a session or a token. It names each public client and its issuer. It
 // starts no session.
 func TestCLI(t *testing.T) {
 	t.Parallel()

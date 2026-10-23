@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// rakpVector is the expected output of every RAKP computation for one suite,
-// for the inputs of [vectorHandshake].
+// rakpVector is the expected output of every RAKP computation for one suite.
+// The inputs are those of [vectorHandshake].
 type rakpVector struct {
 	// suite is the cipher suite.
 	suite CipherSuite
@@ -120,7 +120,8 @@ func TestUserKey(t *testing.T) {
 }
 
 // TestLookupSuite covers the two supported suites and the rejection of every
-// other, including the unencrypted suites a BMC might offer.
+// other suite. The rejected suites include the unencrypted ones a BMC might
+// offer.
 func TestLookupSuite(t *testing.T) {
 	t.Parallel()
 

@@ -25,7 +25,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
 
-// fixture is the My account page behind a harness, over mocks of what it
+// fixture is the My account page behind a harness. Mocks stand in for what it
 // consumes.
 type fixture struct {
 	// page signs requests in and holds the frame.

@@ -34,7 +34,7 @@ func env(key string) (string, bool) {
 	return value, ok
 }
 
-// commandOver returns the mode command over a changer, without a stored
+// commandOver returns the mode command over a changer. It has no stored
 // sign-in.
 //
 // Parameters:
@@ -54,8 +54,8 @@ func commandOver(t *testing.T, out *bytes.Buffer, changer mode.Changer) *cobra.C
 	return command
 }
 
-// TestModeCommand covers the arguments reaching the changer as a change,
-// with the settings resolved. The result reaches stdout.
+// TestModeCommand covers the arguments reaching the changer as a change. The
+// settings are resolved. The result reaches stdout.
 func TestModeCommand(t *testing.T) {
 	t.Parallel()
 
@@ -75,8 +75,8 @@ func TestModeCommand(t *testing.T) {
 	assert.Equal(t, "r730xd follows its curve again.\n", out.String())
 }
 
-// TestModeCommandFails covers arguments that ask for no change, which never
-// reach the changer, and a change gpsu refuses.
+// TestModeCommandFails covers arguments that ask for no change and a change
+// gpsu refuses. Arguments that ask for no change never reach the changer.
 func TestModeCommandFails(t *testing.T) {
 	t.Parallel()
 

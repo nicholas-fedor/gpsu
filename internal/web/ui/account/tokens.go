@@ -7,10 +7,10 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // Tokens are the user's API tokens and the form that creates one.
 type Tokens struct {
-	// Access says what the user's tokens may do, such as "Read only".
+	// Access says what the user's tokens may do. An example is "Read only".
 	Access string
 
-	// List are the tokens, newest first.
+	// List are the tokens from newest to oldest.
 	List []ui.Token
 
 	// Lifetime is the lifetime a new token has unless the user picks another.

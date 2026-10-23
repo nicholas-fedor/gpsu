@@ -151,7 +151,7 @@ var unitNames = map[Unit]string{
 	UnitRPM:         "RPM",
 }
 
-// String names the unit, such as "degrees C" or "RPM".
+// String names the unit such as "degrees C" or "RPM".
 //
 // Returns:
 //   - string: the name, or "unit N" for a code gpsu does not name.

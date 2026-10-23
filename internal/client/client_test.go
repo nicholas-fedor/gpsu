@@ -41,7 +41,7 @@ func serve(t *testing.T, handler http.HandlerFunc) *Client {
 
 // TestDo covers a request and its response. The path sits under the
 // server's base path and /api/v1. The token goes as a bearer token. A body
-// goes as JSON, and the JSON response decodes.
+// goes as JSON. The JSON response decodes.
 func TestDo(t *testing.T) {
 	t.Parallel()
 

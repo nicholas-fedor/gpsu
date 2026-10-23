@@ -38,8 +38,8 @@ import (
 type session struct {
 	*fakebmc.Server
 
-	// panicWhen, when set, makes the first fan command panic once it returns
-	// true.
+	// panicWhen makes the first fan command panic once it returns true. It
+	// does nothing when unset.
 	panicWhen func() bool
 
 	// closed reports a closed session.
@@ -63,7 +63,7 @@ type failingListener struct {
 // errAccept is the failingListener's Accept error.
 var errAccept = errors.New("accept failed")
 
-// Send passes a request to the fake BMC, panicking first where configured.
+// Send passes a request to the fake BMC. It panics first where configured.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -141,16 +141,16 @@ func (failingListener) Accept() (net.Conn, error) {
 	return nil, errAccept
 }
 
-// fixture is a daemon over in-process fake BMCs, one per server name.
+// fixture is a daemon over in-process fake BMCs. It has one per server name.
 type fixture struct {
-	// sessions are the servers' sessions, by name.
+	// sessions are the servers' sessions by name.
 	sessions map[string]*session
 
 	// service is the daemon.
 	service *Service
 
-	// address receives each listener's address once it listens: the API's
-	// first when there is one, then the metrics listener's.
+	// address receives each listener's address once it listens. The API's
+	// comes first when there is one. The metrics listener's follows.
 	address chan string
 }
 
@@ -161,7 +161,7 @@ type fixture struct {
 //
 // Returns:
 //   - *fixture: the fixture.
-//   - config.Serve: a configuration for the servers, ticking once an hour.
+//   - config.Serve: a configuration for the servers that ticks once an hour.
 func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	t.Helper()
 
@@ -313,7 +313,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 }
 
 // TestServePanicReleasesEveryServer covers one controller panicking while
-// another holds its fans: both end in auto mode, and Serve reports the panic.
+// another holds its fans. Both end in auto mode. Serve reports the panic.
 func TestServePanicReleasesEveryServer(t *testing.T) {
 	t.Parallel()
 
@@ -365,8 +365,8 @@ func TestServeHistoryFails(t *testing.T) {
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 }
 
-// TestServeListenerFails covers a listener that fails while serving: every
-// controller stops and hands back, and Serve reports it.
+// TestServeListenerFails covers a listener that fails while serving. Every
+// controller stops and hands back. Serve reports it.
 func TestServeListenerFails(t *testing.T) {
 	t.Parallel()
 
@@ -410,9 +410,9 @@ func TestRecordersFanOut(t *testing.T) {
 	assert.Empty(t, second.Stale())
 }
 
-// TestServeAPI covers the API served beside the controllers: a bearer token
-// reads the servers' live state, and on stop the API closes after the fans
-// are handed back.
+// TestServeAPI covers the API served beside the controllers. A bearer token
+// reads the servers' live state. On stop the API closes after the fans are
+// handed back.
 func TestServeAPI(t *testing.T) {
 	t.Parallel()
 
@@ -431,8 +431,8 @@ func TestServeAPI(t *testing.T) {
 		},
 	}
 
-	// The user signed in with a browser before, which command-line tokens
-	// require.
+	// The user signed in with a browser before. Command-line tokens require
+	// that.
 	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
 

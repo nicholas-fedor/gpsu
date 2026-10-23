@@ -13,7 +13,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 // DangerButton is a small form that posts to an action with the CSRF token.
-// Its outlined red button marks a change that ends something, such as a
+// Its outlined red button marks a change that ends something such as a
 // revoke.
 func DangerButton(action templ.SafeURL, label, csrf string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

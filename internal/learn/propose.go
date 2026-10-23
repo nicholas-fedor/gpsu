@@ -12,13 +12,13 @@ import (
 
 // Params say what a proposal aims for and how far it may go.
 type Params struct {
-	// Target is the hottest a CPU should run, in degrees Celsius.
+	// Target is the hottest a CPU should run in degrees Celsius.
 	Target float64
 
 	// Margin keeps the prediction this far under the target.
 	Margin float64
 
-	// Step is the most a point moves in one proposal, in percent.
+	// Step is the most a point moves in one proposal in percent.
 	Step float64
 
 	// Band counts a window for a point when their control temperatures are
@@ -40,10 +40,10 @@ type Change struct {
 	// Temp is the point's control temperature.
 	Temp float64
 
-	// From is its speed now, in percent.
+	// From is its speed now in percent.
 	From float64
 
-	// To is its proposed speed, in percent.
+	// To is its proposed speed in percent.
 	To float64
 
 	// Predicted is the hottest CPU the model predicts at To, or NaN when
@@ -62,22 +62,21 @@ type Proposal struct {
 
 // condition is how a server runs near one curve point.
 type condition struct {
-	// inlet is the inlet, in degrees Celsius.
+	// inlet is the inlet in degrees Celsius.
 	inlet float64
 
 	// watts is the highest power seen there.
 	watts float64
 }
 
-// fanStep is how finely a proposal searches the fan speeds, in percent.
+// fanStep is how finely a proposal searches the fan speeds in percent.
 const fanStep = 1
 
 // Propose moves each curve point toward the slowest fan speed that keeps
-// the hottest CPU under the target, less the margin. A point whose own speed
+// the hottest CPU under the target less the margin. A point whose own speed
 // the model knows to be too slow rises one step. A point moves at most one
 // step. A point without enough windows near it stays. The proposal keeps
-// within the hard limits, and its speed never falls as the temperature
-// rises.
+// within the hard limits. Its speed never falls as the temperature rises.
 //
 // Parameters:
 //   - current: the curve the server runs.
@@ -131,7 +130,7 @@ func Propose(current curve.Curve, windows []Window, model Model, params *Params)
 //   - params: what the proposal aims for and how far it may go.
 //
 // Returns:
-//   - float64: the speed, in percent, within the hard limits.
+//   - float64: the speed in percent. It stays within the hard limits.
 func moved(point curve.Point, windows []Window, model Model, params *Params) float64 {
 	near, ok := conditionNear(windows, point.Temp, params)
 	if !ok {
@@ -196,7 +195,7 @@ func conditionNear(windows []Window, temp float64, params *Params) (condition, b
 //   - params: the target and the margin.
 //
 // Returns:
-//   - float64: the speed, in percent, or +Inf when no known speed is fast
+//   - float64: the speed in percent, or +Inf when no known speed is fast
 //     enough.
 //   - bool: false when the model knows no fan speed.
 func slowestSafe(model Model, near condition, params *Params) (float64, bool) {

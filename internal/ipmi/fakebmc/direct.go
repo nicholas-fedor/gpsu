@@ -11,12 +11,12 @@ import (
 )
 
 // ErrDropped is the error [Server.Send] returns for a request [Server.Drop]
-// discards, standing in for a lost packet.
+// discards. It stands in for a lost packet.
 var ErrDropped = errors.New("fakebmc: request dropped")
 
 var _ ipmi.Sender = (*Server)(nil)
 
-// Send answers a request in process, as an administrator session would. It
+// Send answers a request in process the way an administrator session would. It
 // uses the same sensors, SDR repository, Dell state, and handler as the
 // network path.
 //

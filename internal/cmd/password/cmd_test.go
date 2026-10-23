@@ -17,8 +17,8 @@ import (
 // referenceHash is a hash from the reference argon2 command.
 const referenceHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-// TestHashCommand covers writing the hash on its own line, and a password
-// the hasher refuses.
+// TestHashCommand covers writing the hash on its own line. It also covers a
+// password the hasher refuses.
 func TestHashCommand(t *testing.T) {
 	t.Parallel()
 

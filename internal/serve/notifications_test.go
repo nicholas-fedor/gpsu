@@ -30,7 +30,7 @@ import (
 //
 // Returns:
 //   - func() []string: the titles so far.
-//   - *config.Notifications: settings with one target, the fake.
+//   - *config.Notifications: settings with the fake as their one target.
 func gotifyTitles(t *testing.T) (func() []string, *config.Notifications) {
 	t.Helper()
 
@@ -147,7 +147,7 @@ func TestStartNotificationsFails(t *testing.T) {
 	require.ErrorIs(t, err, notify.ErrTarget)
 }
 
-// TestLinkTo covers each server's page link, which needs the API.
+// TestLinkTo covers each server's page link. The link needs the API.
 func TestLinkTo(t *testing.T) {
 	t.Parallel()
 

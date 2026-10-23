@@ -22,7 +22,7 @@ type history struct {
 	// log records failures.
 	log control.Logger
 
-	// now returns the current time, for audit events.
+	// now returns the current time for audit events.
 	now func() time.Time
 
 	// store is the database.
@@ -37,15 +37,15 @@ type history struct {
 	// done waits for the writer.
 	done sync.WaitGroup
 
-	// started reports that start ran, so close records the stop.
+	// started reports that start ran. Only then does close record the stop.
 	started bool
 }
 
 // auditTimeout bounds writing one audit event.
 const auditTimeout = 5 * time.Second
 
-// openHistory opens and migrates the database, and registers the writer's
-// counters.
+// openHistory opens and migrates the database. It also registers the
+// writer's counters.
 //
 // Parameters:
 //   - ctx: cancellation for opening and migrating.
@@ -56,7 +56,7 @@ const auditTimeout = 5 * time.Second
 //   - before: runs before the database's schema is upgraded, or nil.
 //
 // Returns:
-//   - *history: the history, not yet writing.
+//   - *history: the history. It is not yet writing.
 //   - error: a database that cannot be opened or migrated, or a failure in
 //     before.
 func openHistory(
@@ -95,10 +95,10 @@ func openHistory(
 	}, nil
 }
 
-// audit records a daemon event, logging a failure.
+// audit records a daemon event. It logs a failure to record it.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept.
+//   - ctx: the daemon's context. Its values are kept.
 //   - action: what happened.
 //   - detail: context for it.
 func (h *history) audit(ctx context.Context, action, detail string) {
@@ -114,11 +114,11 @@ func (h *history) audit(ctx context.Context, action, detail string) {
 }
 
 // close stops the writer once it has written the queue. It records the stop if
-// the start was recorded, then closes the database. Call it only after every
-// controller has stopped.
+// the start was recorded. Then it closes the database. Call it only after
+// every controller has stopped.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept.
+//   - ctx: the daemon's context. Its values are kept.
 func (h *history) close(ctx context.Context) {
 	h.stop()
 	h.done.Wait()
@@ -136,7 +136,7 @@ func (h *history) close(ctx context.Context) {
 // start runs the writer and records the start.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept. The writer runs until
+//   - ctx: the daemon's context. Its values are kept. The writer runs until
 //     close.
 //   - servers: how many servers are controlled.
 func (h *history) start(ctx context.Context, servers int) {

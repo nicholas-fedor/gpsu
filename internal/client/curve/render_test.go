@@ -48,7 +48,7 @@ func TestWriteCurve(t *testing.T) {
 	assert.True(t, strings.HasPrefix(out.String(), "r730xd runs its configured curve.\n"))
 }
 
-// TestWriteHistory covers a server's revisions, with the one it runs marked.
+// TestWriteHistory covers a server's revisions. The one it runs is marked.
 // It also covers a server without any.
 func TestWriteHistory(t *testing.T) {
 	t.Parallel()
@@ -89,7 +89,7 @@ func TestWriteYAML(t *testing.T) {
 	require.Error(t, WriteYAML(failing{}, quiet))
 }
 
-// TestWriteChanges covers what each change says, and a stream that fails.
+// TestWriteChanges covers what each change says and a stream that fails.
 func TestWriteChanges(t *testing.T) {
 	t.Parallel()
 

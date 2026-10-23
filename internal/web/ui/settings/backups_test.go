@@ -13,7 +13,7 @@ import (
 )
 
 // TestBackupsPage covers the Backups page with a backup listed. Each row
-// links to its download and its review. The plan shows its facts, and both
+// links to its download and its review. The plan shows its facts. Both
 // forms carry the CSRF token.
 func TestBackupsPage(t *testing.T) {
 	t.Parallel()

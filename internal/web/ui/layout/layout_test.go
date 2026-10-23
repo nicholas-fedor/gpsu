@@ -65,7 +65,7 @@ func TestPage(t *testing.T) {
 }
 
 // TestPagePhone covers a phone's navigation. A top bar opens the menu as a
-// popover, which holds the same sidebar. A tab bar marks the page it is on.
+// popover. The popover holds the same sidebar. A tab bar marks the page it is on.
 func TestPagePhone(t *testing.T) {
 	t.Parallel()
 
@@ -150,7 +150,7 @@ func TestIsAdmin(t *testing.T) {
 	}
 }
 
-// TestDotClass covers each tone's status dot, and the normal one for an
+// TestDotClass covers each tone's status dot and the normal one for an
 // unknown tone.
 func TestDotClass(t *testing.T) {
 	t.Parallel()

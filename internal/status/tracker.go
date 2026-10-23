@@ -16,7 +16,7 @@ type Tracker struct {
 	// now returns the current time.
 	now func() time.Time
 
-	// servers are the watched servers, by name.
+	// servers are the watched servers by name.
 	servers map[string]*watched
 
 	// mu guards servers.
@@ -50,7 +50,7 @@ type watched struct {
 	// lastSuccess is the last successful tick.
 	lastSuccess time.Time
 
-	// ticks are the last hour's ticks, oldest first.
+	// ticks are the last hour's ticks from the oldest.
 	ticks []tick
 
 	// staleAfter is how long it may go without a successful tick.
@@ -78,9 +78,8 @@ const (
 	// tick before it is not ready.
 	staleTicks = 3
 
-	// minStale is the shortest a server may go without a successful tick
-	// before it is not ready, so a short interval tolerates one slow
-	// reconnect.
+	// minStale is the shortest a server may go without a successful tick before it is
+	// not ready. A short interval then tolerates one slow reconnect.
 	minStale = 30 * time.Second
 
 	// percentile is the percentile of read times reported.
@@ -106,7 +105,7 @@ func NewTracker(now func() time.Time) *Tracker {
 //   - server: the server's name.
 //
 // Returns:
-//   - Connection: the summary, empty for a server not watched.
+//   - Connection: the summary. It is empty for a server not watched.
 func (t *Tracker) Connection(server string) Connection {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -172,7 +171,7 @@ func (t *Tracker) Record(server string, sample *control.Sample) {
 // Stale returns the servers without a recent successful tick.
 //
 // Returns:
-//   - []string: the servers, sorted.
+//   - []string: the sorted servers.
 func (t *Tracker) Stale() []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -192,7 +191,8 @@ func (t *Tracker) Stale() []string {
 	return stale
 }
 
-// Watch adds a server, which is stale until its first successful tick.
+// Watch adds a server. The server is stale until its first successful
+// tick.
 //
 // Parameters:
 //   - server: the server's name.

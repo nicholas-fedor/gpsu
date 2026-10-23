@@ -40,7 +40,7 @@ func (s *session) Close(context.Context) error {
 	return nil
 }
 
-// recorder keeps every sample, and panics on demand.
+// recorder keeps every sample. It panics on demand.
 type recorder struct {
 	// samples are the recorded samples.
 	samples []control.Sample
@@ -198,7 +198,7 @@ func TestTickHandsOff(t *testing.T) {
 }
 
 // TestObserve covers observe mode. Decisions are made and recorded. The fans
-// are never touched, not even on stop.
+// are never touched. Stopping leaves them alone too.
 func TestObserve(t *testing.T) {
 	t.Parallel()
 
@@ -267,7 +267,7 @@ func TestRefusedCommand(t *testing.T) {
 }
 
 // TestTickStopping covers a tick whose context ended. Nothing is sent or
-// recorded, since the controller is stopping.
+// recorded. The controller is stopping.
 func TestTickStopping(t *testing.T) {
 	t.Parallel()
 
@@ -388,7 +388,7 @@ func TestOverrideFixed(t *testing.T) {
 }
 
 // TestSetCurve covers replacing the curve while the controller runs. The
-// next tick follows it, and the slew limit still holds a fall to 5 points a
+// next tick follows it. The slew limit still holds a fall to 5 points a
 // tick. A curve the policy cannot run is refused and changes nothing. Nil
 // goes back to the configured curve.
 func TestSetCurve(t *testing.T) {
@@ -511,7 +511,8 @@ func (l *debugLog) Debug(_ context.Context, msg string, args ...any) {
 }
 
 // TestTickDebug covers the debug record each tick writes. It names each
-// reading by sensor name and number, so two CPUs called "Temp" stay apart.
+// reading by sensor name and number. That way two CPUs called "Temp" stay
+// apart.
 // It shows the policy's percent beside the governed one.
 func TestTickDebug(t *testing.T) {
 	t.Parallel()
@@ -559,8 +560,8 @@ func TestTickDebug(t *testing.T) {
 }
 
 // TestRunReleaseFails covers a BMC that stops answering before gpsu stops.
-// The handback fails, and the controller keeps the failure for whoever
-// reports it.
+// The handback fails. The controller keeps the failure for whoever reports
+// it.
 func TestRunReleaseFails(t *testing.T) {
 	t.Parallel()
 

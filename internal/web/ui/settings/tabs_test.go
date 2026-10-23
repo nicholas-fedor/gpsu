@@ -11,7 +11,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestHeader covers the Settings pages' title and tabs, with the tab shown
+// TestHeader covers the Settings pages' title and tabs. The tab shown is
 // marked.
 func TestHeader(t *testing.T) {
 	t.Parallel()
@@ -25,7 +25,7 @@ func TestHeader(t *testing.T) {
 	assert.Contains(t, html, `href="/settings/backups"`)
 }
 
-// TestBanners covers a change's error and its confirmation, each shown only
+// TestBanners covers a change's error and its confirmation. Each shows only
 // when there is one.
 func TestBanners(t *testing.T) {
 	t.Parallel()

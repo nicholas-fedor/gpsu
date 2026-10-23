@@ -20,7 +20,7 @@ type Selector struct {
 	// Number is the sensor number.
 	Number *uint8 `json:"number,omitempty" yaml:"number,omitempty"`
 
-	// Entity is the entity ID, such as 3 for a processor.
+	// Entity is the entity ID such as 3 for a processor.
 	Entity *uint8 `json:"entity,omitempty" yaml:"entity,omitempty"`
 
 	// Instance is the entity instance.
@@ -54,8 +54,8 @@ type Temperature struct {
 	// Celsius is the reading in degrees Celsius.
 	Celsius float64
 
-	// Number is the sensor number. It tells apart sensors that share a name,
-	// such as an R730xd's two "Temp" processor sensors.
+	// Number is the sensor number. It tells apart sensors that share a name.
+	// One example is an R730xd's two "Temp" processor sensors.
 	Number uint8
 }
 
@@ -92,7 +92,7 @@ type discovery struct {
 	hasPower bool
 }
 
-// Temperature roles. They are metric label values, so the set is fixed.
+// Temperature roles. They are metric label values. The set must stay fixed.
 const (
 	// RoleCPU is a processor temperature.
 	RoleCPU Role = "cpu"
@@ -300,7 +300,7 @@ func (d *discovery) read(ctx context.Context, sender ipmi.Sender, sample *Sample
 	return nil
 }
 
-// readFans reads every fan, skipping any that fails.
+// readFans reads every fan. It skips any that fails.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

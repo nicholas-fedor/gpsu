@@ -15,16 +15,15 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// gotifyURL is a Gotify target's URL, with a token in Gotify's legacy form.
+// gotifyURL is a Gotify target's URL with a token in Gotify's legacy form.
 const gotifyURL = "gotify://gotify.lan/Aabcdefghijklmn?useheader=yes"
 
 // notificationServer is a server entry for the notification tests.
 const notificationServer = "servers:\n  - {name: n, host: h, username: u, template: quiet, passwordFile: password}\n"
 
-// TestLoadServeNotifications covers the notifications block. A URL from a
-// file is read. A URL in Vault is left for gpsu to read when it starts. The
-// minimum severity defaults to info, and private networks are allowed unless
-// turned off.
+// TestLoadServeNotifications covers the notifications block. A URL from a file
+// is read. A URL in Vault is left for gpsu to read when it starts. The minimum
+// severity defaults to info. Private networks are allowed unless turned off.
 func TestLoadServeNotifications(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +87,7 @@ func TestLoadServeNotificationsRejects(t *testing.T) {
 
 // TestLoadServeNotificationKeys covers the key that seals targets set in the
 // web UI. A key from a file is read. A key in Vault is left for gpsu to read
-// when it starts. A short key, and previous keys without a key, are refused.
+// when it starts. A short key is refused. So are previous keys without a key.
 func TestLoadServeNotificationKeys(t *testing.T) {
 	t.Parallel()
 

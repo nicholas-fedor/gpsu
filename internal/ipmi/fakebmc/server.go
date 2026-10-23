@@ -25,10 +25,10 @@ type Server struct {
 	// done closes when the serve loop exits.
 	done chan struct{}
 
-	// handled records every request passed to the handler, in order.
+	// handled records every request passed to the handler in order.
 	handled []ipmi.Request
 
-	// cfg is the server's configuration, with defaults applied.
+	// cfg is the server's configuration with defaults applied.
 	cfg Config
 
 	// mu guards every field below it and the fields above it that change.
@@ -47,12 +47,12 @@ type Server struct {
 	reservation uint16
 }
 
-// session is one session, pending until RAKP Message 3 is verified.
+// session is one session. It is pending until RAKP Message 3 is verified.
 type session struct {
 	// keys sign and encrypt the session's packets once it is active.
 	keys *rmcpplus.SessionKeys
 
-	// user is the account that logged in, set by RAKP Message 1.
+	// user is the account that logged in. RAKP Message 1 sets it.
 	user *User
 
 	// handshake holds the RAKP values.
@@ -109,9 +109,9 @@ func Start(cfg Config) (*Server, error) {
 	return server, nil
 }
 
-// New returns a fake BMC that only answers in process, through
-// [Server.Send]. It opens no socket, so tests driven by [testing/synctest]
-// can use it.
+// New returns a fake BMC that only answers in process through
+// [Server.Send]. It opens no socket. Tests driven by [testing/synctest] can
+// therefore use it.
 //
 // Parameters:
 //   - cfg: the fake BMC's configuration.
@@ -202,8 +202,8 @@ func (s *Server) Drop(n int) {
 	s.drop = n
 }
 
-// ExpireSessions forgets every session, as a BMC reset or an idle timeout
-// would.
+// ExpireSessions forgets every session. A BMC reset or an idle timeout does
+// the same.
 func (s *Server) ExpireSessions() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -214,7 +214,7 @@ func (s *Server) ExpireSessions() {
 // Handled returns every request passed to the handler so far.
 //
 // Returns:
-//   - []ipmi.Request: the requests, oldest first.
+//   - []ipmi.Request: the requests from oldest to newest.
 func (s *Server) Handled() []ipmi.Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -257,7 +257,8 @@ func (s *Server) authCapabilities() []byte {
 	return []byte{channel, authTypes, nonNullUsers, extended, 0, 0, 0, 0}
 }
 
-// handle returns the reply to one datagram, or nil for none.
+// handle returns the reply to one datagram. It returns nil when there is
+// none.
 //
 // Parameters:
 //   - datagram: the received bytes.

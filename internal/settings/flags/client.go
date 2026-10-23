@@ -16,8 +16,8 @@ import (
 
 // Client holds the flags of one command that calls a gpsu server.
 type Client struct {
-	// set is the flag set the flags were bound to, used to tell which flags
-	// the user passed.
+	// set is the flag set the flags were bound to. It tells which flags the
+	// user passed.
 	set *pflag.FlagSet
 
 	// Server is the --server value.
@@ -34,7 +34,7 @@ const FlagServer = "server"
 func (c *Client) Bind(set *pflag.FlagSet) {
 	c.set = set
 
-	set.StringVar(&c.Server, FlagServer, "", "gpsu server URL, such as https://gpsu.example ($"+config.EnvServer+")")
+	set.StringVar(&c.Server, FlagServer, "", "gpsu server URL such as https://gpsu.example ($"+config.EnvServer+")")
 }
 
 // Resolve loads the client settings from the environment and applies the
@@ -56,7 +56,7 @@ func (c *Client) Resolve(lookupEnv config.LookupEnv, store *credentials.Store) (
 	return cfg, nil
 }
 
-// ResolveServer resolves only the server, for a command that signs in.
+// ResolveServer resolves only the server. A command that signs in uses it.
 //
 // Parameters:
 //   - lookupEnv: reads environment variables.

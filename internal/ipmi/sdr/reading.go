@@ -26,8 +26,8 @@ type Reading struct {
 	// ScanningEnabled reports that the sensor is being scanned.
 	ScanningEnabled bool
 
-	// Unavailable reports a reading or state the BMC cannot provide, such as
-	// for an absent entity.
+	// Unavailable reports a reading or state the BMC cannot provide. An absent
+	// entity is one example.
 	Unavailable bool
 }
 

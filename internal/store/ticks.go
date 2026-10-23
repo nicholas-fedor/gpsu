@@ -16,10 +16,10 @@ type Tick struct {
 	// Time is when it ran.
 	Time time.Time
 
-	// CPUMax is the hottest CPU, in degrees Celsius.
+	// CPUMax is the hottest CPU in degrees Celsius.
 	CPUMax float64
 
-	// Inlet is the inlet temperature, in degrees Celsius.
+	// Inlet is the inlet temperature in degrees Celsius.
 	Inlet float64
 
 	// PowerWatts is the system power.
@@ -32,10 +32,10 @@ type Tick struct {
 	CommandPercent float64
 }
 
-// ControlTicks returns a server's ticks in which gpsu set the fans, oldest
-// first. A tick counts when its sensors read and its command sent without
-// error. Its mode must be manual, with observe mode off. It also needs every
-// reading it carries.
+// ControlTicks returns a server's ticks in which gpsu set the fans. They come
+// oldest first. A tick counts when its sensors read and its command sent
+// without error. Its mode must be manual. Observe mode must be off. It also
+// needs every reading it carries.
 //
 // Parameters:
 //   - ctx: cancellation.

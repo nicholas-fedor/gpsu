@@ -16,7 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// Hasher hashes a password the user enters, for the password hash command.
+// Hasher hashes a password the user enters. The password hash command uses it.
 type Hasher interface {
 	// Hash reads a password and hashes it.
 	//
@@ -46,7 +46,7 @@ type Terminal interface {
 	ReadSecret(prompt string) (secret.Secret, error)
 }
 
-// Input hashes a password typed at a terminal, or piped in.
+// Input hashes a password typed at a terminal or piped in.
 type Input struct {
 	// piped is read when input is not a terminal.
 	piped io.Reader
@@ -99,7 +99,7 @@ func NewInput(piped io.Reader, terminal Terminal) *Input {
 //
 // Parameters:
 //   - in: standard input.
-//   - prompts: where prompts go, such as standard error.
+//   - prompts: the writer for prompts such as standard error.
 //
 // Returns:
 //   - *Console: the terminal.
@@ -108,7 +108,7 @@ func NewConsole(in *os.File, prompts io.Writer) *Console {
 }
 
 // Hash reads a password and hashes it. At a terminal, it asks twice and
-// compares. Piped input is read once, without its line ending.
+// compares. Piped input is read once. Its line ending is dropped.
 //
 // Returns:
 //   - Hash: the hash.
@@ -184,7 +184,8 @@ func (c *Console) ReadSecret(prompt string) (secret.Secret, error) {
 
 	line, err := term.ReadPassword(int(c.in.Fd()))
 
-	// The terminal echoed no line ending, so the next output starts a line.
+	// The terminal echoed no line ending. Writing one starts the next output
+	// on its own line.
 	_, endErr := io.WriteString(c.prompts, "\n")
 
 	if err != nil {
@@ -198,7 +199,7 @@ func (c *Console) ReadSecret(prompt string) (secret.Secret, error) {
 	return secret.Secret(line), nil
 }
 
-// WriteHash writes a hash on its own line, as a hash file holds it.
+// WriteHash writes a hash on its own line. That is how a hash file holds it.
 //
 // Parameters:
 //   - w: where it goes.

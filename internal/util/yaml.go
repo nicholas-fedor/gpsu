@@ -16,9 +16,9 @@ import (
 // ErrYAML reports YAML that does not decode strictly into its target.
 var ErrYAML = errors.New("invalid YAML")
 
-// DecodeYAML decodes exactly one YAML document into out, strictly. The input
-// must be UTF-8. Every key must match a field, and no key may repeat. Nothing
-// may follow the document.
+// DecodeYAML strictly decodes exactly one YAML document into out. The input
+// must be UTF-8. Every key must match a field. No key may repeat. Nothing may
+// follow the document.
 //
 // Parameters:
 //   - data: the YAML text.

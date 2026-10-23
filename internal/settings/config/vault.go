@@ -11,7 +11,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// VaultSettings say how gpsu reaches Vault or OpenBao, for the secrets that
+// VaultSettings say how gpsu reaches Vault or OpenBao for the secrets that
 // name it.
 type VaultSettings struct {
 	// Timeout bounds each request to Vault.
@@ -20,7 +20,7 @@ type VaultSettings struct {
 	// Auth says how gpsu logs in.
 	Auth VaultAuth `json:"auth" yaml:"auth"`
 
-	// Address is Vault's URL, such as "https://vault.example:8200".
+	// Address is Vault's URL. One example is "https://vault.example:8200".
 	Address string `json:"address" yaml:"address"`
 
 	// CAFile is the PEM file of the CA Vault's certificate chains to. When
@@ -33,8 +33,8 @@ type VaultSettings struct {
 	// Namespace is the namespace to work in, or "" for the root.
 	Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
 
-	// AllowHTTP permits an http:// address, such as a Vault Agent listener
-	// on the loopback address.
+	// AllowHTTP permits an http:// address such as a Vault Agent listener on
+	// the loopback address.
 	//
 	//nolint:tagliatelle // "HTTP" is an initialism.
 	AllowHTTP bool `json:"allowHTTP,omitempty" yaml:"allowHTTP,omitempty"`
@@ -52,9 +52,9 @@ type VaultAuth struct {
 	// Role is the role Kubernetes and JWT auth log in as.
 	Role string `json:"role,omitempty" yaml:"role,omitempty"`
 
-	// TokenFile holds the JWT for Kubernetes and JWT auth, such as a
-	// projected service account token. For token auth it holds a Vault
-	// token. It is read at each login.
+	// TokenFile holds the JWT for Kubernetes and JWT auth. One example is a
+	// projected service account token. For token auth it holds a Vault token.
+	// It is read at each login.
 	TokenFile string `json:"tokenFile,omitempty" yaml:"tokenFile,omitempty"`
 
 	// RoleID is AppRole's role ID.
@@ -71,7 +71,7 @@ type VaultAuth struct {
 // Resolve validates the settings and reads the CA file.
 //
 // Parameters:
-//   - readFile: reads the CA file, and later the auth credentials.
+//   - readFile: reads the CA file and later the auth credentials.
 //
 // Returns:
 //   - *vault.Config: the client's configuration, or nil when s is nil.

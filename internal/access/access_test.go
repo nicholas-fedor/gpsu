@@ -42,8 +42,8 @@ func TestDefaultPolicy(t *testing.T) {
 	assert.Empty(t, DefaultPolicy("").Grants)
 }
 
-// TestClamp covers ranges: a limited role's range is shortened, and an
-// unlimited one is kept.
+// TestClamp covers ranges. A limited role's range is shortened. An unlimited
+// one is kept.
 func TestClamp(t *testing.T) {
 	t.Parallel()
 
@@ -85,7 +85,7 @@ func TestRange(t *testing.T) {
 }
 
 // TestResolve covers an admin's changes. Configurable ones apply. Changes to
-// what comes with a role are ignored, and so are changes for admins.
+// what comes with a role are ignored. So are changes for admins.
 func TestResolve(t *testing.T) {
 	t.Parallel()
 

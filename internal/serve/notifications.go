@@ -24,7 +24,7 @@ type alerts struct {
 	// recorder reads each tick for events. It does nothing without targets.
 	recorder control.Recorder
 
-	// sink takes events from elsewhere, such as a failed backup. It does
+	// sink takes events from elsewhere such as a failed backup. It does
 	// nothing without targets.
 	sink notify.Sink
 
@@ -32,21 +32,21 @@ type alerts struct {
 	// configuration has no notifications block.
 	manager *notify.Manager
 
-	// stop says whether any controller failed to hand fan control back,
-	// says gpsu stopped, sends what is queued, and returns once done.
+	// stop says whether any controller failed to hand fan control back. It
+	// says gpsu stopped. It sends what is queued and returns once done.
 	stop func(controllers map[string]*control.Controller)
 }
 
-// quiet is a recorder and sink that does nothing, for a daemon without
-// targets.
+// quiet is a recorder and sink that does nothing. A daemon without targets
+// uses it.
 type quiet struct{}
 
 // silenceCheck is how often the watch looks for control loops that stopped
 // ticking.
 const silenceCheck = 15 * time.Second
 
-// api returns the manager for the API, or nil without a notifications block.
-// It never returns a nil manager inside the interface.
+// api returns the manager for the API. It returns nil without a
+// notifications block. It never returns a nil manager inside the interface.
 //
 // Returns:
 //   - rest.Notifications: the manager, or nil.
@@ -75,12 +75,12 @@ func (quiet) Record(string, *control.Sample) {}
 
 // startNotifications starts sending notifications when the configuration
 // has a notifications block. It loads the targets set in the web UI beside
-// those from the configuration file. It says gpsu started, and it watches
-// each server for a control loop that stops. Notifications run on their own
-// context, so the last ones still go out after the controllers stop.
+// those from the configuration file. It says gpsu started. It watches each
+// server for a control loop that stops. Notifications run on their own
+// context. The last ones then still go out after the controllers stop.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept.
+//   - ctx: the daemon's context. Its values are kept.
 //   - cfg: the configuration, with its secrets.
 //   - database: keeps the targets set in the web UI.
 //
@@ -148,7 +148,7 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 }
 
 // manage keeps the targets set in the web UI beside those from the
-// configuration file, and starts sending to them.
+// configuration file. It starts sending to them.
 //
 // Parameters:
 //   - ctx: cancellation for loading.
@@ -202,7 +202,7 @@ func (s *Service) checkSilence(ctx context.Context, watch *notify.Watch) {
 // keyringOf derives the keys that seal targets set in the web UI.
 //
 // Parameters:
-//   - keys: the key material, the current key first.
+//   - keys: the key material with the current key first.
 //
 // Returns:
 //   - *seal.Keyring: the keyring, or nil without keys.
@@ -240,7 +240,7 @@ func (s *Service) lifecycle(title, message string) notify.Event {
 	}
 }
 
-// linkTo returns each server's page, when gpsu serves pages.
+// linkTo returns each server's page when gpsu serves pages.
 //
 // Parameters:
 //   - cfg: the configuration.

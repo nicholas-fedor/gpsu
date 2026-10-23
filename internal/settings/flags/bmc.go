@@ -16,8 +16,8 @@ import (
 
 // BMC holds the BMC flags of one command execution.
 type BMC struct {
-	// set is the flag set the flags were bound to, used to tell which flags
-	// the user passed.
+	// set is the flag set the flags were bound to. It tells which flags the
+	// user passed.
 	set *pflag.FlagSet
 
 	// Host is the --host value.
@@ -61,13 +61,13 @@ const (
 func (b *BMC) Bind(set *pflag.FlagSet) {
 	b.set = set
 
-	set.StringVar(&b.Host, FlagHost, "", "BMC host, with an optional port ($"+config.EnvBMCHost+")")
+	set.StringVar(&b.Host, FlagHost, "", "BMC host and optional port ($"+config.EnvBMCHost+")")
 	set.StringVar(&b.Username, FlagUsername, "", "BMC user name ($"+config.EnvBMCUsername+")")
 	set.StringVar(&b.PasswordFile, FlagPasswordFile, "",
 		"file holding the BMC password ($"+config.EnvBMCPasswordFile+", or the password itself in $"+
 			config.EnvBMCPassword+")")
 	set.StringVar(&b.CipherSuites, FlagCipherSuites, config.DefaultCipherSuites,
-		"cipher suites to propose, most preferred first: 17, 3 ($"+config.EnvBMCCipherSuites+")")
+		"cipher suites to propose in order of preference: 17, 3 ($"+config.EnvBMCCipherSuites+")")
 	set.DurationVar(&b.Timeout, FlagTimeout, config.DefaultTimeout,
 		"timeout for one attempt of one exchange ($"+config.EnvBMCTimeout+")")
 }

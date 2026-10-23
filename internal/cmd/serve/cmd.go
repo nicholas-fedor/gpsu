@@ -17,7 +17,7 @@ import (
 // NewCommand returns the serve command.
 //
 // Parameters:
-//   - ctx: ends the daemon, such as on SIGTERM.
+//   - ctx: ends the daemon on a signal such as SIGTERM.
 //   - daemon: runs the controllers.
 //   - lookupEnv: reads the environment.
 //   - readFile: reads the configuration and password files.

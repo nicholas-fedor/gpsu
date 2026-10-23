@@ -17,8 +17,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// locator is a Management Controller Device Locator record (type 12h), which
-// the walk must read and FullSensors must skip. IPMI v2.0 rev 1.1 §43.9.
+// locator is a Management Controller Device Locator record (type 12h). The
+// walk must read it and FullSensors must skip it. IPMI v2.0 rev 1.1 §43.9.
 var locator = append([]byte{0, 0, 0x51, 0x12, 16, 0x20, 0, 0, 0x01, 0, 0, 0, 0x2E, 1, 0, 0xC5}, "iDRAC"...)
 
 // session opens a session with a fake BMC built from cfg and closes both when
@@ -150,7 +150,7 @@ func TestEmptyRepository(t *testing.T) {
 }
 
 // TestReadRepositorySmallReads covers a BMC that returns at most 4 bytes per
-// read, so even the 5-byte header arrives in two pieces.
+// read. Even the 5-byte header then arrives in two pieces.
 func TestReadRepositorySmallReads(t *testing.T) {
 	t.Parallel()
 

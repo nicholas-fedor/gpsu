@@ -45,8 +45,8 @@ func (s *Serve) Bind(set *pflag.FlagSet) {
 }
 
 // Resolve finds the configuration file and loads it. The flag wins over the
-// environment, which wins over the default. --observe puts every server in
-// observe mode.
+// environment. The environment wins over the default. --observe puts every
+// server in observe mode.
 //
 // Parameters:
 //   - lookupEnv: reads the environment.

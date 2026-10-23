@@ -67,7 +67,7 @@ func New(deps Deps) *Page {
 	return &Page{deps: deps}
 }
 
-// Register installs the page's route, which only admins reach.
+// Register installs the page's route. Only admins reach it.
 //
 // Parameters:
 //   - router: where the route goes, behind the sign-in handlers.
@@ -120,7 +120,7 @@ func (s *Page) show(c fiber.Ctx) error {
 	return frame.Render(c, view.Shell, statusUI.Page(page))
 }
 
-// days names a retention, such as "14 days".
+// days names a retention. An example is "14 days".
 //
 // Parameters:
 //   - length: the retention.
@@ -217,7 +217,7 @@ func servicesOf(report *status.Report) []statusUI.Service {
 	}
 }
 
-// sessionOf says how a BMC answers, and its tone.
+// sessionOf says how a BMC answers and gives its tone.
 //
 // Parameters:
 //   - connection: the BMC's connection.
@@ -258,7 +258,7 @@ func summaryOf(info *status.Info, now time.Time, location *time.Location) string
 		info.Started.In(location).Format("2006-01-02 15:04"))
 }
 
-// uptime names how long gpsu has run, to the largest two units.
+// uptime names how long gpsu has run in its largest two units.
 //
 // Parameters:
 //   - length: how long.

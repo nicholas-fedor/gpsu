@@ -16,8 +16,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// recorded starts a notifier that records its history, runs it while
-// queue fills its targets, then stops it so every outcome is saved.
+// recorded starts a notifier that records its history. It runs the notifier
+// while queue fills its targets. It then stops the notifier so every outcome
+// is saved.
 //
 // Parameters:
 //   - t: the test.
@@ -25,7 +26,7 @@ import (
 //   - queue: queues events before the notifier runs.
 //
 // Returns:
-//   - []Record: the history, newest first.
+//   - []Record: the history from newest to oldest.
 //   - *fakeGotify: the target.
 func recorded(t *testing.T, minimum Severity, setup func(*fakeGotify), queue func(*Notifier)) []Record {
 	t.Helper()
@@ -118,7 +119,7 @@ func TestHistoryFailed(t *testing.T) {
 }
 
 // TestHistoryBelowMinimum covers an event no target takes. It is still
-// recorded, with no deliveries.
+// recorded with no deliveries.
 func TestHistoryBelowMinimum(t *testing.T) {
 	t.Parallel()
 
@@ -130,7 +131,7 @@ func TestHistoryBelowMinimum(t *testing.T) {
 }
 
 // TestHistoryTest covers a test sent from the web UI. It is recorded with
-// its one target, through the manager's history.
+// its one target through the manager's history.
 func TestHistoryTest(t *testing.T) {
 	t.Parallel()
 

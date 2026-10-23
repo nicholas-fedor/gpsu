@@ -8,16 +8,16 @@
 //
 // SQLite is the default and keeps a local file. PostgreSQL serves deployments
 // that keep their state off the pod. Queries are written once with $1-style
-// placeholders, and each database's dialect rewrites them. They use only
-// syntax both databases accept, such as ON CONFLICT DO NOTHING and FILTER.
-// Only the table definitions differ, in each database's own migrations.
+// placeholders. Each database's dialect rewrites them. They use only syntax
+// both databases accept. ON CONFLICT DO NOTHING and FILTER are two examples.
+// Only the table definitions differ. Each database has its own migrations.
 //
 // [Open] creates or migrates the database in one transaction. On PostgreSQL
-// that transaction holds an advisory lock, so two processes never migrate at
-// once. Each migration is an embedded, numbered SQL file. The
+// that transaction holds an advisory lock. Two processes then never migrate
+// at once. Each migration is an embedded, numbered SQL file. The
 // schema_migrations table records which have run. A database migrated by a
 // newer gpsu is refused rather than changed. [OpenWith] runs a hook first
-// when an existing database has migrations to run, such as to back it up.
+// when an existing database has migrations to run. A hook can back it up.
 //
 // [Writer] takes samples from the controllers without ever blocking them. A
 // sample that finds the queue full is dropped and counted. A slow or

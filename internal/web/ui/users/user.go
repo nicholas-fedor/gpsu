@@ -10,7 +10,7 @@ type User struct {
 	// Confirm asks to confirm disabling the user, or is nil.
 	Confirm *Confirm
 
-	// Base is the path of the user's page, which its forms post under.
+	// Base is the path of the user's page. Its forms post under it.
 	Base string
 
 	// Name is the user's name.
@@ -22,10 +22,10 @@ type User struct {
 	// Subject is their subject at the identity provider.
 	Subject string
 
-	// Role names their role, such as "Operator", or "No role".
+	// Role names their role, or "No role". An example is "Operator".
 	Role string
 
-	// Status says whether they may sign in, such as "Active".
+	// Status says whether they may sign in. An example is "Active".
 	Status string
 
 	// GroupRole names the role their groups give, or "No role".
@@ -49,7 +49,7 @@ type User struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// RoleTone is how the role's badge reads.
@@ -68,11 +68,11 @@ type User struct {
 	Disabled bool
 }
 
-// Confirm says what disabling a user does, before it is done.
+// Confirm says what disabling a user does before it is done.
 type Confirm struct {
 	// Effect says what stops at once.
 	Effect string
 
-	// Actor names the admin, as the audit log records them.
+	// Actor names the admin as the audit log records them.
 	Actor string
 }

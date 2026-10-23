@@ -37,9 +37,9 @@ type Event struct {
 	Severity Severity
 }
 
-// Severities, least urgent first.
+// Severities are listed from least urgent to most urgent.
 const (
-	// SeverityInfo is news, such as a recovery.
+	// SeverityInfo is news such as a recovery.
 	SeverityInfo Severity = iota + 1
 
 	// SeverityWarning needs a look soon.
@@ -62,7 +62,7 @@ var ErrSeverity = errors.New("notify: severity is not one of info, warning, or c
 // ParseSeverity reads a severity's name.
 //
 // Parameters:
-//   - name: "info", "warning", or "critical", in any case.
+//   - name: "info", "warning", or "critical" in any case.
 //
 // Returns:
 //   - Severity: the severity.

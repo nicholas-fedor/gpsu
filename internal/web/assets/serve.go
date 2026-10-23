@@ -7,8 +7,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-// assetCacheControl lets browsers keep an embedded file for good, since its
-// name changes with its contents.
+// assetCacheControl lets browsers keep an embedded file for good. Its name
+// changes with its contents.
 const assetCacheControl = "public, max-age=31536000, immutable"
 
 // Serve serves an embedded file by its hashed path.

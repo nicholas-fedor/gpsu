@@ -14,7 +14,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/nicholas-fedor/gpsu/internal/web/assets"
 
-// SignedOut is the page after signing out, with a way back in.
+// SignedOut is the page after signing out. It offers a way back in.
 func SignedOut(version string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

@@ -200,7 +200,7 @@ func Page(shell Shell) templ.Component {
 }
 
 // topBar is a phone's header. It holds the logo and a button that opens the
-// navigation as a popover, so a phone needs no script for it.
+// navigation as a popover. A phone then needs no script for it.
 func topBar(shell Shell) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -259,8 +259,8 @@ func topBar(shell Shell) templ.Component {
 	})
 }
 
-// tabBar is a phone's bottom navigation. Its Servers tab opens the menu,
-// which lists the servers.
+// tabBar is a phone's bottom navigation. Its Servers tab opens the menu.
+// The menu lists the servers.
 func tabBar(shell Shell) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -618,8 +618,8 @@ func sidebar(shell Shell, label string) templ.Component {
 	})
 }
 
-// NavStatus is a server's sidebar entry: its name and who controls its
-// fans, which live updates replace.
+// NavStatus is a server's sidebar entry. It shows the server's name and who
+// controls its fans. Live updates replace it.
 func NavStatus(server NavServer) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -896,7 +896,7 @@ func navItem(href, label string, active bool) templ.Component {
 	})
 }
 
-// Logo is gpsu's mark, a four-blade rotor.
+// Logo is gpsu's mark. It is a four-blade rotor.
 func Logo(size int) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -976,8 +976,8 @@ func Logo(size int) templ.Component {
 }
 
 // htmxConfig configures htmx before it loads. htmx injects no indicator
-// style, because the content security policy forbids it. Only the SSE
-// extension loads.
+// style. The content security policy forbids it. Only the SSE extension
+// loads.
 const htmxConfig = `{"includeIndicatorCSS":false,"extensions":"sse"}`
 
 // csrfHeaders returns the headers every htmx request carries: the session's
@@ -988,7 +988,7 @@ func csrfHeaders(token string) string {
 	return string(headers)
 }
 
-// roleName is a role as the sidebar shows it, such as "Admin".
+// roleName is a role as the sidebar shows it. An example is "Admin".
 func roleName(role string) string {
 	if role == "" {
 		return ""

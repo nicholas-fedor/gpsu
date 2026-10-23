@@ -11,10 +11,10 @@ import (
 	"sync/atomic"
 )
 
-// buffer hands log records to a goroutine that writes them, so a log write
-// never waits on a slow reader. A full buffer drops records, and the next
-// record written says how many. Close writes every record still held. It
-// never closes the writer, which is often the process's standard error.
+// buffer hands log records to a goroutine that writes them. A log write then
+// never waits on a slow reader. A full buffer drops records. The next record
+// written says how many. Close writes every record still held. It never
+// closes the writer. That writer is often the process's standard error.
 type buffer struct {
 	// out is where records go.
 	out io.Writer
@@ -77,7 +77,7 @@ func (b *buffer) Close() error {
 // Write holds one record without waiting. A full or closed buffer drops it.
 //
 // Parameters:
-//   - record: the record, which is copied.
+//   - record: the record. Write copies it.
 //
 // Returns:
 //   - int: the record's length.

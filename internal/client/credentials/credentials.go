@@ -33,7 +33,7 @@ type Credentials struct {
 	// ClientID is the public client signed in through.
 	ClientID string
 
-	// TokenURL is the provider's token endpoint, for refreshes.
+	// TokenURL is the provider's token endpoint. Refreshes use it.
 	TokenURL string
 
 	// AccessToken is sent as the bearer token.
@@ -49,7 +49,7 @@ type Store struct {
 	path string
 }
 
-// wire is the file's form. It holds the tokens as plain strings, since
+// wire is the file's form. It holds the tokens as plain strings. A
 // [secret.Secret] redacts itself in JSON.
 type wire struct {
 	// Expiry is when the access token expires.
@@ -74,8 +74,7 @@ type wire struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
-// Permissions of the file and its directory, so only the user may read
-// them.
+// Permissions of the file and its directory. Only the user may read them.
 const (
 	// fileMode is the file's mode.
 	fileMode = 0o600
@@ -159,7 +158,7 @@ func (s *Store) Path() string {
 	return s.path
 }
 
-// Save replaces the sign-in. The file is written whole or not at all, so a
+// Save replaces the sign-in. The file is written whole or not at all. A
 // crash never leaves half a file.
 //
 // Parameters:

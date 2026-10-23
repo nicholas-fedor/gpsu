@@ -23,7 +23,7 @@ type Override struct {
 	// Kind is what the override does.
 	Kind OverrideKind `json:"kind"`
 
-	// Percent is the fixed speed, for [OverrideFixed].
+	// Percent is the fixed speed for [OverrideFixed].
 	Percent float64 `json:"percent,omitempty"`
 }
 
@@ -35,8 +35,8 @@ const (
 	// OverrideFixed sets a fixed fan speed.
 	OverrideFixed OverrideKind = "fixed"
 
-	// OverrideAuto hands fan control to the iDRAC, so it shares the name of
-	// the mode it sets.
+	// OverrideAuto hands fan control to the iDRAC. It shares the name of the
+	// mode it sets.
 	OverrideAuto = OverrideKind(ModeAuto)
 )
 

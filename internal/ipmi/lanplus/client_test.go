@@ -30,8 +30,8 @@ type fixture struct {
 	// server is the fake BMC.
 	server *fakebmc.Server
 
-	// reads counts how many times the password file was read, one for each
-	// login.
+	// reads counts how many times the password file was read. Each login
+	// reads it once.
 	reads *atomic.Int32
 
 	// file is the password file.
@@ -43,7 +43,7 @@ const rotatedPassword = "rotated"
 
 // record is one message a client logged.
 type record struct {
-	// level is the method that logged it, such as "warn".
+	// level is the method that logged it. One example is "warn".
 	level string
 
 	// msg is the message.
@@ -55,7 +55,7 @@ type record struct {
 
 // records keeps every message a client logs.
 type records struct {
-	// all are the messages, oldest first.
+	// all are the messages from oldest to newest.
 	all []record
 
 	// mu guards all.
@@ -109,7 +109,7 @@ func (r *records) add(level, msg string, args []any) {
 	r.all = append(r.all, record{level: level, msg: msg, args: args})
 }
 
-// messages returns the messages logged at one level, oldest first.
+// messages returns the messages logged at one level from oldest to newest.
 //
 // Parameters:
 //   - level: the level.
@@ -186,8 +186,8 @@ func fileClient(t *testing.T, password string) fixture {
 }
 
 // TestClientRotation covers a password rotated in its file. The BMC refuses
-// the old one. The client then waits without logging in again, so the BMC
-// never sees a burst of failed logins. Once the wait ends, the next login
+// the old one. The client then waits without logging in again. That way the
+// BMC never sees a burst of failed logins. Once the wait ends, the next login
 // reads the new password and succeeds.
 func TestClientRotation(t *testing.T) {
 	t.Parallel()
@@ -221,7 +221,7 @@ func TestClientRotation(t *testing.T) {
 }
 
 // TestClientBackoffGrows covers repeated refusals. The wait doubles after
-// each one, up to [MaxLoginBackoff].
+// each one until it reaches [MaxLoginBackoff].
 func TestClientBackoffGrows(t *testing.T) {
 	t.Parallel()
 
@@ -245,7 +245,7 @@ func TestClientBackoffGrows(t *testing.T) {
 }
 
 // TestClientUnreadablePassword covers a password file that cannot be read.
-// The BMC never sees a login, so the client does not wait.
+// The BMC never sees a login. The client therefore does not wait.
 func TestClientUnreadablePassword(t *testing.T) {
 	t.Parallel()
 
@@ -260,8 +260,8 @@ func TestClientUnreadablePassword(t *testing.T) {
 }
 
 // TestClientKeepsAcceptedPassword covers a password file that becomes
-// unreadable after a login, such as while a secret manager is down. The next
-// login uses the password the BMC last accepted, so gpsu can still hand fan
+// unreadable after a login. A secret manager that is down does this. The next
+// login uses the password the BMC last accepted. gpsu can then still hand fan
 // control back.
 func TestClientKeepsAcceptedPassword(t *testing.T) {
 	t.Parallel()
@@ -343,7 +343,7 @@ func TestClientLogs(t *testing.T) {
 
 // TestClientLogsWarnings covers the warnings: a refused login, a password
 // that cannot be read, and a refused new password. Nothing logged holds the
-// password or raw bytes, such as handshake material.
+// password or raw bytes such as handshake material.
 func TestClientLogsWarnings(t *testing.T) {
 	t.Parallel()
 
@@ -390,8 +390,8 @@ func TestClientLogsWarnings(t *testing.T) {
 }
 
 // TestClientLogsUnreachableOnce covers a BMC that does not answer. The first
-// failed login is logged. The ones after it are not, so a BMC that stays down
-// does not fill the log.
+// failed login is logged. The ones after it are not. A BMC that stays down
+// then does not fill the log.
 func TestClientLogsUnreachableOnce(t *testing.T) {
 	t.Parallel()
 
@@ -414,8 +414,8 @@ func TestClientLogsUnreachableOnce(t *testing.T) {
 	assert.Zero(t, client.retryAt, "an unanswered login is no refusal")
 }
 
-// hanging is a password source that never answers until its context ends,
-// like a secret manager that hangs.
+// hanging is a password source that never answers until its context ends. It
+// acts like a secret manager that hangs.
 type hanging struct{}
 
 // Resolve waits for ctx to end.
@@ -434,7 +434,7 @@ func (hanging) Resolve(ctx context.Context) (secret.Secret, error) {
 
 // TestClientHangingSource covers a password source that hangs once a
 // password was accepted. The login falls back to that password after a short
-// wait, well within the time a handback has.
+// wait. The wait is well within the time a handback has.
 func TestClientHangingSource(t *testing.T) {
 	t.Parallel()
 

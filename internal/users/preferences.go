@@ -173,7 +173,7 @@ func (s *Service) SavePreferences(ctx context.Context, subject string, preferenc
 //   - at: the time, already in the user's time zone.
 //
 // Returns:
-//   - string: the time, such as "14:30" or "2:30 PM".
+//   - string: the time such as "14:30" or "2:30 PM".
 func (p *Preferences) ClockTime(at time.Time) string {
 	if p.Clock == Clock12 {
 		return at.Format("3:04 PM")

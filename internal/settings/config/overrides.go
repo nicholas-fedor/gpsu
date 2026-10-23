@@ -11,8 +11,8 @@ import (
 // OverrideSettings configure the overrides users set. Fields left out take
 // their defaults.
 type OverrideSettings struct {
-	// Longest is the longest an override may last. Admins may lower it on
-	// the Settings page, never raise it.
+	// Longest is the longest an override may last. Admins may lower it on the
+	// Settings page. They may never raise it.
 	Longest *time.Duration `json:"longest,omitempty" yaml:"longest,omitempty"`
 }
 
@@ -24,7 +24,7 @@ const (
 	// minLongestOverride is the least the longest override may be.
 	minLongestOverride = time.Hour
 
-	// maxLongestOverride is the most the longest override may be, so a
+	// maxLongestOverride is the most the longest override may be. That way a
 	// forgotten override still ends within a week.
 	maxLongestOverride = 7 * 24 * time.Hour
 )

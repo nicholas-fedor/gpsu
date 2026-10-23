@@ -11,7 +11,7 @@ templ ControlInner(control ControlView) {
 	}
 }
 
-// ControlBadge is who controls a server's fans, as a badge.
+// ControlBadge shows who controls a server's fans as a badge.
 templ ControlBadge(control ControlView) {
 	<span class={ "rounded px-2 py-0.5 text-xs font-semibold", BadgeClass(control.Tone) }>{ control.Label }</span>
 }

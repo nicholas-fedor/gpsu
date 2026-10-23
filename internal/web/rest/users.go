@@ -29,7 +29,7 @@ type LoginView struct {
 	// Expires is when it ends.
 	Expires time.Time `json:"expires"`
 
-	// ID identifies it, to revoke it.
+	// ID identifies it for revoking.
 	ID string `json:"id"`
 
 	// Kind is "browser" or "cli".
@@ -61,11 +61,12 @@ type TokenRequest struct {
 	// Name is what the owner calls the token.
 	Name string `json:"name"`
 
-	// Duration is how long it lasts, such as "720h". It is at most a year.
+	// Duration is how long it lasts. An example is "720h". It is at most a
+	// year.
 	Duration string `json:"duration"`
 }
 
-// CreatedToken is a new token with its secret, shown only once.
+// CreatedToken is a new token with its secret. It is shown only once.
 type CreatedToken struct {
 	// Secret is the whole token to send as a bearer token.
 	Secret string `json:"secret"`
@@ -97,7 +98,7 @@ var (
 		`the body must be {"name": 1 to 100 characters, "duration": up to "8784h"}`)
 )
 
-// changeUser applies an admin's change to a user, and ends the user's event
+// changeUser applies an admin's change to a user. It ends the user's event
 // streams so they reconnect under the change.
 //
 // Parameters:
@@ -126,7 +127,7 @@ func (s *API) changeUser(c fiber.Ctx) error {
 	return c.JSON(user)
 }
 
-// createToken creates a personal API token for the caller, when their role
+// createToken creates a personal API token for the caller when their role
 // may.
 //
 // Parameters:
@@ -220,7 +221,7 @@ func (s *API) listLogins(c fiber.Ctx) error {
 	return c.JSON(views)
 }
 
-// listTokens serves a user's personal API tokens, without their secrets.
+// listTokens serves a user's personal API tokens without their secrets.
 //
 // Parameters:
 //   - c: the request.
@@ -296,7 +297,7 @@ func (s *API) putPreferences(c fiber.Ctx) error {
 	return c.JSON(preferences)
 }
 
-// revokeLogin ends one of a user's logins, and their event streams.
+// revokeLogin ends one of a user's logins. It also ends their event streams.
 //
 // Parameters:
 //   - c: the request.
@@ -316,7 +317,7 @@ func (s *API) revokeLogin(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// self refuses a request about another user, even from an admin.
+// self refuses a request about another user. An admin is refused too.
 //
 // Parameters:
 //   - c: the request.
@@ -348,8 +349,8 @@ func (*API) selfOrAdmin(c fiber.Ctx) error {
 	return c.Next()
 }
 
-// signOutEverywhere ends every login and token of a user, and their event
-// streams.
+// signOutEverywhere ends every login and token of a user. It also ends their
+// event streams.
 //
 // Parameters:
 //   - c: the request.
@@ -369,7 +370,7 @@ func (s *API) signOutEverywhere(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// decodeStrict decodes a JSON body, refusing unknown fields.
+// decodeStrict decodes a JSON body. It refuses unknown fields.
 //
 // Parameters:
 //   - body: the body.
@@ -389,7 +390,7 @@ func decodeStrict(body []byte, value any) error {
 	return nil
 }
 
-// subjectOf returns the user a path names, with "me" for the caller.
+// subjectOf returns the user a path names. "me" names the caller.
 //
 // Parameters:
 //   - c: the request.

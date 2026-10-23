@@ -27,8 +27,8 @@ type listeners struct {
 // pathProfiling is where pprof's handlers live.
 const pathProfiling = "/debug/pprof/"
 
-// openListeners binds the metrics listener, and the profiling listener when
-// one is configured.
+// openListeners binds the metrics listener. It also binds the profiling
+// listener when one is configured.
 //
 // Parameters:
 //   - ctx: cancellation for binding.
@@ -59,11 +59,11 @@ func (s *Service) openListeners(ctx context.Context, cfg *config.Serve) (listene
 	return bound, nil
 }
 
-// serveListeners serves the metrics and health checks, and pprof when its
-// listener is bound. A listener that fails stops the daemon.
+// serveListeners serves the metrics and health checks. It also serves pprof
+// when its listener is bound. A listener that fails stops the daemon.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept.
+//   - ctx: the daemon's context. Its values are kept.
 //   - bound: the bound listeners.
 //   - routes: the metrics and health handler.
 //   - stop: stops the daemon with a cause.
@@ -93,7 +93,7 @@ func (s *Service) serveListeners(
 // the daemon.
 //
 // Parameters:
-//   - ctx: the daemon's context, whose values are kept.
+//   - ctx: the daemon's context. Its values are kept.
 //   - listener: the bound listener.
 //   - routes: the handler.
 //   - stop: stops the daemon with a cause.
@@ -129,7 +129,7 @@ func (s *Service) serveHTTP(
 }
 
 // profiler returns pprof's handlers under [pathProfiling]. They go on a mux
-// of their own, never on the metrics listener.
+// of their own. They never go on the metrics listener.
 //
 // Returns:
 //   - [http.Handler]: the handlers.

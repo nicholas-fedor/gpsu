@@ -4,7 +4,7 @@
 package ui
 
 // DangerButton is a small form that posts to an action with the CSRF token.
-// Its outlined red button marks a change that ends something, such as a
+// Its outlined red button marks a change that ends something such as a
 // revoke.
 templ DangerButton(action templ.SafeURL, label, csrf string) {
 	<form method="post" action={ action }>

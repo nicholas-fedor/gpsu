@@ -12,7 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
-// Record is one SDR, header included.
+// Record is one SDR including its header.
 type Record struct {
 	// Data is the whole record.
 	Data []byte
@@ -21,8 +21,8 @@ type Record struct {
 	Header Header
 }
 
-// reader walks the repository under one reservation, shrinking its read size
-// when the BMC cannot return as many bytes.
+// reader walks the repository under one reservation. It shrinks its read
+// size when the BMC cannot return as many bytes.
 type reader struct {
 	// sender carries the requests.
 	sender ipmi.Sender
@@ -64,7 +64,7 @@ const (
 	reservationLength = 2
 
 	// initialChunk is the first read size. It fits the 32-byte limit common
-	// to BMC interfaces, so most records arrive in two reads.
+	// to BMC interfaces. Most records then arrive in two reads.
 	initialChunk = 32
 
 	// minChunk is the smallest read size tried before giving up.
@@ -73,7 +73,8 @@ const (
 	// maxReservations bounds how often a canceled reservation is renewed.
 	maxReservations = 8
 
-	// maxRecords bounds the walk, so a looping Next Record ID cannot hang it.
+	// maxRecords bounds the walk. A looping Next Record ID then cannot hang
+	// it.
 	maxRecords = 1024
 
 	// shrinkFactor divides a refused read size.
@@ -113,7 +114,7 @@ func Reserve(ctx context.Context, sender ipmi.Sender) (uint16, error) {
 //   - sender: the session that carries the requests.
 //
 // Returns:
-//   - []Record: the records, in repository order.
+//   - []Record: the records in repository order.
 //   - error: a send or completion code error, [ErrRepository] for a walk that
 //     cannot finish, or [ErrMalformedRecord] for a bad response.
 func ReadRepository(ctx context.Context, sender ipmi.Sender) ([]Record, error) {
@@ -211,8 +212,8 @@ func (r *reader) getSDR(ctx context.Context, id uint16, offset, count int) (uint
 	return binary.LittleEndian.Uint16(data), data[nextIDLength:], nil
 }
 
-// read returns up to want bytes of a record, retrying with smaller reads or a
-// new reservation as the BMC asks.
+// read returns up to want bytes of a record. It retries with smaller reads or
+// a new reservation as the BMC asks.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -222,7 +223,7 @@ func (r *reader) getSDR(ctx context.Context, id uint16, offset, count int) (uint
 //
 // Returns:
 //   - uint16: the next record ID.
-//   - []byte: the bytes read, at least one.
+//   - []byte: the bytes read. There is at least one.
 //   - error: a send or completion code error the retries cannot fix.
 func (r *reader) read(ctx context.Context, id uint16, offset, want int) (uint16, []byte, error) {
 	for {
@@ -262,7 +263,7 @@ func (r *reader) read(ctx context.Context, id uint16, offset, want int) (uint16,
 //   - id: the record ID.
 //   - offset: the offset into the record.
 //   - length: the number of bytes to read.
-//   - data: the bytes read so far, to append to.
+//   - data: the bytes read so far. New bytes are appended to them.
 //
 // Returns:
 //   - uint16: the next record ID from the first read.
@@ -289,7 +290,7 @@ func (r *reader) readRange(ctx context.Context, id uint16, offset, length int, d
 	return next, data, nil
 }
 
-// record reads one record: its header first, then its body.
+// record reads one record. It reads the header first and then the body.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -318,7 +319,7 @@ func (r *reader) record(ctx context.Context, id uint16) (Record, uint16, error) 
 	return Record{Data: data, Header: header}, next, nil
 }
 
-// reserve takes a new reservation, within the renewal limit.
+// reserve takes a new reservation within the renewal limit.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -348,7 +349,7 @@ func (r *reader) reserve(ctx context.Context) error {
 //   - cause: the refused read's error.
 //
 // Returns:
-//   - error: cause, wrapped in [ErrRepository], when the refused size was
+//   - error: cause wrapped in [ErrRepository] when the refused size was
 //     already the smallest.
 func (r *reader) shrink(refused int, cause error) error {
 	if refused <= minChunk {

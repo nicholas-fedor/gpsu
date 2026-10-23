@@ -44,7 +44,7 @@ type Logger interface {
 	//   - args: key-value pairs.
 	Debug(ctx context.Context, msg string, args ...any)
 
-	// Info records a change worth knowing about, such as a mode change.
+	// Info records a change worth knowing about such as a mode change.
 	//
 	// Parameters:
 	//   - ctx: the request scope.
@@ -61,7 +61,7 @@ type Logger interface {
 	Warn(ctx context.Context, msg string, args ...any)
 }
 
-// Recorder receives every tick's sample, such as for metrics.
+// Recorder receives every tick's sample for uses such as metrics.
 type Recorder interface {
 	// Record takes one sample. It must not keep the pointer.
 	//
@@ -206,7 +206,7 @@ var (
 // New returns a controller for one server.
 //
 // Parameters:
-//   - cfg: the server's configuration, copied into the controller.
+//   - cfg: the server's configuration. The controller keeps a copy.
 //   - session: the session to the server's BMC.
 //   - log: records what the controller does.
 //   - recorder: receives every sample.
@@ -240,7 +240,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 // Curve returns the curve the controller runs.
 //
 // Returns:
-//   - curve.Curve: a copy of the curve set, or of the configured one.
+//   - curve.Curve: a copy of the curve set or of the configured one.
 func (c *Controller) Curve() curve.Curve {
 	if active := c.curve.Load(); active != nil {
 		return slices.Clone(*active)
@@ -305,8 +305,8 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
-// SetCurve replaces the curve, taking effect at the next tick. The hard
-// limits still govern every speed it gives.
+// SetCurve replaces the curve. The new curve takes effect at the next tick.
+// The hard limits still govern every speed it gives.
 //
 // Parameters:
 //   - replacement: the curve, or nil for the configured one.
@@ -334,7 +334,8 @@ func (c *Controller) SetCurve(replacement curve.Curve) error {
 	return nil
 }
 
-// SetOverride replaces the override, taking effect at the next tick.
+// SetOverride replaces the override. The new override takes effect at the
+// next tick.
 //
 // Parameters:
 //   - override: the override, or nil to clear it.
@@ -363,7 +364,7 @@ func (c *Controller) SetOverride(override *Override) error {
 // then governs the command and sends it.
 //
 // When ctx ends during the read, the tick stops there without sending or
-// recording anything. The controller is stopping, and the failed read is not a
+// recording anything. The controller is stopping. The failed read is not a
 // reason to hand off.
 //
 // Parameters:
@@ -407,7 +408,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	return sample
 }
 
-// act sends a due command, or only records it in observe mode.
+// act sends a due command. In observe mode it only records it.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -442,7 +443,7 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 	}
 }
 
-// activeOverride returns the override in effect, clearing one that has
+// activeOverride returns the override in effect. It clears one that has
 // expired.
 //
 // Parameters:
@@ -468,10 +469,10 @@ func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Overrid
 	return nil
 }
 
-// debugTick records what a tick read and decided, for diagnosing the control
-// loop. Each reading is keyed by its sensor's name and number, since sensors
-// can share a name. It holds no secret. The governed percent beside the policy's shows
-// where a hard limit clamped the speed.
+// debugTick records what a tick read and decided. The record helps diagnose
+// the control loop. Each reading is keyed by its sensor's name and number.
+// Sensors can share a name. It holds no secret. The governed percent beside
+// the policy's shows where a hard limit clamped the speed.
 //
 // Parameters:
 //   - ctx: the request scope.
@@ -549,11 +550,11 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 }
 
 // release gives fan control back to the iDRAC unless observing. It then
-// closes the session. It runs with its own deadline, since ctx has usually
+// closes the session. It runs with its own deadline. By then ctx has usually
 // ended.
 //
 // Parameters:
-//   - ctx: the loop's context, whose values are kept.
+//   - ctx: the loop's context. Its values are kept.
 func (c *Controller) release(ctx context.Context) {
 	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
@@ -574,7 +575,7 @@ func (c *Controller) release(ctx context.Context) {
 	}
 }
 
-// send gives fan control to the iDRAC, or takes it and sets the speed.
+// send gives fan control to the iDRAC or takes it and sets the speed.
 // Taking control is sent with every speed. That way a BMC that reset is taken
 // over again.
 //
@@ -607,7 +608,7 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 	return nil
 }
 
-// sensorKey names a sensor by its name and number, such as "Temp #14".
+// sensorKey names a sensor by its name and number such as "Temp #14".
 //
 // Parameters:
 //   - name: the sensor's name.

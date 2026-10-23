@@ -27,8 +27,8 @@ func TestAuthenticateSignedOut(t *testing.T) {
 	assert.Contains(t, body, "sign in first")
 }
 
-// TestBearer covers command-line tokens. Roles come from groups, and no
-// session or CSRF token is needed. A user never seen in a browser is refused.
+// TestBearer covers command-line tokens. Roles come from groups. No session
+// or CSRF token is needed. A user never seen in a browser is refused.
 // A failed token never falls back to the session.
 func TestBearer(t *testing.T) {
 	t.Parallel()
@@ -63,8 +63,8 @@ func TestBearer(t *testing.T) {
 	}
 }
 
-// TestPersonalToken covers a personal API token: its owner's role, and only
-// reads while the role's tokens may only read.
+// TestPersonalToken covers a personal API token. It has its owner's role. It
+// only reads while the role's tokens may only read.
 func TestPersonalToken(t *testing.T) {
 	t.Parallel()
 
@@ -94,8 +94,8 @@ func TestPersonalToken(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, status)
 }
 
-// TestReadOnlyToken covers a token that may only read: reads pass, and a
-// change is refused before it runs.
+// TestReadOnlyToken covers a token that may only read. Reads pass. A change
+// is refused before it runs.
 func TestReadOnlyToken(t *testing.T) {
 	t.Parallel()
 
@@ -116,8 +116,8 @@ func TestReadOnlyToken(t *testing.T) {
 	assert.Contains(t, body, "may only read")
 }
 
-// TestSignedIn covers a page: a browser without a session is sent to sign
-// in and back, and a signed-in one gets the page until its login ends.
+// TestSignedIn covers a page. A browser without a session is sent to sign in
+// and back. A signed-in one gets the page until its login ends.
 func TestSignedIn(t *testing.T) {
 	t.Parallel()
 

@@ -16,7 +16,7 @@ import (
 
 // warnings keeps the warnings a notifier logs.
 type warnings struct {
-	// messages are the warnings, oldest first.
+	// messages holds the warnings from oldest to newest.
 	messages []string
 
 	// mu guards messages.
@@ -36,7 +36,8 @@ func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
 	w.messages = append(w.messages, msg)
 }
 
-// newNotifier returns a notifier with one target, a fake Gotify.
+// newNotifier returns a notifier with one target. The target is a fake
+// Gotify.
 //
 // Parameters:
 //   - t: the test.
@@ -73,7 +74,7 @@ func TestNotifyFilters(t *testing.T) {
 	assert.Len(t, notifier.workers["phone"].queue, 2)
 }
 
-// TestNotifyDrops covers a full queue. The event is dropped and counted, and
+// TestNotifyDrops covers a full queue. The event is dropped and counted.
 // Notify never blocks.
 func TestNotifyDrops(t *testing.T) {
 	t.Parallel()
@@ -114,7 +115,7 @@ func TestRun(t *testing.T) {
 }
 
 // TestDeliverRateLimit covers the rate limit. A burst passes. The next
-// event is held back, and the next one sent says how many were.
+// event is held back. The next one sent says how many were.
 func TestDeliverRateLimit(t *testing.T) {
 	t.Parallel()
 
@@ -138,8 +139,8 @@ func TestDeliverRateLimit(t *testing.T) {
 	assert.Zero(t, target.held)
 }
 
-// TestTake covers the rate limit's bucket. It holds a burst, refills one
-// send for each refill period, and never holds more than a burst.
+// TestTake covers the rate limit's bucket. It holds a burst. It refills one
+// send for each refill period. It never holds more than a burst.
 func TestTake(t *testing.T) {
 	t.Parallel()
 
@@ -161,7 +162,7 @@ func TestTake(t *testing.T) {
 	assert.False(t, bucket.take(start.Add(100*refill)))
 }
 
-// TestDeliverRetries covers a send that fails. It is tried once more, and a
+// TestDeliverRetries covers a send that fails. It is tried once more. A
 // second failure is logged.
 func TestDeliverRetries(t *testing.T) {
 	t.Parallel()
@@ -231,8 +232,8 @@ func TestSet(t *testing.T) {
 	assert.Contains(t, notifier.workers, "team", "a failed Set changes nothing")
 }
 
-// TestSend covers sending to a target at once, outside its queue, as a test
-// from the web UI does.
+// TestSend covers sending to a target at once outside its queue. A test from
+// the web UI sends this way.
 func TestSend(t *testing.T) {
 	t.Parallel()
 

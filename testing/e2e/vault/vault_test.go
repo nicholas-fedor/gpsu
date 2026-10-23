@@ -6,10 +6,10 @@
 // Package vault_test runs gpsu's Vault client against real Vault and OpenBao
 // servers.
 //
-// The client is written here from Vault's API documentation. Its unit tests
-// run against a fake of that API, which shares the client's reading of it.
-// These tests check that reading against the servers themselves. Each server
-// runs in development mode in a container, so the tests need Docker.
+// The client is written here from Vault's API documentation. Its unit tests run
+// against a fake of that API. The fake shares the client's reading of it. These
+// tests check that reading against the servers themselves. Each server runs in
+// development mode in a container. The tests therefore need Docker.
 package vault_test
 
 import (
@@ -31,7 +31,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// servers are the images the tests run against, one of each implementation.
+// servers are the images the tests run against. There is one of each
+// implementation.
 var servers = map[string]string{
 	"vault":   "hashicorp/vault:2.2.0@sha256:e0acd3c681bdf57f002d7214e5d050b876e1704678005c6b0406dd96a65be919",
 	"openbao": "quay.io/openbao/openbao:2.7.1@sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf",

@@ -22,7 +22,7 @@ type Filter struct {
 	// Href links to the list with this filter.
 	Href string
 
-	// Label names it, with its count, such as "Admins 1".
+	// Label names it with its count. An example is "Admins 1".
 	Label string
 
 	// Active marks the filter shown.
@@ -43,13 +43,13 @@ type Row struct {
 	// Email is their email address, or "".
 	Email string
 
-	// Role names their role, such as "Operator", or "No role".
+	// Role names their role, or "No role". An example is "Operator".
 	Role string
 
 	// RoleNote says where the role comes from.
 	RoleNote string
 
-	// Status says whether they may sign in, such as "Active".
+	// Status says whether they may sign in. An example is "Active".
 	Status string
 
 	// LastSeen says when they were last seen.

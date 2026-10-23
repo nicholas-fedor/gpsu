@@ -31,7 +31,7 @@ const adminHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5t
 // tokenField finds the CSRF token in a page's form.
 var tokenField = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
 
-// newLocalFixture returns a fixture with one local admin, "admin".
+// newLocalFixture returns a fixture with one local admin named "admin".
 //
 // Parameters:
 //   - t: the test.
@@ -51,7 +51,7 @@ func newLocalFixture(t *testing.T, withProvider bool) *fixture {
 	return newFixtureWith(t, siteURL, withProvider, local)
 }
 
-// passwordSignIn loads the sign-in page, then posts its form.
+// passwordSignIn loads the sign-in page. It then posts the page's form.
 //
 // Parameters:
 //   - t: the test.
@@ -77,8 +77,8 @@ func (f *fixture) passwordSignIn(t *testing.T, username, typed, next string) (re
 }
 
 // TestPasswordSignIn covers a local account's sign-in from the page to a
-// signed-in request. The session ID changes, the browser lands where it
-// asked, and the sign-in is audited under the account's subject. A browser
+// signed-in request. The session ID changes. The browser lands where it
+// asked. The sign-in is audited under the account's subject. A browser
 // already signed in skips the page.
 func TestPasswordSignIn(t *testing.T) {
 	t.Parallel()
@@ -165,7 +165,7 @@ func TestPasswordSignInDisabled(t *testing.T) {
 	response, _ := fix.passwordSignIn(t, "admin", adminPassword, "/")
 	require.Equal(t, http.StatusSeeOther, response.StatusCode)
 
-	// Another admin, so disabling this one leaves gpsu an admin.
+	// Another admin keeps gpsu with an admin after this one is disabled.
 	_, _, err := fix.store.SeeUser(t.Context(), store.Sighting{
 		Subject: "local:other", Name: "other", Email: "", GroupRole: string(auth.RoleAdmin),
 	}, time.Now())
@@ -183,7 +183,7 @@ func TestPasswordSignInDisabled(t *testing.T) {
 
 // TestLocalOnlyRoutes covers local accounts without a provider. The page
 // offers no provider. The provider's routes are absent. The command line
-// lists no clients, and a provider's token is refused.
+// lists no clients. A provider's token is refused.
 func TestLocalOnlyRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -206,8 +206,7 @@ func TestLocalOnlyRoutes(t *testing.T) {
 }
 
 // TestLocalWithProvider covers local accounts beside a provider. The page
-// offers the provider under a generic name, and /auth/oidc starts its
-// sign-in.
+// offers the provider under a generic name. /auth/oidc starts its sign-in.
 func TestLocalWithProvider(t *testing.T) {
 	t.Parallel()
 

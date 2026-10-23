@@ -118,7 +118,7 @@ func (s *Page) tokens(c fiber.Ctx, view *frame.Page) (*accountUI.Tokens, error) 
 	return card, nil
 }
 
-// accessLabel names what a role's tokens may do, for a token's details.
+// accessLabel names what a role's tokens may do. A token's details show it.
 //
 // Parameters:
 //   - policy: the role's policy.

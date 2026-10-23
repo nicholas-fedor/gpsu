@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-// File is a secret kept in a file, such as a mounted Docker or Kubernetes
-// secret. It is read again each time it is resolved. A secret rotated in the
-// file therefore takes effect at its next use.
+// File is a secret kept in a file. One example is a mounted Docker or
+// Kubernetes secret. It is read again each time it is resolved. A secret
+// rotated in the file therefore takes effect at its next use.
 type File struct {
 	// Read reads the file.
 	Read func(name string) ([]byte, error)

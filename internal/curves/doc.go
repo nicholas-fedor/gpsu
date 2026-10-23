@@ -8,9 +8,9 @@
 // admin may also roll back to any earlier revision or to the configured
 // curve. Learning lets gpsu propose revisions from a server's readings. It
 // is off until an admin turns it on for a server. Pinning keeps a server's
-// curve as it is, so learning proposes nothing for it.
+// curve as it is. Learning then proposes nothing for it.
 //
 // A change reaches the server's controller first. The controller refuses a
-// curve its policy cannot run, so nothing is stored for it. The hard limits
-// govern every speed a curve gives, whatever revision runs.
+// curve its policy cannot run. Nothing is stored for such a curve. The hard
+// limits govern every speed a curve gives. That holds whatever revision runs.
 package curves

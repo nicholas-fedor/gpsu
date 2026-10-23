@@ -17,8 +17,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
-// iDRAC8 is a report shaped like an iDRAC8 on firmware 2.86, with no sensors
-// or power reading.
+// iDRAC8 is a report shaped like an iDRAC8 on firmware 2.86. It has no
+// sensors or power reading.
 var iDRAC8 = Report{
 	Power:   nil,
 	Address: "idrac.example",
@@ -86,8 +86,8 @@ func TestRenderUnknownManufacturer(t *testing.T) {
 	assert.Contains(t, Render(report), "Manufacturer  7154\n")
 }
 
-// TestWrite covers the rendered report reaching the stream, and a broken
-// stream being reported.
+// TestWrite covers the rendered report reaching the stream. It also covers a
+// broken stream being reported.
 func TestWrite(t *testing.T) {
 	t.Parallel()
 

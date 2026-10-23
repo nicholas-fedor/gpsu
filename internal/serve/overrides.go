@@ -15,7 +15,7 @@ import (
 )
 
 // overrideBook applies overrides to the controllers and keeps them in the
-// store, so an override outlives a restart until it expires.
+// store. An override then outlives a restart until it expires.
 type overrideBook struct {
 	// store keeps the overrides.
 	store *store.Store
@@ -86,7 +86,7 @@ func (b *overrideBook) Get(server string) *control.Override {
 	return override
 }
 
-// Set stores a server's override, then applies it.
+// Set stores a server's override and then applies it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -121,7 +121,7 @@ func (b *overrideBook) Set(ctx context.Context, server string, override *control
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - log: records each override restored, and a failure to read them.
+//   - log: records each override restored and a failure to read them.
 func (b *overrideBook) restore(ctx context.Context, log control.Logger) {
 	stored, err := b.store.Overrides(ctx, b.now())
 	if err != nil {

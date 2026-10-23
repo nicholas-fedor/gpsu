@@ -12,7 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// Sink takes events, such as a [Notifier].
+// Sink takes events. [Notifier] implements it.
 type Sink interface {
 	// Notify takes one event. It must not block.
 	//
@@ -22,10 +22,10 @@ type Sink interface {
 }
 
 // Watch turns each server's control ticks into events. It reports a handoff
-// to the iDRAC at once, since it matters for safety. It reports sensors that
+// to the iDRAC at once. A handoff matters for safety. It reports sensors that
 // cannot be read once they fail twice in a row. It reports an override that
 // expired. [Watch.Check] reports a server whose control loop stopped
-// ticking, which no sample can show. Each alert sent is paired with a
+// ticking. No sample can show that. Each alert sent is paired with a
 // recovery once the server is back to normal.
 type Watch struct {
 	// sink takes the events.
@@ -43,7 +43,7 @@ type Watch struct {
 
 // serverState is what a watch remembers of one server.
 type serverState struct {
-	// lastTick is when the server last ticked, or when it was expected.
+	// lastTick is when the server last ticked or when it was expected.
 	lastTick time.Time
 
 	// silentSince is when the reported silence began, or the zero time for
@@ -135,8 +135,8 @@ func (w *Watch) Check(now time.Time) {
 	}
 }
 
-// Expect starts watching for a server's ticks, so a server that never ticks
-// is reported too.
+// Expect starts watching for a server's ticks. A server that never ticks
+// is then reported too.
 //
 // Parameters:
 //   - server: the server's name.
@@ -155,7 +155,7 @@ func (w *Watch) Expect(server string, interval time.Duration, now time.Time) {
 	state.interval, state.lastTick = interval, now
 }
 
-// Record reads one tick's sample. It only compares and queues, so it never
+// Record reads one tick's sample. It only compares and queues. It never
 // slows the tick.
 //
 // Parameters:
@@ -185,7 +185,7 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 //
 // Parameters:
 //   - server: the server's name.
-//   - sample: the tick's sample, for its time.
+//   - sample: the tick's sample. The event takes its time.
 //   - severity: how urgent it is.
 //   - title: the summary.
 //   - message: what happened.
@@ -200,7 +200,7 @@ func (w *Watch) event(server string, sample *control.Sample, severity Severity, 
 }
 
 // expired reports an override that ran out. An override cleared early is
-// the user's own act, so it is not reported.
+// the user's own act. It is not reported.
 //
 // Parameters:
 //   - server: the server's name.
@@ -247,11 +247,12 @@ func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 	return event
 }
 
-// handoff reports a handoff to the iDRAC that the policy decided, such as
-// for temperature, and the return to the curve. The governor also holds the
-// iDRAC in control for a while after failed reads. That hold is part of the
-// outage [Watch.readings] reports, so it is not a handoff here. An override
-// that hands control back is the user's own choice, and is not reported.
+// handoff reports a handoff to the iDRAC that the policy decided. One example
+// is a handoff for temperature. It also reports the return to the curve. The
+// governor also holds the iDRAC in control for a while after failed reads.
+// That hold is part of the outage [Watch.readings] reports. It is not a
+// handoff here. An override that hands control back is the user's own
+// choice. It is not reported.
 //
 // Parameters:
 //   - server: the server's name.
@@ -279,8 +280,8 @@ func (w *Watch) handoff(server string, state *serverState, sample *control.Sampl
 	}
 }
 
-// readings reports sensors that fail to read twice in a row, and their
-// recovery after three good reads.
+// readings reports sensors that fail to read twice in a row. It reports
+// their recovery after three good reads.
 //
 // Parameters:
 //   - server: the server's name.
@@ -313,7 +314,7 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 	}
 }
 
-// ticked notes a tick, and reports a control loop that runs again after a
+// ticked notes a tick. It reports a control loop that runs again after a
 // reported silence.
 //
 // Parameters:
@@ -335,7 +336,7 @@ func (w *Watch) ticked(server string, state *serverState, sample *control.Sample
 
 // unreadable describes sensors that cannot be read. gpsu then hands control
 // to the iDRAC. When that handback fails too, the fans stay at the last
-// speed gpsu set, which is critical.
+// speed gpsu set. That is critical.
 //
 // Parameters:
 //   - server: the server's name.
@@ -387,7 +388,7 @@ func reasonText(reason control.Reason) string {
 	}
 }
 
-// span describes a length of time in its two largest units, such as "2h 5m"
+// span describes a length of time in its two largest units such as "2h 5m"
 // or "45s".
 //
 // Parameters:

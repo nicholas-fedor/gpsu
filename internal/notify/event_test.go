@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSeverity covers naming and reading each severity in any case, and a
-// name that is not known.
+// TestSeverity covers naming and reading each severity in any case. It also
+// covers a name that is not known.
 func TestSeverity(t *testing.T) {
 	t.Parallel()
 

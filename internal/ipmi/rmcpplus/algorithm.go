@@ -27,7 +27,7 @@ type IntegrityAlgorithm uint8
 type ConfidentialityAlgorithm uint8
 
 // Algorithms is one authentication, integrity, and confidentiality algorithm.
-// An Open Session Request proposes them, and its response selects them.
+// An Open Session Request proposes them. Its response selects them.
 type Algorithms struct {
 	// Auth is the authentication algorithm used by the RAKP exchange.
 	Auth AuthAlgorithm
@@ -72,12 +72,12 @@ const (
 // Truncated lengths of the HMAC outputs. IPMI v2.0 rev 1.1 §13.28.1,
 // §13.28.1b, and §13.28.4.
 const (
-	// sha196Length is HMAC-SHA1-96 in bytes, used for the RAKP Message 4
-	// integrity check value and the session AuthCode of suite 3.
+	// sha196Length is the length of HMAC-SHA1-96 in bytes. Suite 3 uses it
+	// for the RAKP Message 4 integrity check value and the session AuthCode.
 	sha196Length = 12
 
-	// sha256128Length is HMAC-SHA256-128 in bytes, used for the same fields
-	// in suite 17.
+	// sha256128Length is the length of HMAC-SHA256-128 in bytes. Suite 17
+	// uses it for the same fields.
 	sha256128Length = 16
 )
 

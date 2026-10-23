@@ -24,7 +24,7 @@ func (s *Store) Setting(ctx context.Context, name string) (string, error) {
 	return s.document(ctx, "SELECT value FROM settings WHERE name = $1", name)
 }
 
-// PutSetting stores a setting's JSON document, replacing any stored before.
+// PutSetting stores a setting's JSON document. It replaces any stored before.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -46,7 +46,7 @@ func (s *Store) PutSetting(ctx context.Context, name, value string, at time.Time
 	return nil
 }
 
-// DeleteSetting deletes a setting, so its defaults apply again.
+// DeleteSetting deletes a setting. Its defaults then apply again.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -76,7 +76,7 @@ func (s *Store) Preferences(ctx context.Context, subject string) (string, error)
 	return s.document(ctx, "SELECT value FROM preferences WHERE subject = $1", subject)
 }
 
-// PutPreferences stores a user's preferences, replacing any stored before.
+// PutPreferences stores a user's preferences. It replaces any stored before.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -85,7 +85,7 @@ func (s *Store) Preferences(ctx context.Context, subject string) (string, error)
 //   - at: when they changed.
 //
 // Returns:
-//   - error: a failed statement, such as for a user never seen.
+//   - error: a failed statement such as one for a user never seen.
 func (s *Store) PutPreferences(ctx context.Context, subject, value string, at time.Time) error {
 	err := s.exec(ctx, s.db, `INSERT INTO preferences (subject, value, updated_ms) VALUES ($1, $2, $3)
 		ON CONFLICT (subject) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms`,
@@ -101,7 +101,7 @@ func (s *Store) PutPreferences(ctx context.Context, subject, value string, at ti
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - query: the query, taking one argument.
+//   - query: a query that takes one argument.
 //   - arg: the argument.
 //
 // Returns:

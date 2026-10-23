@@ -11,8 +11,8 @@ import (
 )
 
 // TestBackupSettings covers the backup settings. Left out, they take their
-// defaults. A time of day sets the daily backup, and "off" turns it off. A
-// time or a number kept that cannot apply is refused.
+// defaults. A time of day sets the daily backup. The value "off" turns it off.
+// A time or a number kept that cannot apply is refused.
 func TestBackupSettings(t *testing.T) {
 	t.Parallel()
 

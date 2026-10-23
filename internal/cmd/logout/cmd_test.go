@@ -14,8 +14,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/login/mocks"
 )
 
-// TestLogoutCommand covers forgetting the sign-in and saying so, and a
-// sign-in that cannot be forgotten.
+// TestLogoutCommand covers forgetting the sign-in and saying so. It also
+// covers a sign-in that cannot be forgotten.
 func TestLogoutCommand(t *testing.T) {
 	t.Parallel()
 

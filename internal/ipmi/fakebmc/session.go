@@ -21,8 +21,8 @@ const sessionIDLength = 4
 
 // handleSession answers an IPMI request inside an active session.
 //
-// Only authenticated, encrypted packets are accepted, as the negotiated suites
-// require.
+// Only authenticated and encrypted packets are accepted. The negotiated suites
+// require both.
 //
 // Parameters:
 //   - id: the packet's session ID.
@@ -103,7 +103,7 @@ func (s *Server) respond(id uint32, sess *session, req ipmi.Request) ipmi.Respon
 //
 // Parameters:
 //   - id: the session the request arrived in.
-//   - data: the request data, holding the session ID to close.
+//   - data: the request data that holds the session ID to close.
 //
 // Returns:
 //   - ipmi.Response: the response.
@@ -122,12 +122,13 @@ func (s *Server) closeSession(id uint32, data []byte) ipmi.Response {
 	return ipmi.Response{Data: nil, Code: ipmi.CompletionOK}
 }
 
-// setPrivilege changes the session's privilege level, up to the lower of the
-// user's limit and the session's maximum. IPMI v2.0 rev 1.1 §22.18.
+// setPrivilege changes the session's privilege level. The level is at most
+// the lower of the user's limit and the session's maximum. IPMI v2.0 rev 1.1
+// §22.18.
 //
 // Parameters:
 //   - sess: the session.
-//   - data: the request data, holding the requested level.
+//   - data: the request data that holds the requested level.
 //
 // Returns:
 //   - ipmi.Response: the response with the level now in effect.

@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// keysWithAES returns session keys whose AES key is key, for known-answer
-// tests that start from an AES key rather than a SIK.
+// keysWithAES returns session keys whose AES key is key. Known-answer tests
+// use it to start from an AES key rather than a SIK.
 //
 // Parameters:
 //   - t: the test.
@@ -31,8 +31,8 @@ func keysWithAES(t *testing.T, key []byte) *SessionKeys {
 }
 
 // TestDecryptKnownAnswers covers AES-CBC-128 payloads encrypted by another
-// implementation. One has a 16-byte pad, which a BMC whose AES-CBC always pads
-// sends for an aligned payload.
+// implementation. One has a 16-byte pad. A BMC whose AES-CBC always pads sends
+// that for an aligned payload.
 func TestDecryptKnownAnswers(t *testing.T) {
 	t.Parallel()
 

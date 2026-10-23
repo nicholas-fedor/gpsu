@@ -21,7 +21,7 @@ type Info struct {
 	BuildTime string
 }
 
-// Name is the program name, as the command tree and the version line show it.
+// Name is the program name that the command tree and the version line show.
 const Name = "gpsu"
 
 const (
@@ -48,8 +48,8 @@ var (
 
 // Current returns the build metadata for this binary.
 //
-// The Version field is the result of GetVersion, so a development build
-// reports the module version without mutating the Version variable.
+// The Version field is the result of GetVersion. A development build then
+// reports the module version. The Version variable stays unchanged.
 //
 // Returns:
 //   - Info: build metadata snapshot.
@@ -81,7 +81,7 @@ func GetVersion() string {
 	return info.Main.Version
 }
 
-// Write writes the version line, such as "gpsu v1.2.3".
+// Write writes the version line. One example is "gpsu v1.2.3".
 //
 // Parameters:
 //   - out: the stream to write to.

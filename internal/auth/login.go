@@ -47,7 +47,7 @@ var errNoIDToken = errors.New("token response has no ID token")
 //   - ctx: carries values. Discovery has its own deadline.
 //
 // Returns:
-//   - Login: the sign-in, with the URL to send the browser to.
+//   - Login: the sign-in with the URL to send the browser to.
 //   - error: [ErrUnavailable] while the provider cannot be reached.
 func (a *Authenticator) Begin(ctx context.Context) (Login, error) {
 	config, err := a.webConfig(ctx)
@@ -108,7 +108,7 @@ func (a *Authenticator) Finish(ctx context.Context, login Login, state, code str
 // Parameters:
 //   - ctx: carries values. Requests have their own deadline.
 //   - config: the web client's configuration.
-//   - login: the sign-in, for its PKCE verifier.
+//   - login: the sign-in that holds the PKCE verifier.
 //   - code: the authorization code.
 //
 // Returns:

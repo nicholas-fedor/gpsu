@@ -39,9 +39,9 @@ type Override struct {
 	TokenAccess TokenAccess `json:"tokenAccess,omitempty"`
 }
 
-// Table is every role's policy and the limits, as they apply now.
+// Table is every role's policy and the limits as they apply now.
 type Table struct {
-	// Policies are each role's policy, from viewer to admin.
+	// Policies are each role's policy in order from viewer to admin.
 	Policies []Policy `json:"policies"`
 
 	// Limits are the limits.
@@ -90,7 +90,7 @@ const (
 // keyError is the log key of an error.
 const keyError = "error"
 
-// roles are the roles, from the least to the most a user may do.
+// roles are the roles in order from the least to the most a user may do.
 var roles = []auth.Role{auth.RoleViewer, auth.RoleOperator, auth.RoleAdmin}
 
 // ErrInvalid reports settings an admin may not save.
@@ -107,8 +107,8 @@ func New(cfg Config) *Service {
 	return &Service{settings: atomic.Pointer[Settings]{}, cfg: cfg}
 }
 
-// Forget drops the cached settings, so the next read loads them again. A
-// restore that replaces the stored settings calls it.
+// Forget drops the cached settings. The next read loads them again. A restore
+// that replaces the stored settings calls it.
 func (s *Service) Forget() {
 	s.settings.Store(nil)
 }
@@ -156,7 +156,7 @@ func (s *Service) Policy(ctx context.Context, role auth.Role) (Policy, error) {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - actor: the admin, for the audit log.
+//   - actor: the admin the audit log names.
 //
 // Returns:
 //   - error: a failed statement.
@@ -176,7 +176,7 @@ func (s *Service) Reset(ctx context.Context, actor string) error {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - actor: the admin, for the audit log.
+//   - actor: the admin the audit log names.
 //   - settings: the changes.
 //
 // Returns:
@@ -204,7 +204,7 @@ func (s *Service) Save(ctx context.Context, actor string, settings Settings) err
 	return nil
 }
 
-// Table returns every role's policy and the limits, for the Access page.
+// Table returns every role's policy and the limits for the Access page.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -234,7 +234,7 @@ func (s *Service) Table(ctx context.Context) (Table, error) {
 	return table, nil
 }
 
-// audit records a change, logging a failure to record it.
+// audit records a change. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -250,8 +250,8 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 	}
 }
 
-// load returns the stored settings, reading them once. Settings that cannot
-// be decoded are logged and replaced by the defaults, which lock down.
+// load returns the stored settings. It reads them only once. Settings that
+// cannot be decoded are logged. The defaults replace them and lock down.
 //
 // Parameters:
 //   - ctx: cancellation.

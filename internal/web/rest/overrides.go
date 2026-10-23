@@ -81,7 +81,7 @@ type Defaults interface {
 	Overrides(ctx context.Context) (defaults.Overrides, error)
 }
 
-// OverrideChoices are the override choices, as /api/v1/overrides shows
+// OverrideChoices are the override choices as /api/v1/overrides shows
 // them. Each duration is written like "2h0m0s".
 type OverrideChoices struct {
 	// Start is the duration an override starts with.
@@ -93,7 +93,7 @@ type OverrideChoices struct {
 	// HandAll is how long handing every server to the iDRAC lasts.
 	HandAll string `json:"handAll"`
 
-	// Presets are the durations offered, from the shortest.
+	// Presets are the durations offered from the shortest.
 	Presets []string `json:"presets"`
 }
 
@@ -103,8 +103,8 @@ type OverrideRequest struct {
 	// iDRAC.
 	Kind control.OverrideKind `json:"kind"`
 
-	// Duration is how long the override lasts, such as "30m". It is at most
-	// the longest an override may last, which is a day unless changed.
+	// Duration is how long the override lasts. An example is "30m". It is at
+	// most the longest an override may last. That is a day unless changed.
 	Duration string `json:"duration"`
 
 	// Percent is the fixed speed.
@@ -234,7 +234,7 @@ func actorOf(c fiber.Ctx) overrides.Actor {
 }
 
 // overrideError maps an override failure to its response. A refusal says
-// why, such as the longest an override may last.
+// why. One reason is the longest an override may last.
 //
 // Parameters:
 //   - err: the failure.

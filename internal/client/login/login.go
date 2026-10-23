@@ -37,12 +37,12 @@ type Session struct {
 }
 
 // Loginer signs the command line in and out. [Service] implements it. The
-// login and logout commands take it, so they can be tested with a fake.
+// login and logout commands take it. They can then be tested with a fake.
 type Loginer interface {
 	// Login signs in to a gpsu server and keeps the sign-in.
 	//
 	// Parameters:
-	//   - ctx: cancellation, such as the user giving up.
+	//   - ctx: cancellation such as the user giving up.
 	//   - server: the gpsu server.
 	//   - prompt: where to tell the user what to open and enter.
 	//
@@ -110,7 +110,7 @@ func New(store *credentials.Store, httpClient *http.Client) *Service {
 // names the client. The tokens are checked against it before they are kept.
 //
 // Parameters:
-//   - ctx: cancellation, such as the user giving up.
+//   - ctx: cancellation such as the user giving up.
 //   - server: the gpsu server.
 //   - prompt: where to tell the user what to open and enter.
 //
@@ -166,8 +166,8 @@ func (s *Service) Login(ctx context.Context, server *url.URL, prompt io.Writer) 
 	return Session{Server: signedIn.Server, Name: me.User.Name, Role: me.User.Role}, nil
 }
 
-// Logout forgets the sign-in. Nothing is sent, so the tokens stay valid at
-// the provider until they expire.
+// Logout forgets the sign-in. Nothing is sent. The tokens therefore stay
+// valid at the provider until they expire.
 //
 // Returns:
 //   - string: the server signed out of, or "" when none was signed in.
@@ -190,7 +190,7 @@ func (s *Service) Logout() (string, error) {
 // It then waits for them to approve it.
 //
 // Parameters:
-//   - ctx: cancellation, with the HTTP client.
+//   - ctx: cancellation. It also carries the HTTP client.
 //   - cfg: the client and the provider's endpoints.
 //   - prompt: where to tell the user.
 //

@@ -18,8 +18,8 @@ import (
 const adminHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
 // TestLoadServeLocal covers an API with local accounts and no identity
-// provider. Each account keeps its role. A hash from a file is read now,
-// and one in Vault is left for startup. No roles block is needed.
+// provider. Each account keeps its role. A hash from a file is read now. One
+// in Vault is left for startup. No roles block is needed.
 func TestLoadServeLocal(t *testing.T) {
 	t.Parallel()
 
@@ -51,7 +51,7 @@ api:
 }
 
 // TestLoadServeLocalAndProvider covers local accounts beside an identity
-// provider, whose name labels its button.
+// provider. The provider's name labels its button.
 func TestLoadServeLocalAndProvider(t *testing.T) {
 	t.Parallel()
 
@@ -72,8 +72,8 @@ func TestLoadServeLocalAndProvider(t *testing.T) {
 	assert.Len(t, serve.API.Local.Users, 1)
 }
 
-// TestLoadServeLocalRejects covers each invalid local account, and an API
-// with no way to sign in.
+// TestLoadServeLocalRejects covers each invalid local account. It also covers
+// an API with no way to sign in.
 func TestLoadServeLocalRejects(t *testing.T) {
 	t.Parallel()
 

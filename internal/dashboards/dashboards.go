@@ -76,7 +76,7 @@ type Draft struct {
 	Shared bool `json:"shared"`
 }
 
-// Caller is the user acting, and what their role may do.
+// Caller is the user acting and what their role may do.
 type Caller struct {
 	// Access is what their role may do.
 	Access access.Policy
@@ -94,7 +94,7 @@ type Service struct {
 // DefaultID is the ID of the built-in dashboard.
 const DefaultID = "default"
 
-// Admins' bounds, which the limits do not apply to.
+// Admins have their own bounds. The limits do not apply to them.
 const (
 	// adminDashboards is the most dashboards an admin may own.
 	adminDashboards = 50
@@ -105,7 +105,7 @@ const (
 	// adminSeries is the most series an admin's chart may draw.
 	adminSeries = 24
 
-	// maxName is the longest dashboard name, in characters.
+	// maxName is the longest dashboard name in characters.
 	maxName = 60
 )
 
@@ -355,7 +355,7 @@ func (s *Service) Update(ctx context.Context, caller Caller, id string, draft Dr
 	return s.view(caller, &stored)
 }
 
-// audit records a change, logging a failure to record it.
+// audit records a change. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -371,7 +371,7 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 	}
 }
 
-// builtIn returns the built-in dashboard, which no one may change.
+// builtIn returns the built-in dashboard. No one may change it.
 //
 // Returns:
 //   - Dashboard: the dashboard.

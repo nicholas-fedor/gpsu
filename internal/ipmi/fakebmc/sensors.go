@@ -122,8 +122,8 @@ func (s *Server) getSDR(data []byte) ipmi.Response {
 	return s.slice(records, index, offset, count)
 }
 
-// checkReservation validates the reservation of a partial read, and cancels it
-// while [Config.ReservationCancels] asks for more cancellations.
+// checkReservation validates the reservation of a partial read. It cancels the
+// reservation while [Config.ReservationCancels] asks for more cancellations.
 //
 // Parameters:
 //   - reservation: the request's reservation ID.
@@ -146,7 +146,7 @@ func (s *Server) checkReservation(reservation uint16) ipmi.CompletionCode {
 	return ipmi.CompletionOK
 }
 
-// slice returns a byte range of one record, honoring [Config.MaxSDRRead].
+// slice returns a byte range of one record. It honors [Config.MaxSDRRead].
 //
 // Parameters:
 //   - records: the repository.
@@ -178,8 +178,8 @@ func (s *Server) slice(records [][]byte, index, offset, count int) ipmi.Response
 	return ok(append(binary.LittleEndian.AppendUint16(nil, next), record[offset:offset+count]...))
 }
 
-// reserve answers Reserve SDR Repository with a new reservation, which
-// cancels the last one. IPMI v2.0 rev 1.1 §33.11.
+// reserve answers Reserve SDR Repository with a new reservation. It cancels
+// the last one. IPMI v2.0 rev 1.1 §33.11.
 //
 // Parameters:
 //   - data: unused request data.
@@ -192,7 +192,7 @@ func (s *Server) reserve(_ []byte) ipmi.Response {
 	return ok(binary.LittleEndian.AppendUint16(nil, s.reservation))
 }
 
-// repository returns every record, with record IDs numbered from 1.
+// repository returns every record with record IDs numbered from 1.
 //
 // Returns:
 //   - [][]byte: the records.
@@ -218,7 +218,7 @@ func (s *Server) repository() [][]byte {
 // sensorReading answers Get Sensor Reading. IPMI v2.0 rev 1.1 §35.14.
 //
 // Parameters:
-//   - data: the request data, holding the sensor number.
+//   - data: the request data that holds the sensor number.
 //
 // Returns:
 //   - ipmi.Response: the reading, status, and threshold status.

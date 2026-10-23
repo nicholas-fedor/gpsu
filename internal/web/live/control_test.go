@@ -12,8 +12,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
-// TestControlOf covers who controls the fans in each state, the failed read
-// and observe mode winning over an override.
+// TestControlOf covers who controls the fans in each state. The failed read
+// and observe mode win over an override.
 func TestControlOf(t *testing.T) {
 	t.Parallel()
 

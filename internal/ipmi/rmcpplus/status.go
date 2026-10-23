@@ -77,7 +77,7 @@ const (
 	StatusUnauthorizedGUID StatusCode = 0x0E
 
 	// StatusInvalidIntegrityCheck means an integrity check value or
-	// authentication code did not match, such as for a wrong password.
+	// authentication code did not match. A wrong password is one cause.
 	StatusInvalidIntegrityCheck StatusCode = 0x0F
 
 	// StatusInvalidConfidentialityAlgorithm means the confidentiality

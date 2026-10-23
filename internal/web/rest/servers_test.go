@@ -67,8 +67,8 @@ func TestServerStatus(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestHistory covers a server's history. It returns raw ticks by default, and
-// summaries past a day or when asked. Bad spans and resolutions are refused.
+// TestHistory covers a server's history. It returns raw ticks by default. It
+// returns summaries past a day or when asked. Bad spans and resolutions are refused.
 func TestHistory(t *testing.T) {
 	t.Parallel()
 
@@ -101,8 +101,8 @@ func TestHistory(t *testing.T) {
 	}
 }
 
-// TestAuditLog covers the audit log: admins only, with the limit kept in
-// bounds and a failed read reported.
+// TestAuditLog covers the audit log. Only admins read it. The limit is kept
+// in bounds. A failed read is reported.
 func TestAuditLog(t *testing.T) {
 	t.Parallel()
 

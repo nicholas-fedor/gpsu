@@ -21,8 +21,8 @@ const (
 	DateLayout = time.DateOnly
 )
 
-// browsers name a browser from its User-Agent, checked in order. Edge and
-// Chrome both claim Safari, so they come first.
+// browsers name a browser from its User-Agent. They are checked in order. Edge
+// and Chrome both claim Safari. They come first.
 var browsers = []struct {
 	// token is what the User-Agent holds.
 	token string
@@ -33,8 +33,8 @@ var browsers = []struct {
 	{"Edg/", "Edge"}, {"Firefox/", "Firefox"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"},
 }
 
-// systems name an operating system from a User-Agent, checked in order.
-// Android claims Linux and iOS claims Mac OS X. They come first.
+// systems name an operating system from a User-Agent. They are checked in
+// order. Android claims Linux and iOS claims Mac OS X. They come first.
 var systems = []struct {
 	// token is what the User-Agent holds.
 	token string
@@ -125,7 +125,7 @@ func Tokens(tokens []users.Token, preferences *users.Preferences, now time.Time,
 	return rows
 }
 
-// clientOf names what signed in, such as "Firefox on Linux".
+// clientOf names what signed in. An example is "Firefox on Linux".
 //
 // Parameters:
 //   - login: the login.

@@ -16,13 +16,13 @@ type Login struct {
 	// Created is when it began.
 	Created time.Time
 
-	// LastSeen is when it was last used, to within a minute.
+	// LastSeen is when it was last used. It is exact to within a minute.
 	LastSeen time.Time
 
 	// Expires is when it ends.
 	Expires time.Time
 
-	// ID identifies it. It is random, and is not the session cookie.
+	// ID identifies it. It is random. It is not the session cookie.
 	ID string
 
 	// Subject is the user.
@@ -56,7 +56,7 @@ const (
 	LoginCLI = "cli"
 )
 
-// loginColumns are a login's columns, in Login's scan order.
+// loginColumns are a login's columns in Login's scan order.
 const loginColumns = `id, subject, kind, issuer, login_key, user_agent, address, created_ms, last_seen_ms,
 	expires_ms, revoked`
 
@@ -66,11 +66,11 @@ const loginColumns = `id, subject, kind, issuer, login_key, user_agent, address,
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - login: the login, with a fresh ID used only when it is new.
+//   - login: the login. Its fresh ID is used only when it is new.
 //   - now: the current time.
 //
 // Returns:
-//   - Login: the login as stored, which may be revoked.
+//   - Login: the login as stored. It may be revoked.
 //   - error: a failed statement.
 func (s *Store) CLILogin(ctx context.Context, login *Login, now time.Time) (Login, error) {
 	err := s.exec(ctx, s.db, `INSERT INTO logins (id, subject, kind, issuer, login_key, user_agent, address,
@@ -129,7 +129,7 @@ func (s *Store) CreateLogin(ctx context.Context, login *Login) error {
 //   - id: the login's ID.
 //
 // Returns:
-//   - Login: the login, which may be revoked or expired.
+//   - Login: the login. It may be revoked or expired.
 //   - bool: false when there is no such login.
 //   - error: a failed query.
 func (s *Store) Login(ctx context.Context, id string) (Login, bool, error) {
@@ -147,8 +147,8 @@ func (s *Store) Login(ctx context.Context, id string) (Login, bool, error) {
 	return login, true, nil
 }
 
-// Logins returns a user's logins that are neither revoked nor expired,
-// newest first.
+// Logins returns a user's logins that are neither revoked nor expired. They
+// come newest first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -208,7 +208,8 @@ func (s *Store) RevokeLogin(ctx context.Context, id string) error {
 	return nil
 }
 
-// TouchLogin records that a login was used, at most once per minute.
+// TouchLogin records that a login was used. It writes at most once per
+// minute.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -230,7 +231,7 @@ func (s *Store) TouchLogin(ctx context.Context, id string, now time.Time) error 
 // scanLogin reads a login's columns.
 //
 // Parameters:
-//   - row: the row, from a query selecting loginColumns.
+//   - row: a row from a query that selects loginColumns.
 //
 // Returns:
 //   - Login: the login.

@@ -9,7 +9,7 @@ import (
 	"slices"
 )
 
-// RAKP1 is RAKP Message 1, sent by the remote console.
+// RAKP1 is RAKP Message 1. The remote console sends it.
 //
 // See IPMI v2.0 rev 1.1 §13.20, Table 13-11.
 type RAKP1 struct {
@@ -17,7 +17,7 @@ type RAKP1 struct {
 	// characters.
 	Username string
 
-	// ConsoleRandom is the remote console random number, RM.
+	// ConsoleRandom is the remote console random number (RM).
 	ConsoleRandom [RandomLength]byte
 
 	// BMCSessionID is the managed system session ID.
@@ -26,12 +26,12 @@ type RAKP1 struct {
 	// Tag matches RAKP Message 2 to this message.
 	Tag uint8
 
-	// Role is the requested maximum privilege level, with
-	// [RoleNameOnlyLookup] set for a name-only lookup.
+	// Role is the requested maximum privilege level. A name-only lookup also
+	// sets [RoleNameOnlyLookup].
 	Role uint8
 }
 
-// RAKP2 is RAKP Message 2, sent by the BMC.
+// RAKP2 is RAKP Message 2. The BMC sends it.
 //
 // See IPMI v2.0 rev 1.1 §13.21, Table 13-12. When Status is not [StatusOK]
 // only Tag, Status, and ConsoleSessionID are present.
@@ -39,7 +39,7 @@ type RAKP2 struct {
 	// AuthCode is the Key Exchange Authentication Code.
 	AuthCode []byte
 
-	// BMCRandom is the managed system random number, RC.
+	// BMCRandom is the managed system random number (RC).
 	BMCRandom [RandomLength]byte
 
 	// BMCGUID is the managed system GUID.
@@ -55,7 +55,7 @@ type RAKP2 struct {
 	Status StatusCode
 }
 
-// RAKP3 is RAKP Message 3, sent by the remote console.
+// RAKP3 is RAKP Message 3. The remote console sends it.
 //
 // See IPMI v2.0 rev 1.1 §13.22, Table 13-13.
 type RAKP3 struct {
@@ -73,7 +73,7 @@ type RAKP3 struct {
 	Status StatusCode
 }
 
-// RAKP4 is RAKP Message 4, sent by the BMC.
+// RAKP4 is RAKP Message 4. The BMC sends it.
 //
 // See IPMI v2.0 rev 1.1 §13.23, Table 13-14.
 type RAKP4 struct {

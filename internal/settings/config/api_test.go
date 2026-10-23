@@ -60,7 +60,7 @@ func TestLoadServeAPI(t *testing.T) {
 	}, serve.API.Auth)
 }
 
-// TestLoadServeNoAPI covers a file without an API block: no API.
+// TestLoadServeNoAPI covers a file without an API block. It yields no API.
 func TestLoadServeNoAPI(t *testing.T) {
 	t.Parallel()
 

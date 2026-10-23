@@ -33,23 +33,23 @@ type Credential interface {
 
 // Config describes how to reach and log in to one BMC.
 type Config struct {
-	// Address is the BMC's host, with an optional port. The port defaults to
+	// Address is the BMC's host and optional port. The port defaults to
 	// [DefaultPort].
 	Address string
 
-	// Username is the BMC user name, up to 16 bytes.
+	// Username is the BMC user name. It holds up to 16 bytes.
 	Username string
 
-	// Password resolves the user's password, up to 20 bytes, at each login.
-	// A [secret.Secret] serves for a password held in memory.
+	// Password resolves the user's password at each login. The password holds
+	// up to 20 bytes. A [secret.Secret] serves for a password held in memory.
 	Password Credential
 
-	// BMCKey is the BMC key, KG, for a two-key login. Leave it empty when the
+	// BMCKey is the BMC key (KG) for a two-key login. Leave it empty when the
 	// BMC uses the default key. The password is then used in its place.
 	BMCKey secret.Secret
 
-	// CipherSuites are the cipher suite IDs to propose, most preferred first.
-	// Empty means [DefaultCipherSuites].
+	// CipherSuites are the cipher suite IDs to propose. The most preferred
+	// comes first. Empty means [DefaultCipherSuites].
 	CipherSuites []uint8
 
 	// Timeout bounds one attempt of one exchange. Zero means
@@ -57,7 +57,7 @@ type Config struct {
 	Timeout time.Duration
 
 	// Retries is how many times an exchange is sent after the first attempt
-	// times out. Zero means [DefaultRetries], and a negative value means none.
+	// times out. Zero means [DefaultRetries]. A negative value means none.
 	Retries int
 
 	// Privilege is the session privilege level to request and set. Zero means
@@ -134,7 +134,7 @@ func (c Config) password(ctx context.Context) (secret.Secret, error) {
 //
 // Returns:
 //   - Config: the completed configuration.
-//   - []rmcpplus.CipherSuite: the suites to propose, in order.
+//   - []rmcpplus.CipherSuite: the suites to propose in order.
 //   - error: [ErrInvalidConfig] for a missing address, an oversized user name
 //     or key, or an unsupported cipher suite.
 func (c Config) withDefaults() (Config, []rmcpplus.CipherSuite, error) {
@@ -171,10 +171,10 @@ func (c Config) withDefaults() (Config, []rmcpplus.CipherSuite, error) {
 // lookupSuites resolves cipher suite IDs.
 //
 // Parameters:
-//   - ids: the cipher suite IDs, most preferred first.
+//   - ids: the cipher suite IDs from most to least preferred.
 //
 // Returns:
-//   - []rmcpplus.CipherSuite: the suites, in the same order.
+//   - []rmcpplus.CipherSuite: the suites in the same order.
 //   - error: [ErrInvalidConfig] for an unsupported suite.
 func lookupSuites(ids []uint8) ([]rmcpplus.CipherSuite, error) {
 	suites := make([]rmcpplus.CipherSuite, 0, len(ids))

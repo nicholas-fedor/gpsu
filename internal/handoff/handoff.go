@@ -14,7 +14,7 @@ import (
 )
 
 // Handoffer gives fan control back to a BMC. [Service] implements it. The
-// handoff command takes it, so the command can be tested with a fake.
+// handoff command takes it. That way the command can be tested with a fake.
 type Handoffer interface {
 	// Handoff opens a session and gives fan control back to the BMC. It then
 	// closes the session.

@@ -4,7 +4,7 @@
 package overview
 
 // Edit is a dashboard being edited. The form carries the draft between
-// steps, so nothing is saved until the user saves it.
+// steps. Nothing is saved until the user saves it.
 type Edit struct {
 	// Editor edits one widget, or is nil.
 	Editor *Editor
@@ -15,7 +15,7 @@ type Edit struct {
 	// Cancel links back to the dashboard.
 	Cancel string
 
-	// Draft is the dashboard being edited, encoded for the form.
+	// Draft is the dashboard being edited. It is encoded for the form.
 	Draft string
 
 	// Name is the dashboard's name.
@@ -24,10 +24,10 @@ type Edit struct {
 	// Error explains why the draft was not saved, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// Cards are the draft's widgets, in order.
+	// Cards are the draft's widgets in order.
 	Cards []Card
 
 	// Shared reports a dashboard shown to everyone.
@@ -42,18 +42,18 @@ type Edit struct {
 
 // Card is one widget of a dashboard being edited.
 type Card struct {
-	// Width is its width, in columns of twelve.
+	// Width is its width in columns of twelve.
 	Width string
 
 	// Height is its height: "s", "m", or "l".
 	Height string
 
-	// Widget is the widget, drawn.
+	// Widget is the drawn widget.
 	Widget Widget
 
-	// First marks the first widget, which cannot move earlier.
+	// First marks the first widget. It cannot move earlier.
 	First bool
 
-	// Last marks the last widget, which cannot move later.
+	// Last marks the last widget. It cannot move later.
 	Last bool
 }

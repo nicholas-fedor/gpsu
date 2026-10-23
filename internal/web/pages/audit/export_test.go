@@ -17,9 +17,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// TestExport covers downloading the filtered events. CSV has a header row
-// and quotes as needed. JSON is an array of events with names. Neither pages,
-// and an unknown format is refused.
+// TestExport covers downloading the filtered events. CSV has a header row and
+// quotes as needed. JSON is an array of events with names. Neither pages. An
+// unknown format is refused.
 func TestExport(t *testing.T) {
 	t.Parallel()
 

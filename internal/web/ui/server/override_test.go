@@ -11,9 +11,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestOverrideCard covers the override form: a fixed speed and a hand-off
-// when the role allows both, and the hand-off chosen when it is the only
-// kind allowed.
+// TestOverrideCard covers the override form. It offers a fixed speed and a
+// hand-off when the role allows both. It chooses the hand-off when that is
+// the only kind allowed.
 func TestOverrideCard(t *testing.T) {
 	t.Parallel()
 
@@ -40,8 +40,8 @@ func TestOverrideCard(t *testing.T) {
 	assert.Contains(t, html, `value="auto" checked`)
 }
 
-// TestActiveCard covers the override in effect: who set it, and a way to
-// end it only for a user who may.
+// TestActiveCard covers the override in effect. It says who set it. It
+// offers a way to end it only to a user who may.
 func TestActiveCard(t *testing.T) {
 	t.Parallel()
 

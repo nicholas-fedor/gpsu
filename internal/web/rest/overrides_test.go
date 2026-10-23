@@ -20,8 +20,8 @@ import (
 )
 
 // TestSetOverride covers setting an override. The request reaches the
-// overrides with the caller. Each failure maps to its status, and a refusal
-// says why. Bad requests and unknown servers are refused before they reach
+// overrides with the caller. Each failure maps to its status. A refusal says
+// why. Bad requests and unknown servers are refused before they reach
 // the overrides.
 func TestSetOverride(t *testing.T) {
 	t.Parallel()
@@ -64,8 +64,8 @@ func TestSetOverride(t *testing.T) {
 }
 
 // TestClearOverride covers ending an override. The caller reaches the
-// overrides, and a failure is answered. An unknown server is refused, and so
-// are roles below operator.
+// overrides. A failure is answered. An unknown server is refused. So are
+// roles below operator.
 func TestClearOverride(t *testing.T) {
 	t.Parallel()
 
@@ -87,8 +87,8 @@ func TestClearOverride(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, code)
 }
 
-// TestOverrideChoices covers the override choices, each duration written as
-// Go writes it. Choices that cannot be read are an error.
+// TestOverrideChoices covers the override choices. Each duration is written
+// as Go writes it. Choices that cannot be read are an error.
 func TestOverrideChoices(t *testing.T) {
 	t.Parallel()
 

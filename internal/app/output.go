@@ -30,8 +30,8 @@ func stdStreams() Output {
 
 // writeDiagnostic writes text and drops a failure to write.
 //
-// The diagnostic stream is already the failure channel, so a write error
-// cannot be reported further.
+// The diagnostic stream is already the failure channel. A write error has
+// nowhere further to be reported.
 //
 // Parameters:
 //   - writer: destination stream.

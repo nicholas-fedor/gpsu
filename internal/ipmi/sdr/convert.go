@@ -19,10 +19,10 @@ type Factors struct {
 	// B is the signed 10-bit offset.
 	B int16
 
-	// RExp is the signed 4-bit result exponent, K2.
+	// RExp is the signed 4-bit result exponent K2.
 	RExp int8
 
-	// BExp is the signed 4-bit B exponent, K1.
+	// BExp is the signed 4-bit B exponent K1.
 	BExp int8
 
 	// Format is how the raw reading is encoded.
@@ -43,7 +43,7 @@ const signBit8 = 0x80
 // Returns:
 //   - float64: the converted value.
 //   - bool: false when the sensor has no analog reading or uses a
-//     linearization gpsu does not implement, such as an OEM one.
+//     linearization gpsu does not implement such as an OEM one.
 func (f Factors) Convert(raw uint8) (float64, bool) {
 	x, ok := f.decode(raw)
 	if !ok {
@@ -55,7 +55,7 @@ func (f Factors) Convert(raw uint8) (float64, bool) {
 	return f.Linearization.apply(linear)
 }
 
-// decode returns the raw reading as a number, honoring its analog format.
+// decode returns the raw reading as a number. It honors the analog format.
 //
 // Parameters:
 //   - raw: the reading byte.

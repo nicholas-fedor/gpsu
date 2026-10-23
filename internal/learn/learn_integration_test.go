@@ -14,12 +14,12 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 )
 
-// TestLearnFromSimulatedServer covers the steps together, on readings from
-// a simulated server whose physics is known. Its resistance falls from 0.24
-// at 20 percent to 0.15 at 50 percent, at a 22-degree inlet and 200 watts.
-// Holding the hottest CPU under 67 degrees takes 25 percent. Points at 30
-// and 35 percent fall one step toward it. A point at 20 percent, which runs
-// the CPU at 70 degrees, rises one step.
+// TestLearnFromSimulatedServer covers the steps together. The readings come
+// from a simulated server whose physics is known. At a 22-degree inlet and
+// 200 watts, its resistance falls from 0.24 at 20 percent to 0.15 at 50
+// percent. Holding the hottest CPU under 67 degrees takes 25 percent. Points
+// at 30 and 35 percent fall one step toward it. A point at 20 percent runs
+// the CPU at 70 degrees. It rises one step.
 func TestLearnFromSimulatedServer(t *testing.T) {
 	t.Parallel()
 

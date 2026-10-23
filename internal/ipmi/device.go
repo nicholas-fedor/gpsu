@@ -9,7 +9,7 @@ import (
 	"fmt"
 )
 
-// DeviceID describes the BMC, as returned by Get Device ID.
+// DeviceID describes the BMC as Get Device ID returns it.
 //
 // See IPMI v2.0 rev 1.1 §20.1, "Get Device ID Command", Table 20-2.
 type DeviceID struct {
@@ -36,7 +36,7 @@ type DeviceID struct {
 	// FirmwareMinor is the BCD-encoded minor firmware revision.
 	FirmwareMinor uint8
 
-	// IPMIVersion is the BCD-encoded IPMI version, with the minor digit in the
+	// IPMIVersion is the BCD-encoded IPMI version. Its minor digit is in the
 	// high nibble. 02h is IPMI v2.0.
 	IPMIVersion uint8
 
@@ -59,7 +59,7 @@ const ManufacturerDell uint32 = 674
 // Table G-1.
 const CmdGetDeviceID uint8 = 0x01
 
-// Get Device ID response layout, counted from the byte after the completion
+// Get Device ID response layout counted from the byte after the completion
 // code. IPMI v2.0 rev 1.1 §20.1, Table 20-2.
 const (
 	// deviceIDLength is the length of the mandatory fields.
@@ -139,8 +139,8 @@ func ParseDeviceID(data []byte) (DeviceID, error) {
 	}, nil
 }
 
-// FirmwareVersion formats the firmware revision the way Dell prints it, such
-// as "2.86" for major 2 and BCD minor 86h.
+// FirmwareVersion formats the firmware revision the way Dell prints it. One
+// example is "2.86" for major 2 and BCD minor 86h.
 //
 // Returns:
 //   - string: the major and minor firmware revision.
@@ -148,7 +148,7 @@ func (d DeviceID) FirmwareVersion() string {
 	return fmt.Sprintf("%d.%02x", d.FirmwareMajor, d.FirmwareMinor)
 }
 
-// IPMIVersionString formats the BCD IPMI version, such as "2.0" for 02h.
+// IPMIVersionString formats the BCD IPMI version such as "2.0" for 02h.
 //
 // Returns:
 //   - string: the major and minor IPMI version.

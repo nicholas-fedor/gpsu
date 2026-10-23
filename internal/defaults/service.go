@@ -28,7 +28,7 @@ type Config struct {
 	// Log records defaults that could not be read.
 	Log control.Logger
 
-	// Longest caps the longest override, from the configuration.
+	// Longest caps the longest override. It comes from the configuration.
 	Longest time.Duration
 }
 
@@ -69,7 +69,7 @@ func (s *Service) Choices() Choices {
 	return ChoicesUnder(s.cfg.Longest)
 }
 
-// Forget drops the cached defaults, so the next read loads them again. A
+// Forget drops the cached defaults. The next read loads them again. A
 // restore that replaces the stored defaults calls it.
 func (s *Service) Forget() {
 	s.defaults.Store(nil)
@@ -113,7 +113,7 @@ func (s *Service) Overrides(ctx context.Context) (Overrides, error) {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - actor: the admin, for the audit log.
+//   - actor: the admin to record in the audit log.
 //
 // Returns:
 //   - error: a failed statement.
@@ -134,7 +134,7 @@ func (s *Service) Reset(ctx context.Context, actor string) error {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - actor: the admin, for the audit log.
+//   - actor: the admin to record in the audit log.
 //   - defaults: the new defaults.
 //
 // Returns:
@@ -183,7 +183,7 @@ func (s *Service) Tokens(ctx context.Context) (Tokens, error) {
 	return defaults.Tokens, nil
 }
 
-// audit records a change, logging a failure to record it.
+// audit records a change. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -199,9 +199,9 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 	}
 }
 
-// load returns the defaults that apply, reading them once. Stored defaults
-// that a lowered cap leaves too long are fitted under it. Stored defaults
-// that cannot be read are logged and replaced by the built-in ones.
+// load returns the defaults that apply. It reads them once. Stored defaults that
+// a lowered cap leaves too long are fitted under it. Stored defaults that cannot
+// be read are logged and replaced by the built-in ones.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -248,7 +248,7 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 	return s.defaults.Load(), nil
 }
 
-// describe says what the defaults are, for the audit log.
+// describe writes the defaults out for the audit log.
 //
 // Returns:
 //   - string: the description.
@@ -347,7 +347,7 @@ func (t *Tokens) validate(choices Choices) error {
 	}
 }
 
-// labels names durations as a list, such as "1 hour, 2 hours".
+// labels names durations as a list such as "1 hour, 2 hours".
 //
 // Parameters:
 //   - durations: the durations.
@@ -363,7 +363,7 @@ func labels(durations []time.Duration) string {
 	return strings.Join(names, ", ")
 }
 
-// sorted returns durations from the shortest, without repeats.
+// sorted returns durations from the shortest. It drops repeats.
 //
 // Parameters:
 //   - durations: the durations.

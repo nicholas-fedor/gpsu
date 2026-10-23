@@ -27,7 +27,7 @@ var (
 )
 
 // EditPage draws a dashboard being edited. Every control posts the whole
-// form, which carries the draft, so each step redraws the draft.
+// form. The form carries the draft. Each step then redraws the draft.
 func EditPage(edit Edit) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -514,7 +514,7 @@ func editCard(card Card) templ.Component {
 }
 
 // size is a select of a widget's width or height. A change applies with the
-// next step, or at once with the button beside it.
+// next step. The button beside it applies the change at once.
 func size(name, label string, options []Choice, chosen string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

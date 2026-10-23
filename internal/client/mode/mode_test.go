@@ -26,13 +26,14 @@ var expires = time.Date(2026, time.October, 22, 15, 0, 0, 0, time.UTC)
 // fakeAPI serves the override routes a mode change calls. It records each
 // request and each override set. Any other server is not found.
 type fakeAPI struct {
-	// set are the override requests, in order.
+	// set are the override requests in order.
 	set []rest.OverrideRequest
 
 	// calls are the method and path of each request.
 	calls []string
 
-	// handAll is how long handing all off lasts, as the API writes it.
+	// handAll is how long handing all off lasts. It is written the way the API
+	// writes it.
 	handAll string
 }
 
@@ -64,7 +65,7 @@ func (f *fakeAPI) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	}
 }
 
-// reply writes a JSON response, or a 500 when it cannot.
+// reply writes a JSON response. It writes a 500 when it cannot.
 //
 // Parameters:
 //   - writer: the response.
@@ -123,8 +124,8 @@ func TestChangeOverride(t *testing.T) {
 	}, api.calls)
 }
 
-// TestChangeCurveAndAll covers ending an override, and handing every
-// server to the iDRAC for the admin's default.
+// TestChangeCurveAndAll covers ending an override. It also covers handing
+// every server to the iDRAC for the admin's default.
 func TestChangeCurveAndAll(t *testing.T) {
 	t.Parallel()
 
@@ -140,8 +141,8 @@ func TestChangeCurveAndAll(t *testing.T) {
 	assert.Equal(t, Result{Until: time.Time{}, Server: "", Mode: ModeIDRAC, Percent: 0, For: time.Hour}, result)
 }
 
-// TestChangeFails covers each request that fails, and a hand-off duration
-// the API garbles.
+// TestChangeFails covers each request that fails and a hand-off duration the
+// API garbles.
 func TestChangeFails(t *testing.T) {
 	t.Parallel()
 

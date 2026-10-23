@@ -16,7 +16,8 @@ type User struct {
 	// Created is when the user first signed in.
 	Created time.Time
 
-	// LastSeen is when the user was last active, to within a minute.
+	// LastSeen is when the user was last active. It is exact to within a
+	// minute.
 	LastSeen time.Time
 
 	// NotBefore ends every login and token issued before it, or is zero.
@@ -65,16 +66,16 @@ type UserChange struct {
 	Disabled *bool
 }
 
-// seenEvery is how stale last-seen times may get, so the API does not write
+// seenEvery is how stale last-seen times may get. The API then does not write
 // on every request.
 const seenEvery = time.Minute
 
-// userColumns are a user's columns, in User's scan order.
+// userColumns are a user's columns in User's scan order.
 const userColumns = `subject, name, email, group_role, role_override, disabled, not_before_ms, created_ms,
 	last_seen_ms`
 
 // countAdmins counts the enabled users whose role is admin. A user's role is
-// the one set in gpsu when there is one, and the group role otherwise.
+// the one set in gpsu when there is one. Otherwise it is the group role.
 const countAdmins = `SELECT count(*) FROM users WHERE NOT disabled AND
 	(role_override = 'admin' OR (role_override = '' AND group_role = 'admin'))`
 
@@ -222,7 +223,7 @@ func (s *Store) User(ctx context.Context, subject string) (User, bool, error) {
 	return user, true, nil
 }
 
-// Users returns every user, by name.
+// Users returns every user sorted by name.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -341,7 +342,7 @@ func requireRow(result sql.Result) error {
 // scanUser reads a user's columns.
 //
 // Parameters:
-//   - row: the row, from a query selecting userColumns.
+//   - row: a row from a query that selects userColumns.
 //
 // Returns:
 //   - User: the user.

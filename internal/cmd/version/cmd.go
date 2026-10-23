@@ -25,9 +25,9 @@ func NewCommand(stdout io.Writer) *cobra.Command {
 		Long: `Print the version of the installed binary.
 
 The version is stamped into the binary at link time. A build that was never
-stamped reports Go's module version instead, such as a pseudo-version or
-(devel). That means the binary came from go install or a local build rather
-than a release.`,
+stamped reports Go's module version instead. Examples are a pseudo-version
+and (devel). That means the binary came from go install or a local build
+rather than a release.`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return version.Write(stdout)

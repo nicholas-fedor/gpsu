@@ -13,10 +13,10 @@ type Tick struct {
 	// Time is when it ran.
 	Time time.Time
 
-	// CPU is the hottest CPU, in degrees Celsius.
+	// CPU is the hottest CPU in degrees Celsius.
 	CPU float64
 
-	// Inlet is the inlet temperature, in degrees Celsius.
+	// Inlet is the inlet temperature in degrees Celsius.
 	Inlet float64
 
 	// Watts is the system power.
@@ -25,7 +25,7 @@ type Tick struct {
 	// Control is the control temperature the curve was read at.
 	Control float64
 
-	// Fan is the fan speed gpsu set, in percent.
+	// Fan is the fan speed gpsu set in percent.
 	Fan float64
 }
 
@@ -37,10 +37,10 @@ type Window struct {
 	// End is its last tick's time.
 	End time.Time
 
-	// CPU is the hottest CPU's mean, in degrees Celsius.
+	// CPU is the hottest CPU's mean in degrees Celsius.
 	CPU float64
 
-	// Inlet is the inlet's mean, in degrees Celsius.
+	// Inlet is the inlet's mean in degrees Celsius.
 	Inlet float64
 
 	// Watts is the power's mean.
@@ -49,7 +49,7 @@ type Window struct {
 	// Control is the control temperature's mean.
 	Control float64
 
-	// Fan is the fan speed, in percent.
+	// Fan is the fan speed in percent.
 	Fan float64
 }
 
@@ -70,13 +70,13 @@ type SteadyRules struct {
 	// InletSpread is the most the inlet may move within a window.
 	InletSpread float64
 
-	// WattsSpread is the most the power may move within a window, as a
+	// WattsSpread is the most the power may move within a window as a
 	// share of its mean.
 	WattsSpread float64
 }
 
 // span is a window being collected. It keeps the range of its readings as
-// it grows, so a long one costs no more per tick than a short one.
+// it grows. That way a long one costs no more per tick than a short one.
 type span struct {
 	// fanSince is when its fan speed began.
 	fanSince time.Time
@@ -112,11 +112,11 @@ type extent struct {
 // too far.
 //
 // Parameters:
-//   - ticks: the ticks, in any order.
+//   - ticks: the ticks in any order.
 //   - rules: when readings have settled.
 //
 // Returns:
-//   - []Window: the windows, oldest first.
+//   - []Window: the windows in oldest-first order.
 func Steady(ticks []Tick, rules *SteadyRules) []Window {
 	sorted := slices.Clone(ticks)
 	slices.SortFunc(sorted, func(a, b Tick) int { return a.Time.Compare(b.Time) })
@@ -167,7 +167,7 @@ func (s *span) add(tick Tick) {
 //   - rules: when readings have settled.
 //
 // Returns:
-//   - []Window: the windows, with the span's when it counts.
+//   - []Window: the windows. They include the span's when it counts.
 func (s *span) close(windows []Window, rules *SteadyRules) []Window {
 	if len(s.ticks) < 2 || s.ticks[len(s.ticks)-1].Time.Sub(s.ticks[0].Time) < rules.Duration {
 		return windows

@@ -130,7 +130,7 @@ func ParseAuthCapabilities(data []byte) (AuthCapabilities, error) {
 
 // SetSessionPrivilege raises the session to the given privilege level.
 //
-// An RMCP+ session starts at the USER level, so a session that sends
+// An RMCP+ session starts at the USER level. A session that sends
 // administrator commands raises itself first. IPMI v2.0 rev 1.1 §22.18,
 // Table 22-24.
 //
@@ -162,8 +162,8 @@ func SetSessionPrivilege(ctx context.Context, sender Sender, privilege Privilege
 
 // CloseSessionRequest returns the request that closes a session.
 //
-// IPMI v2.0 rev 1.1 §22.19: the request carries the BMC's session ID, least
-// significant byte first.
+// IPMI v2.0 rev 1.1 §22.19: the request carries the BMC's session ID with the
+// least significant byte first.
 //
 // Parameters:
 //   - sessionID: the managed system session ID to close.

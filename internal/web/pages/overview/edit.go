@@ -27,7 +27,7 @@ const newName = "My dashboard"
 
 // Widget sizes of a new widget.
 const (
-	// newWidth is its width, half the row.
+	// newWidth is its width. It spans half the row.
 	newWidth = dashboards.WidthHalf
 
 	// newHeight is its height.
@@ -124,8 +124,7 @@ func (s *Page) edit(c fiber.Ctx) error {
 	}, nil, "")
 }
 
-// editable returns the dashboard a request names, when the caller may change
-// it.
+// editable returns the dashboard a request names when the caller may change it.
 //
 // Parameters:
 //   - c: the request.
@@ -183,8 +182,8 @@ func (s *Page) cards(ctx context.Context, view *frame.Page, draft *dashboards.Dr
 	return cards
 }
 
-// step applies one step to the draft a form sends. Saving stores it, and
-// every other step draws it again.
+// step applies one step to the draft a form sends. Saving stores it. Every
+// other step draws it again.
 //
 // Parameters:
 //   - c: the request.
@@ -273,7 +272,7 @@ func (s *Page) save(c fiber.Ctx, id string, draft *dashboards.Draft) error {
 	}
 }
 
-// arrange moves a widget one place earlier or later, or removes it.
+// arrange moves a widget one place earlier or later. It can also remove it.
 //
 // Parameters:
 //   - placed: the widgets, in order.
@@ -343,8 +342,8 @@ func overlay(c fiber.Ctx, draft *dashboards.Draft) {
 	}
 }
 
-// titleOf returns the title a card shows: the widget's own, or else the one
-// the builder chose.
+// titleOf returns the title a card shows. It is the widget's own title when it
+// has one. Otherwise it is the one the builder chose.
 //
 // Parameters:
 //   - widget: the widget.

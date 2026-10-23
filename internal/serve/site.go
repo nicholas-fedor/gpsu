@@ -32,8 +32,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
-// site is the API for the daemon's lifetime. A nil *site is no API, and
-// every method does nothing.
+// site is the API for the daemon's lifetime. A nil *site is no API. Every
+// method on it does nothing.
 type site struct {
 	// log records failures.
 	log control.Logger
@@ -61,10 +61,10 @@ type site struct {
 //   - ctx: cancellation for binding.
 //   - cfg: the daemon's configuration. Without its API settings, there is
 //     no API.
-//   - past: the history the API reads, and where sessions live.
+//   - past: the history the API reads. Sessions live there too.
 //   - book: keeps the overrides and applies them to the controllers.
 //   - tracker: records each server's ticks for the Status page.
-//   - chosen: runs each server's chosen curve, which a restore applies again.
+//   - chosen: runs each server's chosen curve. A restore applies it again.
 //   - notifications: keeps the notification targets, or is nil without them.
 //
 // Returns:
@@ -128,11 +128,11 @@ func (s *Service) openSite(
 }
 
 // close shuts the API down. Its event streams end first. Then its server
-// closes, waiting briefly for open requests. Before start, it only closes the
-// listener.
+// closes. It waits briefly for open requests. Before start, it only closes
+// the listener.
 //
 // Parameters:
-//   - ctx: the daemon's context, for logging.
+//   - ctx: the daemon's context for logging.
 func (w *site) close(ctx context.Context) {
 	if w == nil {
 		return
@@ -161,7 +161,8 @@ func (w *site) close(ctx context.Context) {
 //   - record: the other recorders.
 //
 // Returns:
-//   - recorders: the recorders, with the live state when there is an API.
+//   - recorders: the recorders. They include the live state when there is
+//     an API.
 func (w *site) recorders(record recorders) recorders {
 	if w == nil {
 		return record
@@ -225,9 +226,9 @@ func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tra
 //   - cfg: the configuration.
 //
 // Returns:
-//   - []live.Server: each server, for the live state.
+//   - []live.Server: each server for the live state.
 //   - []string: their names.
-//   - map[string]control.Config: each one's controller configuration, by
+//   - map[string]control.Config: each one's controller configuration by
 //     name.
 func siteServers(cfg *config.Serve) ([]live.Server, []string, map[string]control.Config) {
 	servers := make([]live.Server, 0, len(cfg.Targets))
@@ -280,8 +281,8 @@ func issuerOf(api *config.API) string {
 	return api.Auth.Web.Issuer
 }
 
-// localAccounts returns sign-in to the local accounts, with their hashes
-// read from files or from Vault by now.
+// localAccounts returns sign-in to the local accounts. Their hashes are
+// already read from files or from Vault.
 //
 // Parameters:
 //   - local: the accounts, or nil without local sign-in.

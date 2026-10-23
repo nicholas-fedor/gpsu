@@ -23,7 +23,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
 
-// revisionView returns r730xd running revision 3, a quieter curve.
+// revisionView returns r730xd running revision 3. That revision is a quieter
+// curve.
 //
 // Returns:
 //   - curves.View: the view.
@@ -80,8 +81,8 @@ func TestCurveCardFails(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
-// TestChangeCurve covers the curve's forms. Each reaches the curves with
-// the caller, then shows the server again. Each failure is answered. A curve
+// TestChangeCurve covers the curve's forms. Each reaches the curves with the
+// caller. Each then shows the server again. Each failure is answered. A curve
 // the server cannot run is explained on the page.
 func TestChangeCurve(t *testing.T) {
 	t.Parallel()

@@ -56,8 +56,8 @@ func (c *cache) Forget() {
 	c.dropped++
 }
 
-// newFixture returns a service over a store with an admin and a viewer,
-// keeping three backups.
+// newFixture returns a service over a store with an admin and a viewer. The
+// service keeps three backups.
 //
 // Parameters:
 //   - t: the test.
@@ -140,8 +140,8 @@ func TestListAndPrune(t *testing.T) {
 	assert.Equal(t, "20261021T050000Z-scheduled", listed[2].ID)
 }
 
-// TestLoad covers reading a backup by its ID. An ID that names no backup, or
-// any other file, is not found.
+// TestLoad covers reading a backup by its ID. An ID that names no backup or
+// any other file is not found.
 func TestLoad(t *testing.T) {
 	t.Parallel()
 
@@ -199,7 +199,7 @@ func TestRestore(t *testing.T) {
 	assert.Equal(t, "operator", undo.Snapshot().Users[1].RoleOverride, "the replaced state was kept")
 }
 
-// TestRestoreRefuses covers a backup from a newer schema, and a restore that
+// TestRestoreRefuses covers a backup from a newer schema and a restore that
 // would leave no enabled admin. Neither changes anything.
 func TestRestoreRefuses(t *testing.T) {
 	t.Parallel()
@@ -233,8 +233,8 @@ func TestSectionNames(t *testing.T) {
 	assert.Empty(t, sectionNames(store.Sections{}))
 }
 
-// TestDownload covers taking a copy of a backup, which the audit log
-// records. An ID that names no backup is not found.
+// TestDownload covers taking a copy of a backup. The audit log records it. An
+// ID that names no backup is not found.
 func TestDownload(t *testing.T) {
 	t.Parallel()
 
@@ -257,8 +257,8 @@ func TestDownload(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
-// TestImport covers an uploaded backup, kept beside the others and marked as
-// uploaded. A file that is not a backup is refused.
+// TestImport covers an uploaded backup. It is kept beside the others and
+// marked as uploaded. A file that is not a backup is refused.
 func TestImport(t *testing.T) {
 	t.Parallel()
 

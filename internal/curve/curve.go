@@ -10,20 +10,20 @@ import (
 
 // Point is one point of a curve.
 type Point struct {
-	// Temp is the control temperature, in degrees Celsius.
+	// Temp is the control temperature in degrees Celsius.
 	Temp float64 `json:"temp" yaml:"temp"`
 
-	// Percent is the fan speed at Temp, in percent of full speed.
+	// Percent is the fan speed at Temp in percent of full speed.
 	Percent float64 `json:"percent" yaml:"percent"`
 }
 
 // Curve is a fan curve: points in increasing temperature order.
 type Curve []Point
 
-// Step adds an offset to a value at or below UpTo, and above the previous
+// Step adds an offset to a value at or below UpTo and above the previous
 // step's UpTo.
 type Step struct {
-	// UpTo is the step's upper bound, inclusive.
+	// UpTo is the step's inclusive upper bound.
 	UpTo float64 `json:"upTo" yaml:"upTo"`
 
 	// Add is the offset for values in the step.
@@ -53,10 +53,10 @@ var ErrInvalid = errors.New("curve: invalid")
 // point's speed.
 //
 // Parameters:
-//   - temp: the control temperature, in degrees Celsius.
+//   - temp: the control temperature in degrees Celsius.
 //
 // Returns:
-//   - float64: the fan speed, in percent.
+//   - float64: the fan speed in percent.
 func (c Curve) Percent(temp float64) float64 {
 	if len(c) == 0 {
 		return MaxPercent
@@ -118,7 +118,7 @@ func (c Curve) Validate() error {
 // adds nothing.
 //
 // Parameters:
-//   - value: the input, such as the inlet temperature.
+//   - value: the input such as the inlet temperature.
 //
 // Returns:
 //   - float64: the offset.

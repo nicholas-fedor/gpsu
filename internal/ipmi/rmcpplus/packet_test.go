@@ -81,7 +81,7 @@ func TestPacketRoundTrip(t *testing.T) {
 }
 
 // TestDecodeRejectsTampering covers a flipped bit anywhere in an
-// authenticated packet, and a packet signed with other keys.
+// authenticated packet. It also covers a packet signed with other keys.
 func TestDecodeRejectsTampering(t *testing.T) {
 	t.Parallel()
 
@@ -184,8 +184,8 @@ func TestPeekFormat(t *testing.T) {
 	assert.Equal(t, FormatRMCPPlus, format)
 }
 
-// payloadOf returns length bytes of 5Ah. It returns nil for zero, which is
-// how [Decode] reports an empty payload.
+// payloadOf returns length bytes of 5Ah. It returns nil for zero. That is how
+// [Decode] reports an empty payload.
 //
 // Parameters:
 //   - length: the payload length.

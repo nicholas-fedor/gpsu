@@ -19,10 +19,10 @@ type Notifications struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// KeyLine says whether targets can be added here, and under which key.
+	// KeyLine says whether targets can be added here and under which key.
 	KeyLine string
 
 	// Counts says how many targets come from where.
@@ -34,13 +34,14 @@ type Notifications struct {
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
-	// Targets are the targets, from the configuration file first.
+	// Targets are the targets. Those from the configuration file come
+	// first.
 	Targets []TargetRow
 
-	// History are the recent notifications, newest first.
+	// History lists the recent notifications from newest to oldest.
 	History []HistoryRow
 
-	// Events are the events gpsu sends, most urgent first.
+	// Events lists the events gpsu sends from most to least urgent.
 	Events []EventRow
 
 	// Off reports a configuration without a notifications block.
@@ -116,7 +117,7 @@ type EventRow struct {
 	Tone ui.Tone
 }
 
-// Editor adds a target, or changes one.
+// Editor adds a target or changes one.
 type Editor struct {
 	// ID is the target changed, or "" for a new one.
 	ID string
@@ -128,7 +129,7 @@ type Editor struct {
 	// "critical".
 	Minimum string
 
-	// HasURL reports that the target has a URL, which an empty field keeps.
+	// HasURL reports that the target has a URL. An empty field keeps it.
 	HasURL bool
 
 	// Enabled lets it receive events.

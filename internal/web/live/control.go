@@ -12,7 +12,7 @@ import (
 // Controller is who controls a server's fans.
 type Controller string
 
-// Control is who controls a server's fans now, and what they set.
+// Control is who controls a server's fans now and what they set.
 type Control struct {
 	// Expires is when an override ends, or zero.
 	Expires time.Time
@@ -35,8 +35,8 @@ const (
 	// ControllerWaiting is a server without a reading yet.
 	ControllerWaiting Controller = "waiting"
 
-	// ControllerUnreadable is a server whose sensors failed to read, so the
-	// iDRAC has its fans.
+	// ControllerUnreadable is a server whose sensors failed to read. The iDRAC
+	// has its fans.
 	ControllerUnreadable Controller = "unreadable"
 
 	// ControllerObserve is gpsu only watching a server.
@@ -45,7 +45,7 @@ const (
 	// ControllerOverride is a person's override.
 	ControllerOverride Controller = "override"
 
-	// ControllerIDRAC is the iDRAC, after a hand-off.
+	// ControllerIDRAC is the iDRAC after a hand-off.
 	ControllerIDRAC Controller = "idrac"
 
 	// ControllerCurve is gpsu following its curve.

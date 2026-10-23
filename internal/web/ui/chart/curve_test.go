@@ -13,8 +13,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// testCurve returns a three-point curve that hands off at 75 °C, running
-// at 25% at 56 °C.
+// testCurve returns a three-point curve that hands off at 75 °C. It runs at
+// 25% at 56 °C.
 //
 // Returns:
 //   - Curve: the curve.
@@ -107,7 +107,7 @@ func TestCurveSVG(t *testing.T) {
 }
 
 // TestCurveSVGConfigured covers a revision that runs. The configured curve
-// is drawn dashed beneath it, and the temperature axis covers both.
+// is drawn dashed beneath it. The temperature axis covers both.
 func TestCurveSVGConfigured(t *testing.T) {
 	t.Parallel()
 

@@ -66,8 +66,8 @@ func (f *fakeAPI) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	}
 }
 
-// serve returns the service and the config of a fake API. Its files are a
-// curve, and anything else that is not.
+// serve returns the service and the config of a fake API. One of its files
+// is a curve. Another is not. Any other name cannot be read.
 //
 // Parameters:
 //   - t: the test.
@@ -137,8 +137,8 @@ func TestService(t *testing.T) {
 	}, api.calls)
 }
 
-// TestServiceFails covers files that cannot be imported. One cannot be read,
-// and another is not a curve. It also covers each request gpsu refuses.
+// TestServiceFails covers files that cannot be imported. One cannot be read.
+// Another is not a curve. It also covers each request gpsu refuses.
 func TestServiceFails(t *testing.T) {
 	t.Parallel()
 

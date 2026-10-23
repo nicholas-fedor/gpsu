@@ -9,7 +9,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// Secret is one key of a secret in Vault, read again at each use. A
+// Secret is one key of a secret in Vault. It is read again at each use. A
 // rotation in Vault therefore reaches the next use.
 type Secret struct {
 	// client reads the secret.

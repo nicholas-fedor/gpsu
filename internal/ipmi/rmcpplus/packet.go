@@ -20,12 +20,12 @@ type PayloadType uint8
 // Format is the session header format of an IPMI packet.
 type Format uint8
 
-// Packet is an IPMI v2.0 RMCP+ session packet, with its payload in plain
-// text.
+// Packet is an IPMI v2.0 RMCP+ session packet. Its payload is in plain text.
 //
 // See IPMI v2.0 rev 1.1 §13.6, Table 13-8, the "IPMI 2.0 RMCP+" column.
 type Packet struct {
-	// Payload is the payload data, decrypted when the packet was encrypted.
+	// Payload is the payload data. It is decrypted when the packet was
+	// encrypted.
 	Payload []byte
 
 	// SessionID is the receiver's session ID, or zero outside a session.
@@ -69,11 +69,11 @@ const (
 	PayloadRAKP4 PayloadType = 0x15
 )
 
-// Session header formats, from the Auth Type / Format field. IPMI v2.0 rev 1.1
+// Session header formats of the Auth Type / Format field. IPMI v2.0 rev 1.1
 // Table 13-8.
 const (
 	// FormatV15 is an IPMI v1.5 session header with authentication type
-	// none. gpsu only uses it outside a session, for Get Channel
+	// none. gpsu only uses it outside a session. It carries Get Channel
 	// Authentication Capabilities.
 	FormatV15 Format = 0x00
 
@@ -87,26 +87,26 @@ const (
 	// rmcpHeaderLength is the length of the RMCP header.
 	rmcpHeaderLength = 4
 
-	// rmcpVersion is RMCP Version 1.0, as defined by ASF 2.0.
+	// rmcpVersion is RMCP Version 1.0 as ASF 2.0 defines it.
 	rmcpVersion = 0x06
 
-	// rmcpSequenceNoAck is the RMCP sequence number IPMI uses, which asks for
-	// no RMCP ACK.
+	// rmcpSequenceNoAck is the RMCP sequence number IPMI uses. It asks for no
+	// RMCP ACK.
 	rmcpSequenceNoAck = 0xFF
 
-	// rmcpClassIPMI is the IPMI class of message, normal (not ACK).
+	// rmcpClassIPMI is the normal (not ACK) IPMI class of message.
 	rmcpClassIPMI = 0x07
 )
 
-// IPMI v1.5 session header layout, authentication type none. IPMI v2.0 rev 1.1
-// Table 13-8, the "IPMI 1.5" column.
+// IPMI v1.5 session header layout for authentication type none. IPMI v2.0 rev
+// 1.1 Table 13-8, the "IPMI 1.5" column.
 const (
 	// v15HeaderLength is the Auth Type, sequence number, session ID, and
 	// message length fields.
 	v15HeaderLength = 10
 
-	// v15LengthOffset is where the one-byte message length sits, counted from
-	// the end of the RMCP header.
+	// v15LengthOffset is where the one-byte message length sits. It counts
+	// from the end of the RMCP header.
 	v15LengthOffset = 9
 
 	// maxV15Message is the longest message a one-byte length can carry.
@@ -120,7 +120,7 @@ const (
 	// sequence number, and payload length fields.
 	v2HeaderLength = 12
 
-	// v2PayloadTypeOffset is the payload type, counted from the end of the
+	// v2PayloadTypeOffset is the payload type. It counts from the end of the
 	// RMCP header.
 	v2PayloadTypeOffset = 1
 
@@ -165,7 +165,7 @@ var (
 	ErrMalformedPacket = errors.New("rmcpplus: malformed packet")
 
 	// ErrIntegrity reports a packet whose AuthCode does not match its
-	// contents, or a payload that does not decrypt.
+	// contents. It also reports a payload that does not decrypt.
 	ErrIntegrity = errors.New("rmcpplus: integrity check failed")
 
 	// ErrNoSessionKeys reports an authenticated or encrypted packet handled
@@ -176,7 +176,7 @@ var (
 // PeekFormat returns the session header format of a received packet.
 //
 // Parameters:
-//   - packet: the received bytes, starting with the RMCP header.
+//   - packet: the received bytes. They start with the RMCP header.
 //
 // Returns:
 //   - Format: [FormatV15] or [FormatRMCPPlus].
@@ -199,10 +199,11 @@ func PeekFormat(packet []byte) (Format, error) {
 }
 
 // PeekSessionID returns the session ID of a received RMCP+ packet without
-// checking its integrity, so a BMC can find the session whose keys verify it.
+// checking its integrity. A BMC uses it to find the session whose keys verify
+// the packet.
 //
 // Parameters:
-//   - packet: the received bytes, starting with the RMCP header.
+//   - packet: the received bytes. They start with the RMCP header.
 //
 // Returns:
 //   - uint32: the session ID field.
@@ -217,8 +218,8 @@ func PeekSessionID(packet []byte) (uint32, error) {
 }
 
 // EncodeV15 wraps an IPMI message in an RMCP header and an IPMI v1.5 session
-// header, as sent outside a session. The session header has authentication
-// type none, session ID zero, and sequence number zero.
+// header. A message sent outside a session takes this form. The session header
+// has authentication type none, session ID zero, and sequence number zero.
 //
 // IPMI v2.0 rev 1.1 §22.13, Table 22-15: Get Channel Authentication
 // Capabilities is sent this way before a session exists.
@@ -247,7 +248,7 @@ func EncodeV15(message []byte) ([]byte, error) {
 // authentication type none.
 //
 // Parameters:
-//   - packet: the received bytes, starting with the RMCP header.
+//   - packet: the received bytes. They start with the RMCP header.
 //
 // Returns:
 //   - []byte: the IPMI LAN message.
@@ -280,7 +281,7 @@ func DecodeV15(packet []byte) ([]byte, error) {
 // Header. IPMI v2.0 rev 1.1 §13.28.4 and Table 13-8.
 //
 // Parameters:
-//   - packet: the packet to encode, with a plain text payload.
+//   - packet: the packet to encode. Its payload is plain text.
 //   - keys: the session keys, or nil for an unauthenticated, unencrypted
 //     packet.
 //   - random: the source of encryption IVs.
@@ -340,7 +341,7 @@ func Encode(packet Packet, keys *SessionKeys, random io.Reader) ([]byte, error) 
 // payload.
 //
 // Parameters:
-//   - packet: the received bytes, starting with the RMCP header.
+//   - packet: the received bytes. They start with the RMCP header.
 //   - keys: the session keys, or nil before a session is active.
 //
 // Returns:
@@ -405,10 +406,10 @@ func (p Packet) flags() byte {
 // decodeHeader validates the RMCP and RMCP+ session headers.
 //
 // Parameters:
-//   - packet: the received bytes, starting with the RMCP header.
+//   - packet: the received bytes. They start with the RMCP header.
 //
 // Returns:
-//   - Packet: the header fields, with no payload yet.
+//   - Packet: the header fields. It has no payload yet.
 //   - []byte: the packet from the Auth Type / Format field onward.
 //   - error: [ErrMalformedPacket] for a bad header or another format.
 func decodeHeader(packet []byte) (Packet, []byte, error) {
@@ -451,8 +452,8 @@ func payloadEnd(session []byte) (int, error) {
 	return end, nil
 }
 
-// plainPayload returns the payload of an unauthenticated packet, which has no
-// session trailer.
+// plainPayload returns the payload of an unauthenticated packet. Such a packet
+// has no session trailer.
 //
 // Parameters:
 //   - session: the packet from the Auth Type / Format field onward.
@@ -481,7 +482,7 @@ func plainPayload(session []byte) ([]byte, error) {
 //   - keys: the session keys.
 //
 // Returns:
-//   - []byte: a copy of the payload, still encrypted if it was.
+//   - []byte: a copy of the payload. It is still encrypted if it was.
 //   - error: [ErrMalformedPacket] for a bad length or trailer, or
 //     [ErrIntegrity] for an AuthCode that does not match.
 func signedPayload(session []byte, keys *SessionKeys) ([]byte, error) {

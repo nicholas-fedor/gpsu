@@ -30,7 +30,7 @@ func envOf(env map[string]string) LookupEnv {
 	}
 }
 
-// filesOf returns a read function over fixed files, failing like
+// filesOf returns a read function over fixed files. It fails like
 // [os.ReadFile] for any other name.
 //
 // Parameters:
@@ -49,7 +49,7 @@ func filesOf(files map[string]string) ReadFile {
 	}
 }
 
-// TestLoadBMCDefaults covers an empty environment: only the defaults are set.
+// TestLoadBMCDefaults covers an empty environment. Only the defaults are set.
 func TestLoadBMCDefaults(t *testing.T) {
 	t.Parallel()
 
@@ -77,8 +77,8 @@ func TestLoadBMCEnvironment(t *testing.T) {
 	}, bmc)
 }
 
-// TestLoadBMCInvalid covers variables that do not parse, each named in the
-// error.
+// TestLoadBMCInvalid covers variables that do not parse. The error names each
+// one.
 func TestLoadBMCInvalid(t *testing.T) {
 	t.Parallel()
 

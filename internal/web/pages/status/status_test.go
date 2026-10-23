@@ -93,8 +93,8 @@ func TestShowTrouble(t *testing.T) {
 	}
 }
 
-// TestShowAdminsOnly covers the page's guard, and a failure to read the
-// caller's preferences.
+// TestShowAdminsOnly covers the page's guard and a failure to read the caller's
+// preferences.
 func TestShowAdminsOnly(t *testing.T) {
 	t.Parallel()
 

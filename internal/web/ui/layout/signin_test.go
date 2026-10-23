@@ -34,8 +34,8 @@ func TestSignIn(t *testing.T) {
 }
 
 // TestSignInLocalOnly covers the page without a provider. It has no
-// provider's button, and the username field takes focus. A throttled
-// username sees how long to wait.
+// provider's button. The username field takes focus. A throttled username
+// sees how long to wait.
 func TestSignInLocalOnly(t *testing.T) {
 	t.Parallel()
 

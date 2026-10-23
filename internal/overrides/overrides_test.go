@@ -58,8 +58,8 @@ func actorAs(role auth.Role) Actor {
 // longest is the longest an override may last in the tests.
 const longest = 24 * time.Hour
 
-// newService returns a service over mocks. Its overrides last up to a day,
-// and handing all to the iDRAC lasts an hour.
+// newService returns a service over mocks. Its overrides last up to a day.
+// Handing all to the iDRAC lasts an hour.
 //
 // Parameters:
 //   - t: the test.
@@ -142,9 +142,9 @@ func TestSetBoundsFail(t *testing.T) {
 	require.Error(t, service.HandAll(t.Context(), actorAs(auth.RoleAdmin), []string{"r730xd"}))
 }
 
-// TestHandAll covers handing every server to the iDRAC. Each one gets an
-// hour's hand-off from the actor, audited. A server that fails does not stop
-// the next, and the error names it. A role that may not hand off is refused
+// TestHandAll covers handing every server to the iDRAC. Each one gets an hour's
+// hand-off from the actor. The audit log records each. A server that fails does
+// not stop the next. The error names it. A role that may not hand off is refused
 // before anything is set.
 func TestHandAll(t *testing.T) {
 	t.Parallel()
@@ -168,7 +168,7 @@ func TestHandAll(t *testing.T) {
 	require.ErrorIs(t, service.HandAll(t.Context(), actorAs(auth.RoleViewer), []string{"r730xd"}), ErrForbidden)
 }
 
-// TestSetFailures covers an override the controller refuses, and one the
+// TestSetFailures covers an override the controller refuses and one the
 // book cannot store.
 func TestSetFailures(t *testing.T) {
 	t.Parallel()

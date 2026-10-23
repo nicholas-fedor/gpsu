@@ -22,5 +22,5 @@
 // Nothing here can hold up a controller. [Live] keeps each server's latest
 // sample in memory. It gives each event stream a buffered channel that drops
 // samples a slow client has not taken. A panic in a handler is recovered and
-// answered with a 500, so it never stops the daemon.
+// answered with a 500. It never stops the daemon.
 package web

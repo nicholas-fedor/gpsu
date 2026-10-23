@@ -19,7 +19,7 @@ import (
 
 // Config is which gpsu server to call and how to authenticate.
 type Config struct {
-	// Server is the server's base URL, such as https://gpsu.example.
+	// Server is the server's base URL such as https://gpsu.example.
 	Server *url.URL
 
 	// Tokens give the bearer token sent with each request.
@@ -35,11 +35,11 @@ type TokenSource interface {
 	//
 	// Returns:
 	//   - secret.Secret: the token.
-	//   - error: a token that cannot be had, such as a sign-in that ended.
+	//   - error: a token that cannot be had such as a sign-in that ended.
 	Token(ctx context.Context) (secret.Secret, error)
 }
 
-// Static is a token that never changes, such as a personal API token.
+// Static is a token that never changes. A personal API token is one.
 type Static secret.Secret
 
 // Client calls one gpsu server's JSON API.
@@ -109,7 +109,7 @@ func New(cfg Config, httpClient *http.Client) *Client {
 // Parameters:
 //   - ctx: cancellation.
 //   - method: the HTTP method.
-//   - path: the path under /api/v1, such as "/servers".
+//   - path: the path under /api/v1 such as "/servers".
 //   - body: the JSON request body, or nil for none.
 //   - into: where the response decodes, or nil to discard it.
 //

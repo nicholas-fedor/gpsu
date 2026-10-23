@@ -45,7 +45,7 @@ func NewSessionKeys(suite CipherSuite, sik []byte) *SessionKeys {
 	k2 := additionalKey(suite, sik, constantK2)
 
 	// aes.NewCipher fails only for a key length other than 16, 24, or 32. K2
-	// is at least 20 bytes long, so its first 16 bytes always work.
+	// is at least 20 bytes long. Its first 16 bytes always work.
 	block, _ := aes.NewCipher(k2[:aesKeyLength]) //nolint:errcheck // The key length is always valid.
 
 	return &SessionKeys{
@@ -72,10 +72,9 @@ func (k *SessionKeys) authCode(data []byte) []byte {
 
 // decrypt reverses encrypt and checks the confidentiality pad.
 //
-// IPMI v2.0 rev 1.1 Table 13-20 gives a pad length of 0 to 15, but a BMC
-// whose AES-CBC implementation always pads sends 16 when the payload is
-// already aligned. A pad of 16 is accepted, and every pad byte is
-// still checked.
+// IPMI v2.0 rev 1.1 Table 13-20 gives a pad length of 0 to 15. A BMC whose
+// AES-CBC implementation always pads sends 16 when the payload is already
+// aligned. A pad of 16 is accepted. Every pad byte is still checked.
 //
 // Parameters:
 //   - payload: the IV followed by the ciphertext.

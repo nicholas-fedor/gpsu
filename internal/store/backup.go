@@ -82,7 +82,7 @@ type Sections struct {
 	Curves bool
 }
 
-// Snapshot reads the state a backup keeps, consistently.
+// Snapshot reads a consistent copy of the state a backup keeps.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -118,8 +118,8 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 }
 
 // Restore applies sections of a snapshot in one transaction. Nothing changes
-// when any part fails, or when the result would leave no enabled admin where
-// there was one.
+// when any part fails. Nothing changes either when the result would leave no
+// enabled admin where there was one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -146,7 +146,7 @@ func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sectio
 	return nil
 }
 
-// restoreIn applies sections of a snapshot within a transaction, holding the
+// restoreIn applies sections of a snapshot within a transaction. It holds the
 // users lock so no other change counts admins at the same time.
 //
 // Parameters:
@@ -201,12 +201,12 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 }
 
 // restoreCurves replaces every curve revision and state with the
-// snapshot's. The revisions keep their IDs, so the states still name them.
+// snapshot's. The revisions keep their IDs. The states then still name them.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the transaction.
-//   - snapshot: the state to restore, with curves.
+//   - snapshot: a state to restore that has curves.
 //
 // Returns:
 //   - error: a curve that does not encode, or a failed statement.
@@ -428,8 +428,8 @@ func readCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 // scanCurveState reads one curve state from a row.
 //
 // Parameters:
-//   - row: the row, of server, revision_id, pinned, learning, updated_ms,
-//     and updated_by.
+//   - row: a row of server, revision_id, pinned, learning, updated_ms, and
+//     updated_by.
 //
 // Returns:
 //   - CurveState: the state.
@@ -514,7 +514,7 @@ func readPreferences(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error 
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the transaction.
-//   - query: the query, which takes no arguments.
+//   - query: a query that takes no arguments.
 //   - read: reads one row.
 //
 // Returns:
@@ -619,7 +619,7 @@ func readUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	})
 }
 
-// timeOrZero converts stored milliseconds to a time, with 0 as the zero
+// timeOrZero converts stored milliseconds to a time. It reads 0 as the zero
 // time.
 //
 // Parameters:
@@ -635,8 +635,8 @@ func timeOrZero(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
-// unixMilliOrZero converts a time to stored milliseconds, with the zero time
-// as 0.
+// unixMilliOrZero converts a time to stored milliseconds. It stores the zero
+// time as 0.
 //
 // Parameters:
 //   - at: the time.

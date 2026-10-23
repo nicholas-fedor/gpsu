@@ -9,7 +9,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 )
 
-// CLI is how the command line signs in, as /auth/cli shows it.
+// CLI is how the command line signs in as /auth/cli shows it.
 type CLI struct {
 	// Clients are the public clients the command line may sign in through.
 	Clients []CLIClient `json:"clients"`
@@ -24,8 +24,8 @@ type CLIClient struct {
 	ClientID string `json:"clientId"`
 }
 
-// cli serves how the command line signs in. Anyone may read it, since it
-// holds only public client IDs. Without an identity provider, it lists none.
+// cli serves how the command line signs in. Anyone may read it. It holds
+// only public client IDs. Without an identity provider, it lists none.
 //
 // Parameters:
 //   - c: the request.

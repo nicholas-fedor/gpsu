@@ -81,7 +81,7 @@ func TestSteady(t *testing.T) {
 }
 
 // TestSteadyWindow covers a window's readings. They are the means of its
-// ticks, and it starts once the readings settle.
+// ticks. The window starts once the readings settle.
 func TestSteadyWindow(t *testing.T) {
 	t.Parallel()
 

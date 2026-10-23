@@ -135,10 +135,10 @@ func (t *transport) close() error {
 
 // exchange sends a packet and returns once accept takes a reply.
 //
-// build runs for every attempt, so a retry can carry a fresh session sequence
-// number. The exchange skips any reply that accept rejects. Such a reply might
-// be a late answer to an earlier attempt or a packet that fails its integrity
-// check.
+// build runs for every attempt. A retry can then carry a fresh session
+// sequence number. The exchange skips any reply that accept rejects. Such a
+// reply might be a late answer to an earlier attempt or a packet that fails
+// its integrity check.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for the whole exchange.

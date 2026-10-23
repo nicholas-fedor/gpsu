@@ -59,7 +59,7 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Configs are each server's configuration, by name.
+	// Configs holds each server's configuration by name.
 	Configs map[string]control.Config
 }
 
@@ -95,7 +95,7 @@ func New(deps Deps) *Frame {
 	return &Frame{deps: deps}
 }
 
-// AsOf says when a page's readings are from, in the caller's time zone.
+// AsOf says when a page's readings are from in the caller's time zone.
 //
 // Parameters:
 //   - at: when the readings are from.

@@ -15,7 +15,7 @@ type User struct {
 	// Name is the user name.
 	Name string
 
-	// Password is the user's password, up to 20 bytes.
+	// Password is the user's password of up to 20 bytes.
 	Password string
 
 	// Privilege is the highest privilege level the user may reach.
@@ -54,7 +54,7 @@ type Config struct {
 	// port on 127.0.0.1.
 	ListenAddress string
 
-	// BMCKey is the BMC key, KG. Empty means a one-key login with each user's
+	// BMCKey is the BMC key KG. Empty means a one-key login with each user's
 	// password.
 	BMCKey string
 
@@ -80,7 +80,8 @@ type Config struct {
 	MaxSDRRead int
 
 	// ReservationCancels is how many partial Get SDR reads find their
-	// reservation canceled, as when the repository changes during a walk.
+	// reservation canceled. A BMC does this when the repository changes
+	// during a walk.
 	ReservationCancels int
 
 	// GUID is the managed system GUID sent in RAKP Message 2.
@@ -90,12 +91,12 @@ type Config struct {
 	DisableRMCPPlus bool
 
 	// RejectDellCommands makes Dell's OEM commands fail with "invalid
-	// command", as iDRAC9 firmware from 3.30.30.30 onward is reported to.
+	// command". iDRAC9 firmware from 3.30.30.30 onward is reported to do so.
 	RejectDellCommands bool
 }
 
-// DeviceIDResponse is the Get Device ID data [DefaultHandler] returns, shaped
-// like an iDRAC8 on firmware 2.86. IPMI v2.0 rev 1.1 §20.1, Table 20-2.
+// DeviceIDResponse is the Get Device ID data [DefaultHandler] returns. It is
+// shaped like an iDRAC8 on firmware 2.86. IPMI v2.0 rev 1.1 §20.1, Table 20-2.
 var DeviceIDResponse = []byte{
 	0x20, 0x81, 0x02, 0x86, 0x02, 0xBF, 0xA2, 0x02, 0x00, 0x00, 0x01,
 	0x00, 0x1E, 0x00, 0x00,

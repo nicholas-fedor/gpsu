@@ -50,7 +50,8 @@ func start(t *testing.T) *fakebmc.Server {
 	return server
 }
 
-// exchange sends one raw packet and returns the reply, or nil when none comes.
+// exchange sends one raw packet and returns the reply. It returns nil when
+// none comes.
 //
 // Parameters:
 //   - t: the test.
@@ -219,7 +220,7 @@ func TestListenFailure(t *testing.T) {
 	require.Error(t, err)
 }
 
-// openSession starts a fake BMC with the R730xd profile and DCMI, and opens a
+// openSession starts a fake BMC with the R730xd profile and DCMI. It opens a
 // session with it until the test ends.
 //
 // Parameters:

@@ -25,8 +25,8 @@ import (
 const localHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
 // TestLocalAccounts covers building sign-in to local accounts. Without them
-// there is none. A hash that does not parse, such as a plain password put in
-// Vault by mistake, stops gpsu.
+// there is none. A hash that does not parse stops gpsu. One example is a
+// plain password put in Vault by mistake.
 func TestLocalAccounts(t *testing.T) {
 	t.Parallel()
 
@@ -48,8 +48,8 @@ func TestLocalAccounts(t *testing.T) {
 	assert.Contains(t, err.Error(), "admin")
 }
 
-// TestAuthenticator covers the identity provider's sign-in, which is absent
-// without one. The Status page then names no issuer.
+// TestAuthenticator covers the identity provider's sign-in. It is absent
+// without a provider. The Status page then names no issuer.
 func TestAuthenticator(t *testing.T) {
 	t.Parallel()
 

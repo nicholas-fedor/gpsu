@@ -17,15 +17,15 @@ type Tile struct {
 	// Unit is its unit.
 	Unit string
 
-	// Note says more, such as its hand-off limit.
+	// Note says more. It may give its hand-off limit.
 	Note string
 }
 
 // Gauge is a reading's place between nothing and past its hand-off limit.
 type Gauge struct {
-	// Fill is how much of the track the reading fills, from 0 to 100.
+	// Fill is how much of the track the reading fills from 0 to 100.
 	Fill float64
 
-	// Mark is where the hand-off limit stands on the track, from 0 to 100.
+	// Mark is where the hand-off limit stands on the track from 0 to 100.
 	Mark float64
 }

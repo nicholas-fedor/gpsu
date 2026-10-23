@@ -28,10 +28,10 @@ import (
 )
 
 // Daemon runs the controllers and the metrics listener until the context ends.
-// [Service] implements it. The serve command takes the interface, so the
-// command can be tested with a fake.
+// [Service] implements it. The serve command takes the interface. Its tests
+// then use a fake.
 type Daemon interface {
-	// Serve runs until ctx ends or a controller fails, and returns once every
+	// Serve runs until ctx ends or a controller fails. It returns once every
 	// controller has handed its fans back.
 	//
 	// Parameters:
@@ -39,7 +39,7 @@ type Daemon interface {
 	//   - cfg: the servers and the listener.
 	//
 	// Returns:
-	//   - error: a failure to start, or a controller that panicked. Nil when
+	//   - error: a failure to start or a controller that panicked. Nil when
 	//     ctx ended.
 	Serve(ctx context.Context, cfg *config.Serve) error
 }
@@ -62,7 +62,7 @@ type Service struct {
 	// listen opens the metrics listener.
 	listen func(ctx context.Context, network, address string) (net.Listener, error)
 
-	// now returns the current time, for health checks.
+	// now returns the current time for health checks.
 	now func() time.Time
 }
 
@@ -186,7 +186,7 @@ func (s *Service) adopt(
 // Parameters:
 //   - cfg: the backups' configuration.
 //   - database: the database the backups hold.
-//   - caches: hold stored state in memory, which a restore drops.
+//   - caches: hold stored state in memory. A restore drops it.
 //   - failed: hears of a scheduled backup that failed, or is nil.
 //
 // Returns:
@@ -201,7 +201,7 @@ func (s *Service) backups(
 }
 
 // beforeUpgrade returns the hook that backs the database up before its
-// schema is upgraded. A backup that fails stops the upgrade, and gpsu does
+// schema is upgraded. A backup that fails stops the upgrade. Then gpsu does
 // not start. The iDRAC keeps the fans meanwhile.
 //
 // Parameters:
@@ -223,15 +223,15 @@ func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	}
 }
 
-// controllers builds one controller per target, with its session measured and
-// its ticks tracked.
+// controllers builds one controller per target. Each has its session
+// measured and its ticks tracked.
 //
 // Parameters:
 //   - targets: the servers.
 //   - watch: what observes the controllers.
 //
 // Returns:
-//   - map[string]*control.Controller: the controllers, by server name.
+//   - map[string]*control.Controller: the controllers by server name.
 //   - error: a configuration a controller rejects.
 func (s *Service) controllers(targets []config.Target, watch monitors) (map[string]*control.Controller, error) {
 	controllers := make(map[string]*control.Controller, len(targets))
@@ -255,8 +255,8 @@ func (s *Service) controllers(targets []config.Target, watch monitors) (map[stri
 }
 
 // run runs one controller. A panic is recovered here once the controller has
-// handed its fans back. The panic then stops every other controller, so none is
-// left in manual mode by a crash.
+// handed its fans back. The panic then stops every other controller. That way
+// a crash leaves none in manual mode.
 //
 // Parameters:
 //   - ctx: ends the controller.
@@ -284,7 +284,7 @@ func (s *Service) run(
 // Parameters:
 //   - ctx: ends them.
 //   - cancel: stops every controller.
-//   - controllers: the controllers, by server name.
+//   - controllers: the controllers by server name.
 //   - cfg: the backups' and learning's configuration.
 //   - past: the database the backups hold.
 //   - learner: proposes curves for the servers that learn.
@@ -316,11 +316,11 @@ func (s *Service) runAll(
 }
 
 // runDaemon runs the daemon once its secrets are read. It opens the database,
-// the API, and the listeners, then runs every controller until ctx ends.
+// the API, and the listeners. Then it runs every controller until ctx ends.
 //
 // Parameters:
 //   - ctx: ends the daemon.
-//   - cfg: the configuration, with its secrets.
+//   - cfg: the configuration with its secrets.
 //
 // Returns:
 //   - error: as for [Service.Serve].
@@ -413,10 +413,10 @@ func newRegistry() *prometheus.Registry {
 	return registry
 }
 
-// stopCause returns why the daemon stopped, when that is a failure.
+// stopCause returns why the daemon stopped when that is a failure.
 //
 // Parameters:
-//   - runCtx: the daemon's run context, which has ended.
+//   - runCtx: the daemon's run context. It has ended.
 //
 // Returns:
 //   - error: [ErrPanic] or [ErrListener] with its context, or nil when the

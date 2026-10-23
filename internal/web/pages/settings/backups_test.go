@@ -47,7 +47,7 @@ func listed(kind backup.Kind) backup.Backup {
 	}
 }
 
-// loaded returns a backup of the user sam, as the service loads it.
+// loaded returns a backup of the user sam as the service loads it.
 //
 // Parameters:
 //   - t: the test.
@@ -167,7 +167,7 @@ func TestReviewRestore(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/backups?restore=missing").Status)
 }
 
-// TestCreateBackup covers making a backup now, and a backup that fails.
+// TestCreateBackup covers making a backup now and a backup that fails.
 func TestCreateBackup(t *testing.T) {
 	t.Parallel()
 
@@ -229,9 +229,9 @@ func TestUploadBackup(t *testing.T) {
 	assert.Contains(t, reply.Body, "Choose a backup file to upload.")
 }
 
-// TestRestoreBackup covers restoring the chosen sections. The API tokens
-// stay out unless chosen. Each restored user's live streams end, so they
-// come back with what was restored.
+// TestRestoreBackup covers restoring the chosen sections. The API tokens stay
+// out unless chosen. Each restored user's live streams end. That way they come
+// back with what was restored.
 func TestRestoreBackup(t *testing.T) {
 	t.Parallel()
 
@@ -259,10 +259,10 @@ func TestRestoreBackup(t *testing.T) {
 	assert.False(t, open, "the restored user's stream ends")
 }
 
-// TestRestoreBackupRefused covers restores that do not happen. A backup
-// that does not exist is a 404. One that cannot be read is explained, as
-// are a restore that would leave no admin and a backup from a newer gpsu.
-// Any other failure is an error.
+// TestRestoreBackupRefused covers restores that do not happen. A backup that
+// does not exist is a 404. One that cannot be read is explained. So are a
+// restore that would leave no admin and a backup from a newer gpsu. Any other
+// failure is an error.
 func TestRestoreBackupRefused(t *testing.T) {
 	t.Parallel()
 

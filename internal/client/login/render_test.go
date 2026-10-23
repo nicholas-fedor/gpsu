@@ -27,7 +27,7 @@ func (failing) Write([]byte) (int, error) {
 	return 0, errors.New("closed")
 }
 
-// TestWriteSignedIn covers the sign-in's result, and a stream that fails.
+// TestWriteSignedIn covers the sign-in's result and a stream that fails.
 func TestWriteSignedIn(t *testing.T) {
 	t.Parallel()
 

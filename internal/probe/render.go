@@ -39,8 +39,8 @@ func Write(out io.Writer, report Report) error {
 	return nil
 }
 
-// Render formats a report as aligned label and value lines, then the sensor
-// table.
+// Render formats a report as aligned label and value lines. The sensor table
+// follows them.
 //
 // Parameters:
 //   - report: the probe report.

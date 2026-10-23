@@ -15,12 +15,12 @@ import (
 )
 
 // ClientSettings are which gpsu server a command calls and how it
-// authenticates, before validation.
+// authenticates. They are not yet validated.
 type ClientSettings struct {
 	// Server is the server's base URL.
 	Server string
 
-	// Token is a personal API token, from [EnvToken].
+	// Token is a personal API token. It comes from [EnvToken].
 	Token secret.Secret
 }
 
@@ -29,8 +29,8 @@ const (
 	// EnvServer is the server's base URL.
 	EnvServer = "GPSU_SERVER"
 
-	// EnvToken is a personal API token. No flag sets it, so it never shows
-	// in a process listing.
+	// EnvToken is a personal API token. No flag sets it. That way it never
+	// shows in a process listing.
 	EnvToken = "GPSU_TOKEN"
 )
 
@@ -49,7 +49,7 @@ var (
 //   - lookupEnv: reads environment variables.
 //
 // Returns:
-//   - ClientSettings: the settings, not yet validated.
+//   - ClientSettings: the settings. They are not yet validated.
 func LoadClient(lookupEnv LookupEnv) ClientSettings {
 	settings := ClientSettings{Server: "", Token: ""}
 
@@ -64,16 +64,16 @@ func LoadClient(lookupEnv LookupEnv) ClientSettings {
 	return settings
 }
 
-// Resolve checks the client settings. The server comes from the settings,
-// or else from the stored sign-in. A personal API token wins over the
-// stored sign-in, which only applies to its own server.
+// Resolve checks the client settings. The server comes from the settings.
+// Otherwise it comes from the stored sign-in. A personal API token wins over
+// the stored sign-in. The stored sign-in only applies to its own server.
 //
 // Parameters:
 //   - store: keeps the sign-in.
 //
 // Returns:
 //   - client.Config: the server and the token.
-//   - error: [ErrInvalidSetting] for a missing or malformed server, or no
+//   - error: [ErrInvalidSetting] for a missing or malformed server or for no
 //     token. A stored sign-in that cannot be read is an error too.
 func (s ClientSettings) Resolve(store *credentials.Store) (client.Config, error) {
 	stored, err := store.Load()
@@ -99,7 +99,7 @@ func (s ClientSettings) Resolve(store *credentials.Store) (client.Config, error)
 }
 
 // ResolveServer checks the server of a command that signs in. It comes from
-// the settings, or else from the stored sign-in.
+// the settings. Otherwise it comes from the stored sign-in.
 //
 // Parameters:
 //   - store: keeps the sign-in.
@@ -116,8 +116,8 @@ func (s ClientSettings) ResolveServer(store *credentials.Store) (*url.URL, error
 	return s.server(stored.Server)
 }
 
-// server parses the server's URL. It falls back to the stored server when
-// the settings name none. A trailing slash is dropped, so the same server
+// server parses the server's URL. It falls back to the stored server when the
+// settings name none. A trailing slash is dropped. That way the same server
 // always reads the same.
 //
 // Parameters:

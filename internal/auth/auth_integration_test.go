@@ -73,7 +73,7 @@ func TestBrowserSignIn(t *testing.T) {
 }
 
 // TestBrowserSignInRejects covers each way a callback fails. The state may be
-// forged or the code used twice. The token may be for another client, or its
+// forged or the code used twice. The token may be for another client. Its
 // subject may be a local account's. A user in no group is still identified.
 func TestBrowserSignInRejects(t *testing.T) {
 	t.Parallel()

@@ -75,7 +75,7 @@ templ SignIn(page *SignInPage) {
 						<span class="h-px flex-1 bg-border"></span>
 					</div>
 					<a href={ templ.SafeURL(page.ProviderURL()) } class="rounded-md border border-border-strong px-3.5 py-2 text-center font-semibold hover:bg-surface-muted">Sign in with { page.Provider }</a>
-					<p class="text-xs text-text-subtle">Command-line tools use gpsu login, or an API token from My account.</p>
+					<p class="text-xs text-text-subtle">Command-line tools use gpsu login or an API token from My account.</p>
 				} else {
 					<p class="text-xs text-text-subtle">Command-line tools use an API token from My account.</p>
 				}

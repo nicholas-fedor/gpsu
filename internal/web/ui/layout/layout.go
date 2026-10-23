@@ -14,20 +14,20 @@ type Shell struct {
 	// Title is the page's title.
 	Title string
 
-	// Version is gpsu's version, shown beside its name.
+	// Version is gpsu's version. It shows beside gpsu's name.
 	Version string
 
 	// Theme is "light" or "dark", or "" to follow the device.
 	Theme string
 
-	// Active names the sidebar entry of the page, such as "overview" or a
-	// server's name.
+	// Active names the sidebar entry of the page. Examples are "overview" and
+	// a server's name.
 	Active string
 
 	// UserName is the signed-in user's name.
 	UserName string
 
-	// CSRFToken is the session's token, sent with every change.
+	// CSRFToken is the session's token. Every change sends it.
 	CSRFToken string
 
 	// Role is the signed-in user's role.
@@ -40,7 +40,7 @@ type Shell struct {
 	// Pause links to the page without the live stream.
 	Pause string
 
-	// Resume links to the page with the live stream, when paused.
+	// Resume links to the page with the live stream when the page is paused.
 	Resume string
 
 	// AsOf says when the page's readings are from.
@@ -55,8 +55,8 @@ type NavServer struct {
 	// Name is the server's name.
 	Name string
 
-	// Status is a few characters on who controls its fans, such as "11%"
-	// or "iDRAC".
+	// Status is a few characters on who controls its fans. Examples are
+	// "11%" and "iDRAC".
 	Status string
 
 	// Tone is how the status reads at a glance.
@@ -71,7 +71,7 @@ var toneDots = map[ui.Tone]string{
 	ui.ToneCritical: "bg-critical",
 }
 
-// IsAdmin reports a signed-in admin, who sees the admin pages.
+// IsAdmin reports a signed-in admin. An admin sees the admin pages.
 //
 // Returns:
 //   - bool: true for an admin.

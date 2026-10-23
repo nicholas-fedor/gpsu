@@ -6,8 +6,8 @@
 //
 // A backup holds the users and their preferences, the settings, the
 // dashboards, and the API tokens. It never holds sessions, logins, readings,
-// or the audit log. It never holds overrides either, so a restore cannot take
-// fan control. Backups are gzipped JSON files in one directory, written whole
-// and read back before they count. A restore first backs up the state it
-// replaces, so it can be undone.
+// or the audit log. It never holds overrides either. A restore therefore
+// cannot take fan control. Backups are gzipped JSON files in one directory.
+// Each is written whole and read back before it counts. A restore first backs
+// up the state it replaces. It can then be undone.
 package backup

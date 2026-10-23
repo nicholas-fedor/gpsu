@@ -11,7 +11,7 @@ import (
 )
 
 // throttle makes usernames that keep failing wait longer before each
-// attempt. It keeps every username tried, known or not.
+// attempt. It keeps every username tried. Unknown ones count too.
 type throttle struct {
 	// failures are each username's recent failures.
 	failures map[string]*failures
@@ -91,8 +91,8 @@ func (t *throttle) forget(name string) {
 	delete(t.failures, name)
 }
 
-// makeRoom drops forgotten usernames, then the oldest while the throttle is
-// full. The caller holds mu.
+// makeRoom drops forgotten usernames. It then drops the oldest while the
+// throttle is full. The caller holds mu.
 //
 // Parameters:
 //   - now: the time.

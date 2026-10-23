@@ -5,15 +5,15 @@ package server
 
 import "github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 
-// CurveCard is the curve a server runs, with its revisions.
+// CurveCard is the curve a server runs with its revisions.
 type CurveCard struct {
 	// Chart draws the curve, or is nil.
 	Chart *chart.Curve
 
-	// Running says what runs, such as "Revision 3".
+	// Running says what runs. An example is "Revision 3".
 	Running string
 
-	// Revisions are the newest revisions, newest first.
+	// Revisions list the latest revisions from newest to oldest.
 	Revisions []Revision
 
 	// Pinned reports a curve learning leaves alone.

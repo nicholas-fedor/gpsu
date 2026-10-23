@@ -13,7 +13,7 @@ import (
 // OpenSessionRequest is the RMCP+ Open Session Request payload.
 //
 // See IPMI v2.0 rev 1.1 §13.17, Table 13-9. gpsu proposes exactly one
-// algorithm of each kind, never the wildcard.
+// algorithm of each kind. It never proposes the wildcard.
 type OpenSessionRequest struct {
 	// Algorithms are the proposed algorithms.
 	Algorithms Algorithms
@@ -53,11 +53,11 @@ type OpenSessionResponse struct {
 	MaxPrivilege ipmi.Privilege
 }
 
-// Algorithm payload layout, eight bytes each. IPMI v2.0 rev 1.1 §13.17,
-// Table 13-9, bytes 9:32.
+// Algorithm payload layout. Each payload is eight bytes. IPMI v2.0 rev 1.1
+// §13.17, Table 13-9, bytes 9:32.
 const (
-	// proposalLength is the length of one algorithm payload, and the value of
-	// its Payload Length field.
+	// proposalLength is the length of one algorithm payload. It is also the
+	// value of its Payload Length field.
 	proposalLength = 8
 
 	// proposalLengthOffset is the Payload Length field.

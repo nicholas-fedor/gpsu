@@ -29,7 +29,7 @@ type Keyring struct {
 	// current seals new secrets.
 	current *Key
 
-	// keys are every key by ID, the current one included.
+	// keys are every key by ID. They include the current one.
 	keys map[string]*Key
 }
 
@@ -59,12 +59,12 @@ var (
 	// ErrUnknownKey reports a secret sealed under a key the keyring lacks.
 	ErrUnknownKey = errors.New("seal: sealed under a key this keyring lacks")
 
-	// ErrOpen reports a ciphertext that does not open, such as one altered
-	// or copied onto another label.
+	// ErrOpen reports a ciphertext that does not open. One example is a
+	// ciphertext altered or copied onto another label.
 	ErrOpen = errors.New("seal: ciphertext does not open")
 )
 
-// NewKey derives a key from key material, such as a key file's contents.
+// NewKey derives a key from key material such as a key file's contents.
 //
 // Parameters:
 //   - material: the key material, at least [MinMaterial] bytes.
@@ -162,7 +162,7 @@ func (r *Keyring) Open(keyID string, sealed []byte, label string) (secret.Secret
 //
 // Parameters:
 //   - plain: the secret.
-//   - label: binds the ciphertext to its place, such as its row's stable ID.
+//   - label: binds the ciphertext to a place such as its row's stable ID.
 //
 // Returns:
 //   - []byte: the ciphertext.

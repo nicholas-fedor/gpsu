@@ -21,10 +21,10 @@ import (
 const rightPassword = "correct horse battery staple"
 
 // referenceHash is a cheap hash of [rightPassword] from the reference argon2
-// command, so tests stay fast under the race detector.
+// command. It keeps tests fast under the race detector.
 const referenceHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-// newService returns a service with one admin account, "admin".
+// newService returns a service with one admin account named "admin".
 //
 // Parameters:
 //   - t: the test.
@@ -40,15 +40,16 @@ func newService(t *testing.T) *Service {
 	service, err := New([]Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}})
 	require.NoError(t, err)
 
-	// The stand-in costs what the account's hash costs, as it would in use.
+	// The stand-in costs what the account's hash costs. That matches its
+	// cost in use.
 	service.standIn = hash
 
 	return service
 }
 
-// TestSignIn covers signing in. The right password gives the account's
-// identity, whatever the username's case or surrounding space. A wrong
-// password and an unknown username are refused alike.
+// TestSignIn covers signing in. The right password gives the account's identity.
+// The username's case and surrounding space do not matter. A wrong password and
+// an unknown username are refused alike.
 func TestSignIn(t *testing.T) {
 	t.Parallel()
 
@@ -76,8 +77,8 @@ func TestSignIn(t *testing.T) {
 }
 
 // TestSignInThrottle covers the wait after repeated failures. Five failures
-// are free. The sixth attempt waits 30 seconds, even with the right
-// password. Each later failure doubles the wait. A sign-in clears the
+// are free. The sixth attempt waits 30 seconds. It waits even with the
+// right password. Each later failure doubles the wait. A sign-in clears the
 // failures. An unknown username waits the same way.
 func TestSignInThrottle(t *testing.T) {
 	t.Parallel()
@@ -126,7 +127,7 @@ func TestSignInThrottle(t *testing.T) {
 }
 
 // TestSignInWaitsForHashing covers a sign-in while every hashing slot is
-// taken. It waits, and gives up when its context ends.
+// taken. It waits. It gives up when its context ends.
 func TestSignInWaitsForHashing(t *testing.T) {
 	t.Parallel()
 

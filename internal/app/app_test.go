@@ -54,8 +54,8 @@ func TestCodeFor(t *testing.T) {
 	}
 }
 
-// TestRun checks one invocation end to end through the command tree, with
-// explicit arguments so the test binary's flags never reach cobra.
+// TestRun checks one invocation end to end through the command tree. It
+// passes explicit arguments so the test binary's flags never reach cobra.
 func TestRun(t *testing.T) {
 	t.Parallel()
 
@@ -101,7 +101,7 @@ func TestRun(t *testing.T) {
 	}
 }
 
-// noEnv is an empty environment, so tests never read the real one.
+// noEnv is an empty environment. Tests use it to never read the real one.
 //
 // Parameters:
 //   - key: unused.
@@ -163,7 +163,7 @@ func TestProbeEndToEnd(t *testing.T) {
 	assert.Zero(t, server.ActiveSessions())
 }
 
-// TestProbeExitCodes covers the two failure codes: 2 for a missing setting,
+// TestProbeExitCodes covers the two failure codes: 2 for a missing setting
 // and 1 for a wrong password.
 func TestProbeExitCodes(t *testing.T) {
 	t.Parallel()
@@ -251,7 +251,7 @@ servers:
 }
 
 // TestServeExitCodes covers invalid settings exiting with code 2 before
-// anything runs: a log level, and a missing configuration file.
+// anything runs: a log level and a missing configuration file.
 func TestServeExitCodes(t *testing.T) {
 	t.Parallel()
 

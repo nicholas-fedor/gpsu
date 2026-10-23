@@ -27,7 +27,8 @@ func (failingWriter) Write(_ []byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }
 
-// TestWrite covers the message naming the BMC, and a broken stream.
+// TestWrite covers the message naming the BMC. It also covers a broken
+// stream.
 func TestWrite(t *testing.T) {
 	t.Parallel()
 

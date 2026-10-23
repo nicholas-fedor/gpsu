@@ -19,9 +19,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
 
-// TestSavePreferences covers the preferences form. Saved preferences go back
-// to the page, which confirms them. A refusal shows the form again as sent
-// with the reason. Any other failure is an error.
+// TestSavePreferences covers the preferences form. Saved preferences go back to
+// the page. The page confirms them. A refusal shows the form again as sent with
+// the reason. Any other failure is an error.
 func TestSavePreferences(t *testing.T) {
 	t.Parallel()
 

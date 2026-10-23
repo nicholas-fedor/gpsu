@@ -37,7 +37,7 @@ type Hash struct {
 	lanes uint8
 }
 
-// Parameters of new hashes, from RFC 9106 Section 4.
+// Parameters of new hashes come from RFC 9106 Section 4.
 const (
 	// memory is the memory cost in KiB: 64 MiB.
 	memory = 64 * 1024
@@ -56,7 +56,8 @@ const (
 )
 
 // Bounds a parsed hash must keep. They refuse a hash too weak to protect its
-// password, and one so costly that verifying it would exhaust the host.
+// password. They also refuse one so costly that verifying it would exhaust the
+// host.
 const (
 	// minMemory is the least memory cost in KiB: 19 MiB.
 	minMemory = 19 * 1024
@@ -77,7 +78,7 @@ const (
 	maxBytes = 64
 )
 
-// Password lengths, in characters after normalization.
+// Password lengths count characters after normalization.
 const (
 	// MinLength is the shortest password a new hash accepts. NIST SP
 	// 800-63B-4 Section 3.1.1.2 asks for 15 characters when a password is
@@ -115,8 +116,7 @@ var encoding = base64.RawStdEncoding
 // New hashes a password with a random salt.
 //
 // Parameters:
-//   - password: the password, between [MinLength] and [MaxLength]
-//     characters.
+//   - password: the password of [MinLength] to [MaxLength] characters.
 //
 // Returns:
 //   - Hash: the hash.
@@ -161,7 +161,7 @@ func Check(password secret.Secret) (string, error) {
 // Parse reads a PHC string.
 //
 // Parameters:
-//   - encoded: the hash, such as from a hash file.
+//   - encoded: the hash. It may come from a hash file.
 //
 // Returns:
 //   - Hash: the hash.
@@ -209,7 +209,8 @@ func (h Hash) String() string {
 		encoding.EncodeToString(h.salt), encoding.EncodeToString(h.key))
 }
 
-// Verify reports whether a password matches the hash, in constant time.
+// Verify reports whether a password matches the hash. It compares in constant
+// time.
 //
 // Parameters:
 //   - password: the password.
@@ -228,10 +229,10 @@ func (h Hash) Verify(password secret.Secret) bool {
 	return subtle.ConstantTimeCompare(derived, h.key) == 1
 }
 
-// parseParameters reads the m, t, and p parameters, in that order.
+// parseParameters reads the m, t, and p parameters in that order.
 //
 // Parameters:
-//   - field: the parameters, such as "m=65536,t=3,p=4".
+//   - field: the parameters such as "m=65536,t=3,p=4".
 //
 // Returns:
 //   - Hash: a hash with the parameters set.

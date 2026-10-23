@@ -36,7 +36,7 @@ type Provider struct {
 	// grants are the authorization codes not yet exchanged.
 	grants map[string]grant
 
-	// devices are the device sign-ins, by device code.
+	// devices are the device sign-ins by device code.
 	devices map[string]*device
 
 	// refreshes are the claims of each live refresh token.
@@ -64,7 +64,7 @@ type device struct {
 	claims map[string]any
 }
 
-// inProcess sends each request straight to a handler, without a socket.
+// inProcess sends each request straight to a handler without a socket.
 type inProcess struct {
 	// handler answers the requests.
 	handler http.Handler
@@ -76,7 +76,7 @@ const (
 	grantDevice = "urn:ietf:params:oauth:grant-type:device_code"
 
 	// deviceInterval is how many seconds a device waits between polls. It is
-	// short, so a test against a real socket waits little.
+	// short. A test against a real socket then waits little.
 	deviceInterval = 1
 
 	// deviceLifetime is how long a device code is valid.
@@ -92,7 +92,7 @@ const keyBits = 2048
 // tokenLifetime is how long issued tokens are valid.
 const tokenLifetime = time.Hour
 
-// New starts a provider, stopped when the test ends.
+// New starts a provider. It stops when the test ends.
 //
 // Parameters:
 //   - t: the test.
@@ -125,7 +125,7 @@ func New(t *testing.T) *Provider {
 // ApproveDevices plays the user approving every pending device sign-in.
 //
 // Parameters:
-//   - claims: the access token's claims, such as sub, aud, and groups.
+//   - claims: the access token's claims such as sub, aud, and groups.
 func (p *Provider) ApproveDevices(claims map[string]any) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -144,7 +144,7 @@ func (p *Provider) ApproveDevices(claims map[string]any) {
 // Parameters:
 //   - t: the test.
 //   - authURL: the authorization URL the relying party built.
-//   - claims: the ID token's claims, such as sub, aud, and groups.
+//   - claims: the ID token's claims such as sub, aud, and groups.
 //
 // Returns:
 //   - string: the state to return in the callback.
@@ -174,9 +174,9 @@ func (p *Provider) Authorize(
 	return query.Get("state"), code
 }
 
-// Client returns an HTTP client that reaches the provider in-process, so a
-// test of polling can run under [testing/synctest]. Every request goes to
-// the provider, whatever its host.
+// Client returns an HTTP client that reaches the provider in-process. A test
+// of polling can then run under [testing/synctest]. Every request goes to the
+// provider whatever its host.
 //
 // Returns:
 //   - *[http.Client]: the client.
@@ -192,8 +192,8 @@ func (p *Provider) Issuer() string {
 	return p.server.URL
 }
 
-// RefreshToken returns a refresh token for claims, as a sign-in would leave.
-// It works once.
+// RefreshToken returns a refresh token for claims like the one a sign-in would
+// leave. It works once.
 //
 // Parameters:
 //   - claims: the claims of the tokens it gets.
@@ -237,7 +237,8 @@ func (p *Provider) Sign(t *testing.T, claims map[string]any) string {
 	return token
 }
 
-// codeGrant exchanges an authorization code, checking its PKCE verifier.
+// codeGrant exchanges an authorization code. It checks the code's PKCE
+// verifier.
 //
 // Parameters:
 //   - writer: the response.
@@ -282,8 +283,8 @@ func (p *Provider) device(writer http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-// deviceGrant answers a device's poll. It is pending until the user
-// approves, then issues tokens once (RFC 8628 §3.5).
+// deviceGrant answers a device's poll. It is pending until the user approves.
+// It then issues tokens once (RFC 8628 §3.5).
 //
 // Parameters:
 //   - writer: the response.
@@ -362,8 +363,8 @@ func (p *Provider) keys(writer http.ResponseWriter, _ *http.Request) {
 	}}})
 }
 
-// refreshGrant exchanges a refresh token for new tokens. The old refresh
-// token stops working, as a provider that rotates them does.
+// refreshGrant exchanges a refresh token for new tokens. The old refresh token
+// stops working. A provider that rotates them does the same.
 //
 // Parameters:
 //   - writer: the response.
@@ -384,8 +385,8 @@ func (p *Provider) refreshGrant(writer http.ResponseWriter, request *http.Reques
 	p.issue(writer, claims)
 }
 
-// signUnchecked signs claims as Sign does. It returns "" on failure, so the
-// relying party sees an invalid token.
+// signUnchecked signs claims as Sign does. It returns "" on failure. The
+// relying party then sees an invalid token.
 //
 // Parameters:
 //   - claims: the claims.
@@ -464,7 +465,7 @@ func (t inProcess) RoundTrip(request *http.Request) (*http.Response, error) {
 //
 // Parameters:
 //   - writer: the response.
-//   - code: the error code, such as "invalid_grant".
+//   - code: the error code such as "invalid_grant".
 func tokenError(writer http.ResponseWriter, code string) {
 	writeStatus(writer, http.StatusBadRequest, map[string]string{"error": code})
 }
@@ -479,7 +480,7 @@ func writeJSON(writer http.ResponseWriter, value any) {
 }
 
 // writeStatus writes a JSON response with a status. The content type goes
-// first, since a client reads an error body by it.
+// first. A client reads an error body by it.
 //
 // Parameters:
 //   - writer: the response.

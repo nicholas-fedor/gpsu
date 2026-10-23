@@ -13,9 +13,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
-// TestOpenSessionRequestGolden covers the request byte for byte for suite 17:
-// tag, privilege, reserved, console session ID, then the three 8-byte
-// algorithm payloads. IPMI v2.0 rev 1.1 §13.17, Table 13-9.
+// TestOpenSessionRequestGolden covers the request byte for byte for suite 17.
+// It holds the tag, privilege, reserved byte, and console session ID. The
+// three 8-byte algorithm payloads follow. IPMI v2.0 rev 1.1 §13.17, Table 13-9.
 func TestOpenSessionRequestGolden(t *testing.T) {
 	t.Parallel()
 
@@ -115,8 +115,8 @@ func TestRAKPRoundTrips(t *testing.T) {
 	assert.Equal(t, four, gotFour)
 }
 
-// TestRAKP2Error covers the short error form, which carries no random number
-// or authentication code.
+// TestRAKP2Error covers the short error form. It carries no random number or
+// authentication code.
 func TestRAKP2Error(t *testing.T) {
 	t.Parallel()
 
@@ -137,7 +137,7 @@ func TestRAKP2Error(t *testing.T) {
 }
 
 // TestSetupMessagesRejectMalformed covers lengths and fields the parsers must
-// refuse, since a hostile network can send anything.
+// refuse. A hostile network can send anything.
 func TestSetupMessagesRejectMalformed(t *testing.T) {
 	t.Parallel()
 

@@ -24,12 +24,12 @@ vars:
     sh: go env GOBIN | grep . || echo "$(go env GOPATH)/bin"
   PKGS:
     sh: go list ./... | grep -v /mocks$ | tr '\n' ' '
-  # COVERPKG credits a package for the statements any package's tests run,
-  # so the web server's route tests count for the handlers they reach.
+  # COVERPKG credits a package for the statements any package's tests run.
+  # The web server's route tests therefore count for the handlers they reach.
   COVERPKG:
     sh: go list ./... | grep -v /mocks$ | paste -sd, -
   # Front-end tools are pinned by version and SHA-256. Tailwind runs as its
-  # standalone binary, so there is no Node toolchain.
+  # standalone binary. There is no Node toolchain.
   TAILWIND_VERSION: 4.3.3
   TAILWIND: bin/tools/tailwindcss-v{{.TAILWIND_VERSION}}
   HTMX_VERSION: 4.0.0
@@ -52,7 +52,7 @@ tasks:
       - go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/gpsu .
 
   run:
-    desc: "Run the application, passing CLI_ARGS through (task run -- version)"
+    desc: "Run the application and pass CLI_ARGS through (task run -- version)"
     cmds:
       - go run . {{.CLI_ARGS}}
 
@@ -74,13 +74,13 @@ tasks:
   fmt:
     desc: "Format code with golangci-lint fmt and align structs with betteralign"
     # betteralign reorders struct fields for size and keeps their comments.
-    # golangci-lint's fieldalignment would delete them, so it stays disabled.
+    # golangci-lint's fieldalignment would delete them. It stays disabled.
     cmds:
       - golangci-lint fmt --config build/golangci-lint/golangci-lint.yaml ./...
       - betteralign -apply ./...
 
   generate:
-    desc: "Generate the templ components, then build the stylesheet from them"
+    desc: "Generate the templ components and then build the stylesheet from them"
     deps: [tools:tailwind]
     cmds:
       - go tool templ generate -path {{.UI}} -log-level warn
@@ -107,7 +107,7 @@ tasks:
         mv {{.TAILWIND}}.download {{.TAILWIND}}
 
   vendor:htmx:
-    desc: "Vendor htmx and its SSE extension from the pinned release, checking its SHA-256"
+    desc: "Vendor htmx and its SSE extension from the pinned release and check its SHA-256"
     cmds:
       - |
         work=$(mktemp -d)
@@ -147,7 +147,7 @@ tasks:
     cmds:
       - go test -race -count=1 -coverpkg={{.COVERPKG}} -coverprofile=coverage.out {{.PKGS}}
       # Generated templ code is left out of the gate. Render tests cover the
-      # components, and the generator's own branches are not gpsu's.
+      # components. The generator's own branches are not gpsu's.
       - grep -v '_templ\.go:' coverage.out > coverage.gate.out
       - go tool cover -func=coverage.gate.out
       - |
@@ -160,7 +160,7 @@ tasks:
               printf "coverage %.1f%% meets the %s%% gate\n", $3, min }'
 
   test:e2e:
-    desc: "Run the e2e tests in Docker: ipmitool against the fake BMC, the store against PostgreSQL, and the Vault client against Vault and OpenBao"
+    desc: "Run the e2e tests in Docker. ipmitool drives the fake BMC. The store and the Vault client run against PostgreSQL, Vault, and OpenBao"
     cmds:
       - go test -tags e2e -count=1 ./testing/e2e/... ./internal/store/...
 
@@ -177,7 +177,7 @@ tasks:
       - go test -bench=. -benchmem -run='^$' {{.PKGS}}
 
   fuzz:
-    desc: "Run fuzz targets for 30s each, or FUZZTIME=<duration> to override"
+    desc: "Run each fuzz target for 30s or for FUZZTIME=<duration>"
     # go test fuzzes one target in one package per run. The loop lists each
     # package's fuzz targets and runs them one at a time. Each name is anchored
     # so it cannot match another. set -eu aborts on the first failure.

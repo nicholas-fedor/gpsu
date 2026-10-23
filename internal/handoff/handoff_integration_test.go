@@ -63,7 +63,7 @@ func TestHandoff(t *testing.T) {
 }
 
 // TestHandoffFailures covers a BMC that rejects Dell's commands and a wrong
-// password. Both are errors, never a silent success.
+// password. Both are errors. Neither is a silent success.
 func TestHandoffFailures(t *testing.T) {
 	t.Parallel()
 

@@ -10,16 +10,16 @@
 </div>
 <!-- markdownlint-restore -->
 
-gpsu keeps PowerEdge servers quiet by setting their fan speed from their own temperature sensors. It talks to each server's iDRAC over IPMI-over-LAN. It runs anywhere that can reach the iDRAC, such as a container in a Kubernetes cluster. It replaces [PowerEdge-shutup](https://github.com/White-Raven/PowerEdge-shutup)'s `fancontrol.sh`.
+gpsu keeps PowerEdge servers quiet by setting their fan speed from their own temperature sensors. It talks to each server's iDRAC over IPMI-over-LAN. It runs anywhere that can reach the iDRAC such as a container in a Kubernetes cluster. It replaces [PowerEdge-shutup](https://github.com/White-Raven/PowerEdge-shutup)'s `fancontrol.sh`.
 
 > [!WARNING]
 > gpsu is in early development and has not yet controlled real hardware. Run it with `--observe` beside your existing fan control until it has.
 
 ## What it does
 
-- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit, and so does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed, and the metrics show the control loop as stale.
+- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit. So does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
-- **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider, or to local accounts with a password.
+- **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider. They can also sign in to local accounts with a password.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.
 
 ## Usage
@@ -37,26 +37,26 @@ servers:
     template: balanced
 ```
 
-`passwordFile` names a file that holds the server's iDRAC password, such as a mounted Docker or Kubernetes secret. `passwordVault` names a key in HashiCorp Vault or OpenBao instead, as the next section shows. Set exactly one of them. Each server names its own password, so servers with different credentials each get their own secret. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal, up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password, since the file can change before the iDRAC does.
+`passwordFile` names a file that holds the server's iDRAC password. It may be a mounted Docker or Kubernetes secret. `passwordVault` names a key in HashiCorp Vault or OpenBao instead. The next section shows how. Set exactly one of them. Each server names its own password. Servers with different credentials therefore each get their own secret. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password. The file can change before the iDRAC does.
 
 Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
 
 | Setting | Purpose |
 |---|---|
-| `interval` | The time between control ticks, `10s` by default |
-| `limits` | Overrides of the default hard limits, field by field |
+| `interval` | The time between control ticks with a default of `10s` |
+| `limits` | Overrides of the default hard limits field by field |
 | `sensors` | The temperature sensors to use in place of the defaults |
-| `cipherSuites` | The IPMI cipher suites to propose, most preferred first |
+| `cipherSuites` | The IPMI cipher suites to propose in order of preference |
 | `timeout` | The longest one exchange with the iDRAC may take |
-| `privilege` | The iDRAC privilege to log in with: `user`, `operator`, or `administrator`, the default |
+| `privilege` | The iDRAC privilege to log in with: `user`, `operator`, or the default `administrator` |
 | `observe` | Decide and record fan speeds without sending them |
 
-The iDRAC user needs the Administrator privilege for IPMI over LAN, since fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors, so its iDRAC account should need only that, with `privilege: user`. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
+The iDRAC user needs the Administrator privilege for IPMI over LAN. Fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors. Its iDRAC account should therefore need only that. Set `privilege: user` for it. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
 
-gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor and fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
+gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor, each fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
-- SQLite is the default. It keeps a local file at `path`, which defaults to `/var/lib/gpsu/gpsu.db`. The file needs local block storage, such as a ReadWriteOnce volume. SQLite's write-ahead log does not work on network file systems.
-- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uriFile`, such as the `uri` key of a CloudNativePG application secret, or from `uriVault`. gpsu then keeps no state on its own volume.
+- SQLite is the default. It keeps a local file at `path`. That defaults to `/var/lib/gpsu/gpsu.db`. The file needs local block storage such as a ReadWriteOnce volume. SQLite's write-ahead log does not work on network file systems.
+- PostgreSQL needs `driver: postgres`. It reads its connection URI from `uriFile` or `uriVault`. `uriFile` may name the `uri` key of a CloudNativePG application secret. gpsu then keeps no state on its own volume.
 
 gpsu backs up what admins set up every day at 03:00 and keeps the newest 14.
 
@@ -106,21 +106,21 @@ api:
 
 Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. Without local accounts, `/auth/login` goes straight to the provider.
 
-A local account signs in with a username and password at `/auth/login`, with no identity provider. Its `role` is the role it starts with. `passwordHashFile` names a file that holds an Argon2id hash of its password, never the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input. A password has at least 15 characters. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`, which no identity provider may claim. Local accounts suit a homelab without a provider, and they keep an admin able to sign in while the provider is down. gpsu reads the hashes when it starts, so a changed hash needs a restart.
+A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Its `role` is the role it starts with. `passwordHashFile` names a file that holds an Argon2id hash of its password. The file never holds the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input. A password has at least 15 characters. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu reads the hashes when it starts. A changed hash therefore needs a restart.
 
-After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. The wait doubles after each failure after that, up to 15 minutes. Unknown usernames wait the same way, and they take as long to refuse as known ones. So neither the wait nor the timing reveals which usernames exist. The log names a refused username only when it names an account, since a mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
+After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. After that the wait doubles after each failure up to 15 minutes. Unknown usernames wait the same way. They also take as long to refuse as known ones. Neither the wait nor the timing therefore reveals which usernames exist. The log names a refused username only when it names an account. A mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
 
 gpsu records each user at their first browser sign-in. The `roles` block maps the identity provider's `groups` claim to the role a user starts with:
 
 | Role | What it may do |
 |---|---|
 | Viewer | See status and history |
-| Operator | Everything a viewer may, and override fans |
-| Admin | Everything an operator may, plus managing users and reading the audit log |
+| Operator | Everything a viewer may do plus overriding fans |
+| Admin | Everything an operator may do plus managing users and reading the audit log |
 
-An admin can set a different role for a user in gpsu, which wins over their groups. An admin can also disable a user. Every change applies to the user's next request. gpsu refuses any change that would leave no enabled admin.
+An admin can set a different role for a user in gpsu. That role wins over their groups. An admin can also disable a user. Every change applies to the user's next request. gpsu refuses any change that would leave no enabled admin.
 
-Each role also has capabilities, such as building dashboards or creating API tokens. Viewers and operators start locked down. Viewers see shared dashboards and chart the last 24 hours. Operators also build their own dashboards and chart 30 days. Admins turn capabilities on or off for viewers and operators at `/api/v1/access`. Admins always have every capability. gpsu checks capabilities on every request, so the API refuses whatever the web UI hides.
+Each role also has capabilities such as building dashboards or creating API tokens. Viewers and operators start locked down. Viewers see shared dashboards and chart the last 24 hours. Operators also build their own dashboards and chart 30 days. Admins turn capabilities on or off for viewers and operators at `/api/v1/access`. Admins always have every capability. gpsu checks capabilities on every request. The API therefore refuses whatever the web UI hides.
 
 Command-line tools sign in with the device flow through the public `cli` clients. They send their access tokens as bearer tokens. A user must have signed in with a browser at least once first. A local account's command-line tools use a personal API token in `GPSU_TOKEN` instead.
 
@@ -136,22 +136,22 @@ The API serves these routes under `/api/v1`:
 |---|---|
 | `/me` | The caller |
 | `/servers` and `/servers/{name}` | Each server's state |
-| `/servers/{name}/history` | A server's readings over a span, the last hour by default |
+| `/servers/{name}/history` | A server's readings over a span that defaults to the last hour |
 | `/servers/{name}/series` | The series a server can chart |
 | `/readings?series=1,2&from=…&to=…&points=300` | Readings of chosen series |
 | `/events` | The live event stream |
 | `/dashboards` | The dashboards a user may see |
-| `/access` | Each role's capabilities, for admins |
-| `/notifications` | The notification targets, for admins, with the notifications block |
-| `/audit` | The audit log, for admins |
-| `/users` | Every user, for admins |
-| `/users/{subject}` | One user, with `me` standing for the caller |
+| `/access` | Each role's capabilities for admins |
+| `/notifications` | The notification targets for admins when the notifications block is set |
+| `/audit` | The audit log for admins |
+| `/users` | Every user for admins |
+| `/users/{subject}` | One user where `me` stands for the caller |
 
-Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices, such as the theme, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
+Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices such as the theme, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
 
 An operator can override a server with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC. The Overview can hand every server to the iDRAC at once. That lasts an hour unless an admin picks another duration.
 
-An override lasts up to a day. The `overrides` block sets another limit, from `1h` to `168h`. Admins may lower it on the Defaults tab of Settings but never raise it. The same tab picks the durations override forms offer. It also picks the lifetimes offered for API tokens and how early a token's end stands out.
+An override lasts up to a day. The `overrides` block sets another limit from `1h` to `168h`. Admins may lower it on the Defaults tab of Settings but never raise it. The same tab picks the durations override forms offer. It also picks the lifetimes offered for API tokens and how early a token's end stands out.
 
 ```yaml
 overrides:
@@ -160,9 +160,9 @@ overrides:
 
 A fixed speed still stays within the server's hard limits. A temperature past a handoff limit still hands control to the iDRAC. Overrides survive a restart until they expire. The audit log records every change.
 
-The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick, and `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
+The metrics listener serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick. `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
 
-Go's profiler, pprof, stays off unless the `profiling` block turns it on:
+Go's profiler pprof stays off unless the `profiling` block turns it on:
 
 ```yaml
 profiling:
@@ -170,15 +170,15 @@ profiling:
   api: true
 ```
 
-`listen` serves pprof at `/debug/pprof/` on a listener of its own. It has no sign-in, so keep it on the loopback address. In a container, publish it only to the host's loopback, such as `127.0.0.1:6060:6060`. `api` serves pprof to admins at `/api/v1/debug/pprof/`, and needs the `api` block. pprof never shares the metrics listener.
+`listen` serves pprof at `/debug/pprof/` on a listener of its own. It has no sign-in. Keep it on the loopback address. In a container, publish it only to the host's loopback with a mapping such as `127.0.0.1:6060:6060`. `api` serves pprof to admins at `/api/v1/debug/pprof/`. It needs the `api` block. pprof never shares the metrics listener.
 
 `gpsu probe` lists a server's sensors with the numbers, names, and entities to select them by. `gpsu handoff` gives fan control back to the iDRAC at once.
 
-`gpsu login` signs the command line in to a running gpsu. It prints a link and a code. Open the link on any device and approve the sign-in there. The identity provider needs a public client for the command line with the device code flow turned on. Its ID goes in the `cli` list of the `api` block. gpsu names that client and its issuer at `GET /auth/cli`, which needs no sign-in. A user signs in with a browser once before the command line works.
+`gpsu login` signs the command line in to a running gpsu. It prints a link and a code. Open the link on any device and approve the sign-in there. The identity provider needs a public client for the command line with the device code flow turned on. Its ID goes in the `cli` list of the `api` block. gpsu names that client and its issuer at `GET /auth/cli`. That route needs no sign-in. A user signs in with a browser once before the command line works.
 
 `gpsu status` then asks gpsu who controls each server's fans. It also shows the latest readings. `--server` or `$GPSU_SERVER` names another server. A personal API token from My account in `$GPSU_TOKEN` takes the place of a sign-in. `gpsu logout` forgets the sign-in.
 
-`gpsu mode` changes who controls a server's fans. `idrac` hands them to the iDRAC. `fixed` holds a speed. Both last for `--for`, or for the admin's default. `curve` ends the override. `--all idrac` hands every server to the iDRAC at once.
+`gpsu mode` changes who controls a server's fans. `idrac` hands them to the iDRAC. `fixed` holds a speed. Both last for `--for`. Without it they last for the admin's default. `curve` ends the override. `--all idrac` hands every server to the iDRAC at once.
 
 ```bash
 gpsu login --server https://gpsu.example
@@ -196,17 +196,17 @@ Each server's curve has a history of revisions. The configuration file's curve i
 |---|---|---|
 | `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its configured curve, and its revisions |
 | `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
-| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}`, or the configured curve for `0` |
-| `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | Pins the curve so learning leaves it alone, or unpins it |
+| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the configured curve for `0` |
+| `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | `PUT` pins the curve so learning leaves it alone and `DELETE` unpins it |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/learning` | Admins | Turns learning on or off for the server |
 
 A curve never moves the hard limits. They govern every speed it gives.
 
-`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form, and `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
+`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
 
-Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing, and neither does a server without power readings.
+Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing. Neither does a server without power readings.
 
-Once a day, learning looks for stretches where the fan speed held and the readings settled. From them it estimates how far each fan speed keeps the hottest CPU above the inlet. It then moves each curve point one step toward the slowest speed that keeps the hottest CPU under the target, less the margin. A point without enough evidence stays where it is. A learned curve never leaves the hard limits. Each proposal is a revision by gpsu that says what it changed. The `learning` block sets the target and how far a proposal may go:
+Once a day, learning looks for stretches where the fan speed held and the readings settled. From them it estimates how far each fan speed keeps the hottest CPU above the inlet. It then moves each curve point one step toward the slowest speed that keeps the hottest CPU under the target minus the margin. A point without enough evidence stays where it is. A learned curve never leaves the hard limits. Each proposal is a revision by gpsu that says what it changed. The `learning` block sets the target and how far a proposal may go:
 
 ```yaml
 learning:
@@ -220,7 +220,7 @@ learning:
 
 ### Notifications
 
-gpsu sends notifications through [shoutrrr](https://github.com/nicholas-fedor/shoutrrr), so any service it supports works. Gotify is the main target:
+gpsu sends notifications through [shoutrrr](https://github.com/nicholas-fedor/shoutrrr). Any service it supports works. Gotify is the main target:
 
 ```yaml
 notifications:
@@ -245,19 +245,19 @@ notifications:
 
 In observe mode a handoff is a warning that says gpsu would have handed off. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.
 
-A target's `url` is its shoutrrr URL, such as `gotify://gotify.example/<token>?useheader=yes`. `useheader=yes` keeps the token out of proxy logs. The URL holds the target's credentials, so it comes from a file or from Vault like every other secret. `minSeverity` is `info` by default. `services` limits the services targets may use. Every service is allowed when it is unset.
+A target's `url` is its shoutrrr URL such as `gotify://gotify.example/<token>?useheader=yes`. `useheader=yes` keeps the token out of proxy logs. The URL holds the target's credentials. It therefore comes from a file or from Vault like every other secret. `minSeverity` is `info` by default. `services` limits the services targets may use. Every service is allowed when it is unset.
 
-A target may reach private addresses, such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused, so a target cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
+A target may reach private addresses such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused. A target therefore cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
 
-Admins can also add targets in the web UI, beside those from the configuration file. Those need a key to seal their URLs in the database, so a copy of the database holds no usable credential. `keyFile` names a file that holds it, such as `keyFile: /run/secrets/gpsu-notify-key`, and `keyVault` names a key in Vault instead. It needs at least 32 random characters, such as from `openssl rand -base64 48`. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeyFiles`, or under `previousKeyVault` for a key in Vault. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved, and the audit log records only each target's name and host.
+Admins can also add targets in the web UI beside those from the configuration file. Those need a key to seal their URLs in the database. A copy of the database then holds no usable credential. `keyFile` names a file that holds it. One example is `keyFile: /run/secrets/gpsu-notify-key`. `keyVault` names a key in Vault instead. It needs at least 32 random characters. `openssl rand -base64 48` makes a suitable key. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeyFiles`. List an old key in Vault under `previousKeyVault` instead. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved. The audit log records only each target's name and host.
 
-Admins list targets with `GET /api/v1/notifications` and add one with `POST`, such as `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one, and an empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test, at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent, newest first, with what became of each at each target: sent, failed with the target's reason, held by the rate limit, or dropped. `?before=` pages back from a time, and `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
+Admins list targets with `GET /api/v1/notifications` and add one with `POST`. One example body is `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one. An empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent. The newest comes first. Each shows what became of it at each target. The outcomes are sent, failed with the target's reason, held by the rate limit, and dropped. `?before=` pages back from a time. `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
 
-Each target has its own queue. A slow or broken target delays no other, and a notification never slows fan control. A target takes a burst of 5 notifications, then at most one every 3 minutes. The next one sent says how many were held back. A failed send is tried once more after 5 seconds.
+Each target has its own queue. A slow or broken target delays no other. A notification never slows fan control. A target takes a burst of 5 notifications. After that it takes at most one every 3 minutes. The next one sent says how many were held back. A failed send is tried once more after 5 seconds.
 
 ### Secrets in Vault
 
-gpsu can read its secrets from HashiCorp Vault or OpenBao, with no agent beside it. The `vault` block says how to reach Vault and log in. Each secret's `Vault` setting then names a key of a KV version 2 secret in place of its `File` setting:
+gpsu can read its secrets from HashiCorp Vault or OpenBao. It needs no agent beside it. The `vault` block says how to reach Vault and log in. Each secret's `Vault` setting then names a key of a KV version 2 secret in place of its `File` setting:
 
 ```yaml
 vault:
@@ -277,18 +277,18 @@ servers:
 
 | Auth `method` | Settings | Suits |
 |---|---|---|
-| `kubernetes` | `role`, and `tokenFile` with a projected service account token | A pod in Kubernetes |
-| `jwt` | `role`, and `tokenFile` with a JWT Vault's JWT auth trusts | A pod, when Vault cannot reach the API server |
+| `kubernetes` | `role` and `tokenFile` with a projected service account token | A pod in Kubernetes |
+| `jwt` | `role` and `tokenFile` with a JWT Vault's JWT auth trusts | A pod when Vault cannot reach the API server |
 | `approle` | `roleID` and `secretIDFile` | A host outside Kubernetes |
-| `token` | `tokenFile` with a Vault token, such as one Vault Agent keeps fresh | Development |
+| `token` | `tokenFile` with a Vault token such as one Vault Agent keeps fresh | Development |
 
-gpsu logs in again when two thirds of a token's lease have passed, and never renews a token. So an AppRole secret ID must stay usable for as long as gpsu runs. A secret ID limited to one use, or a response-wrapped one, works only for the first login. `mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address needs `allowHTTP: true`, such as for a Vault Agent listener on the loopback address. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
+gpsu logs in again when two thirds of a token's lease have passed. It never renews a token. An AppRole secret ID must therefore stay usable for as long as gpsu runs. A secret ID limited to one use works only for the first login. So does a response-wrapped one. `mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address such as a Vault Agent listener on the loopback address needs `allowHTTP: true`. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
 
-gpsu keeps its Vault token in memory only, and revokes it when it stops. It logs in again before the token's lease ends, and whenever Vault refuses it. It reads the PostgreSQL URI and the OIDC client secret once at startup, from `uriVault` and `clientSecretVault`. It reads each iDRAC password at every login, so a rotation in Vault reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
+gpsu keeps its Vault token in memory only. It revokes the token when it stops. It logs in again before the token's lease ends. It also logs in again whenever Vault refuses the token. It reads the PostgreSQL URI and the OIDC client secret from `uriVault` and `clientSecretVault` once at startup. It reads each iDRAC password at every login. A rotation in Vault therefore reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
 
 ## Supported hardware
 
-gpsu is developed against a PowerEdge R730xd with iDRAC8. It sends Dell's OEM fan commands, which iDRAC7 and iDRAC8 accept. iDRAC9 firmware from 3.30.30.30 onward is reported to reject them.
+gpsu is developed against a PowerEdge R730xd with iDRAC8. It sends Dell's OEM fan commands. iDRAC7 and iDRAC8 accept them. iDRAC9 firmware from 3.30.30.30 onward is reported to reject them.
 
 ## License
 
@@ -298,4 +298,4 @@ gpsu is licensed under the [GNU Affero General Public License v3.0 or later](LIC
 
 Development commands and repo conventions live in [AGENTS.md](AGENTS.md).
 
-`task dev:up` runs gpsu in observe mode in Docker, beside a collection point for its logs and metrics. Alloy ships its JSON logs to Loki. Prometheus scrapes its metrics, and Grafana shows both at `http://127.0.0.1:3000`. Copy `build/docker/dev/gpsu.example.yaml` to `gpsu.yaml` beside it and set your iDRAC first. Put the iDRAC password in `build/docker/dev/secrets/idrac-password`. Hash a password for the web UI's local admin with `go run . password hash > build/docker/dev/secrets/admin-password-hash`. These all stay out of git. The web UI is at `http://127.0.0.1:8080`. Use that address exactly, since a form posted from `localhost` fails the CSRF check. Every port is published on the loopback address only.
+`task dev:up` runs gpsu in observe mode in Docker. A collection point for its logs and metrics runs beside it. Alloy ships its JSON logs to Loki. Prometheus scrapes its metrics. Grafana shows both at `http://127.0.0.1:3000`. Copy `build/docker/dev/gpsu.example.yaml` to `gpsu.yaml` beside it and set your iDRAC first. Put the iDRAC password in `build/docker/dev/secrets/idrac-password`. Hash a password for the web UI's local admin with `go run . password hash > build/docker/dev/secrets/admin-password-hash`. These all stay out of git. The web UI is at `http://127.0.0.1:8080`. Use that address exactly. A form posted from `localhost` fails the CSRF check. Every port is published on the loopback address only.

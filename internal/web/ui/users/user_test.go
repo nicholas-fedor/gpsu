@@ -50,7 +50,7 @@ func TestUserPage(t *testing.T) {
 	assert.NotContains(t, html, "/enable")
 }
 
-// TestUserPageDisabled covers a disabled user, who can be enabled again.
+// TestUserPageDisabled covers a disabled user. They can be enabled again.
 func TestUserPageDisabled(t *testing.T) {
 	t.Parallel()
 

@@ -10,7 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// wire is a backup as its file holds it. Its names stay fixed, so a file
+// wire is a backup as its file holds it. Its names stay fixed. A file then
 // stays readable when the store's own types change.
 type wire struct {
 	// Users are every user.
@@ -38,7 +38,7 @@ type wire struct {
 
 // wireCurves are the curve revisions and states in a backup file.
 type wireCurves struct {
-	// Revisions are every revision, oldest first.
+	// Revisions are every revision with the oldest first.
 	Revisions []wireRevision `json:"revisions"`
 
 	// States are every server's state that ever changed.

@@ -47,7 +47,7 @@ func guarded(t *testing.T, caller users.Caller, guard fiber.Handler) int {
 	return response.StatusCode
 }
 
-// callerAs returns a caller of a role, signed in a way.
+// callerAs returns a caller of a role who signed in a given way.
 //
 // Parameters:
 //   - role: the role.

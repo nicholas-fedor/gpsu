@@ -13,7 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// Layout is a dashboard's widgets, in reading order.
+// Layout is a dashboard's widgets in reading order.
 type Layout struct {
 	// Widgets are the widgets.
 	Widgets []Widget `json:"widgets"`
@@ -49,7 +49,7 @@ type Widget struct {
 	Options Options `json:"options"`
 }
 
-// SeriesRef names a series by its metric and key, on the widget's server.
+// SeriesRef names a series on the widget's server by its metric and key.
 type SeriesRef struct {
 	// Metric is what the series measures.
 	Metric store.Metric `json:"metric"`
@@ -108,14 +108,14 @@ const (
 
 // Bounds of a layout.
 const (
-	// maxTitle is the longest widget title, in characters.
+	// maxTitle is the longest widget title in characters.
 	maxTitle = 80
 
-	// maxID is the longest widget ID, in characters.
+	// maxID is the longest widget ID in characters.
 	maxID = 32
 )
 
-// Widths, in columns of twelve.
+// Widths are in columns of twelve.
 const (
 	// WidthQuarter spans a quarter of the row.
 	WidthQuarter = 3

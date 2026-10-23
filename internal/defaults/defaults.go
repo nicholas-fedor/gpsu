@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// Defaults are the choices forms offer and start with, as they apply now.
+// Defaults are the choices forms offer and start with. They are the ones
+// that apply now.
 type Defaults struct {
 	// Tokens are the API token choices.
 	Tokens Tokens `json:"tokens"`
@@ -24,7 +25,7 @@ type Defaults struct {
 
 // Overrides are the choices of an override's duration.
 type Overrides struct {
-	// Presets are the durations a form offers, from the shortest.
+	// Presets are the durations a form offers in order from the shortest.
 	Presets []time.Duration `json:"presets"`
 
 	// Start is the preset a form starts with.
@@ -39,7 +40,7 @@ type Overrides struct {
 
 // Tokens are the choices of an API token's lifetime.
 type Tokens struct {
-	// Lifetimes are the lifetimes a form offers, from the shortest.
+	// Lifetimes are the lifetimes a form offers in order from the shortest.
 	Lifetimes []time.Duration `json:"lifetimes"`
 
 	// Start is the lifetime a form starts with.
@@ -82,7 +83,7 @@ const (
 	year = 365 * day
 )
 
-// Choices an admin picks from, from the shortest.
+// Choices an admin picks from in order from the shortest.
 var (
 	// presetChoices are the override presets an admin may offer.
 	presetChoices = []time.Duration{
@@ -116,7 +117,8 @@ var (
 // Builtin returns the built-in defaults under a cap on the longest override.
 //
 // Parameters:
-//   - longest: the longest an override may last, from the configuration.
+//   - longest: the longest an override may last. It comes from the
+//     configuration.
 //
 // Returns:
 //   - Defaults: the defaults.
@@ -139,7 +141,8 @@ func Builtin(longest time.Duration) Defaults {
 // on the longest override.
 //
 // Parameters:
-//   - longest: the longest an override may last, from the configuration.
+//   - longest: the longest an override may last. It comes from the
+//     configuration.
 //
 // Returns:
 //   - Choices: the choices.
@@ -155,7 +158,8 @@ func ChoicesUnder(longest time.Duration) Choices {
 	}
 }
 
-// Label names a duration as a person would, such as "2 hours" or "90 days".
+// Label names a duration as a person would. Examples are "2 hours" and
+// "90 days".
 //
 // Parameters:
 //   - duration: the duration.
@@ -178,11 +182,11 @@ func Label(duration time.Duration) string {
 }
 
 // startOf returns the preset a form starts with. It is the wanted one when
-// offered. Otherwise it is the longest preset shorter than that, or the
-// shortest.
+// offered. Otherwise it is the longest preset shorter than that. Failing
+// that, it is the shortest.
 //
 // Parameters:
-//   - presets: the presets, from the shortest.
+//   - presets: the presets in order from the shortest.
 //   - wanted: the preset wanted.
 //
 // Returns:
@@ -206,7 +210,7 @@ func startOf(presets []time.Duration, wanted time.Duration) time.Duration {
 // upTo returns the durations no longer than a cap.
 //
 // Parameters:
-//   - durations: the durations, from the shortest.
+//   - durations: the durations in order from the shortest.
 //   - longest: the cap.
 //
 // Returns:

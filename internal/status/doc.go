@@ -3,9 +3,9 @@
 
 // Package status reports how gpsu itself is doing.
 //
-// A Tracker records each server's ticks. It says which servers have gone too
-// long without a successful tick, which the readiness check reports. It also
-// keeps the last hour of reads, so the Status page can show how quickly each
-// BMC answers and how often it fails. A Service gathers that with the
-// database's health and gpsu's own settings into one Report.
+// A Tracker records each server's ticks. It says which servers have gone too long
+// without a successful tick. The readiness check reports them. It also keeps the
+// last hour of reads. The Status page shows from them how quickly each BMC
+// answers and how often it fails. A Service gathers that with the database's
+// health and gpsu's own settings into one Report.
 package status

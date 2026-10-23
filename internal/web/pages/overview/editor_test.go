@@ -82,8 +82,8 @@ func TestEditorEdit(t *testing.T) {
 	assert.Equal(t, "w2", stepped.Layout.Widgets[1].ID)
 }
 
-// TestBlankWidget covers a new widget. It shows the first server over a day
-// for a role that may chart a day, and an hour for one that may not. Without
+// TestBlankWidget covers a new widget. It shows the first server over a day for
+// a role that may chart a day. It shows an hour for one that may not. Without
 // servers it shows none.
 func TestBlankWidget(t *testing.T) {
 	t.Parallel()

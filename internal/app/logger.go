@@ -18,7 +18,7 @@ import (
 // logger adapts [zerolog.Logger] to the domain packages' Logger interfaces.
 //
 // Records pass through a non-blocking buffer. A control tick therefore never
-// waits on a slow log reader, such as a stalled container log driver. When
+// waits on a slow log reader such as a stalled container log driver. When
 // the buffer is full, records are dropped and the drop is reported.
 type logger struct {
 	// buffer holds records until they are written. Close flushes it.
@@ -29,7 +29,7 @@ type logger struct {
 }
 
 // timestamp stamps each record with the time in UTC to the millisecond. It
-// sets the field itself, so it needs none of zerolog's package settings.
+// sets the field itself. It needs none of zerolog's package settings.
 type timestamp struct{}
 
 // Log buffer sizing.
@@ -100,7 +100,7 @@ func (l *logger) Info(_ context.Context, msg string, args ...any) {
 	l.log.Info().Fields(args).Msg(msg)
 }
 
-// Trace records each step in detail, such as every IPMI exchange.
+// Trace records each step in detail such as every IPMI exchange.
 //
 // Parameters:
 //   - ctx: the request scope.
@@ -124,13 +124,14 @@ func (l *logger) Warn(_ context.Context, msg string, args ...any) {
 //
 // Parameters:
 //   - event: the record.
-//   - level: the record's level, which is ignored.
-//   - msg: the record's message, which is ignored.
+//   - level: the record's level. It is ignored.
+//   - msg: the record's message. It is ignored.
 func (timestamp) Run(event *zerolog.Event, _ zerolog.Level, _ string) {
 	event.Str(zerolog.TimestampFieldName, time.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00"))
 }
 
-// isTerminal reports whether writer is a terminal, which gets colored lines.
+// isTerminal reports whether writer is a terminal. A terminal gets colored
+// lines.
 //
 // Parameters:
 //   - writer: the writer.

@@ -50,7 +50,8 @@ type Notifications interface {
 	//   - bool: true with a notifications key.
 	Editable() bool
 
-	// History returns the notifications sent before a time, newest first.
+	// History returns the notifications sent before a time from newest to
+	// oldest.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -156,7 +157,7 @@ type historyPage struct {
 	// on the last page.
 	Older *time.Time `json:"older"`
 
-	// Notifications are the notifications, newest first.
+	// Notifications are the notifications from newest to oldest.
 	Notifications []notificationJSON `json:"notifications"`
 }
 
@@ -228,7 +229,7 @@ func (s *API) deleteTarget(c fiber.Ctx) error {
 }
 
 // notificationHistory serves a page of the notification history. ?before=
-// pages back from a time, and ?limit= sets the page's size.
+// pages back from a time. ?limit= sets the page's size.
 //
 // Parameters:
 //   - c: the request.
@@ -333,7 +334,7 @@ func (s *API) updateTarget(c fiber.Ctx) error {
 	return c.JSON(jsonOf(&view))
 }
 
-// registerNotifications installs the notification routes, for admins.
+// registerNotifications installs the notification routes for admins.
 // Changes need a browser sign-in. Without a notifications block, gpsu has no
 // such routes.
 //

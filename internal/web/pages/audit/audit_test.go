@@ -21,7 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
-// fixture is the Audit log page behind a harness, over mocks of what it
+// fixture is the Audit log page behind a harness. Mocks stand in for what it
 // consumes.
 type fixture struct {
 	// page signs requests in and holds the frame.
@@ -34,7 +34,7 @@ type fixture struct {
 	users *mocks.MockUsers
 }
 
-// logged are the events the fixture's log holds, newest first.
+// logged are the events the fixture's log holds with the newest first.
 var logged = []store.Event{
 	{ID: 3, Time: time.Unix(3000, 0), Actor: "nick", Action: "user-changed", Detail: "sam: role viewer"},
 	{ID: 2, Time: time.Unix(2000, 0), Actor: store.ActorDaemon, Action: "handoff", Server: "r720", Detail: "inlet"},
@@ -89,9 +89,9 @@ func TestShow(t *testing.T) {
 	}
 }
 
-// TestShowFiltered covers the filters. Each one reaches the query, and the
-// dates cover whole days in the admin's zone. Paging and exports keep the
-// filters. A date that cannot be read is dropped.
+// TestShowFiltered covers the filters. Each one reaches the query. The dates
+// cover whole days in the admin's zone. Paging and exports keep the filters. A
+// date that cannot be read is dropped.
 func TestShowFiltered(t *testing.T) {
 	t.Parallel()
 
@@ -138,8 +138,7 @@ func TestShowEvent(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/audit?event=8").Status)
 }
 
-// TestShowFailures covers each read of the page that fails, and the admin
-// guard.
+// TestShowFailures covers each failing read of the page and the admin guard.
 func TestShowFailures(t *testing.T) {
 	t.Parallel()
 

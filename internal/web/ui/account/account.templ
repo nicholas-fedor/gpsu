@@ -25,7 +25,7 @@ templ Page(view View) {
 		<form method="post" action="/account/sign-out" class="flex flex-col items-end gap-1">
 			<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
 			<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Sign out everywhere</button>
-			<span class="text-xs text-text-subtle">Ends every login and token, this one too.</span>
+			<span class="text-xs text-text-subtle">Ends every login and token. That includes this one.</span>
 		</form>
 	</header>
 	if view.Error != "" {

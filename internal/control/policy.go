@@ -48,7 +48,7 @@ type Policy struct {
 	// missing.
 	RequireInlet bool `json:"requireInlet" yaml:"requireInlet"`
 
-	// TruncateAverage drops the fraction of an average, as an integer
+	// TruncateAverage drops the fraction of an average as an integer
 	// division does.
 	TruncateAverage bool `json:"truncateAverage" yaml:"truncateAverage"`
 }
@@ -56,16 +56,16 @@ type Policy struct {
 // Aggregate is how CPU temperatures combine into one.
 type Aggregate string
 
-// Readings are one sample of the temperatures a policy uses, in degrees
+// Readings are one sample of the temperatures a policy uses in degrees
 // Celsius.
 type Readings struct {
 	// CPUs are the processor temperatures.
 	CPUs []float64
 
-	// Inlet is the inlet temperature, valid when HasInlet is true.
+	// Inlet is the inlet temperature. It is valid when HasInlet is true.
 	Inlet float64
 
-	// Exhaust is the exhaust temperature, valid when HasExhaust is true.
+	// Exhaust is the exhaust temperature. It is valid when HasExhaust is true.
 	Exhaust float64
 
 	// HasInlet reports a valid inlet reading.
@@ -80,10 +80,10 @@ type Decision struct {
 	// Reason explains a handoff. It is empty when the policy set a speed.
 	Reason Reason
 
-	// ControlTemp is the control temperature, when the CPUs were read.
+	// ControlTemp is the control temperature when the CPUs were read.
 	ControlTemp float64
 
-	// Percent is the fan speed, when Handoff is false.
+	// Percent is the fan speed when Handoff is false.
 	Percent float64
 
 	// Handoff reports that control goes back to the iDRAC.
@@ -98,12 +98,12 @@ const (
 	// AggregateMax uses the hottest CPU.
 	AggregateMax Aggregate = "max"
 
-	// AggregateAverage uses the average of the CPUs, or the hottest when they
-	// differ by more than the spread limit.
+	// AggregateAverage uses the average of the CPUs. It uses the hottest when
+	// they differ by more than the spread limit.
 	AggregateAverage Aggregate = "average"
 )
 
-// Handoff reasons. They are metric label values, so the set is fixed.
+// Handoff reasons. They are metric label values. The set must stay fixed.
 const (
 	// ReasonNoCPU means no CPU temperature was read.
 	ReasonNoCPU Reason = "no_cpu_reading"
@@ -121,13 +121,13 @@ const (
 	ReasonExhaust Reason = "exhaust_temperature"
 )
 
-// Decide returns the fan speed for one set of readings, or a handoff.
+// Decide returns the fan speed or a handoff for one set of readings.
 //
 // Parameters:
 //   - readings: the sample.
 //
 // Returns:
-//   - Decision: the speed, or the handoff and its reason.
+//   - Decision: the speed or the handoff and its reason.
 func (p Policy) Decide(readings Readings) Decision {
 	if reason, handoff := p.checkInputs(readings); handoff {
 		return Decision{Reason: reason, ControlTemp: 0, Percent: 0, Handoff: true}

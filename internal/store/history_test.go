@@ -12,8 +12,8 @@ import (
 )
 
 // TestSamplesAndRollups covers reading a server's history. Only the server's
-// own points within the span come back. They come oldest first, up to the
-// limit. Unread values are nil.
+// own points within the span come back. They come oldest first and stop at
+// the limit. Unread values are nil.
 func TestSamplesAndRollups(t *testing.T) {
 	t.Parallel()
 

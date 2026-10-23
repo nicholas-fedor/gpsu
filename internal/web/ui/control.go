@@ -8,10 +8,10 @@ type ControlView struct {
 	// Server is the server's name.
 	Server string
 
-	// Label says who, such as "Curve · 11%".
+	// Label says who. An example is "Curve · 11%".
 	Label string
 
-	// Detail says more, such as when an override ends.
+	// Detail says more. It may say when an override ends.
 	Detail string
 
 	// Tone is how it reads at a glance.

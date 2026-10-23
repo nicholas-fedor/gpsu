@@ -39,9 +39,9 @@ func NewCommand(
 		Long: `Change who controls a server's fans on a running gpsu.
 
 idrac hands them to the iDRAC. fixed holds a speed within the hard limits.
-Both last for --for, or for as long as the admin's default. gpsu still hands
-the fans to the iDRAC past a hand-off temperature. curve ends the override,
-so the curve sets the speed again.
+Both last for --for. Without it they last as long as the admin's default.
+gpsu still hands the fans to the iDRAC past a hand-off temperature. curve
+ends the override. The curve then sets the speed again.
 
 --all hands every server to the iDRAC at once.`,
 		Example: `# Hand r730xd's fans to the iDRAC for 30 minutes.

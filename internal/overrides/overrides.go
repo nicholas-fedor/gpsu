@@ -70,7 +70,7 @@ type Bounds interface {
 	//   - ctx: cancellation.
 	//
 	// Returns:
-	//   - defaults.Overrides: the choices, such as the longest override.
+	//   - defaults.Overrides: the choices such as the longest override.
 	//   - error: a failed query.
 	Overrides(ctx context.Context) (defaults.Overrides, error)
 }
@@ -93,7 +93,7 @@ type Config struct {
 	Now func() time.Time
 }
 
-// Actor is who sets or clears an override, and what their role may do.
+// Actor is who sets or clears an override and what their role may do.
 type Actor struct {
 	// Access is what their role may do.
 	Access access.Policy
@@ -107,7 +107,7 @@ type Actor struct {
 
 // Request asks for an override.
 type Request struct {
-	// Kind is a fixed speed, or a hand-off to the iDRAC.
+	// Kind is a fixed speed or a hand-off to the iDRAC.
 	Kind control.OverrideKind
 
 	// Duration is how long it lasts.
@@ -192,8 +192,8 @@ func (s *Service) Get(server string) *control.Override {
 }
 
 // HandAll hands every server to the iDRAC for as long as the defaults say.
-// A server that cannot be handed off does not stop the others, since the
-// iDRAC is the safe side.
+// A server that cannot be handed off does not stop the others. The iDRAC is
+// the safe side.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -236,7 +236,7 @@ func (s *Service) HandAll(ctx context.Context, actor Actor, servers []string) er
 //
 // Returns:
 //   - control.Override: the override set.
-//   - error: [ErrInvalid] for an override that cannot apply, such as one
+//   - error: [ErrInvalid] for an override that cannot apply such as one
 //     longer than the longest allowed. [ErrForbidden], or a failure to read
 //     the bounds or store the override.
 func (s *Service) Set(ctx context.Context, actor Actor, server string, request Request) (control.Override, error) {
@@ -278,7 +278,7 @@ func (s *Service) Set(ctx context.Context, actor Actor, server string, request R
 	return override, nil
 }
 
-// audit records a change, logging a failure to record it.
+// audit records a change. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.

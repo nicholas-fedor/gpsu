@@ -34,7 +34,7 @@ func testEdit() Edit {
 }
 
 // TestEditPage covers a dashboard being edited. The form carries the draft.
-// Each card has its controls, and the first and last cannot move further.
+// Each card has its controls. The first and last cannot move further.
 // Sharing is off for a role that may not share.
 func TestEditPage(t *testing.T) {
 	t.Parallel()
@@ -56,7 +56,7 @@ func TestEditPage(t *testing.T) {
 }
 
 // TestEditPageStates covers an error, the delete confirmation, and the
-// widget editor, each shown only when asked for.
+// widget editor. Each shows only when asked for.
 func TestEditPageStates(t *testing.T) {
 	t.Parallel()
 

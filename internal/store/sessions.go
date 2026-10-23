@@ -18,7 +18,7 @@ type Sessions struct {
 	// store is the database.
 	store *Store
 
-	// now returns the current time, for expiry.
+	// now returns the current time for expiry checks.
 	now func() time.Time
 }
 
@@ -33,7 +33,7 @@ func NewSessions(store *Store) *Sessions {
 	return &Sessions{store: store, now: time.Now}
 }
 
-// Close does nothing, since the store owns the database.
+// Close does nothing. The store owns the database.
 //
 // Returns:
 //   - error: always nil.
@@ -165,7 +165,7 @@ func (s *Sessions) Set(key string, value []byte, expiry time.Duration) error {
 	return s.SetWithContext(ctx, key, value, expiry)
 }
 
-// SetWithContext stores a session's data, replacing what the session held.
+// SetWithContext stores a session's data. It replaces what the session held.
 // An empty key or value is ignored.
 //
 // Parameters:

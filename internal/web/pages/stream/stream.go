@@ -55,7 +55,7 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Configs are each server's configuration, by name.
+	// Configs holds each server's configuration by name.
 	Configs map[string]control.Config
 
 	// Widgets are what the open page's charts and values draw from.

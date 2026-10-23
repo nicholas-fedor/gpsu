@@ -13,11 +13,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 )
 
-// revisionAt returns a revision of r730xd made at a minute, with a curve
-// whose first point's speed is that minute.
+// revisionAt returns a revision of r730xd made at a minute. Its curve's first
+// point has that minute as its speed.
 //
 // Parameters:
-//   - minutes: when it was made, in minutes after the epoch.
+//   - minutes: when it was made in minutes after the epoch.
 //
 // Returns:
 //   - Revision: the revision.
@@ -29,9 +29,9 @@ func revisionAt(minutes int64) Revision {
 }
 
 // TestRevisions covers storing and reading curve revisions. Each gets a
-// larger ID than the one before. A server's revisions come newest first, up
-// to the limit. They never include another server's. One revision reads by its ID,
-// and an unknown ID is not found.
+// larger ID than the one before. A server's revisions come newest first. They
+// stop at the limit. They never include another server's. One revision reads
+// by its ID. An unknown ID is not found.
 func TestRevisions(t *testing.T) {
 	t.Parallel()
 
@@ -68,9 +68,9 @@ func TestRevisions(t *testing.T) {
 }
 
 // TestCurveStates covers how a server's curve may change. A server never
-// changed runs its configured curve, unpinned and not learning. A state set
-// is read back and replaced as a whole. It may only name a revision that
-// exists.
+// changed runs its configured curve. It is unpinned and not learning. A
+// state set is read back and replaced as a whole. It may only name a revision
+// that exists.
 func TestCurveStates(t *testing.T) {
 	t.Parallel()
 
@@ -114,7 +114,7 @@ func TestCurveStates(t *testing.T) {
 	}
 }
 
-// TestCurvesFail covers a stored curve that does not decode, and a database
+// TestCurvesFail covers a stored curve that does not decode and a database
 // that is gone.
 func TestCurvesFail(t *testing.T) {
 	t.Parallel()

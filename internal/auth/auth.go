@@ -23,7 +23,7 @@ type Config struct {
 	// Web is the confidential client browsers sign in through.
 	Web Client
 
-	// RedirectURL is the web client's callback, on gpsu's public URL.
+	// RedirectURL is the web client's callback on gpsu's public URL.
 	RedirectURL string
 
 	// CLI are the public clients whose access tokens are accepted as bearer
@@ -36,7 +36,7 @@ type Config struct {
 
 // Client is one OpenID Connect client.
 type Client struct {
-	// Issuer is the issuer URL, exactly as the provider states it.
+	// Issuer is the issuer URL exactly as the provider states it.
 	Issuer string
 
 	// ID is the client ID.
@@ -100,7 +100,7 @@ type Authenticator struct {
 	// now returns the current time.
 	now func() time.Time
 
-	// providers are the issuers' providers, discovered on first use.
+	// providers are the issuers' providers. Each is discovered on first use.
 	providers map[string]*provider
 
 	// cfg is the configuration.
@@ -130,11 +130,11 @@ type claims struct {
 	// Groups are the user's groups.
 	Groups []string `json:"groups"`
 
-	// AuthTime is when the user authenticated, in Unix seconds.
+	// AuthTime is when the user authenticated in Unix seconds.
 	AuthTime int64 `json:"auth_time"` //nolint:tagliatelle // OpenID Connect Core 1.0 §2.
 }
 
-// Roles, from the least to the most a user may do.
+// Roles in order from the least to the most a user may do.
 const (
 	// RoleViewer may see status and history.
 	RoleViewer Role = "viewer"
@@ -147,7 +147,7 @@ const (
 )
 
 // Local accounts. Their subjects share the users' table with the identity
-// provider's, so the provider's are kept apart by a prefix it may not use.
+// provider's. A prefix the provider may not use keeps them apart.
 const (
 	// LocalIssuer is the issuer of every local sign-in.
 	LocalIssuer = "local"
@@ -243,7 +243,8 @@ func (r Role) rank() int {
 // Returns:
 //   - Identity: the user's identity.
 //   - error: [ErrUnauthenticated] for a subject that starts with
-//     [LocalPrefix], which could otherwise sign in as a local account.
+//     [LocalPrefix]. Such a subject could otherwise sign in as a local
+//     account.
 func (c *Config) identity(token *oidc.IDToken, tokenClaims *claims) (Identity, error) {
 	if strings.HasPrefix(token.Subject, LocalPrefix) {
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errLocalSubject)

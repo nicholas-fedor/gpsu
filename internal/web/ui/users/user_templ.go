@@ -332,7 +332,7 @@ func UserPage(user User) templ.Component {
 	})
 }
 
-// roleCard sets the user's role in gpsu, or hands it back to their groups.
+// roleCard sets the user's role in gpsu or hands it back to their groups.
 func roleCard(user User) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -468,7 +468,7 @@ func roleCard(user User) templ.Component {
 	})
 }
 
-// disableCard blocks the user from signing in, or lets them sign in again.
+// disableCard blocks the user from signing in or lets them sign in again.
 func disableCard(user User) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -548,7 +548,7 @@ func disableCard(user User) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<section class=\"flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5\" aria-labelledby=\"disable-title\"><h2 id=\"disable-title\" class=\"text-base font-semibold\">Disable</h2><p class=\"text-text-muted\">Blocks every login and token at once, even while the identity provider still lets the user sign in. They stay listed, and you can enable them again.</p><a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<section class=\"flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5\" aria-labelledby=\"disable-title\"><h2 id=\"disable-title\" class=\"text-base font-semibold\">Disable</h2><p class=\"text-text-muted\">Blocks every login and token at once. This holds even while the identity provider still lets the user sign in. They stay listed. You can enable them again.</p><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -19,13 +19,13 @@ type Backups struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
-	// Rows are the backups, newest first.
+	// Rows list the backups from newest to oldest.
 	Rows []BackupRow
 
 	// Plan says when backups are made and how many stay.
@@ -86,8 +86,8 @@ type Review struct {
 	// LocksOut warns that the admin restoring would lose admin.
 	LocksOut bool
 
-	// CurvesChosen starts the curves chosen, as on a gpsu without curves of
-	// its own.
+	// CurvesChosen starts the curves chosen. That is the case on a gpsu
+	// without curves of its own.
 	CurvesChosen bool
 }
 

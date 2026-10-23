@@ -11,7 +11,7 @@ import (
 // Sender sends one request and returns the BMC's response.
 //
 // A Sender returns an error only when no response arrived. A response with a
-// failing completion code is still a response, and [Do] turns it into an error.
+// failing completion code is still a response. [Do] turns it into an error.
 type Sender interface {
 	// Send sends req and waits for its response.
 	//

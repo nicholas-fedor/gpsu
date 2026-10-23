@@ -15,8 +15,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// LocalSettings configure sign-in to local accounts with a password, without
-// an identity provider.
+// LocalSettings configure sign-in to local accounts with a password. They need
+// no identity provider.
 type LocalSettings struct {
 	// Users are the accounts set in the configuration file.
 	Users []LocalUserSettings `json:"users,omitempty" yaml:"users,omitempty"`
@@ -24,19 +24,19 @@ type LocalSettings struct {
 
 // LocalUserSettings are one local account in the configuration file.
 type LocalUserSettings struct {
-	// PasswordHashVault names the password hash's key in Vault, in place of
-	// PasswordHashFile.
+	// PasswordHashVault names the password hash's key in Vault. It takes the
+	// place of PasswordHashFile.
 	PasswordHashVault *VaultSecret `json:"passwordHashVault,omitempty" yaml:"passwordHashVault,omitempty"`
 
-	// Username names the account: lowercase letters, digits, dots, dashes,
-	// and underscores.
+	// Username names the account. It holds lowercase letters, digits, dots,
+	// dashes, and underscores.
 	Username string `json:"username" yaml:"username"`
 
 	// Role is the role the account starts with: viewer, operator, or admin.
 	Role string `json:"role" yaml:"role"`
 
-	// PasswordHashFile is a file holding the account's Argon2id password
-	// hash, as gpsu password hash writes it.
+	// PasswordHashFile is a file holding the account's Argon2id password hash.
+	// gpsu password hash writes it.
 	PasswordHashFile string `json:"passwordHashFile,omitempty" yaml:"passwordHashFile,omitempty"`
 }
 
@@ -48,7 +48,7 @@ type Local struct {
 
 // LocalUser is one resolved local account.
 type LocalUser struct {
-	// HashRef is the password hash's key in Vault, which gpsu reads when it
+	// HashRef is the password hash's key in Vault. gpsu reads it when it
 	// starts. It is nil when the hash came from a file.
 	HashRef *vault.Ref
 

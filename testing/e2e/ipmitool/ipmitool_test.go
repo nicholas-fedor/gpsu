@@ -105,7 +105,7 @@ func TestIpmitool(t *testing.T) {
 //
 // Returns:
 //   - string: the combined output.
-//   - error: the container's failure, such as a failed ipmitool command.
+//   - error: the container's failure such as a failed ipmitool command.
 func runIpmitool(t *testing.T, port, suite, secret string, commands ...string) (string, error) {
 	t.Helper()
 

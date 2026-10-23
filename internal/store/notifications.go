@@ -11,7 +11,7 @@ import (
 )
 
 // NotificationTarget is a notification target set in the web UI. Its URL
-// holds the target's credentials, so the store keeps it sealed.
+// holds the target's credentials. The store therefore keeps it sealed.
 type NotificationTarget struct {
 	// Updated is when it last changed.
 	Updated time.Time
@@ -22,7 +22,7 @@ type NotificationTarget struct {
 	// Name names it.
 	Name string
 
-	// Display is the URL without its credentials, such as
+	// Display is the URL without its credentials. An example is
 	// "gotify://gotify.lan".
 	Display string
 
@@ -42,8 +42,8 @@ type NotificationTarget struct {
 	Enabled bool
 }
 
-// NotificationRecord is one notification gpsu sent, and what became of it
-// at each target.
+// NotificationRecord is one notification gpsu sent and what became of it at
+// each target.
 type NotificationRecord struct {
 	// Time is when it happened.
 	Time time.Time
@@ -57,14 +57,14 @@ type NotificationRecord struct {
 	// Title is its summary.
 	Title string
 
-	// Deliveries are each target's outcome, as JSON. They never hold a URL.
+	// Deliveries are each target's outcome as JSON. They never hold a URL.
 	Deliveries string
 
 	// Severity is how urgent it was.
 	Severity int
 }
 
-// NotificationTargets returns every target set in the web UI, by name.
+// NotificationTargets returns every target set in the web UI sorted by name.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -107,14 +107,14 @@ func (s *Store) NotificationTargets(ctx context.Context) ([]NotificationTarget, 
 	return targets, nil
 }
 
-// SaveNotificationTarget adds a target, or replaces the one with its ID.
+// SaveNotificationTarget adds a target or replaces the one with its ID.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - target: the target.
 //
 // Returns:
-//   - error: a failed statement, such as for a name another target has.
+//   - error: a failed statement such as one for a name another target has.
 func (s *Store) SaveNotificationTarget(ctx context.Context, target *NotificationTarget) error {
 	err := s.exec(ctx, s.db, `INSERT INTO notification_targets
 		(id, name, enabled, min_severity, display, key_id, sealed_url, updated_ms, updated_by)
@@ -148,8 +148,8 @@ func (s *Store) DeleteNotificationTarget(ctx context.Context, id string) error {
 	return affected(result)
 }
 
-// SaveNotification records a notification, or replaces the record with its
-// ID as its deliveries finish.
+// SaveNotification records a notification. As its deliveries finish, it
+// replaces the record with its ID.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -169,7 +169,7 @@ func (s *Store) SaveNotification(ctx context.Context, record *NotificationRecord
 	return nil
 }
 
-// NotificationHistory returns the notifications before a time, newest
+// NotificationHistory returns the notifications before a time sorted newest
 // first.
 //
 // Parameters:

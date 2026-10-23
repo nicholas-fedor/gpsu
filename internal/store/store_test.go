@@ -32,7 +32,7 @@ type backend struct {
 var backends = []backend{{driver: DriverSQLite, source: sqliteSource}}
 
 // sqliteSource returns a database file in a directory that does not exist
-// yet, under the test's temporary directory.
+// yet. That directory is under the test's temporary directory.
 //
 // Parameters:
 //   - t: the test.
@@ -45,8 +45,8 @@ func sqliteSource(t *testing.T) string {
 	return filepath.Join(t.TempDir(), "data", "gpsu.db")
 }
 
-// storeOf opens and migrates a new database on a backend, closed when the
-// test ends.
+// storeOf opens and migrates a new database on a backend. It closes the store
+// when the test ends.
 //
 // Parameters:
 //   - t: the test.
@@ -60,7 +60,8 @@ func storeOf(t *testing.T, database backend) *Store {
 	return openStore(t, database.driver, database.source(t))
 }
 
-// openStore opens and migrates a database, and closes it when the test ends.
+// openStore opens and migrates a database. It closes the store when the test
+// ends.
 //
 // Parameters:
 //   - t: the test.
@@ -220,9 +221,9 @@ func TestOpenWithUpgrade(t *testing.T) {
 	}
 }
 
-// TestSnapshotBeforeUpgrade covers a backup taken by the upgrade hook, from
-// a database one migration behind. The old schema is snapshotted for real,
-// so a migration that changes a table a backup reads fails here and not on a
+// TestSnapshotBeforeUpgrade covers a backup the upgrade hook takes of a
+// database one migration behind. The old schema is snapshotted for real. A
+// migration that changes a table a backup reads then fails here and not on a
 // live upgrade.
 func TestSnapshotBeforeUpgrade(t *testing.T) {
 	t.Parallel()
@@ -251,8 +252,8 @@ func TestSnapshotBeforeUpgrade(t *testing.T) {
 	}
 }
 
-// TestLoadMigrations covers migrations that are misnumbered or missing,
-// which are refused.
+// TestLoadMigrations covers refusing migrations that are misnumbered or
+// missing.
 func TestLoadMigrations(t *testing.T) {
 	t.Parallel()
 
@@ -299,8 +300,8 @@ func TestOpenUnknownDriver(t *testing.T) {
 	require.ErrorIs(t, err, ErrDriver)
 }
 
-// TestOpenSQLite covers what is particular to SQLite: its directory is
-// created with owner-only permissions, and the connection settings apply.
+// TestOpenSQLite covers what is particular to SQLite. Its directory is
+// created with owner-only permissions. The connection settings apply.
 func TestOpenSQLite(t *testing.T) {
 	t.Parallel()
 
@@ -364,8 +365,8 @@ func TestRebind(t *testing.T) {
 	assert.Equal(t, query, dialects[DriverPostgres].rebind(query))
 }
 
-// TestPingAndSchema covers a store that answers and knows its schema
-// version, and a closed one that does not answer.
+// TestPingAndSchema covers a store that answers and knows its schema version
+// and a closed one that does not answer.
 func TestPingAndSchema(t *testing.T) {
 	t.Parallel()
 

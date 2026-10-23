@@ -8,10 +8,10 @@ type Login struct {
 	// ID identifies it.
 	ID string
 
-	// Kind names how it signed in, such as "Browser" or "CLI".
+	// Kind names how it signed in. Examples are "Browser" and "CLI".
 	Kind string
 
-	// Client names what signed in, such as "Firefox on Linux".
+	// Client names what signed in. An example is "Firefox on Linux".
 	Client string
 
 	// Address is where it signed in from.

@@ -84,7 +84,7 @@ func TestEncodeDecode(t *testing.T) {
 }
 
 // TestDecodeWithoutCurves covers a backup made before gpsu kept curves. It
-// decodes with no curves, so a restore leaves them as they are.
+// decodes with no curves. A restore then leaves them as they are.
 func TestDecodeWithoutCurves(t *testing.T) {
 	t.Parallel()
 
@@ -125,7 +125,7 @@ func padded(t *testing.T) []byte {
 
 // TestDecodeRefuses covers files this gpsu cannot read as backups. Some are
 // not compressed JSON. One has a field gpsu does not know. One expands too
-// far, and one comes from another format.
+// far. One comes from another format.
 func TestDecodeRefuses(t *testing.T) {
 	t.Parallel()
 

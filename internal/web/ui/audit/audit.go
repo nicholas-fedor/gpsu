@@ -28,11 +28,11 @@ type View struct {
 	// Showing says how many events show of how many match.
 	Showing string
 
-	// Rows are the events shown, newest first.
+	// Rows are the events shown from newest to oldest.
 	Rows []Row
 }
 
-// Filters is the filter form, holding what it was sent.
+// Filters is the filter form. It holds what it was sent.
 type Filters struct {
 	// Search is text the detail holds.
 	Search string
@@ -46,10 +46,10 @@ type Filters struct {
 	// Actor is who was picked, or "".
 	Actor string
 
-	// From is the first day, as YYYY-MM-DD, or "".
+	// From is the first day as YYYY-MM-DD, or "".
 	From string
 
-	// To is the last day, as YYYY-MM-DD, or "".
+	// To is the last day as YYYY-MM-DD, or "".
 	To string
 
 	// Actions are the actions to pick from.
@@ -103,7 +103,7 @@ type Detail struct {
 	// Action is what happened.
 	Action string
 
-	// Time is when, in full.
+	// Time is the full date and time it happened.
 	Time string
 
 	// ID identifies the event.
@@ -112,7 +112,7 @@ type Detail struct {
 	// By names who did it.
 	By string
 
-	// Actor is who did it, as the log records them.
+	// Actor is who did it as the log records them.
 	Actor string
 
 	// Server is the server it concerns, or "–".

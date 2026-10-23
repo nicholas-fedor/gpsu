@@ -38,14 +38,14 @@ type Token struct {
 
 // Token limits and format.
 const (
-	// TokenPrefix starts every personal API token. It tells the token apart
-	// from an identity provider's token, which is a JWT.
+	// TokenPrefix starts every personal API token. It tells the token apart from
+	// an identity provider's token. That token is a JWT.
 	TokenPrefix = "gpsu_"
 
 	// MaxTokenLifetime is the longest a token may last.
 	MaxTokenLifetime = 366 * 24 * time.Hour
 
-	// maxTokenName is the longest a token's name may be, in characters.
+	// maxTokenName is the longest a token's name may be in characters.
 	maxTokenName = 100
 
 	// tokenIDLength is how many characters of a random identifier make a
@@ -59,11 +59,11 @@ const (
 //   - ctx: cancellation.
 //   - subject: the token's owner.
 //   - name: what the owner calls it.
-//   - lifetime: how long it lasts, at most [MaxTokenLifetime].
+//   - lifetime: how long it lasts up to [MaxTokenLifetime].
 //
 // Returns:
 //   - Token: the token.
-//   - string: its secret, which is the whole token. It is shown only now.
+//   - string: its secret. The secret is the whole token. It is shown only now.
 //   - error: [ErrInvalid] for a bad name or lifetime, or a failed statement.
 func (s *Service) CreateToken(
 	ctx context.Context, subject, name string, lifetime time.Duration,
@@ -221,7 +221,7 @@ func (s *Service) storedToken(ctx context.Context, id, secret string) (store.Tok
 	return stored, nil
 }
 
-// tokenOf converts a stored token, leaving out its hash.
+// tokenOf converts a stored token. It leaves out the hash.
 //
 // Parameters:
 //   - stored: the stored token.

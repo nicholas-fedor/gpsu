@@ -27,9 +27,8 @@ func sample() Credentials {
 }
 
 // TestStore covers keeping a sign-in. Before any, the store is signed out.
-// A saved sign-in loads whole, tokens included. Only the user may read the
-// file and its directory. Deleting it signs out, and deleting nothing is
-// fine.
+// A saved sign-in loads whole with its tokens. Only the user may read the
+// file and its directory. Deleting it signs out. Deleting nothing is fine.
 func TestStore(t *testing.T) {
 	t.Parallel()
 
@@ -60,8 +59,8 @@ func TestStore(t *testing.T) {
 	require.ErrorIs(t, err, ErrSignedOut)
 }
 
-// TestStoreFailures covers a file that is not a sign-in, and a directory
-// that cannot be made.
+// TestStoreFailures covers a file that is not a sign-in and a directory that
+// cannot be made.
 func TestStoreFailures(t *testing.T) {
 	t.Parallel()
 
@@ -87,7 +86,7 @@ func TestStoreFailures(t *testing.T) {
 }
 
 // TestDefaultPath covers the file's place under the XDG state directory.
-// It sets the environment, so it does not run in parallel.
+// It sets the environment. It therefore does not run in parallel.
 func TestDefaultPath(t *testing.T) {
 	state := t.TempDir()
 

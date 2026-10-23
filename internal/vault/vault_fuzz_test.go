@@ -10,10 +10,11 @@ import (
 // FuzzDecode covers the responses the client reads from Vault: a login, a
 // KV version 2 read, and an error body.
 //
-// The seed corpus is one of each, as Vault and OpenBao send them, plus an
-// empty object, a login without a token, a key whose value is a number, and
-// garbled JSON. Decoding must never panic. A login that decodes has a token
-// and no negative lease. An error message stays within its bound.
+// The seed corpus holds one of each as Vault and OpenBao send them. It also
+// holds an empty object and a login without a token. It holds a key whose
+// value is a number and some garbled JSON. Decoding must never panic. A
+// login that decodes has a token and no negative lease. An error message
+// stays within its bound.
 func FuzzDecode(f *testing.F) {
 	for _, seed := range []string{
 		`{"auth":{"client_token":"hvs.x","lease_duration":2764800,"renewable":true}}`,

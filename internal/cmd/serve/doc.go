@@ -1,5 +1,5 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package serve defines the serve command, which runs gpsu as a daemon.
+// Package serve defines the serve command. It runs gpsu as a daemon.
 package serve

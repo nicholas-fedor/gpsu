@@ -13,7 +13,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 // InfoTip is a small "i" button that opens a note. The note is a native
-// popover, so it needs no script. It keeps longer help out of the way of a
+// popover. It needs no script. It keeps longer help out of the way of a
 // field's short label.
 func InfoTip(id, text string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

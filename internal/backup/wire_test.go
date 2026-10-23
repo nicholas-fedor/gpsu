@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestWire covers a backup's file form. Its names are the file format's own,
-// and converting back gives the same state.
+// TestWire covers a backup's file form. Its names are the file format's own.
+// Converting back gives the same state.
 func TestWire(t *testing.T) {
 	t.Parallel()
 

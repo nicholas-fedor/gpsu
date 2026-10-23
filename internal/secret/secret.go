@@ -26,7 +26,7 @@ const (
 //
 // Parameters:
 //   - state: the fmt state to write to.
-//   - verb: the formatting verb, which is ignored.
+//   - verb: the formatting verb. It is ignored.
 func (Secret) Format(state fmt.State, _ rune) {
 	_, _ = io.WriteString(state, redacted) //nolint:errcheck // fmt.Formatter cannot report write errors.
 }
@@ -57,7 +57,7 @@ func (Secret) MarshalJSON() ([]byte, error) { return []byte(redactedJSON), nil }
 //   - error: always nil.
 func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 
-// Resolve returns the secret itself, so a Secret held in memory serves
+// Resolve returns the secret itself. A Secret held in memory then serves
 // wherever a secret is resolved at each use.
 //
 // Returns:
@@ -66,7 +66,7 @@ func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 func (s Secret) Resolve(context.Context) (Secret, error) { return s, nil }
 
 // Reveal returns the credential. Use it only where the protocol needs the
-// value itself, such as deriving a key.
+// value itself. Deriving a key is one example.
 //
 // Returns:
 //   - string: the credential.

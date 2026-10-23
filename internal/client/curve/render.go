@@ -29,8 +29,8 @@ const (
 	padding = 2
 )
 
-// WriteCurve writes the curve a server runs as a table, after a line that
-// says which it is.
+// WriteCurve writes the curve a server runs as a table. A line before the
+// table says which curve it is.
 //
 // Parameters:
 //   - out: where it goes.
@@ -61,8 +61,8 @@ func WriteCurve(out io.Writer, server string, view *rest.CurveView) error {
 	return writeTable(out, text.String())
 }
 
-// WriteHistory writes a server's revisions as a table, newest first. The
-// one the server runs is marked.
+// WriteHistory writes a server's revisions as a table. The newest comes
+// first. The one the server runs is marked.
 //
 // Parameters:
 //   - out: where it goes.
@@ -190,7 +190,7 @@ func WriteYAML(out io.Writer, active curve.Curve) error {
 	return nil
 }
 
-// number writes a number without a needless fraction, such as "55".
+// number writes a number without a needless fraction. One example is "55".
 //
 // Parameters:
 //   - value: the number.
@@ -207,7 +207,7 @@ func number(value float64) string {
 //   - revision: the revision, or 0 for the configured curve.
 //
 // Returns:
-//   - string: the name, such as "revision 12".
+//   - string: the name such as "revision 12".
 func runningLabel(revision int64) string {
 	if revision == 0 {
 		return "its configured curve"
@@ -220,7 +220,7 @@ func runningLabel(revision int64) string {
 //
 // Parameters:
 //   - out: where it goes.
-//   - line: the line, without its newline.
+//   - line: the line without its newline.
 //
 // Returns:
 //   - error: a failure to write.
@@ -233,7 +233,8 @@ func writeLine(out io.Writer, line string) error {
 	return nil
 }
 
-// writeTable writes text whose cells are separated by tabs, lined up.
+// writeTable writes text whose cells are separated by tabs. It lines the
+// cells up.
 //
 // Parameters:
 //   - out: where it goes.

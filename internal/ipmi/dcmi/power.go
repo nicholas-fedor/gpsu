@@ -20,7 +20,7 @@ type PowerReading struct {
 	// collected.
 	Period time.Duration
 
-	// Timestamp is the BMC's IPMI timestamp of the reading, in seconds.
+	// Timestamp is the BMC's IPMI timestamp of the reading in seconds.
 	Timestamp uint32
 
 	// Current is the current power in watts.

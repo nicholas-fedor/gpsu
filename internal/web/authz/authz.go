@@ -31,7 +31,7 @@ var (
 // readMethods are the methods a read-only token may use.
 var readMethods = []string{fiber.MethodGet, fiber.MethodHead}
 
-// CallerOf returns the request's user, set by [SetCaller].
+// CallerOf returns the request's user. [SetCaller] sets it.
 //
 // Parameters:
 //   - c: the request.
@@ -71,8 +71,8 @@ func RequireCapability(capability access.Capability) fiber.Handler {
 	}
 }
 
-// RequireInteractive refuses a request made with a personal API token, so a
-// leaked token cannot make more tokens or manage users.
+// RequireInteractive refuses a request made with a personal API token. A
+// leaked token then cannot make more tokens or manage users.
 //
 // Parameters:
 //   - c: the request.

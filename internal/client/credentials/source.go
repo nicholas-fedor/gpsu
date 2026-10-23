@@ -38,8 +38,8 @@ type Source struct {
 
 // Refreshing.
 const (
-	// early is how long before its expiry a token is refreshed, so it stays
-	// valid while the request travels.
+	// early is how long before its expiry a token is refreshed. The token
+	// then stays valid while the request travels.
 	early = 30 * time.Second
 
 	// refreshTimeout bounds a refresh.
@@ -70,7 +70,7 @@ func NewSource(store *Store, credentials *Credentials, httpClient *http.Client) 
 }
 
 // Token returns an access token that is valid now. One close to its expiry
-// is refreshed first, and the refresh is saved.
+// is refreshed first. The refresh is saved.
 //
 // Parameters:
 //   - ctx: cancellation of the refresh.

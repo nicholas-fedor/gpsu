@@ -15,7 +15,7 @@ import (
 
 // WriteFileAtomic writes a file whole or not at all. It writes a temporary
 // file beside the target and flushes it to disk. It then renames it into
-// place and flushes the directory, so the rename survives a crash.
+// place and flushes the directory. That way the rename survives a crash.
 //
 // Parameters:
 //   - path: the file. Its directory must exist.
@@ -58,7 +58,7 @@ func WriteFileAtomic(path string, perm fs.FileMode, write func(io.Writer) error)
 }
 
 // syncDir flushes a directory's entries to disk. Windows cannot flush a
-// directory, and NTFS journals the rename itself, so there it does nothing.
+// directory. NTFS journals the rename itself. On Windows it does nothing.
 //
 // Parameters:
 //   - dir: the directory.

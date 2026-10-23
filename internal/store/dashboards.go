@@ -27,14 +27,14 @@ type Dashboard struct {
 	// Name is what its owner called it.
 	Name string
 
-	// Layout is its widgets, as a JSON document.
+	// Layout is its widgets as a JSON document.
 	Layout string
 
 	// Shared reports that everyone allowed to see shared dashboards sees it.
 	Shared bool
 }
 
-// dashboardColumns are a dashboard's columns, in scan order.
+// dashboardColumns are a dashboard's columns in scan order.
 const dashboardColumns = "id, owner, name, shared, layout, created_ms, updated_ms"
 
 // CreateDashboard stores a new dashboard.
@@ -44,7 +44,7 @@ const dashboardColumns = "id, owner, name, shared, layout, created_ms, updated_m
 //   - dashboard: the dashboard.
 //
 // Returns:
-//   - error: a failed statement, such as for an owner never seen.
+//   - error: a failed statement such as one naming an owner never seen.
 func (s *Store) CreateDashboard(ctx context.Context, dashboard *Dashboard) error {
 	err := s.exec(ctx, s.db, `INSERT INTO dashboards (`+dashboardColumns+`)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -61,8 +61,8 @@ func (s *Store) CreateDashboard(ctx context.Context, dashboard *Dashboard) error
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - dashboard: the dashboard, found by its ID. Its owner and creation time
-//     are kept.
+//   - dashboard: the dashboard. Its ID finds the one to replace. Its owner
+//     and creation time are kept.
 //
 // Returns:
 //   - error: [ErrNotFound], or a failed statement.
@@ -116,7 +116,7 @@ func (s *Store) GetDashboard(ctx context.Context, id string) (Dashboard, error) 
 	return list[0], nil
 }
 
-// OwnDashboards returns a user's own dashboards, oldest first.
+// OwnDashboards returns a user's own dashboards sorted oldest first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -130,7 +130,7 @@ func (s *Store) OwnDashboards(ctx context.Context, owner string) ([]Dashboard, e
 		" FROM dashboards WHERE owner = $1 ORDER BY created_ms, id", owner)
 }
 
-// SharedDashboards returns every shared dashboard, oldest first.
+// SharedDashboards returns every shared dashboard sorted oldest first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -146,7 +146,7 @@ func (s *Store) SharedDashboards(ctx context.Context) ([]Dashboard, error) {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - query: the query, selecting dashboardColumns.
+//   - query: a query that selects dashboardColumns.
 //   - args: its arguments.
 //
 // Returns:

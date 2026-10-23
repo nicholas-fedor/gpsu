@@ -12,7 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
-// Control is who controls a server's fans, said three ways.
+// Control says who controls a server's fans in three ways.
 type Control struct {
 	// Short is the sidebar's few characters.
 	Short string

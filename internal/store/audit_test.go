@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestAudit covers appending events and reading the newest first, limited.
+// TestAudit covers appending events and reading the newest ones first up to a
+// limit.
 func TestAudit(t *testing.T) {
 	t.Parallel()
 

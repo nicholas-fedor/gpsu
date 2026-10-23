@@ -21,7 +21,7 @@ import (
 
 // Store keeps the targets set in the web UI.
 type Store interface {
-	// NotificationTargets returns every target, by name.
+	// NotificationTargets returns every target sorted by name.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -31,7 +31,7 @@ type Store interface {
 	//   - error: a failed query.
 	NotificationTargets(ctx context.Context) ([]store.NotificationTarget, error)
 
-	// SaveNotificationTarget adds a target, or replaces the one with its ID.
+	// SaveNotificationTarget adds a target or replaces the one with its ID.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -41,8 +41,8 @@ type Store interface {
 	//   - error: a failed statement.
 	SaveNotificationTarget(ctx context.Context, target *store.NotificationTarget) error
 
-	// NotificationHistory returns the notifications before a time, newest
-	// first.
+	// NotificationHistory returns the notifications before a time. The newest
+	// come first.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -61,7 +61,7 @@ type Store interface {
 	//   - id: the target.
 	//
 	// Returns:
-	//   - error: [store.ErrNotFound], or a failed statement.
+	//   - error: [store.ErrNotFound] or a failed statement.
 	DeleteNotificationTarget(ctx context.Context, id string) error
 }
 
@@ -105,12 +105,12 @@ type ManagerConfig struct {
 }
 
 // Manager keeps the targets set in the web UI beside those from the
-// configuration file, and keeps the notifier sending to all of them.
+// configuration file. It keeps the notifier sending to all of them.
 type Manager struct {
-	// tested is when each target was last sent a test, by ID.
+	// tested holds when each target was last sent a test. It is keyed by ID.
 	tested map[string]time.Time
 
-	// stored are the targets set in the web UI, by name.
+	// stored holds the targets set in the web UI sorted by name.
 	stored []stored
 
 	// cfg is what the manager works with.
@@ -132,7 +132,7 @@ type View struct {
 	// Name names it.
 	Name string
 
-	// Display is its URL without credentials, such as "gotify://gotify.lan".
+	// Display is its URL without credentials such as "gotify://gotify.lan".
 	Display string
 
 	// UpdatedBy is who last changed it.
@@ -147,7 +147,7 @@ type View struct {
 	// FromConfig marks a target from the configuration file.
 	FromConfig bool
 
-	// NeedsURL marks a target whose URL no key opens, which must be entered
+	// NeedsURL marks a target whose URL no key opens. Its URL must be entered
 	// again.
 	NeedsURL bool
 }
@@ -289,8 +289,8 @@ func (m *Manager) Delete(ctx context.Context, actor, id string) error {
 	return m.apply()
 }
 
-// Editable reports whether the web UI may add and change targets, which
-// needs a notifications key.
+// Editable reports whether the web UI may add and change targets. That needs
+// a notifications key.
 //
 // Returns:
 //   - bool: true with a key.
@@ -298,8 +298,8 @@ func (m *Manager) Editable() bool {
 	return m.cfg.Keys != nil
 }
 
-// History returns the notifications sent before a time, newest first, with
-// what became of each at each target.
+// History returns the notifications sent before a time. The newest come
+// first. Each one carries what became of it at each target.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -308,7 +308,7 @@ func (m *Manager) Editable() bool {
 //
 // Returns:
 //   - []Record: the notifications.
-//   - error: a failed query, or a record that does not decode.
+//   - error: a failed query or a record that does not decode.
 func (m *Manager) History(ctx context.Context, before time.Time, limit int) ([]Record, error) {
 	stored, err := m.cfg.Store.NotificationHistory(ctx, before, limit)
 	if err != nil {
@@ -329,8 +329,8 @@ func (m *Manager) History(ctx context.Context, before time.Time, limit int) ([]R
 	return records, nil
 }
 
-// List returns every target: those from the configuration file first, then
-// those set in the web UI, each by name.
+// List returns every target. Those from the configuration file come first.
+// Those set in the web UI follow in name order.
 //
 // Returns:
 //   - []View: the targets.
@@ -362,7 +362,7 @@ func (m *Manager) List() []View {
 //   - ctx: cancellation.
 //
 // Returns:
-//   - error: a failed query, or a target that cannot be used.
+//   - error: a failed query or a target that cannot be used.
 func (m *Manager) Load(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -399,7 +399,8 @@ func (m *Manager) Load(ctx context.Context) error {
 	return m.apply()
 }
 
-// Test sends a test to a target, from the configuration file or the web UI.
+// Test sends a test to a target. The target may come from the configuration
+// file or the web UI.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -408,8 +409,8 @@ func (m *Manager) Load(ctx context.Context) error {
 //
 // Returns:
 //   - error: [ErrNotFound], [ErrTooSoon], [ErrInvalid] for a target whose
-//     URL must be entered again, or the send's failure, which never holds
-//     the URL.
+//     URL must be entered again, or the send's failure. The failure never
+//     holds the URL.
 func (m *Manager) Test(ctx context.Context, actor, id string) error {
 	target, name, err := m.testTarget(id)
 	if err != nil {
@@ -454,8 +455,9 @@ func (m *Manager) Update(ctx context.Context, actor, id string, draft *Draft) (V
 	return m.save(ctx, actor, &changed, draft, ActionTargetChanged)
 }
 
-// apply sends to the targets from the configuration file, and to each
-// enabled target set in the web UI whose URL opened. The caller holds m.mu.
+// apply sends to the targets from the configuration file. It also sends to
+// each enabled target set in the web UI whose URL opened. The caller holds
+// m.mu.
 //
 // Returns:
 //   - error: a target that cannot be used.
@@ -473,14 +475,14 @@ func (m *Manager) apply() error {
 	return m.cfg.Notifier.Set(targets)
 }
 
-// audit records a change, logging a failure to record it. The caller holds
+// audit records a change and logs a failure to record it. The caller holds
 // m.mu.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - actor: who made it.
 //   - action: what it was.
-//   - detail: the target's name and display form, never its URL.
+//   - detail: the target's name and display form. It never holds the URL.
 func (m *Manager) audit(ctx context.Context, actor, action, detail string) {
 	err := m.cfg.Audit.Audit(ctx, store.Event{
 		Time: m.cfg.Now(), Actor: actor, Action: action, Server: "", Detail: detail, ID: 0,
@@ -530,7 +532,7 @@ func (m *Manager) check(target *stored, draft *Draft, address secret.Secret) err
 //   - name: the name it will have.
 //
 // Returns:
-//   - error: [ErrInvalid] for an empty name, or one another target has.
+//   - error: [ErrInvalid] for an empty name or one another target has.
 func (m *Manager) checkName(target *stored, name string) error {
 	switch {
 	case name == "":
@@ -573,8 +575,8 @@ func (m *Manager) find(id string) (int, error) {
 	return index, nil
 }
 
-// save checks a draft, seals its URL, stores it, and starts sending to it.
-// The caller holds m.mu.
+// save checks a draft and seals its URL. It stores the draft and starts
+// sending to it. The caller holds m.mu.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -628,14 +630,14 @@ func (m *Manager) save(ctx context.Context, actor string, target *stored, draft 
 	return viewOf(target), m.apply()
 }
 
-// testTarget finds a target to test, and spends its test allowance.
+// testTarget finds a target to test and spends its test allowance.
 //
 // Parameters:
 //   - id: the target.
 //
 // Returns:
 //   - Target: the target.
-//   - string: its name and display form, for the audit log.
+//   - string: its name and display form for the audit log.
 //   - error: [ErrNotFound], [ErrTooSoon], or [ErrInvalid] for a URL no key
 //     opens.
 func (m *Manager) testTarget(id string) (Target, string, error) {

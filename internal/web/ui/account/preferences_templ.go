@@ -239,7 +239,7 @@ func segmented(name string, options []Option, chosen string) templ.Component {
 	})
 }
 
-// selectField draws a labeled select, with an info tip when it has help.
+// selectField draws a labeled select. It adds an info tip when it has help.
 func selectField(name, label, help string, options []Option, chosen string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

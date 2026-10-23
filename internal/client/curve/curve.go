@@ -16,7 +16,7 @@ import (
 )
 
 // Curves reads and changes a server's curve. [Service] implements it. The
-// curve command takes it, so the command can be tested with a fake.
+// curve command takes it. The command can then be tested with a fake.
 type Curves interface {
 	// Import saves a YAML file's curve as a new revision and runs it.
 	//
@@ -54,7 +54,7 @@ type Curves interface {
 	//   - error: a change gpsu refuses.
 	Pin(ctx context.Context, cfg client.Config, server string) error
 
-	// Rollback runs an earlier revision, or the configured curve.
+	// Rollback runs an earlier revision or the configured curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -101,7 +101,7 @@ type Curves interface {
 	Unpin(ctx context.Context, cfg client.Config, server string) error
 }
 
-// ReadFile reads a whole file, like [os.ReadFile].
+// ReadFile reads a whole file like [os.ReadFile] does.
 type ReadFile = func(name string) ([]byte, error)
 
 // Service reads and changes curves over the API.
@@ -208,7 +208,7 @@ func (s *Service) Pin(ctx context.Context, cfg client.Config, server string) err
 	return nil
 }
 
-// Rollback runs an earlier revision, or the configured curve.
+// Rollback runs an earlier revision or the configured curve.
 //
 // Parameters:
 //   - ctx: cancellation.

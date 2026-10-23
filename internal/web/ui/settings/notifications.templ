@@ -44,9 +44,9 @@ templ NotificationsPage(view Notifications) {
 				<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="config-title">
 					<h2 id="config-title" class="flex items-center gap-1.5 text-base font-semibold">
 						From the configuration file
-						@ui.InfoTip("config-tip", "The key needs at least 32 random characters, such as from openssl rand -base64 48.")
+						@ui.InfoTip("config-tip", "The key needs at least 32 random characters. Run openssl rand -base64 48 to make one.")
 					</h2>
-					<p class="text-text-muted">Targets set there show here, read only.</p>
+					<p class="text-text-muted">Targets set there show here. They are read only.</p>
 					@configSnippet()
 					<p class="text-xs text-text-subtle">Without a key, this page cannot add or change targets.</p>
 				</section>
@@ -123,7 +123,7 @@ templ historyList(rows []HistoryRow, older string) {
 		<div class="flex items-center justify-between gap-3">
 			<h2 id="history-title" class="flex items-center gap-1.5 text-base font-semibold">
 				Recent notifications
-				@ui.InfoTip("history-tip", "Each event, and what became of it at each target: sent, failed with the target's reason, held by the rate limit, or dropped. Kept as long as the five-minute summaries.")
+				@ui.InfoTip("history-tip", "Each event and what became of it at each target: sent, failed, held by the rate limit, or dropped. A failure shows the target's reason. Kept as long as the five-minute summaries.")
 			</h2>
 			if older != "" {
 				<a href={ templ.SafeURL(older) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Older</a>

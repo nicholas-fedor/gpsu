@@ -2,5 +2,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package probe defines the probe command. It logs in to a BMC and reports what
-// it is, without changing anything on it.
+// it is. It changes nothing on the BMC.
 package probe

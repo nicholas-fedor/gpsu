@@ -25,7 +25,7 @@ func (failing) Write([]byte) (int, error) {
 	return 0, errors.New("closed")
 }
 
-// TestWrite covers how each change reads, and a stream that fails.
+// TestWrite covers how each change reads and a stream that fails.
 func TestWrite(t *testing.T) {
 	t.Parallel()
 

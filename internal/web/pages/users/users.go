@@ -186,7 +186,7 @@ type filter struct {
 	label string
 }
 
-// filters are the list's tabs, in order.
+// filters are the list's tabs in order.
 var filters = []filter{
 	{key: "", label: "All", match: func(*users.User) bool { return true }},
 	{key: "admin", label: "Admins", match: roleIs(auth.RoleAdmin)},
@@ -207,7 +207,7 @@ func New(deps Deps) *Page {
 	return &Page{deps: deps}
 }
 
-// Register installs the pages' routes, which only admins reach.
+// Register installs the pages' routes. Only admins reach them.
 //
 // Parameters:
 //   - router: where the routes go, behind the sign-in handlers.
@@ -224,8 +224,8 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/users/:subject/tokens/:id/revoke", s.revokeToken)
 }
 
-// list draws the Users page. ?q= searches names and email addresses, and
-// ?filter= picks a tab.
+// list draws the Users page. ?q= searches names and email addresses. ?filter=
+// picks a tab.
 //
 // Parameters:
 //   - c: the request.
@@ -382,7 +382,7 @@ func matches(user *users.User, query string) bool {
 		strings.Contains(strings.ToLower(user.Email), query)
 }
 
-// nameOf returns a user's name, or their subject when they have none.
+// nameOf returns a user's name. A user with none gets their subject.
 //
 // Parameters:
 //   - user: the user.
@@ -483,7 +483,7 @@ func shown(user *users.User, key string) bool {
 	return true
 }
 
-// statusOf says whether a user may sign in, and its tone.
+// statusOf says whether a user may sign in and gives its tone.
 //
 // Parameters:
 //   - user: the user.

@@ -26,12 +26,12 @@ type Upgrade struct {
 	To int
 }
 
-// BeforeMigrate runs before an existing database is migrated, with the
-// store still at its old schema.
+// BeforeMigrate runs before an existing database is migrated. The store is
+// still at its old schema.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - store: the store, at the old schema.
+//   - store: the store at the old schema.
 //   - upgrade: the schemas it moves between.
 //
 // Returns:
@@ -46,7 +46,7 @@ type Store struct {
 	// migrations are the database's migration files.
 	migrations fs.FS
 
-	// series caches the IDs of series already stored, so a tick's readings
+	// series caches the IDs of series already stored. A tick's readings then
 	// need no lookups.
 	series map[seriesRef]seriesEntry
 
@@ -79,7 +79,7 @@ var (
 	errMigrationName = errors.New("migration file name must start with its number")
 
 	// errURI reports a PostgreSQL URI that does not parse. The URI holds
-	// credentials, so the error never includes it.
+	// credentials. The error therefore never includes it.
 	errURI = errors.New("invalid connection URI")
 )
 
@@ -111,7 +111,7 @@ func Open(ctx context.Context, driver Driver, source string) (*Store, error) {
 //   - ctx: cancellation for connecting and migrating.
 //   - driver: the database.
 //   - source: the SQLite file, or the PostgreSQL connection URI.
-//   - before: runs before an upgrade, such as to back up, or nil.
+//   - before: runs before an upgrade, or nil. It can back the database up.
 //
 // Returns:
 //   - *Store: the store.
@@ -160,8 +160,8 @@ func (s *Store) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Schema returns the schema version the store migrated to. A backup
-// records it, so a newer one is refused.
+// Schema returns the schema version the store migrated to. A backup records
+// it. A backup of a newer schema is then refused.
 //
 // Returns:
 //   - int: the version.
@@ -191,8 +191,8 @@ func (s *Store) exec(ctx context.Context, execer interface {
 	return nil
 }
 
-// lock takes an advisory lock for the rest of a transaction, where the
-// database needs one.
+// lock takes an advisory lock for the rest of a transaction. It does so only
+// where the database needs one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -215,7 +215,7 @@ func (s *Store) lock(ctx context.Context, tx *sql.Tx, key int64) error {
 	return nil
 }
 
-// migrate applies every migration the database has not run, in one
+// migrate applies every migration the database has not run. It uses one
 // transaction that holds the migration lock.
 //
 // Parameters:
@@ -251,7 +251,7 @@ func (s *Store) migrate(ctx context.Context) error {
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the transaction.
-//   - migrations: every migration's SQL, the first at index 0.
+//   - migrations: every migration's SQL. The first is at index 0.
 //
 // Returns:
 //   - error: a failed statement, or [ErrNewerSchema].
@@ -294,7 +294,7 @@ func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) 
 	return nil
 }
 
-// upgrade runs before when an existing database has migrations to run,
+// upgrade runs before when an existing database has migrations to run. It
 // then migrates.
 //
 // Parameters:
@@ -332,7 +332,7 @@ func (s *Store) upgrade(ctx context.Context, before BeforeMigrate) error {
 	return s.migrate(ctx)
 }
 
-// version reads the schema version the database has, or 0 for a new one.
+// version reads the schema version the database has. It is 0 for a new one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -356,7 +356,7 @@ func (s *Store) version(ctx context.Context) (int, error) {
 	return version, nil
 }
 
-// closeIfOpen closes a database that opened, for cleaning up after a later
+// closeIfOpen closes a database that opened. It cleans up after a later
 // failure.
 //
 // Parameters:
@@ -381,7 +381,7 @@ func closeIfOpen(db *sql.DB) error {
 //
 // Parameters:
 //   - ctx: cancellation for connecting and migrating.
-//   - driver: the database, which has a dialect.
+//   - driver: the database. It has a dialect.
 //   - source: the SQLite file, or the PostgreSQL connection URI.
 //   - before: runs before an upgrade, or nil.
 //   - migrations: the database's migration files.
@@ -420,7 +420,7 @@ func openMigrating(
 //   - migrations: the database's migration files.
 //
 // Returns:
-//   - []string: the migrations' SQL, the first at index 0.
+//   - []string: the migrations' SQL. The first is at index 0.
 //   - error: a misnamed or missing migration.
 func loadMigrations(migrations fs.FS) ([]string, error) {
 	entries, err := fs.ReadDir(migrations, ".")

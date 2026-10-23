@@ -18,31 +18,32 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
-// BMC is how to reach and log in to one BMC, before validation.
+// BMC is how to reach and log in to one BMC. It is not yet validated.
 type BMC struct {
-	// Host is the BMC's host, with an optional port.
+	// Host is the BMC's host with an optional port.
 	Host string
 
 	// Username is the BMC user name.
 	Username string
 
-	// Password is the password itself, from [EnvBMCPassword].
+	// Password is the password itself. It comes from [EnvBMCPassword].
 	Password secret.Secret
 
 	// PasswordFile is a file holding the password.
 	PasswordFile string
 
-	// CipherSuites are the cipher suite IDs to propose, most preferred first.
+	// CipherSuites are the cipher suite IDs to propose. The most preferred
+	// comes first.
 	CipherSuites []uint8
 
 	// Timeout bounds one attempt of one exchange.
 	Timeout time.Duration
 }
 
-// LookupEnv reads an environment variable, like [os.LookupEnv].
+// LookupEnv reads an environment variable like [os.LookupEnv] does.
 type LookupEnv = func(key string) (string, bool)
 
-// ReadFile reads a whole file, like [os.ReadFile].
+// ReadFile reads a whole file like [os.ReadFile] does.
 type ReadFile = func(name string) ([]byte, error)
 
 // Environment variables for the BMC settings.
@@ -53,8 +54,8 @@ const (
 	// EnvBMCUsername is the BMC user name.
 	EnvBMCUsername = "GPSU_BMC_USERNAME"
 
-	// EnvBMCPassword is the BMC password itself. No flag sets it, so it never
-	// shows in a process listing.
+	// EnvBMCPassword is the BMC password itself. No flag sets it. That way it
+	// never shows in a process listing.
 	EnvBMCPassword = "GPSU_BMC_PASSWORD"
 
 	// EnvBMCPasswordFile is a file holding the BMC password.
@@ -104,7 +105,7 @@ var supportedSuites = []uint8{3, 17}
 //   - lookupEnv: reads environment variables.
 //
 // Returns:
-//   - BMC: the settings, not yet validated.
+//   - BMC: the settings. They are not yet validated.
 //   - error: [ErrInvalidSetting] for a variable that does not parse.
 func LoadBMC(lookupEnv LookupEnv) (BMC, error) {
 	suites, err := ParseCipherSuites(DefaultCipherSuites)
@@ -145,8 +146,8 @@ func LoadBMC(lookupEnv LookupEnv) (BMC, error) {
 	return bmc, nil
 }
 
-// Session validates the settings and returns the session configuration, with
-// the password read from its file when one is named.
+// Session validates the settings and returns the session configuration. It
+// reads the password from its file when one is named.
 //
 // Parameters:
 //   - readFile: reads the password file.
@@ -187,10 +188,10 @@ func (b BMC) Session(readFile ReadFile) (lanplus.Config, error) {
 // ParseCipherSuites parses a comma-separated list of cipher suite IDs.
 //
 // Parameters:
-//   - list: such as "17,3".
+//   - list: the comma-separated IDs. One example is "17,3".
 //
 // Returns:
-//   - []uint8: the IDs, in order.
+//   - []uint8: the IDs in order.
 //   - error: [ErrInvalidSetting] for an empty list or an ID gpsu does not
 //     support.
 func ParseCipherSuites(list string) ([]uint8, error) {
@@ -208,10 +209,10 @@ func ParseCipherSuites(list string) ([]uint8, error) {
 	return suites, nil
 }
 
-// password returns the password's source. That is its file, or
+// password returns the password's source. That is its file. It is
 // [EnvBMCPassword] when no file is named. Naming both is an error. A file is
-// read once here, so a missing or empty one fails at startup. Each login
-// reads it again, so a rotated password needs no restart.
+// read once here. A missing or empty one then fails at startup. Each login
+// reads it again. A rotated password then needs no restart.
 //
 // Parameters:
 //   - readFile: reads the password file.

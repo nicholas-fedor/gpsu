@@ -41,7 +41,7 @@ type Chart struct {
 	// Band draws each series' minimum and maximum around its average.
 	Band bool
 
-	// Bare draws only the lines, for a sparkline.
+	// Bare draws only the lines. A sparkline uses it.
 	Bare bool
 }
 
@@ -50,16 +50,16 @@ type Line struct {
 	// Label names the series in the legend.
 	Label string
 
-	// Unit is the unit of its values, such as "°C".
+	// Unit is the unit of its values. An example is "°C".
 	Unit string
 
 	// Color is the color of its line.
 	Color Color
 
-	// Points are its values, oldest first.
+	// Points are its values from oldest to newest.
 	Points []Point
 
-	// Dashed draws its line dashed, for a speed gpsu set rather than read.
+	// Dashed draws its line dashed. It marks a speed gpsu set rather than read.
 	Dashed bool
 }
 
@@ -95,9 +95,9 @@ type seriesClasses struct {
 	swatch string
 }
 
-// plot is a chart's geometry, ready to draw.
+// plot is a chart's geometry ready to draw.
 type plot struct {
-	// axes are the value axes, one per unit. The first sits on the left.
+	// axes are the value axes. Each unit has one. The first sits on the left.
 	axes []axis
 
 	// lines are the series' paths.
@@ -106,7 +106,7 @@ type plot struct {
 	// times are the time labels.
 	times []label
 
-	// slots are the hover areas, one per step.
+	// slots are the hover areas. Each step has one.
 	slots []slot
 
 	// grid are the y positions of the horizontal grid lines.
@@ -161,12 +161,12 @@ type label struct {
 	y float64
 }
 
-// plotLine is one series' path, and its band when drawn.
+// plotLine is one series' path and its band when drawn.
 type plotLine struct {
 	// color is its color.
 	color Color
 
-	// path is its line, an SVG path that breaks where readings are missing.
+	// path is its line as an SVG path. It breaks where readings are missing.
 	path string
 
 	// band is the polygon between its minimum and maximum, or "".
@@ -176,7 +176,7 @@ type plotLine struct {
 	dashed bool
 }
 
-// slot is the hover area of one step, and what its tooltip says.
+// slot is the hover area of one step and what its tooltip says.
 type slot struct {
 	// tip is the tooltip: the time and each series' value.
 	tip string
@@ -193,7 +193,7 @@ type slot struct {
 
 // Series colors.
 const (
-	// ColorText is the text color, for the control temperature.
+	// ColorText is the text color. The control temperature uses it.
 	ColorText Color = "text"
 
 	// ColorCPU1 is the first processor's color.
@@ -218,7 +218,7 @@ const (
 	ColorConnection Color = "connection"
 )
 
-// Layout of a chart, in SVG units.
+// Layout of a chart in SVG units.
 const (
 	// marginTop leaves room for the top tick label.
 	marginTop = 10
@@ -271,7 +271,7 @@ const (
 // so a fan speed reads in proportion to full speed.
 const percentUnit = "%"
 
-// Decimals of a value, by its magnitude.
+// Decimals of a value by its magnitude.
 const (
 	// wholeFrom is the magnitude from which values show no decimals.
 	wholeFrom = 100
@@ -292,8 +292,8 @@ const (
 	week = 8 * day
 )
 
-// palette maps each series color to its classes, spelled out in full so
-// Tailwind finds them.
+// palette maps each series color to its classes. They are spelled out in
+// full so Tailwind finds them.
 var palette = map[Color]seriesClasses{
 	ColorText:       {"stroke-text", "fill-text", "bg-text"},
 	ColorCPU1:       {"stroke-series-cpu1", "fill-series-cpu1", "bg-series-cpu1"},
@@ -305,7 +305,7 @@ var palette = map[Color]seriesClasses{
 	ColorConnection: {"stroke-info", "fill-info", "bg-info"},
 }
 
-// extent returns the lowest and highest values of a unit's series, counting
+// extent returns the lowest and highest values of a unit's series. It counts
 // the band when it is drawn.
 //
 // Parameters:
@@ -376,8 +376,8 @@ func (c *Chart) formatTime(at time.Time, span time.Duration) string {
 	}
 }
 
-// hoverSlots returns one hover area per step that holds readings, each with
-// a tooltip of the time and every series' value.
+// hoverSlots returns one hover area per step that holds readings. Each one
+// has a tooltip of the time and every series' value.
 //
 // Parameters:
 //   - geometry: the geometry so far.
@@ -470,7 +470,7 @@ func (c *Chart) layout() plot {
 	return geometry
 }
 
-// plotLine computes one series' path, breaking it where readings are
+// plotLine computes one series' path. It breaks the path where readings are
 // missing.
 //
 // Parameters:
@@ -524,8 +524,8 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	return drawn
 }
 
-// scale returns a unit's axis: 0 to 100% for a percentage, and round ticks
-// around its series' values otherwise.
+// scale returns a unit's axis. A percentage runs from 0 to 100%. Any other
+// unit gets round ticks around its series' values.
 //
 // Parameters:
 //   - unit: the unit.
@@ -544,8 +544,8 @@ func (c *Chart) scale(unit string) (bottom, top, step float64) {
 	return niceScale(c.extent(unit))
 }
 
-// timeLabels spaces about timeLabels labels evenly across the range, each
-// formatted for the range's length.
+// timeLabels spaces about timeLabels labels evenly across the range. It
+// formats each one for the range's length.
 //
 // Parameters:
 //   - geometry: the geometry so far.
@@ -632,8 +632,8 @@ func (p *plot) y(value float64, scale *axis) float64 {
 	return p.bottom - (p.bottom-p.top)*(value-scale.min)/(scale.max-scale.min)
 }
 
-// classesOf returns a series color's classes, the text color's for an
-// unknown one.
+// classesOf returns a series color's classes. An unknown color gets the text
+// color's.
 //
 // Parameters:
 //   - color: the color.

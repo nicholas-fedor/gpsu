@@ -8,7 +8,7 @@ type Editor struct {
 	// ID identifies the widget.
 	ID string
 
-	// Type is the widget's kind, such as "chart".
+	// Type is the widget's kind. An example is "chart".
 	Type string
 
 	// Title is its title, or "" for one from what it shows.
@@ -26,7 +26,7 @@ type Editor struct {
 	// Ranges are the ranges the user's role may chart.
 	Ranges []Choice
 
-	// Groups are the server's series to choose from, by category.
+	// Groups are the server's series to choose from. They group by category.
 	Groups []MetricGroup
 
 	// HandoffLines draws the hand-off temperatures on a chart.

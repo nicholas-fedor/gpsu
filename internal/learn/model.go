@@ -11,13 +11,13 @@ import (
 // Model is the thermal resistance at each fan speed seen often enough. The
 // hottest CPU in steady state is the inlet plus the power times it.
 type Model struct {
-	// bins are the fitted fan speeds, slowest first.
+	// bins are the fitted fan speeds in slowest-first order.
 	bins []bin
 }
 
 // bin is the resistance at one fan speed.
 type bin struct {
-	// fan is the fan speed, in percent.
+	// fan is the fan speed in percent.
 	fan float64
 
 	// resistance is the CPU's rise above the inlet per watt.
@@ -44,14 +44,14 @@ const halves = 2
 
 // Fit fits the thermal resistance at each fan speed that at least
 // minWindows windows held. The resistance is kept from rising as the fans
-// speed up, since more air never warms a CPU.
+// speed up. More air never warms a CPU.
 //
 // Parameters:
 //   - windows: the steady windows.
 //   - minWindows: the fewest windows a fan speed needs.
 //
 // Returns:
-//   - Model: the model, which knows no fan speed when nothing qualifies.
+//   - Model: the model. It knows no fan speed when nothing qualifies.
 func Fit(windows []Window, minWindows int) Model {
 	byFan := map[float64][]float64{}
 
@@ -92,11 +92,11 @@ func (m Model) Range() (slowest, fastest float64, ok bool) {
 	return m.bins[0].fan, m.bins[len(m.bins)-1].fan, true
 }
 
-// Resistance returns the resistance at a fan speed, between the speeds the
-// model knows. It never guesses past them.
+// Resistance returns the resistance at a fan speed. It interpolates between
+// the speeds the model knows. It never guesses past them.
 //
 // Parameters:
-//   - fan: the fan speed, in percent.
+//   - fan: the fan speed in percent.
 //
 // Returns:
 //   - float64: the CPU's rise above the inlet per watt.
@@ -119,10 +119,10 @@ func (m Model) Resistance(fan float64) (float64, bool) {
 	return m.bins[0].resistance, true
 }
 
-// median returns the middle of values, which it sorts.
+// median returns the middle of values. It sorts values in place.
 //
 // Parameters:
-//   - values: the values, at least one.
+//   - values: the values. There is at least one.
 //
 // Returns:
 //   - float64: the median.
@@ -138,14 +138,14 @@ func median(values []float64) float64 {
 }
 
 // nonIncreasing pools adjacent bins whose resistance rises with the fan
-// speed, weighting each by its windows, until none rises. It is the pool
+// speed until none rises. It weights each bin by its windows. It is the pool
 // adjacent violators algorithm.
 //
 // Parameters:
-//   - bins: the bins, slowest first.
+//   - bins: the bins in slowest-first order.
 //
 // Returns:
-//   - []bin: the bins, each with a resistance no higher than the one before.
+//   - []bin: the bins. Each has a resistance no higher than the one before.
 func nonIncreasing(bins []bin) []bin {
 	var blocks []pool
 

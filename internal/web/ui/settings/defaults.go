@@ -11,7 +11,7 @@ type Defaults struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// Tabs are the Settings pages' tabs.
@@ -24,7 +24,7 @@ type Defaults struct {
 	Changed bool
 }
 
-// Card is one group of defaults, such as those of the overrides.
+// Card is one group of defaults such as those of the overrides.
 type Card struct {
 	// ID identifies it within the page.
 	ID string
@@ -39,7 +39,7 @@ type Card struct {
 	Fields []Field
 }
 
-// Pick is a set of choices a form offers, each turned on or off.
+// Pick is a set of choices a form offers. Each one is turned on or off.
 type Pick struct {
 	// Name is the form field.
 	Name string

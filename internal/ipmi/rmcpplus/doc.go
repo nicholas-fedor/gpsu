@@ -1,8 +1,8 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package rmcpplus holds the IPMI v2.0 RMCP+ wire format and its cryptography,
-// shared by the lanplus client and the fake BMC its tests talk to.
+// Package rmcpplus holds the IPMI v2.0 RMCP+ wire format and its cryptography.
+// The lanplus client shares it with the fake BMC its tests talk to.
 //
 // It covers:
 //   - the RMCP header of IPMI v2.0 rev 1.1 §13.1.3, Table 13-2

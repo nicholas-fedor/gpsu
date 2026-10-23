@@ -13,7 +13,7 @@ import (
 
 // TestNotificationTargets covers keeping targets set in the web UI. A target
 // is added and replaced by its ID. Targets list by name. A name is unique.
-// A target is deleted, and one that does not exist is not found.
+// A target is deleted. One that does not exist is not found.
 func TestNotificationTargets(t *testing.T) {
 	t.Parallel()
 
@@ -56,8 +56,8 @@ func TestNotificationTargets(t *testing.T) {
 }
 
 // TestNotificationHistory covers recording notifications. A record is
-// replaced by its ID as its deliveries finish. History lists newest first,
-// pages back from a time, and stops at its limit.
+// replaced by its ID as its deliveries finish. History lists newest first. It
+// pages back from a time and stops at its limit.
 func TestNotificationHistory(t *testing.T) {
 	t.Parallel()
 

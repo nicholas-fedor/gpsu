@@ -77,7 +77,7 @@ const (
 	CreateTokens Capability = "createTokens"
 )
 
-// Ranges, from the shortest.
+// Ranges in order from the shortest.
 const (
 	// RangeHour is one hour.
 	RangeHour Range = "1h"
@@ -132,7 +132,7 @@ var capabilityLabels = map[Capability]string{
 	CreateTokens:        "Create API tokens",
 }
 
-// ranges lists every range, from the shortest.
+// ranges lists every range in order from the shortest.
 var ranges = []Range{RangeHour, RangeSixHours, RangeDay, RangeWeek, RangeMonth, RangeYear, RangeAll}
 
 // rangeLabels name each range.
@@ -146,8 +146,8 @@ var rangeLabels = map[Range]string{
 	RangeAll:      "Everything kept",
 }
 
-// rangeDurations maps each range to its length. [RangeAll] has no length, so
-// it has no entry.
+// rangeDurations maps each range to its length. [RangeAll] has no length and
+// so has no entry.
 //
 //exhaustive:ignore
 var rangeDurations = map[Range]time.Duration{
@@ -162,7 +162,7 @@ var rangeDurations = map[Range]time.Duration{
 // Capabilities returns every capability.
 //
 // Returns:
-//   - []Capability: the capabilities, in the order the Access page lists them.
+//   - []Capability: the capabilities in the order the Access page lists them.
 func Capabilities() []Capability {
 	return slices.Clone(capabilities)
 }
@@ -170,14 +170,13 @@ func Capabilities() []Capability {
 // Ranges returns every range.
 //
 // Returns:
-//   - []Range: the ranges, from the shortest.
+//   - []Range: the ranges in order from the shortest.
 func Ranges() []Range {
 	return slices.Clone(ranges)
 }
 
 // Configurable reports whether an admin may change a capability for a role.
-// Admins always have everything, and an operator's hand-off comes with the
-// role.
+// Admins always have everything. An operator's hand-off comes with the role.
 //
 // Parameters:
 //   - role: the role.
@@ -233,7 +232,7 @@ func DefaultPolicy(role auth.Role) Policy {
 	return policy
 }
 
-// Label says what a capability lets a role do, as the web pages list it.
+// Label says what a capability lets a role do in the words the web pages use.
 //
 // Returns:
 //   - string: the label, or the capability's name for one this package
@@ -290,8 +289,8 @@ func (p Policy) Clamp(length time.Duration) time.Duration {
 	return length
 }
 
-// grant gives the role capabilities. Grants is a map, so the receiver's
-// copy shares it.
+// grant gives the role capabilities. Grants is a map. The receiver's copy
+// therefore shares it.
 //
 // Parameters:
 //   - granted: the capabilities.
@@ -305,14 +304,14 @@ func (p Policy) grant(granted ...Capability) {
 //
 // Returns:
 //   - [time.Duration]: the length, or 0 for [RangeAll].
-//   - bool: false for [RangeAll], which has no limit.
+//   - bool: false for [RangeAll]. That range has no limit.
 func (r Range) Duration() (time.Duration, bool) {
 	length, ok := rangeDurations[r]
 
 	return length, ok
 }
 
-// Label names a range, such as "24 hours".
+// Label names a range such as "24 hours".
 //
 // Returns:
 //   - string: the name, or the range itself for one this package does not

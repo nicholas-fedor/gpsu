@@ -50,8 +50,8 @@ func TestDefault(t *testing.T) {
 	assert.Empty(t, Default(nil).Widgets)
 }
 
-// TestLayoutValidate covers layouts that cannot be shown, each refused with
-// [ErrInvalid].
+// TestLayoutValidate covers layouts that cannot be shown. Each is refused
+// with [ErrInvalid].
 func TestLayoutValidate(t *testing.T) {
 	t.Parallel()
 

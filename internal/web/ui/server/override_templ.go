@@ -15,7 +15,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // overrideCard is the form that asks for an override. It only reviews the
-// override, so nothing changes until the review is confirmed.
+// override. Nothing changes until the review is confirmed.
 func overrideCard(form OverrideForm) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -166,7 +166,7 @@ func overrideCard(form OverrideForm) templ.Component {
 	})
 }
 
-// activeCard is the override in effect, and a way to end it early.
+// activeCard is the override in effect and a way to end it early.
 func activeCard(server string, active ActiveOverride, csrf string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -290,8 +290,8 @@ func activeCard(server string, active ActiveOverride, csrf string) templ.Compone
 	})
 }
 
-// confirmDialog asks to confirm an override, which only its confirming
-// button sets.
+// confirmDialog asks to confirm an override. Only its confirming button
+// sets it.
 func confirmDialog(server string, confirm OverrideConfirm, csrf string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

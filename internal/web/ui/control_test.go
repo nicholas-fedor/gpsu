@@ -11,8 +11,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestControlInner covers who controls the fans with its detail: a badge in
-// its tone, and the detail only when there is one.
+// TestControlInner covers who controls the fans with its detail. The badge
+// shows in its tone. The detail shows only when there is one.
 func TestControlInner(t *testing.T) {
 	t.Parallel()
 

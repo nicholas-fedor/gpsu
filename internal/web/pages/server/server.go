@@ -127,7 +127,7 @@ type Curves interface {
 	//   - error: [curves.ErrForbidden], or a failed statement.
 	Pin(ctx context.Context, actor curves.Actor, server string) error
 
-	// Rollback runs an earlier revision, or the configured curve.
+	// Rollback runs an earlier revision or the configured curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -181,7 +181,7 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Configs are each server's configuration, by name.
+	// Configs holds each server's configuration by name.
 	Configs map[string]control.Config
 
 	// Widgets draws the history chart.
@@ -212,8 +212,8 @@ const (
 	gaugeFull = 100
 )
 
-// historyRanges are the ranges a server's history offers, from the
-// shortest.
+// historyRanges are the ranges a server's history offers. The shortest comes
+// first.
 var historyRanges = []access.Range{
 	access.RangeHour, access.RangeSixHours, access.RangeDay, access.RangeWeek, access.RangeMonth,
 }
@@ -503,8 +503,8 @@ func tilesOf(config *control.Config, latest *live.Sample, degrees string, conver
 	return append(tiles, fan, power)
 }
 
-// sensorTile returns one temperature sensor's tile, with its hand-off limit
-// when it has one.
+// sensorTile returns one temperature sensor's tile. The tile carries the
+// sensor's hand-off limit when it has one.
 //
 // Parameters:
 //   - config: the server's configuration.
@@ -598,8 +598,8 @@ func summaryOf(config *control.Config, degrees string, convert func(float64) flo
 		temperature(config.Policy.HandoffControlTemp, degrees, convert))
 }
 
-// gaugeOf places a reading against its hand-off limit, on a track that runs
-// a little past the limit.
+// gaugeOf places a reading against its hand-off limit. The track runs a little
+// past the limit.
 //
 // Parameters:
 //   - value: the reading.

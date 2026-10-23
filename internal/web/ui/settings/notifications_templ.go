@@ -134,11 +134,11 @@ func NotificationsPage(view Notifications) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = ui.InfoTip("config-tip", "The key needs at least 32 random characters, such as from openssl rand -base64 48.").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.InfoTip("config-tip", "The key needs at least 32 random characters. Run openssl rand -base64 48 to make one.").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</h2><p class=\"text-text-muted\">Targets set there show here, read only.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</h2><p class=\"text-text-muted\">Targets set there show here. They are read only.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -458,7 +458,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.InfoTip("history-tip", "Each event, and what became of it at each target: sent, failed with the target's reason, held by the rate limit, or dropped. Kept as long as the five-minute summaries.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.InfoTip("history-tip", "Each event and what became of it at each target: sent, failed, held by the rate limit, or dropped. A failure shows the target's reason. Kept as long as the five-minute summaries.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

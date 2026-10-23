@@ -70,8 +70,8 @@ func TestShowAccess(t *testing.T) {
 	assert.NotContains(t, reply.Body, `name="operator.handToIdrac"`, "an operator's hand-off comes with the role")
 }
 
-// TestSaveAccess covers saving the Access form. Every switch the form shows
-// is read as on or off, and the limits as whole numbers. A form the service
+// TestSaveAccess covers saving the Access form. Every switch the form shows is
+// read as on or off. The limits are read as whole numbers. A form the service
 // refuses is explained. Any other failure is an error.
 func TestSaveAccess(t *testing.T) {
 	t.Parallel()
@@ -109,8 +109,8 @@ func TestSaveAccess(t *testing.T) {
 	assert.Contains(t, reply.Body, "A limit is not a whole number.")
 }
 
-// TestResetAccess covers resetting every role to its defaults, and a reset
-// or a read that fails.
+// TestResetAccess covers resetting every role to its defaults. It also covers a
+// reset or a read that fails.
 func TestResetAccess(t *testing.T) {
 	t.Parallel()
 

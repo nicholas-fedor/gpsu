@@ -34,8 +34,8 @@ func TestWithDefaults(t *testing.T) {
 	assert.Zero(t, cfg.Retries, "a negative retry count means none")
 }
 
-// TestNextSequenceSkipsZero covers the wrap of the session sequence number,
-// since zero marks a packet outside any session.
+// TestNextSequenceSkipsZero covers the wrap of the session sequence number.
+// Zero marks a packet outside any session.
 func TestNextSequenceSkipsZero(t *testing.T) {
 	t.Parallel()
 

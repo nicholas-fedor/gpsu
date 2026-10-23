@@ -40,7 +40,7 @@ func TestRouter(t *testing.T) {
 }
 
 // TestRouterWith covers more guards for some routes. They run after the
-// router's own, and the routes registered without them are not affected.
+// router's own. The routes registered without them are not affected.
 func TestRouterWith(t *testing.T) {
 	t.Parallel()
 

@@ -9,20 +9,20 @@ import (
 	"strings"
 )
 
-// Curve is a fan curve: the fan speed for each control temperature, with
-// the hand-off temperature and the current operating point.
+// Curve is a fan curve. It holds the fan speed for each control temperature.
+// It also holds the hand-off temperature and the current operating point.
 type Curve struct {
 	// Now is the current operating point, or nil.
 	Now *CurvePoint
 
-	// Unit is the temperatures' unit, such as "°C".
+	// Unit is the temperatures' unit. An example is "°C".
 	Unit string
 
-	// Points are the curve's points, by temperature.
+	// Points are the curve's points sorted by temperature.
 	Points []CurvePoint
 
-	// Configured is the configured curve, drawn beneath when another runs.
-	// It is nil when the configured curve runs.
+	// Configured is the configured curve. It is drawn beneath when another
+	// runs. It is nil when the configured curve runs.
 	Configured []CurvePoint
 
 	// Handoff is the temperature that hands off to the iDRAC, or 0 for none.
@@ -47,7 +47,7 @@ type CurvePoint struct {
 	Percent float64
 }
 
-// curvePlot is a fan curve's geometry, ready to draw.
+// curvePlot is a fan curve's geometry ready to draw.
 type curvePlot struct {
 	// now is the current operating point, or nil.
 	now *label

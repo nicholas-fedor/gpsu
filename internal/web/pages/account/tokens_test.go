@@ -71,9 +71,9 @@ func TestRevokeToken(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/account/tokens/ABC/revoke", url.Values{}).Status)
 }
 
-// TestTokensCard covers the tokens card. A role that may not create tokens
-// but still has some sees them to revoke, with no form. A token that ends
-// within a week stands out. A role that may create tokens gets the form.
+// TestTokensCard covers the tokens card. A role that may not create tokens but
+// still has some sees them to revoke. It gets no form. A token that ends within
+// a week stands out. A role that may create tokens gets the form.
 func TestTokensCard(t *testing.T) {
 	t.Parallel()
 

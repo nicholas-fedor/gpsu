@@ -41,7 +41,7 @@ templ Page(shell Shell) {
 }
 
 // topBar is a phone's header. It holds the logo and a button that opens the
-// navigation as a popover, so a phone needs no script for it.
+// navigation as a popover. A phone then needs no script for it.
 templ topBar(shell Shell) {
 	<header class="flex items-center justify-between bg-nav-bg px-4 py-3 text-nav-text md:hidden">
 		<a href="/" class="flex items-center gap-2.5">
@@ -56,8 +56,8 @@ templ topBar(shell Shell) {
 	</div>
 }
 
-// tabBar is a phone's bottom navigation. Its Servers tab opens the menu,
-// which lists the servers.
+// tabBar is a phone's bottom navigation. Its Servers tab opens the menu.
+// The menu lists the servers.
 templ tabBar(shell Shell) {
 	<nav class="fixed inset-x-0 bottom-0 grid grid-cols-3 border-t border-border bg-surface md:hidden" aria-label="Tabs">
 		@tabItem("/", "Overview", shell.Active == "overview")
@@ -126,8 +126,8 @@ templ sidebar(shell Shell, label string) {
 	</nav>
 }
 
-// NavStatus is a server's sidebar entry: its name and who controls its
-// fans, which live updates replace.
+// NavStatus is a server's sidebar entry. It shows the server's name and who
+// controls its fans. Live updates replace it.
 templ NavStatus(server NavServer) {
 	<span class="flex items-center gap-2">
 		<span class={ "size-1.5 rounded-full", dotClass(server.Tone) } aria-hidden="true"></span>
@@ -171,7 +171,7 @@ templ navItem(href, label string, active bool) {
 	>{ label }</a>
 }
 
-// Logo is gpsu's mark, a four-blade rotor.
+// Logo is gpsu's mark. It is a four-blade rotor.
 templ Logo(size int) {
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width={ size } height={ size } aria-hidden="true">
 		<rect width="100" height="100" rx="24" class="fill-accent"></rect>
@@ -189,8 +189,8 @@ templ Logo(size int) {
 }
 
 // htmxConfig configures htmx before it loads. htmx injects no indicator
-// style, because the content security policy forbids it. Only the SSE
-// extension loads.
+// style. The content security policy forbids it. Only the SSE extension
+// loads.
 const htmxConfig = `{"includeIndicatorCSS":false,"extensions":"sse"}`
 
 // csrfHeaders returns the headers every htmx request carries: the session's
@@ -201,7 +201,7 @@ func csrfHeaders(token string) string {
 	return string(headers)
 }
 
-// roleName is a role as the sidebar shows it, such as "Admin".
+// roleName is a role as the sidebar shows it. An example is "Admin".
 func roleName(role string) string {
 	if role == "" {
 		return ""

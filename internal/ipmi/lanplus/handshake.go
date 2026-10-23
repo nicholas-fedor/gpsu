@@ -17,8 +17,8 @@ import (
 )
 
 // ErrProtocol reports a reply that is well formed but does not follow the
-// session setup protocol, such as algorithms the remote console did not
-// propose.
+// session setup protocol. One example is a reply with algorithms the remote
+// console did not propose.
 var ErrProtocol = errors.New("lanplus: protocol violation")
 
 // handshake runs the session setup steps listed in the package documentation.
@@ -27,7 +27,7 @@ var ErrProtocol = errors.New("lanplus: protocol violation")
 //   - ctx: cancellation and deadline for the whole handshake.
 //   - cfg: the completed configuration.
 //   - password: the password resolved for this login.
-//   - suites: the cipher suites to propose, in order.
+//   - suites: the cipher suites to propose in order.
 //
 // Returns:
 //   - error: the first step's failure.
@@ -114,13 +114,13 @@ func (s *Session) checkChannel(ctx context.Context, privilege ipmi.Privilege) er
 // IPMI v2.0 rev 1.1 §13.17 and §13.18.
 //
 // An administrator session asks for the highest privilege that matches the
-// proposal, as common IPMI clients do. Set Session Privilege Level raises it
-// after authentication. Any other level is asked for by name.
+// proposal. Common IPMI clients do the same. Set Session Privilege Level
+// raises it after authentication. Any other level is asked for by name.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - privilege: the configured privilege level.
-//   - suites: the cipher suites to propose, in order.
+//   - suites: the cipher suites to propose in order.
 //
 // Returns:
 //   - rmcpplus.OpenSessionResponse: the accepted response.
@@ -293,7 +293,7 @@ func (s *Session) authenticate(
 //   - handshake: the handshake values known so far.
 //
 // Returns:
-//   - rmcpplus.RAKP2: the reply, with a success status.
+//   - rmcpplus.RAKP2: the reply with a success status.
 //   - error: an [rmcpplus.StatusError] for a refusal, or an exchange failure.
 func (s *Session) rakp1(ctx context.Context, handshake rmcpplus.Handshake) (rmcpplus.RAKP2, error) {
 	s.tag++
@@ -342,7 +342,7 @@ func (s *Session) rakp1(ctx context.Context, handshake rmcpplus.Handshake) (rmcp
 //   - authCode: the RAKP Message 3 key exchange authentication code.
 //
 // Returns:
-//   - rmcpplus.RAKP4: the reply, with a success status.
+//   - rmcpplus.RAKP4: the reply with a success status.
 //   - error: an [rmcpplus.StatusError] for a refusal, or an exchange failure.
 func (s *Session) rakp3(ctx context.Context, bmcID uint32, authCode []byte) (rmcpplus.RAKP4, error) {
 	s.tag++
@@ -400,8 +400,8 @@ func (s *Session) rejectRAKP2(bmcID uint32) {
 	_, _ = s.transport.conn.Write(packet) //nolint:errcheck // Best effort, see above.
 }
 
-// raisePrivilege sets the configured privilege level, since every session
-// starts at USER level. IPMI v2.0 rev 1.1 §22.18.
+// raisePrivilege sets the configured privilege level. Every session starts at
+// USER level. IPMI v2.0 rev 1.1 §22.18.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -469,15 +469,15 @@ func (s *Session) setup(
 }
 
 // keys returns the user key and the key that generates the SIK. The second
-// key is the BMC key for a two-key login, or the user key again for a one-key
-// login. IPMI v2.0 rev 1.1 §13.31.
+// key is the BMC key for a two-key login. It is the user key again for a
+// one-key login. IPMI v2.0 rev 1.1 §13.31.
 //
 // Parameters:
 //   - password: the user's password.
 //   - bmcKey: the BMC key, or "" for a one-key login.
 //
 // Returns:
-//   - []byte: the user key, K[UID].
+//   - []byte: the user key (K[UID]).
 //   - []byte: KG.
 //   - error: [ErrInvalidConfig] for a key longer than 20 bytes.
 //
@@ -501,7 +501,7 @@ func keys(password, bmcKey secret.Secret) (userKey, kg []byte, err error) {
 }
 
 // constant returns a build function that sends the same packet on every
-// attempt, as session setup messages are retried unchanged.
+// attempt. Session setup messages are retried unchanged.
 //
 // Parameters:
 //   - packet: the packet.

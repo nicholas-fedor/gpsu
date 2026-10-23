@@ -22,7 +22,7 @@ import (
 )
 
 // TestShow covers a user's page. It names the role set in gpsu and what the
-// groups give. Each form posts under the user's path, escaped. A change just
+// groups give. Each form posts under the user's escaped path. A change just
 // made is confirmed. An unknown user is not found.
 func TestShow(t *testing.T) {
 	t.Parallel()

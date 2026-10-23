@@ -60,8 +60,8 @@ func resolveServe(t *testing.T, args []string, env map[string]string, configPath
 	)
 }
 
-// TestServeResolvePath covers where the configuration file comes from: the
-// flag, then the environment, then the default.
+// TestServeResolvePath covers where the configuration file comes from. The
+// flag wins over the environment. The environment wins over the default.
 func TestServeResolvePath(t *testing.T) {
 	t.Parallel()
 
@@ -99,8 +99,8 @@ func TestServeResolveObserve(t *testing.T) {
 	assert.True(t, serve.Targets[0].Control.Observe)
 }
 
-// TestServeResolveInvalid covers a missing file staying an invalid setting,
-// and an unbound flag set falling back to the default file.
+// TestServeResolveInvalid covers a missing file staying an invalid setting. It
+// also covers an unbound flag set falling back to the default file.
 func TestServeResolveInvalid(t *testing.T) {
 	t.Parallel()
 

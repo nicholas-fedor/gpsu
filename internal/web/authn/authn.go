@@ -115,7 +115,7 @@ type Local interface {
 	SignIn(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error)
 
 	// Known reports whether a username names an account. Only a known
-	// username is logged, since a mistyped one may be a password.
+	// username is logged. A mistyped one may be a password.
 	//
 	// Parameters:
 	//   - username: the username, as typed.
@@ -154,8 +154,8 @@ type Deps struct {
 	ProviderName string
 }
 
-// Authn authenticates requests: browsers by their session, and scripts by
-// their bearer token.
+// Authn authenticates requests. A browser is known by its session. A script
+// is known by its bearer token.
 type Authn struct {
 	// sessions is the session middleware.
 	sessions fiber.Handler
@@ -232,8 +232,8 @@ func New(deps Deps) *Authn {
 	return &Authn{sessions: sessions, forgery: forgery, deps: deps}
 }
 
-// Forgery returns the CSRF middleware, which refuses a browser's change
-// without the session's token. Requests with a bearer token skip it.
+// Forgery returns the CSRF middleware. It refuses a browser's change without
+// the session's token. Requests with a bearer token skip it.
 //
 // Returns:
 //   - fiber.Handler: the middleware.
@@ -241,9 +241,9 @@ func (s *Authn) Forgery() fiber.Handler {
 	return s.forgery
 }
 
-// Register installs the sign-in routes, rate limited per client. How the
-// command line signs in comes first, outside the sessions and the CSRF
-// guard, since a command has neither.
+// Register installs the sign-in routes. They are rate limited per client. How
+// the command line signs in comes first. It sits outside the sessions and the
+// CSRF guard because a command has neither.
 //
 // With local accounts, /login is the sign-in page and /oidc starts the
 // provider's sign-in. With the provider alone, /login starts it directly.

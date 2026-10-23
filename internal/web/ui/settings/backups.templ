@@ -96,7 +96,7 @@ templ review(confirm Review, csrf string) {
 			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
 		>
 			<h2 id="review-title" class="text-lg font-semibold">{ confirm.Question }</h2>
-			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first, so this can be undone.</p>
+			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first. That way this can be undone.</p>
 			if confirm.LocksOut {
 				<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">Restoring the users takes admin away from you.</p>
 			}
@@ -135,7 +135,8 @@ templ review(confirm Review, csrf string) {
 	</div>
 }
 
-// section is one section of a restore to choose, with what it would change.
+// section is one section of a restore to choose. It says what it would
+// change.
 templ section(name, label string, chosen bool) {
 	<label class="flex items-start gap-3">
 		<input type="checkbox" name={ name } value="on" checked?={ chosen } class="mt-0.5 size-4 accent-accent"/>

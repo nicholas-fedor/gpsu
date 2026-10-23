@@ -133,7 +133,7 @@ type Deps struct {
 	// Defaults say how long handing all to the iDRAC lasts.
 	Defaults Defaults
 
-	// Servers are the names of the servers gpsu controls, in order.
+	// Servers are the names of the servers gpsu controls in order.
 	Servers []string
 }
 
@@ -261,7 +261,7 @@ func (*Page) now() time.Time {
 }
 
 // overview draws the Overview with the dashboard a request names. Without one,
-// it draws the caller's start dashboard, or else their first.
+// it draws the caller's start dashboard. Failing that, it draws their first.
 //
 // Parameters:
 //   - c: the request.

@@ -22,7 +22,7 @@ import (
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
-// outcome is what a form changed, shown on the page drawn after it.
+// outcome is what a form changed. The page drawn after the form shows it.
 type outcome struct {
 	// notice confirms a change, or is "".
 	notice string
@@ -47,8 +47,7 @@ var notices = map[string]string{
 	"token":    "The token was revoked.",
 }
 
-// changed redirects to a user's page after a change, which it then
-// confirms.
+// changed redirects to a user's page after a change. The page then confirms it.
 //
 // Parameters:
 //   - c: the request.
@@ -253,7 +252,8 @@ func (s *Page) revokeToken(c fiber.Ctx) error {
 	return changed(c, subject, "token")
 }
 
-// setRole sets a user's role in gpsu, or hands it back to their groups.
+// setRole sets a user's role in gpsu. It can also hand the role back to their
+// groups.
 //
 // Parameters:
 //   - c: the request.
@@ -275,8 +275,8 @@ func (s *Page) setRole(c fiber.Ctx) error {
 	return s.change(c, subject, users.Change{Role: &role, Disabled: nil}, "role")
 }
 
-// show draws a user's page. ?confirm=disable reviews disabling them, and
-// ?done= names a change just made.
+// show draws a user's page. ?confirm=disable reviews disabling them. ?done=
+// names a change just made.
 //
 // Parameters:
 //   - c: the request.
@@ -331,7 +331,7 @@ func effectOf(logins, tokens int) string {
 		" stop working. Any open live view closes."
 }
 
-// counted says how many of a thing there are, such as "2 logins".
+// counted says how many of a thing there are. An example is "2 logins".
 //
 // Parameters:
 //   - count: how many.

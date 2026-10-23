@@ -59,7 +59,7 @@ type Events interface {
 	//   - err: a failed query.
 	EventValues(ctx context.Context) (actors, actions []string, err error)
 
-	// QueryEvents returns the events a query picks, newest first.
+	// QueryEvents returns the events a query picks with the newest first.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -107,7 +107,7 @@ type Page struct {
 
 // shownPage is the filters and the page of events shown.
 type shownPage struct {
-	// filters are the filters, as read.
+	// filters are the filters as read.
 	filters auditUI.Filters
 
 	// query picks the page's events.
@@ -131,7 +131,7 @@ func New(deps Deps) *Page {
 	return &Page{deps: deps}
 }
 
-// Register installs the page's routes, which only admins reach.
+// Register installs the page's routes. Only admins reach them.
 //
 // Parameters:
 //   - router: where the routes go, behind the sign-in handlers.
@@ -142,8 +142,8 @@ func (s *Page) Register(router frame.Router) {
 	admins.Get("/audit/export", s.export)
 }
 
-// any reports a query that picks at least one event. A failed query picks
-// none, which only hides a paging link.
+// any reports a query that picks at least one event. A failed query picks none.
+// That only hides a paging link.
 //
 // Parameters:
 //   - c: the request.
@@ -366,8 +366,8 @@ func exportLink(filters *auditUI.Filters, format string) string {
 	return "/audit/export?" + values.Encode()
 }
 
-// filterValues returns the filters as a link's query, without paging or a
-// selection.
+// filterValues returns the filters as a link's query. The query leaves out
+// paging and a selection.
 //
 // Parameters:
 //   - filters: the filters, as read.
@@ -405,7 +405,8 @@ func linkWith(filters *auditUI.Filters, key, value string) string {
 	return "/audit?" + values.Encode()
 }
 
-// nameOr returns a user's name, or the actor as recorded when unknown.
+// nameOr returns a user's name. It returns the actor as recorded when the user
+// is unknown.
 //
 // Parameters:
 //   - names: each user's name.
@@ -495,7 +496,7 @@ func rowOf(
 	}
 }
 
-// cursor reads a paging cursor, an event's ID.
+// cursor reads a paging cursor. The cursor is an event's ID.
 //
 // Parameters:
 //   - raw: the cursor as sent.
@@ -511,7 +512,7 @@ func cursor(raw string) int64 {
 	return id
 }
 
-// serverOr returns a server's name, or a dash for an event of no server.
+// serverOr returns a server's name. An event of no server gets a dash.
 //
 // Parameters:
 //   - server: the server, or "".

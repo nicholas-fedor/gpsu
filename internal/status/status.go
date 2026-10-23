@@ -34,13 +34,13 @@ type Info struct {
 	// MetricsListen is the address of the metrics and health checks.
 	MetricsListen string
 
-	// Driver names the database, such as "sqlite".
+	// Driver names the database such as "sqlite".
 	Driver string
 
 	// Issuer is the identity provider's issuer, or "" without sign-in.
 	Issuer string
 
-	// Config is the configuration file as gpsu read it, as YAML.
+	// Config is the configuration file as gpsu read it. It is YAML.
 	Config string
 
 	// RawRetention is how long every tick's readings are kept.
@@ -71,7 +71,7 @@ type Report struct {
 	// DatabaseError says why the database does not answer, or is "".
 	DatabaseError string
 
-	// Servers are the servers with how their BMCs answer, by name.
+	// Servers are the servers by name with how their BMCs answer.
 	Servers []Server
 
 	// Stale are the servers too long without a successful tick.
@@ -95,7 +95,7 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// Servers are the servers gpsu controls, by name.
+	// Servers are the servers gpsu controls by name.
 	Servers []Server
 
 	// Info is what gpsu knows about itself.
@@ -122,7 +122,7 @@ func New(cfg Config) *Service {
 // Report checks the database and summarizes each server.
 //
 // Parameters:
-//   - ctx: cancellation, which also bounds the database check.
+//   - ctx: cancellation. It also bounds the database check.
 //
 // Returns:
 //   - Report: how gpsu is doing.

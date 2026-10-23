@@ -10,6 +10,6 @@
 // The session that carries the messages lives in the lanplus package.
 //
 // Commands are sent through a [Sender]. [Do] treats every completion code
-// other than [CompletionOK] as an error, so a BMC that rejects a command can
-// never look like a success.
+// other than [CompletionOK] as an error. That way a BMC that rejects a
+// command can never look like a success.
 package ipmi

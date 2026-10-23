@@ -10,22 +10,22 @@ import (
 	"time"
 )
 
-// Point is one point of a server's history: a tick's sample, or a five-minute
-// summary of them. A nil value was not read.
+// Point is one point of a server's history. It is a tick's sample or a
+// five-minute summary of them. A nil value was not read.
 type Point struct {
 	// Time is the tick's time, or the start of the summary's bucket.
 	Time time.Time
 
-	// CPUMax is the hottest CPU, in degrees Celsius.
+	// CPUMax is the hottest CPU in degrees Celsius.
 	CPUMax *float64
 
-	// CPUAvg is the CPUs' average, in degrees Celsius.
+	// CPUAvg is the CPUs' average in degrees Celsius.
 	CPUAvg *float64
 
-	// Inlet is the inlet temperature, in degrees Celsius.
+	// Inlet is the inlet temperature in degrees Celsius.
 	Inlet *float64
 
-	// Exhaust is the exhaust temperature, in degrees Celsius.
+	// Exhaust is the exhaust temperature in degrees Celsius.
 	Exhaust *float64
 
 	// PowerWatts is the system power.
@@ -34,7 +34,7 @@ type Point struct {
 	// FanRPM is the fans' average speed.
 	FanRPM *float64
 
-	// CommandPercent is the fan speed gpsu set, while it controlled the fans.
+	// CommandPercent is the fan speed gpsu set while it controlled the fans.
 	CommandPercent *float64
 
 	// Samples is how many ticks the point covers.
@@ -47,7 +47,8 @@ type Point struct {
 	FailedTicks int
 }
 
-// Span selects a server's history between two times, oldest first.
+// Span selects a server's history between two times. Its points come oldest
+// first.
 type Span struct {
 	// From is the first time included.
 	From time.Time
@@ -69,7 +70,7 @@ type Span struct {
 //   - span: the server, times, and limit.
 //
 // Returns:
-//   - []Point: the summaries, oldest first.
+//   - []Point: the summaries sorted oldest first.
 //   - error: a failed query.
 func (s *Store) Rollups(ctx context.Context, span Span) ([]Point, error) {
 	return s.points(ctx, `SELECT bucket_ms, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm,
@@ -78,14 +79,14 @@ func (s *Store) Rollups(ctx context.Context, span Span) ([]Point, error) {
 		ORDER BY bucket_ms LIMIT $4`, span)
 }
 
-// Samples returns a server's ticks in a span, each as a point of one sample.
+// Samples returns a server's ticks in a span. Each is a point of one sample.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - span: the server, times, and limit.
 //
 // Returns:
-//   - []Point: the samples, oldest first.
+//   - []Point: the samples sorted oldest first.
 //   - error: a failed query.
 func (s *Store) Samples(ctx context.Context, span Span) ([]Point, error) {
 	return s.points(ctx, `SELECT time_ms, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm,
@@ -100,7 +101,7 @@ func (s *Store) Samples(ctx context.Context, span Span) ([]Point, error) {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - query: the query, selecting a point's columns in Point's order.
+//   - query: a query that selects a point's columns in Point's order.
 //   - span: the server, times, and limit.
 //
 // Returns:

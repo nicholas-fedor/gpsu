@@ -77,7 +77,7 @@ func newFixture(t *testing.T) *fixture {
 //
 // Parameters:
 //   - t: the test.
-//   - role: the user's role, which is also their subject.
+//   - role: the user's role. It is also their subject.
 //
 // Returns:
 //   - Caller: the caller.
@@ -199,8 +199,8 @@ func TestUpdateAndDelete(t *testing.T) {
 	assert.Equal(t, "dashboard-unshare", events[0].Action)
 }
 
-// TestLimitsAndBuiltIn covers the limits on dashboards and widgets, and the
-// built-in dashboard shown to someone with none.
+// TestLimitsAndBuiltIn covers the limits on dashboards and widgets. It also
+// covers the built-in dashboard shown to someone with none.
 func TestLimitsAndBuiltIn(t *testing.T) {
 	t.Parallel()
 

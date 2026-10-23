@@ -20,7 +20,7 @@ type View struct {
 	// Email is the user's email address, or "".
 	Email string
 
-	// Role names the user's role, such as "Operator".
+	// Role names the user's role. An example is "Operator".
 	Role string
 
 	// RoleFrom says where the role comes from.
@@ -32,7 +32,7 @@ type View struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// RoleTone is how the role's badge reads.
@@ -41,13 +41,13 @@ type View struct {
 	// Abilities are what the user's role may and may not do.
 	Abilities []Ability
 
-	// Logins are the user's active logins, newest first.
+	// Logins are the user's active logins from newest to oldest.
 	Logins []ui.Login
 
 	// Preferences is the preferences form.
 	Preferences Preferences
 
-	// AskAdmin offers to ask an admin for more, to users who are not one.
+	// AskAdmin offers users who are not admins a way to ask an admin for more.
 	AskAdmin bool
 }
 
@@ -56,7 +56,7 @@ type Ability struct {
 	// Label says what it is.
 	Label string
 
-	// Note says more, such as how far back charts go, or is "".
+	// Note says more, or is "". An example is how far back charts go.
 	Note string
 
 	// Granted reports that the role may do it.

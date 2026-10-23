@@ -41,10 +41,10 @@ type gotifyMessage struct {
 
 // fakeGotify records the messages posted to it.
 type fakeGotify struct {
-	// messages are the messages, oldest first.
+	// messages holds the messages from oldest to newest.
 	messages []gotifyMessage
 
-	// status, when set, answers every post with it.
+	// status is the code that answers every post when it is set.
 	status int
 
 	// mu guards the fields above.
@@ -120,7 +120,7 @@ func startGotify(t *testing.T) (*fakeGotify, Target) {
 	}
 }
 
-// testPolicy lets targets reach the loopback address, where the fakes run.
+// testPolicy lets targets reach the loopback address. The fakes run there.
 var testPolicy = Policy{Services: nil, AllowPrivate: true, AllowLoopback: true}
 
 // TestSendGotify covers a message to Gotify. Its priority follows the
@@ -167,9 +167,9 @@ func TestSendFails(t *testing.T) {
 	assert.NotContains(t, err.Error(), gotifyToken)
 }
 
-// TestValidate covers targets that cannot be used: a URL that names no
-// service, an unknown service, a service the policy refuses, and a token
-// Gotify would not accept.
+// TestValidate covers targets that cannot be used. One URL names no service.
+// Others name an unknown service or one the policy refuses. The last has a
+// token Gotify would not accept.
 func TestValidate(t *testing.T) {
 	t.Parallel()
 
@@ -215,8 +215,8 @@ func TestCheckAddress(t *testing.T) {
 }
 
 // TestHTTPClientRefuses covers the client every service sends through. It
-// refuses a loopback address unless the policy permits it, and it never
-// follows a redirect.
+// refuses a loopback address unless the policy permits it. It never follows
+// a redirect.
 func TestHTTPClientRefuses(t *testing.T) {
 	t.Parallel()
 

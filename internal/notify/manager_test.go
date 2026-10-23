@@ -28,7 +28,7 @@ type memoryStore struct {
 	// audits are the audit entries' actions.
 	audits []string
 
-	// history are the notifications, oldest first.
+	// history holds the notifications from oldest to newest.
 	history []store.NotificationRecord
 
 	// mu guards the fields above.
@@ -94,7 +94,7 @@ func (m *memoryStore) DeleteNotificationTarget(_ context.Context, id string) err
 	return nil
 }
 
-// SaveNotification keeps a notification, replacing one with its ID.
+// SaveNotification keeps a notification. It replaces the one with its ID.
 //
 // Parameters:
 //   - ctx: unused.
@@ -116,7 +116,8 @@ func (m *memoryStore) SaveNotification(_ context.Context, record *store.Notifica
 	return nil
 }
 
-// NotificationHistory returns the notifications before a time, newest first.
+// NotificationHistory returns the notifications before a time. The newest
+// come first.
 //
 // Parameters:
 //   - ctx: unused.
@@ -196,7 +197,7 @@ type managed struct {
 }
 
 // newManaged returns a loaded manager with one target from the
-// configuration file, and keys unless there are none.
+// configuration file. It holds the given keys when there are any.
 //
 // Parameters:
 //   - t: the test.
@@ -267,8 +268,9 @@ func TestManagerCreate(t *testing.T) {
 	assert.Len(t, fix.manager.List(), 2)
 }
 
-// TestManagerRejects covers drafts that cannot be saved: no URL, no name, a
-// name already taken, a URL shoutrrr refuses, and an unknown severity.
+// TestManagerRejects covers drafts that cannot be saved. A draft may lack a
+// URL or a name. Its name may be taken already. Shoutrrr may refuse its URL.
+// Its severity may be unknown.
 func TestManagerRejects(t *testing.T) {
 	t.Parallel()
 
@@ -323,7 +325,7 @@ func TestManagerUpdateDelete(t *testing.T) {
 
 // TestManagerLoad covers loading stored targets after the key changes. A URL
 // sealed under a previous key opens and is sealed again under the current
-// one. A URL sealed under a key that is gone must be entered again, and
+// one. A URL sealed under a key that is gone must be entered again. It
 // receives nothing until it is.
 func TestManagerLoad(t *testing.T) {
 	t.Parallel()
@@ -365,8 +367,8 @@ func TestManagerLoad(t *testing.T) {
 }
 
 // TestManagerTest covers a test from the web UI. It reaches the target at
-// once, for a target from the configuration file too. A second test within
-// ten seconds is refused. Each test is audited.
+// once. That holds for a target from the configuration file too. A second
+// test within ten seconds is refused. Each test is audited.
 func TestManagerTest(t *testing.T) {
 	t.Parallel()
 

@@ -33,7 +33,7 @@ type User struct {
 	Email string `json:"email"`
 
 	// Role is what the user may do. It is the role set in gpsu when there is
-	// one, and the group role otherwise. "" is no access.
+	// one. Otherwise it is the group role. "" is no access.
 	Role auth.Role `json:"role"`
 
 	// GroupRole is the role the user's groups give, or "".
@@ -361,8 +361,8 @@ func (s *Service) allowed(ctx context.Context, subject string) (User, error) {
 	return user, nil
 }
 
-// audit records an action. It logs a failure to record it, and the failure
-// never undoes the action.
+// audit records an action. It logs a failure to record it. The failure never
+// undoes the action.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -401,8 +401,8 @@ func (s *Service) withAccess(ctx context.Context, caller *Caller) (Caller, error
 	return *caller, nil
 }
 
-// issuedAfter reports a token issued after a sign-out everywhere. Tokens
-// carry whole seconds, so a token from the same second as the sign-out is
+// issuedAfter reports a token issued after a sign-out everywhere. Tokens carry
+// whole seconds. A token from the same second as the sign-out is therefore
 // refused.
 //
 // Parameters:
@@ -436,7 +436,7 @@ func sightingOf(identity *auth.Identity) store.Sighting {
 	}
 }
 
-// userOf converts a stored user, deciding their role.
+// userOf converts a stored user. It decides their role.
 //
 // Parameters:
 //   - stored: the stored user.

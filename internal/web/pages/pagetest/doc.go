@@ -3,7 +3,7 @@
 
 // Package pagetest serves a page in tests.
 //
-// A Harness stands in for the web server's sign-in. It signs every request
-// in as one caller. It mocks what the frame reads and keeps the live state
-// of one server, r730xd.
+// A Harness stands in for the web server's sign-in. It signs every request in
+// as one caller. It mocks what the frame reads and keeps the live state of one
+// server named r730xd.
 package pagetest

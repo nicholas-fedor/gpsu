@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestDaily covers the daily schedule. The job runs at the time of day,
-// then again a day later. The schedule ends with its context.
+// TestDaily covers the daily schedule. The job runs at the time of day. It
+// runs again a day later. The schedule ends with its context.
 func TestDaily(t *testing.T) {
 	t.Parallel()
 
@@ -47,8 +47,8 @@ func TestDaily(t *testing.T) {
 	})
 }
 
-// TestNextDaily covers the next time of day: later today, or tomorrow once
-// it has passed.
+// TestNextDaily covers the next time of day. It is later today. Once that
+// time has passed, it is tomorrow.
 func TestNextDaily(t *testing.T) {
 	t.Parallel()
 

@@ -24,26 +24,26 @@ type VaultSecret struct {
 	Key string `json:"key" yaml:"key"`
 }
 
-// secretRef names where a secret comes from: a file or a key in Vault.
+// secretRef names where a secret comes from. That is a file or a key in Vault.
 // Exactly one is set.
 type secretRef struct {
 	// vault names a key of a KV version 2 secret in Vault or OpenBao. It
 	// needs the vault block.
 	vault *VaultSecret
 
-	// file is a file holding the secret, such as a mounted Docker or
+	// file is a file holding the secret. One example is a mounted Docker or
 	// Kubernetes secret.
 	file string
 
-	// fileSetting names the setting that holds file, for errors.
+	// fileSetting names the setting that holds file. Errors name it.
 	fileSetting string
 
-	// vaultSetting names the setting that holds vault, for errors.
+	// vaultSetting names the setting that holds vault. Errors name it.
 	vaultSetting string
 }
 
-// resolvedSecret is a secret read from its file, or the key in Vault that
-// gpsu reads when it starts.
+// resolvedSecret is a resolved secret. It holds the value read from its file
+// or the key in Vault that gpsu reads when it starts.
 type resolvedSecret struct {
 	// ref is the key in Vault, or nil when the value came from a file.
 	ref *vault.Ref
@@ -67,8 +67,8 @@ var (
 	errNoVault = errors.New("needs the vault block")
 )
 
-// newSecretRef names a secret set by a pair of settings, such as
-// passwordFile and passwordVault.
+// newSecretRef names a secret set by a pair of settings such as passwordFile
+// and passwordVault.
 //
 // Parameters:
 //   - setting: the settings' name without the File or Vault suffix.
@@ -89,17 +89,17 @@ func (r secretRef) both() bool {
 	return r.file != "" && r.vault != nil
 }
 
-// read resolves a reference. A file is read now, without surrounding space.
-// A key in Vault is left for gpsu to read when it starts.
+// read resolves a reference. A file is read now and trimmed of surrounding
+// space. A key in Vault is left for gpsu to read when it starts.
 //
 // Parameters:
 //   - readFile: reads the file.
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
-//   - resolvedSecret: the value, or the key in Vault.
-//   - error: [ErrInvalidSetting] for a reference [secretRef.source] refuses,
-//     or a file that cannot be read or is empty.
+//   - resolvedSecret: the value or the key in Vault.
+//   - error: [ErrInvalidSetting] for a reference [secretRef.source] refuses or
+//     for a file that cannot be read or is empty.
 func (r secretRef) read(readFile ReadFile, secrets *vault.Config) (resolvedSecret, error) {
 	resolved, err := r.source(secrets)
 	if err != nil || resolved.ref != nil {
@@ -129,7 +129,8 @@ func (r secretRef) set() bool {
 	return r.file != "" || r.vault != nil
 }
 
-// setting names the setting that is set: the file's, or else Vault's.
+// setting names the setting that is set. It is the file's when a file is set.
+// Otherwise it is Vault's.
 //
 // Returns:
 //   - string: the setting's name.
@@ -141,7 +142,7 @@ func (r secretRef) setting() string {
 	return r.vaultSetting
 }
 
-// source checks a reference and names its source, without reading it.
+// source checks a reference and names its source. It does not read the secret.
 //
 // Parameters:
 //   - secrets: the vault block, or nil when there is none.

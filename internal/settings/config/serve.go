@@ -27,13 +27,13 @@ type Serve struct {
 	MetricsListen string
 
 	// Source is the configuration file's text as read. The file holds only
-	// paths to secrets, never a secret itself.
+	// paths to secrets. It never holds a secret itself.
 	Source string
 
 	// Targets are the servers to control.
 	Targets []Target
 
-	// Profiling is where pprof is served, if anywhere.
+	// Profiling is where pprof is served. It is empty when pprof is off.
 	Profiling Profiling
 
 	// Vault is how to reach Vault, or nil when no secret is kept there.
@@ -57,7 +57,7 @@ type Serve struct {
 
 // Store is the resolved configuration of the database of samples and events.
 type Store struct {
-	// URIRef is the PostgreSQL URI's key in Vault, which gpsu reads when it
+	// URIRef is the PostgreSQL URI's key in Vault. gpsu reads it when it
 	// starts. It is nil when the URI came from a file.
 	URIRef *vault.Ref
 	// Driver is the database.
@@ -76,11 +76,11 @@ type Store struct {
 	RollupRetention time.Duration
 }
 
-// Target is one server to control: how to reach its BMC, and how to control
-// it.
+// Target is one server to control. It says how to reach its BMC and how to
+// control it.
 type Target struct {
-	// PasswordRef is the BMC password's key in Vault, which gpsu reads when
-	// it starts. It is nil when the password comes from a file.
+	// PasswordRef is the BMC password's key in Vault. gpsu reads it when it
+	// starts. It is nil when the password comes from a file.
 	PasswordRef *vault.Ref
 	// Session is how to log in to the BMC.
 	Session lanplus.Config
@@ -106,14 +106,14 @@ const (
 	// DefaultInterval is the time between control ticks.
 	DefaultInterval = 10 * time.Second
 
-	// DefaultStorePath is the SQLite database file, on the persistent volume.
+	// DefaultStorePath is the SQLite database file on the persistent volume.
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
 
 	// DefaultRawRetention keeps every tick's sample for two weeks.
 	DefaultRawRetention = 14 * 24 * time.Hour
 
-	// DefaultRollupRetention keeps the five-minute summaries for 400 days,
-	// so a year can be compared with the one before.
+	// DefaultRollupRetention keeps the five-minute summaries for 400 days.
+	// That way a year can be compared with the one before.
 	DefaultRollupRetention = 400 * 24 * time.Hour
 )
 
@@ -157,9 +157,9 @@ func LoadServe(path string, readFile ReadFile) (Serve, error) {
 	return serve, nil
 }
 
-// Validate checks what the command-line flags can change, once they apply.
-// Fan commands need the administrator privilege. So a server with a lower
-// one must run in observe mode.
+// Validate checks what the command-line flags can change. It runs once they
+// apply. Fan commands need the administrator privilege. So a server with a
+// lower one must run in observe mode.
 //
 // Returns:
 //   - error: [ErrInvalidSetting] for a server below administrator that

@@ -65,16 +65,16 @@ const (
 // discard drops log messages.
 type discard struct{}
 
-// book keeps overrides in memory, in place of the daemon's controllers.
+// book keeps overrides in memory in place of the daemon's controllers.
 type book struct {
-	// overrides are the overrides, by server.
+	// overrides are the overrides by server.
 	overrides map[string]control.Override
 
 	// mu guards overrides.
 	mu sync.Mutex
 }
 
-// running records the curve each server runs, in place of the daemon's
+// running records the curve each server runs in place of the daemon's
 // controllers.
 type running struct {
 	// curves are each server's curve, or nil for the configured one.
@@ -84,8 +84,8 @@ type running struct {
 	mu sync.Mutex
 }
 
-// site is the web server listening on loopback, over a real store and
-// services.
+// site is the web server listening on loopback. It runs over a real store
+// and services.
 type site struct {
 	// app is the server.
 	app *web.App
@@ -109,7 +109,7 @@ type site struct {
 	base string
 }
 
-// reply is a response, its body already read and closed.
+// reply is a response whose body is already read and closed.
 type reply struct {
 	// Header are the response's headers.
 	Header http.Header
@@ -230,8 +230,8 @@ func (b *book) Set(_ context.Context, server string, override *control.Override)
 	return nil
 }
 
-// newSite starts the web server on loopback for r730xd, and shuts it down
-// when the test ends.
+// newSite starts the web server on loopback for r730xd. It shuts the server
+// down when the test ends.
 //
 // Parameters:
 //   - t: the test.
@@ -441,8 +441,8 @@ func (b *browser) csrf(t *testing.T) string {
 	return me.CSRFToken
 }
 
-// TestIntegrationSignedOut covers a visitor without a session: the API
-// refuses them, and the pages send them to sign in.
+// TestIntegrationSignedOut covers a visitor without a session. The API
+// refuses them. The pages send them to sign in.
 func TestIntegrationSignedOut(t *testing.T) {
 	t.Parallel()
 
@@ -459,7 +459,7 @@ func TestIntegrationSignedOut(t *testing.T) {
 }
 
 // TestIntegrationOverview covers a browser signing in and landing on the
-// Overview, with its server in the sidebar and its assets reachable.
+// Overview. Its server shows in the sidebar. Its assets are reachable.
 func TestIntegrationOverview(t *testing.T) {
 	t.Parallel()
 
@@ -509,7 +509,7 @@ func TestIntegrationAccess(t *testing.T) {
 }
 
 // TestIntegrationClientStatus covers the status command's client against
-// the real server. A personal API token authenticates it, and it reads each
+// the real server. A personal API token authenticates it. It reads each
 // server. A token the server does not know is refused.
 func TestIntegrationClientStatus(t *testing.T) {
 	t.Parallel()
@@ -581,8 +581,8 @@ func TestIntegrationClientMode(t *testing.T) {
 }
 
 // TestIntegrationReadOnlyHandAll covers a read-only personal token on the
-// hand-all route. The operator's role may hand off, but its tokens may only
-// read, so the token is refused and nothing is handed off.
+// hand-all route. The operator's role may hand off. Its tokens may only read.
+// The token is therefore refused and nothing is handed off.
 func TestIntegrationReadOnlyHandAll(t *testing.T) {
 	t.Parallel()
 
@@ -634,7 +634,7 @@ func (p *prompted) Write(data []byte) (int, error) {
 
 // TestIntegrationLogin covers the login command's device sign-in against
 // the real server and provider. The user has signed in with a browser
-// before, as gpsu requires. The server names the provider and the client.
+// before. gpsu requires that. The server names the provider and the client.
 // Once the user approves, the server accepts the tokens. The status
 // command's client then reads the servers with the kept sign-in.
 func TestIntegrationLogin(t *testing.T) {
@@ -673,8 +673,8 @@ func TestIntegrationLogin(t *testing.T) {
 }
 
 // TestIntegrationCurves covers a server's curve against the real services.
-// An admin saves a revision over the API, which runs at once and shows in
-// the history. Rolling back runs the configured curve again. A viewer may
+// An admin saves a revision over the API. It runs at once and shows in the
+// history. Rolling back runs the configured curve again. A viewer may
 // read the curve but not change it. The server page pins it with the
 // session's CSRF token and shows the history.
 func TestIntegrationCurves(t *testing.T) {
@@ -1133,8 +1133,8 @@ func TestIntegrationReadings(t *testing.T) {
 	assert.Contains(t, body, `"buckets":[{`)
 }
 
-// TestIntegrationDisable covers an admin disabling a user: their token stops
-// working on its next request, and their event stream ends.
+// TestIntegrationDisable covers an admin disabling a user. Their token stops
+// working on its next request. Their event stream ends.
 func TestIntegrationDisable(t *testing.T) {
 	t.Parallel()
 
@@ -1157,8 +1157,8 @@ func TestIntegrationDisable(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, response.StatusCode)
 }
 
-// TestIntegrationLiveAndShutdown covers the event stream: it receives a
-// recorded sample, and shutting down ends it without waiting on it.
+// TestIntegrationLiveAndShutdown covers the event stream. It receives a
+// recorded sample. Shutting down ends it without waiting on it.
 func TestIntegrationLiveAndShutdown(t *testing.T) {
 	t.Parallel()
 
@@ -1173,8 +1173,8 @@ func TestIntegrationLiveAndShutdown(t *testing.T) {
 	go func() {
 		defer close(sent)
 
-		// The stream subscribes once its handler runs, so record until a
-		// sample arrives.
+		// The stream subscribes once its handler runs. Record until a sample
+		// arrives.
 		for {
 			site.hub.Record("r730xd", &control.Sample{Time: time.Unix(2000, 0), Mode: control.ModeAuto})
 

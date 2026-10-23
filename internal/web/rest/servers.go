@@ -61,7 +61,7 @@ type HistoryPage struct {
 	// Resolution is "raw" for every tick, or "5m" for five-minute summaries.
 	Resolution string `json:"resolution"`
 
-	// Points are the history, oldest first.
+	// Points are the history from oldest to newest.
 	Points []store.Point `json:"points"`
 }
 
@@ -130,14 +130,14 @@ func (s *API) auditLog(c fiber.Ctx) error {
 	return c.JSON(events)
 }
 
-// events returns the handler of the live event stream: every sample, as an
-// event named "sample".
+// events returns the handler of the live event stream. Every sample goes out
+// as an event named "sample".
 //
 // Returns:
 //   - fiber.Handler: the handler.
 func (s *API) events() fiber.Handler {
-	// The retry hint is the stream's first frame, which also sends the
-	// response headers at once rather than with the first heartbeat.
+	// The retry hint is the stream's first frame. It also sends the response
+	// headers at once rather than with the first heartbeat.
 	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
 		subject := authz.CallerOf(c).User.Subject
 
@@ -174,9 +174,9 @@ func (s *API) events() fiber.Handler {
 	}
 }
 
-// history serves a server's history. ?from= and ?to= (RFC 3339) set the span,
-// the last hour by default. ?resolution= is raw or 5m. It defaults to raw for
-// a span up to a day, and to 5m beyond.
+// history serves a server's history. ?from= and ?to= (RFC 3339) set the span.
+// It is the last hour by default. ?resolution= is raw or 5m. It defaults to
+// raw for a span up to a day. Beyond a day it defaults to 5m.
 //
 // Parameters:
 //   - c: the request.
@@ -207,7 +207,7 @@ func (s *API) history(c fiber.Ctx) error {
 	return c.JSON(HistoryPage{From: span.From, To: span.To, Resolution: resolution, Points: points})
 }
 
-// me serves the signed-in user, with the CSRF token of a browser session.
+// me serves the signed-in user with the CSRF token of a browser session.
 //
 // Parameters:
 //   - c: the request.

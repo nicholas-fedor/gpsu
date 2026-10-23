@@ -14,7 +14,7 @@ import (
 
 // History keeps the notifications gpsu sent.
 type History interface {
-	// SaveNotification records a notification, or replaces its record.
+	// SaveNotification records a notification or replaces its record.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -62,8 +62,8 @@ type Record struct {
 	Severity Severity
 }
 
-// historian saves each notification and its outcomes, off the path of the
-// control tick.
+// historian saves each notification and its outcomes. It works off the path
+// of the control tick.
 type historian struct {
 	// history keeps the records.
 	history History
@@ -74,14 +74,14 @@ type historian struct {
 	// updates carry new records and outcomes to the writer.
 	updates chan update
 
-	// open are the records with a delivery still pending, by ID.
+	// open holds the records with a delivery still pending. It is keyed by ID.
 	open map[string]*Record
 
-	// order lists the open records' IDs, oldest first.
+	// order lists the open records' IDs from oldest to newest.
 	order []string
 }
 
-// update is a new record, or one target's outcome for a record.
+// update is a new record or one target's outcome for a record.
 type update struct {
 	// record is a new record, or nil for an outcome.
 	record *Record
@@ -125,7 +125,8 @@ const (
 	saveTimeout = 5 * time.Second
 )
 
-// newHistorian returns a writer for history, or nil without one.
+// newHistorian returns a writer for history. It returns nil when history is
+// nil.
 //
 // Parameters:
 //   - history: keeps the records, or nil.
@@ -161,7 +162,7 @@ func (h *historian) add(record *Record) {
 // apply merges one update and saves the record it touches.
 //
 // Parameters:
-//   - ctx: the notifier's context, whose values are kept.
+//   - ctx: the notifier's context. Its values are kept.
 //   - next: the update.
 func (h *historian) apply(ctx context.Context, next update) {
 	record := next.record
@@ -212,7 +213,7 @@ func (h *historian) outcome(id string, delivery Delivery) {
 	}
 }
 
-// run saves updates until ctx ends, then saves those still queued.
+// run saves updates until ctx ends. It then saves those still queued.
 //
 // Parameters:
 //   - ctx: ends the writer.
@@ -234,10 +235,10 @@ func (h *historian) run(ctx context.Context) {
 	}
 }
 
-// save writes a record, logging a failure.
+// save writes a record and logs a failure.
 //
 // Parameters:
-//   - ctx: the notifier's context, whose values are kept.
+//   - ctx: the notifier's context. Its values are kept.
 //   - record: the record.
 func (h *historian) save(ctx context.Context, record *Record) {
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)

@@ -175,7 +175,7 @@ type Page struct {
 	deps Deps
 }
 
-// outcome is what a form changed, shown on the page drawn after it.
+// outcome is what a form changed. The page drawn after the form shows it.
 type outcome struct {
 	// form is the preferences form as sent, or nil to show the saved ones.
 	form *users.Preferences
@@ -221,7 +221,7 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/account/tokens/:id/revoke", s.revokeToken)
 }
 
-// draw writes the page after a form, or on its own.
+// draw writes the page after a form or on its own.
 //
 // Parameters:
 //   - c: the request.
@@ -284,8 +284,7 @@ func (*Page) now() time.Time {
 	return time.Now()
 }
 
-// show draws the page. ?done= names a change just made, which the page
-// confirms.
+// show draws the page. ?done= names a change just made. The page confirms it.
 //
 // Parameters:
 //   - c: the request.
@@ -320,7 +319,7 @@ func abilitiesOf(policy access.Policy) []accountUI.Ability {
 	return append(abilities, accountUI.Ability{Label: "Set and end overrides", Note: "", Granted: overrides})
 }
 
-// changed redirects to the page after a change, which it then confirms.
+// changed redirects to the page after a change. The page then confirms it.
 //
 // Parameters:
 //   - c: the request.
@@ -380,7 +379,7 @@ func roleFrom(user *users.User) string {
 	return "From your groups"
 }
 
-// roleName names a role for a badge, such as "Operator".
+// roleName names a role for a badge. An example is "Operator".
 //
 // Parameters:
 //   - role: the role.

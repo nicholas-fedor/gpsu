@@ -87,7 +87,7 @@ func TestLoggerJSON(t *testing.T) {
 	assert.True(t, strings.HasSuffix(stamp, "Z"))
 }
 
-// TestLoggerTrace covers the trace level, which shows every record.
+// TestLoggerTrace covers the trace level. It shows every record.
 func TestLoggerTrace(t *testing.T) {
 	t.Parallel()
 
@@ -145,8 +145,8 @@ func (c *closeCounter) Close() error {
 	return nil
 }
 
-// TestLoggerLeavesWriterOpen covers closing a logger. Its writer, such as
-// the process's standard error, stays open for what comes after.
+// TestLoggerLeavesWriterOpen covers closing a logger. Its writer stays open
+// for what comes after. That writer is often the process's standard error.
 func TestLoggerLeavesWriterOpen(t *testing.T) {
 	t.Parallel()
 

@@ -58,7 +58,8 @@ type Notifications interface {
 	//   - bool: true with a notifications key.
 	Editable() bool
 
-	// History returns the notifications sent before a time, newest first.
+	// History returns the notifications sent before a time with the newest
+	// first.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -119,7 +120,7 @@ var severityTones = map[notify.Severity]ui.Tone{
 	notify.SeverityInfo: ui.ToneNormal, notify.SeverityWarning: ui.ToneWarn, notify.SeverityCritical: ui.ToneCritical,
 }
 
-// events are the events gpsu sends, most urgent first.
+// events are the events gpsu sends. The most urgent comes first.
 var events = []settingsUI.EventRow{
 	{Event: "A server hands fan control to the iDRAC for temperature", Severity: "Critical", Tone: ui.ToneCritical},
 	{Event: "A server's control loop stops ticking", Severity: "Critical", Tone: ui.ToneCritical},
@@ -180,9 +181,9 @@ func (s *Page) deleteTarget(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/notifications?done=deleted")
 }
 
-// drawNotifications writes the Notifications page. ?edit= opens a target in
-// the editor, or "new" for a new one. ?delete= asks to confirm deleting one.
-// ?before= pages back through the history.
+// drawNotifications writes the Notifications page. ?edit= opens a target in the
+// editor. Its value "new" opens a new one. ?delete= asks to confirm deleting
+// one. ?before= pages back through the history.
 //
 // Parameters:
 //   - c: the request.
@@ -447,7 +448,7 @@ func draftOf(c fiber.Ctx) (notify.Draft, string) {
 	return draft, ""
 }
 
-// editorFor opens the editor the query asks for: a target by its ID, or
+// editorFor opens the editor the query asks for. That is a target by its ID or
 // "new". Without either, the editor adds a target.
 //
 // Parameters:
@@ -546,7 +547,7 @@ func targetProblem(err error) (string, error) {
 	}
 }
 
-// titled capitalizes a word, such as "warning".
+// titled capitalizes a word. An example is "warning".
 //
 // Parameters:
 //   - word: the word.

@@ -3,11 +3,11 @@
 
 package ipmi
 
-// NetFn is a network function code, which groups related commands.
+// NetFn is a network function code. It groups related commands.
 //
 // See IPMI v2.0 rev 1.1 §5.1, "Network Function Codes", Table 5-1. A request
-// always carries an even network function, and its response carries the next
-// odd one.
+// always carries an even network function. Its response carries the next odd
+// one.
 type NetFn uint8
 
 // Network functions gpsu sends requests to. IPMI v2.0 rev 1.1 §5.1, Table 5-1.

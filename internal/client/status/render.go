@@ -34,7 +34,7 @@ const header = "SERVER\tCONTROL\tCPU\tINLET\tFANS\tPOWER\tAGE"
 // none fills a cell without a value.
 const none = "-"
 
-// Write writes a report as a table, one server to a row.
+// Write writes a report as a table with one server to a row.
 //
 // Parameters:
 //   - w: where the table goes.
@@ -65,7 +65,7 @@ func Write(w io.Writer, report Report) error {
 	return nil
 }
 
-// controlOf says who controls a server's fans, such as "curve 12%".
+// controlOf says who controls a server's fans. One example is "curve 12%".
 //
 // Parameters:
 //   - server: the server.
@@ -107,7 +107,7 @@ func controlOf(server *rest.ServerStatus) string {
 //   - sample: the latest sample.
 //
 // Returns:
-//   - string: the speed, such as "3600 rpm".
+//   - string: the speed such as "3600 rpm".
 func fansOf(sample *live.Sample) string {
 	if len(sample.Fans) == 0 {
 		return none
@@ -126,10 +126,10 @@ func fansOf(sample *live.Sample) string {
 //
 // Parameters:
 //   - sample: the latest sample.
-//   - role: the role, such as the CPUs.
+//   - role: the role such as the CPUs.
 //
 // Returns:
-//   - string: the temperature, such as "45 °C".
+//   - string: the temperature such as "45 °C".
 func hottest(sample *live.Sample, role control.Role) string {
 	found := false
 
@@ -154,7 +154,7 @@ func hottest(sample *live.Sample, role control.Role) string {
 //   - sample: the latest sample.
 //
 // Returns:
-//   - string: the power, such as "210 W".
+//   - string: the power such as "210 W".
 func powerOf(sample *live.Sample) string {
 	if sample.PowerWatts == nil {
 		return none
@@ -170,7 +170,7 @@ func powerOf(sample *live.Sample) string {
 //   - at: when the report was read.
 //
 // Returns:
-//   - string: the row, its cells separated by tabs.
+//   - string: the row with its cells separated by tabs.
 func row(server *rest.ServerStatus, at time.Time) string {
 	cells := []string{server.Server.Name, controlOf(server), none, none, none, none, none}
 

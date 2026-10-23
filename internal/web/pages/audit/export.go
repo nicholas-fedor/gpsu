@@ -15,10 +15,10 @@ import (
 
 // Exported is one event as an export writes it.
 type Exported struct {
-	// Time is when it happened, in RFC 3339 with the server's zone.
+	// Time is when it happened. It is in RFC 3339 with the server's zone.
 	Time string `json:"time"`
 
-	// Actor is who did it, as the log records them.
+	// Actor is who did it as the log records them.
 	Actor string `json:"actor"`
 
 	// By names who did it.
@@ -43,7 +43,7 @@ const maxExport = 10000
 // errBadFormat refuses an export format other than CSV or JSON.
 var errBadFormat = fiber.NewError(fiber.StatusBadRequest, "format must be csv or json")
 
-// export downloads the filtered events as CSV or JSON, newest first.
+// export downloads the filtered events as CSV or JSON. The newest come first.
 //
 // Parameters:
 //   - c: the request.

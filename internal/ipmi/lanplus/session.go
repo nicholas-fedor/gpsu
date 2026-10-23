@@ -30,10 +30,10 @@ type Session struct {
 	// mu serializes requests and guards the fields below it.
 	mu sync.Mutex
 
-	// consoleID is the remote console session ID, SIDM.
+	// consoleID is the remote console session ID (SIDM).
 	consoleID uint32
 
-	// bmcID is the managed system session ID, SIDC.
+	// bmcID is the managed system session ID (SIDC).
 	bmcID uint32
 
 	// sequence is the last session sequence number sent.
@@ -60,8 +60,8 @@ var (
 	// ErrSessionClosed reports a request on a closed session.
 	ErrSessionClosed = errors.New("lanplus: session closed")
 
-	// ErrAuthentication reports a RAKP exchange that failed to authenticate,
-	// most often a wrong password.
+	// ErrAuthentication reports a RAKP exchange that failed to authenticate.
+	// The most common cause is a wrong password.
 	ErrAuthentication = errors.New("lanplus: authentication failed")
 
 	// ErrUnsupportedBMC reports a BMC channel that does not accept RMCP+.
@@ -81,8 +81,8 @@ var _ ipmi.Sender = (*Session)(nil)
 //   - cfg: the BMC address, credentials, and session settings.
 //
 // Returns:
-//   - *Session: the active session. Close it when done, since a BMC allows
-//     only a few sessions at a time.
+//   - *Session: the active session. Close it when done. A BMC allows only a
+//     few sessions at a time.
 //   - error: [ErrInvalidConfig], a password that cannot be resolved,
 //     [ErrTimeout], [ErrUnsupportedBMC],
 //     [ErrAuthentication], [ErrPrivilege], an [rmcpplus.StatusError], or a
@@ -120,7 +120,7 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 	err = session.handshake(ctx, cfg, password, suites)
 	if err != nil {
 		// Once RAKP Message 4 is verified the BMC holds an active session. A
-		// later failure, such as a refused privilege level, closes it.
+		// later failure such as a refused privilege level closes it.
 		// Otherwise it would take one of the BMC's few session slots until it
 		// times out. Before RAKP Message 4 is verified, only the socket is
 		// released.
@@ -168,9 +168,9 @@ func (s *Session) Privilege() ipmi.Privilege {
 //   - req: the request.
 //
 // Returns:
-//   - ipmi.Response: the response, whatever its completion code.
+//   - ipmi.Response: the response for any completion code.
 //   - error: [ErrSessionClosed], [ErrTimeout], or a socket failure. Any error
-//     closes the session, because its state is no longer known.
+//     closes the session. Its state is no longer known after an error.
 func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -181,8 +181,8 @@ func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 
 	resp, err := s.roundTrip(ctx, req)
 	if err != nil {
-		// The BMC may still hold the session, and an iDRAC holds only a few.
-		// It is closed there too, even when ctx ended.
+		// The BMC may still hold the session. An iDRAC holds only a few. The
+		// session is closed there even when ctx ended.
 		_ = s.closeLocked(context.WithoutCancel(ctx)) //nolint:errcheck // Best effort, the request's error matters.
 
 		return ipmi.Response{}, err
@@ -200,11 +200,11 @@ func (s *Session) Suite() rmcpplus.CipherSuite {
 }
 
 // closeLocked sends Close Session (IPMI v2.0 rev 1.1 §22.19) as a best
-// effort, then closes the socket. The caller holds s.mu.
+// effort. It then closes the socket. The caller holds s.mu.
 //
 // Parameters:
-//   - ctx: cancellation for the Close Session request, which also has a
-//     short deadline of its own.
+//   - ctx: cancellation for the Close Session request. The request also has
+//     a short deadline of its own.
 //
 // Returns:
 //   - error: a failure to close the socket.
@@ -227,8 +227,8 @@ func (s *Session) closeLocked(ctx context.Context) error {
 }
 
 // isSessionReply reports whether a decoded packet is an IPMI reply in this
-// session. Such a reply is authenticated and encrypted, as the negotiated
-// suite requires. It is also addressed to the remote console's session ID.
+// session. Such a reply is authenticated and encrypted. The negotiated suite
+// requires both. It is also addressed to the remote console's session ID.
 //
 // Parameters:
 //   - packet: the decoded packet.
@@ -241,7 +241,7 @@ func (s *Session) isSessionReply(packet rmcpplus.Packet) bool {
 }
 
 // nextSequence returns the next outbound session sequence number. It skips
-// zero, which marks packets outside a session. IPMI v2.0 rev 1.1 Table 13-8.
+// zero. Zero marks packets outside a session. IPMI v2.0 rev 1.1 Table 13-8.
 //
 // Returns:
 //   - uint32: the sequence number.

@@ -86,7 +86,7 @@ func TestProbeWithoutDCMI(t *testing.T) {
 	assert.Nil(t, report.Power)
 }
 
-// TestProbeLoginFailure covers a wrong password, which fails before reading
+// TestProbeLoginFailure covers a wrong password. It fails before reading
 // anything.
 func TestProbeLoginFailure(t *testing.T) {
 	t.Parallel()

@@ -21,7 +21,7 @@ import (
 // Dependencies are the process inputs the command tree needs.
 //
 // Service fields are the interfaces the domain packages export for their use
-// cases. The command packages then hold only command definitions, and this
+// cases. The command packages then hold only command definitions. This
 // struct only collects them.
 type Dependencies struct {
 	// Stdout receives command output.
@@ -61,6 +61,6 @@ type Dependencies struct {
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv
 
-	// ReadFile reads files named by settings, such as a password file.
+	// ReadFile reads files named by settings such as a password file.
 	ReadFile config.ReadFile
 }

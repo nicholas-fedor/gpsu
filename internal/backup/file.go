@@ -67,7 +67,7 @@ const (
 	// format is the file format this gpsu writes and reads.
 	format = 1
 
-	// maxUnzipped bounds a backup's decompressed size, so a small upload
+	// maxUnzipped bounds a backup's decompressed size. A small upload then
 	// cannot expand without limit.
 	maxUnzipped = 64 << 20
 )

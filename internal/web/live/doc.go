@@ -6,5 +6,6 @@
 //
 // The controllers record into the hub. The API, the event stream, and the
 // pages read from it. The package also derives who controls each server's fans
-// from its latest sample and override, so every view says the same thing.
+// from its latest sample and override. That way every view says the same
+// thing.
 package live

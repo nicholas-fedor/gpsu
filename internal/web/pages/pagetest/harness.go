@@ -65,13 +65,13 @@ const (
 	// Server is the name of the harness's one server.
 	Server = "r730xd"
 
-	// intervalSeconds is how often Server is read, in seconds.
+	// intervalSeconds is how often Server is read in seconds.
 	intervalSeconds = 10
 
 	// latestPercent is the fan speed of Server's latest sample.
 	latestPercent = 12
 
-	// latestUnix is when Server's latest sample was taken, in Unix seconds.
+	// latestUnix is when Server's latest sample was taken in Unix seconds.
 	latestUnix = 1000
 
 	// timeout bounds one request.

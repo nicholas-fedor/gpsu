@@ -63,8 +63,8 @@ func watchOf() (*Watch, *events) {
 }
 
 // TestWatchHandoff covers a handoff to the iDRAC for temperature. It is
-// reported at once as critical, and once only. The return to the curve is
-// reported with how long the handoff lasted.
+// reported at once as critical. It is reported only once. The return to the
+// curve is reported with how long the handoff lasted.
 func TestWatchHandoff(t *testing.T) {
 	t.Parallel()
 
@@ -151,7 +151,7 @@ func TestWatchUnreadable(t *testing.T) {
 }
 
 // TestWatchOverride covers an override that hands control to the iDRAC.
-// It is the user's choice, so it is not reported.
+// It is the user's choice. It is not reported.
 func TestWatchOverride(t *testing.T) {
 	t.Parallel()
 
@@ -188,9 +188,9 @@ func TestReasonText(t *testing.T) {
 	assert.Equal(t, "other", reasonText("other"))
 }
 
-// TestWatchSilence covers a control loop that stops ticking, which no sample
-// shows. Check reports it once after three intervals, and the next tick is
-// its recovery. A server that never ticks is reported too.
+// TestWatchSilence covers a control loop that stops ticking. No sample shows
+// that. Check reports it once after three intervals. The next tick is its
+// recovery. A server that never ticks is reported too.
 func TestWatchSilence(t *testing.T) {
 	t.Parallel()
 

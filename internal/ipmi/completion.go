@@ -99,7 +99,7 @@ const (
 	CompletionDestinationUnavailable CompletionCode = 0xD3
 
 	// CompletionInsufficientPrivilege means the session's privilege level is
-	// too low, or a security restriction applies.
+	// too low or a security restriction applies.
 	CompletionInsufficientPrivilege CompletionCode = 0xD4
 
 	// CompletionNotSupportedInState means the command is not supported in the

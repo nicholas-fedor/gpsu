@@ -61,8 +61,8 @@ var base = map[string]string{
 	config.EnvBMCCipherSuites: "3", config.EnvBMCTimeout: "5s",
 }
 
-// TestResolvePrecedence covers each passed flag winning over its variable,
-// and each unpassed flag leaving the variable alone.
+// TestResolvePrecedence covers each passed flag winning over its variable. It
+// also covers each unpassed flag leaving the variable alone.
 func TestResolvePrecedence(t *testing.T) {
 	t.Parallel()
 
@@ -79,7 +79,7 @@ func TestResolvePrecedence(t *testing.T) {
 	assert.Equal(t, time.Second, cfg.Timeout)
 }
 
-// TestResolvePasswordFileFlag covers a password file named by flag, which
+// TestResolvePasswordFileFlag covers a password file named by flag. The flag
 // conflicts with the password variable.
 func TestResolvePasswordFileFlag(t *testing.T) {
 	t.Parallel()
@@ -89,8 +89,8 @@ func TestResolvePasswordFileFlag(t *testing.T) {
 	assert.Contains(t, err.Error(), "both")
 }
 
-// TestResolveInvalidFlags covers flag values that fail validation, each
-// named in the error.
+// TestResolveInvalidFlags covers flag values that fail validation. The error
+// names each one.
 func TestResolveInvalidFlags(t *testing.T) {
 	t.Parallel()
 

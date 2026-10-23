@@ -1,6 +1,6 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package curve defines the curve command and its subcommands, which read
-// and change a server's curve.
+// Package curve defines the curve command and its subcommands. They read and
+// change a server's curve.
 package curve

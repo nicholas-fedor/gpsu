@@ -15,7 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
-// TestBrowserSession covers signing in and signing out, and both are audited.
+// TestBrowserSession covers signing in and signing out. Both are audited.
 // It also covers the session sign-in starts and the CSRF token a change needs.
 func TestBrowserSession(t *testing.T) {
 	t.Parallel()
@@ -82,8 +82,8 @@ func TestSignOutForm(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, status)
 }
 
-// TestSignInRedirects covers where a sign-in lands: a path on this site, and
-// never another site.
+// TestSignInRedirects covers where a sign-in lands. It lands on a path on
+// this site and never on another site.
 func TestSignInRedirects(t *testing.T) {
 	t.Parallel()
 

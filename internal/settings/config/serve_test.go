@@ -21,8 +21,8 @@ import (
 )
 
 // TestLoadServeMinimal covers a file that sets only what has no default. The
-// rest take their defaults, such as the listener, suites, and limits. The
-// file's text is kept without the secrets it points to.
+// rest take their defaults. These include the listener, suites, and limits.
+// The file's text is kept without the secrets it points to.
 func TestLoadServeMinimal(t *testing.T) {
 	t.Parallel()
 
@@ -142,7 +142,7 @@ servers:
 }
 
 // TestLoadServeRejects covers each invalid file. Every one is an invalid
-// setting, so the process exits with code 2 before touching a BMC.
+// setting. The process then exits with code 2 before touching a BMC.
 func TestLoadServeRejects(t *testing.T) {
 	t.Parallel()
 
@@ -238,9 +238,9 @@ func TestLoadServeFileErrors(t *testing.T) {
 	require.ErrorIs(t, err, errDenied)
 }
 
-// TestServeValidate covers the privilege check. A session below
-// administrator cannot send fan commands, so it needs observe mode. A zero
-// privilege is lanplus's default of administrator.
+// TestServeValidate covers the privilege check. A session below administrator
+// cannot send fan commands. It needs observe mode. A zero privilege is
+// lanplus's default of administrator.
 func TestServeValidate(t *testing.T) {
 	t.Parallel()
 
@@ -270,7 +270,7 @@ func TestServeValidate(t *testing.T) {
 }
 
 // TestDevExample covers the development stack's example configuration. It
-// loads and passes validation, so the stack starts from it. Its web UI signs
+// loads and passes validation. The stack then starts from it. Its web UI signs
 // in to a local admin.
 func TestDevExample(t *testing.T) {
 	t.Parallel()

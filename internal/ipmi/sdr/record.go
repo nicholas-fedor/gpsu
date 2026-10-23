@@ -16,10 +16,10 @@ type Header struct {
 	// RecordID is the record's ID in the repository.
 	RecordID uint16
 
-	// Version is the SDR version, 51h for IPMI v1.5 and v2.0.
+	// Version is the SDR version. It is 51h for IPMI v1.5 and v2.0.
 	Version uint8
 
-	// Type is the record type, such as [TypeFullSensor].
+	// Type is the record type such as [TypeFullSensor].
 	Type RecordType
 
 	// Length is the number of record bytes after the header.
@@ -30,10 +30,10 @@ type Header struct {
 // Table 43-1.
 type RecordType uint8
 
-// FullSensor is a Full Sensor Record, which describes one sensor and how to
+// FullSensor is a Full Sensor Record. It describes one sensor and how to
 // convert its raw readings. IPMI v2.0 rev 1.1 §43.1, Table 43-1.
 type FullSensor struct {
-	// Name is the sensor ID string, such as "Inlet Temp".
+	// Name is the sensor ID string such as "Inlet Temp".
 	Name string
 
 	// Thresholds are the sensor's raw thresholds.
@@ -51,13 +51,13 @@ type FullSensor struct {
 	// OwnerLUN is the sensor owner's channel and LUN byte.
 	OwnerLUN uint8
 
-	// Number is the sensor number, which Get Sensor Reading takes.
+	// Number is the sensor number that Get Sensor Reading takes.
 	Number uint8
 
 	// Entity is the monitored entity.
 	Entity EntityID
 
-	// EntityInstance is the entity instance, such as 1 for the first CPU.
+	// EntityInstance is the entity instance such as 1 for the first CPU.
 	EntityInstance uint8
 
 	// Type is the sensor type.
@@ -77,8 +77,8 @@ type FullSensor struct {
 	Percentage bool
 }
 
-// Thresholds are a threshold sensor's raw thresholds, valid when the readable
-// mask says so. IPMI v2.0 rev 1.1 Table 43-1, bytes 20 and 37 to 42.
+// Thresholds are a threshold sensor's raw thresholds. Each is valid when the
+// readable mask says so. IPMI v2.0 rev 1.1 Table 43-1, bytes 20 and 37 to 42.
 type Thresholds struct {
 	// Readable is the readable threshold mask: bit 5 upper non-recoverable to
 	// bit 0 lower non-critical.
@@ -112,7 +112,7 @@ const (
 	TypeCompactSensor RecordType = 0x02
 )
 
-// Full Sensor Record layout, as 0-based offsets into the whole record. IPMI
+// Full Sensor Record layout as 0-based offsets into the whole record. IPMI
 // v2.0 rev 1.1 Table 43-1 numbers the same bytes from 1.
 const (
 	// HeaderLength is the length of the record header.
@@ -193,7 +193,7 @@ func ParseHeader(data []byte) (Header, error) {
 	}, nil
 }
 
-// ParseFullSensor parses a whole Full Sensor Record, header included.
+// ParseFullSensor parses a whole Full Sensor Record including its header.
 //
 // Parameters:
 //   - record: the record bytes.

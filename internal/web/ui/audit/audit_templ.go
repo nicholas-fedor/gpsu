@@ -496,7 +496,7 @@ func pick(name, label, anything string, options []Option, chosen string) templ.C
 	})
 }
 
-// pageLink links to a page of events, or shows a muted label without one.
+// pageLink links to a page of events. Without one, it shows a muted label.
 func pageLink(href, label string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

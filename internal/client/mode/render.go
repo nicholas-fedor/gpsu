@@ -11,7 +11,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 )
 
-// Write says what changed, in the local time zone.
+// Write says what changed. It writes times in the local time zone.
 //
 // Parameters:
 //   - out: where it goes.
@@ -43,7 +43,7 @@ func Write(out io.Writer, result Result) error {
 	return nil
 }
 
-// percentText writes a speed, such as "40%".
+// percentText writes a speed. One example is "40%".
 //
 // Parameters:
 //   - percent: the speed.

@@ -59,7 +59,7 @@ func handler(gatherer prometheus.Gatherer, tracker *status.Tracker) http.Handler
 // Parameters:
 //   - writer: the response.
 //   - code: the HTTP status code.
-//   - body: the line, without its newline.
+//   - body: the line without its newline.
 func writeStatus(writer http.ResponseWriter, code int, body string) {
 	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	writer.WriteHeader(code)

@@ -49,7 +49,7 @@ type Charts interface {
 	Read(ctx context.Context, policy access.Policy, query charts.Query) (charts.Result, error)
 }
 
-// Events reads the audit log, for a server's events.
+// Events reads the audit log for a server's events.
 type Events interface {
 	// Events returns the audit log's newest events.
 	//
@@ -75,8 +75,7 @@ type Deps struct {
 	Events Events
 }
 
-// Builder turns a dashboard's widgets into what a page draws, for one
-// caller.
+// Builder turns a dashboard's widgets into what a page draws for one caller.
 type Builder struct {
 	// now is the current time.
 	now time.Time
@@ -109,7 +108,7 @@ type seriesStyle struct {
 	dashed bool
 }
 
-// Widget sizes, in SVG units.
+// Widget sizes in SVG units.
 const (
 	// columnWidth is the width of one of twelve columns.
 	columnWidth = 95
@@ -177,7 +176,7 @@ var unitTexts = map[charts.Unit]string{
 	charts.UnitSeconds: " s",
 }
 
-// Label names a series as charts name it, such as "CPU hottest".
+// Label names a series as charts name it. An example is "CPU hottest".
 //
 // Parameters:
 //   - info: the series.
@@ -307,7 +306,7 @@ func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) char
 	return drawn
 }
 
-// eventOf converts an audit event of a server, when it is an override.
+// eventOf converts an audit event of a server when it is an override.
 //
 // Parameters:
 //   - event: the event.
@@ -338,7 +337,7 @@ func (b *Builder) eventOf(event *store.Event) (overview.Event, bool) {
 	}
 }
 
-// events lists a server's recent overrides, without who set them for a
+// events lists a server's recent overrides. It leaves out who set them for a
 // role that may not see that.
 //
 // Parameters:
@@ -371,8 +370,8 @@ func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]over
 	return events, nil
 }
 
-// place puts drawn readings in a widget: as a value, as a chart, or as a
-// note that there are none.
+// place puts drawn readings in a widget. They go in as a value or a chart.
+// Without readings, a note says there are none.
 //
 // Parameters:
 //   - widget: the widget.
@@ -401,8 +400,8 @@ func (*Builder) place(
 	return view
 }
 
-// rangeOf returns the length of a widget's range: its own, or the caller's
-// default.
+// rangeOf returns the length of a widget's range. A widget without its own
+// range takes the caller's default.
 //
 // Parameters:
 //   - span: the widget's range, or "".
@@ -422,9 +421,9 @@ func (b *Builder) rangeOf(span access.Range) time.Duration {
 	return length
 }
 
-// readings draws a chart or value widget from its series' readings. A
-// widget whose metrics the role may not chart is hidden, and one whose
-// series have no readings yet says so.
+// readings draws a chart or value widget from its series' readings. A widget
+// whose metrics the role may not chart is hidden. One whose series have no
+// readings yet says so.
 //
 // Parameters:
 //   - ctx: the request's context.
@@ -539,7 +538,7 @@ func (b *Builder) unitOf(unit charts.Unit) (string, func(float64) float64) {
 	return unitTexts[unit], func(value float64) float64 { return value }
 }
 
-// describeRange names a range's length, such as "24 hours" or "7 days".
+// describeRange names a range's length. Examples are "24 hours" and "7 days".
 //
 // Parameters:
 //   - length: the length.
@@ -559,8 +558,8 @@ func describeRange(length time.Duration) string {
 	}
 }
 
-// styleOf returns how a series looks: its metric's style, named after its
-// sensor when the metric has one series per sensor.
+// styleOf returns how a series looks. It takes its metric's style. It is named
+// after its sensor when the metric has one series per sensor.
 //
 // Parameters:
 //   - info: the series.
@@ -580,7 +579,7 @@ func styleOf(info *charts.SeriesInfo) seriesStyle {
 	return style
 }
 
-// titleOr returns a widget's title, or a fallback when it has none.
+// titleOr returns a widget's title. A widget with none gets a fallback.
 //
 // Parameters:
 //   - title: the widget's title.

@@ -29,7 +29,7 @@ func (c *clock) now() time.Time {
 
 // TestTrackerStale covers readiness. A watched server is stale until its
 // first successful tick. A failed tick does not count. A server goes stale
-// after three intervals, but never sooner than half a minute.
+// after three intervals. It never goes stale sooner than half a minute.
 func TestTrackerStale(t *testing.T) {
 	t.Parallel()
 

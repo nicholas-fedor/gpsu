@@ -42,8 +42,8 @@ func TestCurveTargets(t *testing.T) {
 	require.ErrorIs(t, targets.SetCurve("r720", quiet), errUnknownServer)
 }
 
-// TestConfiguredCurves covers each server's curve from the configuration,
-// by name.
+// TestConfiguredCurves covers each server's curve from the configuration.
+// The curves are keyed by server name.
 func TestConfiguredCurves(t *testing.T) {
 	t.Parallel()
 

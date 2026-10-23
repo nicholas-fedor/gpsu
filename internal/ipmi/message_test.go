@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestEncodeRequestGolden covers the exact bytes of known requests, worked out
-// by hand from IPMI v2.0 rev 1.1 §13.8. The Dell manual-mode command does
-// nothing on an iDRAC if its network function is wrong. This test pins its
-// bytes for that reason.
+// TestEncodeRequestGolden covers the exact bytes of known requests. They are
+// worked out by hand from IPMI v2.0 rev 1.1 §13.8. The Dell manual-mode
+// command does nothing on an iDRAC if its network function is wrong. This
+// test pins its bytes for that reason.
 func TestEncodeRequestGolden(t *testing.T) {
 	t.Parallel()
 
@@ -67,7 +67,7 @@ func TestRequestRoundTrip(t *testing.T) {
 }
 
 // TestResponseRoundTrip covers a response built by the fake BMC and read by the
-// client, including the response network function.
+// client. It includes the response network function.
 func TestResponseRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -81,8 +81,8 @@ func TestResponseRoundTrip(t *testing.T) {
 	assert.Equal(t, resp, gotResp)
 }
 
-// TestDecodeRejectsMalformed covers each way a message can be malformed, since
-// these bytes arrive from the network.
+// TestDecodeRejectsMalformed covers each way a message can be malformed. These
+// bytes arrive from the network.
 func TestDecodeRejectsMalformed(t *testing.T) {
 	t.Parallel()
 

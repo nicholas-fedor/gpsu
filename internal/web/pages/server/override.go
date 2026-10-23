@@ -28,7 +28,7 @@ import (
 // errBadOverride says an override form cannot be read.
 var errBadOverride = errors.New("choose a hand-off or a fixed speed, and a duration from the list")
 
-// activeOverride describes a server's override in effect, with who set it
+// activeOverride describes a server's override in effect. It names who set it
 // for a role that may see that.
 //
 // Parameters:
@@ -60,7 +60,7 @@ func (s *Page) activeOverride(view *frame.Page, server string) *serverUI.ActiveO
 	return active
 }
 
-// endOverride ends a server's override early, then shows the server again.
+// endOverride ends a server's override early. It then shows the server again.
 //
 // Parameters:
 //   - c: the request.
@@ -86,7 +86,7 @@ func (s *Page) endOverride(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/servers/" + name)
 }
 
-// handAll hands every server to the iDRAC, then goes back to the page the
+// handAll hands every server to the iDRAC. It then goes back to the page the
 // form was on.
 //
 // Parameters:
@@ -108,8 +108,8 @@ func (s *Page) handAll(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).Back("/")
 }
 
-// reviewOverride shows a server with the override its form asks for, to
-// confirm before it is set.
+// reviewOverride shows a server with the override its form asks for. The caller
+// confirms it before it is set.
 //
 // Parameters:
 //   - c: the request.
@@ -162,7 +162,7 @@ func (s *Page) serverError(c fiber.Ctx, cause error) error {
 	return frame.Render(c, view.Shell, serverUI.Page(server))
 }
 
-// setOverride sets the override a confirmed review asks for, then shows the
+// setOverride sets the override a confirmed review asks for. It then shows the
 // server again. When the override cannot be set, it shows why.
 //
 // Parameters:
@@ -194,8 +194,8 @@ func (s *Page) setOverride(c fiber.Ctx) error {
 	}
 }
 
-// overrideForm returns the override form a caller's role allows, or nil for
-// none.
+// overrideForm returns the override form a caller's role allows. It returns nil
+// when the role allows none.
 //
 // Parameters:
 //   - caller: the signed-in user.
@@ -227,8 +227,8 @@ func overrideForm(
 	return form
 }
 
-// confirmOf asks to confirm an override, saying what it does and until
-// when.
+// confirmOf asks to confirm an override. It says what the override does and
+// until when.
 //
 // Parameters:
 //   - server: the server's name.

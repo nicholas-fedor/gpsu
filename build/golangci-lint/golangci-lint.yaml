@@ -304,7 +304,7 @@ linters:
         - '.*/http\.Client$'
         - '.*/http\.Server$'
         # Fiber's app and middleware configs document a default for every field
-        # left out, and set only what differs.
+        # left out. A literal sets only what differs.
         - '.*/gofiber/fiber/v3(/middleware/\w+)?\.(Config|ListenConfig|CrossOriginConfig|TestConfig)$'
         - 'syscall\.SysProcAttr$'
       # Zero-value returns are idiomatic. Partial literals of ignored types stay legal.
@@ -1123,7 +1123,7 @@ linters:
           AUTHOR: Nicholas Fedor
           EMAIL: nick@nickfedor.com
         regexp:
-          # Override the builtin YEAR, which tracks the clock and fails on 1 January 2027.
+          # Override the builtin YEAR. It tracks the clock and fails on 1 January 2027.
           # Matches 2026 and any later four-digit year. Anchored so it cannot skip ahead.
           YEAR: "^(?:202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})"
       # The template used for checking.
@@ -1407,8 +1407,8 @@ linters:
         - directive
         # Report passing non-pointer or non-error values to errors.As.
         - errorsas
-        # fieldalignment stays off: its fix deletes struct field comments, and
-        # issues.fix applies it. betteralign checks alignment instead and keeps
+        # fieldalignment stays off. Its fix deletes struct field comments.
+        # issues.fix would apply that fix. betteralign checks alignment instead and keeps
         # comments (see the fmt and lint tasks).
         # - fieldalignment
         # Find calls to a particular function.
@@ -1482,8 +1482,9 @@ linters:
       # ).
       # Run `GL_DEBUG=govet golangci-lint run --enable=govet` to see default, all available analyzers, and enabled analyzers.
       # Default: []
-      # fieldalignment stays off even with enable-all: issues.fix would apply its
-      # fix, which deletes struct field comments. betteralign checks alignment.
+      # fieldalignment stays off even with enable-all. issues.fix would apply
+      # its fix. That fix deletes struct field comments. betteralign checks
+      # alignment.
       disable:
         - fieldalignment
       #     - appends
@@ -1612,8 +1613,8 @@ linters:
       # Default: false
       #
       # This cannot be true here. encoding/json/v2 declares `package json`. An
-      # unaliased import of it would have to be referenced as `v2`, which does
-      # not exist. gofmt already inserts an alias for that mismatch. Turning this
+      # unaliased import of it would have to be referenced as `v2`. No such
+      # identifier exists. gofmt already inserts an alias for that mismatch. Turning this
       # on makes the fixer strip the alias and rename the reference. The result
       # does not compile.
       no-unaliased: false
@@ -1639,19 +1640,19 @@ linters:
         #     # Multiple packages can use an empty alias.
         #     - pkg: errors
         #       alias: ""
-        # A command package shares its name with the domain package it calls,
-        # such as internal/cmd/version and internal/version. A file that needs
-        # both aliases the command package as <name>Cmd.
+        # A command package shares its name with the domain package it calls.
+        # internal/cmd/version and internal/version are one such pair. A file
+        # that needs both aliases the command package as <name>Cmd.
         - pkg: github.com/nicholas-fedor/gpsu/internal/cmd/(\w+)
           alias: ${1}Cmd
-        # A page's ui package shares its name with the page, such as
+        # A page's ui package shares its name with the page. One example is
         # internal/web/ui/server. A file whose locals take that name aliases
         # the package as <name>UI.
         - pkg: github.com/nicholas-fedor/gpsu/internal/web/ui/(\w+)
           alias: ${1}UI
         # A command's use case under internal/client shares its name with the
-        # command, and sometimes with a server-side package such as
-        # internal/status. A file that needs both aliases it as <name>Client.
+        # command. It sometimes also shares it with a server-side package such
+        # as internal/status. A file that needs both aliases it as <name>Client.
         - pkg: github.com/nicholas-fedor/gpsu/internal/client/(\w+)
           alias: ${1}Client
         # Every package's mocks are named mocks. A test that needs another
@@ -1665,9 +1666,9 @@ linters:
           alias: recoverer
         - pkg: github.com/mdp/qrterminal/v3
           alias: qrterminal
-        # The path ends in v2 but the package clause is json, so the alias
-        # says which identifier to use instead of leaving the reader to
-        # assume the path.
+        # The path ends in v2 but the package clause is json. The alias says
+        # which identifier to use instead of leaving the reader to assume the
+        # path.
         - pkg: encoding/json/v2
           alias: json
 
@@ -2076,11 +2077,11 @@ linters:
         # Disable unused-receiver: stateless receiver structs are a valid Go pattern.
         - name: unused-receiver
           disabled: true
-        # Exhaustive switches must list every member plus a default arm, so the
-        # default arm matches the safe case on purpose.
+        # Exhaustive switches must list every member plus a default arm. The
+        # default arm therefore matches the safe case on purpose.
         - name: identical-switch-branches
           disabled: true
-        # Allows the <name>Cmd aliases importas requires for command packages,
+        # Allows the <name>Cmd aliases importas requires for command packages
         # such as probeCmd.
         - name: import-alias-naming
           arguments:
@@ -3768,7 +3769,7 @@ linters:
       # Enforces newlines (or comments) after every multi-line function signature.
       # Default: false
       # Off because gofumpt removes the blank line after a multi-line function
-      # signature that this check would require, so the two would loop.
+      # signature that this check would require. The two would loop.
       multi-func: false
 
     wrapcheck:

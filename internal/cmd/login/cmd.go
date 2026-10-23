@@ -19,12 +19,12 @@ import (
 // NewCommand returns the login command.
 //
 // Parameters:
-//   - ctx: cancellation, such as the user giving up.
+//   - ctx: cancellation such as the user giving up.
 //   - stdout: stream the result is written to.
 //   - stderr: stream the prompt is written to.
 //   - loginer: signs in.
 //   - lookupEnv: reads the server variable.
-//   - store: keeps the sign-in, and names the last server signed in to.
+//   - store: keeps the sign-in and names the last server signed in to.
 //
 // Returns:
 //   - *cobra.Command: the login command.
@@ -38,9 +38,9 @@ func NewCommand(
 		Use:   "login",
 		Short: "Sign the command line in to a gpsu server",
 		Long: `Sign in to a running gpsu with its identity provider. gpsu prints a link
-and a code. Open the link on any device, sign in there, and approve.
+and a code. Open the link on any device. Sign in there and approve.
 
-The sign-in is kept in the XDG state directory, readable only by you. The
+The sign-in is kept in the XDG state directory. Only you can read it. The
 other commands then use it. Its refresh token keeps it working until the
 identity provider ends it.`,
 		Example: `# Sign in to gpsu.example.

@@ -14,7 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/settings/mocks"
 )
 
-// fixture is the Settings pages behind a harness, over mocks of what they
+// fixture is the Settings pages behind a harness. Mocks stand in for what they
 // consume.
 type fixture struct {
 	// page signs requests in and holds the frame.
@@ -57,8 +57,8 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 	return h
 }
 
-// TestFirst covers the Settings path, which leads to the first page, and
-// the pages' guard.
+// TestFirst covers the Settings path and the pages' guard. The path leads to
+// the first page.
 func TestFirst(t *testing.T) {
 	t.Parallel()
 

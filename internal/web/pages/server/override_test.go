@@ -47,8 +47,8 @@ func post(t *testing.T, h *fixture, target string, form url.Values) (int, http.H
 	return reply.Status, reply.Header, reply.Body
 }
 
-// quiet stubs the history chart of a server page, which these tests do not
-// look at.
+// quiet stubs the history chart of a server page. These tests do not look at
+// it.
 //
 // Parameters:
 //   - h: the fixture.
@@ -56,8 +56,8 @@ func quiet(h *fixture) {
 	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return([]charts.SeriesInfo{}, nil).Maybe()
 }
 
-// TestOverrideControls covers the override controls each role sees: the
-// form and the hand-off for operators, and neither for viewers.
+// TestOverrideControls covers the override controls each role sees. Operators
+// see the form and the hand-off. Viewers see neither.
 func TestOverrideControls(t *testing.T) {
 	t.Parallel()
 
@@ -80,9 +80,9 @@ func TestOverrideControls(t *testing.T) {
 }
 
 // TestReviewOverride covers the review of an override. The review asks a
-// question that says what the override does, and holds the override to
-// confirm. A form that cannot be read is explained, as is a duration past
-// the longest allowed.
+// question that says what the override does. It holds the override to confirm.
+// A form that cannot be read is explained. So is a duration past the longest
+// allowed.
 func TestReviewOverride(t *testing.T) {
 	t.Parallel()
 
@@ -130,7 +130,7 @@ func TestOverrideChoicesFail(t *testing.T) {
 }
 
 // TestSetOverridePage covers confirming an override. The override is set as
-// reviewed by the signed-in user, and the page goes back to the server. Each
+// reviewed by the signed-in user. The page goes back to the server. Each
 // failure is answered.
 func TestSetOverridePage(t *testing.T) {
 	t.Parallel()
@@ -211,9 +211,9 @@ func TestActiveOverride(t *testing.T) {
 }
 
 // TestHandAllPage covers handing every server to the iDRAC from a form. The
-// request reaches the overrides with the caller and every server. The page
-// goes back to where the form was. A role that may not is refused, and any
-// other failure is an error.
+// request reaches the overrides with the caller and every server. The page goes
+// back to where the form was. A role that may not is refused. Any other failure
+// is an error.
 func TestHandAllPage(t *testing.T) {
 	t.Parallel()
 

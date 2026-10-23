@@ -4,8 +4,8 @@
 #
 # Each network carries one kind of traffic:
 #   - bmc: gpsu alone, out to the iDRACs.
-#   - telemetry: logs and metrics between the services. It is internal, so
-#     nothing on it reaches beyond the host.
+#   - telemetry: logs and metrics between the services. It is internal.
+#     Nothing on it reaches beyond the host.
 #   - console: the loopback ports of Prometheus and Grafana.
 name: gpsu-dev
 
@@ -22,15 +22,15 @@ services:
     volumes:
       - ./gpsu.yaml:/etc/gpsu/config.yaml:ro
       - ./data:/var/lib/gpsu
-    # Each server's password is its own secret, named by that server's
-    # passwordFile in gpsu.yaml.
+    # Each server's password is its own secret. That server's passwordFile in
+    # gpsu.yaml names it.
     secrets:
       - idrac-password
       - admin-password-hash
     networks: [bmc, telemetry]
     ports:
-      # The web UI and API. Open it at http://127.0.0.1:8080, the public URL
-      # in gpsu.yaml. Another host name fails the CSRF check.
+      # The web UI and API. Open it at http://127.0.0.1:8080. That is the
+      # public URL in gpsu.yaml. Another host name fails the CSRF check.
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9465:9465
       - 127.0.0.1:6060:6060

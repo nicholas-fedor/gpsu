@@ -11,8 +11,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
-// Dell fan control command. It uses NetFn 30h, the first OEM network
-// function, with command 30h. A subcommand byte follows.
+// Dell fan control command. It uses NetFn 30h and command 30h. NetFn 30h is
+// the first OEM network function. A subcommand byte follows.
 const (
 	// CmdFanControl is the fan control command.
 	CmdFanControl uint8 = 0x30
@@ -32,15 +32,15 @@ const (
 	// allFans addresses every fan at once.
 	allFans uint8 = 0xFF
 
-	// MaxPercent is the highest fan speed, in percent of full speed.
+	// MaxPercent is the highest fan speed in percent of full speed.
 	MaxPercent uint8 = 100
 )
 
 // ErrPercent reports a fan speed above [MaxPercent].
 var ErrPercent = errors.New("dell: fan speed above 100 percent")
 
-// SetManual takes fan control from the iDRAC, so the speed set by [SetSpeed]
-// holds. The request is NetFn 30h, command 30h, data 01h 00h.
+// SetManual takes fan control from the iDRAC. The speed set by [SetSpeed]
+// then holds. The request is NetFn 30h, command 30h, data 01h 00h.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -67,12 +67,12 @@ func SetAuto(ctx context.Context, sender ipmi.Sender) error {
 
 // SetSpeed sets every fan to a percentage of full speed. It takes effect while
 // fan control is manual. The request is NetFn 30h, command 30h, data 02h FFh
-// and the percentage, 00h to 64h.
+// and the percentage. The percentage runs from 00h to 64h.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - sender: an administrator session.
-//   - percent: the fan speed, 0 to 100.
+//   - percent: the fan speed from 0 to 100.
 //
 // Returns:
 //   - error: [ErrPercent] above 100 percent, or a send or completion code

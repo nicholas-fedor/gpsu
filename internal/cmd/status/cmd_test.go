@@ -47,8 +47,8 @@ func nowhere(t *testing.T) *credentials.Store {
 	return credentials.NewStore(filepath.Join(t.TempDir(), "credentials.json"))
 }
 
-// TestStatusCommand covers the resolved settings reaching the reporter,
-// with the flag winning over the environment. The table reaches stdout.
+// TestStatusCommand covers the resolved settings reaching the reporter. The
+// flag wins over the environment. The table reaches stdout.
 func TestStatusCommand(t *testing.T) {
 	t.Parallel()
 
@@ -71,8 +71,9 @@ func TestStatusCommand(t *testing.T) {
 	assert.Equal(t, want.String(), out.String())
 }
 
-// TestStatusCommandFails covers a setting that fails validation, which never
-// reaches the reporter, and a request that fails.
+// TestStatusCommandFails covers a setting that fails validation and a
+// request that fails. A setting that fails validation never reaches the
+// reporter.
 func TestStatusCommandFails(t *testing.T) {
 	t.Parallel()
 

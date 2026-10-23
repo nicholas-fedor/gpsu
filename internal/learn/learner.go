@@ -29,7 +29,7 @@ type Ticks interface {
 	//   - span: the server and the times.
 	//
 	// Returns:
-	//   - []store.Tick: the ticks, oldest first.
+	//   - []store.Tick: the ticks in oldest-first order.
 	//   - error: a failed query.
 	ControlTicks(ctx context.Context, span store.Span) ([]store.Tick, error)
 }
@@ -47,8 +47,8 @@ type Curves interface {
 	//   - error: a failed query.
 	Get(ctx context.Context, server string) (curves.View, error)
 
-	// Learned stores and runs a proposed curve, unless learning is off or
-	// the curve is pinned by then.
+	// Learned stores and runs a proposed curve. It does neither when learning
+	// is off or the curve is pinned by then.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -59,13 +59,13 @@ type Curves interface {
 	// Returns:
 	//   - store.Revision: the revision.
 	//   - bool: false when nothing was stored.
-	//   - error: a curve the controller refuses, or a failed statement.
+	//   - error: a curve the controller refuses or a failed statement.
 	Learned(ctx context.Context, server string, proposed curve.Curve, reason string) (store.Revision, bool, error)
 }
 
 // Server is what learning needs of one server's configuration.
 type Server struct {
-	// Limits are its hard limits, which a proposal keeps within.
+	// Limits are its hard limits. A proposal keeps within them.
 	Limits control.Limits
 
 	// Interval is the time between its ticks.
@@ -86,16 +86,16 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// Servers are each server's configuration, by name.
+	// Servers are each server's configuration by name.
 	Servers map[string]Server
 
-	// Target is the hottest a CPU should run, in degrees Celsius.
+	// Target is the hottest a CPU should run in degrees Celsius.
 	Target float64
 
 	// Margin keeps predictions this far under the target.
 	Margin float64
 
-	// Step is the most a curve point moves in one proposal, in percent.
+	// Step is the most a curve point moves in one proposal in percent.
 	Step float64
 
 	// Window is how far back the readings reach.
@@ -112,7 +112,7 @@ type Learner struct {
 }
 
 // Steady-state rules and the proposal's band. They describe how a server
-// settles, which no setting changes.
+// settles. No setting changes them.
 const (
 	// settle is how long after a fan change the readings still move.
 	settle = 3 * time.Minute
@@ -129,7 +129,7 @@ const (
 	// inletSpread is the most the inlet moves within a window.
 	inletSpread = 1
 
-	// wattsSpread is the most the power moves within a window, as a share.
+	// wattsSpread is the most the power moves within a window as a share.
 	wattsSpread = 0.1
 
 	// band counts a window for a curve point within this many degrees.
@@ -155,8 +155,8 @@ func New(cfg Config) *Learner {
 	return &Learner{cfg: cfg}
 }
 
-// Learn proposes a curve for each server that learns, and keeps it. A
-// server whose learning fails is logged, and the others still learn.
+// Learn proposes and keeps a curve for each server that learns. A server
+// whose learning fails is logged. The others still learn.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -180,7 +180,7 @@ func (l *Learner) Run(ctx context.Context, hour, minute int, location *time.Loca
 	util.Daily(ctx, l.cfg.Now, hour, minute, location, l.Learn)
 }
 
-// learnServer proposes a curve for one server when it learns, and keeps it.
+// learnServer proposes and keeps a curve for one server when it learns.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -188,7 +188,7 @@ func (l *Learner) Run(ctx context.Context, hour, minute int, location *time.Loca
 //   - server: its configuration.
 //
 // Returns:
-//   - error: a failed query, or a proposal the curves refuse.
+//   - error: a failed query or a proposal the curves refuse.
 func (l *Learner) learnServer(ctx context.Context, name string, server Server) error {
 	view, err := l.cfg.Curves.Get(ctx, name)
 	if err != nil {
@@ -243,7 +243,7 @@ func (l *Learner) learnServer(ctx context.Context, name string, server Server) e
 	return nil
 }
 
-// ReasonOf says what a proposal changes and why, for its revision.
+// ReasonOf says what a proposal changes and why. Its revision records it.
 //
 // Parameters:
 //   - proposal: the proposal.
@@ -310,7 +310,7 @@ func ticksOf(stored []store.Tick) []Tick {
 	return ticks
 }
 
-// points counts curve points, such as "1 point" or "3 points".
+// points counts curve points such as "1 point" or "3 points".
 //
 // Parameters:
 //   - count: how many.
@@ -325,10 +325,10 @@ func points(count int) string {
 	return strconv.Itoa(count) + " points"
 }
 
-// percent writes a speed change, such as "2%".
+// percent writes a speed change such as "2%".
 //
 // Parameters:
-//   - value: the change, in percent.
+//   - value: the change in percent.
 //
 // Returns:
 //   - string: the text.

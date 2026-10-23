@@ -26,7 +26,7 @@ type gate struct {
 	mu sync.Mutex
 }
 
-// Write waits for the gate, then keeps the record.
+// Write waits for the gate and then keeps the record.
 //
 // Parameters:
 //   - record: the record.
@@ -44,8 +44,8 @@ func (g *gate) Write(record []byte) (int, error) {
 }
 
 // TestBufferDrops covers a reader that falls behind. Writes never wait. A
-// record that does not fit is dropped, and the next record written is
-// preceded by a count of the dropped ones.
+// record that does not fit is dropped. The next record written is preceded
+// by a count of the dropped ones.
 func TestBufferDrops(t *testing.T) {
 	t.Parallel()
 
@@ -71,7 +71,7 @@ func TestBufferDrops(t *testing.T) {
 }
 
 // TestBufferClose covers closing. Every record held is written first. A
-// write after Close is dropped, and a second Close does nothing.
+// write after Close is dropped. A second Close does nothing.
 func TestBufferClose(t *testing.T) {
 	t.Parallel()
 

@@ -34,7 +34,7 @@ type logger struct {
 }
 
 // harness is the API behind a stand-in for the web server's
-// authentication, over mocks of everything it consumes.
+// authentication. Mocks stand in for everything it consumes.
 type harness struct {
 	// app serves the API.
 	app *fiber.App
@@ -63,7 +63,7 @@ type harness struct {
 	// users is the users.
 	users *usermocks.MockManager
 
-	// hub is the live state, of one server.
+	// hub is the live state of one server.
 	hub *live.Hub
 
 	// log is the logger.
@@ -132,7 +132,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 	return h
 }
 
-// do sends a request with a JSON body, or none for "".
+// do sends a request with a JSON body. An empty body sends none.
 //
 // Parameters:
 //   - t: the test.
@@ -160,8 +160,8 @@ func (h *harness) do(t *testing.T, method, target, body string) (int, string) {
 	return response.StatusCode, string(read)
 }
 
-// TestProfilingRoutes covers pprof under the API. Only admins reach it, and
-// only when it is turned on.
+// TestProfilingRoutes covers pprof under the API. Only admins reach it. They
+// reach it only when it is turned on.
 func TestProfilingRoutes(t *testing.T) {
 	t.Parallel()
 

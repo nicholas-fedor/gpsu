@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestBadgeClass covers each tone's badge, and the normal one for an
-// unknown tone.
+// TestBadgeClass covers each tone's badge and the normal one for an unknown
+// tone.
 func TestBadgeClass(t *testing.T) {
 	t.Parallel()
 

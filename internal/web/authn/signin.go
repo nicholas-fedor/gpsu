@@ -21,9 +21,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
-// Session keys. Every value is a string, so the session needs no registered
-// types. The session holds only the login's ID: who the user is and what
-// they may do are read from their record on every request.
+// Session keys. Every value is a string. The session then needs no registered
+// types. The session holds only the login's ID. Who the user is and what they
+// may do are read from their record on every request.
 const (
 	keyLoginState    = "login.state"
 	keyLoginNonce    = "login.nonce"
@@ -101,7 +101,7 @@ func (s *Authn) signIn(c fiber.Ctx, identity *auth.Identity, next string) error 
 
 	sessions := session.FromContext(c)
 
-	// A new session ID after sign-in, so an ID set before it is worthless.
+	// Sign-in gets a new session ID. An ID set before it is then worthless.
 	err = sessions.Regenerate()
 	if err != nil {
 		return err
@@ -137,7 +137,7 @@ func (s *Authn) login(c fiber.Ctx) error {
 }
 
 // logout ends the browser's session and its login. The sidebar's form gets
-// the signed-out page, and a script gets no content.
+// the signed-out page. A script gets no content.
 //
 // Parameters:
 //   - c: the request, with its CSRF token.
@@ -175,8 +175,8 @@ func (s *Authn) logout(c fiber.Ctx) error {
 	return signedOut(c)
 }
 
-// signedOut answers a sign-out: the signed-out page for the sidebar's form,
-// and no content for a script.
+// signedOut answers a sign-out. The sidebar's form gets the signed-out page.
+// A script gets no content.
 //
 // Parameters:
 //   - c: the request.
@@ -198,7 +198,7 @@ func signedOut(c fiber.Ctx) error {
 	return nil
 }
 
-// record appends a user's action to the audit log, logging a failure.
+// record appends a user's action to the audit log. It logs a failure.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -215,8 +215,8 @@ func (s *Authn) record(ctx context.Context, actor, action, server, detail string
 	}
 }
 
-// safeNext returns a sign-in's landing path when it is a path on this site,
-// and the default otherwise. Sign-in then never redirects elsewhere.
+// safeNext returns a sign-in's landing path when it is a path on this site.
+// Otherwise it returns the default. Sign-in then never redirects elsewhere.
 //
 // Parameters:
 //   - next: the requested path.

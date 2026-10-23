@@ -33,7 +33,7 @@ type fakeVault struct {
 	// valid are the tokens it accepts.
 	valid map[string]bool
 
-	// logins are the bodies of the logins it accepted, oldest first.
+	// logins are the bodies of the logins it accepted. The oldest comes first.
 	logins []map[string]string
 
 	// revoked are the tokens revoked through revoke-self.
@@ -45,10 +45,10 @@ type fakeVault struct {
 	// data are the secret's keys and values.
 	data map[string]any
 
-	// status, when set, answers every read with it.
+	// status is the status that answers every read when it is set.
 	status int
 
-	// lease is each token's lease, in seconds.
+	// lease is each token's lease in seconds.
 	lease int
 
 	// mu guards the fields above.
@@ -109,7 +109,7 @@ func (f *fakeVault) login(writer http.ResponseWriter, request *http.Request) {
 	})
 }
 
-// read answers a read of the secret, for a valid token.
+// read answers a read of the secret that carries a valid token.
 //
 // Parameters:
 //   - writer: the response.
@@ -232,8 +232,8 @@ func TestRead(t *testing.T) {
 	assert.Equal(t, secret.Secret("calvin"), resolved)
 }
 
-// TestReadLogsInAgain covers a token Vault no longer accepts, and one near
-// the end of its lease. Either way the client logs in again.
+// TestReadLogsInAgain covers a token Vault no longer accepts. It also covers
+// one near the end of its lease. Either way the client logs in again.
 func TestReadLogsInAgain(t *testing.T) {
 	t.Parallel()
 
@@ -257,9 +257,9 @@ func TestReadLogsInAgain(t *testing.T) {
 	assert.Equal(t, 3, fake.loginCount(), "an expiring token is replaced")
 }
 
-// TestReadFails covers each way a read fails: a missing key, a value that is
-// not a string, a sealed Vault, and a refusal that a fresh login does not
-// cure.
+// TestReadFails covers each way a read fails. The key may be missing. Its
+// value may not be a string. Vault may be sealed. Vault may also refuse the
+// read even after a fresh login.
 func TestReadFails(t *testing.T) {
 	t.Parallel()
 
@@ -306,8 +306,8 @@ func TestAppRole(t *testing.T) {
 	assert.Equal(t, []map[string]string{{"role_id": "r-456", "secret_id": "s-123"}}, fake.logins)
 }
 
-// TestTokenFile covers a token from a file. The client never logs in, and
-// it leaves the token alone when it closes.
+// TestTokenFile covers a token from a file. The client never logs in. It
+// leaves the token alone when it closes.
 func TestTokenFile(t *testing.T) {
 	t.Parallel()
 
@@ -400,7 +400,7 @@ func TestRefPaths(t *testing.T) {
 	}
 }
 
-// selfSigned returns a new self-signed CA certificate, PEM-encoded.
+// selfSigned returns a new self-signed CA certificate in PEM.
 //
 // Parameters:
 //   - t: the test.
@@ -426,7 +426,7 @@ func selfSigned(t *testing.T) []byte {
 }
 
 // TestPinnedCA covers TLS with a pinned CA. Vault's own CA is trusted.
-// Another CA is not, even one the system trusts.
+// Another CA is not trusted even when the system trusts it.
 func TestPinnedCA(t *testing.T) {
 	t.Parallel()
 
@@ -460,8 +460,8 @@ func TestPinnedCA(t *testing.T) {
 	}
 }
 
-// TestNoRedirects covers a redirect. The client never follows it, so its
-// token cannot be sent elsewhere.
+// TestNoRedirects covers a redirect. The client never follows it. Its token
+// therefore cannot be sent elsewhere.
 func TestNoRedirects(t *testing.T) {
 	t.Parallel()
 
@@ -498,7 +498,7 @@ func TestTimeout(t *testing.T) {
 }
 
 // TestReadDoesNotWait covers a read that hangs. Another read goes ahead
-// meanwhile, since the client holds no lock across a request.
+// meanwhile. The client holds no lock across a request.
 func TestReadDoesNotWait(t *testing.T) {
 	t.Parallel()
 

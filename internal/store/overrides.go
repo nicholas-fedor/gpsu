@@ -28,7 +28,8 @@ func (s *Store) ClearOverride(ctx context.Context, server string) error {
 	return nil
 }
 
-// Overrides returns every override that has not expired, by server.
+// Overrides returns every override that has not expired. It keys them by
+// server.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -74,7 +75,7 @@ func (s *Store) Overrides(ctx context.Context, now time.Time) (map[string]contro
 	return overrides, nil
 }
 
-// SaveOverride stores a server's override, replacing any it had.
+// SaveOverride stores a server's override. It replaces any the server had.
 //
 // Parameters:
 //   - ctx: cancellation.

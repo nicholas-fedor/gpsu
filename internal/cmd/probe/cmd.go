@@ -40,12 +40,12 @@ sensor, and its DCMI power reading. Then log out.
 The probe changes nothing on the BMC. Use it to check the address,
 credentials, and cipher suites before running the controller. Use it also to
 find the sensor numbers, names, and entities to select in the configuration.
-The user needs the Administrator privilege level for IPMI over LAN, as Dell's
+The user needs the Administrator privilege level for IPMI over LAN. Dell's
 fan commands require it.`,
 		Example: `# Probe an iDRAC with the password in a file.
 gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
-# The same, with settings from the environment.
+# The same with settings from the environment.
 GPSU_BMC_HOST=idrac.example GPSU_BMC_USERNAME=gpsu GPSU_BMC_PASSWORD_FILE=/run/secrets/idrac gpsu probe`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {

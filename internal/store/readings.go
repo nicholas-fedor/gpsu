@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-// Metric names a kind of reading, as stored.
+// Metric names a kind of reading as it is stored.
 type Metric string
 
-// Series is one chartable series: one sensor or fan of a server, or a value
-// the controller computed for the whole server.
+// Series is one chartable series. It is one sensor or fan of a server. It can
+// also be a value the controller computed for the whole server.
 type Series struct {
 	// Server is the server's name.
 	Server string
@@ -23,7 +23,7 @@ type Series struct {
 	// Metric is what the series measures.
 	Metric Metric
 
-	// Key tells apart a metric's series, such as by a sensor number. It is ""
+	// Key tells a metric's series apart. It can be a sensor number. It is ""
 	// for a value of the whole server.
 	Key string
 
@@ -52,7 +52,8 @@ type Bucket struct {
 	Count int
 }
 
-// Window selects readings between two times, grouped into buckets of a step.
+// Window selects readings between two times. It groups them into buckets of a
+// step.
 type Window struct {
 	// From is the first time included.
 	From time.Time
@@ -66,40 +67,40 @@ type Window struct {
 
 // Metrics gpsu stores.
 const (
-	// MetricCPUTemperature is a processor sensor, in degrees Celsius.
+	// MetricCPUTemperature is a processor sensor in degrees Celsius.
 	MetricCPUTemperature Metric = "cpu_temperature"
 
-	// MetricInletTemperature is the inlet sensor, in degrees Celsius.
+	// MetricInletTemperature is the inlet sensor in degrees Celsius.
 	MetricInletTemperature Metric = "inlet_temperature"
 
-	// MetricExhaustTemperature is the exhaust sensor, in degrees Celsius.
+	// MetricExhaustTemperature is the exhaust sensor in degrees Celsius.
 	MetricExhaustTemperature Metric = "exhaust_temperature"
 
-	// MetricFanRPM is one fan's speed, in revolutions per minute.
+	// MetricFanRPM is one fan's speed in revolutions per minute.
 	MetricFanRPM Metric = "fan_rpm"
 
-	// MetricControlTemperature is the temperature the policy decided on, in
-	// degrees Celsius.
+	// MetricControlTemperature is the temperature in degrees Celsius that the
+	// policy decided on.
 	MetricControlTemperature Metric = "control_temperature"
 
-	// MetricCPUMax is the hottest processor, in degrees Celsius.
+	// MetricCPUMax is the hottest processor in degrees Celsius.
 	MetricCPUMax Metric = "cpu_max_temperature"
 
-	// MetricCPUAverage is the processors' average, in degrees Celsius.
+	// MetricCPUAverage is the processors' average in degrees Celsius.
 	MetricCPUAverage Metric = "cpu_average_temperature"
 
-	// MetricFanCommand is the fan speed gpsu set while it controlled the
-	// fans, in percent.
+	// MetricFanCommand is the fan speed in percent that gpsu set while it
+	// controlled the fans.
 	MetricFanCommand Metric = "fan_command_percent"
 
-	// MetricFanPolicy is the policy's fan speed before the governor's limits,
-	// in percent.
+	// MetricFanPolicy is the policy's fan speed in percent before the
+	// governor's limits.
 	MetricFanPolicy Metric = "fan_policy_percent"
 
-	// MetricPower is the system power, in watts.
+	// MetricPower is the system power in watts.
 	MetricPower Metric = "power_watts"
 
-	// MetricReadDuration is how long reading the sensors took, in seconds.
+	// MetricReadDuration is how long reading the sensors took in seconds.
 	MetricReadDuration Metric = "read_duration_seconds"
 )
 
@@ -110,7 +111,7 @@ const (
 //   - server: the server's name.
 //
 // Returns:
-//   - []Series: the series, by metric and key.
+//   - []Series: the series sorted by metric and key.
 //   - error: a failed query.
 func (s *Store) ListSeries(ctx context.Context, server string) ([]Series, error) {
 	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(`SELECT id, server, metric, series_key, label
@@ -150,7 +151,7 @@ func (s *Store) ListSeries(ctx context.Context, server string) ([]Series, error)
 //   - window: the times and step.
 //
 // Returns:
-//   - []Bucket: the buckets that hold readings, oldest first.
+//   - []Bucket: the buckets that hold readings. They come oldest first.
 //   - error: a failed query.
 func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]Bucket, error) {
 	return s.buckets(ctx, `SELECT time_ms / $2 * $2 AS bucket, count(*), min(value), avg(value), max(value)
@@ -159,9 +160,9 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 }
 
 // RollupBuckets summarizes a series' five-minute summaries in a window. It
-// also covers the series' readings newer than its newest summary, which
-// maintenance has not rolled up yet. A step shorter than five minutes yields
-// one bucket per summary.
+// also covers the series' readings newer than its newest summary. Maintenance
+// has not rolled those up yet. A step shorter than five minutes yields one
+// bucket per summary.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -169,7 +170,8 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 //   - window: the times and step.
 //
 // Returns:
-//   - []Bucket: the buckets that hold summaries or readings, oldest first.
+//   - []Bucket: the buckets that hold summaries or readings. They come oldest
+//     first.
 //   - error: a failed query.
 func (s *Store) RollupBuckets(ctx context.Context, id int64, window Window) ([]Bucket, error) {
 	return s.buckets(ctx, `WITH rolled AS (
@@ -215,7 +217,7 @@ func (s *Store) GetSeries(ctx context.Context, id int64) (Series, error) {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - query: the query, selecting a bucket's start, count, min, average, and
+//   - query: a query that selects a bucket's start, count, min, average, and
 //     max.
 //   - id: the series.
 //   - window: the times and step.

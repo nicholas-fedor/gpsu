@@ -47,7 +47,7 @@ type Query struct {
 
 // Line is one series' readings.
 type Line struct {
-	// Buckets are its readings, oldest first. Each step that holds any
+	// Buckets are its readings from the oldest. Each step that holds any
 	// readings has one bucket.
 	Buckets []store.Bucket `json:"buckets"`
 
@@ -57,13 +57,13 @@ type Line struct {
 
 // Result is the readings a chart draws.
 type Result struct {
-	// From is the first time covered, after the role's limit.
+	// From is the first time covered once the role's limit applies.
 	From time.Time `json:"from"`
 
 	// To is the first time not covered.
 	To time.Time `json:"to"`
 
-	// Lines are the series, in the order asked for.
+	// Lines are the series in the order asked for.
 	Lines []Line `json:"lines"`
 
 	// StepSeconds is the time each bucket covers.
@@ -131,7 +131,7 @@ func New(cfg Config) *Service {
 //   - policy: the caller's role's policy.
 //
 // Returns:
-//   - []SeriesInfo: the series, by metric and key.
+//   - []SeriesInfo: the series by metric and key.
 //   - error: a failed query.
 func (s *Service) Catalog(ctx context.Context, server string, policy access.Policy) ([]SeriesInfo, error) {
 	stored, err := s.cfg.Store.ListSeries(ctx, server)
@@ -266,7 +266,7 @@ func (s *Service) checkCount(ctx context.Context, policy access.Policy, count in
 //   - query: the query.
 //
 // Returns:
-//   - Result: the range, step, and source, without lines.
+//   - Result: the range, step, and source. It has no lines.
 //   - [time.Duration]: the step.
 //   - error: [ErrInvalid] for a range or points that make no sense.
 func (s *Service) window(policy access.Policy, query Query) (Result, time.Duration, error) {
@@ -294,7 +294,7 @@ func (s *Service) window(policy access.Policy, query Query) (Result, time.Durati
 	return Result{From: from, To: to, Lines: []Line{}, StepSeconds: step.Seconds(), Summarized: summarized}, step, nil
 }
 
-// bounds reads a query's range and points, filling in the defaults.
+// bounds reads a query's range and points. It fills in the defaults.
 //
 // Parameters:
 //   - query: the query.
@@ -302,7 +302,7 @@ func (s *Service) window(policy access.Policy, query Query) (Result, time.Durati
 //
 // Returns:
 //   - from: the first time wanted.
-//   - to: the first time not wanted, at most now.
+//   - to: the first time not wanted. It is at most now.
 //   - points: about how many points each series should have.
 //   - err: [ErrInvalid] for a range or points that make no sense.
 //

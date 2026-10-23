@@ -18,7 +18,8 @@ import (
 
 // Applier runs curves on the servers' controllers.
 type Applier interface {
-	// SetCurve replaces a server's curve, taking effect at its next tick.
+	// SetCurve replaces a server's curve. The change takes effect at its next
+	// tick.
 	//
 	// Parameters:
 	//   - server: the server's name.
@@ -37,7 +38,7 @@ type Config struct {
 	// Apply runs curves on the controllers.
 	Apply Applier
 
-	// Configured are each server's configured curve, by name.
+	// Configured are each server's configured curve by name.
 	Configured map[string]curve.Curve
 
 	// Now returns the current time.
@@ -64,7 +65,7 @@ type View struct {
 	// Configured is the curve in the configuration file.
 	Configured curve.Curve
 
-	// Revisions are the newest revisions, newest first.
+	// Revisions are the newest revisions in order from the newest.
 	Revisions []store.Revision
 	// State is which revision runs and how the curve may change.
 	State store.CurveState
@@ -136,9 +137,9 @@ func New(cfg Config) *Service {
 	return &Service{cfg: cfg}
 }
 
-// Apply runs each server's chosen revision, such as when the daemon starts.
-// A revision that cannot be read or run is logged, and its server keeps the
-// curve it runs.
+// Apply runs each server's chosen revision. The daemon calls it when it
+// starts. [Service.Forget] calls it after a restore. A revision that cannot be read or run is logged. Its server keeps
+// the curve it runs.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -212,7 +213,7 @@ func (s *Service) Learn(ctx context.Context, actor Actor, server string) error {
 
 // Learned stores a revision learning proposed and runs it. It reads the
 // server's state again first. It does nothing when learning is off or the
-// curve is pinned by then, so a change racing the proposal wins.
+// curve is pinned by then. A change racing the proposal therefore wins.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -248,7 +249,7 @@ func (s *Service) Learned(
 	return revision, true, nil
 }
 
-// Pin keeps a server's curve as it is, so learning proposes nothing for it.
+// Pin keeps a server's curve as it is. Learning then proposes nothing for it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -261,7 +262,7 @@ func (s *Service) Pin(ctx context.Context, actor Actor, server string) error {
 	return s.change(ctx, actor, server, ActionPin, func(state *store.CurveState) { state.Pinned = true })
 }
 
-// Rollback runs an earlier revision of a server's curve, or its configured
+// Rollback runs an earlier revision of a server's curve or its configured
 // curve.
 //
 // Parameters:
@@ -354,7 +355,7 @@ func (s *Service) Unpin(ctx context.Context, actor Actor, server string) error {
 	return s.change(ctx, actor, server, ActionUnpin, func(state *store.CurveState) { state.Pinned = false })
 }
 
-// applyState runs a server's stored revision, or its configured curve.
+// applyState runs a server's stored revision or its configured curve.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -381,7 +382,7 @@ func (s *Service) applyState(ctx context.Context, server string) error {
 	return nil
 }
 
-// audit records a change, logging a failure to record it.
+// audit records a change. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -398,7 +399,7 @@ func (s *Service) audit(ctx context.Context, actor, action, server, detail strin
 	}
 }
 
-// change changes how a server's curve may change, and records it.
+// change changes how a server's curve may change and records it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -453,13 +454,13 @@ func (s *Service) chosen(ctx context.Context, state *store.CurveState) (curve.Cu
 	return revision.Curve, nil
 }
 
-// commit runs a new revision on the server's controller, then stores it as
-// the one the server runs. A curve the controller refuses changes nothing.
-// When storing fails, the server runs its previous curve again.
+// commit runs a new revision on the server's controller. It then stores it
+// as the one the server runs. A curve the controller refuses changes
+// nothing. When storing fails, the server runs its previous curve again.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - state: the server's state, which is updated.
+//   - state: the server's state to update.
 //   - replacement: the curve.
 //   - author: who made it.
 //   - reason: why.
@@ -506,7 +507,7 @@ func (s *Service) commit(
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - state: the server's state, which is updated.
+//   - state: the server's state to update.
 //   - replacement: the curve, or nil for the configured one.
 //   - revisionID: the revision, or 0 for the configured curve.
 //   - actor: the admin.
@@ -571,7 +572,7 @@ func (s *Service) stateFor(ctx context.Context, actor Actor, server string) (sto
 //   - id: the revision, or 0 for the configured curve.
 //
 // Returns:
-//   - string: the name, such as "revision 12".
+//   - string: the name such as "revision 12".
 func revisionLabel(id int64) string {
 	if id == 0 {
 		return "the configured curve"

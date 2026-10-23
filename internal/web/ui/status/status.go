@@ -31,10 +31,10 @@ type Connection struct {
 	// Address is its BMC's address.
 	Address string
 
-	// Session says how the BMC answers, such as "Open".
+	// Session says how the BMC answers. An example is "Open".
 	Session string
 
-	// ReadTime is the slow end of how long reads take, such as "38 ms p95".
+	// ReadTime is the slow end of how long reads take. An example is "38 ms p95".
 	ReadTime string
 
 	// Errors counts the failed ticks in the last hour.
@@ -55,7 +55,7 @@ type Service struct {
 	// Detail says more about it.
 	Detail string
 
-	// State says how it is, such as "Healthy".
+	// State says how it is. An example is "Healthy".
 	State string
 
 	// Tone is how the state reads at a glance.

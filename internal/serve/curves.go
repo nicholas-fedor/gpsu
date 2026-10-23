@@ -22,7 +22,8 @@ type curveTargets struct {
 
 var _ curves.Applier = (*curveTargets)(nil)
 
-// SetCurve replaces a server's curve, taking effect at its next tick.
+// SetCurve replaces a server's curve. The change takes effect at its next
+// tick.
 //
 // Parameters:
 //   - server: the server's name.
@@ -45,8 +46,9 @@ func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
 	return nil
 }
 
-// curves returns the service that runs each server's chosen curve, and
-// what it runs them on. The controllers join once they are built.
+// curves returns the service that runs each server's chosen curve. It also
+// returns what the service runs them on. The controllers join once they are
+// built.
 //
 // Parameters:
 //   - cfg: the servers.
@@ -94,7 +96,7 @@ func (s *Service) learner(cfg *config.Serve, past *history, chosen *curves.Servi
 //   - targets: the servers.
 //
 // Returns:
-//   - map[string]curve.Curve: the curves, by server name.
+//   - map[string]curve.Curve: the curves by server name.
 func configuredCurves(targets []config.Target) map[string]curve.Curve {
 	configured := make(map[string]curve.Curve, len(targets))
 	for i := range targets {

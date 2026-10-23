@@ -136,8 +136,8 @@ func draftOfMine() dashboards.Draft {
 }
 
 // TestCreate covers starting a dashboard. It opens the new dashboard for
-// editing. A role that may not build dashboards is refused, and so is one
-// with as many as it may have.
+// editing. A role that may not build dashboards is refused. So is one with as
+// many as it may have.
 func TestCreate(t *testing.T) {
 	t.Parallel()
 
@@ -163,7 +163,7 @@ func TestCreate(t *testing.T) {
 
 // TestEdit covers opening a dashboard for editing. The page carries it as a
 // draft with each widget drawn. A dashboard the caller may not change is
-// refused, and so is the built-in one.
+// refused. So is the built-in one.
 func TestEdit(t *testing.T) {
 	t.Parallel()
 
@@ -265,8 +265,8 @@ func TestStepDelete(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, h.step(t, &draft, url.Values{"op": {"delete-confirm"}}).Status)
 }
 
-// TestArrange covers moving and removing a widget, and a widget that is not
-// there.
+// TestArrange covers moving and removing a widget. It also covers a widget that
+// is not there.
 func TestArrange(t *testing.T) {
 	t.Parallel()
 

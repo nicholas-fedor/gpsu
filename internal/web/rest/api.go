@@ -104,7 +104,7 @@ type Deps struct {
 	Profiling bool
 }
 
-// API serves the JSON API, behind the web server's authentication.
+// API serves the JSON API behind the web server's authentication.
 type API struct {
 	// deps are what the routes serve from.
 	deps Deps
@@ -124,8 +124,8 @@ func New(deps Deps) *API {
 	return &API{deps: deps}
 }
 
-// Register installs the API's routes, each behind the role or capability it
-// needs.
+// Register installs the API's routes. Each sits behind the role or capability
+// it needs.
 //
 // Parameters:
 //   - v1: the group the routes go under, which authenticates every request.
@@ -163,8 +163,8 @@ func (s *API) Register(v1 fiber.Router) {
 	}
 }
 
-// registerUsers installs the routes of users, their logins and tokens, and
-// the access settings.
+// registerUsers installs the routes of users and their logins and tokens. It
+// also installs the access settings.
 //
 // Parameters:
 //   - v1: the group the routes go under.

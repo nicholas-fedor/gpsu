@@ -15,17 +15,17 @@ type Hub struct {
 	// latest is each server's latest sample.
 	latest map[string]Sample
 
-	// subscribers are the event streams' channels, with the user each stream
+	// subscribers are the event streams' channels and the user each stream
 	// belongs to.
 	subscribers map[chan Sample]string
 
-	// servers are the controlled servers, in configuration order.
+	// servers are the controlled servers in configuration order.
 	servers []Server
 
 	// mu guards latest, subscribers, and closed.
 	mu sync.RWMutex
 
-	// closed reports that Close ran, so no stream may subscribe.
+	// closed reports that Close ran. No stream may then subscribe.
 	closed bool
 }
 
@@ -65,7 +65,7 @@ func New(servers []Server) *Hub {
 }
 
 // Close ends every event stream and refuses new ones. Call it before the
-// server shuts down, since a shutdown waits for open streams.
+// server shuts down. A shutdown waits for open streams.
 func (h *Hub) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -93,7 +93,7 @@ func (h *Hub) Closed() bool {
 	return h.closed
 }
 
-// Disconnect ends every event stream of a user, whose access just changed. A
+// Disconnect ends every event stream of a user whose access just changed. A
 // stream of a user who still has access reconnects.
 //
 // Parameters:
@@ -128,7 +128,7 @@ func (h *Hub) Latest(server string) (Sample, bool) {
 }
 
 // Record keeps a sample as its server's latest and offers it to every event
-// stream, dropping it for a stream whose buffer is full.
+// stream. A stream whose buffer is full misses it.
 //
 // Parameters:
 //   - server: the server's name.

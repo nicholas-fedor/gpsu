@@ -39,10 +39,11 @@ var scriptSteps = [][2]int{
 }
 
 // scriptDecision reproduces the legacy script's CPU mode as the script computes
-// it, independently of [Policy]. It takes the integer average of two CPUs, or
-// the hotter one past a 15-degree spread. It adds a modifier from an inlet
-// table. The table's top step forces the iDRAC. An exhaust of 65 or more does
-// too. The speed is the first step at or above the result.
+// it. It does so independently of [Policy]. It takes the integer average of
+// two CPUs. Past a 15-degree spread it takes the hotter one. It adds a
+// modifier from an inlet table. The table's top step forces the iDRAC. An
+// exhaust of 65 or more does too. The speed is the first step at or above the
+// result.
 //
 // Parameters:
 //   - cpu1, cpu2: the CPU temperatures.

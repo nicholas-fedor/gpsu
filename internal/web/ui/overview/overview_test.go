@@ -78,7 +78,7 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, html, hiddenText(2))
 }
 
-// TestSpanClass covers each widget width's classes, and the whole row for
+// TestSpanClass covers each widget width's classes and the whole row for
 // an unknown width.
 func TestSpanClass(t *testing.T) {
 	t.Parallel()
@@ -87,7 +87,7 @@ func TestSpanClass(t *testing.T) {
 	assert.Equal(t, "col-span-12", spanClass(5))
 }
 
-// TestHiddenText covers the note on hidden widgets, for one and for more.
+// TestHiddenText covers the note on hidden widgets for one and for more.
 func TestHiddenText(t *testing.T) {
 	t.Parallel()
 

@@ -44,7 +44,7 @@ func TestCurveCard(t *testing.T) {
 }
 
 // TestCurveCardReadOnly covers a pinned curve for a caller who may not
-// change it, before any revision. Nothing offers a change.
+// change it. No revision exists yet. Nothing offers a change.
 func TestCurveCardReadOnly(t *testing.T) {
 	t.Parallel()
 

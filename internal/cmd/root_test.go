@@ -33,7 +33,7 @@ func TestNewRoot(t *testing.T) {
 }
 
 // TestDocRoot checks the documentation tree carries the same commands as the
-// shipped tree, so the generated reference cannot drift from the binary.
+// shipped tree. The generated reference then cannot drift from the binary.
 func TestDocRoot(t *testing.T) {
 	t.Parallel()
 

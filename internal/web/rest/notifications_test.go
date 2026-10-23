@@ -21,7 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
 )
 
-// notificationsHarness returns the API with notification targets, for a
+// notificationsHarness returns the API with notification targets for a
 // caller of a role.
 //
 // Parameters:
@@ -134,8 +134,8 @@ func TestTargetRoutesFail(t *testing.T) {
 	}
 }
 
-// TestTargetRoutesRefused covers callers who may not manage targets, and a
-// gpsu without a notifications block, which has no such routes.
+// TestTargetRoutesRefused covers callers who may not manage targets. It also
+// covers a gpsu without a notifications block. That gpsu has no such routes.
 func TestTargetRoutesRefused(t *testing.T) {
 	t.Parallel()
 

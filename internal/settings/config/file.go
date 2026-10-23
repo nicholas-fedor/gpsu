@@ -38,11 +38,10 @@ type File struct {
 	// Learning configures how learning proposes curves.
 	Learning LearningSettings `json:"learning" yaml:"learning"`
 
-	// Profiling serves Go's profiler, pprof. It stays off unless set.
+	// Profiling serves the pprof profiler. It stays off unless set.
 	Profiling Profiling `json:"profiling" yaml:"profiling"`
 
-	// Vault says how to reach Vault or OpenBao, for the secrets that name
-	// it.
+	// Vault says how to reach Vault or OpenBao for the secrets that name it.
 	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
 
 	// Notifications say where gpsu sends notifications.
@@ -54,7 +53,7 @@ type File struct {
 
 // Metrics configures the metrics and health listener.
 type Metrics struct {
-	// Listen is the address to listen on, such as ":9465".
+	// Listen is the address to listen on. One example is ":9465".
 	Listen string `json:"listen" yaml:"listen"`
 }
 
@@ -67,20 +66,20 @@ type StoreSettings struct {
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
 
-	// URIVault names the PostgreSQL connection URI's key in Vault, in place
-	// of URIFile.
+	// URIVault names the PostgreSQL connection URI's key in Vault. It takes
+	// the place of URIFile.
 	URIVault *VaultSecret `json:"uriVault,omitempty" yaml:"uriVault,omitempty"`
 
-	// Driver is "sqlite" for a local database file, or "postgres" for a remote
+	// Driver is "sqlite" for a local database file or "postgres" for a remote
 	// database. The default is "sqlite".
 	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
 
-	// URIFile is a file holding the PostgreSQL connection URI, such as the
-	// uri key of a CloudNativePG application secret.
+	// URIFile is a file holding the PostgreSQL connection URI. One example is
+	// the uri key of a CloudNativePG application secret.
 	URIFile string `json:"uriFile,omitempty" yaml:"uriFile,omitempty"`
 
-	// Path is the SQLite database file. It must be on local block storage,
-	// since SQLite's write-ahead log does not work on network file systems.
+	// Path is the SQLite database file. It must be on local block storage.
+	// SQLite's write-ahead log does not work on network file systems.
 	Path string `json:"path,omitempty" yaml:"path,omitempty"`
 }
 
@@ -93,7 +92,7 @@ type Server struct {
 	// Timeout bounds one attempt of one exchange with the BMC.
 	Timeout *time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
 
-	// Policy is a custom policy, in place of a template.
+	// Policy is a custom policy used in place of a template.
 	Policy *control.Policy `json:"policy,omitempty" yaml:"policy,omitempty"`
 
 	// Sensors select the temperatures. When set, it replaces the defaults
@@ -106,29 +105,30 @@ type Server struct {
 	// Name identifies the server in logs and metrics.
 	Name string `json:"name" yaml:"name"`
 
-	// Host is the BMC's address, with an optional port.
+	// Host is the BMC's address with an optional port.
 	Host string `json:"host" yaml:"host"`
 
 	// Username is the BMC user name.
 	Username string `json:"username" yaml:"username"`
 
-	// PasswordFile is a file holding the BMC password, such as a mounted
-	// Docker or Kubernetes secret.
+	// PasswordFile is a file holding the BMC password. One example is a
+	// mounted Docker or Kubernetes secret.
 	PasswordFile string `json:"passwordFile,omitempty" yaml:"passwordFile,omitempty"`
 
-	// PasswordVault names the BMC password's key in Vault, in place of
-	// PasswordFile.
+	// PasswordVault names the BMC password's key in Vault. It takes the place
+	// of PasswordFile.
 	PasswordVault *VaultSecret `json:"passwordVault,omitempty" yaml:"passwordVault,omitempty"`
 
-	// Template names a built-in policy, in place of a custom one.
+	// Template names a built-in policy used in place of a custom one.
 	Template string `json:"template,omitempty" yaml:"template,omitempty"`
 
-	// Privilege is the session privilege level: "user", "operator", or
-	// "administrator", the default. Fan commands need administrator, so a
-	// lower level suits only a server in observe mode.
+	// Privilege is the session privilege level. It is "user", "operator", or
+	// "administrator". The default is "administrator". Fan commands need
+	// administrator. A lower level suits only a server in observe mode.
 	Privilege string `json:"privilege,omitempty" yaml:"privilege,omitempty"`
 
-	// CipherSuites are the cipher suites to propose, most preferred first.
+	// CipherSuites are the cipher suites to propose. The most preferred comes
+	// first.
 	CipherSuites []uint8 `json:"cipherSuites,omitempty" yaml:"cipherSuites,omitempty"`
 
 	// Observe decides and records without sending any fan command.
@@ -189,8 +189,8 @@ const (
 	// defaultMaxStepDown is the most the fan speed falls in one step.
 	defaultMaxStepDown = 5
 
-	// defaultReturnMargin is how far below the handoff temperature control
-	// returns, in degrees.
+	// defaultReturnMargin is how many degrees below the handoff temperature
+	// control returns.
 	defaultReturnMargin = 3
 )
 
@@ -206,7 +206,7 @@ var (
 	// a policy.
 	errPolicyChoice = errors.New("set exactly one of template and policy")
 
-	// errQueryInPath reports a database path with a "?", which would start
+	// errQueryInPath reports a database path with a "?". The "?" would start
 	// the driver's connection parameters.
 	errQueryInPath = errors.New("path must not contain \"?\"")
 
@@ -596,8 +596,8 @@ func (s *Server) policy() (control.Policy, error) {
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
-//   - lanplus.Config: the session configuration, without a password when it
-//     is in Vault.
+//   - lanplus.Config: the session configuration. It has no password when the
+//     password is in Vault.
 //   - *vault.Ref: the password's key in Vault, or nil for a file.
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Config, *vault.Ref, error) {
@@ -647,11 +647,11 @@ func (s *Server) session(readFile ReadFile, secrets *vault.Config) (lanplus.Conf
 	return cfg, nil, err
 }
 
-// postgresURI reads the PostgreSQL connection URI from its file, or names
-// its key in Vault.
+// postgresURI finds the PostgreSQL connection URI. It reads the URI from its
+// file or names its key in Vault.
 //
 // Parameters:
-//   - path: the SQLite path, which must not be set.
+//   - path: the SQLite path. It must not be set.
 //   - uri: where the URI comes from.
 //   - readFile: reads the file.
 //   - secrets: the vault block, or nil when there is none.
@@ -679,7 +679,7 @@ func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.C
 //
 // Parameters:
 //   - path: the file, or "" for the default.
-//   - uri: the PostgreSQL URI, which must not be set.
+//   - uri: the PostgreSQL URI. It must not be set.
 //
 // Returns:
 //   - string: the file.

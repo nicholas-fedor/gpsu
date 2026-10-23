@@ -20,7 +20,7 @@ import (
 )
 
 // Page draws the Overview. Who controls each server's fans comes first. The
-// dashboard tabs follow, then the drawn dashboard's widgets on a
+// dashboard tabs follow. The drawn dashboard's widgets come last on a
 // twelve-column grid.
 func Page(page View) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -482,7 +482,7 @@ func widgetInner(widget Widget) templ.Component {
 	})
 }
 
-// widgetBody draws what a widget shows, by its kind.
+// widgetBody draws what a widget shows. Its kind decides how.
 func widgetBody(widget Widget) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -633,8 +633,8 @@ func valueBody(value Value) templ.Component {
 	})
 }
 
-// controlBody draws who controls a server's fans, which live updates
-// replace.
+// controlBody draws who controls a server's fans. Live updates replace
+// it.
 func controlBody(control ui.ControlView) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -685,7 +685,7 @@ func controlBody(control ui.ControlView) templ.Component {
 	})
 }
 
-// eventsBody lists a server's events, newest first.
+// eventsBody lists a server's events from newest to oldest.
 func eventsBody(events []Event) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

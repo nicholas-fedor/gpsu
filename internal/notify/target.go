@@ -26,9 +26,9 @@ import (
 
 // Target is where notifications go.
 type Target struct {
-	// URL is the target's shoutrrr URL, such as
+	// URL is the target's shoutrrr URL such as
 	// "gotify://gotify.example/token?useheader=yes". It holds the target's
-	// credentials, so it is kept secret.
+	// credentials. It is therefore kept secret.
 	URL secret.Secret
 
 	// Name names the target in logs.
@@ -40,12 +40,12 @@ type Target struct {
 
 // Policy limits where targets may send.
 type Policy struct {
-	// Services are the shoutrrr services a target may use, such as "gotify".
+	// Services are the shoutrrr services a target may use such as "gotify".
 	// Empty allows every service.
 	Services []string
 
-	// AllowPrivate permits private network addresses, such as a Gotify
-	// server on the local network.
+	// AllowPrivate permits private network addresses such as a Gotify server
+	// on the local network.
 	AllowPrivate bool
 
 	// AllowLoopback permits the loopback address. Only tests set it. The
@@ -58,7 +58,7 @@ type sender struct {
 	// router sends through the target's shoutrrr service.
 	router *router.ServiceRouter
 
-	// service is the target's shoutrrr service, such as "gotify".
+	// service is the target's shoutrrr service such as "gotify".
 	service string
 
 	// target is the target.
@@ -141,14 +141,14 @@ func newSender(target Target, policy Policy) (*sender, error) {
 	return &sender{router: serviceRouter, service: service, target: target}, nil
 }
 
-// send sends one event, with the params the target's service takes.
+// send sends one event with the params the target's service takes.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - event: the event.
 //
 // Returns:
-//   - error: the send's failure, which never holds the target's URL.
+//   - error: the send's failure. It never holds the target's URL.
 func (s *sender) send(ctx context.Context, event *Event) error {
 	params := types.Params{}
 	params.SetTitle(event.Title)
@@ -169,14 +169,14 @@ func (s *sender) send(ctx context.Context, event *Event) error {
 	return errors.Join(s.router.SendContext(ctx, event.Message, &params)...)
 }
 
-// gotifyExtras returns Gotify's message extras: plain text, and a page to
-// open when the notification is tapped.
+// gotifyExtras returns Gotify's message extras. They ask for plain text and a
+// page to open when the notification is tapped.
 //
 // Parameters:
 //   - link: the page, or "" for none.
 //
 // Returns:
-//   - string: the extras, as JSON.
+//   - string: the extras as JSON.
 func gotifyExtras(link string) string {
 	extras := map[string]any{"client::display": map[string]string{"contentType": "text/plain"}}
 
@@ -216,7 +216,7 @@ func serviceOf(raw secret.Secret) (string, error) {
 }
 
 // httpClient returns the client every HTTP service sends through. It refuses
-// redirects, uses no proxy, and dials only addresses the policy permits.
+// redirects and uses no proxy. It dials only addresses the policy permits.
 //
 // Parameters:
 //   - policy: where targets may send.
@@ -235,8 +235,8 @@ func httpClient(policy Policy) *http.Client {
 	}
 }
 
-// dialer returns a dialer that checks each address after it is resolved, so
-// a name that resolves to a refused address is caught too.
+// dialer returns a dialer that checks each address after it is resolved. A
+// name that resolves to a refused address is then caught too.
 //
 // Parameters:
 //   - policy: where targets may send.
@@ -252,16 +252,16 @@ func dialer(policy Policy) *net.Dialer {
 	}
 }
 
-// checkAddress refuses an address targets may not reach: loopback,
-// link-local, multicast, and unspecified addresses always, and private ones
-// unless the policy permits them.
+// checkAddress refuses an address targets may not reach. It always refuses
+// loopback, link-local, multicast, and unspecified addresses. It refuses
+// private ones unless the policy permits them.
 //
 // Parameters:
 //   - address: the host and port being dialed.
 //   - policy: where targets may send.
 //
 // Returns:
-//   - error: [ErrRefusedAddress] for a refused address, or one that does not
+//   - error: [ErrRefusedAddress] for a refused address or one that does not
 //     parse.
 func checkAddress(address string, policy Policy) error {
 	host, _, err := net.SplitHostPort(address)

@@ -59,7 +59,7 @@ type whoami struct {
 	CSRFToken string `json:"csrfToken"`
 }
 
-// reply is a response, its body already read and closed.
+// reply is a response whose body is already read and closed.
 type reply struct {
 	// Header are the response's headers.
 	Header http.Header
@@ -87,7 +87,7 @@ type fixture struct {
 	// users decides who gets in.
 	users *users.Service
 
-	// cookies are the browser's cookies, by name.
+	// cookies are the browser's cookies by name.
 	cookies map[string]string
 }
 
@@ -113,7 +113,7 @@ func newFixture(t *testing.T) *fixture {
 	return newFixtureAt(t, siteURL)
 }
 
-// newFixtureAt returns a fixture at a public URL, with the identity
+// newFixtureAt returns a fixture at a public URL. It has the identity
 // provider and no local accounts.
 //
 // Parameters:
@@ -192,7 +192,7 @@ func newFixtureWith(t *testing.T, site string, withProvider bool, local Local) *
 	}
 }
 
-// do sends a request with the browser's cookies, keeping any it sets.
+// do sends a request with the browser's cookies. It keeps any it sets.
 //
 // Parameters:
 //   - t: the test.
@@ -238,7 +238,7 @@ func (f *fixture) do(t *testing.T, method, target string, header http.Header, fo
 	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(read)
 }
 
-// signIn signs a browser in with groups, landing on next.
+// signIn signs a browser in with groups. The browser lands on next.
 //
 // Parameters:
 //   - t: the test.
@@ -303,8 +303,8 @@ func (f *fixture) bearer(t *testing.T, subject string, groups ...string) http.He
 	return http.Header{"Authorization": {"Bearer " + token}}
 }
 
-// TestSecureCookies covers the session cookie: secure only when gpsu is
-// reached over HTTPS, and never readable by scripts.
+// TestSecureCookies covers the session cookie. It is secure only when gpsu is
+// reached over HTTPS. Scripts can never read it.
 func TestSecureCookies(t *testing.T) {
 	t.Parallel()
 

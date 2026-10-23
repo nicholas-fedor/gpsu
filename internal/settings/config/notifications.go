@@ -17,29 +17,30 @@ import (
 // NotificationSettings say where gpsu sends notifications and what they may
 // reach.
 type NotificationSettings struct {
-	// AllowPrivateNetworks lets targets reach private addresses, such as a
+	// AllowPrivateNetworks lets targets reach private addresses such as a
 	// Gotify server on the local network. It defaults to true. Loopback and
 	// link-local addresses are always refused.
 	AllowPrivateNetworks *bool `json:"allowPrivateNetworks,omitempty" yaml:"allowPrivateNetworks,omitempty"`
 
-	// Services are the shoutrrr services targets may use, such as gotify.
-	// Empty allows every service.
+	// Services are the shoutrrr services targets may use such as gotify. Empty
+	// allows every service.
 	Services []string `json:"services,omitempty" yaml:"services,omitempty"`
 
-	// KeyVault names the key's key in Vault, in place of KeyFile.
+	// KeyVault names the key's key in Vault. It takes the place of KeyFile.
 	KeyVault *VaultSecret `json:"keyVault,omitempty" yaml:"keyVault,omitempty"`
 
-	// KeyFile is a file holding the key that seals targets set in the web
-	// UI. The key is at least 32 random characters, such as from openssl
-	// rand -base64 48. Without it, the web UI cannot add or change targets.
+	// KeyFile is a file holding the key that seals targets set in the web UI.
+	// The key is at least 32 random characters. One source is openssl rand
+	// -base64 48. Without a key, the web UI cannot add or change targets.
 	KeyFile string `json:"keyFile,omitempty" yaml:"keyFile,omitempty"`
 
 	// PreviousKeyFiles are files holding keys that sealed older targets.
 	// Targets sealed under one are sealed again under the key when gpsu
-	// starts, so a key can be rotated.
+	// starts. That way a key can be rotated.
 	PreviousKeyFiles []string `json:"previousKeyFiles,omitempty" yaml:"previousKeyFiles,omitempty"`
 
-	// PreviousKeyVault names previous keys in Vault, beside PreviousKeyFiles.
+	// PreviousKeyVault names previous keys in Vault. It adds to
+	// PreviousKeyFiles.
 	PreviousKeyVault []VaultSecret `json:"previousKeyVault,omitempty" yaml:"previousKeyVault,omitempty"`
 
 	// Targets are where notifications go.
@@ -48,19 +49,19 @@ type NotificationSettings struct {
 
 // NotificationTarget is one place notifications go.
 type NotificationTarget struct {
-	// URLVault names the target's shoutrrr URL's key in Vault, in place of
-	// URLFile.
+	// URLVault names the target's shoutrrr URL's key in Vault. It takes the
+	// place of URLFile.
 	URLVault *VaultSecret `json:"urlVault,omitempty" yaml:"urlVault,omitempty"`
 
 	// URLFile is a file holding the target's shoutrrr URL. The URL holds the
-	// target's credentials, so it is kept like any other secret.
+	// target's credentials. It is kept like any other secret.
 	URLFile string `json:"urlFile,omitempty" yaml:"urlFile,omitempty"`
 
 	// Name names the target in logs.
 	Name string `json:"name" yaml:"name"`
 
-	// MinSeverity is the least urgent event the target receives: info, the
-	// default, warning, or critical.
+	// MinSeverity is the least urgent event the target receives. It is info,
+	// warning, or critical. The default is info.
 	MinSeverity string `json:"minSeverity,omitempty" yaml:"minSeverity,omitempty"`
 }
 
@@ -69,8 +70,8 @@ type Notifications struct {
 	// Targets are where notifications go.
 	Targets []Notification
 
-	// Keys seal targets set in the web UI, the current one first. Without
-	// any, the web UI cannot change targets.
+	// Keys seal targets set in the web UI. The current one comes first.
+	// Without any, the web UI cannot change targets.
 	Keys []Secret
 
 	// Policy limits where targets may send.
@@ -79,16 +80,16 @@ type Notifications struct {
 
 // Notification is one resolved target.
 type Notification struct {
-	// URLRef is the target's URL in Vault, which gpsu reads when it starts.
-	// It is nil when the URL came from a file.
+	// URLRef is the target's URL in Vault. gpsu reads it when it starts. It is
+	// nil when the URL came from a file.
 	URLRef *vault.Ref
 
-	// Target is the target, without its URL when that is in Vault.
+	// Target is the target. It has no URL when the URL is in Vault.
 	Target notify.Target
 }
 
-// Secret is a resolved secret: its value read from a file, or its key in
-// Vault, which gpsu reads when it starts.
+// Secret is a resolved secret. It holds its value read from a file or its key
+// in Vault. gpsu reads a key in Vault when it starts.
 type Secret struct {
 	// Ref is the secret's key in Vault, or nil when its value came from a
 	// file.
@@ -155,7 +156,7 @@ func (s *NotificationSettings) Resolve(readFile ReadFile, secrets *vault.Config)
 	return resolved, nil
 }
 
-// keyRefs names the key and the previous keys, the key first.
+// keyRefs names the key and the previous keys. The key comes first.
 //
 // Returns:
 //   - []secretRef: the references. The first is the key, set or not.
@@ -189,8 +190,8 @@ func (s *NotificationSettings) keyRefs() []secretRef {
 //   - secrets: the vault block, or nil when there is none.
 //
 // Returns:
-//   - []Secret: the keys, the current one first, or nil without a key.
-//   - error: [ErrInvalidSetting] for previous keys without a key, or a key
+//   - []Secret: the keys with the current one first, or nil without a key.
+//   - error: [ErrInvalidSetting] for previous keys without a key or for a key
 //     that cannot be read or is too short.
 func (s *NotificationSettings) keys(readFile ReadFile, secrets *vault.Config) ([]Secret, error) {
 	refs := s.keyRefs()
@@ -226,7 +227,7 @@ func (s *NotificationSettings) keys(readFile ReadFile, secrets *vault.Config) ([
 // resolve validates one target and reads its URL from its file.
 //
 // Parameters:
-//   - key: the target's setting, for errors.
+//   - key: the target's setting that errors name.
 //   - readFile: reads the URL file.
 //   - secrets: the vault block, or nil when there is none.
 //   - policy: where targets may send.

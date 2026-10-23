@@ -65,7 +65,7 @@ type Auditor interface {
 	Audit(ctx context.Context, event store.Event) error
 }
 
-// Cache holds stored state in memory, which a restore must drop.
+// Cache holds stored state in memory. A restore must drop it.
 type Cache interface {
 	// Forget drops what the cache holds.
 	Forget()
@@ -133,10 +133,10 @@ const (
 	// extension ends every backup's file name.
 	extension = ".gpsu"
 
-	// idLayout formats when a backup was made, in its ID.
+	// idLayout formats when a backup was made for use in its ID.
 	idLayout = "20060102T150405Z"
 
-	// filePerm lets only gpsu read a backup, which holds email addresses and
+	// filePerm lets only gpsu read a backup. A backup holds email addresses and
 	// token hashes.
 	filePerm = 0o600
 
@@ -150,7 +150,7 @@ const (
 	actionRestored = "backup-restored"
 
 	// actionDownloaded is a backup downloaded. It holds email addresses and
-	// token hashes, so who takes a copy is recorded.
+	// token hashes. Who takes a copy is therefore recorded.
 	actionDownloaded = "backup-downloaded"
 
 	// keyError is the log key of an error.
@@ -166,7 +166,7 @@ var (
 	ErrNewerSchema = errors.New("backup: made by a newer gpsu")
 )
 
-// idPattern matches a backup's ID, so no request can name another file.
+// idPattern matches a backup's ID. No request can then name another file.
 var idPattern = regexp.MustCompile(`^\d{8}T\d{6}Z-[a-z-]+$`)
 
 // New returns a service.
@@ -226,7 +226,7 @@ func (s *Service) Create(ctx context.Context, kind Kind) (Backup, error) {
 // Parameters:
 //   - ctx: cancellation.
 //   - actor: the admin who downloads it.
-//   - id: the backup's ID, from [Service.List].
+//   - id: the backup's ID from [Service.List].
 //
 // Returns:
 //   - []byte: the file.
@@ -243,7 +243,7 @@ func (s *Service) Download(ctx context.Context, actor, id string) ([]byte, error
 }
 
 // Import checks an uploaded file is a backup this gpsu can read and keeps it
-// in the directory, so it can be restored like any other. The kept copy is
+// in the directory. It can then be restored like any other. The kept copy is
 // marked as uploaded. Its creation time stays the time its state was taken.
 //
 // Parameters:
@@ -271,8 +271,8 @@ func (s *Service) Import(reader io.Reader) (Backup, error) {
 	return s.describe(id)
 }
 
-// List returns the backups in the directory, newest first. A file that cannot
-// be read is left out.
+// List returns the backups in the directory with the newest first. A file that
+// cannot be read is left out.
 //
 // Returns:
 //   - []Backup: the backups.
@@ -309,7 +309,7 @@ func (s *Service) List() ([]Backup, error) {
 // Load reads a backup in the directory.
 //
 // Parameters:
-//   - id: the backup's ID, from [Service.List].
+//   - id: the backup's ID from [Service.List].
 //
 // Returns:
 //   - File: the backup.
@@ -323,10 +323,10 @@ func (s *Service) Load(id string) (File, error) {
 	return Decode(bytes.NewReader(data))
 }
 
-// Raw returns a backup's file as it is stored, for a download.
+// Raw returns a backup's file as it is stored for a download to serve.
 //
 // Parameters:
-//   - id: the backup's ID, from [Service.List].
+//   - id: the backup's ID from [Service.List].
 //
 // Returns:
 //   - []byte: the file.
@@ -349,8 +349,8 @@ func (s *Service) Raw(id string) ([]byte, error) {
 }
 
 // Restore applies sections of a backup. It first backs up the state it
-// replaces, so the restore can be undone. It then drops every cache of stored
-// state and records the restore in the audit log.
+// replaces. The restore can then be undone. It then drops every cache of
+// stored state and records the restore in the audit log.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -387,7 +387,7 @@ func (s *Service) Restore(ctx context.Context, actor string, file *File, section
 	return before, nil
 }
 
-// audit records an action in the audit log, logging a failure to record it.
+// audit records an action in the audit log. It logs a failure to record it.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -452,8 +452,7 @@ func (s *Service) prune() {
 	}
 }
 
-// write writes a backup whole or not at all, so a backup is never half
-// written.
+// write writes a backup whole or not at all. A backup is never half written.
 //
 // Parameters:
 //   - id: the backup's ID.
@@ -481,7 +480,7 @@ func (s *Service) write(id string, file *File) error {
 //   - sections: the sections.
 //
 // Returns:
-//   - string: their names, such as "users, settings".
+//   - string: their names such as "users, settings".
 func sectionNames(sections store.Sections) string {
 	var names []string
 

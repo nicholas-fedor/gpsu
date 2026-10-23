@@ -27,7 +27,7 @@ type Config struct {
 	// Auth says how to log in.
 	Auth Auth
 
-	// Address is Vault's URL, such as "https://vault.example:8200".
+	// Address is Vault's URL such as "https://vault.example:8200".
 	Address string
 
 	// Namespace is the namespace to work in, or "" for the root.
@@ -44,7 +44,7 @@ type Config struct {
 	// Timeout bounds each request. Zero means [DefaultTimeout].
 	Timeout time.Duration
 
-	// AllowHTTP permits an http:// address, such as a Vault Agent listener
+	// AllowHTTP permits an http:// address such as a Vault Agent listener
 	// on the loopback address.
 	AllowHTTP bool
 }
@@ -64,8 +64,9 @@ type Auth struct {
 	// Role is the role to log in as. Kubernetes and JWT auth need it.
 	Role string
 
-	// TokenFile holds a JWT for Kubernetes and JWT auth, or a Vault token
-	// for token auth. It is read at each login, so a rotated one is used.
+	// TokenFile holds a JWT for Kubernetes and JWT auth. For token auth it
+	// holds a Vault token. It is read at each login. A rotated one is
+	// therefore used.
 	TokenFile string
 
 	// RoleID is AppRole's role ID.
@@ -89,7 +90,7 @@ type setting struct {
 
 // Ref names one key of a KV version 2 secret.
 type Ref struct {
-	// Mount is where the KV engine is mounted, such as "secret".
+	// Mount is where the KV engine is mounted such as "secret".
 	Mount string
 
 	// Path is the secret's path within the mount.
@@ -127,14 +128,14 @@ const (
 	// MethodKubernetes logs in with the pod's service account token.
 	MethodKubernetes Method = "kubernetes"
 
-	// MethodJWT logs in with a JWT, such as a projected service account
+	// MethodJWT logs in with a JWT such as a projected service account
 	// token checked against the cluster's keys.
 	MethodJWT Method = "jwt"
 
 	// MethodAppRole logs in with a role ID and a secret ID.
 	MethodAppRole Method = "approle"
 
-	// MethodToken uses a Vault token from a file, such as one Vault Agent
+	// MethodToken uses a Vault token from a file such as one Vault Agent
 	// keeps fresh.
 	MethodToken Method = "token"
 )
@@ -150,14 +151,14 @@ const (
 	// leaseShare is the share of a token's lease after which it is replaced.
 	leaseShare = 2
 
-	// leaseParts divides a lease into parts, of which leaseShare pass before
-	// the token is replaced.
+	// leaseParts divides a lease into parts. The token is replaced once
+	// leaseShare of them pass.
 	leaseParts = 3
 )
 
 // Errors a request can return.
 var (
-	// ErrForbidden reports a request Vault refused, even after a fresh login.
+	// ErrForbidden reports a request Vault refused even after a fresh login.
 	ErrForbidden = errors.New("vault: permission denied")
 
 	// ErrNotFound reports a secret or version that does not exist.
@@ -209,7 +210,7 @@ func New(cfg Config) (*Client, error) {
 }
 
 // Close revokes the client's token when it logged in for one. A token from a
-// file belongs to whoever wrote it, so it is left alone.
+// file belongs to whoever wrote it. Close leaves it alone.
 //
 // Parameters:
 //   - ctx: cancellation for the request.
@@ -274,8 +275,8 @@ func (c *Client) Secret(ref Ref) Secret {
 	return Secret{client: c, ref: ref}
 }
 
-// authorized sends a request with a token. A refused token gets one fresh
-// login and one retry, since an expired or revoked token is refused too.
+// authorized sends a request with a token. A refused token may only have
+// expired or been revoked. It gets one fresh login and one retry.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -306,10 +307,10 @@ func (c *Client) authorized(ctx context.Context, method, path string) ([]byte, e
 	return c.do(ctx, method, path, token, nil)
 }
 
-// currentToken returns a good token, logging in for a new one when needed.
-// A token from a file is read again each time, so the file's writer can
-// replace it. The lock guards only the token itself, never a request, so a
-// caller's deadline bounds every wait.
+// currentToken returns a good token. It logs in for a new one when needed.
+// A token from a file is read again each time. The file's writer can
+// therefore replace it. The lock guards only the token itself and never a
+// request. A caller's deadline therefore bounds every wait.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -399,8 +400,8 @@ func (c *Client) do(ctx context.Context, method, path string, token secret.Secre
 	return read, statusError(response.StatusCode, read)
 }
 
-// forget drops a token Vault refused, unless another request already
-// replaced it.
+// forget drops a token Vault refused. It does nothing when another request
+// already replaced it.
 //
 // Parameters:
 //   - refused: the token.
@@ -541,7 +542,7 @@ func (a Auth) mount() string {
 	return string(a.Method)
 }
 
-// payload returns the login request's body, reading the credential's file.
+// payload returns the login request's body. It reads the credential's file.
 //
 // Parameters:
 //   - ctx: cancellation for reading the file.
@@ -574,7 +575,7 @@ func (a Auth) payload(ctx context.Context) (map[string]string, error) {
 //   - name: the file.
 //
 // Returns:
-//   - secret.Secret: the credential, without surrounding space.
+//   - secret.Secret: the credential without surrounding space.
 //   - error: a file that cannot be read or is empty.
 func (a Auth) readFile(ctx context.Context, name string) (secret.Secret, error) {
 	value, err := secret.File{Read: a.Read, Path: name}.Resolve(ctx)
@@ -641,7 +642,7 @@ func escapeSegments(path string) (string, error) {
 	return strings.Join(segments, "/"), nil
 }
 
-// noRedirects refuses redirects, so a token never follows one elsewhere.
+// noRedirects refuses redirects. A token then never follows one elsewhere.
 //
 // Parameters:
 //   - request: the redirected request.
@@ -657,10 +658,10 @@ func noRedirects(*http.Request, []*http.Request) error {
 //
 // Parameters:
 //   - status: the status code.
-//   - body: the response body, for Vault's messages.
+//   - body: the response body that holds Vault's messages.
 //
 // Returns:
-//   - error: nil for success, otherwise the matching error.
+//   - error: the matching error, or nil for success.
 func statusError(status int, body []byte) error {
 	if status >= http.StatusOK && status < http.StatusMultipleChoices {
 		return nil
@@ -683,7 +684,7 @@ func statusError(status int, body []byte) error {
 	}
 }
 
-// transportFor returns the HTTP transport, trusting only the configured CA
+// transportFor returns the HTTP transport. It trusts only the configured CA
 // when one is set.
 //
 // Parameters:

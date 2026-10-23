@@ -24,12 +24,12 @@ type Preview struct {
 	// Users is what restoring the users would change.
 	Users UserChanges
 
-	// DashboardsGone counts the dashboards made since the backup, which a
-	// restore removes.
+	// DashboardsGone counts the dashboards made since the backup. A restore
+	// removes them.
 	DashboardsGone int
 
-	// TokensGone counts the API tokens made since the backup, which stop
-	// working after a restore.
+	// TokensGone counts the API tokens made since the backup. They stop working
+	// after a restore.
 	TokensGone int
 
 	// Dashboards counts the backup's dashboards.
@@ -41,24 +41,24 @@ type Preview struct {
 
 // CurveChanges are what restoring the curves would change.
 type CurveChanges struct {
-	// Changes say, for each server whose curve would change, what it runs
-	// then.
+	// Changes say what each server would run after the restore. They cover
+	// only servers whose curve would change.
 	Changes []string
 
 	// Revisions counts the backup's revisions.
 	Revisions int
 
-	// Gone counts the revisions made since the backup, which a restore
-	// removes.
+	// Gone counts the revisions made since the backup. A restore removes them.
 	Gone int
 
-	// Fresh reports that gpsu has no revisions now, as on a new deployment.
+	// Fresh reports that gpsu has no revisions now. That is the case on a new
+	// deployment.
 	Fresh bool
 }
 
 // UserChanges are what restoring the users would change.
 type UserChanges struct {
-	// Changes say, for each user whose role or state goes back, what changes.
+	// Changes say what changes for each user whose role or state goes back.
 	Changes []string
 
 	// Count counts the backup's users.
@@ -126,15 +126,15 @@ func curvesPreview(current, restored *store.Curves) *CurveChanges {
 	}
 }
 
-// runningChanges says, for each server whose running revision a restore
-// would change, what it runs then.
+// runningChanges says what each server would run after a restore. It covers
+// only servers whose running revision the restore would change.
 //
 // Parameters:
 //   - current: the states now.
 //   - restored: the backup's states.
 //
 // Returns:
-//   - []string: the changes, by server name.
+//   - []string: the changes by server name.
 func runningChanges(current, restored []store.CurveState) []string {
 	running := func(states []store.CurveState) map[string]int64 {
 		ids := make(map[string]int64, len(states))
@@ -203,7 +203,8 @@ func countMissing[T any](current, restored []T, key func(T) string) int {
 //   - user: the user.
 //
 // Returns:
-//   - string: the role set in gpsu, or else the one their groups give.
+//   - string: the role set in gpsu. Without one it is the role their groups
+//     give.
 func roleOf(user *store.User) string {
 	if user.RoleOverride != "" {
 		return user.RoleOverride
@@ -220,7 +221,7 @@ func roleOf(user *store.User) string {
 //   - restored: the backup's settings.
 //
 // Returns:
-//   - []string: the names, sorted.
+//   - []string: the names in sorted order.
 func settingsChanged(current, restored []store.Setting) []string {
 	now := make(map[string]string, len(current))
 	for _, setting := range current {
@@ -295,7 +296,7 @@ func usersPreview(current, restored []store.User, actor string) UserChanges {
 	return changes
 }
 
-// nameOf returns a stored user's name, or their subject without one.
+// nameOf returns a stored user's name. A user without one gets their subject.
 //
 // Parameters:
 //   - user: the user.
@@ -310,7 +311,7 @@ func nameOf(user *store.User) string {
 	return user.Name
 }
 
-// roleName names a role, or says there is none.
+// roleName names a role or says there is none.
 //
 // Parameters:
 //   - role: the role, or "".

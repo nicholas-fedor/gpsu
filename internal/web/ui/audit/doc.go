@@ -3,7 +3,7 @@
 
 // Package audit draws the Audit log page.
 //
-// The page lists the audit log's events, newest first. Filters narrow them by
-// action, server, who, date, and detail. One event's details show beside the
-// list, and the list exports as CSV or JSON.
+// The page lists the audit log's events from newest to oldest. Filters narrow
+// them by action, server, who, date, and detail. One event's details show
+// beside the list. The list exports as CSV or JSON.
 package audit

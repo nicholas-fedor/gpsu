@@ -22,7 +22,7 @@ type terminal struct {
 	// err fails every read when set.
 	err error
 
-	// lines are what the user types, in order.
+	// lines are what the user types in order.
 	lines []string
 
 	// prompts are the prompts shown.
@@ -53,9 +53,8 @@ func (t *terminal) ReadSecret(prompt string) (secret.Secret, error) {
 	return secret.Secret(line), nil
 }
 
-// TestInputPiped covers a password piped in. Its first line is hashed
-// without the line ending, and spaces inside it are kept. Empty input is
-// refused.
+// TestInputPiped covers a password piped in. Its first line is hashed without
+// the line ending. Spaces inside it are kept. Empty input is refused.
 func TestInputPiped(t *testing.T) {
 	t.Parallel()
 
@@ -71,7 +70,7 @@ func TestInputPiped(t *testing.T) {
 }
 
 // TestInputTerminal covers a password typed at a terminal. It is asked for
-// twice. Two that differ are refused, and so is a failed read.
+// twice. Two that differ are refused. So is a failed read.
 func TestInputTerminal(t *testing.T) {
 	t.Parallel()
 
@@ -91,7 +90,7 @@ func TestInputTerminal(t *testing.T) {
 	require.ErrorIs(t, err, errTyping)
 }
 
-// TestConsole covers the process's terminal over a file, which is not a
+// TestConsole covers the process's terminal over a file. A file is not a
 // terminal. Reading from it fails and still ends the prompt's line.
 func TestConsole(t *testing.T) {
 	t.Parallel()

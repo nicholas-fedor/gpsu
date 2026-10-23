@@ -78,7 +78,7 @@
 # Defines the scope of packages to process for mock generation
 # Default: null
 packages:
-  # Top-level internal directory, recursively includes all subpackages
+  # Top-level internal directory. It recursively includes all subpackages.
   github.com/nicholas-fedor/gpsu/internal: {}
 
 # Generate mocks for all exported interfaces within specified packages or directories.

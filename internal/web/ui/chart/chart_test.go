@@ -17,8 +17,8 @@ import (
 // start is the first time of the test charts.
 var start = time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
 
-// testChart is a day of hourly control temperatures and fan speeds, with
-// the readings between 10:00 and 13:00 missing.
+// testChart is a day of hourly control temperatures and fan speeds. The
+// readings between 10:00 and 13:00 are missing.
 //
 // Returns:
 //   - Chart: the chart.
@@ -45,7 +45,7 @@ func testChart() Chart {
 	return chart
 }
 
-// TestNiceScale covers axis ranges widened to round ticks, and a flat range
+// TestNiceScale covers axis ranges widened to round ticks and a flat range
 // opened up.
 func TestNiceScale(t *testing.T) {
 	t.Parallel()
@@ -76,9 +76,9 @@ func TestFormatValue(t *testing.T) {
 	}
 }
 
-// TestLayout covers a chart's geometry. Each unit gets an axis, and the
-// second sits on the right. Lines break where readings are missing. Each step
-// with readings gets a hover slot.
+// TestLayout covers a chart's geometry. Each unit gets an axis. The second
+// sits on the right. Lines break where readings are missing. Each step with
+// readings gets a hover slot.
 func TestLayout(t *testing.T) {
 	t.Parallel()
 

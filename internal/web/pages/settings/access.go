@@ -21,7 +21,7 @@ import (
 
 // Access reads and changes what each role may do.
 type Access interface {
-	// Reset drops every change, back to the defaults.
+	// Reset drops every change and goes back to the defaults.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -59,7 +59,7 @@ type group struct {
 	// label names it.
 	label string
 
-	// capabilities are its capabilities, in order.
+	// capabilities are its capabilities in order.
 	capabilities []access.Capability
 }
 
@@ -75,7 +75,7 @@ const (
 	fieldSeries = "series"
 )
 
-// groups are the access table's groups, in order. Each capability is in one.
+// groups are the access table's groups in order. Each capability is in one.
 var groups = []group{
 	{label: "Dashboards", capabilities: []access.Capability{
 		access.SeeSharedDashboards, access.BuildDashboards, access.ShareDashboards,
@@ -301,8 +301,8 @@ func rangeRow(viewer, operator *access.Policy) settingsUI.Row {
 	}
 }
 
-// settingsOf reads the Access form. A switch left off is sent as nothing, so
-// every switch the form shows is read as on or off.
+// settingsOf reads the Access form. A switch left off is sent as nothing. That
+// is why every switch the form shows is read as on or off.
 //
 // Parameters:
 //   - c: the request.

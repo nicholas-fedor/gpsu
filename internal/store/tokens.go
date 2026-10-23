@@ -19,11 +19,11 @@ type Token struct {
 	// Expires is when it ends.
 	Expires time.Time
 
-	// LastUsed is when it was last used, to within a minute. It is zero for
-	// never.
+	// LastUsed is when it was last used. It is exact to within a minute. It
+	// is zero for never.
 	LastUsed time.Time
 
-	// ID identifies it, and is the token's public part.
+	// ID identifies it. It is the token's public part.
 	ID string
 
 	// Subject is its owner.
@@ -36,7 +36,7 @@ type Token struct {
 	SecretHash []byte
 }
 
-// tokenColumns are a token's columns, in Token's scan order.
+// tokenColumns are a token's columns in Token's scan order.
 const tokenColumns = "id, subject, name, secret_hash, created_ms, expires_ms, last_used_ms"
 
 // CreateToken stores a new token.
@@ -86,7 +86,7 @@ func (s *Store) DeleteToken(ctx context.Context, id string) error {
 //   - id: the token's ID.
 //
 // Returns:
-//   - Token: the token, which may be expired.
+//   - Token: the token. It may be expired.
 //   - bool: false when there is no such token.
 //   - error: a failed query.
 func (s *Store) Token(ctx context.Context, id string) (Token, bool, error) {
@@ -104,7 +104,8 @@ func (s *Store) Token(ctx context.Context, id string) (Token, bool, error) {
 	return token, true, nil
 }
 
-// Tokens returns a user's tokens that have not expired, newest first.
+// Tokens returns a user's tokens that have not expired. They come newest
+// first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -143,7 +144,8 @@ func (s *Store) Tokens(ctx context.Context, subject string, now time.Time) ([]To
 	return tokens, nil
 }
 
-// TouchToken records that a token was used, at most once per minute.
+// TouchToken records that a token was used. It writes at most once per
+// minute.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -165,7 +167,7 @@ func (s *Store) TouchToken(ctx context.Context, id string, now time.Time) error 
 // scanToken reads a token's columns.
 //
 // Parameters:
-//   - row: the row, from a query selecting tokenColumns.
+//   - row: a row from a query that selects tokenColumns.
 //
 // Returns:
 //   - Token: the token.

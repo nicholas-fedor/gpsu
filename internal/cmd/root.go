@@ -29,11 +29,11 @@ import (
 // RunE and returns errors instead of exiting.
 //
 // Each subcommand lives in its own package under internal/cmd and exposes a
-// single constructor, so the tree is assembled here and nowhere else.
+// single constructor. The tree is assembled here and nowhere else.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for every subcommand.
-//   - deps: process dependencies, including streams.
+//   - deps: process dependencies including streams.
 //
 // Returns:
 //   - *cobra.Command: the root command.
@@ -43,8 +43,8 @@ func NewRoot(ctx context.Context, deps Dependencies) *cobra.Command {
 		Short: "Fan control for Dell PowerEdge servers over IPMI",
 		Long: `gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
 their own temperature sensors. It talks to each server's iDRAC over
-IPMI-over-LAN. It runs anywhere that can reach the iDRAC, such as a
-container.
+IPMI-over-LAN. It runs in a container or anywhere else that can reach the
+iDRAC.
 
 When gpsu cannot read the sensors or a temperature crosses a configured
 limit, it hands fan control back to the iDRAC.`,
@@ -57,7 +57,7 @@ gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idr
 # Control the fans of every server in /etc/gpsu/config.yaml.
 gpsu serve
 
-# Sign in to a running gpsu, then show who controls each server's fans.
+# Sign in to a running gpsu. Then show who controls each server's fans.
 gpsu login --server https://gpsu.example
 gpsu status
 
@@ -87,16 +87,16 @@ gpsu version`,
 
 // DocRoot returns the command tree for documentation generation.
 //
-// The documentation generator reads command metadata only, so the tree carries
-// no dependencies: every run function is closed over but never invoked.
-// Building the real tree here keeps the documented surface identical to the
-// shipped one.
+// The documentation generator reads command metadata only. The tree therefore
+// carries no dependencies. Every run function is closed over but never
+// invoked. Building the real tree here keeps the documented surface identical
+// to the shipped one.
 //
 // Parameters:
 //   - ctx: context for the tree. The generator never executes it.
 //
 // Returns:
-//   - *cobra.Command: the root command, safe to introspect.
+//   - *cobra.Command: the root command. It is safe to introspect.
 func DocRoot(ctx context.Context) *cobra.Command {
 	return NewRoot(ctx, Dependencies{
 		Stdout:      nil,
@@ -134,7 +134,8 @@ func runHelp(command *cobra.Command, _ []string) error {
 
 // silence stops cobra from printing usage or errors on failure.
 //
-// Cobra checks the root value for every subcommand, so this is set once.
+// Cobra checks the root value for every subcommand. This is therefore set
+// once.
 //
 // Parameters:
 //   - command: command that should stay quiet on error.

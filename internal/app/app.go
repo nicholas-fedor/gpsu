@@ -35,7 +35,7 @@ const (
 // Run executes one gpsu invocation with the process arguments.
 //
 // Parameters:
-//   - ctx: cancellation and deadline, including signal shutdown.
+//   - ctx: cancellation and deadline including signal shutdown.
 //
 // Returns:
 //   - int: process status code.
@@ -45,8 +45,8 @@ func Run(ctx context.Context) int {
 
 // execute runs one gpsu invocation with explicit arguments and streams.
 //
-// Run passes the process values. Tests pass their own, so the command tree
-// never sees the test binary's flags.
+// Run passes the process values. Tests pass their own. That way the command
+// tree never sees the test binary's flags.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.

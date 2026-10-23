@@ -92,9 +92,9 @@ func chartWidget(span access.Range, metrics ...store.Metric) *dashboards.Widget 
 }
 
 // TestBuildReadings covers chart and value widgets. They are drawn from the
-// readings in the user's units. They are cut to the role's range with a
-// notice. They are hidden when the role may chart none of their metrics, and
-// empty before any readings.
+// readings in the user's units. They are cut to the role's range with a notice.
+// They are hidden when the role may chart none of their metrics. They are empty
+// before any readings.
 func TestBuildReadings(t *testing.T) {
 	t.Parallel()
 
@@ -286,7 +286,7 @@ func TestBuildControl(t *testing.T) {
 	}
 }
 
-// TestHelpers covers naming ranges and series, and titles.
+// TestHelpers covers naming ranges, series, and titles.
 func TestHelpers(t *testing.T) {
 	t.Parallel()
 

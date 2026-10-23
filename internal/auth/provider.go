@@ -12,7 +12,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 )
 
-// provider is one issuer's provider, discovered on first use.
+// provider is one issuer's provider. It is discovered on first use.
 type provider struct {
 	// triedAt is when discovery last failed.
 	triedAt time.Time

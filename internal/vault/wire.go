@@ -24,7 +24,7 @@ type loginAuth struct {
 	// ClientToken is the Vault token.
 	ClientToken string `json:"client_token"` //nolint:tagliatelle // Vault's wire format.
 
-	// LeaseDuration is the token's lifetime, in seconds.
+	// LeaseDuration is the token's lifetime in seconds.
 	LeaseDuration int64 `json:"lease_duration"` //nolint:tagliatelle // Vault's wire format.
 }
 
@@ -143,8 +143,8 @@ func decodeKV(body []byte, key string) (secret.Secret, int, error) {
 	return secret.Secret(text), response.Data.Metadata.Version, nil
 }
 
-// decodeErrors returns Vault's error messages from an error body, joined and
-// cut short. A body that does not decode gives "".
+// decodeErrors returns Vault's error messages from an error body. It joins
+// them and cuts them short. A body that does not decode gives "".
 //
 // Parameters:
 //   - body: the response body.

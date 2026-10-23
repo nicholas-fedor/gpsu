@@ -11,13 +11,13 @@ type Access struct {
 	// Error explains a change that failed, or is "".
 	Error string
 
-	// CSRFToken is the session's token, sent with every form.
+	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
-	// Groups are the capabilities, in groups.
+	// Groups are the capabilities in groups.
 	Groups []Group
 
 	// Limits are the limits on non-admins.

@@ -8,12 +8,12 @@ import (
 	"fmt"
 )
 
-// Profiling serves Go's profiler, pprof, for diagnosing gpsu itself. Both
-// ways stay off unless set.
+// Profiling serves the pprof profiler to diagnose gpsu itself. Both ways stay
+// off unless set.
 type Profiling struct {
-	// Listen serves pprof on a listener of its own, such as "127.0.0.1:6060".
-	// It has no sign-in, so it must never be reachable beyond the host. Empty
-	// serves none.
+	// Listen serves pprof on a listener of its own at this address. One
+	// example is "127.0.0.1:6060". It has no sign-in. It must never be
+	// reachable beyond the host. Empty serves none.
 	Listen string `json:"listen" yaml:"listen"`
 
 	// API serves pprof to admins under /api/v1/debug/pprof. It needs the api
