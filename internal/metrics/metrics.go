@@ -229,8 +229,17 @@ func (r *Recorder) recordReadings(server string, sample *control.Sample) {
 		r.powerWatts.Delete(labels)
 	}
 
-	r.controlTemp.With(labels).Set(sample.Decision.ControlTemp)
-	r.policyPercent.With(labels).Set(sample.Decision.Percent)
+	if len(sample.Readings.CPUs) > 0 {
+		r.controlTemp.With(labels).Set(sample.Decision.ControlTemp)
+	} else {
+		r.controlTemp.Delete(labels)
+	}
+
+	if sample.Decision.Handoff {
+		r.policyPercent.Delete(labels)
+	} else {
+		r.policyPercent.With(labels).Set(sample.Decision.Percent)
+	}
 }
 
 // boolValue returns 1 for true and 0 for false.

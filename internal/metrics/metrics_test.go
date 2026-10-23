@@ -87,7 +87,8 @@ gpsu_last_control_success_timestamp_seconds{server="r730xd"} 1000
 
 // TestRecordHandoff covers a failed read handing control to the iDRAC. The
 // handoff is counted once while auto holds. Readings stay from the last good
-// tick. The target speed is gone.
+// tick. The target speed is gone. A read without CPUs drops the control
+// temperature and the policy speed.
 func TestRecordHandoff(t *testing.T) {
 	t.Parallel()
 
@@ -110,6 +111,14 @@ func TestRecordHandoff(t *testing.T) {
 	assert.InDelta(t, 1010, testutil.ToFloat64(recorder.lastTick.WithLabelValues("r730xd")), 0)
 	assert.Equal(t, 2, testutil.CollectAndCount(recorder.temperature))
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.targetPercent))
+
+	blind := manualSample()
+	blind.Readings.CPUs = nil
+	blind.Decision = control.Decision{Reason: control.ReasonNoCPU, ControlTemp: 0, Percent: 0, Handoff: true}
+	recorder.Record("r730xd", &blind)
+
+	assert.Equal(t, 0, testutil.CollectAndCount(recorder.controlTemp), "no CPU reading has no control temperature")
+	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a hand-off has no policy speed")
 }
 
 // TestRecordDropsMissing covers a sensor, fan, or power reading that stops

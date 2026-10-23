@@ -559,7 +559,8 @@ func describeRange(length time.Duration) string {
 }
 
 // styleOf returns how a series looks. It takes its metric's style. It is named
-// after its sensor when the metric has one series per sensor.
+// after its sensor when the metric has one series per sensor. The metric's
+// name leads unless the sensor's name already starts with it.
 //
 // Parameters:
 //   - info: the series.
@@ -573,7 +574,12 @@ func styleOf(info *charts.SeriesInfo) seriesStyle {
 	}
 
 	if info.Key != "" {
-		style.label = strings.TrimSpace(style.label + " " + info.Label + " " + info.Key)
+		name := info.Label
+		if !strings.HasPrefix(strings.ToLower(name), strings.ToLower(style.label)) {
+			name = style.label + " " + name
+		}
+
+		style.label = strings.TrimSpace(strings.TrimSpace(name) + " " + info.Key)
 	}
 
 	return style

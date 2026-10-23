@@ -306,12 +306,15 @@ func TestHelpers(t *testing.T) {
 }
 
 // TestLabel covers a series named as charts name it. A series of one sensor
-// adds the sensor's name.
+// adds the sensor's name. A sensor named after its metric is named once.
 func TestLabel(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, "CPU hottest", Label(&charts.SeriesInfo{Metric: store.MetricCPUMax}))
 	assert.Equal(t, "CPU Temp 0x0E", Label(&charts.SeriesInfo{Metric: store.MetricCPUTemperature, Label: "Temp", Key: "0x0E"}))
+	assert.Equal(t, "Inlet Temp 0x04",
+		Label(&charts.SeriesInfo{Metric: store.MetricInletTemperature, Label: "Inlet Temp", Key: "0x04"}),
+		"a sensor named after its metric is not named twice")
 }
 
 // TestValueOfAsOf covers the time a value is as of. A closed bucket gives its

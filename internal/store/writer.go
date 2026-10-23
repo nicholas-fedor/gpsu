@@ -506,6 +506,7 @@ func rowOf(server string, sample *control.Sample) sampleRow {
 		if len(readings.CPUs) > 0 {
 			row.cpuMax = new(slices.Max(readings.CPUs))
 			row.cpuAvg = new(mean(readings.CPUs))
+			row.controlTemp = new(sample.Decision.ControlTemp)
 		}
 
 		if readings.HasInlet {
@@ -516,8 +517,9 @@ func rowOf(server string, sample *control.Sample) sampleRow {
 			row.exhaust = new(readings.Exhaust)
 		}
 
-		row.controlTemp = new(sample.Decision.ControlTemp)
-		row.policyPercent = new(sample.Decision.Percent)
+		if !sample.Decision.Handoff {
+			row.policyPercent = new(sample.Decision.Percent)
+		}
 	}
 
 	if sample.Power != nil {
@@ -590,9 +592,8 @@ func readingsOf(server string, sample *control.Sample) []reading {
 		if cpus := sample.Readings.CPUs; len(cpus) > 0 {
 			add(MetricCPUMax, "", "", slices.Max(cpus))
 			add(MetricCPUAverage, "", "", mean(cpus))
+			add(MetricControlTemperature, "", "", sample.Decision.ControlTemp)
 		}
-
-		add(MetricControlTemperature, "", "", sample.Decision.ControlTemp)
 
 		if !sample.Decision.Handoff {
 			add(MetricFanPolicy, "", "", sample.Decision.Percent)
