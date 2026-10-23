@@ -80,12 +80,15 @@ var placeholder = regexp.MustCompile(`\$(\d+)`)
 
 // sqlitePragmas apply to every SQLite connection. A connection waits for a
 // lock rather than failing. It enforces foreign keys. It logs ahead and syncs
-// at checkpoints only. The write-ahead log keeps that safe.
+// at checkpoints only. The write-ahead log keeps that safe. It keeps its
+// temporary sorts in memory. A container with a read-only root has no
+// directory for them.
 var sqlitePragmas = []string{
 	"busy_timeout(5000)",
 	"foreign_keys(1)",
 	"journal_mode(WAL)",
 	"synchronous(NORMAL)",
+	"temp_store(MEMORY)",
 }
 
 // dialects are the supported databases.
