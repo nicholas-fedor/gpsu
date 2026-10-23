@@ -25,7 +25,9 @@ type Limits struct {
 	// HandoffAfter is how long the fans run at their maximum past a
 	// temperature's limit before gpsu hands control to the iDRAC. It hands
 	// off then only when the temperature is further past its limit than
-	// when the maximum began. Zero hands off at once.
+	// when the maximum began. Zero hands off at once. With MaxPercent at 100
+	// gpsu never hands off for temperature. The iDRAC cannot run the fans
+	// faster.
 	HandoffAfter time.Duration `json:"handoffAfter" yaml:"handoffAfter"`
 
 	// MinPercent is the lowest fan speed gpsu sets.
@@ -150,9 +152,9 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 // Govern returns the command for one decision.
 //
 // A temperature at its limit runs the fans at MaxPercent at once. They stay
-// there at least for HandoffHold. Control goes to the iDRAC after
-// HandoffAfter at the maximum if the temperature is further past its limit
-// by then. Any other handoff takes effect at once and holds for HandoffHold.
+// there at least for HandoffHold. Below a MaxPercent of 100, control goes to
+// the iDRAC after HandoffAfter at the maximum if the temperature is further
+// past its limit by then. Any other handoff takes effect at once and holds for HandoffHold.
 // After either hold, the curve takes over again only when the control
 // temperature is at least ReturnMargin below the handoff temperature. A
 // manual speed is kept within MinPercent and MaxPercent. It rises at once. It
@@ -269,12 +271,17 @@ func (g *Governor) command(mode Mode, percent float64, now time.Time) Command {
 //   - now: the current time.
 //
 // Returns:
-//   - bool: true when HandoffAfter is zero. Otherwise true when the fans have
-//     run at the maximum for HandoffAfter and the temperature is further
-//     past its limit than when they began.
+//   - bool: false when MaxPercent is 100. Otherwise true when HandoffAfter is
+//     zero. Otherwise true when the fans have run at the maximum for
+//     HandoffAfter and the temperature is further past its limit than when
+//     they began.
 func (g *Governor) escalates(decision Decision, now time.Time) bool {
-	if g.limits.HandoffAfter == 0 {
+	switch {
+	case g.limits.MaxPercent >= maxPercent:
+		return false
+	case g.limits.HandoffAfter == 0:
 		return true
+	default:
 	}
 
 	return !g.hotSince.IsZero() && now.Sub(g.hotSince) >= g.limits.HandoffAfter && decision.Excess > g.hotExcess

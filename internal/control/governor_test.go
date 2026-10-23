@@ -162,6 +162,21 @@ func TestGovernMaximumHandsOff(t *testing.T) {
 		"after the hold and below the margin, the curve")
 }
 
+// TestGovernMaximumAtFull covers a temperature that keeps rising with the
+// fans at 100 percent. The iDRAC cannot run them faster. So control stays.
+func TestGovernMaximumAtFull(t *testing.T) {
+	t.Parallel()
+
+	limits := testLimits
+	limits.MaxPercent, limits.HandoffAfter = 100, 0
+
+	governor := NewGovernor(limits, 75)
+	govern(governor, hot(76), 0)
+
+	command := govern(governor, hot(85), 600)
+	assert.Equal(t, Command{Reason: ReasonControlTemp, Mode: ModeManual, Percent: 100, Send: true}, command)
+}
+
 // TestGovernMaximumReadFailed covers a failed read while the fans run at
 // their maximum. It hands off at once.
 func TestGovernMaximumReadFailed(t *testing.T) {

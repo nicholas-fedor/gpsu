@@ -203,11 +203,15 @@ func TestTickControls(t *testing.T) {
 	assert.Equal(t, fakebmc.FanState{Speed: 11, Manual: true, PCIeCooling: true}, link.Fans())
 }
 
-// TestTickHandsOff covers a hot CPU handing control to the iDRAC.
+// TestTickHandsOff covers a hot CPU handing control to the iDRAC at once.
+// The fans stop short of 100 percent. So the iDRAC can run them faster.
 func TestTickHandsOff(t *testing.T) {
 	t.Parallel()
 
-	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	limits := testLimits
+	limits.MaxPercent = 90
+
+	controller, link, _ := newLimited(t, fakebmc.Config{}, false, limits)
 	controller.Tick(t.Context())
 
 	link.SetReading(fakebmc.R730xdCPU1, 75, false)

@@ -207,7 +207,7 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 //   - Event: the event.
 func (w *Watch) atMaximum(server string, sample *control.Sample) Event {
 	event := w.event(server, sample, SeverityCritical, server+" runs its fans at the maximum speed",
-		fmt.Sprintf("Reason: %s. Control temperature %s °C. gpsu hands off to the iDRAC if it keeps rising.",
+		fmt.Sprintf("Reason: %s. Control temperature %s °C.",
 			reasonText(sample.Decision.Reason), strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
 
 	if sample.Observe {

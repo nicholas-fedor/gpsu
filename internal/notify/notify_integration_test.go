@@ -139,8 +139,8 @@ func TestWatchOutage(t *testing.T) {
 }
 
 // TestWatchTemperature covers a hot CPU. It uses the real controller. The
-// handoff is critical. The return to the curve follows once the CPU cools
-// and the hold passes.
+// fans at their maximum are critical. The return to the curve follows once
+// the CPU cools and the hold passes.
 func TestWatchTemperature(t *testing.T) {
 	t.Parallel()
 
@@ -156,7 +156,7 @@ func TestWatchTemperature(t *testing.T) {
 		tick(t.Context(), controller, 30)
 
 		assert.Equal(t, titles{
-			"critical: r730xd handed fan control to the iDRAC",
+			"critical: r730xd runs its fans at the maximum speed",
 			"info: r730xd is back on its curve",
 		}, *sent)
 	})

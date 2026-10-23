@@ -582,7 +582,7 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 	}
 
 	return append(limits, serverUI.Limit{
-		Label: "Hand off if still rising", Value: handoffAfterOf(config.Limits.HandoffAfter),
+		Label: "Hand off if still rising", Value: handoffAfterOf(&config.Limits),
 	})
 }
 
@@ -590,12 +590,16 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 // the iDRAC.
 //
 // Parameters:
-//   - after: the time at the maximum first.
+//   - limits: the hard limits.
 //
 // Returns:
-//   - string: such as "after 1 minute" or "at once".
-func handoffAfterOf(after time.Duration) string {
+//   - string: such as "after 1 minute", "at once", or "never at 100%".
+func handoffAfterOf(limits *control.Limits) string {
+	after := limits.HandoffAfter
+
 	switch {
+	case limits.MaxPercent >= 100: //nolint:mnd // The fastest any fan runs.
+		return "never at 100%"
 	case after <= 0:
 		return "at once"
 	case after%time.Minute == 0:

@@ -136,7 +136,6 @@ func TestWatchMaximum(t *testing.T) {
 	assert.Equal(t, SeverityCritical, (*sent)[0].Severity)
 	assert.Equal(t, "r730xd runs its fans at the maximum speed", (*sent)[0].Title)
 	assert.Contains(t, (*sent)[0].Message, "the control temperature reached its limit")
-	assert.Contains(t, (*sent)[0].Message, "if it keeps rising")
 	assert.Equal(t, "r730xd is back on its curve", (*sent)[1].Title)
 	assert.Contains(t, (*sent)[1].Message, "After 30s at the maximum speed")
 }

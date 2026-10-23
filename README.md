@@ -17,7 +17,7 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 ## What it does
 
-- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it hands off. A stale reading hands control back too. So does gpsu stopping. A temperature past a configured limit runs the fans at their maximum first. gpsu hands control back only if the temperature keeps rising there. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
+- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it hands off. A stale reading hands control back too. So does gpsu stopping. A temperature past a configured limit runs the fans at their maximum instead. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
 - **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider. They can also sign in to local accounts with a password.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.
@@ -60,10 +60,10 @@ The hard limits and their defaults are:
 | `maxFallPerMinute` | `30` | The most the fan speed falls in a minute in percent. Rises are never limited. |
 | `reassertEvery` | `1m` | How often gpsu sends the current command again |
 | `handoffHold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
-| `handoffAfter` | `1m` | How long the fans run at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
+| `handoffAfter` | `1m` | How long the fans run below 100 % at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
 | `returnMargin` | `3` | How many degrees below its limit the control temperature must fall before the curve takes over again |
 
-A temperature at its limit runs the fans at `maxPercent` at once. The limits cover the control temperature, the inlet, and the exhaust. The fans stay at the maximum at least for `handoffHold`. The curve takes over again once the control temperature is `returnMargin` below its limit. A temperature further past its limit after `handoffAfter` at the maximum goes to the iDRAC. The iDRAC's own algorithm can run the fans slower than gpsu's maximum. That is why gpsu tries the maximum first. A failed or missing reading still hands off at once.
+A temperature at its limit runs the fans at `maxPercent` at once. The limits cover the control temperature, the inlet, and the exhaust. The fans stay at the maximum at least for `handoffHold`. The curve takes over again once the control temperature is `returnMargin` below its limit. The iDRAC's own algorithm can run the fans slower than gpsu's maximum. That is why gpsu tries the maximum first. With `maxPercent` at 100 a temperature never goes to the iDRAC. The iDRAC cannot run the fans faster. The CPUs still slow themselves down at their own limit. With a lower `maxPercent`, a temperature further past its limit after `handoffAfter` at the maximum goes to the iDRAC. A failed or missing reading still hands off at once.
 
 The iDRAC user needs the Administrator privilege for IPMI over LAN. Fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors. Its iDRAC account should therefore need only that. Set `privilege: user` for it. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
 
