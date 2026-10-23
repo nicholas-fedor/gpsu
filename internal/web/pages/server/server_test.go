@@ -159,9 +159,9 @@ func TestServerPage(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 
 	for _, want := range []string{
-		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%, and 75 °C hands off to the iDRAC.",
-		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Hand off at 35 °C", "5880 rpm average", "112",
-		"now 56 °C → 11%", "Policy and limits", "Step down per tick", "Hand off at exhaust", `href="?range=6h"`,
+		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%, and 75\u00a0°C hands off to the iDRAC.",
+		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Hand off at 35\u00a0°C", "5880 rpm average", "112",
+		"now 56\u00a0°C → 11%", "Policy and limits", "Step down per tick", "Hand off at exhaust", `href="?range=6h"`,
 		`aria-current="page">6h`, "CPU hottest",
 	} {
 		assert.Contains(t, body, want)
@@ -203,7 +203,7 @@ func TestServerHelpers(t *testing.T) {
 	preferences := users.DefaultPreferences()
 	preferences.Temperature = users.Fahrenheit
 	degrees, convert := preferences.Degrees()
-	assert.Equal(t, "167 °F", temperature(75, degrees, convert))
+	assert.Equal(t, "167\u00a0°F", temperature(75, degrees, convert), "the unit never wraps away from the number")
 
 	config := pagetest.Config()
 	tiles := Tiles(&config, nil, &preferences)

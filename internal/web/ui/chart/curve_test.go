@@ -76,7 +76,7 @@ func TestCurveLayout(t *testing.T) {
 	assert.LessOrEqual(t, p.handoff, p.right)
 
 	require.NotNil(t, p.now)
-	assert.Equal(t, "now 56 °C → 25%", p.now.text)
+	assert.Equal(t, "now 56\u00a0°C → 25%", p.now.text)
 
 	empty := (&Curve{Width: 600, Height: 240}).layout()
 	assert.Empty(t, empty.path)
@@ -95,7 +95,7 @@ func TestCurveSVG(t *testing.T) {
 	assert.Contains(t, svg, `viewBox="0 0 600 240"`)
 	assert.Contains(t, svg, "stroke-accent")
 	assert.Contains(t, svg, "stroke-critical")
-	assert.Contains(t, svg, "now 56 °C → 25%")
+	assert.Contains(t, svg, "now 56\u00a0°C → 25%")
 	assert.Equal(t, 3, strings.Count(svg, `r="3.5"`))
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
@@ -121,4 +121,29 @@ func TestCurveSVGConfigured(t *testing.T) {
 	low, high := curve.extent()
 	assert.InDelta(t, 30, low, 0)
 	assert.InDelta(t, 90, high, 0)
+}
+
+// TestNowLabel covers where the operating point's label stands. It runs
+// right of its line in the plot's left half and left of it in the right
+// half. It never sits on the line. A curve without an operating point has
+// no label.
+func TestNowLabel(t *testing.T) {
+	t.Parallel()
+
+	curve := testCurve()
+	curve.Now = &CurvePoint{Temp: curve.Points[0].Temp, Percent: curve.Points[0].Percent}
+	p := curve.layout()
+	require.NotNil(t, p.now)
+	assert.Equal(t, "start", p.nowAnchor())
+	assert.InDelta(t, p.now.x+nowGap, p.nowTextX(), 1e-9)
+
+	curve.Now = &CurvePoint{Temp: 74, Percent: 90}
+	p = curve.layout()
+	assert.Equal(t, "end", p.nowAnchor())
+	assert.InDelta(t, p.now.x-nowGap, p.nowTextX(), 1e-9)
+
+	curve.Now = nil
+	p = curve.layout()
+	assert.Equal(t, "start", p.nowAnchor())
+	assert.Zero(t, p.nowTextX())
 }

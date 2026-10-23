@@ -648,5 +648,5 @@ func fanNote(fans []live.Fan) string {
 // Returns:
 //   - string: the text, such as "75 °C".
 func temperature(celsius float64, degrees string, convert func(float64) float64) string {
-	return chart.FormatValue(convert(celsius)) + " " + degrees
+	return chart.FormatValue(convert(celsius)) + "\u00a0" + degrees
 }

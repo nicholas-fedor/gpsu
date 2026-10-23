@@ -40,7 +40,7 @@ templ CurveSVG(curve Curve, title string) {
 		if p.now != nil {
 			<line x1={ number(p.now.x) } y1={ number(p.top) } x2={ number(p.now.x) } y2={ number(p.now.y) } class="stroke-text-subtle"></line>
 			<circle cx={ number(p.now.x) } cy={ number(p.now.y) } r="4" class="fill-text"></circle>
-			<text x={ number(p.now.x) } y={ number(p.top + 12) } text-anchor="middle" class="fill-text font-sans font-semibold">{ p.now.text }</text>
+			<text x={ number(p.nowTextX()) } y={ number(p.top + 12) } text-anchor={ p.nowAnchor() } class="fill-text font-sans font-semibold">{ p.now.text }</text>
 		}
 	</svg>
 }

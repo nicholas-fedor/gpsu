@@ -105,6 +105,9 @@ const (
 
 	// fullSpeed is the fastest the fans run.
 	fullSpeed = 100
+
+	// nowGap is how far the operating point's label stands from its line.
+	nowGap = 6
 )
 
 // extent returns the lowest and highest temperatures a curve shows. The
@@ -189,12 +192,43 @@ func (c *Curve) layout() curvePlot {
 	}
 
 	if c.Now != nil {
-		text := FormatValue(c.Now.Temp) + " " + c.Unit + " → " + FormatValue(c.Now.Percent) + "%"
+		text := FormatValue(c.Now.Temp) + "\u00a0" + c.Unit + " → " + FormatValue(c.Now.Percent) + "%"
 
 		geometry.now = &label{text: "now " + text, x: across(c.Now.Temp), y: down(c.Now.Percent)}
 	}
 
 	return geometry
+}
+
+// nowAnchor says which way the operating point's label runs from its line.
+// It runs right in the plot's left half and left in its right half. It
+// therefore never crosses the line or leaves the chart.
+//
+// Returns:
+//   - string: "start" or "end", for text-anchor.
+func (p *curvePlot) nowAnchor() string {
+	if p.now != nil && p.now.x > (p.left+p.right)/2 {
+		return "end"
+	}
+
+	return "start"
+}
+
+// nowTextX returns where the operating point's label stands.
+//
+// Returns:
+//   - float64: a little right of the line, or left of it in the plot's
+//     right half.
+func (p *curvePlot) nowTextX() float64 {
+	if p.now == nil {
+		return 0
+	}
+
+	if p.nowAnchor() == "end" {
+		return p.now.x - nowGap
+	}
+
+	return p.now.x + nowGap
 }
 
 // linePath draws a line through a curve's points.
