@@ -176,6 +176,23 @@ CREATE TABLE reading_rollups (
     PRIMARY KEY (series_id, bucket_ms)
 );
 
+-- Themes admins added or imported in the web UI. The themes gpsu ships are
+-- not kept here. document is a gpsu theme file. source is 'added' or
+-- 'imported'.
+CREATE TABLE themes (
+    id         TEXT   PRIMARY KEY,
+    name       TEXT   NOT NULL,
+    source     TEXT   NOT NULL,
+    document   TEXT   NOT NULL,
+    created_ms BIGINT NOT NULL,
+    created_by TEXT   NOT NULL,
+    updated_ms BIGINT NOT NULL,
+    updated_by TEXT   NOT NULL
+);
+
+-- No two themes share a name in any case.
+CREATE UNIQUE INDEX themes_name ON themes (lower(name));
+
 -- Settings an admin changes in gpsu, each a JSON document under its name. A
 -- missing name means gpsu's defaults.
 CREATE TABLE settings (

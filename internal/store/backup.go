@@ -32,6 +32,9 @@ type Snapshot struct {
 	// Settings are every setting.
 	Settings []Setting
 
+	// Themes are every theme an admin added or imported.
+	Themes []Theme
+
 	// Dashboards are every dashboard.
 	Dashboards []Dashboard
 
@@ -72,7 +75,7 @@ type Sections struct {
 	// snapshot stay.
 	Users bool
 
-	// Settings replaces every setting.
+	// Settings replaces every setting and theme.
 	Settings bool
 
 	// Dashboards replaces every dashboard whose owner exists.
@@ -84,6 +87,11 @@ type Sections struct {
 	// Curves replaces every curve revision and state. A snapshot without
 	// curves leaves them as they are.
 	Curves bool
+}
+
+// querier runs queries in the database or a transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
 // Snapshot reads a consistent copy of the state a backup keeps.
@@ -101,10 +109,11 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	snapshot := Snapshot{
-		Users: nil, Accounts: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil, Curves: nil,
+		Users: nil, Accounts: nil, Preferences: nil, Settings: nil, Themes: nil, Dashboards: nil, Tokens: nil,
+		Curves: nil,
 	}
 	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
-		readUsers, readAccounts, readPreferences, readSettings, readDashboards, readTokens, readCurves,
+		readUsers, readAccounts, readPreferences, readSettings, readThemes, readDashboards, readTokens, readCurves,
 	} {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
@@ -293,7 +302,7 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 	return nil
 }
 
-// restoreSettings replaces every setting with the snapshot's.
+// restoreSettings replaces every setting and theme with the snapshot's.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -303,14 +312,25 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 // Returns:
 //   - error: a failed statement.
 func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
-	err := s.exec(ctx, tx, "DELETE FROM settings")
-	if err != nil {
-		return err
+	for _, statement := range []string{"DELETE FROM settings", "DELETE FROM themes"} {
+		err := s.exec(ctx, tx, statement)
+		if err != nil {
+			return err
+		}
 	}
 
 	for _, setting := range snapshot.Settings {
-		err = s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
+		err := s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
 			setting.Name, setting.Value, setting.Updated.UnixMilli(), setting.UpdatedBy)
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, theme := range snapshot.Themes {
+		err := s.exec(ctx, tx, `INSERT INTO themes (`+themeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			theme.ID, theme.Name, theme.Source, theme.Document, theme.Created.UnixMilli(), theme.CreatedBy,
+			theme.Updated.UnixMilli(), theme.UpdatedBy)
 		if err != nil {
 			return err
 		}
@@ -556,13 +576,13 @@ func readPreferences(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error 
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - tx: the transaction.
+//   - tx: the database or a transaction.
 //   - query: a query that takes no arguments.
 //   - read: reads one row.
 //
 // Returns:
 //   - error: a failed query or read.
-func readRows(ctx context.Context, tx *sql.Tx, query string, read func(*sql.Rows) error) error {
+func readRows(ctx context.Context, tx querier, query string, read func(*sql.Rows) error) error {
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("query: %w", err)
@@ -607,6 +627,28 @@ func readSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 
 			return nil
 		})
+}
+
+// readThemes reads every theme into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readThemes(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT "+themeColumns+" FROM themes ORDER BY id", func(row *sql.Rows) error {
+		theme, err := scanTheme(row)
+		if err != nil {
+			return fmt.Errorf("theme: %w", err)
+		}
+
+		snapshot.Themes = append(snapshot.Themes, theme)
+
+		return nil
+	})
 }
 
 // readTokens reads every API token into a snapshot.

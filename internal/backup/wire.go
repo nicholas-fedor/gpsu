@@ -26,6 +26,10 @@ type wire struct {
 	// Settings are every setting.
 	Settings []wireSetting `json:"settings"`
 
+	// Themes are every theme an admin added or imported. A backup made
+	// before gpsu kept them has none.
+	Themes []wireTheme `json:"themes,omitempty"`
+
 	// Dashboards are every dashboard.
 	Dashboards []wireDashboard `json:"dashboards"`
 
@@ -194,6 +198,33 @@ type wireAccount struct {
 	PasswordHash string `json:"passwordHash"`
 }
 
+// wireTheme is a theme an admin added or imported, in a backup file.
+type wireTheme struct {
+	// Created is when it was added.
+	Created time.Time `json:"created"`
+
+	// Updated is when it last changed.
+	Updated time.Time `json:"updated"`
+
+	// ID names it.
+	ID string `json:"id"`
+
+	// Name is what people see.
+	Name string `json:"name"`
+
+	// Source is "added" or "imported".
+	Source string `json:"source"`
+
+	// Document is the theme as a gpsu theme file.
+	Document string `json:"document"`
+
+	// CreatedBy is the admin who added it.
+	CreatedBy string `json:"createdBy"`
+
+	// UpdatedBy is the admin who last changed it.
+	UpdatedBy string `json:"updatedBy"`
+}
+
 // wireToken is an API token in a backup file. Only its secret's hash is
 // kept.
 type wireToken struct {
@@ -229,36 +260,15 @@ type wireToken struct {
 func wireOf(file *File) wire {
 	state := &file.snapshot
 	out := wire{
-		Header: file.header, Users: make([]wireUser, 0, len(state.Users)),
-		Accounts:    make([]wireAccount, 0, len(state.Accounts)),
-		Preferences: make([]wirePreference, 0, len(state.Preferences)),
-		Settings:    make([]wireSetting, 0, len(state.Settings)),
-		Dashboards:  make([]wireDashboard, 0, len(state.Dashboards)), Tokens: make([]wireToken, 0, len(state.Tokens)),
-		Curves: nil,
-	}
-
-	for _, user := range state.Users {
-		out.Users = append(out.Users, wireUser(user))
-	}
-
-	for _, account := range state.Accounts {
-		out.Accounts = append(out.Accounts, wireAccount(account))
-	}
-
-	for _, preference := range state.Preferences {
-		out.Preferences = append(out.Preferences, wirePreference(preference))
-	}
-
-	for _, setting := range state.Settings {
-		out.Settings = append(out.Settings, wireSetting(setting))
-	}
-
-	for _, dashboard := range state.Dashboards {
-		out.Dashboards = append(out.Dashboards, wireDashboard(dashboard))
-	}
-
-	for _, token := range state.Tokens {
-		out.Tokens = append(out.Tokens, wireToken(token))
+		Header:      file.header,
+		Users:       convert(state.Users, func(user store.User) wireUser { return wireUser(user) }),
+		Accounts:    convert(state.Accounts, func(account store.Account) wireAccount { return wireAccount(account) }),
+		Preferences: convert(state.Preferences, func(p store.Preference) wirePreference { return wirePreference(p) }),
+		Settings:    convert(state.Settings, func(setting store.Setting) wireSetting { return wireSetting(setting) }),
+		Themes:      convert(state.Themes, func(theme store.Theme) wireTheme { return wireTheme(theme) }),
+		Dashboards:  convert(state.Dashboards, func(d store.Dashboard) wireDashboard { return wireDashboard(d) }),
+		Tokens:      convert(state.Tokens, func(token store.Token) wireToken { return wireToken(token) }),
+		Curves:      nil,
 	}
 
 	if state.Curves != nil {
@@ -285,35 +295,14 @@ func wireOf(file *File) wire {
 //   - store.Snapshot: the state.
 func (w *wire) snapshot() store.Snapshot {
 	state := store.Snapshot{
-		Users: make([]store.User, 0, len(w.Users)), Accounts: make([]store.Account, 0, len(w.Accounts)),
-		Preferences: make([]store.Preference, 0, len(w.Preferences)),
-		Settings:    make([]store.Setting, 0, len(w.Settings)),
-		Dashboards:  make([]store.Dashboard, 0, len(w.Dashboards)),
-		Tokens:      make([]store.Token, 0, len(w.Tokens)), Curves: nil,
-	}
-
-	for _, user := range w.Users {
-		state.Users = append(state.Users, store.User(user))
-	}
-
-	for _, account := range w.Accounts {
-		state.Accounts = append(state.Accounts, store.Account(account))
-	}
-
-	for _, preference := range w.Preferences {
-		state.Preferences = append(state.Preferences, store.Preference(preference))
-	}
-
-	for _, setting := range w.Settings {
-		state.Settings = append(state.Settings, store.Setting(setting))
-	}
-
-	for _, dashboard := range w.Dashboards {
-		state.Dashboards = append(state.Dashboards, store.Dashboard(dashboard))
-	}
-
-	for _, token := range w.Tokens {
-		state.Tokens = append(state.Tokens, store.Token(token))
+		Users:       convert(w.Users, func(user wireUser) store.User { return store.User(user) }),
+		Accounts:    convert(w.Accounts, func(account wireAccount) store.Account { return store.Account(account) }),
+		Preferences: convert(w.Preferences, func(p wirePreference) store.Preference { return store.Preference(p) }),
+		Settings:    convert(w.Settings, func(setting wireSetting) store.Setting { return store.Setting(setting) }),
+		Themes:      convert(w.Themes, func(theme wireTheme) store.Theme { return store.Theme(theme) }),
+		Dashboards:  convert(w.Dashboards, func(d wireDashboard) store.Dashboard { return store.Dashboard(d) }),
+		Tokens:      convert(w.Tokens, func(token wireToken) store.Token { return store.Token(token) }),
+		Curves:      nil,
 	}
 
 	if w.Curves != nil {
@@ -332,4 +321,21 @@ func (w *wire) snapshot() store.Snapshot {
 	}
 
 	return state
+}
+
+// convert converts each item of a slice.
+//
+// Parameters:
+//   - items: the items.
+//   - each: converts one item.
+//
+// Returns:
+//   - []To: the converted items. It is empty, not nil, for no items.
+func convert[From, To any](items []From, each func(From) To) []To {
+	out := make([]To, 0, len(items))
+	for _, item := range items {
+		out = append(out, each(item))
+	}
+
+	return out
 }

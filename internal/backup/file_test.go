@@ -17,7 +17,8 @@ import (
 )
 
 // testFile returns a backup of one of each thing it holds. That is a user,
-// local account, setting, preference, dashboard, token, and curve revision.
+// local account, setting, theme, preference, dashboard, token, and curve
+// revision.
 //
 // Returns:
 //   - File: the backup.
@@ -34,7 +35,11 @@ func testFile() File {
 			}},
 			Preferences: []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
 			Settings:    []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
-			Dashboards:  []store.Dashboard{{Created: at, Updated: at, ID: "d1", Owner: "nick", Name: "Mine", Layout: "{}"}},
+			Themes: []store.Theme{{
+				Created: at, Updated: at, ID: "ops-night", Name: "Ops Night", Source: "added", Document: "{}",
+				CreatedBy: "nick", UpdatedBy: "nick",
+			}},
+			Dashboards: []store.Dashboard{{Created: at, Updated: at, ID: "d1", Owner: "nick", Name: "Mine", Layout: "{}"}},
 			Tokens: []store.Token{{
 				Created: at, Expires: at.Add(time.Hour), ID: "t1", Subject: "nick", Name: "cron", SecretHash: []byte{1},
 			}},

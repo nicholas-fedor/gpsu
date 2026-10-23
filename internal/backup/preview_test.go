@@ -104,3 +104,24 @@ func TestSettingsChanged(t *testing.T) {
 		[]store.Setting{{Name: "a", Value: "2"}, {Name: "b", Value: "1"}, {Name: "d", Value: "1"}},
 	))
 }
+
+// TestThemesChanged covers themes added, changed, renamed, and dropped by a
+// restore. A theme the same in both is left out.
+func TestThemesChanged(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, []string{"theme Added", "theme Changed", "theme Dropped", "theme Renamed"}, themesChanged(
+		[]store.Theme{
+			{ID: "same", Name: "Same", Document: "1"},
+			{ID: "changed", Name: "Changed", Document: "1"},
+			{ID: "renamed", Name: "Old", Document: "1"},
+			{ID: "dropped", Name: "Dropped", Document: "1"},
+		},
+		[]store.Theme{
+			{ID: "same", Name: "Same", Document: "1"},
+			{ID: "changed", Name: "Changed", Document: "2"},
+			{ID: "renamed", Name: "Renamed", Document: "1"},
+			{ID: "added", Name: "Added", Document: "1"},
+		},
+	))
+}

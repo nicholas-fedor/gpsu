@@ -18,7 +18,7 @@ type Preview struct {
 	// Curves is what restoring the curves would change, or nil for a backup
 	// without curves.
 	Curves *CurveChanges
-	// Settings names the settings a restore would change.
+	// Settings names the settings and themes a restore would change.
 	Settings []string
 
 	// Users is what restoring the users would change.
@@ -91,8 +91,9 @@ func (s *Service) Preview(ctx context.Context, actor string, file *File) (Previe
 	tokenID := func(token store.Token) string { return token.ID }
 
 	return Preview{
-		Users:          usersPreview(current.Users, restored.Users, actor),
-		Settings:       settingsChanged(current.Settings, restored.Settings),
+		Users: usersPreview(current.Users, restored.Users, actor),
+		Settings: append(settingsChanged(current.Settings, restored.Settings),
+			themesChanged(current.Themes, restored.Themes)...),
 		DashboardsGone: countMissing(current.Dashboards, restored.Dashboards, dashboardID),
 		TokensGone:     countMissing(current.Tokens, restored.Tokens, tokenID),
 		Dashboards:     len(restored.Dashboards), Tokens: len(restored.Tokens),
@@ -240,6 +241,39 @@ func settingsChanged(current, restored []store.Setting) []string {
 
 	for name := range now {
 		changed = append(changed, name)
+	}
+
+	slices.Sort(changed)
+
+	return changed
+}
+
+// themesChanged names the themes a restore would add, change, or remove.
+//
+// Parameters:
+//   - current: the themes now.
+//   - restored: the backup's themes.
+//
+// Returns:
+//   - []string: an entry such as "theme Ops Night" for each, by name.
+func themesChanged(current, restored []store.Theme) []string {
+	now := make(map[string]store.Theme, len(current))
+	for _, theme := range current {
+		now[theme.ID] = theme
+	}
+
+	var changed []string
+
+	for _, theme := range restored {
+		if before, ok := now[theme.ID]; !ok || before.Name != theme.Name || before.Document != theme.Document {
+			changed = append(changed, "theme "+theme.Name)
+		}
+
+		delete(now, theme.ID)
+	}
+
+	for _, theme := range now {
+		changed = append(changed, "theme "+theme.Name)
 	}
 
 	slices.Sort(changed)
