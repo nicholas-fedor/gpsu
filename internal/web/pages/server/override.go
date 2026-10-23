@@ -245,8 +245,8 @@ func confirmOf(
 	confirm := &serverUI.OverrideConfirm{
 		Question: fmt.Sprintf("Run %s's fans at %g%% for %s?",
 			server, request.Percent, defaults.Label(request.Duration)),
-		Detail: fmt.Sprintf("gpsu holds this speed within the hard limits until %s, and still hands off to the "+
-			"iDRAC past a hand-off temperature.", until),
+		Detail: fmt.Sprintf("gpsu holds this speed within the hard limits until %s. A temperature past its limit "+
+			"still runs the fans at their maximum.", until),
 		Kind: string(request.Kind), Percent: strconv.FormatFloat(request.Percent, 'f', -1, 64),
 		Duration: request.Duration.String(), Action: "Set override",
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
@@ -472,7 +473,7 @@ func tilesOf(config *control.Config, latest *live.Sample, degrees string, conver
 	handoff := config.Policy.HandoffControlTemp
 	controlTile := ui.Tile{
 		Gauge: nil, Label: "Control temperature", Value: "–", Unit: degrees,
-		Note: "Hand off at " + temperature(handoff, degrees, convert),
+		Note: "Maximum at " + temperature(handoff, degrees, convert),
 	}
 
 	if latest == nil {
@@ -504,7 +505,7 @@ func tilesOf(config *control.Config, latest *live.Sample, degrees string, conver
 }
 
 // sensorTile returns one temperature sensor's tile. The tile carries the
-// sensor's hand-off limit when it has one.
+// sensor's limit when it has one.
 //
 // Parameters:
 //   - config: the server's configuration.
@@ -535,7 +536,7 @@ func sensorTile(
 
 	if limit > 0 {
 		tile.Gauge = gaugeOf(reading.Celsius, limit)
-		tile.Note = "Hand off at " + temperature(limit, degrees, convert)
+		tile.Note = "Maximum at " + temperature(limit, degrees, convert)
 	}
 
 	return tile
@@ -563,24 +564,45 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
 		{Label: "Step down per tick", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxStepDown)},
 		{
-			Label: "Hand off at control temperature",
+			Label: "Maximum at control temperature",
 			Value: temperature(config.Policy.HandoffControlTemp, degrees, convert),
 		},
 	}
 
 	if config.Policy.HandoffInlet > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Hand off at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
+			Label: "Maximum at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
 		})
 	}
 
 	if config.Policy.HandoffExhaust > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Hand off at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
+			Label: "Maximum at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
 		})
 	}
 
-	return limits
+	return append(limits, serverUI.Limit{
+		Label: "Hand off if still rising", Value: handoffAfterOf(config.Limits.HandoffAfter),
+	})
+}
+
+// handoffAfterOf says when a temperature still rising at the maximum goes to
+// the iDRAC.
+//
+// Parameters:
+//   - after: the time at the maximum first.
+//
+// Returns:
+//   - string: such as "after 1 minute" or "at once".
+func handoffAfterOf(after time.Duration) string {
+	switch {
+	case after <= 0:
+		return "at once"
+	case after%time.Minute == 0:
+		return "after " + util.Counted(int(after/time.Minute), "minute")
+	default:
+		return "after " + util.Counted(int(after/time.Second), "second")
+	}
 }
 
 // summaryOf describes a server's limits in a sentence.
@@ -593,9 +615,9 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 // Returns:
 //   - string: the sentence.
 func summaryOf(config *control.Config, degrees string, convert func(float64) float64) string {
-	return fmt.Sprintf("Speed stays within %g–%g%%, and %s hands off to the iDRAC.",
+	return fmt.Sprintf("Speed stays within %g–%g%%. At %s the fans run at %g%%.",
 		config.Limits.MinPercent, config.Limits.MaxPercent,
-		temperature(config.Policy.HandoffControlTemp, degrees, convert))
+		temperature(config.Policy.HandoffControlTemp, degrees, convert), config.Limits.MaxPercent)
 }
 
 // gaugeOf places a reading against its hand-off limit. The track runs a little

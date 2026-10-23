@@ -25,7 +25,8 @@ type Curve struct {
 	// runs. It is nil when the configured curve runs.
 	Configured []CurvePoint
 
-	// Handoff is the temperature that hands off to the iDRAC, or 0 for none.
+	// Handoff is the control temperature's limit, or 0 for none. Past it the
+	// fans run at their maximum.
 	Handoff float64
 
 	// MinPercent is the slowest the fans may run.
@@ -73,7 +74,7 @@ type curvePlot struct {
 	// floor is the top of the band below the slowest speed.
 	floor float64
 
-	// handoff is where the hand-off line stands, or 0 for none.
+	// handoff is where the limit's line stands, or 0 for none.
 	handoff float64
 
 	// left is where the plotting area starts.

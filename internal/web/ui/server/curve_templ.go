@@ -131,7 +131,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"flex items-center gap-1.5\"><span class=\"h-0 w-4 border-t-2 border-dashed border-critical\" aria-hidden=\"true\"></span>Hand-off</span></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"flex items-center gap-1.5\"><span class=\"h-0 w-4 border-t-2 border-dashed border-critical\" aria-hidden=\"true\"></span>Limit</span></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

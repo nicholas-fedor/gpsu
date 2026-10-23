@@ -159,10 +159,10 @@ func TestServerPage(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 
 	for _, want := range []string{
-		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%, and 75\u00a0°C hands off to the iDRAC.",
-		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Hand off at 35\u00a0°C", "5880 rpm average", "112",
-		"now 56\u00a0°C → 11%", "Policy and limits", "Step down per tick", "Hand off at exhaust", `href="?range=6h"`,
-		`aria-current="page">6h`, "CPU hottest",
+		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%. At 75\u00a0°C the fans run at 100%.",
+		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Maximum at 35\u00a0°C", "5880 rpm average", "112",
+		"now 56\u00a0°C → 11%", "Policy and limits", "Step down per tick", "Maximum at exhaust", `href="?range=6h"`,
+		`aria-current="page">6h`, "CPU hottest", "Hand off if still rising", "at once",
 	} {
 		assert.Contains(t, body, want)
 	}
@@ -214,4 +214,14 @@ func TestServerHelpers(t *testing.T) {
 	view.Preferences.DefaultRange = access.RangeWeek
 	assert.Equal(t, access.RangeHour, HistoryRange(view.Caller.Access, &view.Preferences, ""),
 		"a week is past a viewer's limit")
+}
+
+// TestHandoffAfterOf covers how the time at the maximum before a handoff
+// reads.
+func TestHandoffAfterOf(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "at once", handoffAfterOf(0))
+	assert.Equal(t, "after 1 minute", handoffAfterOf(time.Minute))
+	assert.Equal(t, "after 90 seconds", handoffAfterOf(90*time.Second))
 }

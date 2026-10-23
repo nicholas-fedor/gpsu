@@ -51,7 +51,7 @@ func TestPage(t *testing.T) {
 		Confirm:  &OverrideConfirm{Question: "Set r730xd to 30% for 1 hour?", Kind: "fixed", Action: "Set 30%"},
 		Control:  ui.ControlView{Server: "r730xd", Label: "Override · 30%", Tone: ui.ToneInfo},
 		Tiles:    []ui.Tile{{Label: "CPU", Value: "56", Unit: "°C"}},
-		Limits:   []Limit{{Label: "Hand-off", Value: "75 °C"}},
+		Limits:   []Limit{{Label: "Maximum at control temperature", Value: "75 °C"}},
 		Ranges: []Range{
 			{Label: "1h", Href: "/servers/r730xd?range=1h", Active: true}, {Label: "24h", Href: "/servers/r730xd", Active: false},
 		},
