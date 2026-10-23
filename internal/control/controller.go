@@ -122,6 +122,9 @@ type Sample struct {
 	// Temperatures are the selected temperatures that read.
 	Temperatures []Temperature
 
+	// Misses are the selected temperatures whose first read gave no value.
+	Misses []Miss
+
 	// Decision is the policy's decision.
 	Decision Decision
 
@@ -186,6 +189,10 @@ const (
 	keySent    = "sent"
 	keyRead    = "read_ms"
 	keyHandoff = "handoff"
+	keySensor  = "sensor"
+	keyNumber  = "number"
+	keyScan    = "scanning"
+	keyUnavail = "unavailable"
 )
 
 // releaseTimeout bounds the handoff sent when the controller stops.
@@ -375,12 +382,14 @@ func (c *Controller) SetOverride(override *Override) error {
 func (c *Controller) Tick(ctx context.Context) Sample {
 	sample := Sample{
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
+		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil,
 		Sent: false, Observe: c.cfg.Observe,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
 	sample.ReadDuration = time.Since(sample.Time)
+	c.logMisses(ctx, sample.Misses)
 
 	if ctx.Err() != nil {
 		return sample
@@ -505,6 +514,28 @@ func (c *Controller) debugTick(ctx context.Context, sample *Sample) {
 	}
 
 	c.log.Debug(ctx, "Tick", args...)
+}
+
+// logMisses records each temperature whose first read gave no value. One
+// that read again is recorded as information. One still missing is a
+// warning. The BMC's status bits say why it gave no value.
+//
+// Parameters:
+//   - ctx: the tick's context. Its values are kept.
+//   - misses: the misses.
+func (c *Controller) logMisses(ctx context.Context, misses []Miss) {
+	for _, miss := range misses {
+		args := []any{
+			keyServer, c.cfg.Name, keySensor, miss.Name, keyNumber, miss.Number, keyScan, miss.Scanning,
+			keyUnavail, miss.Unavailable,
+		}
+
+		if miss.Recovered {
+			c.log.Info(ctx, "Temperature read again after a miss", args...)
+		} else {
+			c.log.Warn(ctx, "Temperature reading unavailable", args...)
+		}
+	}
 }
 
 // policy returns the policy with the curve the controller runs.

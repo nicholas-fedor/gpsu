@@ -17,7 +17,7 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 ## What it does
 
-- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. A stale reading hands control back too. So does a temperature past a configured limit. So does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
+- **Hands control back when in doubt.** The iDRAC takes over again whenever gpsu cannot read the sensors. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it hands off. A stale reading hands control back too. So does a temperature past a configured limit. So does gpsu stopping. Handing control back needs gpsu to reach and log in to the iDRAC. When it cannot, the fans keep their last speed. The metrics then show the control loop as stale.
 - **Learns a quieter curve.** Each server starts from a template curve that adapts over time to hold the CPUs under a target temperature with the least fan noise. You can pin a fixed curve instead. Learning never changes the hard limits.
 - **Shows you what is happening.** It has a web UI, Prometheus metrics, and a CLI. Users sign in through your identity provider. They can also sign in to local accounts with a password.
 - **Covers several servers.** One instance controls any number of iDRACs. Each one has its own curve and credentials.

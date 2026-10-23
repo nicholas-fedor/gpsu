@@ -25,14 +25,15 @@ type Server struct {
 	// done closes when the serve loop exits.
 	done chan struct{}
 
+	// blips counts each sensor's next reads that come back unavailable, by
+	// sensor number.
+	blips map[uint8]int
+
 	// handled records every request passed to the handler in order.
 	handled []ipmi.Request
 
 	// cfg is the server's configuration with defaults applied.
 	cfg Config
-
-	// mu guards every field below it and the fields above it that change.
-	mu sync.Mutex
 
 	// drop is how many inbound datagrams to ignore before answering again.
 	drop int
@@ -40,11 +41,14 @@ type Server struct {
 	// opened counts sessions that completed RAKP Message 4.
 	opened int
 
-	// fans is the fan control state that Dell's OEM commands change.
-	fans FanState
+	// mu guards every field below it and the fields above it that change.
+	mu sync.Mutex
 
 	// reservation is the current SDR repository reservation ID.
 	reservation uint16
+
+	// fans is the fan control state that Dell's OEM commands change.
+	fans FanState
 }
 
 // session is one session. It is pending until RAKP Message 3 is verified.
@@ -137,6 +141,7 @@ func New(cfg Config) *Server {
 		drop:        0,
 		opened:      0,
 		fans:        FanState{Speed: 0, Manual: false, PCIeCooling: true},
+		blips:       map[uint8]int{},
 		reservation: 0,
 	}
 }

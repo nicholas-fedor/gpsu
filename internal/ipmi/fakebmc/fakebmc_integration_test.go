@@ -281,7 +281,8 @@ func TestGetSDREdges(t *testing.T) {
 }
 
 // TestSensorReadingEdges covers a reading the test changes and an unknown
-// sensor. It also covers a wrong request length and the DCMI power reading.
+// sensor. It also covers a blip that lasts two reads. It covers a wrong
+// request length and the DCMI power reading too.
 func TestSensorReadingEdges(t *testing.T) {
 	t.Parallel()
 
@@ -296,6 +297,11 @@ func TestSensorReadingEdges(t *testing.T) {
 
 	server.SetReading(fakebmc.R730xdInlet, 27, false)
 	assert.Equal(t, []byte{27, 0xC0, 0x00}, read(fakebmc.R730xdInlet).Data)
+
+	server.Blip(fakebmc.R730xdInlet, 2)
+	assert.Equal(t, byte(0xE0), read(fakebmc.R730xdInlet).Data[1])
+	assert.Equal(t, byte(0xE0), read(fakebmc.R730xdInlet).Data[1])
+	assert.Equal(t, []byte{27, 0xC0, 0x00}, read(fakebmc.R730xdInlet).Data, "the blip is over")
 
 	server.SetReading(fakebmc.R730xdInlet, 0, true)
 	assert.Equal(t, byte(0xE0), read(fakebmc.R730xdInlet).Data[1])

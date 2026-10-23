@@ -588,3 +588,147 @@ func TestRunReleaseFails(t *testing.T) {
 		assert.True(t, link.Fans().Manual, "the fans stay where they were")
 	})
 }
+
+// levelLog keeps the messages of information and warning records.
+type levelLog struct {
+	logger
+
+	// infos are the information messages.
+	infos []string
+
+	// warnings are the warning messages.
+	warnings []string
+
+	// mu guards infos and warnings.
+	mu sync.Mutex
+}
+
+// Info keeps an information message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: unused.
+func (l *levelLog) Info(_ context.Context, msg string, _ ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.infos = append(l.infos, msg)
+}
+
+// Warn keeps a warning message.
+//
+// Parameters:
+//   - ctx: unused.
+//   - msg: the message.
+//   - args: unused.
+func (l *levelLog) Warn(_ context.Context, msg string, _ ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.warnings = append(l.warnings, msg)
+}
+
+// newLoggedController builds an observing controller for an R730xd-like
+// fake BMC that logs to a [levelLog].
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - *session: its session.
+//   - *levelLog: its log.
+func newLoggedController(t *testing.T) (*control.Controller, *session, *levelLog) {
+	t.Helper()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	bmc := fakebmc.Config{Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading()}
+	link := &session{Server: fakebmc.New(bmc), closed: false}
+	log := &levelLog{logger: logger{}, infos: nil, warnings: nil, mu: sync.Mutex{}}
+
+	controller, err := control.New(&control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: 10 * time.Second, Observe: true,
+	}, link, log, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
+	require.NoError(t, err)
+
+	return controller, link, log
+}
+
+// TestCPUBlipReadsAgain covers an iDRAC that flags both CPU readings
+// unavailable for a moment. The tick reads them again half a second later.
+// It keeps control and does not hand off. Each miss is logged with the
+// BMC's status bits.
+func TestCPUBlipReadsAgain(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, log := newLoggedController(t)
+		controller.Tick(t.Context())
+
+		// The first tick takes control. That message is not a miss.
+		log.infos = nil
+
+		link.Blip(fakebmc.R730xdCPU1, 1)
+		link.Blip(fakebmc.R730xdCPU2, 1)
+
+		sample := controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		assert.Equal(t, []float64{40, 42}, sample.Readings.CPUs)
+		assert.Equal(t, control.ModeManual, sample.Command.Mode)
+		assert.Empty(t, sample.Command.Reason)
+		assert.GreaterOrEqual(t, sample.ReadDuration, 500*time.Millisecond, "the tick waited before reading again")
+		assert.Equal(t, []control.Miss{
+			{Name: "Temp", Number: fakebmc.R730xdCPU1, Scanning: true, Unavailable: true, Recovered: true},
+			{Name: "Temp", Number: fakebmc.R730xdCPU2, Scanning: true, Unavailable: true, Recovered: true},
+		}, sample.Misses)
+		assert.Equal(t, []string{"Temperature read again after a miss", "Temperature read again after a miss"}, log.infos)
+		assert.Empty(t, log.warnings)
+	})
+}
+
+// TestCPUOutageHandsOff covers CPU readings that stay unavailable on the
+// second read. The tick hands control to the iDRAC as before. Each miss is a
+// warning.
+func TestCPUOutageHandsOff(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, log := newLoggedController(t)
+		controller.Tick(t.Context())
+
+		link.Blip(fakebmc.R730xdCPU1, 2)
+		link.Blip(fakebmc.R730xdCPU2, 2)
+
+		sample := controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		assert.Empty(t, sample.Readings.CPUs)
+		assert.Equal(t, control.ReasonNoCPU, sample.Command.Reason)
+		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
+		require.Len(t, sample.Misses, 2)
+		assert.False(t, sample.Misses[0].Recovered)
+		assert.Len(t, log.warnings, 2)
+	})
+}
+
+// TestReadAgainStops covers a tick whose deadline ends while it waits to
+// read again. The read fails with the deadline's error.
+func TestReadAgainStops(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newLoggedController(t)
+		controller.Tick(t.Context())
+
+		link.Blip(fakebmc.R730xdCPU1, 1)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+
+		sample := controller.Tick(ctx)
+		require.ErrorIs(t, sample.ReadErr, context.DeadlineExceeded)
+	})
+}

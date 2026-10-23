@@ -41,6 +41,20 @@ const (
 	statusUnavailable = 0x20
 )
 
+// Blip makes a sensor's next reads come back unavailable. Later reads return
+// the sensor's reading again. A real iDRAC briefly reports its CPU sensors
+// this way.
+//
+// Parameters:
+//   - number: the sensor number.
+//   - reads: how many reads come back unavailable.
+func (s *Server) Blip(number uint8, reads int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.blips[number] = reads
+}
+
 // SetReading changes a sensor's raw reading.
 //
 // Parameters:
@@ -233,8 +247,12 @@ func (s *Server) sensorReading(data []byte) ipmi.Response {
 		}
 
 		status := byte(statusScanning)
-		if sensor.Unavailable {
+		if sensor.Unavailable || s.blips[sensor.Record.Number] > 0 {
 			status |= statusUnavailable
+		}
+
+		if s.blips[sensor.Record.Number] > 0 {
+			s.blips[sensor.Record.Number]--
 		}
 
 		return ok([]byte{sensor.Raw, status, 0x00})
