@@ -46,8 +46,8 @@ their own temperature sensors. It talks to each server's iDRAC over
 IPMI-over-LAN. It runs in a container or anywhere else that can reach the
 iDRAC.
 
-When gpsu cannot read the sensors or a temperature crosses a configured
-limit, it hands fan control back to the iDRAC.`,
+When gpsu cannot read the sensors, it hands fan control back to the iDRAC.
+A temperature past a configured limit runs the fans at their maximum.`,
 		Example: `# Give fan control back to the iDRAC at once.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac
 

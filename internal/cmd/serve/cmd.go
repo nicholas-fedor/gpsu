@@ -37,9 +37,9 @@ Prometheus metrics at /metrics, liveness at /healthz, and readiness at /readyz.
 
 Each server's controller reads its temperatures every interval and picks a
 fan speed from its policy. It sets that speed within the configured hard
-limits. When it cannot read the sensors or a temperature crosses a handoff
-limit, it hands fan control back to the iDRAC. On SIGINT or SIGTERM, every
-server is handed back to the iDRAC before gpsu exits.
+limits. When it cannot read the sensors, it hands fan control back to the
+iDRAC. A temperature past a limit runs the fans at their maximum. On SIGINT
+or SIGTERM, every server is handed back to the iDRAC before gpsu exits.
 
 With --observe or observe: true on a server, gpsu decides and records fan
 speeds without sending any fan command. It can then run beside another fan
