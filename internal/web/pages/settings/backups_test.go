@@ -115,7 +115,7 @@ func TestShowBackups(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Backup made.", "Uploaded", "2 users · 1 dashboard", "2 KB", "read back and verified",
+		"Backup made.", "Uploaded", `<span class="whitespace-nowrap">2 users</span> ·  <span class="whitespace-nowrap">1 dashboard</span>`, "2 KB", "read back and verified",
 		`href="/settings/backups/` + backupID + `/download"`, "Daily at 03:00", "14 backups", "/var/lib/gpsu/backups",
 	} {
 		assert.Contains(t, reply.Body, part)

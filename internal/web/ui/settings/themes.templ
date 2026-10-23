@@ -202,7 +202,7 @@ templ importTheme(dialog ThemeImport, csrf string) {
 					<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 					<label class="flex flex-col gap-1.5">
 						<span class="text-xs font-medium text-text-muted">File</span>
-						<input type="file" name="file" required class="text-sm"/>
+						<input type="file" name="file" required class="text-sm text-text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-muted"/>
 					</label>
 					<p class="text-text-muted">gpsu reads these files:</p>
 					<ul class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs">

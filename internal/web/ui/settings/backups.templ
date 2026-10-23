@@ -3,7 +3,11 @@
 
 package settings
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+import (
+	"strings"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
 
 // BackupsPage draws the Backups settings page.
 templ BackupsPage(view Backups) {
@@ -19,12 +23,12 @@ templ BackupsPage(view Backups) {
 			} else {
 				{ view.Last }
 			}
-			@ui.InfoTip("backup-tip", "Holds users, settings, dashboards, and API tokens. Readings and sessions stay out.")
+			@ui.InfoTip("backup-tip", "Holds users and their accounts, settings, themes, dashboards, API tokens, and curves. Readings and sessions stay out.")
 		</p>
 		<div class="flex flex-wrap items-center gap-2">
 			<form method="post" action="/settings/backups/upload" enctype="multipart/form-data" class="flex items-center gap-2">
 				<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-				<input type="file" name="file" accept=".gpsu" required aria-label="Backup file" class="max-w-56 text-xs"/>
+				<input type="file" name="file" accept=".gpsu" required aria-label="Backup file" class="max-w-52 text-xs text-text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-muted"/>
 				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Upload to restore</button>
 			</form>
 			<form method="post" action="/settings/backups">
@@ -55,7 +59,14 @@ templ BackupsPage(view Backups) {
 								<tr class="border-t border-border">
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Time }</td>
 									<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.Kind }</span></td>
-									<td class="whitespace-nowrap px-3 py-2">{ row.Contents }</td>
+									<td class="px-3 py-2">
+										for i, part := range strings.Split(row.Contents, " · ") {
+											if i > 0 {
+												{ " · " }
+											}
+											<span class="whitespace-nowrap">{ part }</span>
+										}
+									</td>
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Size }</td>
 									<td class="px-3 py-2">
 										<span class="flex justify-end gap-2">
