@@ -65,7 +65,7 @@ func NewSessionKeys(suite CipherSuite, sik []byte) *SessionKeys {
 //   - []byte: the AuthCode.
 func (k *SessionKeys) authCode(data []byte) []byte {
 	mac := hmac.New(k.suite.integrityHash(), k.k1)
-	mac.Write(data)
+	write(mac, data)
 
 	return mac.Sum(nil)[:k.suite.authCodeLength()]
 }

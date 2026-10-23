@@ -2627,6 +2627,8 @@ linters:
           arguments:
             - "^fmt.Printf"
             - "^fmt.Println"
+            # A bytes.Buffer or strings.Builder write always returns a nil error.
+            - '^(bytes\.Buffer|strings\.Builder)\.Write(Byte|Rune|String)?$'
             # - "myFunction"
       #     # https://github.com/mgechev/revive/blob/HEAD/RULES_DESCRIPTIONS.md#unnecessary-format
       #     - name: unnecessary-format

@@ -338,16 +338,16 @@ func (s *Store) createAccountIn(ctx context.Context, tx *sql.Tx, account *NewAcc
 		return ErrTaken
 	}
 
-	created := account.Account.Created.UnixMilli()
+	createdMs := account.Account.Created.UnixMilli()
 
 	err = s.exec(ctx, tx, `INSERT INTO users (`+userColumns+`) VALUES ($1, $2, '', '', $3, FALSE, 0, $4, $4)`,
-		account.Account.Subject, account.Name, account.Role, created)
+		account.Account.Subject, account.Name, account.Role, createdMs)
 	if err != nil {
 		return err
 	}
 
 	err = s.exec(ctx, tx, `INSERT INTO local_accounts (`+accountColumns+`) VALUES ($1, $2, $3, '', $4, 0)`,
-		account.Account.Subject, account.Account.Username, account.Account.CreatedBy, created)
+		account.Account.Subject, account.Account.Username, account.Account.CreatedBy, createdMs)
 	if err != nil {
 		return err
 	}

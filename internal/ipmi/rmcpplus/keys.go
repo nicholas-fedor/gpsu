@@ -113,9 +113,9 @@ func (h Handshake) RAKP2AuthCode(userKey []byte) []byte {
 	mac := hmac.New(h.Suite.authHash(), userKey)
 	writeSessionID(mac, h.ConsoleSessionID)
 	writeSessionID(mac, h.BMCSessionID)
-	mac.Write(h.ConsoleRandom[:])
-	mac.Write(h.BMCRandom[:])
-	mac.Write(h.BMCGUID[:])
+	write(mac, h.ConsoleRandom[:])
+	write(mac, h.BMCRandom[:])
+	write(mac, h.BMCGUID[:])
 	h.writeUser(mac)
 
 	return mac.Sum(nil)
@@ -132,7 +132,7 @@ func (h Handshake) RAKP2AuthCode(userKey []byte) []byte {
 //   - []byte: the full-length HMAC.
 func (h Handshake) RAKP3AuthCode(userKey []byte) []byte {
 	mac := hmac.New(h.Suite.authHash(), userKey)
-	mac.Write(h.BMCRandom[:])
+	write(mac, h.BMCRandom[:])
 	writeSessionID(mac, h.ConsoleSessionID)
 	h.writeUser(mac)
 
@@ -151,9 +151,9 @@ func (h Handshake) RAKP3AuthCode(userKey []byte) []byte {
 //   - []byte: the truncated HMAC.
 func (h Handshake) RAKP4ICV(sik []byte) []byte {
 	mac := hmac.New(h.Suite.authHash(), sik)
-	mac.Write(h.ConsoleRandom[:])
+	write(mac, h.ConsoleRandom[:])
 	writeSessionID(mac, h.BMCSessionID)
-	mac.Write(h.BMCGUID[:])
+	write(mac, h.BMCGUID[:])
 
 	return mac.Sum(nil)[:h.Suite.icvLength()]
 }
@@ -172,8 +172,8 @@ func (h Handshake) RAKP4ICV(sik []byte) []byte {
 //   - []byte: the SIK.
 func (h Handshake) SIK(kg []byte) []byte {
 	mac := hmac.New(h.Suite.authHash(), kg)
-	mac.Write(h.ConsoleRandom[:])
-	mac.Write(h.BMCRandom[:])
+	write(mac, h.ConsoleRandom[:])
+	write(mac, h.BMCRandom[:])
 	h.writeUser(mac)
 
 	return mac.Sum(nil)
@@ -187,8 +187,8 @@ func (h Handshake) SIK(kg []byte) []byte {
 //   - mac: the HMAC being computed.
 func (h Handshake) writeUser(mac hash.Hash) {
 	//nolint:gosec // RAKP1 Marshal and UnmarshalRAKP1 limit user names to 16 bytes.
-	mac.Write([]byte{h.Role, byte(len(h.Username))})
-	mac.Write([]byte(h.Username))
+	write(mac, []byte{h.Role, byte(len(h.Username))})
+	write(mac, []byte(h.Username))
 }
 
 // additionalKey returns K_N. It is an HMAC keyed with the SIK over N repeated
@@ -203,9 +203,19 @@ func (h Handshake) writeUser(mac hash.Hash) {
 //   - []byte: K_N.
 func additionalKey(suite CipherSuite, sik []byte, n byte) []byte {
 	mac := hmac.New(suite.authHash(), sik)
-	mac.Write(bytes.Repeat([]byte{n}, additionalKeyLength))
+	write(mac, bytes.Repeat([]byte{n}, additionalKeyLength))
 
 	return mac.Sum(nil)
+}
+
+// write adds data to a hash. A [hash.Hash] never returns an error from
+// Write.
+//
+// Parameters:
+//   - mac: the HMAC being computed.
+//   - data: the bytes to add.
+func write(mac hash.Hash, data []byte) {
+	_, _ = mac.Write(data)
 }
 
 // writeSessionID writes a session ID least significant byte first. Every RAKP
@@ -215,5 +225,5 @@ func additionalKey(suite CipherSuite, sik []byte, n byte) []byte {
 //   - mac: the HMAC being computed.
 //   - id: the session ID.
 func writeSessionID(mac hash.Hash, id uint32) {
-	mac.Write(binary.LittleEndian.AppendUint32(make([]byte, 0, sessionIDLength), id))
+	write(mac, binary.LittleEndian.AppendUint32(make([]byte, 0, sessionIDLength), id))
 }
