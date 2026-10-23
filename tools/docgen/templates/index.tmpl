@@ -1,0 +1,40 @@
+---
+title: "CLI reference"
+description: "Every gpsu command and flag generated from gpsu itself"
+weight: 50
+type: docs
+---
+
+{{ with .Root.Long }}{{ . }}{{ else }}{{ .Root.Short }}{{ end }}
+
+`task docs` generates these pages from gpsu's command tree. `{{ .Root.Path }} COMMAND --help` prints the same text in the terminal.
+{{- if .Root.Usage }}
+
+## Usage
+
+```text
+{{ range .Root.Usage }}{{ . }}
+{{ end }}```
+{{- end }}
+{{- if .Commands }}
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+{{- range .Commands }}
+| [{{ .Path }}]({{ .URL }}) | {{ cell .Short }} |
+{{- end }}
+{{- end }}
+{{- if .Root.Flags }}
+
+## Global flags
+
+These flags work with every command.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+{{- range .Root.Flags }}
+| {{ flagRef . }} | {{ .Type }} |{{ with .Default }} `{{ . }}`{{ end }} | {{ cell .Usage }} |
+{{- end }}
+{{- end }}

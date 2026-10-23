@@ -18,6 +18,9 @@ task modernize      # fails when go fix would change code, and FIX=true applies 
 task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
+task docs           # regenerate the CLI reference under docs/content/cli-reference
+task docs:serve     # preview the documentation site with live reload
+task docs:build     # build the documentation site into docs/public
 task changelog      # regenerate CHANGELOG.md with git-cliff
 task dev:up         # gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana
 task dev:down       # stop that stack and keep its data
@@ -28,6 +31,8 @@ Single package: `go test ./internal/cmd -run TestNewRoot`.
 ## Generated code
 
 Never edit mockery output. Regenerate it with `task mocks` and commit everything it writes.
+
+Never edit `docs/content/cli-reference`. `tools/docgen` writes it from the command tree with `task docs`. Commit what it writes. `TestReferenceIsCurrent` fails when a command's help changed without it.
 
 The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. htmx is the only JavaScript. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
 
@@ -52,7 +57,9 @@ Write short sentences that each say one thing. Never chain three or more items o
 
 No Markdown file is hard-wrapped. Every paragraph and list item is one line. Code blocks, tables, and the centered HTML header keep their own lines.
 
-`docs/` is reserved for the documentation site. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
+`docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. The home page has `type: docs` so every section shows in the sidebar. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
+
+The pages hold what the README describes and more. A change to behavior or settings updates the matching page. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a configuration key or a `GPSU_` variable appears on no page.
 
 ## Dependencies
 
@@ -73,6 +80,7 @@ Prefer the standard library and small code written here over a dependency that d
   - `internal/web/assets` embeds the static files and serves them under content-hashed names. It also serves each theme's stylesheet under a link that names its version.
   - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. The request's context carries the theme stylesheets it links. `overview` draws the Overview. `server` draws a server's page. `account` draws My account. `users` draws the admin's Users pages. `audit` draws the Audit log. `status` draws the Status page. `settings` draws the Settings pages. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI` such as `serverUI`. A test that needs another package's mocks beside its own aliases them as `<name>Mocks`.
 - `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>` such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
+- `tools/docgen` writes the CLI reference from `cmd.DocRoot`. It is part of the main module. Its templates are embedded.
 - `internal/util` holds small generic helpers that belong to no domain such as `ParsePositiveDuration`.
 - `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues. It therefore never slows a tick.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.

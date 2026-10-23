@@ -1,0 +1,77 @@
+---
+title: Sign-in and the API
+description: The web UI and API listener, identity providers, local accounts, roles, and tokens
+weight: 4
+---
+
+The `api` block turns on the web UI, the JSON API, and browser sign-in. `listen` is the address they share. `publicURL` is the address browsers use. Users sign in through an OpenID Connect provider, to local accounts, or both. It needs at least one of `oidc` and `local`:
+
+```yaml
+api:
+  listen: ":8080"
+  publicURL: https://gpsu.example.com
+  oidc:
+    issuer: https://auth.example.com/application/o/gpsu/
+    name: Authentik
+    clientID: gpsu-web
+    clientSecretFile: /run/secrets/oidc/client-secret
+    cli:
+      - issuer: https://auth.example.com/application/o/gpsu-cli/
+        clientID: gpsu-cli
+  roles:
+    admins: [gpsu-admins]
+    operators: [gpsu-operators]
+    viewers: [gpsu-viewers]
+  local:
+    users:
+      - username: breakglass
+        role: admin
+        passwordHashFile: /run/secrets/gpsu/breakglass-hash
+```
+
+## Identity provider
+
+Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. Without local accounts, `/auth/login` goes straight to the provider.
+
+## Local accounts
+
+A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Its `role` is the role it starts with. `passwordHashFile` names a file that holds an Argon2id hash of its password. The file never holds the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input. A password has at least 15 characters. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu reads the hashes when it starts. A changed hash therefore needs a restart.
+
+With the `local` block set, admins can also add local accounts on the Users page. `local: {}` turns this on without any account in the file. The first admin then comes from the configuration file or from the identity provider. Adding an account gives a one-time setup link. gpsu shows it once. It works for 24 hours. The new user opens it and sets a password. That signs them in. An admin can make a reset link on the user's page. The old password works until the link is used. Using it ends every other login and token of the user. A user changes their own password on My account. That ends their other logins. gpsu keeps only each link's SHA-256 and each password's Argon2id hash. Backups carry the accounts with their hashes. A restored account keeps its password. A configuration file account's password stays in the file. The web UI never changes it.
+
+## Failed sign-ins
+
+After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. After that the wait doubles after each failure up to 15 minutes. Unknown usernames wait the same way. They also take as long to refuse as known ones. Neither the wait nor the timing therefore reveals which usernames exist. The log names a refused username only when it names an account. A mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
+
+## Roles
+
+gpsu records each user at their first browser sign-in. The `roles` block maps the identity provider's `groups` claim to the role a user starts with:
+
+| Role | What it may do |
+|---|---|
+| Viewer | See status and history |
+| Operator | Everything a viewer may do plus overriding fans |
+| Admin | Everything an operator may do plus managing users and reading the audit log |
+
+An admin can set a different role for a user in gpsu. That role wins over their groups. An admin can also disable a user. Every change applies to the user's next request. gpsu refuses any change that would leave no enabled admin.
+
+## Capabilities
+
+Each role also has capabilities such as building dashboards or creating API tokens. Viewers and operators start locked down. Viewers see shared dashboards and chart the last 24 hours. Operators also build their own dashboards and chart 30 days. Admins turn capabilities on or off for viewers and operators at `/api/v1/access`. Admins always have every capability. gpsu checks capabilities on every request. The API therefore refuses whatever the web UI hides.
+
+## Command line and API tokens
+
+Command-line tools sign in with the device flow through the public `cli` clients. They send their access tokens as bearer tokens. A user must have signed in with a browser at least once first. A local account's command-line tools use a personal API token in `GPSU_TOKEN` instead.
+
+Users whose role may create personal API tokens can make them for scripts. An operator's token only reads unless an admin lets it act with the operator role. An admin's tokens act with the admin role. A token's secret is shown once. A token expires within a year. It cannot create tokens or change users.
+
+Users can see and end each of their logins. Signing out everywhere ends every login and token issued before it.
+
+## Overrides
+
+An override lasts up to a day. The `overrides` block sets another limit from `1h` to `168h`. Admins may lower it on the Defaults tab of Settings but never raise it. The same tab picks the durations override forms offer. It also picks the lifetimes offered for API tokens and how early a token's end stands out.
+
+```yaml
+overrides:
+  longest: 24h
+```

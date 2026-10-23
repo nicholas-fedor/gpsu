@@ -1,0 +1,340 @@
+/*
+ * The gpsu theme for the documentation site.
+ *
+ * Light mode uses gpsu Light. Dark mode uses gpsu Dark. These are the web
+ * UI's own themes. The --gpsu-* values are their tokens from
+ * internal/theme/bundled/gpsu-light.json and gpsu-dark.json. Hextra loads
+ * this file after its own stylesheet.
+ */
+
+/* gpsu Light. Hextra's primary color is set to its accent. */
+:root {
+  --gpsu-bg: #f5f6f8;
+  --gpsu-surface: #ffffff;
+  --gpsu-surface-muted: #eef1f4;
+  --gpsu-border: #dde2e8;
+  --gpsu-border-strong: #878e97;
+  --gpsu-text: #141922;
+  --gpsu-text-muted: #576170;
+  --gpsu-text-subtle: #666e7b;
+  --gpsu-accent: #0e7490;
+  --gpsu-accent-hover: #155e75;
+  --gpsu-accent-soft: #e0f2f6;
+  --gpsu-on-accent: #ffffff;
+  --gpsu-ok: #15803d;
+  --gpsu-ok-text: #15803d;
+  --gpsu-warn: #b45309;
+  --gpsu-warn-text: #78350f;
+  --gpsu-critical: #b91c1c;
+  --gpsu-critical-text: #7f1d1d;
+  --gpsu-info: #1d4ed8;
+  --gpsu-info-text: #1e3a8a;
+  --gpsu-code-string: #7c3aed;
+  --gpsu-code-number: #c2410c;
+
+  /*
+   * Hextra draws links and the active sidebar entry in primary-600. That is
+   * 90% of this lightness. 34.4% makes them the accent itself.
+   */
+  --primary-hue: 193deg;
+  --primary-saturation: 82%;
+  --primary-lightness: 34.4%;
+}
+
+/* gpsu Dark. */
+.dark {
+  --gpsu-bg: #0b0f17;
+  --gpsu-surface: #121826;
+  --gpsu-surface-muted: #1a2232;
+  --gpsu-border: #263042;
+  --gpsu-border-strong: #5b667a;
+  --gpsu-text: #e6eaf0;
+  --gpsu-text-muted: #9aa6b8;
+  --gpsu-text-subtle: #7f8a9b;
+  --gpsu-accent: #2bb3d1;
+  --gpsu-accent-hover: #4cc4df;
+  --gpsu-accent-soft: #0d3440;
+  --gpsu-on-accent: #04161c;
+  --gpsu-ok: #34d399;
+  --gpsu-ok-text: #34d399;
+  --gpsu-warn: #f5a524;
+  --gpsu-warn-text: #fde68a;
+  --gpsu-critical: #f87171;
+  --gpsu-critical-text: #fecaca;
+  --gpsu-info: #60a5fa;
+  --gpsu-info-text: #bfdbfe;
+  --gpsu-code-string: #a78bfa;
+  --gpsu-code-number: #fb923c;
+
+  /* primary-600 at 90% of 54.9% is the accent. */
+  --primary-hue: 191deg;
+  --primary-saturation: 66%;
+  --primary-lightness: 54.9%;
+}
+
+/*
+ * Hextra's utility classes color the page from Tailwind's white, dark, gray,
+ * neutral, and slate scales. Each pairs a light class with a dark: class. A
+ * step plays a different part in each mode. Each mode therefore points the
+ * steps it uses at the token for that part. IBM Plex comes first in the font
+ * stacks as in the web UI.
+ */
+@layer theme {
+  :root {
+    --hx-default-font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+      "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --hx-default-mono-font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+      "Liberation Mono", "Courier New", monospace;
+
+    --hx-color-white: var(--gpsu-bg);
+    --hx-color-dark: var(--gpsu-bg);
+    --hx-color-slate-50: var(--gpsu-surface-muted);
+    --hx-color-slate-100: var(--gpsu-surface-muted);
+    --hx-color-slate-900: var(--gpsu-text);
+    --hx-color-gray-50: var(--gpsu-surface-muted);
+    --hx-color-gray-100: var(--gpsu-surface-muted);
+    --hx-color-gray-200: var(--gpsu-border);
+    --hx-color-gray-300: var(--gpsu-border);
+    --hx-color-gray-400: var(--gpsu-text-subtle);
+    --hx-color-gray-500: var(--gpsu-text-muted);
+    --hx-color-gray-600: var(--gpsu-text-muted);
+    --hx-color-gray-700: var(--gpsu-text-muted);
+    --hx-color-gray-800: var(--gpsu-text);
+    --hx-color-gray-900: var(--gpsu-text);
+    --hx-color-neutral-50: var(--gpsu-surface-muted);
+    --hx-color-neutral-200: var(--gpsu-border);
+    --hx-color-neutral-300: var(--gpsu-text-subtle);
+    --hx-color-neutral-400: var(--gpsu-text-subtle);
+    --hx-color-neutral-500: var(--gpsu-text-subtle);
+    --hx-color-neutral-600: var(--gpsu-text-subtle);
+    --hx-color-neutral-700: var(--gpsu-border);
+    --hx-color-neutral-800: var(--gpsu-border);
+    --hx-color-neutral-900: var(--gpsu-surface);
+  }
+
+  .dark {
+    --hx-color-white: var(--gpsu-text);
+    --hx-color-slate-100: var(--gpsu-text);
+    --hx-color-gray-50: var(--gpsu-text);
+    --hx-color-gray-100: var(--gpsu-text);
+    --hx-color-gray-200: var(--gpsu-text);
+    --hx-color-gray-300: var(--gpsu-text-muted);
+    --hx-color-gray-400: var(--gpsu-text-muted);
+    --hx-color-gray-500: var(--gpsu-text-subtle);
+    --hx-color-gray-600: var(--gpsu-border);
+    --hx-color-gray-700: var(--gpsu-border);
+    --hx-color-gray-800: var(--gpsu-text);
+    --hx-color-gray-900: var(--gpsu-text);
+    --hx-color-neutral-50: var(--gpsu-text);
+    --hx-color-neutral-200: var(--gpsu-text);
+    --hx-color-neutral-300: var(--gpsu-text-subtle);
+    --hx-color-neutral-400: var(--gpsu-text-muted);
+    --hx-color-neutral-500: var(--gpsu-text-subtle);
+  }
+}
+
+/* The page and its text. */
+body {
+  background-color: var(--gpsu-bg);
+  color: var(--gpsu-text);
+}
+
+::selection {
+  background-color: var(--gpsu-accent-soft);
+  color: var(--gpsu-text);
+}
+
+.hextra-nav-container-blur {
+  box-shadow: 0 1px 0 var(--gpsu-border);
+}
+
+.hextra-sidebar-active-item {
+  background-color: var(--gpsu-accent-soft);
+  color: var(--gpsu-accent);
+}
+
+.hextra-toc a.hextra-toc-active {
+  color: var(--gpsu-accent) !important;
+}
+
+.content :where(h2):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  border-color: var(--gpsu-border);
+}
+
+/* The primary scale rounds a little. Links therefore take the accent itself. */
+.content :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  color: var(--gpsu-accent);
+}
+
+.content :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
+  color: var(--gpsu-accent-hover);
+}
+
+.content :where(blockquote):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  border-color: var(--gpsu-border-strong);
+  color: var(--gpsu-text-muted);
+}
+
+.content :where(table):not(:where(.hextra-code-block table, [class~="not-prose"], [class~="not-prose"] *)) thead {
+  background-color: var(--gpsu-surface-muted);
+}
+
+.content
+  :where(table):not(:where(.hextra-code-block table, [class~="not-prose"], [class~="not-prose"] *))
+  tbody
+  tr:nth-child(2n) {
+  background-color: var(--gpsu-surface);
+}
+
+.content :where(table):not(:where(.hextra-code-block table, [class~="not-prose"], [class~="not-prose"] *)) :is(tr, th, td) {
+  border-color: var(--gpsu-border);
+}
+
+:focus-visible {
+  outline-color: var(--gpsu-accent);
+}
+
+a[href="#content"]:focus-visible {
+  background-color: var(--gpsu-accent);
+  color: var(--gpsu-on-accent);
+}
+
+/* Code: blocks and inline code on the surface. Syntax colors come from the tokens. */
+.hextra-code-block pre,
+.content :where(pre):not(:where(.hextra-code-block pre, [class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: var(--gpsu-surface);
+  border: 1px solid var(--gpsu-border);
+  color: var(--gpsu-text);
+}
+
+.hextra-code-block .hextra-code-filename {
+  background-color: var(--gpsu-surface-muted);
+  color: var(--gpsu-text-muted);
+}
+
+.content :where(code):not(:where(.hextra-code-block code, [class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: var(--gpsu-surface-muted);
+  border-color: var(--gpsu-border);
+  color: var(--gpsu-text);
+}
+
+.hextra-code-copy-btn {
+  background-color: var(--gpsu-surface-muted);
+  border-color: var(--gpsu-border);
+  color: var(--gpsu-text-muted);
+}
+
+:root .highlight .chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf) {
+  color: var(--gpsu-text-subtle);
+  font-style: italic;
+}
+
+:root .highlight .chroma :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .nb, .bp, .nf, .fm, .nt) {
+  color: var(--gpsu-accent);
+  font-weight: 500;
+}
+
+:root .highlight .chroma :is(.s, .sa, .sb, .sc, .dl, .sd, .s2, .se, .sh, .si, .sx, .sr, .s1, .ss) {
+  color: var(--gpsu-code-string);
+}
+
+:root .highlight .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo, .nv, .vc, .vg, .vi, .vm, .na, .nc, .no) {
+  color: var(--gpsu-code-number);
+  font-weight: 400;
+}
+
+:root .highlight .chroma :is(.o, .ow, .p) {
+  color: var(--gpsu-text-muted);
+  font-weight: 400;
+}
+
+:root .highlight .chroma .gp {
+  color: var(--gpsu-text-subtle);
+}
+
+:root .highlight .chroma .go {
+  color: var(--gpsu-text);
+}
+
+:root .highlight .chroma .err {
+  background-color: transparent;
+  color: var(--gpsu-critical);
+}
+
+/* Search: the dialog on the surface and the chosen result on the accent's soft fill. */
+.hextra-search-dialog {
+  background-color: var(--gpsu-surface);
+  border-color: var(--gpsu-border);
+  color: var(--gpsu-text);
+}
+
+.hextra-search-input-wrapper,
+.hextra-search-trigger {
+  background-color: var(--gpsu-surface-muted);
+  border-color: var(--gpsu-border);
+}
+
+.hextra-search-results > li > a[aria-selected="true"] {
+  background-color: var(--gpsu-accent-soft);
+  color: var(--gpsu-text);
+}
+
+.hextra-search-match {
+  color: var(--gpsu-accent);
+}
+
+/*
+ * Alerts take the status tokens as the web UI's banners do. A note takes
+ * info. A tip takes ok. Important takes the accent. A warning takes warn. A
+ * caution takes critical.
+ */
+.hextra-alert,
+.hextra-alert[data-alert] {
+  --gpsu-alert: var(--gpsu-info);
+  --gpsu-alert-text: var(--gpsu-info-text);
+  background-color: var(--gpsu-surface);
+  border-color: var(--gpsu-alert);
+  border-left-width: 4px;
+  color: var(--gpsu-text);
+}
+
+.hextra-alert[data-alert="tip"] {
+  --gpsu-alert: var(--gpsu-ok);
+  --gpsu-alert-text: var(--gpsu-ok-text);
+}
+
+.hextra-alert[data-alert="important"] {
+  --gpsu-alert: var(--gpsu-accent);
+  --gpsu-alert-text: var(--gpsu-accent);
+}
+
+.hextra-alert[data-alert="warning"] {
+  --gpsu-alert: var(--gpsu-warn);
+  --gpsu-alert-text: var(--gpsu-warn-text);
+}
+
+.hextra-alert[data-alert="caution"] {
+  --gpsu-alert: var(--gpsu-critical);
+  --gpsu-alert-text: var(--gpsu-critical-text);
+}
+
+.hextra-alert .hextra-alert-title {
+  color: var(--gpsu-alert-text);
+}
+
+/* Cards such as the feature cards on the home page. */
+.hextra-card,
+.hextra-feature-card {
+  background-color: var(--gpsu-surface);
+  border-color: var(--gpsu-border);
+}
+
+.hextra-card:hover,
+.hextra-feature-card:hover {
+  border-color: var(--gpsu-accent);
+}
+
+.hextra-footer {
+  background-color: var(--gpsu-surface);
+  color: var(--gpsu-text-muted);
+}

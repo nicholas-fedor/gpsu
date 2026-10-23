@@ -24,6 +24,11 @@ Thumbs.db
 *.tmp
 *.log
 
+# Hugo's build output for the documentation site
+docs/public/
+docs/resources/
+docs/.hugo_build.lock
+
 # Local runtime data, such as a development SQLite store
 data/
 

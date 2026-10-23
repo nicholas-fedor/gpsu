@@ -1,0 +1,58 @@
+---
+title: {{ quote .Path }}
+linkTitle: {{ quote .Name }}
+description: {{ quote .Short }}
+type: docs
+---
+
+{{ .Short }}
+{{- if .Long }}
+
+{{ .Long }}
+{{- end }}
+{{- if .Usage }}
+
+## Usage
+
+```text
+{{ range .Usage }}{{ . }}
+{{ end }}```
+{{- end }}
+{{- if .Example }}
+
+## Examples
+
+```bash
+{{ .Example }}
+```
+{{- end }}
+{{- if .Subcommands }}
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+{{- range .Subcommands }}
+| [{{ .Path }}]({{ .URL }}) | {{ cell .Short }} |
+{{- end }}
+{{- end }}
+{{- if .Flags }}
+
+## Flags
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+{{- range .Flags }}
+| {{ flagRef . }} | {{ .Type }} |{{ with .Default }} `{{ . }}`{{ end }} | {{ cell .Usage }} |
+{{- end }}
+{{- end }}
+{{- if .Inherited }}
+
+## Global flags
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+{{- range .Inherited }}
+| {{ flagRef . }} | {{ .Type }} |{{ with .Default }} `{{ . }}`{{ end }} | {{ cell .Usage }} |
+{{- end }}
+{{- end }}
