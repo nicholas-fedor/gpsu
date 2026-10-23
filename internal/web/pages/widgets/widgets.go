@@ -595,7 +595,10 @@ func titleOr(title, fallback string) string {
 	return fallback
 }
 
-// valueOf returns a value widget's latest value and its sparkline.
+// valueOf returns a value widget's latest value and its sparkline. The value
+// is as of the end of its bucket. The latest bucket may still be open. Its
+// end then lies past the chart's end. The value is then as of the chart's
+// end instead.
 //
 // Parameters:
 //   - drawn: the widget's chart of its one series.
@@ -614,8 +617,13 @@ func valueOf(drawn *chart.Chart) *overview.Value {
 
 	latest := line.Points[len(line.Points)-1]
 
+	asOf := latest.Time.Add(drawn.Step)
+	if asOf.After(drawn.To) {
+		asOf = drawn.To
+	}
+
 	return &overview.Value{
 		Spark: &spark, Text: chart.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
-		Note: "As of " + latest.Time.Add(drawn.Step).In(drawn.Location).Format("15:04"),
+		Note: "As of " + asOf.In(drawn.Location).Format("15:04"),
 	}
 }

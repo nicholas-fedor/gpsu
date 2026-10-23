@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 )
 
 // now is the fixed current time of the widget tests.
@@ -311,4 +312,29 @@ func TestLabel(t *testing.T) {
 
 	assert.Equal(t, "CPU hottest", Label(&charts.SeriesInfo{Metric: store.MetricCPUMax}))
 	assert.Equal(t, "CPU Temp 0x0E", Label(&charts.SeriesInfo{Metric: store.MetricCPUTemperature, Label: "Temp", Key: "0x0E"}))
+}
+
+// TestValueOfAsOf covers the time a value is as of. A closed bucket gives its
+// end. An open bucket would end in the future. The chart's end stands in for
+// it.
+func TestValueOfAsOf(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, time.October, 23, 1, 30, 0, 0, time.UTC)
+	drawn := &chart.Chart{
+		From: start, To: start.Add(4*time.Minute + 25*time.Second), Location: time.UTC, Step: time.Minute,
+		Width: 600, Height: 200, Lines: []chart.Line{{
+			Label: "Power", Unit: "W", Color: chart.ColorText, Dashed: false, Points: []chart.Point{
+				{Time: start.Add(3 * time.Minute), Min: 170, Avg: 171, Max: 172},
+			},
+		}},
+	}
+
+	assert.Equal(t, "As of 01:34", valueOf(drawn).Note, "a closed bucket ends at 01:34")
+
+	drawn.Lines[0].Points = append(drawn.Lines[0].Points, chart.Point{
+		Time: start.Add(4 * time.Minute), Min: 168, Avg: 168, Max: 168,
+	})
+	assert.Equal(t, "As of 01:34", valueOf(drawn).Note, "the open bucket would end at 01:35")
+	assert.Equal(t, "168", valueOf(drawn).Text)
 }
