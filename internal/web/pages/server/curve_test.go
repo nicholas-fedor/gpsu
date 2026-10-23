@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
@@ -27,12 +27,12 @@ import (
 // curve.
 //
 // Returns:
-//   - curves.View: the view.
-func revisionView() curves.View {
+//   - revisions.View: the view.
+func revisionView() revisions.View {
 	created := time.Date(2026, time.October, 22, 9, 0, 0, 0, time.UTC)
 	quiet := curve.Curve{{Temp: 45, Percent: 10}, {Temp: 72, Percent: 50}}
 
-	return curves.View{
+	return revisions.View{
 		State: store.CurveState{Server: pagetest.Server, RevisionID: 3}, Active: quiet,
 		Configured: pagetest.Config().Policy.Curve,
 		Revisions: []store.Revision{
@@ -74,7 +74,7 @@ func TestCurveCardOfRevision(t *testing.T) {
 func TestCurveCardFails(t *testing.T) {
 	t.Parallel()
 
-	h := newFixtureWith(t, auth.RoleAdmin, curves.View{}, errors.New("database gone"))
+	h := newFixtureWith(t, auth.RoleAdmin, revisions.View{}, errors.New("database gone"))
 	quiet(h)
 
 	code, _ := h.get(t, "/servers/r730xd")
@@ -90,7 +90,7 @@ func TestChangeCurve(t *testing.T) {
 	h := newFixture(t, auth.RoleAdmin)
 	quiet(h)
 
-	actor := curves.Actor{Subject: "admin", Role: auth.RoleAdmin}
+	actor := revisions.Actor{Subject: "admin", Role: auth.RoleAdmin}
 	h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(2)).Return(nil).Once()
 	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(nil).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(nil).Once()
@@ -104,7 +104,7 @@ func TestChangeCurve(t *testing.T) {
 	}
 
 	for _, err := range []error{
-		curves.ErrForbidden, curves.ErrNotFound, fmt.Errorf("%w: %w", curves.ErrInvalid, control.ErrCurve),
+		revisions.ErrForbidden, revisions.ErrNotFound, fmt.Errorf("%w: %w", revisions.ErrInvalid, control.ErrCurve),
 		errors.New("database gone"),
 	} {
 		h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(2)).Return(err).Once()

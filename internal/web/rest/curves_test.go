@@ -16,7 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -32,14 +32,14 @@ func TestCurveOf(t *testing.T) {
 	h := newHarness(t, auth.RoleViewer)
 	created := time.Date(2026, time.October, 22, 9, 0, 0, 0, time.UTC)
 
-	h.curves.EXPECT().Get(mock.Anything, "r730xd").Return(curves.View{
+	h.curves.EXPECT().Get(mock.Anything, "r730xd").Return(revisions.View{
 		State:  store.CurveState{Updated: created, Server: "r730xd", UpdatedBy: "nick", RevisionID: 2, Pinned: true},
 		Active: quiet, Configured: quiet[:1],
 		Revisions: []store.Revision{{Created: created, Server: "r730xd", Author: "nick", Reason: "why", Curve: quiet, ID: 2}},
 	}, nil).Once()
-	h.curves.EXPECT().Get(mock.Anything, "r720").Return(curves.View{}, curves.ErrUnknownServer).Once()
-	h.curves.EXPECT().Get(mock.Anything, "broken").Return(curves.View{}, errBroken).Once()
-	h.curves.EXPECT().Get(mock.Anything, "new").Return(curves.View{
+	h.curves.EXPECT().Get(mock.Anything, "r720").Return(revisions.View{}, revisions.ErrUnknownServer).Once()
+	h.curves.EXPECT().Get(mock.Anything, "broken").Return(revisions.View{}, errBroken).Once()
+	h.curves.EXPECT().Get(mock.Anything, "new").Return(revisions.View{
 		State: store.CurveState{Server: "new"}, Active: quiet, Configured: quiet,
 	}, nil).Once()
 
@@ -72,14 +72,14 @@ func TestSaveCurve(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, auth.RoleAdmin)
-	actor := curves.Actor{Subject: "admin", Role: auth.RoleAdmin}
+	actor := revisions.Actor{Subject: "admin", Role: auth.RoleAdmin}
 	body := `{"curve":[{"temp":45,"percent":10},{"temp":72,"percent":50}],"reason":"quieter"}`
 
 	h.curves.EXPECT().Save(mock.Anything, actor, "r730xd", quiet, "quieter").
 		Return(store.Revision{Server: "r730xd", Author: "admin", Reason: "quieter", Curve: quiet, ID: 3}, nil).Once()
 
 	for _, err := range []error{
-		fmt.Errorf("%w: %w", curves.ErrInvalid, control.ErrCurve), curves.ErrForbidden, curves.ErrUnknownServer,
+		fmt.Errorf("%w: %w", revisions.ErrInvalid, control.ErrCurve), revisions.ErrForbidden, revisions.ErrUnknownServer,
 		errBroken,
 	} {
 		h.curves.EXPECT().Save(mock.Anything, actor, "r730xd", mock.Anything, mock.Anything).
@@ -112,18 +112,18 @@ func TestRollbackAndPin(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, auth.RoleAdmin)
-	actor := curves.Actor{Subject: "admin", Role: auth.RoleAdmin}
+	actor := revisions.Actor{Subject: "admin", Role: auth.RoleAdmin}
 
 	h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(2)).Return(nil).Once()
-	h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(9)).Return(curves.ErrNotFound).Once()
+	h.curves.EXPECT().Rollback(mock.Anything, actor, "r730xd", int64(9)).Return(revisions.ErrNotFound).Once()
 	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(nil).Once()
-	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(curves.ErrForbidden).Once()
+	h.curves.EXPECT().Pin(mock.Anything, actor, "r730xd").Return(revisions.ErrForbidden).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(nil).Once()
 	h.curves.EXPECT().Unpin(mock.Anything, actor, "r730xd").Return(errBroken).Once()
 	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(nil).Once()
-	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(curves.ErrForbidden).Once()
+	h.curves.EXPECT().Learn(mock.Anything, actor, "r730xd").Return(revisions.ErrForbidden).Once()
 	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(nil).Once()
-	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(curves.ErrUnknownServer).Once()
+	h.curves.EXPECT().Unlearn(mock.Anything, actor, "r730xd").Return(revisions.ErrUnknownServer).Once()
 
 	for _, step := range []struct {
 		method, target, body string

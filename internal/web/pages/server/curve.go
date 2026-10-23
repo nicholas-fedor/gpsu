@@ -14,7 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -76,7 +76,7 @@ func (s *Page) curveCard(
 // Returns:
 //   - error: a 403 or 404, or a failed statement.
 func (s *Page) learnCurve(c fiber.Ctx) error {
-	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+	return s.changeCurve(c, func(actor revisions.Actor, name string) error {
 		return s.deps.Curves.Learn(c.Context(), actor, name)
 	})
 }
@@ -89,7 +89,7 @@ func (s *Page) learnCurve(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 or 404, or a failed statement.
 func (s *Page) pinCurve(c fiber.Ctx) error {
-	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+	return s.changeCurve(c, func(actor revisions.Actor, name string) error {
 		return s.deps.Curves.Pin(c.Context(), actor, name)
 	})
 }
@@ -108,7 +108,7 @@ func (s *Page) rollbackCurve(c fiber.Ctx) error {
 		return fiber.ErrBadRequest
 	}
 
-	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+	return s.changeCurve(c, func(actor revisions.Actor, name string) error {
 		return s.deps.Curves.Rollback(c.Context(), actor, name, revision)
 	})
 }
@@ -121,7 +121,7 @@ func (s *Page) rollbackCurve(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 or 404, or a failed statement.
 func (s *Page) unlearnCurve(c fiber.Ctx) error {
-	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+	return s.changeCurve(c, func(actor revisions.Actor, name string) error {
 		return s.deps.Curves.Unlearn(c.Context(), actor, name)
 	})
 }
@@ -134,7 +134,7 @@ func (s *Page) unlearnCurve(c fiber.Ctx) error {
 // Returns:
 //   - error: a 403 or 404, or a failed statement.
 func (s *Page) unpinCurve(c fiber.Ctx) error {
-	return s.changeCurve(c, func(actor curves.Actor, name string) error {
+	return s.changeCurve(c, func(actor revisions.Actor, name string) error {
 		return s.deps.Curves.Unpin(c.Context(), actor, name)
 	})
 }
@@ -148,7 +148,7 @@ func (s *Page) unpinCurve(c fiber.Ctx) error {
 //
 // Returns:
 //   - error: a 403 or 404, or a failed statement.
-func (s *Page) changeCurve(c fiber.Ctx, change func(actor curves.Actor, name string) error) error {
+func (s *Page) changeCurve(c fiber.Ctx, change func(actor revisions.Actor, name string) error) error {
 	name := c.Params("name")
 	if _, ok := s.deps.Configs[name]; !ok {
 		return fiber.ErrNotFound
@@ -156,16 +156,16 @@ func (s *Page) changeCurve(c fiber.Ctx, change func(actor curves.Actor, name str
 
 	caller := authz.CallerOf(c)
 
-	err := change(curves.Actor{Subject: caller.User.Subject, Role: caller.User.Role}, name)
+	err := change(revisions.Actor{Subject: caller.User.Subject, Role: caller.User.Role}, name)
 
 	switch {
 	case err == nil:
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/servers/" + name)
-	case errors.Is(err, curves.ErrForbidden):
+	case errors.Is(err, revisions.ErrForbidden):
 		return authz.ErrForbidden
-	case errors.Is(err, curves.ErrNotFound), errors.Is(err, curves.ErrUnknownServer):
+	case errors.Is(err, revisions.ErrNotFound), errors.Is(err, revisions.ErrUnknownServer):
 		return fiber.ErrNotFound
-	case errors.Is(err, curves.ErrInvalid):
+	case errors.Is(err, revisions.ErrInvalid):
 		return s.curveError(c, err)
 	default:
 		return fmt.Errorf("change the curve: %w", err)
@@ -206,7 +206,7 @@ func (s *Page) curveError(c fiber.Ctx, cause error) error {
 // Returns:
 //   - *chart.Curve: the curve.
 func curveOf(
-	config *control.Config, running *curves.View, latest *live.Sample, degrees string,
+	config *control.Config, running *revisions.View, latest *live.Sample, degrees string,
 	convert func(float64) float64,
 ) *chart.Curve {
 	drawn := &chart.Curve{

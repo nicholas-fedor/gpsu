@@ -11,7 +11,7 @@ import (
 	"context"
 
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -53,22 +53,22 @@ func (_m *MockCurves) EXPECT() *MockCurves_Expecter {
 }
 
 // Get provides a mock function for the type MockCurves
-func (_mock *MockCurves) Get(ctx context.Context, server string) (curves.View, error) {
+func (_mock *MockCurves) Get(ctx context.Context, server string) (revisions.View, error) {
 	ret := _mock.Called(ctx, server)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
 	}
 
-	var r0 curves.View
+	var r0 revisions.View
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (curves.View, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (revisions.View, error)); ok {
 		return returnFunc(ctx, server)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) curves.View); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) revisions.View); ok {
 		r0 = returnFunc(ctx, server)
 	} else {
-		r0 = ret.Get(0).(curves.View)
+		r0 = ret.Get(0).(revisions.View)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, server)
@@ -108,12 +108,12 @@ func (_c *MockCurves_Get_Call) Run(run func(ctx context.Context, server string))
 	return _c
 }
 
-func (_c *MockCurves_Get_Call) Return(view curves.View, err error) *MockCurves_Get_Call {
+func (_c *MockCurves_Get_Call) Return(view revisions.View, err error) *MockCurves_Get_Call {
 	_c.Call.Return(view, err)
 	return _c
 }
 
-func (_c *MockCurves_Get_Call) RunAndReturn(run func(ctx context.Context, server string) (curves.View, error)) *MockCurves_Get_Call {
+func (_c *MockCurves_Get_Call) RunAndReturn(run func(ctx context.Context, server string) (revisions.View, error)) *MockCurves_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }

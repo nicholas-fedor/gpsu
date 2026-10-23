@@ -14,10 +14,10 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -101,9 +101,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - curves.View: the curve and its history.
-	//   - error: [curves.ErrUnknownServer], or a failed query.
-	Get(ctx context.Context, server string) (curves.View, error)
+	//   - revisions.View: the curve and its history.
+	//   - error: [revisions.ErrUnknownServer], or a failed query.
+	Get(ctx context.Context, server string) (revisions.View, error)
 
 	// Learn lets gpsu propose revisions from a server's readings.
 	//
@@ -113,9 +113,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Learn(ctx context.Context, actor curves.Actor, server string) error
+	Learn(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Pin keeps a server's curve as it is.
 	//
@@ -125,8 +125,8 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], or a failed statement.
-	Pin(ctx context.Context, actor curves.Actor, server string) error
+	//   - error: [revisions.ErrForbidden], or a failed statement.
+	Pin(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Rollback runs an earlier revision or the configured curve.
 	//
@@ -137,9 +137,9 @@ type Curves interface {
 	//   - revisionID: the revision, or 0 for the configured curve.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrNotFound],
-	//     [curves.ErrInvalid], or a failed statement.
-	Rollback(ctx context.Context, actor curves.Actor, server string, revisionID int64) error
+	//   - error: [revisions.ErrForbidden], [revisions.ErrNotFound],
+	//     [revisions.ErrInvalid], or a failed statement.
+	Rollback(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error
 
 	// Unpin lets learning propose revisions again.
 	//
@@ -149,8 +149,8 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], or a failed statement.
-	Unpin(ctx context.Context, actor curves.Actor, server string) error
+	//   - error: [revisions.ErrForbidden], or a failed statement.
+	Unpin(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Unlearn stops gpsu from proposing revisions for a server.
 	//
@@ -160,9 +160,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Unlearn(ctx context.Context, actor curves.Actor, server string) error
+	Unlearn(ctx context.Context, actor revisions.Actor, server string) error
 }
 
 // Deps are what a server's page draws from.

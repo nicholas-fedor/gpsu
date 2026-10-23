@@ -15,7 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -43,9 +43,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - curves.View: the curve and its state.
+	//   - revisions.View: the curve and its state.
 	//   - error: a failed query.
-	Get(ctx context.Context, server string) (curves.View, error)
+	Get(ctx context.Context, server string) (revisions.View, error)
 
 	// Learned stores and runs a proposed curve. It does neither when learning
 	// is off or the curve is pinned by then.

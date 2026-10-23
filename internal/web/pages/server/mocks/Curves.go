@@ -10,7 +10,7 @@ package mocks
 import (
 	"context"
 
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -51,22 +51,22 @@ func (_m *MockCurves) EXPECT() *MockCurves_Expecter {
 }
 
 // Get provides a mock function for the type MockCurves
-func (_mock *MockCurves) Get(ctx context.Context, server string) (curves.View, error) {
+func (_mock *MockCurves) Get(ctx context.Context, server string) (revisions.View, error) {
 	ret := _mock.Called(ctx, server)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
 	}
 
-	var r0 curves.View
+	var r0 revisions.View
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (curves.View, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (revisions.View, error)); ok {
 		return returnFunc(ctx, server)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) curves.View); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) revisions.View); ok {
 		r0 = returnFunc(ctx, server)
 	} else {
-		r0 = ret.Get(0).(curves.View)
+		r0 = ret.Get(0).(revisions.View)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, server)
@@ -106,18 +106,18 @@ func (_c *MockCurves_Get_Call) Run(run func(ctx context.Context, server string))
 	return _c
 }
 
-func (_c *MockCurves_Get_Call) Return(view curves.View, err error) *MockCurves_Get_Call {
+func (_c *MockCurves_Get_Call) Return(view revisions.View, err error) *MockCurves_Get_Call {
 	_c.Call.Return(view, err)
 	return _c
 }
 
-func (_c *MockCurves_Get_Call) RunAndReturn(run func(ctx context.Context, server string) (curves.View, error)) *MockCurves_Get_Call {
+func (_c *MockCurves_Get_Call) RunAndReturn(run func(ctx context.Context, server string) (revisions.View, error)) *MockCurves_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Learn provides a mock function for the type MockCurves
-func (_mock *MockCurves) Learn(ctx context.Context, actor curves.Actor, server string) error {
+func (_mock *MockCurves) Learn(ctx context.Context, actor revisions.Actor, server string) error {
 	ret := _mock.Called(ctx, actor, server)
 
 	if len(ret) == 0 {
@@ -125,7 +125,7 @@ func (_mock *MockCurves) Learn(ctx context.Context, actor curves.Actor, server s
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, curves.Actor, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string) error); ok {
 		r0 = returnFunc(ctx, actor, server)
 	} else {
 		r0 = ret.Error(0)
@@ -140,21 +140,21 @@ type MockCurves_Learn_Call struct {
 
 // Learn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - actor curves.Actor
+//   - actor revisions.Actor
 //   - server string
 func (_e *MockCurves_Expecter) Learn(ctx any, actor any, server any) *MockCurves_Learn_Call {
 	return &MockCurves_Learn_Call{Call: _e.mock.On("Learn", ctx, actor, server)}
 }
 
-func (_c *MockCurves_Learn_Call) Run(run func(ctx context.Context, actor curves.Actor, server string)) *MockCurves_Learn_Call {
+func (_c *MockCurves_Learn_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string)) *MockCurves_Learn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 curves.Actor
+		var arg1 revisions.Actor
 		if args[1] != nil {
-			arg1 = args[1].(curves.Actor)
+			arg1 = args[1].(revisions.Actor)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -174,13 +174,13 @@ func (_c *MockCurves_Learn_Call) Return(err error) *MockCurves_Learn_Call {
 	return _c
 }
 
-func (_c *MockCurves_Learn_Call) RunAndReturn(run func(ctx context.Context, actor curves.Actor, server string) error) *MockCurves_Learn_Call {
+func (_c *MockCurves_Learn_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string) error) *MockCurves_Learn_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Pin provides a mock function for the type MockCurves
-func (_mock *MockCurves) Pin(ctx context.Context, actor curves.Actor, server string) error {
+func (_mock *MockCurves) Pin(ctx context.Context, actor revisions.Actor, server string) error {
 	ret := _mock.Called(ctx, actor, server)
 
 	if len(ret) == 0 {
@@ -188,7 +188,7 @@ func (_mock *MockCurves) Pin(ctx context.Context, actor curves.Actor, server str
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, curves.Actor, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string) error); ok {
 		r0 = returnFunc(ctx, actor, server)
 	} else {
 		r0 = ret.Error(0)
@@ -203,21 +203,21 @@ type MockCurves_Pin_Call struct {
 
 // Pin is a helper method to define mock.On call
 //   - ctx context.Context
-//   - actor curves.Actor
+//   - actor revisions.Actor
 //   - server string
 func (_e *MockCurves_Expecter) Pin(ctx any, actor any, server any) *MockCurves_Pin_Call {
 	return &MockCurves_Pin_Call{Call: _e.mock.On("Pin", ctx, actor, server)}
 }
 
-func (_c *MockCurves_Pin_Call) Run(run func(ctx context.Context, actor curves.Actor, server string)) *MockCurves_Pin_Call {
+func (_c *MockCurves_Pin_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string)) *MockCurves_Pin_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 curves.Actor
+		var arg1 revisions.Actor
 		if args[1] != nil {
-			arg1 = args[1].(curves.Actor)
+			arg1 = args[1].(revisions.Actor)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -237,13 +237,13 @@ func (_c *MockCurves_Pin_Call) Return(err error) *MockCurves_Pin_Call {
 	return _c
 }
 
-func (_c *MockCurves_Pin_Call) RunAndReturn(run func(ctx context.Context, actor curves.Actor, server string) error) *MockCurves_Pin_Call {
+func (_c *MockCurves_Pin_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string) error) *MockCurves_Pin_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Rollback provides a mock function for the type MockCurves
-func (_mock *MockCurves) Rollback(ctx context.Context, actor curves.Actor, server string, revisionID int64) error {
+func (_mock *MockCurves) Rollback(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error {
 	ret := _mock.Called(ctx, actor, server, revisionID)
 
 	if len(ret) == 0 {
@@ -251,7 +251,7 @@ func (_mock *MockCurves) Rollback(ctx context.Context, actor curves.Actor, serve
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, curves.Actor, string, int64) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string, int64) error); ok {
 		r0 = returnFunc(ctx, actor, server, revisionID)
 	} else {
 		r0 = ret.Error(0)
@@ -266,22 +266,22 @@ type MockCurves_Rollback_Call struct {
 
 // Rollback is a helper method to define mock.On call
 //   - ctx context.Context
-//   - actor curves.Actor
+//   - actor revisions.Actor
 //   - server string
 //   - revisionID int64
 func (_e *MockCurves_Expecter) Rollback(ctx any, actor any, server any, revisionID any) *MockCurves_Rollback_Call {
 	return &MockCurves_Rollback_Call{Call: _e.mock.On("Rollback", ctx, actor, server, revisionID)}
 }
 
-func (_c *MockCurves_Rollback_Call) Run(run func(ctx context.Context, actor curves.Actor, server string, revisionID int64)) *MockCurves_Rollback_Call {
+func (_c *MockCurves_Rollback_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string, revisionID int64)) *MockCurves_Rollback_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 curves.Actor
+		var arg1 revisions.Actor
 		if args[1] != nil {
-			arg1 = args[1].(curves.Actor)
+			arg1 = args[1].(revisions.Actor)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -306,13 +306,13 @@ func (_c *MockCurves_Rollback_Call) Return(err error) *MockCurves_Rollback_Call 
 	return _c
 }
 
-func (_c *MockCurves_Rollback_Call) RunAndReturn(run func(ctx context.Context, actor curves.Actor, server string, revisionID int64) error) *MockCurves_Rollback_Call {
+func (_c *MockCurves_Rollback_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error) *MockCurves_Rollback_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Unlearn provides a mock function for the type MockCurves
-func (_mock *MockCurves) Unlearn(ctx context.Context, actor curves.Actor, server string) error {
+func (_mock *MockCurves) Unlearn(ctx context.Context, actor revisions.Actor, server string) error {
 	ret := _mock.Called(ctx, actor, server)
 
 	if len(ret) == 0 {
@@ -320,7 +320,7 @@ func (_mock *MockCurves) Unlearn(ctx context.Context, actor curves.Actor, server
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, curves.Actor, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string) error); ok {
 		r0 = returnFunc(ctx, actor, server)
 	} else {
 		r0 = ret.Error(0)
@@ -335,21 +335,21 @@ type MockCurves_Unlearn_Call struct {
 
 // Unlearn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - actor curves.Actor
+//   - actor revisions.Actor
 //   - server string
 func (_e *MockCurves_Expecter) Unlearn(ctx any, actor any, server any) *MockCurves_Unlearn_Call {
 	return &MockCurves_Unlearn_Call{Call: _e.mock.On("Unlearn", ctx, actor, server)}
 }
 
-func (_c *MockCurves_Unlearn_Call) Run(run func(ctx context.Context, actor curves.Actor, server string)) *MockCurves_Unlearn_Call {
+func (_c *MockCurves_Unlearn_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string)) *MockCurves_Unlearn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 curves.Actor
+		var arg1 revisions.Actor
 		if args[1] != nil {
-			arg1 = args[1].(curves.Actor)
+			arg1 = args[1].(revisions.Actor)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -369,13 +369,13 @@ func (_c *MockCurves_Unlearn_Call) Return(err error) *MockCurves_Unlearn_Call {
 	return _c
 }
 
-func (_c *MockCurves_Unlearn_Call) RunAndReturn(run func(ctx context.Context, actor curves.Actor, server string) error) *MockCurves_Unlearn_Call {
+func (_c *MockCurves_Unlearn_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string) error) *MockCurves_Unlearn_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Unpin provides a mock function for the type MockCurves
-func (_mock *MockCurves) Unpin(ctx context.Context, actor curves.Actor, server string) error {
+func (_mock *MockCurves) Unpin(ctx context.Context, actor revisions.Actor, server string) error {
 	ret := _mock.Called(ctx, actor, server)
 
 	if len(ret) == 0 {
@@ -383,7 +383,7 @@ func (_mock *MockCurves) Unpin(ctx context.Context, actor curves.Actor, server s
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, curves.Actor, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string) error); ok {
 		r0 = returnFunc(ctx, actor, server)
 	} else {
 		r0 = ret.Error(0)
@@ -398,21 +398,21 @@ type MockCurves_Unpin_Call struct {
 
 // Unpin is a helper method to define mock.On call
 //   - ctx context.Context
-//   - actor curves.Actor
+//   - actor revisions.Actor
 //   - server string
 func (_e *MockCurves_Expecter) Unpin(ctx any, actor any, server any) *MockCurves_Unpin_Call {
 	return &MockCurves_Unpin_Call{Call: _e.mock.On("Unpin", ctx, actor, server)}
 }
 
-func (_c *MockCurves_Unpin_Call) Run(run func(ctx context.Context, actor curves.Actor, server string)) *MockCurves_Unpin_Call {
+func (_c *MockCurves_Unpin_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string)) *MockCurves_Unpin_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 curves.Actor
+		var arg1 revisions.Actor
 		if args[1] != nil {
-			arg1 = args[1].(curves.Actor)
+			arg1 = args[1].(revisions.Actor)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -432,7 +432,7 @@ func (_c *MockCurves_Unpin_Call) Return(err error) *MockCurves_Unpin_Call {
 	return _c
 }
 
-func (_c *MockCurves_Unpin_Call) RunAndReturn(run func(ctx context.Context, actor curves.Actor, server string) error) *MockCurves_Unpin_Call {
+func (_c *MockCurves_Unpin_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string) error) *MockCurves_Unpin_Call {
 	_c.Call.Return(run)
 	return _c
 }

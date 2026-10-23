@@ -16,9 +16,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -51,11 +51,11 @@ const longest = 24 * time.Hour
 // revisions.
 //
 // Returns:
-//   - curves.View: the view.
-func configuredView() curves.View {
+//   - revisions.View: the view.
+func configuredView() revisions.View {
 	configured := pagetest.Config().Policy.Curve
 
-	return curves.View{
+	return revisions.View{
 		State: store.CurveState{Server: pagetest.Server}, Active: configured, Configured: configured, Revisions: nil,
 	}
 }
@@ -88,7 +88,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 //
 // Returns:
 //   - *fixture: the fixture.
-func newFixtureWith(t *testing.T, role auth.Role, running curves.View, err error) *fixture {
+func newFixtureWith(t *testing.T, role auth.Role, running revisions.View, err error) *fixture {
 	t.Helper()
 
 	overrides := mocks.NewMockOverrides(t)

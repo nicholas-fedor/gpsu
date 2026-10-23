@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package curves keeps which curve each server runs and its history.
+// Package revisions keeps which curve each server runs and its history.
 //
 // Every change to a server's curve is a revision. The configuration file's
 // curve is where every server starts. An admin may save a new revision. An
@@ -13,4 +13,4 @@
 // A change reaches the server's controller first. The controller refuses a
 // curve its policy cannot run. Nothing is stored for such a curve. The hard
 // limits govern every speed a curve gives. That holds whatever revision runs.
-package curves
+package revisions

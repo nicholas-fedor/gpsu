@@ -17,7 +17,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -31,7 +31,7 @@ type fakeHistory struct {
 // fakeCurves keeps each server's state and what learning stores.
 type fakeCurves struct {
 	// views are each server's curve and state.
-	views map[string]curves.View
+	views map[string]revisions.View
 
 	// learned are the curves learning stored by server.
 	learned map[string]curve.Curve
@@ -95,11 +95,11 @@ func (f *fakeHistory) ControlTicks(_ context.Context, span store.Span) ([]store.
 //   - server: the server's name.
 //
 // Returns:
-//   - curves.View: the curve and state.
+//   - revisions.View: the curve and state.
 //   - error: the curves' error.
-func (f *fakeCurves) Get(_ context.Context, server string) (curves.View, error) {
+func (f *fakeCurves) Get(_ context.Context, server string) (revisions.View, error) {
 	if f.err != nil {
-		return curves.View{}, f.err
+		return revisions.View{}, f.err
 	}
 
 	return f.views[server], nil
@@ -186,7 +186,7 @@ func curvesOf() *fakeCurves {
 	pinned.Pinned = true
 
 	return &fakeCurves{
-		views: map[string]curves.View{
+		views: map[string]revisions.View{
 			"r730xd": {State: learning, Active: active}, "pinned": {State: pinned, Active: active},
 			"off": {Active: active}, "quiet": {State: learning, Active: active},
 		},

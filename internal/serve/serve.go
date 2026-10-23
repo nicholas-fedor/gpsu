@@ -16,11 +16,11 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -173,7 +173,7 @@ func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
 //   - chosen: runs each server's chosen curve.
 func (s *Service) adopt(
 	ctx context.Context, controllers map[string]*control.Controller, book *overrideBook, targets *curveTargets,
-	chosen *curves.Service,
+	chosen *revisions.Service,
 ) {
 	book.controllers, targets.controllers = controllers, controllers
 

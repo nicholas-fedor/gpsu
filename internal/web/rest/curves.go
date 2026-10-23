@@ -12,7 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
@@ -26,9 +26,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - curves.View: the curve and its history.
-	//   - error: [curves.ErrUnknownServer], or a failed query.
-	Get(ctx context.Context, server string) (curves.View, error)
+	//   - revisions.View: the curve and its history.
+	//   - error: [revisions.ErrUnknownServer], or a failed query.
+	Get(ctx context.Context, server string) (revisions.View, error)
 
 	// Learn lets gpsu propose revisions from a server's readings.
 	//
@@ -38,9 +38,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Learn(ctx context.Context, actor curves.Actor, server string) error
+	Learn(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Pin keeps a server's curve as it is.
 	//
@@ -50,9 +50,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Pin(ctx context.Context, actor curves.Actor, server string) error
+	Pin(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Rollback runs an earlier revision or the configured curve.
 	//
@@ -63,9 +63,9 @@ type Curves interface {
 	//   - revisionID: the revision, or 0 for the configured curve.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer],
-	//     [curves.ErrNotFound], [curves.ErrInvalid], or a failed statement.
-	Rollback(ctx context.Context, actor curves.Actor, server string, revisionID int64) error
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer],
+	//     [revisions.ErrNotFound], [revisions.ErrInvalid], or a failed statement.
+	Rollback(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error
 
 	// Save stores a new revision and runs it.
 	//
@@ -78,10 +78,10 @@ type Curves interface {
 	//
 	// Returns:
 	//   - store.Revision: the revision.
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer],
-	//     [curves.ErrInvalid], or a failed statement.
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer],
+	//     [revisions.ErrInvalid], or a failed statement.
 	Save(
-		ctx context.Context, actor curves.Actor, server string, replacement curve.Curve, reason string,
+		ctx context.Context, actor revisions.Actor, server string, replacement curve.Curve, reason string,
 	) (store.Revision, error)
 
 	// Unpin lets learning propose revisions again.
@@ -92,9 +92,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Unpin(ctx context.Context, actor curves.Actor, server string) error
+	Unpin(ctx context.Context, actor revisions.Actor, server string) error
 
 	// Unlearn stops gpsu from proposing revisions for a server.
 	//
@@ -104,9 +104,9 @@ type Curves interface {
 	//   - server: the server's name.
 	//
 	// Returns:
-	//   - error: [curves.ErrForbidden], [curves.ErrUnknownServer], or a
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer], or a
 	//     failed statement.
-	Unlearn(ctx context.Context, actor curves.Actor, server string) error
+	Unlearn(ctx context.Context, actor revisions.Actor, server string) error
 }
 
 // CurveView is a server's curve and its history as
@@ -313,11 +313,11 @@ func (s *API) unpinCurve(c fiber.Ctx) error {
 //   - c: the request.
 //
 // Returns:
-//   - curves.Actor: the user.
-func curveActor(c fiber.Ctx) curves.Actor {
+//   - revisions.Actor: the user.
+func curveActor(c fiber.Ctx) revisions.Actor {
 	caller := authz.CallerOf(c)
 
-	return curves.Actor{Subject: caller.User.Subject, Role: caller.User.Role}
+	return revisions.Actor{Subject: caller.User.Subject, Role: caller.User.Role}
 }
 
 // curveError maps a curve failure to its response. A curve the server
@@ -330,13 +330,13 @@ func curveActor(c fiber.Ctx) curves.Actor {
 //   - error: a 400, 403, or 404, or the failure itself.
 func curveError(err error) error {
 	switch {
-	case errors.Is(err, curves.ErrUnknownServer):
+	case errors.Is(err, revisions.ErrUnknownServer):
 		return errUnknownServer
-	case errors.Is(err, curves.ErrNotFound):
+	case errors.Is(err, revisions.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "no such revision")
-	case errors.Is(err, curves.ErrForbidden):
+	case errors.Is(err, revisions.ErrForbidden):
 		return authz.ErrForbidden
-	case errors.Is(err, curves.ErrInvalid):
+	case errors.Is(err, revisions.ErrInvalid):
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	default:
 		return fmt.Errorf("curve: %w", err)
@@ -350,7 +350,7 @@ func curveError(err error) error {
 //
 // Returns:
 //   - CurveView: the response.
-func curveView(view *curves.View) CurveView {
+func curveView(view *revisions.View) CurveView {
 	state := CurveState{
 		Updated: nil, UpdatedBy: view.State.UpdatedBy, RevisionID: view.State.RevisionID,
 		Pinned: view.State.Pinned, Learning: view.State.Learning,

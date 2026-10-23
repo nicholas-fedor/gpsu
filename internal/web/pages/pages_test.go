@@ -19,9 +19,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -85,7 +85,7 @@ func TestRegister(t *testing.T) {
 	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil)
 
 	running := mocks.NewMockCurves(t)
-	running.EXPECT().Get(mock.Anything, pagetest.Server).Return(curves.View{
+	running.EXPECT().Get(mock.Anything, pagetest.Server).Return(revisions.View{
 		Active: pagetest.Config().Policy.Curve, Configured: pagetest.Config().Policy.Curve,
 	}, nil)
 

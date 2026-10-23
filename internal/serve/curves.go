@@ -8,8 +8,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
@@ -20,7 +20,7 @@ type curveTargets struct {
 	controllers map[string]*control.Controller
 }
 
-var _ curves.Applier = (*curveTargets)(nil)
+var _ revisions.Applier = (*curveTargets)(nil)
 
 // SetCurve replaces a server's curve. The change takes effect at its next
 // tick.
@@ -55,12 +55,12 @@ func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
 //   - past: the database that keeps the revisions.
 //
 // Returns:
-//   - *curves.Service: the service.
+//   - *revisions.Service: the service.
 //   - *curveTargets: what it runs the curves on.
-func (s *Service) curves(cfg *config.Serve, past *history) (*curves.Service, *curveTargets) {
+func (s *Service) curves(cfg *config.Serve, past *history) (*revisions.Service, *curveTargets) {
 	targets := &curveTargets{controllers: nil}
 
-	return curves.New(curves.Config{
+	return revisions.New(revisions.Config{
 		Store: past.store, Apply: targets, Configured: configuredCurves(cfg.Targets), Now: s.now, Log: s.log,
 	}), targets
 }
@@ -75,7 +75,7 @@ func (s *Service) curves(cfg *config.Serve, past *history) (*curves.Service, *cu
 //
 // Returns:
 //   - *learn.Learner: the learner.
-func (s *Service) learner(cfg *config.Serve, past *history, chosen *curves.Service) *learn.Learner {
+func (s *Service) learner(cfg *config.Serve, past *history, chosen *revisions.Service) *learn.Learner {
 	servers := make(map[string]learn.Server, len(cfg.Targets))
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i].Control

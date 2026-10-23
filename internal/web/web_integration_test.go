@@ -39,10 +39,10 @@ import (
 	statusClient "github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/curves"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -259,7 +259,7 @@ func newSite(t *testing.T) *site {
 	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
 	runs := &running{curves: map[string]curve.Curve{}, mu: sync.Mutex{}}
-	chosen := curves.New(curves.Config{
+	chosen := revisions.New(revisions.Config{
 		Store: database, Apply: runs, Now: time.Now, Log: discard{},
 		Configured: map[string]curve.Curve{"r730xd": {{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}},
 	})
