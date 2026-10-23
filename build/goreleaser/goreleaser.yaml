@@ -76,6 +76,7 @@ archives:
         formats: ["zip"]
     files:
       - LICENSE.md
+      - THIRD_PARTY_NOTICES.md
     builds_info:
       mtime: "{{ .CommitDate }}"
 
@@ -94,6 +95,9 @@ dockers_v2:
       - "{{ .Version }}"
       - "latest"
     dockerfile: build/docker/Dockerfile
+    extra_files:
+      - LICENSE.md
+      - THIRD_PARTY_NOTICES.md
     platforms:
       - linux/amd64
       - linux/arm64
@@ -145,6 +149,8 @@ nfpms:
     contents:
       - src: LICENSE.md
         dst: /usr/share/doc/gpsu/LICENSE
+      - src: THIRD_PARTY_NOTICES.md
+        dst: /usr/share/doc/gpsu/THIRD_PARTY_NOTICES.md
 
 ################################################################################
 # Source Archive Configuration

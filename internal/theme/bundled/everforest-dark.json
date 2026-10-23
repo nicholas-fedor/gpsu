@@ -1,0 +1,28 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Everforest Dark",
+  "kind": "dark",
+  "palette": {
+    "background": "#232A2E",
+    "surface": "#2D353B",
+    "text": "#D3C6AA",
+    "accent": "#A7C080",
+    "ok": "#A7C080",
+    "warn": "#DBBC7F",
+    "critical": "#E67E80",
+    "info": "#7FBBB3",
+    "cpu1": "#83C092",
+    "cpu2": "#D699B6",
+    "inlet": "#A7C080",
+    "exhaust": "#E69875",
+    "fan": "#859289",
+    "power": "#D699B6"
+  },
+  "credit": {
+    "author": "sainnhe",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2019 sainnhe",
+    "url": "https://github.com/sainnhe/everforest"
+  }
+}

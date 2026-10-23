@@ -1,0 +1,28 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Everforest Light",
+  "kind": "light",
+  "palette": {
+    "background": "#EFEBD4",
+    "surface": "#FDF6E3",
+    "text": "#5C6A72",
+    "accent": "#93B259",
+    "ok": "#8DA101",
+    "warn": "#DFA000",
+    "critical": "#F85552",
+    "info": "#3A94C5",
+    "cpu1": "#35A77C",
+    "cpu2": "#DF69BA",
+    "inlet": "#8DA101",
+    "exhaust": "#F57D26",
+    "fan": "#939F91",
+    "power": "#DF69BA"
+  },
+  "credit": {
+    "author": "sainnhe",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2019 sainnhe",
+    "url": "https://github.com/sainnhe/everforest"
+  }
+}

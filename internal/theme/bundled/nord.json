@@ -1,0 +1,28 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Nord",
+  "kind": "dark",
+  "palette": {
+    "background": "#2E3440",
+    "surface": "#3B4252",
+    "text": "#D8DEE9",
+    "accent": "#88C0D0",
+    "ok": "#A3BE8C",
+    "warn": "#EBCB8B",
+    "critical": "#BF616A",
+    "info": "#81A1C1",
+    "cpu1": "#88C0D0",
+    "cpu2": "#B48EAD",
+    "inlet": "#A3BE8C",
+    "exhaust": "#D08770",
+    "fan": "#4C566A",
+    "power": "#B48EAD"
+  },
+  "credit": {
+    "author": "Sven Greb",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2016-present Sven Greb",
+    "url": "https://github.com/nordtheme/nord"
+  }
+}

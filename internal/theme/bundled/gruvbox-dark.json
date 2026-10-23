@@ -1,0 +1,27 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Gruvbox Dark",
+  "kind": "dark",
+  "palette": {
+    "surface": "#282828",
+    "text": "#EBDBB2",
+    "accent": "#83A598",
+    "ok": "#B8BB26",
+    "warn": "#FABD2F",
+    "critical": "#FB4934",
+    "info": "#83A598",
+    "cpu1": "#8EC07C",
+    "cpu2": "#D3869B",
+    "inlet": "#B8BB26",
+    "exhaust": "#FE8019",
+    "fan": "#928374",
+    "power": "#D3869B"
+  },
+  "credit": {
+    "author": "Pavel Pertsev",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2018 Pavel Pertsev",
+    "url": "https://github.com/morhetz/gruvbox"
+  }
+}

@@ -14,7 +14,8 @@ import (
 // TestDerive covers deriving tokens from a palette. Every token gets a
 // color. The palette's own colors pass through. Missing roles take gpsu's
 // colors of the same kind. A dark theme's page is darker than its cards.
-// A light navigation takes the theme's text as its ink.
+// A light navigation takes the theme's text as its ink. A hovered button
+// moves away from its label.
 func TestDerive(t *testing.T) {
 	t.Parallel()
 
@@ -40,8 +41,12 @@ func TestDerive(t *testing.T) {
 	assert.Equal(t, page, light[Background])
 	assert.Equal(t, page, light[NavBackground])
 	assert.Equal(t, black, light[NavTextStrong], "a light navigation takes the text")
-	assert.Greater(t, light[AccentHover].Lightness(), 0.0)
-	assert.Less(t, light[AccentHover].Lightness(), accent.Lightness(), "a light theme's hover is darker")
+	assert.Greater(t, light[AccentHover].Lightness(), accent.Lightness(), "a dark label's hover is lighter")
+
+	teal := color.RGB{R: 0x0E, G: 0x74, B: 0x90}
+	labeled := derive(Light, Palette{RoleSurface: white, RoleText: black, RoleAccent: teal})
+	assert.Equal(t, white, labeled[OnAccent])
+	assert.Less(t, labeled[AccentHover].Lightness(), teal.Lightness(), "a white label's hover is darker")
 }
 
 // TestClearest covers choosing a label color. White wins on a dark button.

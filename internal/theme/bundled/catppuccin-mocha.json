@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Catppuccin Mocha",
+  "kind": "dark",
+  "palette": {
+    "background": "#181825",
+    "surface": "#1E1E2E",
+    "text": "#CDD6F4",
+    "accent": "#CBA6F7",
+    "nav": "#11111B",
+    "ok": "#A6E3A1",
+    "warn": "#F9E2AF",
+    "critical": "#F38BA8",
+    "info": "#89B4FA",
+    "cpu1": "#94E2D5",
+    "cpu2": "#CBA6F7",
+    "inlet": "#A6E3A1",
+    "exhaust": "#FAB387",
+    "fan": "#9399B2",
+    "power": "#F5C2E7"
+  },
+  "credit": {
+    "author": "Catppuccin",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2021 Catppuccin",
+    "url": "https://github.com/catppuccin/palette"
+  }
+}

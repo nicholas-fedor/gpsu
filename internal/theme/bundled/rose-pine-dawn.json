@@ -1,0 +1,28 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Rosé Pine Dawn",
+  "kind": "light",
+  "palette": {
+    "background": "#F2E9E1",
+    "surface": "#FAF4ED",
+    "text": "#464261",
+    "accent": "#907AA9",
+    "ok": "#286983",
+    "warn": "#EA9D34",
+    "critical": "#B4637A",
+    "info": "#56949F",
+    "cpu1": "#56949F",
+    "cpu2": "#907AA9",
+    "inlet": "#286983",
+    "exhaust": "#EA9D34",
+    "fan": "#9893A5",
+    "power": "#D7827E"
+  },
+  "credit": {
+    "author": "Rosé Pine",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2023 Rosé Pine",
+    "url": "https://github.com/rose-pine/rose-pine-theme"
+  }
+}

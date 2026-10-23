@@ -1,0 +1,27 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Rosé Pine",
+  "kind": "dark",
+  "palette": {
+    "surface": "#191724",
+    "text": "#E0DEF4",
+    "accent": "#C4A7E7",
+    "ok": "#31748F",
+    "warn": "#F6C177",
+    "critical": "#EB6F92",
+    "info": "#9CCFD8",
+    "cpu1": "#9CCFD8",
+    "cpu2": "#C4A7E7",
+    "inlet": "#31748F",
+    "exhaust": "#F6C177",
+    "fan": "#6E6A86",
+    "power": "#EBBCBA"
+  },
+  "credit": {
+    "author": "Rosé Pine",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2023 Rosé Pine",
+    "url": "https://github.com/rose-pine/rose-pine-theme"
+  }
+}

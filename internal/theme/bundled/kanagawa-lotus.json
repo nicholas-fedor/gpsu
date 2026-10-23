@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Kanagawa Lotus",
+  "kind": "light",
+  "palette": {
+    "background": "#DCD5AC",
+    "surface": "#F2ECBC",
+    "text": "#545464",
+    "accent": "#4D699B",
+    "nav": "#D5CEA3",
+    "ok": "#6F894E",
+    "warn": "#E98A00",
+    "critical": "#E82424",
+    "info": "#5A7785",
+    "cpu1": "#597B75",
+    "cpu2": "#624C83",
+    "inlet": "#6F894E",
+    "exhaust": "#CC6D00",
+    "fan": "#8A8980",
+    "power": "#B35B79"
+  },
+  "credit": {
+    "author": "Tommaso Laurenzi",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2021 Tommaso Laurenzi",
+    "url": "https://github.com/rebelot/kanagawa.nvim"
+  }
+}

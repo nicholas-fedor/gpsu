@@ -22,6 +22,9 @@ COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 # Copy the Go binary (placed by GoReleaser under $TARGETPLATFORM/)
 COPY --chmod=0755 ${TARGETPLATFORM}/gpsu /gpsu
 
+# Copy the license and the notices of the bundled themes
+COPY LICENSE.md THIRD_PARTY_NOTICES.md /usr/share/doc/gpsu/
+
 # Metrics and health checks
 EXPOSE 9465
 

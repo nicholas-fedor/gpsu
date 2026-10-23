@@ -1,0 +1,27 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "One Dark",
+  "kind": "dark",
+  "palette": {
+    "surface": "#282C34",
+    "text": "#ABB2BF",
+    "accent": "#528BFF",
+    "ok": "#73C990",
+    "warn": "#E2C08D",
+    "critical": "#FF6347",
+    "info": "#6494ED",
+    "cpu1": "#56B6C2",
+    "cpu2": "#C678DD",
+    "inlet": "#98C379",
+    "exhaust": "#D19A66",
+    "fan": "#5C6370",
+    "power": "#D831B0"
+  },
+  "credit": {
+    "author": "GitHub Inc.",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2014 GitHub Inc.",
+    "url": "https://github.com/atom/atom"
+  }
+}

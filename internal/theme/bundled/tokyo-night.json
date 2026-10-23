@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Tokyo Night",
+  "kind": "dark",
+  "palette": {
+    "background": "#16161E",
+    "surface": "#1A1B26",
+    "text": "#A9B1D6",
+    "accent": "#3D59A1",
+    "nav": "#16161E",
+    "ok": "#9ECE6A",
+    "warn": "#E0AF68",
+    "critical": "#DB4B4B",
+    "info": "#0DA0BA",
+    "cpu1": "#7DCFFF",
+    "cpu2": "#BB9AF7",
+    "inlet": "#9ECE6A",
+    "exhaust": "#FF9E64",
+    "fan": "#51597D",
+    "power": "#F7768E"
+  },
+  "credit": {
+    "author": "Enkia",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2018-present Enkia",
+    "url": "https://github.com/tokyo-night/tokyo-night-vscode-theme"
+  }
+}

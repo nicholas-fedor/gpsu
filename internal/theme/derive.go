@@ -185,22 +185,24 @@ func deriveBase(colors Colors, kind Kind, pick func(Role, color.RGB) color.RGB) 
 }
 
 // deriveAccent sets the hovered button, the soft accent, the button's label,
-// and the switch's knob.
+// and the switch's knob. The hovered button moves away from the label in
+// lightness. The label therefore stays readable on both.
 //
 // Parameters:
 //   - colors: the colors so far. It holds the base colors.
 //   - kind: light or dark.
 func deriveAccent(colors Colors, kind Kind) {
 	accent := colors[Accent]
+	label := clearest([]color.RGB{white, accent.WithLightness(inkLightness)}, accent)
 
-	hover := accent.WithLightness(accent.Lightness() - hoverStep)
-	if kind == Dark {
-		hover = accent.WithLightness(accent.Lightness() + hoverStep)
+	step := hoverStep
+	if label.Lightness() > accent.Lightness() {
+		step = -hoverStep
 	}
 
-	colors[AccentHover] = hover
+	colors[AccentHover] = accent.WithLightness(accent.Lightness() + step)
 	colors[AccentSoft] = notice(colors[Surface], accent, kind)
-	colors[OnAccent] = clearest([]color.RGB{white, accent.WithLightness(inkLightness)}, accent, hover)
+	colors[OnAccent] = label
 	colors[Knob] = clearest([]color.RGB{white, colors[Background]}, accent, colors[BorderStrong])
 }
 

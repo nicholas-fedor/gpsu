@@ -1,0 +1,28 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Gruvbox Light",
+  "kind": "light",
+  "palette": {
+    "background": "#EBDBB2",
+    "surface": "#FBF1C7",
+    "text": "#3C3836",
+    "accent": "#076678",
+    "ok": "#79740E",
+    "warn": "#B57614",
+    "critical": "#9D0006",
+    "info": "#076678",
+    "cpu1": "#427B58",
+    "cpu2": "#8F3F71",
+    "inlet": "#79740E",
+    "exhaust": "#AF3A03",
+    "fan": "#928374",
+    "power": "#8F3F71"
+  },
+  "credit": {
+    "author": "Pavel Pertsev",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2018 Pavel Pertsev",
+    "url": "https://github.com/morhetz/gruvbox"
+  }
+}

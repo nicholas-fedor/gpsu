@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Light Modern",
+  "kind": "light",
+  "palette": {
+    "background": "#F8F8F8",
+    "surface": "#FFFFFF",
+    "text": "#3B3B3B",
+    "accent": "#005FB8",
+    "nav": "#F8F8F8",
+    "ok": "#388A34",
+    "warn": "#BF8803",
+    "critical": "#E51400",
+    "info": "#0063D3",
+    "cpu1": "#0598BC",
+    "cpu2": "#652D90",
+    "inlet": "#388A34",
+    "exhaust": "#D18616",
+    "fan": "#767676",
+    "power": "#BC05BC"
+  },
+  "credit": {
+    "author": "Microsoft Corporation",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2015 - present Microsoft Corporation",
+    "url": "https://github.com/microsoft/vscode"
+  }
+}

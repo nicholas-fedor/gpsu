@@ -30,7 +30,8 @@ func validTheme() Theme {
 }
 
 // TestResolve covers resolving a theme. Every check passes after gpsu
-// fixes what falls short. An override is kept exactly.
+// fixes what falls short. A raised palette color is reported from its own
+// value. A color derived from it is not. An override is kept exactly.
 func TestResolve(t *testing.T) {
 	t.Parallel()
 
@@ -41,8 +42,16 @@ func TestResolve(t *testing.T) {
 	resolved := night.Resolve()
 	assert.Equal(t, Dark, resolved.Kind)
 	assert.Equal(t, color.RGB{R: 0xCA, G: 0xA8, B: 0xFA}, resolved.Colors[AccentHover])
-	assert.NotEmpty(t, resolved.Adjusted)
-	assert.Equal(t, Text, resolved.Adjusted[0].Token, "the dim text was raised")
+	raised := map[Token]Adjustment{}
+	for _, adjustment := range resolved.Adjusted {
+		raised[adjustment.Token] = adjustment
+	}
+
+	require.Contains(t, raised, Text, "the dim text was raised")
+	assert.Equal(t, color.RGB{R: 0x50, G: 0x50, B: 0x60}, raised[Text].From)
+	assert.Equal(t, resolved.Colors[Text], raised[Text].To)
+	assert.NotContains(t, raised, SurfaceMuted, "a color that follows the text is not counted")
+	assert.NotContains(t, raised, AccentHover, "an override is never changed")
 
 	for _, result := range resolved.Results {
 		assert.True(t, result.Passes(), "%s at %.2f", result.Check.Foreground, result.Ratio)

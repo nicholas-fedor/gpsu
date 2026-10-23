@@ -1,0 +1,27 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "One Light",
+  "kind": "light",
+  "palette": {
+    "surface": "#FAFAFA",
+    "text": "#383A42",
+    "accent": "#526FFF",
+    "ok": "#2DB448",
+    "warn": "#D5880B",
+    "critical": "#F42A2A",
+    "info": "#1492FF",
+    "cpu1": "#0184BC",
+    "cpu2": "#A626A4",
+    "inlet": "#50A14F",
+    "exhaust": "#B76B01",
+    "fan": "#A0A1A7",
+    "power": "#D831B0"
+  },
+  "credit": {
+    "author": "GitHub Inc.",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2014 GitHub Inc.",
+    "url": "https://github.com/atom/atom"
+  }
+}

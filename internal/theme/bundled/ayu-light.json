@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Ayu Light",
+  "kind": "light",
+  "palette": {
+    "background": "#F8F9FA",
+    "surface": "#FCFCFC",
+    "text": "#5C6166",
+    "accent": "#F29718",
+    "nav": "#EBEEF0",
+    "ok": "#6CBF43",
+    "warn": "#EBA400",
+    "critical": "#E65050",
+    "info": "#478ACC",
+    "cpu1": "#4CBF99",
+    "cpu2": "#A37ACC",
+    "inlet": "#86B300",
+    "exhaust": "#FA8532",
+    "fan": "#ADAEB1",
+    "power": "#F07171"
+  },
+  "credit": {
+    "author": "Konstantin Pschera",
+    "license": "MIT",
+    "copyright": "Copyright (c) Konstantin Pschera",
+    "url": "https://github.com/ayu-theme/ayu-colors"
+  }
+}

@@ -102,23 +102,87 @@ const (
 
 	// maxCredit is the longest credit field in characters.
 	maxCredit = 200
+
+	// maxPasses is how many times [Theme.Resolve] derives and fixes at most.
+	// A raised palette color settles within two.
+	maxPasses = 4
 )
 
 // ErrInvalid reports a theme gpsu cannot use.
 var ErrInvalid = errors.New("theme: invalid theme")
 
-// Resolve derives every token, raises the colors that fall short of
-// contrast, and applies the overrides.
+// Resolve derives every token and applies the overrides. It then raises the
+// colors that fall short of contrast. A palette color gpsu raises feeds back
+// into the palette. The colors derived from it then follow. A raised accent
+// therefore gets a hover, a label, and a knob that suit it.
 //
 // Returns:
 //   - Resolved: the colors with what gpsu changed and every check.
 func (t *Theme) Resolve() Resolved {
-	colors := derive(t.Kind, t.Palette)
-	maps.Copy(colors, t.Overrides)
+	palette := make(Palette, len(t.Palette))
+	maps.Copy(palette, t.Palette)
 
-	adjusted := fix(colors, t.Overrides)
+	first := t.colorsOf(palette)
+	colors := first
 
-	return Resolved{Colors: colors, Adjusted: adjusted, Results: evaluate(colors, t.Overrides), Kind: t.Kind}
+	for range maxPasses {
+		fixed := maps.Clone(colors)
+		fix(fixed, t.Overrides)
+
+		changed := false
+
+		for _, role := range fixedRoles {
+			token := roleToken(role)
+			if fixed[token] != colors[token] {
+				palette[role], changed = fixed[token], true
+			}
+		}
+
+		colors = fixed
+
+		if !changed {
+			break
+		}
+
+		colors = t.colorsOf(palette)
+	}
+
+	return Resolved{
+		Colors: colors, Adjusted: adjustments(first, t.colorsOf(palette), colors),
+		Results: evaluate(colors, t.Overrides), Kind: t.Kind,
+	}
+}
+
+// adjustments lists what gpsu changed to reach contrast. A palette color
+// counts from its first value. A derived color counts only when gpsu fixed
+// it directly. One that merely follows a raised palette color does not.
+//
+// Parameters:
+//   - first: the colors derived from the theme's own palette.
+//   - settled: the colors derived from the raised palette.
+//   - final: the colors after every fix.
+//
+// Returns:
+//   - []Adjustment: the changes in the stylesheet's order.
+func adjustments(first, settled, final Colors) []Adjustment {
+	direct := make(map[Token]bool, len(fixedRoles))
+	for _, role := range fixedRoles {
+		direct[roleToken(role)] = true
+	}
+
+	var adjusted []Adjustment
+
+	for _, token := range tokens {
+		switch {
+		case direct[token] && final[token] != first[token]:
+			adjusted = append(adjusted, Adjustment{Token: token, From: first[token], To: final[token]})
+		case !direct[token] && final[token] != settled[token]:
+			adjusted = append(adjusted, Adjustment{Token: token, From: settled[token], To: final[token]})
+		default:
+		}
+	}
+
+	return adjusted
 }
 
 // Validate reports a theme gpsu cannot use.
@@ -151,6 +215,20 @@ func (t *Theme) Validate() error {
 	}
 
 	return nil
+}
+
+// colorsOf derives every token from a palette and applies the overrides.
+//
+// Parameters:
+//   - palette: the palette.
+//
+// Returns:
+//   - Colors: a color for every token.
+func (t *Theme) colorsOf(palette Palette) Colors {
+	colors := derive(t.Kind, palette)
+	maps.Copy(colors, t.Overrides)
+
+	return colors
 }
 
 // validate reports a credit gpsu cannot show.

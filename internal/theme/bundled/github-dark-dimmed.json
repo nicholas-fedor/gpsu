@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "GitHub Dark Dimmed",
+  "kind": "dark",
+  "palette": {
+    "background": "#1C2128",
+    "surface": "#22272E",
+    "text": "#ADBAC7",
+    "accent": "#316DCA",
+    "nav": "#1C2128",
+    "ok": "#57AB5A",
+    "warn": "#C69026",
+    "critical": "#E5534B",
+    "info": "#539BF5",
+    "cpu1": "#39C5CF",
+    "cpu2": "#B083F0",
+    "inlet": "#57AB5A",
+    "exhaust": "#F69D50",
+    "fan": "#768390",
+    "power": "#FC8DC7"
+  },
+  "credit": {
+    "author": "Primer",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2020 Primer",
+    "url": "https://github.com/primer/github-vscode-theme"
+  }
+}

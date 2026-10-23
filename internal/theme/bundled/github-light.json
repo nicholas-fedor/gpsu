@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "GitHub Light",
+  "kind": "light",
+  "palette": {
+    "background": "#F6F8FA",
+    "surface": "#FFFFFF",
+    "text": "#1F2328",
+    "accent": "#0969DA",
+    "nav": "#F6F8FA",
+    "ok": "#1A7F37",
+    "warn": "#9A6700",
+    "critical": "#CF222E",
+    "info": "#0969DA",
+    "cpu1": "#1B7C83",
+    "cpu2": "#8250DF",
+    "inlet": "#116329",
+    "exhaust": "#953800",
+    "fan": "#6E7781",
+    "power": "#BF3989"
+  },
+  "credit": {
+    "author": "Primer",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2020 Primer",
+    "url": "https://github.com/primer/github-vscode-theme"
+  }
+}

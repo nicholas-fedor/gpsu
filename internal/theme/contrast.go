@@ -67,7 +67,8 @@ var checks = []Check{
 	{Foreground: TextSubtle, Backgrounds: []Token{Background, Surface, SurfaceMuted}, Ratio: TextRatio},
 	{Foreground: BorderStrong, Backgrounds: []Token{Background, Surface}, Ratio: GraphicRatio},
 	{Foreground: Accent, Backgrounds: []Token{Background, Surface}, Ratio: TextRatio},
-	{Foreground: OnAccent, Backgrounds: []Token{Accent, AccentHover}, Ratio: TextRatio},
+	{Foreground: OnAccent, Backgrounds: []Token{Accent}, Ratio: TextRatio},
+	{Foreground: AccentHover, Backgrounds: []Token{OnAccent}, Ratio: TextRatio},
 	{Foreground: Knob, Backgrounds: []Token{Accent, BorderStrong}, Ratio: GraphicRatio},
 	{Foreground: OK, Backgrounds: []Token{Surface, OKSoft}, Ratio: TextRatio},
 	{Foreground: Warn, Backgrounds: []Token{Surface}, Ratio: GraphicRatio},
@@ -111,12 +112,7 @@ func (r *Result) Passes() bool {
 // Parameters:
 //   - colors: the colors. fix changes them in place.
 //   - overridden: the tokens an admin set.
-//
-// Returns:
-//   - []Adjustment: what fix changed, in check order.
-func fix(colors, overridden Colors) []Adjustment {
-	var adjusted []Adjustment
-
+func fix(colors, overridden Colors) {
 	for _, check := range checks {
 		if _, set := overridden[check.Foreground]; set {
 			continue
@@ -127,16 +123,8 @@ func fix(colors, overridden Colors) []Adjustment {
 			backgrounds = append(backgrounds, colors[background])
 		}
 
-		from := colors[check.Foreground]
-
-		to := color.Reach(from, backgrounds, check.Ratio)
-		if to != from {
-			colors[check.Foreground] = to
-			adjusted = append(adjusted, Adjustment{Token: check.Foreground, From: from, To: to})
-		}
+		colors[check.Foreground] = color.Reach(colors[check.Foreground], backgrounds, check.Ratio)
 	}
-
-	return adjusted
 }
 
 // evaluate measures every check.

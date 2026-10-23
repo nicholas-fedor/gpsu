@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Catppuccin Latte",
+  "kind": "light",
+  "palette": {
+    "background": "#E6E9EF",
+    "surface": "#EFF1F5",
+    "text": "#4C4F69",
+    "accent": "#8839EF",
+    "nav": "#DCE0E8",
+    "ok": "#40A02B",
+    "warn": "#DF8E1D",
+    "critical": "#D20F39",
+    "info": "#1E66F5",
+    "cpu1": "#179299",
+    "cpu2": "#8839EF",
+    "inlet": "#40A02B",
+    "exhaust": "#FE640B",
+    "fan": "#7C7F93",
+    "power": "#EA76CB"
+  },
+  "credit": {
+    "author": "Catppuccin",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2021 Catppuccin",
+    "url": "https://github.com/catppuccin/palette"
+  }
+}

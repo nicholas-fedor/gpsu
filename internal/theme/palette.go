@@ -87,6 +87,13 @@ var groups = []Group{
 	{Name: "Chart series", Roles: []Role{RoleCPU1, RoleCPU2, RoleInlet, RoleExhaust, RoleFan, RolePower}},
 }
 
+// fixedRoles are the palette roles gpsu may raise for contrast. The rest
+// are only ever backgrounds.
+var fixedRoles = []Role{
+	RoleText, RoleAccent, RoleOK, RoleWarn, RoleCritical, RoleInfo,
+	RoleCPU1, RoleCPU2, RoleInlet, RoleExhaust, RoleFan, RolePower,
+}
+
 // Groups returns the roles in the editor's order.
 //
 // Returns:
@@ -139,4 +146,21 @@ func (p Palette) validate() error {
 	}
 
 	return nil
+}
+
+// roleToken returns the token a palette role sets directly.
+//
+// Parameters:
+//   - role: a role in [fixedRoles].
+//
+// Returns:
+//   - Token: the token.
+func roleToken(role Role) Token {
+	for _, line := range series {
+		if line.role == role {
+			return line.token
+		}
+	}
+
+	return Token(role)
 }

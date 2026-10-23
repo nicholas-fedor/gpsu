@@ -4,6 +4,7 @@
 package theme
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -39,8 +40,8 @@ func TestChecks(t *testing.T) {
 	}
 }
 
-// TestFix covers raising contrast. A failing color moves until it passes
-// and is reported. A passing color stays. An overridden color stays even
+// TestFix covers raising contrast. A failing color moves until it passes.
+// A passing color stays. An overridden color stays even
 // when it fails, and its result says so.
 func TestFix(t *testing.T) {
 	t.Parallel()
@@ -51,11 +52,18 @@ func TestFix(t *testing.T) {
 
 	overridden := Colors{TextMuted: colors[TextMuted]}
 
-	adjusted := fix(colors, overridden)
-	require.Len(t, adjusted, 1)
-	assert.Equal(t, TextSubtle, adjusted[0].Token)
-	assert.Equal(t, color.RGB{R: 0xC0, G: 0xC0, B: 0xC0}, adjusted[0].From)
-	assert.Equal(t, colors[TextSubtle], adjusted[0].To)
+	before := maps.Clone(colors)
+	fix(colors, overridden)
+
+	for token, c := range colors {
+		if token == TextSubtle {
+			assert.NotEqual(t, before[token], c, "the subtle text moved")
+
+			continue
+		}
+
+		assert.Equal(t, before[token], c, "%+v", token)
+	}
 
 	results := evaluate(colors, overridden)
 	require.Len(t, results, len(checks))

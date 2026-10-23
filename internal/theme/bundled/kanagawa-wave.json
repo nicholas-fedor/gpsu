@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Kanagawa Wave",
+  "kind": "dark",
+  "palette": {
+    "background": "#181820",
+    "surface": "#1F1F28",
+    "text": "#DCD7BA",
+    "accent": "#7E9CD8",
+    "nav": "#16161D",
+    "ok": "#98BB6C",
+    "warn": "#FF9E3B",
+    "critical": "#E82424",
+    "info": "#658594",
+    "cpu1": "#6A9589",
+    "cpu2": "#957FB8",
+    "inlet": "#98BB6C",
+    "exhaust": "#FFA066",
+    "fan": "#727169",
+    "power": "#D27E99"
+  },
+  "credit": {
+    "author": "Tommaso Laurenzi",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2021 Tommaso Laurenzi",
+    "url": "https://github.com/rebelot/kanagawa.nvim"
+  }
+}

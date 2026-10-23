@@ -240,7 +240,7 @@ tasks:
         sh: go env GOARCH
     cmds:
       - GOOS=linux GOARCH={{.ARCH}} go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/docker/linux/{{.ARCH}}/gpsu .
-      - cp build/docker/Dockerfile bin/docker/Dockerfile
+      - cp build/docker/Dockerfile LICENSE.md THIRD_PARTY_NOTICES.md bin/docker/
 
   dev:up:
     desc: "Run gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana in Docker"

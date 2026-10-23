@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Tokyo Night Light",
+  "kind": "light",
+  "palette": {
+    "background": "#D6D8DF",
+    "surface": "#E6E7ED",
+    "text": "#343B59",
+    "accent": "#2959AA",
+    "nav": "#D6D8DF",
+    "ok": "#385F0D",
+    "warn": "#8F5E15",
+    "critical": "#BD4040",
+    "info": "#0DA0BA",
+    "cpu1": "#006C86",
+    "cpu2": "#7B43BA",
+    "inlet": "#385F0D",
+    "exhaust": "#965027",
+    "fan": "#888B94",
+    "power": "#8C4351"
+  },
+  "credit": {
+    "author": "Enkia",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2018-present Enkia",
+    "url": "https://github.com/tokyo-night/tokyo-night-vscode-theme"
+  }
+}

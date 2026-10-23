@@ -140,3 +140,18 @@ func TestClone(t *testing.T) {
 	original.Credit = nil
 	assert.Nil(t, original.Clone().Credit)
 }
+
+// TestNotices covers the third-party notices that ship with gpsu. Every
+// bundled theme from someone else is named there with its copyright line.
+// That keeps the notices in step with the themes.
+func TestNotices(t *testing.T) {
+	t.Parallel()
+
+	notices, err := os.ReadFile("../../THIRD_PARTY_NOTICES.md")
+	require.NoError(t, err)
+
+	for _, builtin := range Builtins()[2:] {
+		assert.Contains(t, string(notices), builtin.Name, builtin.ID)
+		assert.Contains(t, string(notices), "Copyright: "+builtin.Credit.Copyright+"\n", builtin.ID)
+	}
+}

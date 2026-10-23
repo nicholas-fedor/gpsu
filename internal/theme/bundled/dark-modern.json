@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Dark Modern",
+  "kind": "dark",
+  "palette": {
+    "background": "#181818",
+    "surface": "#1F1F1F",
+    "text": "#CCCCCC",
+    "accent": "#0078D4",
+    "nav": "#181818",
+    "ok": "#89D185",
+    "warn": "#CCA700",
+    "critical": "#F14C4C",
+    "info": "#59A4F9",
+    "cpu1": "#11A8CD",
+    "cpu2": "#B180D7",
+    "inlet": "#89D185",
+    "exhaust": "#D18616",
+    "fan": "#989898",
+    "power": "#BC3FBC"
+  },
+  "credit": {
+    "author": "Microsoft Corporation",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2015 - present Microsoft Corporation",
+    "url": "https://github.com/microsoft/vscode"
+  }
+}

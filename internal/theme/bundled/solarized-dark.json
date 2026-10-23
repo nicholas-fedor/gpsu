@@ -1,0 +1,27 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Solarized Dark",
+  "kind": "dark",
+  "palette": {
+    "surface": "#002B36",
+    "text": "#839496",
+    "accent": "#268BD2",
+    "ok": "#859900",
+    "warn": "#B58900",
+    "critical": "#DC322F",
+    "info": "#268BD2",
+    "cpu1": "#2AA198",
+    "cpu2": "#6C71C4",
+    "inlet": "#859900",
+    "exhaust": "#CB4B16",
+    "fan": "#586E75",
+    "power": "#D33682"
+  },
+  "credit": {
+    "author": "Ethan Schoonover",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2011 Ethan Schoonover",
+    "url": "https://github.com/altercation/solarized"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Ayu Dark",
+  "kind": "dark",
+  "palette": {
+    "background": "#0D1017",
+    "surface": "#10141C",
+    "text": "#BFBDB6",
+    "accent": "#E6B450",
+    "nav": "#010102",
+    "ok": "#70BF56",
+    "warn": "#FFB454",
+    "critical": "#D95757",
+    "info": "#73B8FF",
+    "cpu1": "#84CEB5",
+    "cpu2": "#C385FE",
+    "inlet": "#97C142",
+    "exhaust": "#FF8F40",
+    "fan": "#5A6673",
+    "power": "#F07178"
+  },
+  "credit": {
+    "author": "Konstantin Pschera",
+    "license": "MIT",
+    "copyright": "Copyright (c) Konstantin Pschera",
+    "url": "https://github.com/ayu-theme/ayu-colors"
+  }
+}

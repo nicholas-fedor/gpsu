@@ -1,0 +1,29 @@
+{
+  "format": "gpsu-theme",
+  "version": 1,
+  "name": "Dracula",
+  "kind": "dark",
+  "palette": {
+    "background": "#21222C",
+    "surface": "#282A36",
+    "text": "#F8F8F2",
+    "accent": "#BD93F9",
+    "nav": "#191A21",
+    "ok": "#50FA7B",
+    "warn": "#F1FA8C",
+    "critical": "#FF5555",
+    "info": "#8BE9FD",
+    "cpu1": "#8BE9FD",
+    "cpu2": "#BD93F9",
+    "inlet": "#50FA7B",
+    "exhaust": "#FFB86C",
+    "fan": "#6272A4",
+    "power": "#FF79C6"
+  },
+  "credit": {
+    "author": "Zeno Rocha",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2023 Dracula Theme",
+    "url": "https://github.com/dracula/dracula-theme"
+  }
+}
