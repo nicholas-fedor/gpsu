@@ -4,12 +4,18 @@
 package settings
 
 import (
+	"context"
 	"net/http"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/settings/mocks"
 )
@@ -31,7 +37,16 @@ type fixture struct {
 
 	// notifications keeps the notification targets.
 	notifications *mocks.MockNotifications
+
+	// themes keeps the themes in a fresh store.
+	themes *theme.Service
 }
+
+// quietLog drops what a service logs.
+type quietLog struct{}
+
+// Warn drops the message.
+func (quietLog) Warn(context.Context, string, ...any) {}
 
 // newFixture returns the pages for a caller of a role.
 //
@@ -44,14 +59,19 @@ type fixture struct {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
 	h := &fixture{
 		page: pagetest.New(t, role), access: mocks.NewMockAccess(t), defaults: mocks.NewMockDefaults(t),
 		backups: mocks.NewMockBackups(t), notifications: mocks.NewMockNotifications(t),
+		themes: theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
 	}
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
 		Plan:          Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
-		Notifications: h.notifications,
+		Notifications: h.notifications, Themes: h.themes,
 	}).Register(h.page.Router())
 
 	return h

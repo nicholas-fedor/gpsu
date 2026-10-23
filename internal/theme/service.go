@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -361,6 +363,44 @@ func (s *Service) Defaults(ctx context.Context) (Choice, error) {
 	return loaded.defaults, nil
 }
 
+// Duplicate adds a copy of a theme under a name no theme has. The copy holds
+// every palette color as the original resolved it. A copy of a theme gpsu
+// ships drops its overrides. Its palette then drives every color. A copy of
+// an added theme keeps them.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin to record in the audit log.
+//   - id: the theme to copy.
+//
+// Returns:
+//   - string: the copy's ID.
+//   - error: [ErrNotFound], or a failed statement.
+func (s *Service) Duplicate(ctx context.Context, actor, id string) (string, error) {
+	loaded, err := s.load(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	index, found := loaded.byID[id]
+	if !found {
+		return "", ErrNotFound
+	}
+
+	original := &loaded.entries[index]
+
+	copied := original.Theme.Clone()
+
+	copied.Palette, copied.Source = original.Resolved.Palette(), Added
+	copied.Name = loaded.freeName(copied.Name)
+
+	if original.Theme.Source == Builtin {
+		copied.Overrides = nil
+	}
+
+	return s.Add(ctx, actor, copied)
+}
+
 // Entry returns a theme.
 //
 // Parameters:
@@ -680,6 +720,38 @@ func (c *catalog) find(id string, kind Kind) *Entry {
 	entry := c.entries[index]
 
 	return &entry
+}
+
+// freeName returns a name for a copy that no theme has in any case. It is
+// the original's name with " copy" and a number after it when needed.
+//
+// Parameters:
+//   - name: the original's name.
+//
+// Returns:
+//   - string: the name, at most [MaxName] characters.
+func (c *catalog) freeName(name string) string {
+	taken := make(map[string]bool, len(c.entries))
+	for i := range c.entries {
+		taken[strings.ToLower(c.entries[i].Theme.Name)] = true
+	}
+
+	for number := 1; ; number++ {
+		suffix := " copy"
+		if number > 1 {
+			suffix += " " + strconv.Itoa(number)
+		}
+
+		base := []rune(name)
+		if room := MaxName - utf8.RuneCountInString(suffix); len(base) > room {
+			base = base[:room]
+		}
+
+		candidate := strings.TrimSpace(string(base)) + suffix
+		if !taken[strings.ToLower(candidate)] {
+			return candidate
+		}
+	}
 }
 
 // pick returns the first theme of a kind that exists. It tries the chosen

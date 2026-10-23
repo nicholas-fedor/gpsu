@@ -1,0 +1,179 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// modeOptions are the modes an admin may make the default.
+var modeOptions = []Option{{Value: "system", Label: "System"}, {Value: "light", Label: "Light"}, {Value: "dark", Label: "Dark"}}
+
+// ThemesPage draws the Themes settings page.
+templ ThemesPage(view Themes) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	if view.Deleting != nil {
+		@deleteTheme(view.Deleting.ID, view.Deleting.Name, view.CSRFToken)
+	}
+	<div class="mb-5 flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3">
+		<p class="font-semibold">Users pick a light and a dark theme on My account. Until they do, the defaults below apply.</p>
+		<p class="flex items-center gap-1.5 text-xs text-text-muted">
+			{ view.Summary }
+			@ui.InfoTip("fixed-tip", "gpsu raises any color that falls short of WCAG 2.2 contrast. A theme's row counts the palette colors it raised. Colors set by hand are checked but never changed.")
+		</p>
+	</div>
+	<div class="flex flex-col gap-6">
+		@themeDefaults(view.Defaults, view.CSRFToken)
+		@themeList(view)
+	</div>
+}
+
+// themeList draws every theme with what may be done with it.
+templ themeList(view Themes) {
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="themes-title">
+		<div>
+			<h2 id="themes-title" class="text-base font-semibold">Themes</h2>
+			<p class="text-text-muted">Light and dark themes users can pick</p>
+		</div>
+		<div class="relative overflow-x-auto">
+			<table class="w-full text-left">
+				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<tr>
+						<th class="px-3 py-2">Theme</th>
+						<th class="px-3 py-2">Colors</th>
+						<th class="px-3 py-2">Kind</th>
+						<th class="px-3 py-2">Source</th>
+						<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range view.Rows {
+						<tr class="border-t border-border">
+							<td class="px-3 py-2">
+								<span class="flex items-center gap-1.5 whitespace-nowrap">
+									{ row.Name }
+									if row.Credit != nil {
+										@creditTip("credit-"+row.ID, *row.Credit)
+									}
+								</span>
+								if row.Note != "" {
+									<span class="text-xs text-text-subtle">{ row.Note }</span>
+								}
+							</td>
+							<td class="px-3 py-2">@swatches(row.Swatches)</td>
+							<td class="px-3 py-2">{ row.Kind }</td>
+							<td class="whitespace-nowrap px-3 py-2">
+								{ row.Source }
+								if row.Fixed != "" {
+									<span class={ "ml-1.5 rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn) }>{ row.Fixed }</span>
+								}
+							</td>
+							<td class="px-3 py-2">
+								<span class="flex justify-end gap-2">
+									if !row.Builtin {
+										<a href={ templ.SafeURL("/settings/themes/" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit</a>
+									}
+									<form method="post" action={ templ.SafeURL("/settings/themes/" + row.ID + "/duplicate") }>
+										<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+										<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Duplicate</button>
+									</form>
+									<a href={ templ.SafeURL("/settings/themes/" + row.ID + "/export") } download class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Export</a>
+									if !row.Builtin {
+										<a href={ templ.SafeURL("/settings/themes?delete=" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Delete</a>
+									}
+								</span>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}
+
+// swatches draws a few of a theme's colors in a row.
+templ swatches(colors []string) {
+	<svg width={ strconv.Itoa(len(colors)*17) } height="14" viewBox={ "0 0 " + strconv.Itoa(len(colors)*17) + " 14" } aria-hidden="true">
+		for i, hex := range colors {
+			<rect x={ strconv.Itoa(i*17) + ".5" } y="0.5" width="13" height="13" rx="3" fill={ hex } class="stroke-border-strong"></rect>
+		}
+	</svg>
+}
+
+// creditTip names who made a bundled theme and its license.
+templ creditTip(id string, credit ThemeCredit) {
+	<button
+		type="button"
+		popovertarget={ id }
+		class="inline-flex size-4 items-center justify-center rounded-full border border-border-strong text-[10px] leading-none text-text-muted hover:text-text"
+		aria-label="Credit and license"
+	>i</button>
+	<div id={ id } popover class="max-w-sm rounded-lg border border-border bg-surface p-3 text-text shadow-lg">
+		<p>{ credit.Line }</p>
+		<p class="text-text-muted">{ credit.Copyright }</p>
+		if credit.URL != "" {
+			<a href={ templ.SafeURL(credit.URL) } rel="noopener noreferrer" target="_blank" class="font-mono text-xs text-accent hover:underline">{ credit.Host }</a>
+		}
+	</div>
+}
+
+// themeDefaults is the form that sets the site's default themes.
+templ themeDefaults(form ThemeDefaults, csrf string) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="defaults-title">
+		<h2 id="defaults-title" class="text-base font-semibold">Defaults</h2>
+		<form method="post" action="/settings/themes/defaults" class="flex flex-wrap items-end gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+			<fieldset class="flex flex-col gap-1.5">
+				<legend class="mb-1.5 text-xs font-medium text-text-muted">Mode</legend>
+				<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+					for _, option := range modeOptions {
+						<label class="cursor-pointer">
+							<input type="radio" name="mode" value={ option.Value } checked?={ option.Value == form.Mode } class="peer sr-only"/>
+							<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+						</label>
+					}
+				</div>
+			</fieldset>
+			@themeSelect("light", "Light theme", form.LightOptions, form.Light)
+			@themeSelect("dark", "Dark theme", form.DarkOptions, form.Dark)
+			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save</button>
+		</form>
+	</section>
+}
+
+// themeSelect draws a labeled select of themes.
+templ themeSelect(name, label string, options []Option, chosen string) {
+	<label class="flex min-w-56 flex-col gap-1.5">
+		<span class="text-xs font-medium text-text-muted">{ label }</span>
+		<select name={ name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+			for _, option := range options {
+				<option value={ option.Value } selected?={ option.Value == chosen }>{ option.Label }</option>
+			}
+		</select>
+	</label>
+}
+
+// deleteTheme asks to confirm deleting a theme.
+templ deleteTheme(id, name, csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="delete-title"
+			aria-describedby="delete-detail"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="delete-title" class="text-lg font-semibold">Delete { name }?</h2>
+			<p id="delete-detail" class="text-text-muted">Users who picked it get the site's default theme.</p>
+			<form method="post" action={ templ.SafeURL("/settings/themes/" + id + "/delete") } class="flex justify-end gap-3">
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+				<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Delete</button>
+			</form>
+		</section>
+	</div>
+}

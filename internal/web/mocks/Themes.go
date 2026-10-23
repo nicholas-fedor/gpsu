@@ -112,6 +112,69 @@ func (_c *MockThemes_Catalog_Call) RunAndReturn(run func(ctx context.Context) ([
 	return _c
 }
 
+// Change provides a mock function for the type MockThemes
+func (_mock *MockThemes) Change(ctx context.Context, actor string, changed theme.Theme) error {
+	ret := _mock.Called(ctx, actor, changed)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Change")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, theme.Theme) error); ok {
+		r0 = returnFunc(ctx, actor, changed)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockThemes_Change_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Change'
+type MockThemes_Change_Call struct {
+	*mock.Call
+}
+
+// Change is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - changed theme.Theme
+func (_e *MockThemes_Expecter) Change(ctx any, actor any, changed any) *MockThemes_Change_Call {
+	return &MockThemes_Change_Call{Call: _e.mock.On("Change", ctx, actor, changed)}
+}
+
+func (_c *MockThemes_Change_Call) Run(run func(ctx context.Context, actor string, changed theme.Theme)) *MockThemes_Change_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 theme.Theme
+		if args[2] != nil {
+			arg2 = args[2].(theme.Theme)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockThemes_Change_Call) Return(err error) *MockThemes_Change_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockThemes_Change_Call) RunAndReturn(run func(ctx context.Context, actor string, changed theme.Theme) error) *MockThemes_Change_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Defaults provides a mock function for the type MockThemes
 func (_mock *MockThemes) Defaults(ctx context.Context) (theme.Choice, error) {
 	ret := _mock.Called(ctx)
@@ -168,6 +231,78 @@ func (_c *MockThemes_Defaults_Call) Return(choice theme.Choice, err error) *Mock
 }
 
 func (_c *MockThemes_Defaults_Call) RunAndReturn(run func(ctx context.Context) (theme.Choice, error)) *MockThemes_Defaults_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Duplicate provides a mock function for the type MockThemes
+func (_mock *MockThemes) Duplicate(ctx context.Context, actor string, id string) (string, error) {
+	ret := _mock.Called(ctx, actor, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Duplicate")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (string, error)); ok {
+		return returnFunc(ctx, actor, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) string); ok {
+		r0 = returnFunc(ctx, actor, id)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, actor, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockThemes_Duplicate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Duplicate'
+type MockThemes_Duplicate_Call struct {
+	*mock.Call
+}
+
+// Duplicate is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - id string
+func (_e *MockThemes_Expecter) Duplicate(ctx any, actor any, id any) *MockThemes_Duplicate_Call {
+	return &MockThemes_Duplicate_Call{Call: _e.mock.On("Duplicate", ctx, actor, id)}
+}
+
+func (_c *MockThemes_Duplicate_Call) Run(run func(ctx context.Context, actor string, id string)) *MockThemes_Duplicate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockThemes_Duplicate_Call) Return(s string, err error) *MockThemes_Duplicate_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockThemes_Duplicate_Call) RunAndReturn(run func(ctx context.Context, actor string, id string) (string, error)) *MockThemes_Duplicate_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -300,6 +435,132 @@ func (_c *MockThemes_Pick_Call) Return(selection theme.Selection, err error) *Mo
 }
 
 func (_c *MockThemes_Pick_Call) RunAndReturn(run func(ctx context.Context, choice theme.Choice) (theme.Selection, error)) *MockThemes_Pick_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Remove provides a mock function for the type MockThemes
+func (_mock *MockThemes) Remove(ctx context.Context, actor string, id string) error {
+	ret := _mock.Called(ctx, actor, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Remove")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockThemes_Remove_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Remove'
+type MockThemes_Remove_Call struct {
+	*mock.Call
+}
+
+// Remove is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - id string
+func (_e *MockThemes_Expecter) Remove(ctx any, actor any, id any) *MockThemes_Remove_Call {
+	return &MockThemes_Remove_Call{Call: _e.mock.On("Remove", ctx, actor, id)}
+}
+
+func (_c *MockThemes_Remove_Call) Run(run func(ctx context.Context, actor string, id string)) *MockThemes_Remove_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockThemes_Remove_Call) Return(err error) *MockThemes_Remove_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockThemes_Remove_Call) RunAndReturn(run func(ctx context.Context, actor string, id string) error) *MockThemes_Remove_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveDefaults provides a mock function for the type MockThemes
+func (_mock *MockThemes) SaveDefaults(ctx context.Context, actor string, defaults theme.Choice) error {
+	ret := _mock.Called(ctx, actor, defaults)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveDefaults")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, theme.Choice) error); ok {
+		r0 = returnFunc(ctx, actor, defaults)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockThemes_SaveDefaults_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveDefaults'
+type MockThemes_SaveDefaults_Call struct {
+	*mock.Call
+}
+
+// SaveDefaults is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - defaults theme.Choice
+func (_e *MockThemes_Expecter) SaveDefaults(ctx any, actor any, defaults any) *MockThemes_SaveDefaults_Call {
+	return &MockThemes_SaveDefaults_Call{Call: _e.mock.On("SaveDefaults", ctx, actor, defaults)}
+}
+
+func (_c *MockThemes_SaveDefaults_Call) Run(run func(ctx context.Context, actor string, defaults theme.Choice)) *MockThemes_SaveDefaults_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 theme.Choice
+		if args[2] != nil {
+			arg2 = args[2].(theme.Choice)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockThemes_SaveDefaults_Call) Return(err error) *MockThemes_SaveDefaults_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockThemes_SaveDefaults_Call) RunAndReturn(run func(ctx context.Context, actor string, defaults theme.Choice) error) *MockThemes_SaveDefaults_Call {
 	_c.Call.Return(run)
 	return _c
 }

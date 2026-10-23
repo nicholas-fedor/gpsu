@@ -185,6 +185,47 @@ func adjustments(first, settled, final Colors) []Adjustment {
 	return adjusted
 }
 
+// Palette returns a palette with every role. Each role takes the color its
+// token resolved to. A copy of the theme drawn from it therefore looks the
+// same.
+//
+// Returns:
+//   - Palette: the palette.
+func (r *Resolved) Palette() Palette {
+	palette := make(Palette)
+
+	for _, group := range groups {
+		for _, role := range group.Roles {
+			palette[role] = r.Colors[roleToken(role)]
+		}
+	}
+
+	return palette
+}
+
+// Raised lists the theme's own palette colors that gpsu changed to reach
+// contrast. Colors gpsu derives are left out. Adjusting them is part of
+// deriving them.
+//
+// Returns:
+//   - []Adjustment: the changes in the stylesheet's order.
+func (r *Resolved) Raised() []Adjustment {
+	direct := make(map[Token]bool, len(fixedRoles))
+	for _, role := range fixedRoles {
+		direct[roleToken(role)] = true
+	}
+
+	var raised []Adjustment
+
+	for _, adjustment := range r.Adjusted {
+		if direct[adjustment.Token] {
+			raised = append(raised, adjustment)
+		}
+	}
+
+	return raised
+}
+
 // Validate reports a theme gpsu cannot use.
 //
 // Returns:

@@ -92,6 +92,7 @@ type Accounts interface {
 type Themes interface {
 	frame.Themes
 	account.Themes
+	settings.Themes
 }
 
 // Deps are what the pages draw from.
@@ -204,7 +205,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
-		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications,
+		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
 	}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: names,

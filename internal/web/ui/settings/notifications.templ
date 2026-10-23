@@ -278,7 +278,7 @@ templ deleteTarget(target TargetRow, csrf string) {
 			<form method="post" action={ templ.SafeURL("/settings/notifications/" + target.ID + "/delete") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 				<a href="/settings/notifications" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-accent">Delete</button>
+				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Delete</button>
 			</form>
 		</section>
 	</div>

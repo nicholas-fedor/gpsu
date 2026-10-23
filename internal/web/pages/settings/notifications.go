@@ -122,10 +122,10 @@ var severityTones = map[notify.Severity]ui.Tone{
 
 // events are the events gpsu sends. The most urgent comes first.
 var events = []settingsUI.EventRow{
-	{Event: "A server hands fan control to the iDRAC for temperature", Severity: "Critical", Tone: ui.ToneCritical},
-	{Event: "A server's control loop stops ticking", Severity: "Critical", Tone: ui.ToneCritical},
-	{Event: "Sensors and the handback to the iDRAC both fail", Severity: "Critical", Tone: ui.ToneCritical},
-	{Event: "Fans not handed back when gpsu stops", Severity: "Critical", Tone: ui.ToneCritical},
+	{Event: "A server hands fan control to the iDRAC for temperature", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{Event: "A server's control loop stops ticking", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{Event: "Sensors and the handback to the iDRAC both fail", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{Event: "Fans not handed back when gpsu stops", Severity: criticalLabel, Tone: ui.ToneCritical},
 	{Event: "A server's sensors fail to read twice in a row", Severity: "Warning", Tone: ui.ToneWarn},
 	{Event: "A scheduled backup fails", Severity: "Warning", Tone: ui.ToneWarn},
 	{Event: "A recovery, an expired override, or gpsu starting or stopping", Severity: "Info", Tone: ui.ToneNormal},

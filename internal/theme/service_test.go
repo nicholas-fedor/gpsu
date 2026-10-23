@@ -220,3 +220,75 @@ func TestSheetNames(t *testing.T) {
 		assert.False(t, found, name)
 	}
 }
+
+// TestServiceDuplicate covers copying a theme. A copy of a bundled theme
+// looks the same without overrides. Its palette holds every role and its
+// credit stays. A second copy gets a number. A copy of an added theme keeps
+// its overrides. A theme that does not exist cannot be copied.
+func TestServiceDuplicate(t *testing.T) {
+	t.Parallel()
+
+	service, _ := newService(t)
+
+	id, err := service.Duplicate(t.Context(), "nick", "dracula")
+	require.NoError(t, err)
+
+	original, err := service.Entry(t.Context(), "dracula")
+	require.NoError(t, err)
+
+	copied, err := service.Entry(t.Context(), id)
+	require.NoError(t, err)
+	assert.Equal(t, "Dracula copy", copied.Theme.Name)
+	assert.Equal(t, Added, copied.Theme.Source)
+	assert.Empty(t, copied.Theme.Overrides)
+	assert.Equal(t, original.Theme.Credit, copied.Theme.Credit)
+	assert.Equal(t, original.Resolved.Colors, copied.Resolved.Colors, "the copy looks the same")
+
+	for _, group := range Groups() {
+		for _, role := range group.Roles {
+			assert.Contains(t, copied.Theme.Palette, role)
+		}
+	}
+
+	again, err := service.Duplicate(t.Context(), "nick", "dracula")
+	require.NoError(t, err)
+
+	second, err := service.Entry(t.Context(), again)
+	require.NoError(t, err)
+	assert.Equal(t, "Dracula copy 2", second.Theme.Name)
+
+	gpsu, err := service.Duplicate(t.Context(), "nick", DarkID)
+	require.NoError(t, err)
+
+	plain, err := service.Entry(t.Context(), gpsu)
+	require.NoError(t, err)
+	assert.Empty(t, plain.Theme.Overrides, "gpsu's own drop their overrides")
+
+	custom := validTheme()
+	custom.Overrides = Colors{AccentHover: white}
+	customID, err := service.Add(t.Context(), "nick", custom)
+	require.NoError(t, err)
+
+	copyID, err := service.Duplicate(t.Context(), "nick", customID)
+	require.NoError(t, err)
+
+	kept, err := service.Entry(t.Context(), copyID)
+	require.NoError(t, err)
+	assert.Equal(t, Colors{AccentHover: white}, kept.Theme.Overrides)
+
+	_, err = service.Duplicate(t.Context(), "nick", "gone")
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
+// TestFreeName covers naming a copy. A long name is cut to make room for the
+// suffix.
+func TestFreeName(t *testing.T) {
+	t.Parallel()
+
+	empty := &catalog{byID: map[string]int{}, entries: nil, defaults: DefaultChoice()}
+	long := strings.Repeat("n", MaxName)
+
+	name := empty.freeName(long)
+	assert.Len(t, []rune(name), MaxName)
+	assert.True(t, strings.HasSuffix(name, " copy"))
+}

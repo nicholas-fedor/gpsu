@@ -53,6 +53,12 @@ func TestResolve(t *testing.T) {
 	assert.NotContains(t, raised, SurfaceMuted, "a color that follows the text is not counted")
 	assert.NotContains(t, raised, AccentHover, "an override is never changed")
 
+	for _, adjustment := range resolved.Raised() {
+		assert.Contains(t, []Token{Text, Accent, OK, Warn, Critical, Info}, adjustment.Token)
+	}
+
+	assert.Contains(t, resolved.Raised(), raised[Text])
+
 	for _, result := range resolved.Results {
 		assert.True(t, result.Passes(), "%s at %.2f", result.Check.Foreground, result.Ratio)
 	}

@@ -151,7 +151,7 @@ func (p Palette) validate() error {
 // roleToken returns the token a palette role sets directly.
 //
 // Parameters:
-//   - role: a role in [fixedRoles].
+//   - role: a role in [Groups].
 //
 // Returns:
 //   - Token: the token.
@@ -162,5 +162,12 @@ func roleToken(role Role) Token {
 		}
 	}
 
-	return Token(role)
+	switch role {
+	case RoleBackground:
+		return Background
+	case RoleNav:
+		return NavBackground
+	default:
+		return Token(role)
+	}
 }

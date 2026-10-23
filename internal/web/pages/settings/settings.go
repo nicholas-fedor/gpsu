@@ -36,6 +36,9 @@ type Deps struct {
 	// notifications block.
 	Notifications Notifications
 
+	// Themes keeps the themes and the site's defaults.
+	Themes Themes
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -61,6 +64,7 @@ var tabs = []tab{
 	{key: "defaults", label: "Defaults"},
 	{key: "backups", label: "Backups"},
 	{key: "notifications", label: "Notifications"},
+	{key: "themes", label: "Themes"},
 }
 
 // New returns the Settings pages.
@@ -98,6 +102,14 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/notifications/:id", s.updateTarget)
 	admins.Post("/settings/notifications/:id/delete", s.deleteTarget)
 	admins.Post("/settings/notifications/:id/test", s.testTarget)
+	admins.Get("/settings/themes", s.showThemes)
+	admins.Post("/settings/themes/defaults", s.saveThemeDefaults)
+	admins.Get("/settings/themes/:id", s.showEditor)
+	admins.Post("/settings/themes/:id", s.saveTheme)
+	admins.Post("/settings/themes/:id/preview", s.previewTheme)
+	admins.Post("/settings/themes/:id/duplicate", s.duplicateTheme)
+	admins.Post("/settings/themes/:id/delete", s.deleteTheme)
+	admins.Get("/settings/themes/:id/export", s.exportTheme)
 }
 
 // first sends the browser to the first Settings page.
