@@ -47,7 +47,7 @@ Each server's curve has a history of revisions. Its template's curve is where it
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its configured curve, and its revisions |
+| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its template's curve, and its revisions |
 | `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
 | `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the template's curve for `0` |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | `PUT` pins the curve so learning leaves it alone and `DELETE` unpins it |

@@ -4,14 +4,16 @@ description: The limits around every fan speed and what happens at a temperature
 weight: 2
 ---
 
-The hard limits come from the configuration file only. Learning never changes them. Neither does a curve or an override. Each server's `limits` block overrides them field by field:
+The hard limits come from each server's settings only. Learning never changes them. Neither does a curve or an override. A server's `limits` overrides them field by field. They come from the YAML file `gpsu server edit --file` reads:
 
 ```yaml
-servers:
-  - name: r730xd
-    limits:
-      minPercent: 15
-      maxFallPerMinute: 20
+name: r730xd
+host: idrac.example
+username: gpsu
+template: balanced
+limits:
+  minPercent: 15
+  maxFallPerMinute: 20
 ```
 
 | Limit | Default | Purpose |

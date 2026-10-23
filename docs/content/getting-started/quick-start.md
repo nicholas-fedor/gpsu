@@ -13,33 +13,48 @@ Only one program may control a server's fans at a time. Start gpsu in observe mo
 
 ## Write a configuration file
 
-`gpsu serve` reads `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another file:
+`gpsu serve` reads `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another file. It turns on the web UI and the API with a local admin. It also names a key that seals each server's iDRAC password in gpsu's database:
 
 ```yaml
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu
-    passwordFile: /run/secrets/idrac/password
-    privilege: user
-    observe: true
-    template: balanced
+api:
+  publicURL: http://127.0.0.1:8080
+  local:
+    users:
+      - username: admin
+        role: admin
+        passwordHashFile: /run/secrets/admin-password-hash
+seal:
+  keyFile: /run/secrets/gpsu-seal-key
 ```
 
-`template` picks a starting curve. [Servers](/configuration/servers/) lists the templates. `r730xd-legacy` reproduces the fan control script many R730xd owners run.
+`gpsu password hash` writes the admin's password hash. `openssl rand -base64 48` makes a seal key. [Sign-in and the API](/configuration/sign-in/) shows how to sign in through an identity provider instead.
 
-## Observe
+## Add a server
+
+Start gpsu:
 
 ```bash
-gpsu serve --observe
+gpsu serve
 ```
+
+Sign in to the web UI as the admin. Make a personal API token on My account. Then add the server from a terminal. gpsu asks for its iDRAC password:
+
+```bash
+export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...
+gpsu server add r730xd --host idrac.example --username gpsu --template balanced --privilege user --observe
+gpsu server test r730xd
+```
+
+`--template` picks a starting curve. [Servers](/configuration/servers/) lists the templates. `r730xd-legacy` reproduces the fan control script many R730xd owners run. `--observe` keeps the server in observe mode. `--privilege user` lets gpsu's iDRAC user be a User. `gpsu server test` shows the sensors gpsu reads.
+
+## Observe
 
 The web UI and the metrics show what gpsu would have done. Compare its speeds with what your current fan control sets. A handoff gpsu would have made shows as a warning.
 
 ## Take over
 
-1. Give gpsu's iDRAC user the Administrator privilege. Set `privilege: administrator` or remove the line.
+1. Give gpsu's iDRAC user the Administrator privilege.
 2. Stop your current fan control.
-3. Remove `observe: true` and start `gpsu serve` without `--observe`.
+3. Run `gpsu server edit r730xd --privilege administrator --observe=false`.
 
-gpsu takes the fans at its first tick. When it stops, it hands them back to the iDRAC.
+The change restarts the server's controller. It takes the fans at its first tick. gpsu needs no restart. When gpsu stops, it hands the fans back to the iDRAC.

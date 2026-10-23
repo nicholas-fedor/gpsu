@@ -4,7 +4,7 @@ description: The key that seals the secrets gpsu keeps in its database
 weight: 6
 ---
 
-gpsu keeps some secrets in its database such as notification targets added in the web UI. It seals each one with a key from the `seal` block. A copy of the database then holds no usable credential.
+gpsu keeps some secrets in its database. Each server's iDRAC password is one. Notification targets added in the web UI are others. gpsu seals each one with a key from the `seal` block. A copy of the database then holds no usable credential. Without a key, a server can only name its password in [Vault](/configuration/vault/).
 
 ```yaml
 seal:

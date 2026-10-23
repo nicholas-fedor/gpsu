@@ -19,7 +19,7 @@ The image holds only the gpsu binary with CA certificates and time zone data. It
 |---|---|
 | `/etc/gpsu/config.yaml` | The [configuration file](/configuration/). Mount it read-only. |
 | `/var/lib/gpsu` | The SQLite database and its backups. Mount a volume on local block storage. |
-| `/run/secrets/…` | The password and secret files the configuration names |
+| `/run/secrets/…` | The seal key and the other secret files the configuration names |
 | `9465` | Metrics at `/metrics` with `/healthz` and `/readyz` |
 | `8080` | The web UI and the API when the `api` block listens there |
 

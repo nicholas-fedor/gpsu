@@ -98,7 +98,7 @@ Prefer the standard library and small code written here over a dependency that d
 ## Domain
 
 - **Safety first.** A failure to read sensors hands fan control back to the iDRAC (Dell auto mode). So does a stale reading. A temperature past a configured limit runs the fans at the configured maximum first. It goes to the iDRAC only when it keeps rising there and that maximum is below 100 %. The iDRAC's own algorithm can run the fans slower than that maximum. Shutdown stops the control loop first. It then restores auto mode and closes the session last.
-- **Hard limits come from configuration only.** Learning never changes them. They are the minimum and maximum speed, the slew limit, and the handoff temperatures.
+- **Hard limits come from each server's settings only.** Admins set them. Learning never changes them. Neither does a curve or an override. They are the minimum and maximum speed, the slew limit, and the handoff temperatures.
 - **A completion code other than 0x00 is an error.** It is never a silent success.
 - **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
 - **A failed login closes what it opened.** Once RAKP Message 4 is verified, the BMC holds a session. An iDRAC has only a few sessions. Every error path after that point sends Close Session.

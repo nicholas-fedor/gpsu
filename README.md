@@ -24,22 +24,31 @@ gpsu keeps PowerEdge servers quiet by setting their fan speed from their own tem
 
 ## Usage
 
-`gpsu serve` controls every server in its config file. The file is `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another:
+`gpsu serve` controls every server in its database. Its configuration file is `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another. The file says how gpsu starts. It holds no servers. It needs the `api` block to manage servers. It also needs a `seal` key or a `vault` block for their passwords:
 
 ```yaml
-metrics:
-  listen: ":9465"
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu
-    passwordFile: /run/secrets/idrac/password
-    template: balanced
+api:
+  publicURL: https://gpsu.example
+  local:
+    users:
+      - username: admin
+        role: admin
+        passwordHashFile: /run/secrets/admin-password-hash
+seal:
+  keyFile: /run/secrets/gpsu-seal-key
 ```
 
-`passwordFile` names a file that holds the server's iDRAC password. It may be a mounted Docker or Kubernetes secret. `passwordVault` names a key in HashiCorp Vault or OpenBao instead. The next section shows how. Set exactly one of them. Each server names its own password. Servers with different credentials therefore each get their own secret. gpsu reads the password at startup and again at every login. A password rotated in its file or in Vault therefore takes effect at the next login without a restart. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when the file cannot be read. It also tries it once when the iDRAC refuses a new password. The file can change before the iDRAC does.
+An admin then adds each server with `gpsu server` or the API. Each change reaches the server's controller at once:
 
-Each server takes either a `template` or its own `policy`. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. A server's optional settings are:
+```bash
+gpsu server add r730xd --host idrac.example --username gpsu --template balanced
+gpsu server list
+gpsu server test r730xd
+```
+
+`gpsu server add` asks for the iDRAC password twice without showing it. Piped input is read instead. No flag takes a password. gpsu seals it in its database with the seal key. `--password-vault PATH#KEY` names a key in HashiCorp Vault or OpenBao instead. gpsu then reads the password from Vault at every login. A password rotated in Vault therefore takes effect at the next login without a restart. `gpsu server edit NAME --password` seals a new one. After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when Vault cannot be reached. It also tries it once when the iDRAC refuses a new password. A password can change before the iDRAC's does.
+
+Each server starts from a template. The templates are `quiet`, `balanced`, `performance`, and `r730xd-legacy`. `gpsu server show` writes a server's settings as YAML. `gpsu server edit --file` reads them back. A server's optional settings are:
 
 | Setting | Purpose |
 |---|---|
@@ -66,7 +75,7 @@ The hard limits and their defaults are:
 
 A temperature at its limit runs the fans at `maxPercent` at once. The limits cover the control temperature, the inlet, and the exhaust. The fans stay at the maximum at least for `handoffHold`. The curve takes over again once the control temperature is `returnMargin` below its limit. The iDRAC's own algorithm can run the fans slower than gpsu's maximum. That is why gpsu tries the maximum first. With `maxPercent` at 100 a temperature never goes to the iDRAC. The iDRAC cannot run the fans faster. The CPUs still slow themselves down at their own limit. With a lower `maxPercent`, a temperature further past its limit after `handoffAfter` at the maximum goes to the iDRAC. A failed or missing reading still hands off at once.
 
-The iDRAC user needs the Administrator privilege for IPMI over LAN. Fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors. Its iDRAC account should therefore need only that. Set `privilege: user` for it. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
+The iDRAC user needs the Administrator privilege for IPMI over LAN. Fan commands require it. A server in observe mode only reads its sensors. The IPMI specification lets the User privilege read sensors. Its iDRAC account should therefore need only that. Set `--privilege user` for it. This has not been confirmed on iDRAC firmware yet. If sensor reads fail with an insufficient privilege, use `operator`. gpsu refuses a lower privilege for a server it controls.
 
 gpsu keeps its readings and an audit log in a database. It keeps every tick's readings for two weeks. Five-minute summaries of them last 400 days. Readings cover each temperature sensor, each fan, and the power draw. They also record the speed the policy chose and the speed gpsu set. Each tick notes how long reading took. The `store` block sets `rawRetention` and `rollupRetention`. It also picks the database:
 
@@ -159,6 +168,7 @@ The API serves these routes under `/api/v1`:
 | `/events` | The live event stream |
 | `/dashboards` | The dashboards a user may see |
 | `/access` | Each role's capabilities for admins |
+| `/settings/servers` | Each server's settings for admins |
 | `/notifications` | The notification targets for admins when the notifications block is set |
 | `/audit` | The audit log for admins |
 | `/users` | Every user for admins |
@@ -207,19 +217,19 @@ GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 
 The API serves the override choices at `GET /api/v1/overrides`. `POST /api/v1/servers/hand-all` hands every server to the iDRAC.
 
-Each server's curve has a history of revisions. The configuration file's curve is where every server starts.
+Each server's curve has a history of revisions. Its template's curve is where each server starts.
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its configured curve, and its revisions |
+| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its template's curve, and its revisions |
 | `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
-| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the configured curve for `0` |
+| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the template's curve for `0` |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | `PUT` pins the curve so learning leaves it alone and `DELETE` unpins it |
 | `PUT` and `DELETE /api/v1/servers/{name}/curve/learning` | Admins | Turns learning on or off for the server |
 
 A curve never moves the hard limits. They govern every speed it gives.
 
-`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
+`gpsu curve` does the same from the command line. `show` and `history` read a server's curve. `export` writes it as YAML. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
 
 Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing. Neither does a server without power readings.
 
@@ -293,13 +303,12 @@ vault:
     method: kubernetes
     role: gpsu
     tokenFile: /var/run/secrets/vault/token
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu
-    passwordVault: {mount: secret, path: gpsu/r730xd, key: password}
-    template: balanced
+store:
+  driver: postgres
+  uriVault: {mount: secret, path: gpsu/database, key: uri}
 ```
+
+A server names its iDRAC password in Vault with `gpsu server add NAME --password-vault gpsu/r730xd#password`.
 
 | Auth `method` | Settings | Suits |
 |---|---|---|
@@ -310,7 +319,7 @@ servers:
 
 gpsu logs in again when two thirds of a token's lease have passed. It never renews a token. An AppRole secret ID must therefore stay usable for as long as gpsu runs. A secret ID limited to one use works only for the first login. So does a response-wrapped one. `mount` sets where the auth method is mounted when it is not at its default path. `caFile` pins the CA that Vault's certificate must chain to. gpsu then trusts no other CA. An `http://` address such as a Vault Agent listener on the loopback address needs `allowHTTP: true`. `namespace` and `timeout` are optional. gpsu never reads `VAULT_` or `BAO_` environment variables.
 
-gpsu keeps its Vault token in memory only. It revokes the token when it stops. It logs in again before the token's lease ends. It also logs in again whenever Vault refuses the token. It reads the PostgreSQL URI and the OIDC client secret from `uriVault` and `clientSecretVault` once at startup. It reads each iDRAC password at every login. A rotation in Vault therefore reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
+gpsu keeps its Vault token in memory only. It revokes the token when it stops. It logs in again before the token's lease ends. It also logs in again whenever Vault refuses the token. It reads the PostgreSQL URI and the OIDC client secret from `uriVault` and `clientSecretVault` once at startup. It reads each iDRAC password at every login. A rotation in Vault therefore reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret in the configuration file that is missing at startup stops gpsu before it touches a fan. gpsu cannot log in to a server whose password is missing. That server's iDRAC keeps control of its fans.
 
 ## Supported hardware
 

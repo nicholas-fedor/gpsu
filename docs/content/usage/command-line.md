@@ -31,9 +31,23 @@ gpsu mode r730xd curve
 GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 ```
 
+## Servers
+
+`gpsu server` manages the servers gpsu controls. Only admins may. `list` shows each server and whether it runs. `add` adds one and starts its controller. `edit` changes one and restarts its controller. `remove` hands its fans back to the iDRAC and removes it. `show` writes its settings as YAML. `--file` reads them back. `test` reads its iDRAC over its controller's own session. [Servers](/configuration/servers/) describes every setting.
+
+```bash
+gpsu server add r730xd --host idrac.example --username gpsu --template balanced
+gpsu server list
+gpsu server test r730xd
+gpsu server edit r730xd --hysteresis 1
+gpsu server edit r730xd --password
+```
+
+`add` and `edit --password` ask for the iDRAC password twice without showing it. Piped input is read instead.
+
 ## Curves
 
-`gpsu curve` manages each server's [curve](/usage/curves/). `show` and `history` read a server's curve. `export` writes it as YAML in the configuration file's form. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
+`gpsu curve` manages each server's [curve](/usage/curves/). `show` and `history` read a server's curve. `export` writes it as YAML. `import` saves such a file as a new revision. `rollback`, `pin`, and `unpin` change which revision runs and whether learning may change it. `learn` and `unlearn` turn learning on or off.
 
 ## Passwords
 

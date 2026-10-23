@@ -14,13 +14,12 @@ vault:
     method: kubernetes
     role: gpsu
     tokenFile: /var/run/secrets/vault/token
-servers:
-  - name: r730xd
-    host: idrac.example
-    username: gpsu
-    passwordVault: {mount: secret, path: gpsu/r730xd, key: password}
-    template: balanced
+store:
+  driver: postgres
+  uriVault: {mount: secret, path: gpsu/database, key: uri}
 ```
+
+A server names its iDRAC password in Vault with `gpsu server add r730xd --password-vault gpsu/r730xd#password`. [Servers](/configuration/servers/#passwords) shows how.
 
 ## Logging in to Vault
 
@@ -35,4 +34,4 @@ gpsu logs in again when two thirds of a token's lease have passed. It never rene
 
 ## Tokens and rotation
 
-gpsu keeps its Vault token in memory only. It revokes the token when it stops. It logs in again before the token's lease ends. It also logs in again whenever Vault refuses the token. It reads the PostgreSQL URI and the OIDC client secret from `uriVault` and `clientSecretVault` once at startup. It reads each iDRAC password at every login. A rotation in Vault therefore reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret that is missing at startup stops gpsu before it touches a fan.
+gpsu keeps its Vault token in memory only. It revokes the token when it stops. It logs in again before the token's lease ends. It also logs in again whenever Vault refuses the token. It reads the PostgreSQL URI and the OIDC client secret from `uriVault` and `clientSecretVault` once at startup. It reads each iDRAC password at every login. A rotation in Vault therefore reaches the next login. While Vault cannot be reached, gpsu logs in with the last password the iDRAC accepted. A secret in the configuration file that is missing at startup stops gpsu before it touches a fan. gpsu cannot log in to a server whose password is missing. That server's iDRAC keeps control of its fans.
