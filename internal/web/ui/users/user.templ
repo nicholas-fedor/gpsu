@@ -5,15 +5,30 @@ package users
 
 import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
-// roles are the roles an admin may set in gpsu.
-var roles = []struct {
+// roleChoice is one role the role form offers.
+type roleChoice struct {
 	// value is what the form sends.
 	value string
 
 	// label is what the admin sees.
 	label string
-}{
-	{"", "Use group role"}, {"viewer", "Viewer"}, {"operator", "Operator"}, {"admin", "Admin"},
+}
+
+// setRoles are the roles an admin may set in gpsu.
+var setRoles = []roleChoice{{"viewer", "Viewer"}, {"operator", "Operator"}, {"admin", "Admin"}}
+
+// rolesFor returns the roles the role form offers a user. A user whose role
+// comes from elsewhere may also go back to it. A local account made here
+// takes its role from this form alone.
+func rolesFor(user User) []roleChoice {
+	switch user.Kind {
+	case KindProvider:
+		return append([]roleChoice{{"", "Use group role"}}, setRoles...)
+	case KindConfig:
+		return append([]roleChoice{{"", "Use configured role"}}, setRoles...)
+	default:
+		return setRoles
+	}
 }
 
 // UserPage draws a user's page.
@@ -26,10 +41,16 @@ templ UserPage(user User) {
 			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.StatusTone) }>{ user.Status }</span>
 		</div>
 		<p class="text-text-muted">
-			if user.Email != "" {
+			if user.Account != "" {
+				{ user.Account } · 
+			} else if user.Email != "" {
 				{ user.Email } · 
 			}
-			first signed in { user.FirstSeen }
+			if user.Kind == KindPending {
+				added { user.FirstSeen }
+			} else {
+				first signed in { user.FirstSeen }
+			}
 		</p>
 	</header>
 	if user.Error != "" {
@@ -40,6 +61,9 @@ templ UserPage(user User) {
 	}
 	if user.Confirm != nil {
 		@disableDialog(user)
+	}
+	if user.Link != nil {
+		@SetupLinkDialog(*user.Link)
 	}
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
@@ -63,14 +87,27 @@ templ UserPage(user User) {
 		</div>
 		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
 			@roleCard(user)
+			@passwordCard(user)
 			@disableCard(user)
 			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="details-title">
 				<h2 id="details-title" class="text-base font-semibold">Details</h2>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 					<dt class="text-text-muted">Subject</dt>
 					<dd class="truncate text-right font-mono" title={ user.Subject }>{ user.Subject }</dd>
-					<dt class="text-text-muted">Groups give</dt>
-					<dd class="text-right">{ user.GroupRole }</dd>
+					switch user.Kind {
+						case KindProvider:
+							<dt class="text-text-muted">Groups give</dt>
+							<dd class="text-right">{ user.GroupRole }</dd>
+						case KindConfig:
+							<dt class="text-text-muted">Configured role</dt>
+							<dd class="text-right">{ user.GroupRole }</dd>
+						case KindPending:
+							<dt class="text-text-muted">Signs in with</dt>
+							<dd class="text-right">Waiting for setup</dd>
+						default:
+							<dt class="text-text-muted">Signs in with</dt>
+							<dd class="text-right">Password</dd>
+					}
 					<dt class="text-text-muted">First sign-in</dt>
 					<dd class="text-right font-mono">{ user.FirstSeen }</dd>
 					<dt class="text-text-muted">Last seen</dt>
@@ -91,20 +128,51 @@ templ roleCard(user User) {
 		<form method="post" action={ templ.SafeURL(user.Base + "/role") } class="flex flex-col gap-3">
 			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 			<label class="flex flex-col gap-1.5">
-				<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-					Role in gpsu
-					@ui.InfoTip("role-tip", "A role set here wins over the user's groups until it is cleared.")
-				</span>
+				<span class="text-xs font-medium text-text-muted">Role in gpsu</span>
 				<select name="role" class="rounded-md border border-border-strong bg-surface px-3 py-2">
-					for _, role := range roles {
+					for _, role := range rolesFor(user) {
 						<option value={ role.value } selected?={ role.value == user.Override }>{ role.label }</option>
 					}
 				</select>
 			</label>
-			<p class="text-xs text-text-subtle">Groups give { user.GroupRole }.</p>
+			switch user.Kind {
+				case KindProvider:
+					<p class="text-xs text-text-subtle">Groups give { user.GroupRole }. A role set here wins until you clear it.</p>
+				case KindConfig:
+					<p class="text-xs text-text-subtle">The configuration file gives { user.GroupRole }. A role set here wins until you clear it.</p>
+				default:
+					<p class="text-xs text-text-subtle">A local account takes its role from here.</p>
+			}
 			<button type="submit" class="self-start rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save role</button>
 		</form>
 	</section>
+}
+
+// passwordCard makes a reset link for a local account made here. An account
+// from the configuration file says where its password is set. A user of the
+// identity provider has no card.
+templ passwordCard(user User) {
+	if user.Kind != KindProvider {
+		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="password-title">
+			<header class="flex flex-col gap-0.5">
+				<h2 id="password-title" class="text-base font-semibold">Password</h2>
+				switch user.Kind {
+					case KindConfig:
+						<p class="text-text-muted">Set in the configuration file.</p>
+					case KindPending:
+						<p class="text-text-muted">The account waits for its password. Make a new link if the first was lost.</p>
+					default:
+						<p class="text-text-muted">Make a one-time link to set a new password. The old password works until the link is used.</p>
+				}
+			</header>
+			if user.Kind != KindConfig {
+				<form method="post" action={ templ.SafeURL(user.Base + "/reset-link") }>
+					<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
+					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Make reset link</button>
+				</form>
+			}
+		</section>
+	}
 }
 
 // disableCard blocks the user from signing in or lets them sign in again.
@@ -121,7 +189,11 @@ templ disableCard(user User) {
 	} else {
 		<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="disable-title">
 			<h2 id="disable-title" class="text-base font-semibold">Disable</h2>
-			<p class="text-text-muted">Blocks every login and token at once. This holds even while the identity provider still lets the user sign in. They stay listed. You can enable them again.</p>
+			if user.Kind == KindProvider {
+				<p class="text-text-muted">Blocks every login and token at once. This holds even while the identity provider still lets the user sign in. They stay listed. You can enable them again.</p>
+			} else {
+				<p class="text-text-muted">Blocks every login and token at once. They stay listed. You can enable them again.</p>
+			}
 			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Disable { user.Name }</a>
 		</section>
 	}

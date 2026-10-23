@@ -23,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
 
 // fixture is the My account page behind a harness. Mocks stand in for what it
@@ -66,6 +67,22 @@ func choices(t *testing.T) *mocks.MockDefaults {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
+	return newFixtureWith(t, role, nil)
+}
+
+// newFixtureWith returns the page for a caller of a role, with local
+// accounts.
+//
+// Parameters:
+//   - t: the test.
+//   - role: the caller's role.
+//   - local: the local accounts, or nil without them.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
+	t.Helper()
+
 	h := &fixture{page: pagetest.New(t, role), users: mocks.NewMockUsers(t), boards: mocks.NewMockDashboards(t)}
 	subject := string(role)
 
@@ -81,7 +98,10 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		{ID: "fleet", Name: "Fleet", Shared: true},
 	}, nil).Maybe()
 
-	New(Deps{Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
+	New(Deps{
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: choices(t), Live: h.page.Hub,
+		Accounts: local,
+	}).Register(h.page.Router())
 
 	return h
 }
@@ -206,8 +226,9 @@ func TestHelpers(t *testing.T) {
 
 	assert.Equal(t, "Operator", roleName(auth.RoleOperator))
 	assert.Empty(t, roleName(""))
-	assert.Equal(t, "Set by an admin", roleFrom(&users.User{RoleOverride: auth.RoleAdmin}))
-	assert.Equal(t, "From your groups", roleFrom(&users.User{}))
+	assert.Equal(t, "Set by an admin", roleFrom(&users.User{RoleOverride: auth.RoleAdmin}, nil))
+	assert.Equal(t, "From your groups", roleFrom(&users.User{}, nil))
+	assert.Equal(t, "From the configuration file", roleFrom(&users.User{}, &accountUI.Password{Configured: true}))
 
 	assert.Equal(t, "The clock must be 24h or 12h.",
 		reasonOf(fmt.Errorf("%w: the clock must be 24h or 12h", users.ErrInvalid)))

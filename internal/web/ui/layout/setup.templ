@@ -1,0 +1,89 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/password"
+	"github.com/nicholas-fedor/gpsu/internal/web/assets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// Setup is the page a setup link opens. It sets a local account's password
+// and signs the user in.
+templ Setup(page *SetupPage) {
+	@card("Set your password") {
+		<h1 class="text-xl font-semibold">Set your password</h1>
+		<p class="text-text-muted">For { page.Username } on gpsu. At least { strconv.Itoa(password.MinLength) } characters.</p>
+		if page.Error != "" {
+			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+		}
+		<form method="post" action={ templ.SafeURL(page.Action) } class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+			<input type="hidden" name="username" value={ page.Username } autocomplete="username"/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">New password</span>
+				<input
+					type="password"
+					name="password"
+					required
+					minlength={ strconv.Itoa(password.MinLength) }
+					maxlength={ strconv.Itoa(password.MaxLength) }
+					autocomplete="new-password"
+					autofocus
+					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				/>
+			</label>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Confirm password</span>
+				<input
+					type="password"
+					name="confirm"
+					required
+					minlength={ strconv.Itoa(password.MinLength) }
+					maxlength={ strconv.Itoa(password.MaxLength) }
+					autocomplete="new-password"
+					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				/>
+			</label>
+			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Set password and sign in</button>
+		</form>
+		<p class="text-xs text-text-subtle">The link works once. It expires at { page.Expires }.</p>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
+	}
+}
+
+// SetupGone is the page of a setup link that no longer works.
+templ SetupGone(version string) {
+	@card("Link no longer works") {
+		<h1 class="text-xl font-semibold">This link no longer works</h1>
+		<p class="text-text-muted">It was used or it expired. Ask an admin for a new one.</p>
+		<a href="/auth/login" class="rounded-md bg-accent px-3.5 py-2 text-center font-semibold text-on-accent hover:bg-accent-hover">Go to sign in</a>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { version }</span>
+	}
+}
+
+// card draws a signed-out page: one centered card under gpsu's mark.
+templ card(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · gpsu</title>
+			<link rel="icon" type="image/svg+xml" href={ assets.Path("favicon.svg") }/>
+			<link rel="stylesheet" href={ assets.Path("app.css") }/>
+		</head>
+		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
+			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
+				<div class="flex items-center gap-2.5">
+					@Logo(32)
+					<span class="text-xl font-semibold">gpsu</span>
+				</div>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}

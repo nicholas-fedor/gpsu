@@ -71,6 +71,9 @@ type Deps struct {
 	// Local signs users in to local accounts, or is nil without them.
 	Local authn.Local
 
+	// Accounts adds local accounts, or is nil without them.
+	Accounts pages.Accounts
+
 	// ProviderName names the identity provider on the sign-in page, or is ""
 	// for a generic name.
 	ProviderName string
@@ -314,10 +317,11 @@ func (s *App) routes() {
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
 		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
-	pages.New(pages.Deps{
+	pages.New(&pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
-		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications,
+		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
+		PublicURL: s.deps.PublicURL.String(),
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

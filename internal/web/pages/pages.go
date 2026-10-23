@@ -82,6 +82,12 @@ type Notifications interface {
 	settings.Notifications
 }
 
+// Accounts adds local accounts and changes their passwords.
+type Accounts interface {
+	users.Accounts
+	account.Accounts
+}
+
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
@@ -118,6 +124,12 @@ type Deps struct {
 	// notifications block.
 	Notifications Notifications
 
+	// Accounts adds local accounts, or is nil without them.
+	Accounts Accounts
+
+	// PublicURL is the URL users reach gpsu at.
+	PublicURL string
+
 	// Live is the servers' live state.
 	Live *live.Hub
 
@@ -141,8 +153,8 @@ type Pages struct {
 //
 // Returns:
 //   - *Pages: the pages.
-func New(deps Deps) *Pages {
-	return &Pages{deps: deps}
+func New(deps *Deps) *Pages {
+	return &Pages{deps: *deps}
 }
 
 // Register installs every page's routes behind the handlers that sign the
@@ -173,9 +185,11 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	account.New(account.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Defaults: s.deps.Defaults, Live: s.deps.Live,
+		Accounts: s.deps.Accounts,
 	}).Register(routes)
 	users.New(users.Deps{
 		Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Defaults: s.deps.Defaults, Live: s.deps.Live,
+		Accounts: s.deps.Accounts, PublicURL: s.deps.PublicURL,
 	}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{

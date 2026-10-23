@@ -78,7 +78,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	local, err := localAccounts(cfg.API.Local)
+	local, err := localAccounts(cfg.API.Local, past.store, s.log)
 	if err != nil {
 		return nil, err
 	}
@@ -104,8 +104,9 @@ func (s *Service) openSite(
 	return &site{
 		log: s.log,
 		app: web.New(&web.Deps{
-			Access: roles, Auth: authenticator(cfg.API.Auth), Local: local, ProviderName: cfg.API.ProviderName,
-			Charts: readings, Dashboards: boards, History: past.store,
+			Access: roles, Auth: authenticator(cfg.API.Auth), Local: signInOf(local), Accounts: accountsOf(local),
+			ProviderName: cfg.API.ProviderName,
+			Charts:       readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
 				Book: book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
@@ -281,18 +282,19 @@ func issuerOf(api *config.API) string {
 	return api.Auth.Web.Issuer
 }
 
-// localAccounts returns sign-in to the local accounts. Their hashes are
-// already read from files or from Vault.
+// localAccounts returns the local accounts. Their hashes were read from
+// files or from Vault by now. The accounts made in the web UI live in the
+// store.
 //
 // Parameters:
-//   - local: the accounts, or nil without local sign-in.
+//   - local: the configuration file's accounts, or nil without local sign-in.
+//   - keep: the store that keeps the accounts made in the web UI.
+//   - log: records a failure to write the audit log.
 //
 // Returns:
-//   - authn.Local: the accounts, or nil without local sign-in.
+//   - *accounts.Service: the accounts, or nil without local sign-in.
 //   - error: a hash from Vault that does not parse.
-//
-//nolint:ireturn // A nil interface tells the web server there are no local accounts.
-func localAccounts(local *config.Local) (authn.Local, error) {
+func localAccounts(local *config.Local, keep accounts.Store, log accounts.Logger) (*accounts.Service, error) {
 	if local == nil {
 		return nil, nil //nolint:nilnil // No local accounts are configured, and that is not a failure.
 	}
@@ -308,10 +310,44 @@ func localAccounts(local *config.Local) (authn.Local, error) {
 		list = append(list, accounts.Account{Username: user.Username, Role: user.Role, Hash: hash})
 	}
 
-	service, err := accounts.New(list)
+	service, err := accounts.New(&accounts.Config{Store: keep, Log: log, Now: nil, Accounts: list})
 	if err != nil {
 		return nil, fmt.Errorf("local accounts: %w", err)
 	}
 
 	return service, nil
+}
+
+// signInOf returns sign-in to the local accounts for authentication.
+//
+// Parameters:
+//   - local: the accounts, or nil without them.
+//
+// Returns:
+//   - authn.Local: the accounts, or a nil interface without them.
+//
+//nolint:ireturn // A nil interface tells authentication there are no local accounts.
+func signInOf(local *accounts.Service) authn.Local {
+	if local == nil {
+		return nil
+	}
+
+	return local
+}
+
+// accountsOf returns the local accounts for the pages that manage them.
+//
+// Parameters:
+//   - local: the accounts, or nil without them.
+//
+// Returns:
+//   - pages.Accounts: the accounts, or a nil interface without them.
+//
+//nolint:ireturn // A nil interface tells the pages there are no local accounts.
+func accountsOf(local *accounts.Service) pages.Accounts {
+	if local == nil {
+		return nil
+	}
+
+	return local
 }

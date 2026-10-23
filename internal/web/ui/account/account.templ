@@ -45,8 +45,11 @@ templ Page(view View) {
 				@tokensCard(*view.Tokens, view.CSRFToken)
 			}
 		</div>
-		<aside class="col-span-12 min-w-0 xl:col-span-4">
+		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
 			@abilitiesCard(view)
+			if view.Password != nil {
+				@passwordCard(*view.Password, view.CSRFToken)
+			}
 		</aside>
 	</div>
 }
@@ -83,4 +86,36 @@ templ abilitiesCard(view View) {
 			<p class="text-xs text-text-subtle">Need more? Ask an admin.</p>
 		}
 	</section>
+}
+
+// passwordCard changes a local account's own password. An account from the
+// configuration file only learns where its password is set.
+templ passwordCard(card Password, csrfToken string) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="password-title">
+		<header class="flex flex-col gap-0.5">
+			<h2 id="password-title" class="text-base font-semibold">Password</h2>
+			if card.Configured {
+				<p class="text-text-muted">Your password is set in the configuration file.</p>
+			} else {
+				<p class="text-text-muted">Changing it signs out your other logins.</p>
+			}
+		</header>
+		if !card.Configured {
+			<form method="post" action="/account/password" class="flex flex-col gap-3">
+				<input type="hidden" name={ ui.CSRFField } value={ csrfToken }/>
+				@passwordField("Current password", "current", "current-password")
+				@passwordField("New password", "password", "new-password")
+				@passwordField("Confirm new password", "confirm", "new-password")
+				<button type="submit" class="self-start rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Change password</button>
+			</form>
+		}
+	</section>
+}
+
+// passwordField is one password input of the password card.
+templ passwordField(label, name, complete string) {
+	<label class="flex flex-col gap-1.5">
+		<span class="text-xs font-medium text-text-muted">{ label }</span>
+		<input type="password" name={ name } required maxlength="1024" autocomplete={ complete } class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+	</label>
 }

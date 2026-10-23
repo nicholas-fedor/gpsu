@@ -14,6 +14,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/session"
 
+	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
@@ -118,11 +119,37 @@ type Local interface {
 	// username is logged. A mistyped one may be a password.
 	//
 	// Parameters:
+	//   - ctx: cancellation.
 	//   - username: the username, as typed.
 	//
 	// Returns:
 	//   - bool: true when it names one.
-	Known(username string) bool
+	Known(ctx context.Context, username string) bool
+
+	// Setup returns the account a setup link sets the password of.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - link: the link's secret.
+	//
+	// Returns:
+	//   - accounts.Pending: the account.
+	//   - error: [accounts.ErrLinkUsed], or a failed query.
+	Setup(ctx context.Context, link secret.Secret) (accounts.Pending, error)
+
+	// CompleteSetup sets a password through a setup link.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - link: the link's secret.
+	//   - typed: the new password.
+	//   - confirm: the new password again.
+	//
+	// Returns:
+	//   - auth.Identity: the account's identity.
+	//   - error: [accounts.ErrLinkUsed], [accounts.ErrMismatch], an error
+	//     from [password.Check], or a failed statement.
+	CompleteSetup(ctx context.Context, link, typed, confirm secret.Secret) (auth.Identity, error)
 }
 
 // Deps are what authentication needs.
@@ -257,6 +284,8 @@ func (s *Authn) Register(router fiber.Router) {
 	if s.deps.Local != nil {
 		router.Get("/login", s.signInPage)
 		router.Post("/login", s.passwordSignIn)
+		router.Get("/setup/:secret", s.setupPage)
+		router.Post("/setup/:secret", s.completeSetup)
 	}
 
 	if s.deps.Auth != nil {

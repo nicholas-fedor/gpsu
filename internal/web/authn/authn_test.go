@@ -134,11 +134,12 @@ func newFixtureAt(t *testing.T, site string) *fixture {
 //   - t: the test.
 //   - site: the public URL.
 //   - withProvider: whether browsers may sign in through the provider.
-//   - local: the local accounts, or nil without them.
+//   - local: makes the local accounts over the fixture's store, or is nil
+//     without them.
 //
 // Returns:
 //   - *fixture: the fixture.
-func newFixtureWith(t *testing.T, site string, withProvider bool, local Local) *fixture {
+func newFixtureWith(t *testing.T, site string, withProvider bool, local func(*store.Store) Local) *fixture {
 	t.Helper()
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
@@ -166,8 +167,13 @@ func newFixtureWith(t *testing.T, site string, withProvider bool, local Local) *
 		})
 	}
 
+	var accounts Local
+	if local != nil {
+		accounts = local(database)
+	}
+
 	signIn := New(Deps{
-		Auth: authenticator, Local: local, Users: service, Audit: database, Sessions: store.NewSessions(database),
+		Auth: authenticator, Local: accounts, Users: service, Audit: database, Sessions: store.NewSessions(database),
 		Log: discard{}, PublicURL: public, ProviderName: "",
 	})
 

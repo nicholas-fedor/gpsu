@@ -37,7 +37,9 @@ func newService(t *testing.T) *Service {
 	hash, err := password.Parse(referenceHash)
 	require.NoError(t, err)
 
-	service, err := New([]Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}})
+	service, err := New(&Config{
+		Store: nil, Log: nil, Now: nil, Accounts: []Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
+	})
 	require.NoError(t, err)
 
 	// The stand-in costs what the account's hash costs. That matches its
@@ -72,8 +74,8 @@ func TestSignIn(t *testing.T) {
 	_, err = service.SignIn(t.Context(), strings.Repeat("a", 500), rightPassword)
 	require.ErrorIs(t, err, ErrRefused, "an overlong username is refused like any unknown one")
 
-	assert.True(t, service.Known("ADMIN"))
-	assert.False(t, service.Known("nobody"))
+	assert.True(t, service.Known(t.Context(), "ADMIN"))
+	assert.False(t, service.Known(t.Context(), "nobody"))
 }
 
 // TestSignInThrottle covers the wait after repeated failures. Five failures
@@ -148,13 +150,15 @@ func TestSignInWaitsForHashing(t *testing.T) {
 func TestNewRejects(t *testing.T) {
 	t.Parallel()
 
-	_, err := New([]Account{{Username: "Admin", Role: auth.RoleAdmin, Hash: password.Hash{}}})
+	_, err := New(&Config{
+		Store: nil, Log: nil, Now: nil, Accounts: []Account{{Username: "Admin", Role: auth.RoleAdmin, Hash: password.Hash{}}},
+	})
 	require.ErrorIs(t, err, ErrUsername)
 
-	_, err = New([]Account{
+	_, err = New(&Config{Store: nil, Log: nil, Now: nil, Accounts: []Account{
 		{Username: "a", Role: auth.RoleAdmin, Hash: password.Hash{}},
 		{Username: "a", Role: auth.RoleViewer, Hash: password.Hash{}},
-	})
+	}})
 	require.ErrorIs(t, err, ErrUsername)
 }
 

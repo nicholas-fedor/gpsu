@@ -30,20 +30,24 @@ const localHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5t
 func TestLocalAccounts(t *testing.T) {
 	t.Parallel()
 
-	none, err := localAccounts(nil)
+	none, err := localAccounts(nil, nil, nil)
 	require.NoError(t, err)
 	assert.Nil(t, none)
 
 	local, err := localAccounts(&config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-	}})
+	}}, nil, nil)
 	require.NoError(t, err)
 	require.NotNil(t, local)
-	assert.True(t, local.Known("admin"))
+	assert.True(t, local.Known(t.Context(), "admin"))
+	assert.NotNil(t, signInOf(local))
+	assert.NotNil(t, accountsOf(local))
+	assert.Nil(t, signInOf(nil), "no local accounts is a nil interface")
+	assert.Nil(t, accountsOf(nil))
 
 	_, err = localAccounts(&config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
-	}})
+	}}, nil, nil)
 	require.ErrorIs(t, err, password.ErrMalformed)
 	assert.Contains(t, err.Error(), "admin")
 }

@@ -100,7 +100,7 @@ func TestRegister(t *testing.T) {
 	}
 
 	app := fiber.New()
-	New(deps).Register(app, func(c fiber.Ctx) error {
+	New(&deps).Register(app, func(c fiber.Ctx) error {
 		authz.SetCaller(c, &caller)
 
 		return c.Next()
@@ -118,7 +118,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, http.StatusOK, codeOf(t, app, "/live"), "the stream ends at once when the live state is closed")
 
 	refused := fiber.New()
-	New(deps).Register(refused, func(fiber.Ctx) error { return fiber.ErrUnauthorized })
+	New(&deps).Register(refused, func(fiber.Ctx) error { return fiber.ErrUnauthorized })
 
 	for _, target := range []string{"/", "/servers/" + pagetest.Server, "/live", "/account"} {
 		assert.Equal(t, http.StatusUnauthorized, codeOf(t, refused, target), target)

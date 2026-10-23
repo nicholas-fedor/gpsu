@@ -167,6 +167,9 @@ type Deps struct {
 
 	// Live ends a user's live streams when their logins end.
 	Live *live.Hub
+
+	// Accounts changes local accounts' passwords, or is nil without them.
+	Accounts Accounts
 }
 
 // Page serves the My account page and its forms.
@@ -195,6 +198,7 @@ var notices = map[string]string{
 	"preferences": "Preferences saved.",
 	"login":       "The login was revoked.",
 	"token":       "The token was revoked.",
+	"password":    "Password changed. Your other logins were signed out.",
 }
 
 // New returns the My account page.
@@ -219,6 +223,10 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/account/sign-out", s.signOutEverywhere)
 	router.Post("/account/tokens", s.createToken)
 	router.Post("/account/tokens/:id/revoke", s.revokeToken)
+
+	if s.deps.Accounts != nil {
+		router.Post("/account/password", s.changePassword)
+	}
 }
 
 // draw writes the page after a form or on its own.
@@ -263,9 +271,15 @@ func (s *Page) draw(c fiber.Ctx, status int, result *outcome) error {
 		return err
 	}
 
+	card, err := s.passwordCard(c.Context(), subject)
+	if err != nil {
+		return err
+	}
+
 	page := accountUI.View{
-		Tokens: tokens, Created: result.created, Name: user.Name, Email: user.Email, Role: roleName(user.Role),
-		RoleFrom: roleFrom(&user), Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
+		Tokens: tokens, Created: result.created, Password: card, Name: user.Name, Email: user.Email,
+		Role: roleName(user.Role), RoleFrom: roleFrom(&user, card), Notice: result.notice, Error: result.err,
+		CSRFToken:   view.Shell.CSRFToken,
 		Preferences: preferences, Abilities: abilitiesOf(view.Caller.Access),
 		Logins:   credentials.Logins(logins, view.Caller.LoginID, &view.Preferences, s.now()),
 		RoleTone: ui.ToneInfo, AskAdmin: user.Role != auth.RoleAdmin,
@@ -368,15 +382,20 @@ func reasonOf(err error) string {
 //
 // Parameters:
 //   - user: the user.
+//   - card: the user's password card, or nil for a user of the identity
+//     provider.
 //
 // Returns:
 //   - string: the source.
-func roleFrom(user *users.User) string {
-	if user.RoleOverride != "" {
+func roleFrom(user *users.User, card *accountUI.Password) string {
+	switch {
+	case user.RoleOverride != "":
 		return "Set by an admin"
+	case card != nil && card.Configured:
+		return "From the configuration file"
+	default:
+		return "From your groups"
 	}
-
-	return "From your groups"
 }
 
 // roleName names a role for a badge. An example is "Operator".

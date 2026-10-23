@@ -10,6 +10,7 @@ package mocks
 import (
 	"context"
 
+	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	mock "github.com/stretchr/testify/mock"
@@ -51,17 +52,95 @@ func (_m *MockLocal) EXPECT() *MockLocal_Expecter {
 	return &MockLocal_Expecter{mock: &_m.Mock}
 }
 
+// CompleteSetup provides a mock function for the type MockLocal
+func (_mock *MockLocal) CompleteSetup(ctx context.Context, link secret.Secret, typed secret.Secret, confirm secret.Secret) (auth.Identity, error) {
+	ret := _mock.Called(ctx, link, typed, confirm)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompleteSetup")
+	}
+
+	var r0 auth.Identity
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, secret.Secret, secret.Secret, secret.Secret) (auth.Identity, error)); ok {
+		return returnFunc(ctx, link, typed, confirm)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, secret.Secret, secret.Secret, secret.Secret) auth.Identity); ok {
+		r0 = returnFunc(ctx, link, typed, confirm)
+	} else {
+		r0 = ret.Get(0).(auth.Identity)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, secret.Secret, secret.Secret, secret.Secret) error); ok {
+		r1 = returnFunc(ctx, link, typed, confirm)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLocal_CompleteSetup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompleteSetup'
+type MockLocal_CompleteSetup_Call struct {
+	*mock.Call
+}
+
+// CompleteSetup is a helper method to define mock.On call
+//   - ctx context.Context
+//   - link secret.Secret
+//   - typed secret.Secret
+//   - confirm secret.Secret
+func (_e *MockLocal_Expecter) CompleteSetup(ctx any, link any, typed any, confirm any) *MockLocal_CompleteSetup_Call {
+	return &MockLocal_CompleteSetup_Call{Call: _e.mock.On("CompleteSetup", ctx, link, typed, confirm)}
+}
+
+func (_c *MockLocal_CompleteSetup_Call) Run(run func(ctx context.Context, link secret.Secret, typed secret.Secret, confirm secret.Secret)) *MockLocal_CompleteSetup_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 secret.Secret
+		if args[1] != nil {
+			arg1 = args[1].(secret.Secret)
+		}
+		var arg2 secret.Secret
+		if args[2] != nil {
+			arg2 = args[2].(secret.Secret)
+		}
+		var arg3 secret.Secret
+		if args[3] != nil {
+			arg3 = args[3].(secret.Secret)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_CompleteSetup_Call) Return(identity auth.Identity, err error) *MockLocal_CompleteSetup_Call {
+	_c.Call.Return(identity, err)
+	return _c
+}
+
+func (_c *MockLocal_CompleteSetup_Call) RunAndReturn(run func(ctx context.Context, link secret.Secret, typed secret.Secret, confirm secret.Secret) (auth.Identity, error)) *MockLocal_CompleteSetup_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Known provides a mock function for the type MockLocal
-func (_mock *MockLocal) Known(username string) bool {
-	ret := _mock.Called(username)
+func (_mock *MockLocal) Known(ctx context.Context, username string) bool {
+	ret := _mock.Called(ctx, username)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Known")
 	}
 
 	var r0 bool
-	if returnFunc, ok := ret.Get(0).(func(string) bool); ok {
-		r0 = returnFunc(username)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
+		r0 = returnFunc(ctx, username)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
@@ -74,19 +153,25 @@ type MockLocal_Known_Call struct {
 }
 
 // Known is a helper method to define mock.On call
+//   - ctx context.Context
 //   - username string
-func (_e *MockLocal_Expecter) Known(username any) *MockLocal_Known_Call {
-	return &MockLocal_Known_Call{Call: _e.mock.On("Known", username)}
+func (_e *MockLocal_Expecter) Known(ctx any, username any) *MockLocal_Known_Call {
+	return &MockLocal_Known_Call{Call: _e.mock.On("Known", ctx, username)}
 }
 
-func (_c *MockLocal_Known_Call) Run(run func(username string)) *MockLocal_Known_Call {
+func (_c *MockLocal_Known_Call) Run(run func(ctx context.Context, username string)) *MockLocal_Known_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
 		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -97,7 +182,73 @@ func (_c *MockLocal_Known_Call) Return(b bool) *MockLocal_Known_Call {
 	return _c
 }
 
-func (_c *MockLocal_Known_Call) RunAndReturn(run func(username string) bool) *MockLocal_Known_Call {
+func (_c *MockLocal_Known_Call) RunAndReturn(run func(ctx context.Context, username string) bool) *MockLocal_Known_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Setup provides a mock function for the type MockLocal
+func (_mock *MockLocal) Setup(ctx context.Context, link secret.Secret) (accounts.Pending, error) {
+	ret := _mock.Called(ctx, link)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Setup")
+	}
+
+	var r0 accounts.Pending
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, secret.Secret) (accounts.Pending, error)); ok {
+		return returnFunc(ctx, link)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, secret.Secret) accounts.Pending); ok {
+		r0 = returnFunc(ctx, link)
+	} else {
+		r0 = ret.Get(0).(accounts.Pending)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, secret.Secret) error); ok {
+		r1 = returnFunc(ctx, link)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLocal_Setup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Setup'
+type MockLocal_Setup_Call struct {
+	*mock.Call
+}
+
+// Setup is a helper method to define mock.On call
+//   - ctx context.Context
+//   - link secret.Secret
+func (_e *MockLocal_Expecter) Setup(ctx any, link any) *MockLocal_Setup_Call {
+	return &MockLocal_Setup_Call{Call: _e.mock.On("Setup", ctx, link)}
+}
+
+func (_c *MockLocal_Setup_Call) Run(run func(ctx context.Context, link secret.Secret)) *MockLocal_Setup_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 secret.Secret
+		if args[1] != nil {
+			arg1 = args[1].(secret.Secret)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_Setup_Call) Return(pending accounts.Pending, err error) *MockLocal_Setup_Call {
+	_c.Call.Return(pending, err)
+	return _c
+}
+
+func (_c *MockLocal_Setup_Call) RunAndReturn(run func(ctx context.Context, link secret.Secret) (accounts.Pending, error)) *MockLocal_Setup_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -22,6 +22,10 @@ type Snapshot struct {
 	// Users are every user.
 	Users []User
 
+	// Accounts are every local account made in the web UI, with its password
+	// hash. Setup links stay out.
+	Accounts []Account
+
 	// Preferences are each user's preferences.
 	Preferences []Preference
 
@@ -96,9 +100,11 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, fmt.Errorf("store: begin: %w", err)
 	}
 
-	snapshot := Snapshot{Users: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil, Curves: nil}
+	snapshot := Snapshot{
+		Users: nil, Accounts: nil, Preferences: nil, Settings: nil, Dashboards: nil, Tokens: nil, Curves: nil,
+	}
 	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
-		readUsers, readPreferences, readSettings, readDashboards, readTokens, readCurves,
+		readUsers, readAccounts, readPreferences, readSettings, readDashboards, readTokens, readCurves,
 	} {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
@@ -345,9 +351,9 @@ func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 	return nil
 }
 
-// restoreUsers merges the snapshot's users and their preferences. A user in
-// the snapshot gets its stored role, state, and preferences back. A user
-// added since stays.
+// restoreUsers merges the snapshot's users with their local accounts and
+// preferences. A user in the snapshot gets its stored role, state, password,
+// and preferences back. A user added since stays.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -372,6 +378,20 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 		}
 	}
 
+	for i := range snapshot.Accounts {
+		account := &snapshot.Accounts[i]
+
+		err := s.exec(ctx, tx, `INSERT INTO local_accounts (`+accountColumns+`)
+			SELECT $1, $2, $3, $4, $5, $6 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
+			ON CONFLICT (subject) DO UPDATE SET password_hash = excluded.password_hash,
+				changed_ms = excluded.changed_ms`,
+			account.Subject, account.Username, account.CreatedBy, account.PasswordHash, account.Created.UnixMilli(),
+			unixMilliOrZero(account.Changed))
+		if err != nil {
+			return err
+		}
+	}
+
 	for _, preference := range snapshot.Preferences {
 		err := s.exec(ctx, tx, `INSERT INTO preferences (subject, value, updated_ms)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
@@ -383,6 +403,29 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 	}
 
 	return nil
+}
+
+// readAccounts reads every local account into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readAccounts(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	return readRows(ctx, tx, "SELECT "+accountColumns+" FROM local_accounts ORDER BY subject",
+		func(row *sql.Rows) error {
+			account, err := scanAccount(row)
+			if err != nil {
+				return fmt.Errorf("account: %w", err)
+			}
+
+			snapshot.Accounts = append(snapshot.Accounts, account)
+
+			return nil
+		})
 }
 
 // readCurves reads every curve revision and state.

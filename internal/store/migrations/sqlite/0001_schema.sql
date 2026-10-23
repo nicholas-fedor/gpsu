@@ -122,6 +122,27 @@ CREATE TABLE api_tokens (
 
 CREATE INDEX api_tokens_subject ON api_tokens (subject);
 
+-- Local accounts made in the web UI. Accounts from the configuration file are
+-- not kept here. password_hash is an Argon2id PHC string. It is '' until the
+-- user sets a password through a setup link.
+CREATE TABLE local_accounts (
+    subject       TEXT    PRIMARY KEY REFERENCES users (subject) ON DELETE CASCADE,
+    username      TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL DEFAULT '',
+    created_by    TEXT    NOT NULL,
+    created_ms    INTEGER NOT NULL,
+    changed_ms    INTEGER NOT NULL DEFAULT 0
+) STRICT, WITHOUT ROWID;
+
+-- One-time links that set a local account's password. Only the SHA-256 of
+-- each link's secret is kept. An account has at most one link.
+CREATE TABLE setup_links (
+    subject     TEXT    PRIMARY KEY REFERENCES local_accounts (subject) ON DELETE CASCADE,
+    secret_hash BLOB    NOT NULL UNIQUE,
+    created_ms  INTEGER NOT NULL,
+    expires_ms  INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
 -- Every chartable series. A series is one sensor or fan of a server, or a
 -- value the controller computed for the whole server. series_key is the
 -- sensor number, such as 0x0e. It is '' for a value of the whole server.

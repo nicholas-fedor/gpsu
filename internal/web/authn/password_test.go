@@ -45,10 +45,14 @@ func newLocalFixture(t *testing.T, withProvider bool) *fixture {
 	hash, err := password.Parse(adminHash)
 	require.NoError(t, err)
 
-	local, err := accounts.New([]accounts.Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}})
-	require.NoError(t, err)
+	return newFixtureWith(t, siteURL, withProvider, func(database *store.Store) Local {
+		local, err := accounts.New(&accounts.Config{
+			Store: database, Log: nil, Now: nil, Accounts: []accounts.Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
+		})
+		require.NoError(t, err)
 
-	return newFixtureWith(t, siteURL, withProvider, local)
+		return local
+	})
 }
 
 // passwordSignIn loads the sign-in page. It then posts the page's form.

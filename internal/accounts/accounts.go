@@ -15,9 +15,10 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// Account is a local account.
+// Account is a local account from the configuration file.
 type Account struct {
 	// Username names the account. It is lowercase.
 	Username string
@@ -30,10 +31,164 @@ type Account struct {
 	Hash password.Hash
 }
 
-// Service signs users in to local accounts.
+// Store keeps the local accounts made in the web UI and their users.
+// [store.Store] implements it.
+type Store interface {
+	// Account returns a local account by username.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - username: the username.
+	//
+	// Returns:
+	//   - store.Account: the account.
+	//   - bool: false when no account has the username.
+	//   - error: a failed query.
+	Account(ctx context.Context, username string) (store.Account, bool, error)
+
+	// AccountOf returns a user's local account.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - store.Account: the account.
+	//   - bool: false when the user has no local account in the store.
+	//   - error: a failed query.
+	AccountOf(ctx context.Context, subject string) (store.Account, bool, error)
+
+	// Accounts returns every local account by username.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []store.Account: the accounts.
+	//   - error: a failed query.
+	Accounts(ctx context.Context) ([]store.Account, error)
+
+	// ChangePassword sets a password. Every other login of the user ends.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - passwordHash: the new hash.
+	//   - now: the current time.
+	//   - keep: the login that stays signed in.
+	//
+	// Returns:
+	//   - error: [store.ErrNotFound], or a failed statement.
+	ChangePassword(ctx context.Context, subject, passwordHash string, now time.Time, keep string) error
+
+	// CreateAccount adds a local account with its user and setup link.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - account: the account.
+	//
+	// Returns:
+	//   - error: [store.ErrTaken], or a failed statement.
+	CreateAccount(ctx context.Context, account *store.NewAccount) error
+
+	// SaveSetupLink stores a setup link in place of the account's earlier
+	// one.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - link: the link.
+	//
+	// Returns:
+	//   - error: [store.ErrNotFound], or a failed statement.
+	SaveSetupLink(ctx context.Context, link *store.SetupLink) error
+
+	// SetupLink returns a setup link while it works.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - secretHash: the SHA-256 of the link's secret.
+	//   - now: the current time.
+	//
+	// Returns:
+	//   - store.SetupLink: the link.
+	//   - bool: false for a link that does not exist or has expired.
+	//   - error: a failed query.
+	SetupLink(ctx context.Context, secretHash []byte, now time.Time) (store.SetupLink, bool, error)
+
+	// UseSetupLink sets a password through a setup link.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - secretHash: the SHA-256 of the link's secret.
+	//   - passwordHash: the new hash.
+	//   - now: the current time.
+	//
+	// Returns:
+	//   - string: the account's subject.
+	//   - error: [store.ErrNotFound], or a failed statement.
+	UseSetupLink(ctx context.Context, secretHash []byte, passwordHash string, now time.Time) (string, error)
+
+	// User returns a user.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - store.User: the user.
+	//   - bool: false when there is none.
+	//   - error: a failed query.
+	User(ctx context.Context, subject string) (store.User, bool, error)
+
+	// Audit appends an event to the audit log.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failed insert.
+	Audit(ctx context.Context, event store.Event) error
+}
+
+// Logger records what the service could not do.
+type Logger interface {
+	// Warn records a failure that needs attention.
+	//
+	// Parameters:
+	//   - ctx: the request scope.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Warn(ctx context.Context, msg string, args ...any)
+}
+
+// Config configures the service.
+type Config struct {
+	// Store keeps the accounts made in the web UI. Without it, only the
+	// configuration file's accounts sign in.
+	Store Store
+
+	// Log records a failure to write the audit log, or is nil.
+	Log Logger
+
+	// Now returns the current time.
+	Now func() time.Time
+
+	// Accounts are the configuration file's accounts.
+	Accounts []Account
+}
+
+// Service signs users in to local accounts and manages the ones made in the
+// web UI.
 type Service struct {
-	// accounts are the accounts by username.
+	// accounts are the configuration file's accounts by username.
 	accounts map[string]Account
+
+	// store keeps the accounts made in the web UI, or is nil.
+	store Store
+
+	// log records a failure to write the audit log, or is nil.
+	log Logger
 
 	// throttle slows usernames that keep failing.
 	throttle *throttle
@@ -60,9 +215,12 @@ const concurrentHashes = 2
 // maxUsername is the longest username.
 const maxUsername = 64
 
+// keyError is the log key of an error.
+const keyError = "error"
+
 // Errors.
 var (
-	// ErrRefused reports a wrong username or password. It does not say which.
+	// ErrRefused reports a wrong username or password, without saying which.
 	ErrRefused = errors.New("accounts: wrong username or password")
 
 	// ErrThrottled reports a username that must wait. A [*ThrottledError]
@@ -77,18 +235,18 @@ var (
 // digit.
 var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// New returns a service over the given accounts.
+// New returns a service over the configuration file's accounts and the store.
 //
 // Parameters:
-//   - accounts: the accounts with distinct valid usernames.
+//   - cfg: the accounts, the store, and the clock.
 //
 // Returns:
 //   - *Service: the service.
-//   - error: [ErrUsername] for an invalid or duplicate username.
-func New(accounts []Account) (*Service, error) {
-	byName := make(map[string]Account, len(accounts))
+//   - error: [ErrUsername] for an invalid username, or a duplicate.
+func New(cfg *Config) (*Service, error) {
+	byName := make(map[string]Account, len(cfg.Accounts))
 
-	for _, account := range accounts {
+	for _, account := range cfg.Accounts {
 		err := CheckUsername(account.Username)
 		if err != nil {
 			return nil, err
@@ -106,9 +264,15 @@ func New(accounts []Account) (*Service, error) {
 		return nil, fmt.Errorf("accounts: stand-in hash: %w", err)
 	}
 
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+
 	return &Service{
-		accounts: byName, throttle: newThrottle(), hashing: make(chan struct{}, concurrentHashes),
-		standIn: standIn, now: time.Now,
+		accounts: byName, store: cfg.Store, log: cfg.Log, throttle: newThrottle(),
+		hashing: make(chan struct{}, concurrentHashes),
+		now:     now, standIn: standIn,
 	}, nil
 }
 
@@ -160,67 +324,174 @@ func (*ThrottledError) Is(target error) bool {
 // Known reports whether a username names an account.
 //
 // Parameters:
-//   - username: the username as typed.
+//   - ctx: cancellation.
+//   - username: the username, as typed.
 //
 // Returns:
 //   - bool: true when it names one.
-func (s *Service) Known(username string) bool {
-	_, ok := s.accounts[strings.ToLower(strings.TrimSpace(username))]
+func (s *Service) Known(ctx context.Context, username string) bool {
+	name := normalize(username)
+	if _, ok := s.accounts[name]; ok {
+		return true
+	}
 
-	return ok
+	if s.store == nil {
+		return false
+	}
+
+	_, found, err := s.store.Account(ctx, name)
+
+	return err == nil && found
 }
 
-// SignIn checks a username and password.
+// SignIn checks a username and password. The configuration file's accounts
+// come first. Then come the accounts made in the web UI that have a
+// password.
 //
 // Parameters:
 //   - ctx: cancellation while waiting to compute the hash.
-//   - username: the username as typed. Case and surrounding space are
+//   - username: the username, as typed. Case and surrounding space are
 //     ignored.
 //   - typed: the password.
 //
 // Returns:
 //   - auth.Identity: the account's identity.
-//   - error: [ErrRefused], a [*ThrottledError], or ctx's error.
+//   - error: [ErrRefused], a [*ThrottledError], ctx's error, or a failed
+//     query.
 func (s *Service) SignIn(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error) {
-	name := strings.ToLower(strings.TrimSpace(username))
-	if len(name) > maxUsername {
-		name = name[:maxUsername]
-	}
+	name := normalize(username)
 
 	wait := s.throttle.wait(name, s.now())
 	if wait > 0 {
 		return auth.Identity{}, &ThrottledError{Wait: wait}
 	}
 
-	account, known := s.accounts[name]
-
-	hash := s.standIn
-	if known {
-		hash = account.Hash
+	identity, hash, known, err := s.lookup(ctx, name)
+	if err != nil {
+		return auth.Identity{}, err
 	}
 
-	select {
-	case s.hashing <- struct{}{}:
-	case <-ctx.Done():
-		return auth.Identity{}, fmt.Errorf("accounts: wait to sign in: %w", ctx.Err())
+	if !known {
+		hash = s.standIn
 	}
 
-	matched := hash.Verify(typed)
-
-	<-s.hashing
-
-	now := s.now()
+	matched, err := s.verify(ctx, hash, typed)
+	if err != nil {
+		return auth.Identity{}, err
+	}
 
 	if !known || !matched {
-		s.throttle.fail(name, now)
+		s.throttle.fail(name, s.now())
 
 		return auth.Identity{}, ErrRefused
 	}
 
 	s.throttle.forget(name)
 
-	return auth.Identity{
-		IssuedAt: now, Expires: time.Time{}, Subject: Subject(name), Issuer: auth.LocalIssuer, Name: name,
-		Email: "", GroupRole: account.Role, LoginKey: "",
-	}, nil
+	identity.IssuedAt = s.now()
+
+	return identity, nil
+}
+
+// lookup finds an account by username and the hash to check against.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - name: the normalized username.
+//
+// Returns:
+//   - auth.Identity: the account's identity, without its time.
+//   - password.Hash: its hash.
+//   - bool: false for no account, or one still waiting for setup.
+//   - error: a failed query.
+func (s *Service) lookup(ctx context.Context, name string) (auth.Identity, password.Hash, bool, error) {
+	identity := auth.Identity{
+		IssuedAt: time.Time{}, Expires: time.Time{}, Subject: Subject(name), Issuer: auth.LocalIssuer, Name: name,
+		Email: "", GroupRole: "", LoginKey: "",
+	}
+
+	if account, ok := s.accounts[name]; ok {
+		identity.GroupRole = account.Role
+
+		return identity, account.Hash, true, nil
+	}
+
+	if s.store == nil {
+		return identity, password.Hash{}, false, nil
+	}
+
+	account, found, err := s.store.Account(ctx, name)
+	if err != nil || !found || account.PasswordHash == "" {
+		return identity, password.Hash{}, false, wrap(err)
+	}
+
+	hash, err := password.Parse(account.PasswordHash)
+	if err != nil {
+		return identity, password.Hash{}, false, fmt.Errorf("accounts: stored hash of %s: %w", name, err)
+	}
+
+	user, _, err := s.store.User(ctx, account.Subject)
+	if err != nil {
+		return identity, password.Hash{}, false, wrap(err)
+	}
+
+	if user.Name != "" {
+		identity.Name = user.Name
+	}
+
+	return identity, hash, true, nil
+}
+
+// verify checks a password against a hash. It waits for a hashing slot
+// first.
+//
+// Parameters:
+//   - ctx: cancellation while waiting.
+//   - hash: the hash.
+//   - typed: the password.
+//
+// Returns:
+//   - bool: true when it matches.
+//   - error: ctx's error.
+func (s *Service) verify(ctx context.Context, hash password.Hash, typed secret.Secret) (bool, error) {
+	select {
+	case s.hashing <- struct{}{}:
+	case <-ctx.Done():
+		return false, fmt.Errorf("accounts: wait to check a password: %w", ctx.Err())
+	}
+
+	defer func() { <-s.hashing }()
+
+	return hash.Verify(typed), nil
+}
+
+// normalize folds a typed username to the form accounts are kept under.
+//
+// Parameters:
+//   - username: the username, as typed.
+//
+// Returns:
+//   - string: the username, lowercase and trimmed, cut at [maxUsername].
+func normalize(username string) string {
+	name := strings.ToLower(strings.TrimSpace(username))
+	if len(name) > maxUsername {
+		name = name[:maxUsername]
+	}
+
+	return name
+}
+
+// wrap adds the package's context to a store error.
+//
+// Parameters:
+//   - err: the error, or nil.
+//
+// Returns:
+//   - error: the wrapped error, or nil.
+func wrap(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("accounts: %w", err)
 }

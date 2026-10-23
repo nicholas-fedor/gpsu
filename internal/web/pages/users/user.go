@@ -24,6 +24,9 @@ import (
 
 // outcome is what a form changed. The page drawn after the form shows it.
 type outcome struct {
+	// link is a new setup link, shown once, or nil.
+	link *usersUI.SetupLink
+
 	// notice confirms a change, or is "".
 	notice string
 
@@ -82,7 +85,7 @@ func (s *Page) disable(c fiber.Ctx) error {
 
 	if strings.TrimSpace(c.FormValue("confirm")) != nameOf(&user) {
 		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
-			notice: "", err: "The user was not disabled. Type their name exactly to confirm.", confirm: true,
+			notice: "", err: "The user was not disabled. Type their name exactly to confirm.", confirm: true, link: nil,
 		})
 	}
 
@@ -131,11 +134,17 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		return fmt.Errorf("read token choices: %w", err)
 	}
 
+	kind, err := s.kindOf(c.Context(), subject)
+	if err != nil {
+		return err
+	}
+
 	role, roleTone := roleOf(user.Role)
-	userStatus, statusTone := statusOf(&user)
+	userStatus, statusTone := statusOf(&user, kind)
 	group, _ := roleOf(user.GroupRole)
 	page := usersUI.User{
-		Confirm: nil, Base: Href(subject), Name: nameOf(&user), Email: user.Email, Subject: user.Subject, Role: role,
+		Confirm: nil, Link: result.link, Kind: kind, Account: accountOf(&user, kind), Base: Href(subject),
+		Name: nameOf(&user), Email: user.Email, Subject: user.Subject, Role: role,
 		Status: userStatus, GroupRole: group, Override: string(user.RoleOverride),
 		FirstSeen: user.Created.In(view.Preferences.Location()).Format(time.DateOnly),
 		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenAccess(policy),
@@ -187,7 +196,7 @@ func (s *Page) change(c fiber.Ctx, subject string, change users.Change, done str
 	_, err := s.deps.Users.Change(c.Context(), authz.CallerOf(c).User.Subject, subject, change)
 	if errors.Is(err, users.ErrLastAdmin) {
 		return s.draw(c, subject, fiber.StatusConflict, &outcome{
-			notice: "", err: "Nothing changed. It would leave no enabled admin.", confirm: false,
+			notice: "", err: "Nothing changed. It would leave no enabled admin.", confirm: false, link: nil,
 		})
 	}
 
@@ -272,6 +281,16 @@ func (s *Page) setRole(c fiber.Ctx) error {
 		return errBadRole
 	}
 
+	kind, err := s.kindOf(c.Context(), subject)
+	if err != nil {
+		return err
+	}
+
+	// A local account made here has no other role to fall back to.
+	if role == "" && (kind == usersUI.KindPending || kind == usersUI.KindPassword) {
+		return errBadRole
+	}
+
 	return s.change(c, subject, users.Change{Role: &role, Disabled: nil}, "role")
 }
 
@@ -291,7 +310,7 @@ func (s *Page) show(c fiber.Ctx) error {
 	}
 
 	return s.draw(c, subject, fiber.StatusOK, &outcome{
-		notice: notices[c.Query("done")], err: "", confirm: c.Query("confirm") == "disable",
+		notice: notices[c.Query("done")], err: "", confirm: c.Query("confirm") == "disable", link: nil,
 	})
 }
 

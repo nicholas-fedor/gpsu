@@ -4,6 +4,7 @@
 package authn
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -58,7 +59,8 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 
 	switch {
 	case errors.As(err, &throttled):
-		s.deps.Log.Warn(c.Context(), "Sign-in throttled", keyUser, s.loggedName(username), keyAddress, c.IP())
+		s.deps.Log.Warn(c.Context(), "Sign-in throttled",
+			keyUser, s.loggedName(c.Context(), username), keyAddress, c.IP())
 		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(throttled.Wait.Seconds()))))
 
 		return s.drawSignIn(c, fiber.StatusTooManyRequests, &layout.SignInPage{
@@ -66,7 +68,8 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 			Version: "",
 		})
 	case errors.Is(err, accounts.ErrRefused):
-		s.deps.Log.Warn(c.Context(), "Sign-in refused", keyUser, s.loggedName(username), keyAddress, c.IP())
+		s.deps.Log.Warn(c.Context(), "Sign-in refused",
+			keyUser, s.loggedName(c.Context(), username), keyAddress, c.IP())
 
 		return s.drawSignIn(c, fiber.StatusUnauthorized, &layout.SignInPage{
 			Error: refusedMessage, Wait: "", Username: username, Next: next, CSRFToken: "", Provider: "", Version: "",
@@ -138,12 +141,13 @@ func (s *Authn) drawSignIn(c fiber.Ctx, status int, page *layout.SignInPage) err
 // account is left out. It may be a password typed in the wrong field.
 //
 // Parameters:
+//   - ctx: cancellation.
 //   - username: the username, as typed.
 //
 // Returns:
 //   - string: the username, or a stand-in.
-func (s *Authn) loggedName(username string) string {
-	if !s.deps.Local.Known(username) {
+func (s *Authn) loggedName(ctx context.Context, username string) string {
+	if !s.deps.Local.Known(ctx, username) {
 		return unknownUser
 	}
 

@@ -16,6 +16,10 @@ type wire struct {
 	// Users are every user.
 	Users []wireUser `json:"users"`
 
+	// Accounts are every local account made in the web UI, with its password
+	// hash. A backup made before gpsu kept them has none.
+	Accounts []wireAccount `json:"accounts,omitempty"`
+
 	// Preferences are each user's preferences.
 	Preferences []wirePreference `json:"preferences"`
 
@@ -168,6 +172,28 @@ type wireDashboard struct {
 	Shared bool `json:"shared"`
 }
 
+// wireAccount is a local account in a backup file. Only its password's
+// Argon2id hash is kept.
+type wireAccount struct {
+	// Created is when it was added.
+	Created time.Time `json:"created"`
+
+	// Changed is when its password was last set, or the zero time.
+	Changed time.Time `json:"changed"`
+
+	// Subject is its user's subject.
+	Subject string `json:"subject"`
+
+	// Username names it.
+	Username string `json:"username"`
+
+	// CreatedBy is the admin who added it.
+	CreatedBy string `json:"createdBy"`
+
+	// PasswordHash is its password's hash, or "" before setup.
+	PasswordHash string `json:"passwordHash"`
+}
+
 // wireToken is an API token in a backup file. Only its secret's hash is
 // kept.
 type wireToken struct {
@@ -204,6 +230,7 @@ func wireOf(file *File) wire {
 	state := &file.snapshot
 	out := wire{
 		Header: file.header, Users: make([]wireUser, 0, len(state.Users)),
+		Accounts:    make([]wireAccount, 0, len(state.Accounts)),
 		Preferences: make([]wirePreference, 0, len(state.Preferences)),
 		Settings:    make([]wireSetting, 0, len(state.Settings)),
 		Dashboards:  make([]wireDashboard, 0, len(state.Dashboards)), Tokens: make([]wireToken, 0, len(state.Tokens)),
@@ -212,6 +239,10 @@ func wireOf(file *File) wire {
 
 	for _, user := range state.Users {
 		out.Users = append(out.Users, wireUser(user))
+	}
+
+	for _, account := range state.Accounts {
+		out.Accounts = append(out.Accounts, wireAccount(account))
 	}
 
 	for _, preference := range state.Preferences {
@@ -254,13 +285,19 @@ func wireOf(file *File) wire {
 //   - store.Snapshot: the state.
 func (w *wire) snapshot() store.Snapshot {
 	state := store.Snapshot{
-		Users: make([]store.User, 0, len(w.Users)), Preferences: make([]store.Preference, 0, len(w.Preferences)),
-		Settings: make([]store.Setting, 0, len(w.Settings)), Dashboards: make([]store.Dashboard, 0, len(w.Dashboards)),
-		Tokens: make([]store.Token, 0, len(w.Tokens)), Curves: nil,
+		Users: make([]store.User, 0, len(w.Users)), Accounts: make([]store.Account, 0, len(w.Accounts)),
+		Preferences: make([]store.Preference, 0, len(w.Preferences)),
+		Settings:    make([]store.Setting, 0, len(w.Settings)),
+		Dashboards:  make([]store.Dashboard, 0, len(w.Dashboards)),
+		Tokens:      make([]store.Token, 0, len(w.Tokens)), Curves: nil,
 	}
 
 	for _, user := range w.Users {
 		state.Users = append(state.Users, store.User(user))
+	}
+
+	for _, account := range w.Accounts {
+		state.Accounts = append(state.Accounts, store.Account(account))
 	}
 
 	for _, preference := range w.Preferences {

@@ -166,6 +166,12 @@ type Deps struct {
 
 	// Live ends a user's live streams when their access changes.
 	Live *live.Hub
+
+	// Accounts adds local accounts, or is nil without them.
+	Accounts Accounts
+
+	// PublicURL is the URL users reach gpsu at. Setup links start with it.
+	PublicURL string
 }
 
 // Page serves the Users pages.
@@ -222,6 +228,62 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/users/:subject/sign-out", s.signOutEverywhere)
 	admins.Post("/users/:subject/logins/:id/revoke", s.revokeLogin)
 	admins.Post("/users/:subject/tokens/:id/revoke", s.revokeToken)
+
+	if s.deps.Accounts != nil {
+		admins.Post("/users", s.add)
+		admins.Post("/users/:subject/reset-link", s.resetLink)
+	}
+}
+
+// drawList draws the Users page, with the add dialog or a setup link over it.
+//
+// Parameters:
+//   - c: the request.
+//   - status: the response's status.
+//   - form: the add dialog, or nil.
+//   - link: a new account's setup link, or nil.
+//
+// Returns:
+//   - error: a failed query, or a failure to write.
+func (s *Page) drawList(c fiber.Ctx, status int, form *usersUI.AddForm, link *usersUI.SetupLink) error {
+	view, err := s.deps.Frame.Page(c, "Users", "users")
+	if err != nil {
+		return err
+	}
+
+	everyone, err := s.deps.Users.List(c.Context())
+	if err != nil {
+		return fmt.Errorf("list users: %w", err)
+	}
+
+	kinds, err := s.kinds(c.Context())
+	if err != nil {
+		return err
+	}
+
+	query, chosen := strings.TrimSpace(c.Query("q")), c.Query("filter")
+	page := usersUI.List{
+		Add: form, Link: link, Query: query, CSRFToken: view.Shell.CSRFToken,
+		Filters: filtersOf(everyone, query, chosen), Rows: nil, CanAdd: s.deps.Accounts != nil,
+	}
+
+	for i := range everyone {
+		user := &everyone[i]
+		if !matches(user, query) || !shown(user, chosen) {
+			continue
+		}
+
+		row, err := s.row(c.Context(), user, kindIn(kinds, user.Subject), &view.Preferences)
+		if err != nil {
+			return err
+		}
+
+		page.Rows = append(page.Rows, row)
+	}
+
+	c.Status(status)
+
+	return frame.Render(c, view.Shell, usersUI.ListPage(page))
 }
 
 // list draws the Users page. ?q= searches names and email addresses. ?filter=
@@ -233,48 +295,13 @@ func (s *Page) Register(router frame.Router) {
 // Returns:
 //   - error: a failed query, or a failure to write.
 func (s *Page) list(c fiber.Ctx) error {
-	view, err := s.deps.Frame.Page(c, "Users", "users")
-	if err != nil {
-		return err
+	var form *usersUI.AddForm
+
+	if c.Query("add") != "" && s.deps.Accounts != nil {
+		form = &usersUI.AddForm{Username: "", Name: "", Role: string(auth.RoleViewer), Error: ""}
 	}
 
-	everyone, err := s.deps.Users.List(c.Context())
-	if err != nil {
-		return fmt.Errorf("list users: %w", err)
-	}
-
-	query, chosen := strings.TrimSpace(c.Query("q")), c.Query("filter")
-	page := usersUI.List{Query: query, Filters: make([]usersUI.Filter, 0, len(filters)), Rows: nil}
-
-	for _, tab := range filters {
-		count := 0
-
-		for i := range everyone {
-			if tab.match(&everyone[i]) {
-				count++
-			}
-		}
-
-		page.Filters = append(page.Filters, usersUI.Filter{
-			Href: listHref(query, tab.key), Label: tab.label + " " + strconv.Itoa(count), Active: tab.key == chosen,
-		})
-	}
-
-	for i := range everyone {
-		user := &everyone[i]
-		if !matches(user, query) || !shown(user, chosen) {
-			continue
-		}
-
-		row, err := s.row(c.Context(), user, &view.Preferences)
-		if err != nil {
-			return err
-		}
-
-		page.Rows = append(page.Rows, row)
-	}
-
-	return frame.Render(c, view.Shell, usersUI.ListPage(page))
+	return s.drawList(c, fiber.StatusOK, form, nil)
 }
 
 // row builds one user's row of the list.
@@ -282,12 +309,15 @@ func (s *Page) list(c fiber.Ctx) error {
 // Parameters:
 //   - ctx: cancellation.
 //   - user: the user.
+//   - kind: where their sign-in comes from.
 //   - preferences: the admin's preferences.
 //
 // Returns:
 //   - usersUI.Row: the row.
 //   - error: a failed query.
-func (s *Page) row(ctx context.Context, user *users.User, preferences *users.Preferences) (usersUI.Row, error) {
+func (s *Page) row(
+	ctx context.Context, user *users.User, kind string, preferences *users.Preferences,
+) (usersUI.Row, error) {
 	logins, err := s.deps.Users.Logins(ctx, user.Subject)
 	if err != nil {
 		return usersUI.Row{}, fmt.Errorf("list logins: %w", err)
@@ -299,11 +329,21 @@ func (s *Page) row(ctx context.Context, user *users.User, preferences *users.Pre
 	}
 
 	role, tone := roleOf(user.Role)
-	status, statusTone := statusOf(user)
+	status, statusTone := statusOf(user, kind)
+
+	email := user.Email
+	if kind != usersUI.KindProvider {
+		email = "local account · " + strings.TrimPrefix(user.Subject, auth.LocalPrefix)
+	}
+
+	lastSeen := seen(user.LastSeen, preferences)
+	if kind == usersUI.KindPending {
+		lastSeen = "never"
+	}
 
 	return usersUI.Row{
-		Href: Href(user.Subject), Initials: initials(nameOf(user)), Name: nameOf(user), Email: user.Email, Role: role,
-		RoleNote: roleNote(user), Status: status, LastSeen: seen(user.LastSeen, preferences), RoleTone: tone,
+		Href: Href(user.Subject), Initials: initials(nameOf(user)), Name: nameOf(user), Email: email, Role: role,
+		RoleNote: roleNote(user, kind), Status: status, LastSeen: lastSeen, RoleTone: tone,
 		StatusTone: statusTone, Logins: len(logins), Tokens: len(tokens),
 	}, nil
 }
@@ -412,11 +452,20 @@ func roleIs(role auth.Role) func(*users.User) bool {
 //
 // Parameters:
 //   - user: the user.
+//   - kind: where their sign-in comes from.
 //
 // Returns:
 //   - string: the note.
-func roleNote(user *users.User) string {
+func roleNote(user *users.User, kind string) string {
 	switch {
+	case kind == usersUI.KindPending || kind == usersUI.KindPassword:
+		return "set in gpsu"
+	case kind == usersUI.KindConfig && user.RoleOverride == "":
+		return "from the configuration file"
+	case kind == usersUI.KindConfig:
+		configured, _ := roleOf(user.GroupRole)
+
+		return "set in gpsu · configured as " + strings.ToLower(configured)
 	case user.RoleOverride != "":
 		group, _ := roleOf(user.GroupRole)
 
@@ -487,17 +536,66 @@ func shown(user *users.User, key string) bool {
 //
 // Parameters:
 //   - user: the user.
+//   - kind: where their sign-in comes from.
 //
 // Returns:
-//   - string: "Active", "No access", or "Disabled".
+//   - string: "Active", "Setup pending", "No access", or "Disabled".
 //   - ui.Tone: the status's tone.
-func statusOf(user *users.User) (string, ui.Tone) {
+func statusOf(user *users.User, kind string) (string, ui.Tone) {
 	switch {
 	case user.Disabled:
 		return "Disabled", ui.ToneCritical
+	case kind == usersUI.KindPending:
+		return "Setup pending", ui.ToneNormal
 	case user.Role == "":
 		return "No access", ui.ToneWarn
 	default:
 		return "Active", ui.ToneNormal
 	}
+}
+
+// kindIn returns a user's kind from a map of local accounts' kinds.
+//
+// Parameters:
+//   - kinds: each local account's kind by subject.
+//   - subject: the user.
+//
+// Returns:
+//   - string: the user's kind. A user missing from the map signs in through
+//     the identity provider.
+func kindIn(kinds map[string]string, subject string) string {
+	if kind, ok := kinds[subject]; ok {
+		return kind
+	}
+
+	return usersUI.KindProvider
+}
+
+// filtersOf returns the list's tabs, each with how many users it shows.
+//
+// Parameters:
+//   - everyone: every user.
+//   - query: the search, which each tab keeps.
+//   - chosen: the tab shown.
+//
+// Returns:
+//   - []usersUI.Filter: the tabs.
+func filtersOf(everyone []users.User, query, chosen string) []usersUI.Filter {
+	tabs := make([]usersUI.Filter, 0, len(filters))
+
+	for _, tab := range filters {
+		count := 0
+
+		for i := range everyone {
+			if tab.match(&everyone[i]) {
+				count++
+			}
+		}
+
+		tabs = append(tabs, usersUI.Filter{
+			Href: listHref(query, tab.key), Label: tab.label + " " + strconv.Itoa(count), Active: tab.key == chosen,
+		})
+	}
+
+	return tabs
 }

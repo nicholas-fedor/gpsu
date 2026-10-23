@@ -10,6 +10,17 @@ type User struct {
 	// Confirm asks to confirm disabling the user, or is nil.
 	Confirm *Confirm
 
+	// Link is a new setup link, shown once, or nil.
+	Link *SetupLink
+
+	// Kind says where the user's sign-in comes from: [KindProvider],
+	// [KindConfig], [KindPending], or [KindPassword].
+	Kind string
+
+	// Account names the user's local account, such as "Local account
+	// riley", or is "" for a user of the identity provider.
+	Account string
+
 	// Base is the path of the user's page. Its forms post under it.
 	Base string
 
@@ -76,3 +87,18 @@ type Confirm struct {
 	// Actor names the admin as the audit log records them.
 	Actor string
 }
+
+// Kinds of sign-in, as [User.Kind] holds them.
+const (
+	// KindProvider signs in through the identity provider.
+	KindProvider = "provider"
+
+	// KindConfig is a local account from the configuration file.
+	KindConfig = "config"
+
+	// KindPending is a local account made here that waits for its password.
+	KindPending = "pending"
+
+	// KindPassword is a local account made here with a password.
+	KindPassword = "password"
+)

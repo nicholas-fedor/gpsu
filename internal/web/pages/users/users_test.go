@@ -22,6 +22,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
 // fixture is the Users pages behind a harness. Mocks stand in for what they
@@ -77,6 +78,22 @@ func choices(t *testing.T) *mocks.MockDefaults {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
+	return newFixtureWith(t, role, nil)
+}
+
+// newFixtureWith returns the pages for a caller of a role, with local
+// accounts. Every user has one login and no tokens.
+//
+// Parameters:
+//   - t: the test.
+//   - role: the caller's role.
+//   - local: the local accounts, or nil without them.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
+	t.Helper()
+
 	h := &fixture{page: pagetest.New(t, role), users: mocks.NewMockUsers(t), access: mocks.NewMockAccess(t)}
 	h.users.EXPECT().List(mock.Anything).Return(people, nil).Maybe()
 
@@ -92,7 +109,10 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		func(_ context.Context, role auth.Role) (access.Policy, error) { return access.DefaultPolicy(role), nil },
 	).Maybe()
 
-	New(Deps{Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: choices(t), Live: h.page.Hub}).Register(h.page.Router())
+	New(Deps{
+		Frame: h.page.Frame, Users: h.users, Access: h.access, Defaults: choices(t), Live: h.page.Hub,
+		Accounts: local, PublicURL: "https://gpsu.example",
+	}).Register(h.page.Router())
 
 	return h
 }
@@ -183,9 +203,18 @@ func TestListHelpers(t *testing.T) {
 	assert.Equal(t, "Viewer", name)
 	assert.Equal(t, ui.ToneNormal, tone)
 
-	status, tone := statusOf(&users.User{Role: auth.RoleViewer})
+	status, tone := statusOf(&users.User{Role: auth.RoleViewer}, usersUI.KindProvider)
 	assert.Equal(t, "Active", status)
 	assert.Equal(t, ui.ToneNormal, tone)
+
+	status, _ = statusOf(&users.User{Role: auth.RoleViewer}, usersUI.KindPending)
+	assert.Equal(t, "Setup pending", status)
+
+	assert.Equal(t, "set in gpsu", roleNote(&users.User{RoleOverride: "viewer"}, usersUI.KindPassword))
+	assert.Equal(t, "from the configuration file", roleNote(&users.User{GroupRole: "admin"}, usersUI.KindConfig))
+	assert.Equal(t, "set in gpsu · configured as admin",
+		roleNote(&users.User{GroupRole: "admin", RoleOverride: "viewer"}, usersUI.KindConfig))
+	assert.Equal(t, usersUI.KindProvider, kindIn(map[string]string{}, "web-user"))
 
 	assert.Equal(t, "never", seen(time.Time{}, new(users.DefaultPreferences())))
 	assert.True(t, shown(&users.User{}, "bogus"), "an unknown tab shows everyone")
