@@ -98,8 +98,8 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// Servers are the servers gpsu controls by name.
-	Servers []Server
+	// Servers returns the servers gpsu controls in name order.
+	Servers func() []Server
 
 	// Info is what gpsu knows about itself.
 	Info Info
@@ -131,7 +131,7 @@ func New(cfg Config) *Service {
 //   - Report: how gpsu is doing.
 func (s *Service) Report(ctx context.Context) Report {
 	report := Report{
-		Info: s.cfg.Info, DatabaseError: "", Servers: make([]Server, 0, len(s.cfg.Servers)),
+		Info: s.cfg.Info, DatabaseError: "", Servers: nil,
 		Stale: s.cfg.Tracker.Stale(), DatabaseLatency: 0,
 	}
 
@@ -144,7 +144,11 @@ func (s *Service) Report(ctx context.Context) Report {
 
 	report.DatabaseLatency = s.cfg.Now().Sub(start)
 
-	for _, server := range s.cfg.Servers {
+	servers := s.cfg.Servers()
+
+	report.Servers = make([]Server, 0, len(servers))
+
+	for _, server := range servers {
 		server.Connection = s.cfg.Tracker.Connection(server.Name)
 		report.Servers = append(report.Servers, server)
 	}

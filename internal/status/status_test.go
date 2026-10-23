@@ -43,7 +43,7 @@ func TestReport(t *testing.T) {
 	info := Info{Version: "v0.4.0", Driver: "sqlite"}
 	servers := []Server{{Name: "r720", Address: "192.0.2.121"}, {Name: "r730xd", Address: "192.0.2.120", Observe: true}}
 
-	report := New(Config{Tracker: tracker, Database: database{}, Now: now.now, Servers: servers, Info: info}).
+	report := New(Config{Tracker: tracker, Database: database{}, Now: now.now, Servers: func() []Server { return servers }, Info: info}).
 		Report(t.Context())
 	assert.Equal(t, info, report.Info)
 	assert.Empty(t, report.DatabaseError)
@@ -53,7 +53,7 @@ func TestReport(t *testing.T) {
 	assert.Equal(t, 1, report.Servers[1].Connection.Reads)
 
 	failing := New(Config{
-		Tracker: tracker, Database: database{err: errors.New("connection refused")}, Now: now.now, Servers: nil,
+		Tracker: tracker, Database: database{err: errors.New("connection refused")}, Now: now.now, Servers: func() []Server { return nil },
 		Info: info,
 	}).Report(t.Context())
 	assert.Equal(t, "connection refused", failing.DatabaseError)

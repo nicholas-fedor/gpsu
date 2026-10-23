@@ -57,7 +57,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 	h.events.EXPECT().EventValues(mock.Anything).Return([]string{"gone", "nick", store.ActorDaemon},
 		[]string{"handoff", "login-revoked", "user-changed"}, nil).Maybe()
 
-	New(Deps{Frame: h.page.Frame, Events: h.events, Users: h.users, Servers: []string{"r720", "r730xd"}}).
+	New(Deps{Frame: h.page.Frame, Events: h.events, Users: h.users, Servers: func() []string { return []string{"r720", "r730xd"} }}).
 		Register(h.page.Router())
 
 	return h

@@ -57,7 +57,7 @@ func (s *Page) editorOf(
 		ShadeIDRAC: widget.Options.ShadeIDRAC, Band: widget.Options.Band, New: isNew,
 	}
 
-	for _, server := range s.deps.Servers {
+	for _, server := range s.deps.Servers() {
 		editor.Servers = append(editor.Servers, overviewUI.Choice{Value: server, Label: server})
 	}
 
@@ -165,8 +165,8 @@ func (s *Page) blankWidget(policy access.Policy) dashboards.Widget {
 		Series: nil, Width: newWidth, Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
 	}
 
-	if len(s.deps.Servers) > 0 {
-		widget.Server = s.deps.Servers[0]
+	if servers := s.deps.Servers(); len(servers) > 0 {
+		widget.Server = servers[0]
 	}
 
 	if policy.Allows(access.RangeDay) {

@@ -315,3 +315,17 @@ func TestFailureEvents(t *testing.T) {
 	assert.Equal(t, "r730xd's fans were not handed back to the iDRAC", handback.Title)
 	assert.Contains(t, handback.Message, "gpsu handoff")
 }
+
+// TestWatchForget covers a server that left. It is never reported silent.
+func TestWatchForget(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	start := time.Unix(0, 0)
+
+	watch.Expect("r730xd", 10*time.Second, start)
+	watch.Forget("r730xd")
+	watch.Check(start.Add(time.Hour))
+
+	assert.Empty(t, *sent)
+}

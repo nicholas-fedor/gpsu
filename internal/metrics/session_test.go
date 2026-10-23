@@ -54,3 +54,20 @@ func TestSessionMeasures(t *testing.T) {
 	assert.InDelta(t, 1,
 		testutil.ToFloat64(instruments.errors.WithLabelValues("r730xd", "0x30/0x30", kindTransport)), 0)
 }
+
+// TestInstrumentsForget covers a server that left. Its IPMI series go.
+func TestInstrumentsForget(t *testing.T) {
+	t.Parallel()
+
+	inner := mocks.NewMockSession(t)
+	inner.EXPECT().Send(mock.Anything, mock.Anything).Return(ipmi.Response{}, errTimeout).Once()
+
+	instruments := NewInstruments(prometheus.NewRegistry())
+	_, err := instruments.Instrument("r730xd", inner).Send(t.Context(), ipmi.Request{Command: 0x30})
+	require.ErrorIs(t, err, errTimeout)
+
+	instruments.Forget("r730xd")
+
+	assert.Zero(t, testutil.CollectAndCount(instruments.duration))
+	assert.Zero(t, testutil.CollectAndCount(instruments.errors))
+}

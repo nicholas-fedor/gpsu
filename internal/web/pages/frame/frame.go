@@ -64,6 +64,25 @@ type Overrides interface {
 	Get(server string) *control.Override
 }
 
+// Configs looks up each server's controller configuration.
+type Configs interface {
+	// Config returns a server's configuration.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Config: the configuration.
+	//   - bool: false for an unknown server.
+	Config(name string) (control.Config, bool)
+
+	// Names returns every server's name in order.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
 // Deps are what the frame draws from.
 type Deps struct {
 	// Users reads preferences.
@@ -79,7 +98,7 @@ type Deps struct {
 	Live *live.Hub
 
 	// Configs holds each server's configuration by name.
-	Configs map[string]control.Config
+	Configs Configs
 }
 
 // Frame builds what every signed-in page shares.
@@ -182,7 +201,7 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 		shell.Resume = c.Path()
 	} else {
 		shell.Stream = "/live"
-		if _, ok := f.deps.Configs[active]; ok {
+		if _, ok := f.deps.Configs.Config(active); ok {
 			shell.Stream += "?server=" + url.QueryEscape(active)
 		}
 	}

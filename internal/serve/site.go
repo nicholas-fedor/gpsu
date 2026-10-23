@@ -42,7 +42,8 @@ type site struct {
 	// app serves the API.
 	app *web.App
 
-	// hub is the servers' live state.
+	// hub is the servers' live state. Servers join it as the fleet adds
+	// them.
 	hub *live.Hub
 
 	// listener is the API's bound listener.
@@ -67,13 +68,14 @@ type site struct {
 //   - tracker: records each server's ticks for the Status page.
 //   - chosen: runs each server's chosen curve. A restore applies it again.
 //   - notifications: keeps the notification targets, or is nil without them.
+//   - servers: the servers gpsu runs.
 //
 // Returns:
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
 	ctx context.Context, cfg *config.Serve, past *history, book overrides.Book, tracker *status.Tracker,
-	chosen *revisions.Service, notifications rest.Notifications,
+	chosen *revisions.Service, notifications rest.Notifications, servers *roster,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
@@ -89,14 +91,13 @@ func (s *Service) openSite(
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
 	}
 
-	servers, names, configs := siteServers(cfg)
-	hub := live.New(servers)
+	hub := live.New(nil)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 	choices := defaults.New(defaults.Config{
 		Store: past.store, Now: s.now, Log: s.log, Longest: cfg.LongestOverride,
 	})
 	boards := dashboards.New(dashboards.Config{
-		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: names,
+		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: servers.Names,
 	})
 	readings := charts.New(charts.Config{
 		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
@@ -116,8 +117,8 @@ func (s *Service) openSite(
 			Users: users.New(users.Config{
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
-			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: configs,
-			Status:    s.statusOf(cfg, past, tracker),
+			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: servers,
+			Status:    s.statusOf(cfg, past, tracker, servers),
 			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, chosen, themes}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
@@ -157,6 +158,18 @@ func (w *site) close(ctx context.Context) {
 	}
 
 	w.done.Wait()
+}
+
+// live returns the API's live state.
+//
+// Returns:
+//   - *live.Hub: the live state, or nil without an API.
+func (w *site) live() *live.Hub {
+	if w == nil {
+		return nil
+	}
+
+	return w.hub
 }
 
 // recorders adds the API's live state to the recorders.
@@ -200,58 +213,21 @@ func (w *site) start(stop context.CancelCauseFunc) {
 //   - cfg: the servers, the listener, and the database.
 //   - past: the database to check.
 //   - tracker: records each server's ticks.
+//   - servers: the servers gpsu runs.
 //
 // Returns:
 //   - *status.Service: the service.
-func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tracker) *status.Service {
-	servers := make([]status.Server, 0, len(cfg.Targets))
-
-	for i := range cfg.Targets {
-		target := &cfg.Targets[i]
-
-		servers = append(servers, status.Server{
-			Connection: status.Connection{}, Name: target.Control.Name, Address: target.Session.Address,
-			Observe: target.Control.Observe,
-		})
-	}
-
+func (s *Service) statusOf(
+	cfg *config.Serve, past *history, tracker *status.Tracker, servers *roster,
+) *status.Service {
 	return status.New(status.Config{
-		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers, Info: status.Info{
+		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers.statuses, Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
 			Driver: string(cfg.Store.Driver), Issuer: issuerOf(cfg.API), Config: cfg.Source,
 			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
 			Local: cfg.API != nil && cfg.API.Local != nil,
 		},
 	})
-}
-
-// siteServers describes the configured servers for the API and the pages.
-//
-// Parameters:
-//   - cfg: the configuration.
-//
-// Returns:
-//   - []live.Server: each server for the live state.
-//   - []string: their names.
-//   - map[string]control.Config: each one's controller configuration by
-//     name.
-func siteServers(cfg *config.Serve) ([]live.Server, []string, map[string]control.Config) {
-	servers := make([]live.Server, 0, len(cfg.Targets))
-	names := make([]string, 0, len(cfg.Targets))
-	configs := make(map[string]control.Config, len(cfg.Targets))
-
-	for i := range cfg.Targets {
-		target := &cfg.Targets[i].Control
-
-		names = append(names, target.Name)
-		configs[target.Name] = *target
-
-		servers = append(servers, live.Server{
-			Name: target.Name, IntervalSeconds: target.Interval.Seconds(), Observe: target.Observe,
-		})
-	}
-
-	return servers, names, configs
 }
 
 // authenticator returns sign-in through the identity provider.

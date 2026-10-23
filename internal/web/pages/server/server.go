@@ -165,6 +165,25 @@ type Curves interface {
 	Unlearn(ctx context.Context, actor revisions.Actor, server string) error
 }
 
+// Configs looks up each server's controller configuration.
+type Configs interface {
+	// Config returns a server's configuration.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Config: the configuration.
+	//   - bool: false for an unknown server.
+	Config(name string) (control.Config, bool)
+
+	// Names returns every server's name in order.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
 // Deps are what a server's page draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -183,7 +202,7 @@ type Deps struct {
 	Live *live.Hub
 
 	// Configs holds each server's configuration by name.
-	Configs map[string]control.Config
+	Configs Configs
 
 	// Widgets draws the history chart.
 	Widgets widgets.Deps
@@ -382,7 +401,7 @@ func (s *Page) server(c fiber.Ctx) error {
 func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 	name := c.Params("name")
 
-	config, ok := s.deps.Configs[name]
+	config, ok := s.deps.Configs.Config(name)
 	if !ok {
 		return frame.Page{}, serverUI.View{}, fiber.ErrNotFound
 	}

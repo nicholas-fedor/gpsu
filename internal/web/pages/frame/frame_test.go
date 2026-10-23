@@ -69,7 +69,7 @@ func serve(t *testing.T, preferences *users.Preferences, target string) (int, st
 
 	shared := New(Deps{
 		Users: people, Overrides: overrides, Themes: themes, Live: live.New([]live.Server{{Name: "r730xd"}}),
-		Configs: map[string]control.Config{"r730xd": {Name: "r730xd"}},
+		Configs: control.Configs{"r730xd": {Name: "r730xd"}},
 	})
 	caller := users.Caller{
 		Access: access.DefaultPolicy(auth.RoleViewer), Via: users.ViaBrowser, LoginID: "login", TokenID: "",

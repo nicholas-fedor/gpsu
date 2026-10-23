@@ -52,7 +52,7 @@ var errBadDraft = fiber.NewError(fiber.StatusBadRequest, "the dashboard being ed
 //     with as many as it may have, or a failed statement.
 func (s *Page) create(c fiber.Ctx) error {
 	created, err := s.deps.Dashboards.Create(c.Context(), boardCaller(c), dashboards.Draft{
-		Name: newName, Layout: dashboards.Default(s.deps.Servers), Shared: false,
+		Name: newName, Layout: dashboards.Default(s.deps.Servers()), Shared: false,
 	})
 
 	switch {
@@ -213,7 +213,7 @@ func (s *Page) step(c fiber.Ctx) error {
 	case "save":
 		return s.save(c, stored.ID, &draft)
 	case "reset":
-		draft.Layout = dashboards.Default(s.deps.Servers)
+		draft.Layout = dashboards.Default(s.deps.Servers())
 	case "left", "right", "remove":
 		draft.Layout.Widgets = arrange(draft.Layout.Widgets, op, target)
 	case "add", "edit", "pick", "apply":

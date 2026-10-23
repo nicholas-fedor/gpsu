@@ -108,3 +108,29 @@ func TestLiveSubscribeCatchesUp(t *testing.T) {
 	second := <-samples
 	assert.Equal(t, "r720", second.Server)
 }
+
+// TestLiveJoinLeave covers servers that join and leave while gpsu runs. They
+// stay in name order. A server that joins again replaces itself. A server
+// that leaves takes its latest sample with it.
+func TestLiveJoinLeave(t *testing.T) {
+	t.Parallel()
+
+	live := New(nil)
+	live.Join(Server{Name: "r730xd", IntervalSeconds: 5, Observe: false})
+	live.Join(Server{Name: "r720", IntervalSeconds: 5, Observe: false})
+	live.Join(Server{Name: "r730xd", IntervalSeconds: 10, Observe: true})
+
+	assert.Equal(t, []Server{
+		{Name: "r720", IntervalSeconds: 5, Observe: false}, {Name: "r730xd", IntervalSeconds: 10, Observe: true},
+	}, live.Servers())
+
+	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
+	live.Leave("r720")
+
+	_, ok := live.Server("r720")
+	assert.False(t, ok)
+
+	_, ok = live.Latest("r720")
+	assert.False(t, ok)
+	assert.Len(t, live.Servers(), 1)
+}

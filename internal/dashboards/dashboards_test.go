@@ -66,7 +66,7 @@ func newFixture(t *testing.T) *fixture {
 
 	return &fixture{
 		service: New(Config{
-			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
+			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: func() []string { return []string{"r730xd"} },
 		}),
 		store:  database,
 		access: roles,

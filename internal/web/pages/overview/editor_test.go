@@ -88,12 +88,12 @@ func TestEditorEdit(t *testing.T) {
 func TestBlankWidget(t *testing.T) {
 	t.Parallel()
 
-	page := New(Deps{Servers: []string{"r730xd"}})
+	page := New(Deps{Servers: func() []string { return []string{"r730xd"} }})
 	assert.Equal(t, "r730xd", page.blankWidget(access.DefaultPolicy(auth.RoleViewer)).Server)
 	assert.Equal(t, access.RangeDay, page.blankWidget(access.DefaultPolicy(auth.RoleViewer)).Range)
 
 	limited := access.DefaultPolicy(auth.RoleViewer)
 	limited.LongestRange = access.RangeHour
 	assert.Equal(t, access.RangeHour, page.blankWidget(limited).Range)
-	assert.Empty(t, New(Deps{}).blankWidget(limited).Server)
+	assert.Empty(t, New(Deps{Servers: func() []string { return nil }}).blankWidget(limited).Server)
 }

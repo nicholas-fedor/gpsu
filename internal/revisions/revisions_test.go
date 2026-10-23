@@ -5,8 +5,10 @@ package revisions
 
 import (
 	"context"
+	"maps"
 	"math"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -121,6 +123,31 @@ type fixture struct {
 	log logger
 }
 
+// configuredCurves are each server's configured curve by name.
+type configuredCurves map[string]curve.Curve
+
+// Configured returns a server's configured curve.
+//
+// Parameters:
+//   - server: the server's name.
+//
+// Returns:
+//   - curve.Curve: the curve.
+//   - bool: false for an unknown server.
+func (c configuredCurves) Configured(server string) (curve.Curve, bool) {
+	found, ok := c[server]
+
+	return found, ok
+}
+
+// Names returns every server's name in order.
+//
+// Returns:
+//   - []string: the names.
+func (c configuredCurves) Names() []string {
+	return slices.Sorted(maps.Keys(c))
+}
+
 // newService returns a service over a new store.
 //
 // Parameters:
@@ -140,7 +167,7 @@ func newService(t *testing.T) *fixture {
 
 	return &fixture{
 		service: New(Config{
-			Store: database, Apply: controllers, Configured: map[string]curve.Curve{server: configured},
+			Store: database, Apply: controllers, Servers: configuredCurves{server: configured},
 			Now: func() time.Time { return now }, Log: log,
 		}),
 		database: database, controllers: controllers, log: log,

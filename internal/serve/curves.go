@@ -6,7 +6,6 @@ package serve
 import (
 	"fmt"
 
-	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
@@ -15,9 +14,8 @@ import (
 
 // curveTargets runs the chosen curves on the controllers.
 type curveTargets struct {
-	// controllers are the controllers by server name. They are set once they
-	// are built.
-	controllers map[string]*control.Controller
+	// servers finds each server's controller.
+	servers *roster
 }
 
 var _ revisions.Applier = (*curveTargets)(nil)
@@ -33,7 +31,7 @@ var _ revisions.Applier = (*curveTargets)(nil)
 //   - error: [control.ErrCurve] for a curve the policy cannot run, or a
 //     server without a controller.
 func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
-	controller, ok := t.controllers[server]
+	controller, ok := t.servers.controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}
@@ -46,62 +44,35 @@ func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
 	return nil
 }
 
-// curves returns the service that runs each server's chosen curve. It also
-// returns what the service runs them on. The controllers join once they are
-// built.
+// curves returns the service that runs each server's chosen curve.
 //
 // Parameters:
-//   - cfg: the servers.
 //   - past: the database that keeps the revisions.
+//   - servers: the servers gpsu runs.
 //
 // Returns:
 //   - *revisions.Service: the service.
-//   - *curveTargets: what it runs the curves on.
-func (s *Service) curves(cfg *config.Serve, past *history) (*revisions.Service, *curveTargets) {
-	targets := &curveTargets{controllers: nil}
-
+func (s *Service) curves(past *history, servers *roster) *revisions.Service {
 	return revisions.New(revisions.Config{
-		Store: past.store, Apply: targets, Configured: configuredCurves(cfg.Targets), Now: s.now, Log: s.log,
-	}), targets
+		Store: past.store, Apply: &curveTargets{servers: servers}, Servers: servers, Now: s.now, Log: s.log,
+	})
 }
 
 // learner returns the learner that proposes curves for the servers that
 // learn.
 //
 // Parameters:
-//   - cfg: the servers and learning's configuration.
-//   - past: the database whose ticks it learns from.
-//   - chosen: keeps the curves it proposes.
+//   - cfg: learning's settings.
+//   - past: the database learning reads.
+//   - chosen: keeps the curves learning proposes.
+//   - servers: the servers gpsu runs.
 //
 // Returns:
 //   - *learn.Learner: the learner.
-func (s *Service) learner(cfg *config.Serve, past *history, chosen *revisions.Service) *learn.Learner {
-	servers := make(map[string]learn.Server, len(cfg.Targets))
-	for i := range cfg.Targets {
-		target := &cfg.Targets[i].Control
-
-		servers[target.Name] = learn.Server{Limits: target.Limits, Interval: target.Interval}
-	}
-
+func (s *Service) learner(cfg *config.Serve, past *history, chosen *revisions.Service, servers *roster) *learn.Learner {
 	return learn.New(learn.Config{
 		Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: servers, Target: cfg.Learning.Target,
 		Margin: cfg.Learning.Margin, Step: cfg.Learning.Step, Window: cfg.Learning.Window,
 		MinWindows: cfg.Learning.MinWindows,
 	})
-}
-
-// configuredCurves returns each server's curve from the configuration.
-//
-// Parameters:
-//   - targets: the servers.
-//
-// Returns:
-//   - map[string]curve.Curve: the curves by server name.
-func configuredCurves(targets []config.Target) map[string]curve.Curve {
-	configured := make(map[string]curve.Curve, len(targets))
-	for i := range targets {
-		configured[targets[i].Control.Name] = targets[i].Control.Policy.Curve
-	}
-
-	return configured
 }

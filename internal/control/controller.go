@@ -225,13 +225,9 @@ var (
 //   - *Controller: the controller.
 //   - error: [ErrConfig] for an invalid configuration.
 func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controller, error) {
-	err := errors.Join(cfg.Policy.Validate(), cfg.Limits.Validate(), cfg.Sensors.Validate())
-	if err == nil && cfg.Interval <= 0 {
-		err = fmt.Errorf("%w: %s", errInterval, cfg.Interval)
-	}
-
+	err := cfg.Validate()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrConfig, cfg.Name, err)
+		return nil, err
 	}
 
 	return &Controller{
@@ -246,6 +242,24 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		released: nil,
 		cfg:      *cfg,
 	}, nil
+}
+
+// Validate checks a controller configuration. Its policy, limits, sensors,
+// and interval must all be usable.
+//
+// Returns:
+//   - error: [ErrConfig] naming the server and the first problems.
+func (c *Config) Validate() error {
+	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate())
+	if err == nil && c.Interval <= 0 {
+		err = fmt.Errorf("%w: %s", errInterval, c.Interval)
+	}
+
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrConfig, c.Name, err)
+	}
+
+	return nil
 }
 
 // Curve returns the curve the controller runs.

@@ -165,3 +165,30 @@ func TestHandler(t *testing.T) {
 	assert.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Contains(t, string(body), `gpsu_fan_rpm{fan="Fan1",server="r730xd"} 3600`)
 }
+
+// TestRecorderForget covers a server that left. Its series go. Another
+// server's stay.
+func TestRecorderForget(t *testing.T) {
+	t.Parallel()
+
+	registry := prometheus.NewRegistry()
+	recorder := New(registry)
+	recorder.Record("r730xd", new(manualSample()))
+	recorder.Record("r720", new(manualSample()))
+
+	recorder.Forget("r730xd")
+
+	families, err := registry.Gather()
+	require.NoError(t, err)
+
+	for _, family := range families {
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				assert.False(t, label.GetName() == "server" && label.GetValue() == "r730xd",
+					"%s still has a series for r730xd", family.GetName())
+			}
+		}
+	}
+
+	assert.NotEmpty(t, families)
+}

@@ -130,7 +130,7 @@ func TestStartNotificationsNone(t *testing.T) {
 
 	running.recorder.Record("a", nil)
 	running.sink.Notify(notify.Event{})
-	running.stop(nil)
+	running.stop(nil, 0)
 }
 
 // TestStartNotificationsFails covers a target that cannot be used.
@@ -185,11 +185,11 @@ func TestStartNotificationsStored(t *testing.T) {
 	_, err = first.manager.Create(t.Context(), "sam",
 		&notify.Draft{URL: url, Name: "phone", MinSeverity: notify.SeverityInfo, Enabled: true})
 	require.NoError(t, err)
-	first.stop(nil)
+	first.stop(nil, 0)
 
 	second, err := fix.service.startNotifications(t.Context(), &cfg, database)
 	require.NoError(t, err)
-	second.stop(nil)
+	second.stop(nil, 0)
 
 	views := second.manager.List()
 	require.Len(t, views, 1)

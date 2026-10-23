@@ -33,8 +33,8 @@ type Config struct {
 	// Log records failures to write the audit log.
 	Log control.Logger
 
-	// Servers are the servers gpsu controls.
-	Servers []string
+	// Servers returns the servers gpsu controls.
+	Servers func() []string
 }
 
 // Dashboard is a dashboard as one user sees it.
@@ -378,7 +378,7 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 func (s *Service) builtIn() Dashboard {
 	return Dashboard{
 		Created: time.Time{}, Updated: time.Time{}, ID: DefaultID, Owner: "", Name: "Overview",
-		Layout: Default(s.cfg.Servers), Shared: true, Editable: false,
+		Layout: Default(s.cfg.Servers()), Shared: true, Editable: false,
 	}
 }
 
@@ -435,7 +435,7 @@ func (s *Service) encode(draft *Draft, limits access.Limits) (string, error) {
 		draft.Layout.Widgets = []Widget{}
 	}
 
-	err := draft.Layout.validate(s.cfg.Servers, limits.WidgetsPerDashboard, limits.SeriesPerChart)
+	err := draft.Layout.validate(s.cfg.Servers(), limits.WidgetsPerDashboard, limits.SeriesPerChart)
 	if err != nil {
 		return "", err
 	}

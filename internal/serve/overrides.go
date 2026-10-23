@@ -23,9 +23,8 @@ type overrideBook struct {
 	// now returns the current time.
 	now func() time.Time
 
-	// controllers are the controllers by server name. They are set once they
-	// are built.
-	controllers map[string]*control.Controller
+	// servers finds each server's controller.
+	servers *roster
 }
 
 // Log keys of overrides.
@@ -48,7 +47,7 @@ var errUnknownServer = errors.New("serve: unknown server")
 // Returns:
 //   - error: errUnknownServer, or a failure to store the change.
 func (b *overrideBook) Clear(ctx context.Context, server string) error {
-	controller, ok := b.controllers[server]
+	controller, ok := b.servers.controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}
@@ -73,7 +72,7 @@ func (b *overrideBook) Clear(ctx context.Context, server string) error {
 // Returns:
 //   - *control.Override: the override, or nil for none or one that expired.
 func (b *overrideBook) Get(server string) *control.Override {
-	controller, ok := b.controllers[server]
+	controller, ok := b.servers.controller(server)
 	if !ok {
 		return nil
 	}
@@ -96,7 +95,7 @@ func (b *overrideBook) Get(server string) *control.Override {
 // Returns:
 //   - error: errUnknownServer, [control.ErrOverride], or a failure to store it.
 func (b *overrideBook) Set(ctx context.Context, server string, override *control.Override) error {
-	controller, ok := b.controllers[server]
+	controller, ok := b.servers.controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}
@@ -117,33 +116,37 @@ func (b *overrideBook) Set(ctx context.Context, server string, override *control
 	return nil
 }
 
-// restore applies the stored overrides that have not expired.
+// restore applies a server's stored override when it has not expired.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - log: records each override restored and a failure to read them.
-func (b *overrideBook) restore(ctx context.Context, log control.Logger) {
+//   - log: records the override restored and a failure to read it.
+//   - server: the server's name.
+func (b *overrideBook) restore(ctx context.Context, log control.Logger, server string) {
 	stored, err := b.store.Overrides(ctx, b.now())
 	if err != nil {
-		log.Warn(ctx, "Restoring overrides failed", keyError, err)
+		log.Warn(ctx, "Restoring overrides failed", keyServer, server, keyError, err)
 
 		return
 	}
 
-	for server, override := range stored {
-		controller, ok := b.controllers[server]
-		if !ok {
-			continue
-		}
-
-		err = controller.SetOverride(&override)
-		if err != nil {
-			log.Warn(ctx, "Restoring an override failed", keyServer, server, keyError, err)
-
-			continue
-		}
-
-		log.Info(ctx, "Override restored", keyServer, server, keyKind, string(override.Kind),
-			keyExpires, override.Expires)
+	override, ok := stored[server]
+	if !ok {
+		return
 	}
+
+	controller, ok := b.servers.controller(server)
+	if !ok {
+		return
+	}
+
+	err = controller.SetOverride(&override)
+	if err != nil {
+		log.Warn(ctx, "Restoring an override failed", keyServer, server, keyError, err)
+
+		return
+	}
+
+	log.Info(ctx, "Override restored", keyServer, server, keyKind, string(override.Kind),
+		keyExpires, override.Expires)
 }

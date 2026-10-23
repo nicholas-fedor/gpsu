@@ -145,6 +145,31 @@ func Handler(gatherer prometheus.Gatherer) http.Handler {
 	return promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{})
 }
 
+// Forget deletes every series of a server. A server that left then leaves no
+// stale gauge behind.
+//
+// Parameters:
+//   - server: the server's name.
+func (r *Recorder) Forget(server string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	labels := prometheus.Labels{labelServer: server}
+
+	for _, gauge := range []*prometheus.GaugeVec{
+		r.temperature, r.fanRPM, r.powerWatts, r.controlTemp, r.policyPercent, r.targetPercent, r.mode,
+		r.observe, r.lastTick, r.lastSuccess,
+	} {
+		gauge.DeletePartialMatch(labels)
+	}
+
+	for _, counter := range []*prometheus.CounterVec{r.readErrors, r.sendErrors, r.handoffs} {
+		counter.DeletePartialMatch(labels)
+	}
+
+	delete(r.modes, server)
+}
+
 // Record updates the metrics from one sample. Sensors and fans that did not
 // read in this sample lose their series.
 //

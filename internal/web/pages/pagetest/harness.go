@@ -43,7 +43,7 @@ type Harness struct {
 	Frame *frame.Frame
 
 	// Configs holds Server's configuration.
-	Configs map[string]control.Config
+	Configs control.Configs
 
 	// Caller is who every request comes from.
 	Caller users.Caller
@@ -144,7 +144,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 	harness := &Harness{
 		App: fiber.New(), Users: mocks.NewMockUsers(t),
 		Hub:   live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Observe: false}}),
-		Frame: nil, Configs: map[string]control.Config{Server: Config()},
+		Frame: nil, Configs: control.Configs{Server: Config()},
 		Caller: users.Caller{
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
 			User: users.User{

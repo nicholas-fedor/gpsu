@@ -160,6 +160,18 @@ func (w *Watch) Expect(server string, interval time.Duration, now time.Time) {
 	state.interval, state.lastTick = interval, now
 }
 
+// Forget stops watching a server. A server that left is then never
+// reported silent.
+//
+// Parameters:
+//   - server: the server's name.
+func (w *Watch) Forget(server string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	delete(w.servers, server)
+}
+
 // Record reads one tick's sample. It only compares and queues. It never
 // slows the tick.
 //

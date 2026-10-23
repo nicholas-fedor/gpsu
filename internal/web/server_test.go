@@ -20,6 +20,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -88,7 +89,7 @@ func newApp(t *testing.T) (*App, recorder) {
 		Overrides: nil, Users: users.New(users.Config{
 			Access: roles, Store: database, Now: time.Now, Log: log, SessionLifetime: time.Hour,
 		}),
-		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil), Configs: nil, PublicURL: public,
+		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil), Configs: control.Configs{}, PublicURL: public,
 		TrustedProxies: nil, Themes: theme.New(theme.Config{Store: database, Log: log, Now: time.Now}),
 	}), log
 }

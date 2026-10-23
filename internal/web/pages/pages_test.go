@@ -97,7 +97,7 @@ func TestRegister(t *testing.T) {
 	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
 	deps := Deps{
 		Users: people, Access: mocks.NewMockAccess(t), Status: mocks.NewMockStatus(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
-		Live: hub, Configs: map[string]control.Config{pagetest.Server: pagetest.Config()}, Defaults: choices,
+		Live: hub, Configs: control.Configs{pagetest.Server: pagetest.Config()}, Defaults: choices,
 		Curves: running, Themes: themes,
 	}
 	caller := users.Caller{

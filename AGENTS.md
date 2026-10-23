@@ -84,6 +84,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `tools/docgen` writes the CLI reference from `cmd.DocRoot`. It is part of the main module. Its templates are embedded.
 - `internal/util` holds small generic helpers that belong to no domain such as `ParsePositiveDuration`.
 - `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues. It therefore never slows a tick.
+- `internal/fleet` runs a controller for each server while gpsu runs. Servers join, change, and leave without a restart. A server that leaves hands its fans back first. What holds per-server state observes the fleet. Everything else looks servers up through it when it needs them.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It slows usernames that keep failing.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.

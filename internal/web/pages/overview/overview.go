@@ -133,8 +133,8 @@ type Deps struct {
 	// Defaults say how long handing all to the iDRAC lasts.
 	Defaults Defaults
 
-	// Servers are the names of the servers gpsu controls in order.
-	Servers []string
+	// Servers returns the names of the servers gpsu controls in order.
+	Servers func() []string
 }
 
 // Page serves the Overview.
@@ -232,9 +232,10 @@ func (s *Page) board(
 //   - overviewUI.Fleet: the fleet.
 //   - error: a failed query.
 func (s *Page) fleet(ctx context.Context, view *frame.Page) (overviewUI.Fleet, error) {
-	fleet := overviewUI.Fleet{HandAll: "", Servers: make([]ui.ControlView, 0, len(s.deps.Servers))}
+	servers := s.deps.Servers()
+	fleet := overviewUI.Fleet{HandAll: "", Servers: make([]ui.ControlView, 0, len(servers))}
 
-	for _, server := range s.deps.Servers {
+	for _, server := range servers {
 		fleet.Servers = append(fleet.Servers, s.deps.Frame.Control(server).View(server))
 	}
 

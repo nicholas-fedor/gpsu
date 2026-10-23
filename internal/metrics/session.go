@@ -81,6 +81,16 @@ func NewInstruments(registerer prometheus.Registerer) *Instruments {
 	return &Instruments{duration: duration, errors: errorCount}
 }
 
+// Forget deletes every IPMI series of a server.
+//
+// Parameters:
+//   - server: the server's name.
+func (i *Instruments) Forget(server string) {
+	labels := prometheus.Labels{labelServer: server}
+	i.duration.DeletePartialMatch(labels)
+	i.errors.DeletePartialMatch(labels)
+}
+
 // Instrument wraps a server's session so its requests are measured.
 //
 // Parameters:

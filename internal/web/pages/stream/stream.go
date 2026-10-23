@@ -43,6 +43,25 @@ type Dashboards interface {
 	Get(ctx context.Context, caller dashboards.Caller, id string) (dashboards.Dashboard, error)
 }
 
+// Configs looks up each server's controller configuration.
+type Configs interface {
+	// Config returns a server's configuration.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Config: the configuration.
+	//   - bool: false for an unknown server.
+	Config(name string) (control.Config, bool)
+
+	// Names returns every server's name in order.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
 // Deps are what the stream draws from.
 type Deps struct {
 	// Dashboards reads the open dashboard. Without it, the stream leaves
@@ -56,7 +75,7 @@ type Deps struct {
 	Live *live.Hub
 
 	// Configs holds each server's configuration by name.
-	Configs map[string]control.Config
+	Configs Configs
 
 	// Widgets are what the open page's charts and values draw from.
 	Widgets widgets.Deps
@@ -233,7 +252,7 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 		AsOf: frame.AsOf(sample.Time, &open.preferences), Tiles: nil,
 	}
 
-	config, own := s.deps.Configs[sample.Server]
+	config, own := s.deps.Configs.Config(sample.Server)
 
 	own = own && sample.Server == open.server
 

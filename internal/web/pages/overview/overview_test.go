@@ -58,7 +58,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 
 	New(Deps{
 		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: h.defaults,
-		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil}, Servers: []string{pagetest.Server},
+		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil}, Servers: func() []string { return []string{pagetest.Server} },
 	}).Register(h.page.Router())
 
 	return h

@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
 	"sync"
 	"time"
 
@@ -33,9 +32,13 @@ type alerts struct {
 	// configuration has no notifications block.
 	manager *notify.Manager
 
-	// stop says whether any controller failed to hand fan control back. It
-	// says gpsu stopped. It sends what is queued and returns once done.
-	stop func(controllers map[string]*control.Controller)
+	// watch reports servers that stop ticking, or is nil without targets.
+	watch *notify.Watch
+
+	// stop says which servers failed to hand fan control back. It says gpsu
+	// stopped watching some number of servers. It sends what is queued and
+	// returns once done.
+	stop func(released map[string]error, servers int)
 }
 
 // quiet is a recorder and sink that does nothing. A daemon without targets
@@ -91,7 +94,7 @@ func (quiet) Record(string, *control.Sample) {}
 func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, database *store.Store) (alerts, error) {
 	if cfg.Notifications == nil {
 		return alerts{
-			recorder: quiet{}, sink: quiet{}, manager: nil, stop: func(map[string]*control.Controller) {},
+			recorder: quiet{}, sink: quiet{}, manager: nil, watch: nil, stop: func(map[string]error, int) {},
 		}, nil
 	}
 
@@ -117,9 +120,6 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 	}
 
 	watch := notify.NewWatch(notifier, linkTo(cfg))
-	for i := range cfg.Targets {
-		watch.Expect(cfg.Targets[i].Control.Name, cfg.Targets[i].Control.Interval, s.now())
-	}
 
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 
@@ -131,17 +131,13 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 	notifier.Notify(s.lifecycle("gpsu started", "Watching "+util.Counted(len(cfg.Targets), "server")+"."))
 
 	return alerts{
-		recorder: watch, sink: notifier, manager: manager,
-		stop: func(controllers map[string]*control.Controller) {
-			for name, controller := range controllers {
-				err := controller.ReleaseErr()
-				if err != nil {
-					notifier.Notify(notify.NotHandedBack(name, err, s.now()))
-				}
+		recorder: watch, sink: notifier, manager: manager, watch: watch,
+		stop: func(released map[string]error, servers int) {
+			for name, err := range released {
+				notifier.Notify(notify.NotHandedBack(name, err, s.now()))
 			}
 
-			watched := strconv.Itoa(len(cfg.Targets))
-			notifier.Notify(s.lifecycle("gpsu stopped", "It stopped watching "+watched+" servers."))
+			notifier.Notify(s.lifecycle("gpsu stopped", "It stopped watching "+util.Counted(servers, "server")+"."))
 			cancel()
 			running.Wait()
 		},

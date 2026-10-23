@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,6 +74,31 @@ type book struct {
 
 	// mu guards overrides.
 	mu sync.Mutex
+}
+
+// configuredCurves are each server's configured curve by name.
+type configuredCurves map[string]curve.Curve
+
+// Configured returns a server's configured curve.
+//
+// Parameters:
+//   - server: the server's name.
+//
+// Returns:
+//   - curve.Curve: the curve.
+//   - bool: false for an unknown server.
+func (c configuredCurves) Configured(server string) (curve.Curve, bool) {
+	found, ok := c[server]
+
+	return found, ok
+}
+
+// Names returns every server's name in order.
+//
+// Returns:
+//   - []string: the names.
+func (c configuredCurves) Names() []string {
+	return slices.Sorted(maps.Keys(c))
 }
 
 // running records the curve each server runs in place of the daemon's
@@ -261,7 +287,7 @@ func newSite(t *testing.T) *site {
 	runs := &running{curves: map[string]curve.Curve{}, mu: sync.Mutex{}}
 	chosen := revisions.New(revisions.Config{
 		Store: database, Apply: runs, Now: time.Now, Log: discard{},
-		Configured: map[string]curve.Curve{"r730xd": {{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}},
+		Servers: configuredCurves{"r730xd": {{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}},
 	})
 
 	tracker := status.NewTracker(time.Now)
@@ -281,7 +307,7 @@ func newSite(t *testing.T) *site {
 			Store: database, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
 		}),
 		Dashboards: dashboards.New(dashboards.Config{
-			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: []string{"r730xd"},
+			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: func() []string { return []string{"r730xd"} },
 		}),
 		History: database,
 		Overrides: overrides.New(overrides.Config{
@@ -295,10 +321,10 @@ func newSite(t *testing.T) *site {
 		Themes: theme.New(theme.Config{Store: database, Log: discard{}, Now: time.Now}),
 		Status: status.New(status.Config{
 			Tracker: tracker, Database: database, Now: time.Now,
-			Servers: []status.Server{{Name: "r730xd", Address: "192.0.2.120"}},
+			Servers: func() []status.Server { return []status.Server{{Name: "r730xd", Address: "192.0.2.120"}} },
 			Info:    status.Info{Version: "test", Driver: "sqlite", Config: "servers:\n  - name: r730xd\n"},
 		}),
-		Configs: map[string]control.Config{"r730xd": {
+		Configs: control.Configs{"r730xd": {
 			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
 			Policy: control.Policy{HandoffControlTemp: 75},
 		}},

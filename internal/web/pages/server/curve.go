@@ -150,7 +150,7 @@ func (s *Page) unpinCurve(c fiber.Ctx) error {
 //   - error: a 403 or 404, or a failed statement.
 func (s *Page) changeCurve(c fiber.Ctx, change func(actor revisions.Actor, name string) error) error {
 	name := c.Params("name")
-	if _, ok := s.deps.Configs[name]; !ok {
+	if _, ok := s.deps.Configs.Config(name); !ok {
 		return fiber.ErrNotFound
 	}
 

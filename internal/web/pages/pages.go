@@ -4,9 +4,6 @@
 package pages
 
 import (
-	"maps"
-	"slices"
-
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -95,6 +92,25 @@ type Themes interface {
 	settings.Themes
 }
 
+// Configs looks up each server's controller configuration.
+type Configs interface {
+	// Config returns a server's configuration.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Config: the configuration.
+	//   - bool: false for an unknown server.
+	Config(name string) (control.Config, bool)
+
+	// Names returns every server's name in order.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
 // Deps are what the pages draw from.
 type Deps struct {
 	// Users reads preferences and names.
@@ -144,7 +160,7 @@ type Deps struct {
 	Live *live.Hub
 
 	// Configs holds each server's configuration by name.
-	Configs map[string]control.Config
+	Configs Configs
 
 	// BackupPlan is when backups are made and how many stay.
 	BackupPlan BackupPlan
@@ -181,11 +197,9 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Events: s.deps.History}
 	routes := frame.NewRouter(router, guards...)
 
-	names := slices.Sorted(maps.Keys(s.deps.Configs))
-
 	overview.New(overview.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Defaults: s.deps.Defaults,
-		Servers: names,
+		Servers: s.deps.Configs.Names,
 	}).Register(routes)
 	server.New(server.Deps{
 		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
@@ -208,6 +222,6 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
 	}).Register(routes)
 	audit.New(audit.Deps{
-		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: names,
+		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: s.deps.Configs.Names,
 	}).Register(routes)
 }

@@ -4,6 +4,8 @@
 package live
 
 import (
+	"cmp"
+	"slices"
 	"sync"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -19,10 +21,10 @@ type Hub struct {
 	// belongs to.
 	subscribers map[chan Sample]string
 
-	// servers are the controlled servers in configuration order.
+	// servers are the controlled servers in name order.
 	servers []Server
 
-	// mu guards latest, subscribers, and closed.
+	// mu guards latest, subscribers, servers, and closed.
 	mu sync.RWMutex
 
 	// closed reports that Close ran. No stream may then subscribe.
@@ -110,6 +112,20 @@ func (h *Hub) Disconnect(subject string) {
 	}
 }
 
+// Join adds a server or replaces one of the same name. The servers stay in
+// name order.
+//
+// Parameters:
+//   - server: the server.
+func (h *Hub) Join(server Server) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.servers = slices.DeleteFunc(h.servers, func(known Server) bool { return known.Name == server.Name })
+	h.servers = append(h.servers, server)
+	slices.SortFunc(h.servers, func(a, b Server) int { return cmp.Compare(a.Name, b.Name) })
+}
+
 // Latest returns a server's latest sample.
 //
 // Parameters:
@@ -125,6 +141,18 @@ func (h *Hub) Latest(server string) (Sample, bool) {
 	sample, ok := h.latest[server]
 
 	return sample, ok
+}
+
+// Leave removes a server and its latest sample.
+//
+// Parameters:
+//   - name: the server's name.
+func (h *Hub) Leave(name string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.servers = slices.DeleteFunc(h.servers, func(known Server) bool { return known.Name == name })
+	delete(h.latest, name)
 }
 
 // Record keeps a sample as its server's latest and offers it to every event
@@ -158,6 +186,9 @@ func (h *Hub) Record(server string, sample *control.Sample) {
 //   - Server: the server.
 //   - bool: false for a name gpsu does not control.
 func (h *Hub) Server(name string) (Server, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
 	for _, server := range h.servers {
 		if server.Name == name {
 			return server, true
@@ -172,7 +203,10 @@ func (h *Hub) Server(name string) (Server, bool) {
 // Returns:
 //   - []Server: the servers, in configuration order.
 func (h *Hub) Servers() []Server {
-	return h.servers
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	return slices.Clone(h.servers)
 }
 
 // Subscribe opens an event stream's channel of samples. It starts with each

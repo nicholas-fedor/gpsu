@@ -130,7 +130,7 @@ type Deps struct {
 	Live *live.Hub
 
 	// Configs holds each server's configuration by name.
-	Configs map[string]control.Config
+	Configs pages.Configs
 
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL

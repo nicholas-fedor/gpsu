@@ -6,8 +6,6 @@ package server
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,7 +68,7 @@ func (s *Page) activeOverride(view *frame.Page, server string) *serverUI.ActiveO
 //     to store the change.
 func (s *Page) endOverride(c fiber.Ctx) error {
 	name := c.Params("name")
-	if _, ok := s.deps.Configs[name]; !ok {
+	if _, ok := s.deps.Configs.Config(name); !ok {
 		return fiber.ErrNotFound
 	}
 
@@ -96,7 +94,7 @@ func (s *Page) endOverride(c fiber.Ctx) error {
 //   - error: a 403 for a role that may not hand off, the servers that could
 //     not be handed off, or a failure to redirect.
 func (s *Page) handAll(c fiber.Ctx) error {
-	err := s.deps.Overrides.HandAll(c.Context(), actorOf(c), slices.Sorted(maps.Keys(s.deps.Configs)))
+	err := s.deps.Overrides.HandAll(c.Context(), actorOf(c), s.deps.Configs.Names())
 	if errors.Is(err, overrides.ErrForbidden) {
 		return authz.ErrForbidden
 	}
@@ -173,7 +171,7 @@ func (s *Page) serverError(c fiber.Ctx, cause error) error {
 //     to store it.
 func (s *Page) setOverride(c fiber.Ctx) error {
 	name := c.Params("name")
-	if _, ok := s.deps.Configs[name]; !ok {
+	if _, ok := s.deps.Configs.Config(name); !ok {
 		return fiber.ErrNotFound
 	}
 

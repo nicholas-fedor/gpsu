@@ -16,11 +16,11 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
-	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -68,18 +68,6 @@ type Service struct {
 
 // recorders passes every sample to each recorder.
 type recorders []control.Recorder
-
-// monitors are what observe the controllers.
-type monitors struct {
-	// record receives every sample.
-	record control.Recorder
-
-	// tracker records each server's ticks for readiness and status.
-	tracker *status.Tracker
-
-	// ipmi measures each server's IPMI requests.
-	ipmi *metrics.Instruments
-}
 
 // Log keys.
 const (
@@ -162,25 +150,6 @@ func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
 	return s.runDaemon(ctx, cfg)
 }
 
-// adopt hands the built controllers to what drives them. Each runs its
-// chosen curve and its stored override from the first tick.
-//
-// Parameters:
-//   - ctx: cancellation for applying.
-//   - controllers: the controllers by server name.
-//   - book: keeps the overrides.
-//   - targets: where curves are applied.
-//   - chosen: runs each server's chosen curve.
-func (s *Service) adopt(
-	ctx context.Context, controllers map[string]*control.Controller, book *overrideBook, targets *curveTargets,
-	chosen *revisions.Service,
-) {
-	book.controllers, targets.controllers = controllers, controllers
-
-	chosen.Apply(ctx)
-	book.restore(ctx, s.log)
-}
-
 // backups returns the backup service.
 //
 // Parameters:
@@ -223,68 +192,56 @@ func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	}
 }
 
-// controllers builds one controller per target. Each has its session
-// measured and its ticks tracked.
+// fleetOf gives the roster the fleet that runs every server's controller. It
+// then adds the configured servers. The roster answers before the first
+// server joins. Each server's session is measured. Each controller's samples
+// reach the recorders and the server's metrics. A panic stops the daemon.
 //
 // Parameters:
-//   - targets: the servers.
-//   - watch: what observes the controllers.
+//   - ctx: carries values for logging a panic.
+//   - stop: stops the daemon with a cause.
+//   - cfg: the configured servers.
+//   - registry: holds the metrics.
+//   - servers: the roster that gets the fleet.
+//   - observer: keeps what is held for each server in step.
+//   - record: the other recorders.
 //
 // Returns:
-//   - map[string]*control.Controller: the controllers by server name.
-//   - error: a configuration a controller rejects.
-func (s *Service) controllers(targets []config.Target, watch monitors) (map[string]*control.Controller, error) {
-	controllers := make(map[string]*control.Controller, len(targets))
+//   - error: a server the fleet refuses.
+func (s *Service) fleetOf(
+	ctx context.Context, stop context.CancelCauseFunc, cfg *config.Serve, registry *prometheus.Registry,
+	servers *roster, observer *members, record recorders,
+) error {
+	meters, ipmi := metrics.New(registry), metrics.NewInstruments(registry)
 
-	for i := range targets {
-		target := &targets[i]
+	observer.meters, observer.ipmi = meters, ipmi
 
-		name := target.Control.Name
-		session := watch.ipmi.Instrument(name, s.dial(target.Session))
+	servers.fleet = fleet.New(fleet.Config{
+		Connect: func(spec *fleet.Spec) control.Session {
+			return ipmi.Instrument(spec.Control.Name, s.dial(spec.Session))
+		},
+		Log: s.log, Recorder: append(recorders{meters}, record...), Observers: []fleet.Observer{observer},
+		Panicked: func(err error) {
+			s.log.Warn(ctx, "Controller panicked, stopping every controller", keyPanic, err)
+			stop(fmt.Errorf("%w: %w", ErrPanic, err))
+		},
+	})
 
-		controller, err := control.New(&target.Control, session, s.log, watch.record)
+	for i := range cfg.Targets {
+		err := servers.fleet.Add(&fleet.Spec{Session: cfg.Targets[i].Session, Control: cfg.Targets[i].Control})
 		if err != nil {
-			return nil, fmt.Errorf("server %s: %w", name, err)
+			return fmt.Errorf("server %s: %w", cfg.Targets[i].Control.Name, err)
 		}
-
-		controllers[name] = controller
-		watch.tracker.Watch(name, target.Control.Interval)
 	}
 
-	return controllers, nil
+	return nil
 }
 
-// run runs one controller. A panic is recovered here once the controller has
-// handed its fans back. The panic then stops every other controller. That way
-// a crash leaves none in manual mode.
-//
-// Parameters:
-//   - ctx: ends the controller.
-//   - cancel: stops every controller.
-//   - name: the server's name.
-//   - controller: the controller.
-func (s *Service) run(
-	ctx context.Context, cancel context.CancelCauseFunc, name string, controller *control.Controller,
-) {
-	defer func() {
-		recovered := recover()
-		if recovered == nil {
-			return
-		}
-
-		s.log.Warn(ctx, "Controller panicked, stopping every controller", keyServer, name, keyPanic, recovered)
-		cancel(fmt.Errorf("%w: %s: %v", ErrPanic, name, recovered))
-	}()
-
-	controller.Run(ctx)
-}
-
-// runAll starts every controller, the daily backup, and daily learning.
+// runAll runs the fleet, the daily backup, and daily learning.
 //
 // Parameters:
 //   - ctx: ends them.
-//   - cancel: stops every controller.
-//   - controllers: the controllers by server name.
+//   - servers: the fleet.
 //   - cfg: the backups' and learning's configuration.
 //   - past: the database the backups hold.
 //   - learner: proposes curves for the servers that learn.
@@ -293,16 +250,13 @@ func (s *Service) run(
 // Returns:
 //   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
-	ctx context.Context, cancel context.CancelCauseFunc, controllers map[string]*control.Controller, cfg *config.Serve,
-	past *history, learner *learn.Learner, notifications alerts,
+	ctx context.Context, servers *fleet.Fleet, cfg *config.Serve, past *history, learner *learn.Learner,
+	notifications alerts,
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
 
 	running.Go(func() { learner.Run(ctx, cfg.Learning.Hour, cfg.Learning.Minute, time.Local) })
-
-	for name, controller := range controllers {
-		running.Go(func() { s.run(ctx, cancel, name, controller) })
-	}
+	running.Go(func() { servers.Run(ctx) })
 
 	if cfg.Backups.Scheduled {
 		backups := s.backups(cfg, past.store, nil, func(err error) {
@@ -316,7 +270,8 @@ func (s *Service) runAll(
 }
 
 // runDaemon runs the daemon once its secrets are read. It opens the database,
-// the API, and the listeners. Then it runs every controller until ctx ends.
+// the API, and the listeners. Then it runs every server's controller until
+// ctx ends.
 //
 // Parameters:
 //   - ctx: ends the daemon.
@@ -339,46 +294,44 @@ func (s *Service) runDaemon(ctx context.Context, cfg *config.Serve) error {
 		return err
 	}
 
-	var controllers map[string]*control.Controller
+	servers := &roster{fleet: nil}
 
-	defer func() { notifications.stop(controllers) }()
+	defer servers.stopped(notifications)
 
-	book := &overrideBook{store: past.store, now: s.now, controllers: nil}
-	chosen, targets := s.curves(cfg, past)
+	book := &overrideBook{store: past.store, now: s.now, servers: servers}
+	chosen := s.curves(past, servers)
 
-	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen, notifications.api())
+	site, err := s.openSite(ctx, cfg, past, book, tracker, chosen, notifications.api(), servers)
 	if err != nil {
 		return err
 	}
 
 	defer site.close(ctx)
 
-	controllers, err = s.controllers(cfg.Targets, monitors{
-		record:  site.recorders(recorders{metrics.New(registry), tracker, past.writer, notifications.recorder}),
-		tracker: tracker, ipmi: metrics.NewInstruments(registry),
-	})
+	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	err = s.fleetOf(ctx, cancel, cfg, registry, servers, &members{
+		ctx: ctx, log: s.log, now: s.now, tracker: tracker, watch: notifications.watch, meters: nil, ipmi: nil,
+		hub: site.live(), chosen: chosen, book: book,
+	}, site.recorders(recorders{tracker, past.writer, notifications.recorder}))
 	if err != nil {
 		return err
 	}
-
-	s.adopt(ctx, controllers, book, targets, chosen)
 
 	bound, err := s.openListeners(ctx, cfg)
 	if err != nil {
 		return err
 	}
 
-	past.start(ctx, len(controllers))
-
-	runCtx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
+	past.start(ctx, len(servers.Names()))
 
 	stopListeners := s.serveListeners(ctx, bound, handler(registry, tracker), cancel)
 
 	site.start(cancel)
-	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(controllers))
+	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(servers.Names()))
 
-	running := s.runAll(runCtx, cancel, controllers, cfg, past, s.learner(cfg, past, chosen), notifications)
+	running := s.runAll(runCtx, servers.fleet, cfg, past, s.learner(cfg, past, chosen, servers), notifications)
 
 	<-runCtx.Done()
 	running.Wait()

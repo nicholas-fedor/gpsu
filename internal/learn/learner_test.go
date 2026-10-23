@@ -6,7 +6,9 @@ package learn
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -151,6 +153,31 @@ func (l *logger) Warn(ctx context.Context, msg string, args ...any) {
 // learning is a server state with learning on.
 var learning = store.CurveState{Learning: true}
 
+// serverMap is each server learning knows by name.
+type serverMap map[string]Server
+
+// Names returns every server's name in order.
+//
+// Returns:
+//   - []string: the names.
+func (m serverMap) Names() []string {
+	return slices.Sorted(maps.Keys(m))
+}
+
+// Server returns a server.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - Server: the server.
+//   - bool: false for an unknown server.
+func (m serverMap) Server(name string) (Server, bool) {
+	found, ok := m[name]
+
+	return found, ok
+}
+
 // newLearner returns a learner of four servers. r730xd learns. pinned learns
 // but is pinned. off does not learn. quiet learns but has no readings.
 //
@@ -163,7 +190,7 @@ var learning = store.CurveState{Learning: true}
 //   - *Learner: the learner.
 func newLearner(history *fakeHistory, running *fakeCurves, log *logger) *Learner {
 	limits := control.Limits{MinPercent: 10, MaxPercent: 100, MaxFallPerMinute: 30, ReturnMargin: 3}
-	servers := map[string]Server{}
+	servers := serverMap{}
 
 	for _, name := range []string{"r730xd", "pinned", "off", "quiet"} {
 		servers[name] = Server{Limits: limits, Interval: 10 * time.Second}

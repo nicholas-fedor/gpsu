@@ -30,6 +30,26 @@ type Applier interface {
 	SetCurve(server string, replacement curve.Curve) error
 }
 
+// Servers says which servers there are and the curve each was configured
+// with.
+type Servers interface {
+	// Configured returns a server's configured curve.
+	//
+	// Parameters:
+	//   - server: the server's name.
+	//
+	// Returns:
+	//   - curve.Curve: the curve.
+	//   - bool: false for an unknown server.
+	Configured(server string) (curve.Curve, bool)
+
+	// Names returns every server's name.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+}
+
 // Config is what a [Service] needs.
 type Config struct {
 	// Store keeps the revisions, the states, and the audit log.
@@ -38,8 +58,8 @@ type Config struct {
 	// Apply runs curves on the controllers.
 	Apply Applier
 
-	// Configured are each server's configured curve by name.
-	Configured map[string]curve.Curve
+	// Servers says which servers there are and their configured curves.
+	Servers Servers
 
 	// Now returns the current time.
 	Now func() time.Time
@@ -114,16 +134,16 @@ const (
 // Errors.
 var (
 	// ErrUnknownServer reports a server gpsu does not control.
-	ErrUnknownServer = errors.New("curves: unknown server")
+	ErrUnknownServer = errors.New("revisions: unknown server")
 
 	// ErrForbidden reports a change only an admin may make.
-	ErrForbidden = errors.New("curves: only an admin may change a curve")
+	ErrForbidden = errors.New("revisions: only an admin may change a curve")
 
 	// ErrInvalid reports a curve the server's policy cannot run.
-	ErrInvalid = errors.New("curves: invalid curve")
+	ErrInvalid = errors.New("revisions: invalid curve")
 
 	// ErrNotFound reports a revision the server does not have.
-	ErrNotFound = errors.New("curves: no such revision")
+	ErrNotFound = errors.New("revisions: no such revision")
 )
 
 // New returns a service.
@@ -144,11 +164,22 @@ func New(cfg Config) *Service {
 // Parameters:
 //   - ctx: cancellation.
 func (s *Service) Apply(ctx context.Context) {
-	for server := range s.cfg.Configured {
-		err := s.applyState(ctx, server)
-		if err != nil {
-			s.cfg.Log.Warn(ctx, "Running a server's chosen curve failed", keyServer, server, keyError, err)
-		}
+	for _, server := range s.cfg.Servers.Names() {
+		s.ApplyTo(ctx, server)
+	}
+}
+
+// ApplyTo runs one server's chosen revision. A server that joins while gpsu
+// runs gets its curve this way. A revision that cannot be read or run is
+// logged. The server keeps the curve it runs.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - server: the server's name.
+func (s *Service) ApplyTo(ctx context.Context, server string) {
+	err := s.applyState(ctx, server)
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Running a server's chosen curve failed", keyServer, server, keyError, err)
 	}
 }
 
@@ -168,19 +199,19 @@ func (s *Service) Forget() {
 //   - View: the curve and its history.
 //   - error: [ErrUnknownServer], or a failed query.
 func (s *Service) Get(ctx context.Context, server string) (View, error) {
-	configured, ok := s.cfg.Configured[server]
+	configured, ok := s.cfg.Servers.Configured(server)
 	if !ok {
 		return View{}, ErrUnknownServer
 	}
 
 	state, err := s.cfg.Store.CurveState(ctx, server)
 	if err != nil {
-		return View{}, fmt.Errorf("curves: %w", err)
+		return View{}, fmt.Errorf("revisions: %w", err)
 	}
 
 	revisions, err := s.cfg.Store.Revisions(ctx, server, historyLimit)
 	if err != nil {
-		return View{}, fmt.Errorf("curves: %w", err)
+		return View{}, fmt.Errorf("revisions: %w", err)
 	}
 
 	view := View{State: state, Active: configured, Configured: configured, Revisions: revisions}
@@ -188,7 +219,7 @@ func (s *Service) Get(ctx context.Context, server string) (View, error) {
 	if state.RevisionID != 0 {
 		running, err := s.cfg.Store.Revision(ctx, state.RevisionID)
 		if err != nil {
-			return View{}, fmt.Errorf("curves: %w", err)
+			return View{}, fmt.Errorf("revisions: %w", err)
 		}
 
 		view.Active = running.Curve
@@ -228,13 +259,13 @@ func (s *Service) Learn(ctx context.Context, actor Actor, server string) error {
 func (s *Service) Learned(
 	ctx context.Context, server string, proposed curve.Curve, reason string,
 ) (store.Revision, bool, error) {
-	if _, ok := s.cfg.Configured[server]; !ok {
+	if _, ok := s.cfg.Servers.Configured(server); !ok {
 		return store.Revision{}, false, ErrUnknownServer
 	}
 
 	state, err := s.cfg.Store.CurveState(ctx, server)
 	if err != nil {
-		return store.Revision{}, false, fmt.Errorf("curves: %w", err)
+		return store.Revision{}, false, fmt.Errorf("revisions: %w", err)
 	}
 
 	if !state.Learning || state.Pinned {
@@ -289,7 +320,7 @@ func (s *Service) Rollback(ctx context.Context, actor Actor, server string, revi
 		}
 
 		if readErr != nil {
-			return fmt.Errorf("curves: %w", readErr)
+			return fmt.Errorf("revisions: %w", readErr)
 		}
 
 		replacement = revision.Curve
@@ -366,7 +397,7 @@ func (s *Service) Unpin(ctx context.Context, actor Actor, server string) error {
 func (s *Service) applyState(ctx context.Context, server string) error {
 	state, err := s.cfg.Store.CurveState(ctx, server)
 	if err != nil {
-		return fmt.Errorf("curves: %w", err)
+		return fmt.Errorf("revisions: %w", err)
 	}
 
 	replacement, err := s.chosen(ctx, &state)
@@ -376,7 +407,7 @@ func (s *Service) applyState(ctx context.Context, server string) error {
 
 	err = s.cfg.Apply.SetCurve(server, replacement)
 	if err != nil {
-		return fmt.Errorf("curves: %w", err)
+		return fmt.Errorf("revisions: %w", err)
 	}
 
 	return nil
@@ -424,7 +455,7 @@ func (s *Service) change(
 
 	err = s.cfg.Store.SetCurveState(ctx, &state)
 	if err != nil {
-		return fmt.Errorf("curves: %w", err)
+		return fmt.Errorf("revisions: %w", err)
 	}
 
 	s.audit(ctx, actor.Subject, action, server, "")
@@ -448,7 +479,7 @@ func (s *Service) chosen(ctx context.Context, state *store.CurveState) (curve.Cu
 
 	revision, err := s.cfg.Store.Revision(ctx, state.RevisionID)
 	if err != nil {
-		return nil, fmt.Errorf("curves: %w", err)
+		return nil, fmt.Errorf("revisions: %w", err)
 	}
 
 	return revision.Curve, nil
@@ -493,7 +524,7 @@ func (s *Service) commit(
 	}
 
 	if err != nil {
-		return store.Revision{}, errors.Join(fmt.Errorf("curves: %w", err),
+		return store.Revision{}, errors.Join(fmt.Errorf("revisions: %w", err),
 			s.cfg.Apply.SetCurve(state.Server, previous))
 	}
 
@@ -532,7 +563,7 @@ func (s *Service) run(
 
 	err = s.cfg.Store.SetCurveState(ctx, state)
 	if err != nil {
-		return errors.Join(fmt.Errorf("curves: %w", err), s.cfg.Apply.SetCurve(state.Server, previous))
+		return errors.Join(fmt.Errorf("revisions: %w", err), s.cfg.Apply.SetCurve(state.Server, previous))
 	}
 
 	return nil
@@ -554,13 +585,13 @@ func (s *Service) stateFor(ctx context.Context, actor Actor, server string) (sto
 		return store.CurveState{}, ErrForbidden
 	}
 
-	if _, ok := s.cfg.Configured[server]; !ok {
+	if _, ok := s.cfg.Servers.Configured(server); !ok {
 		return store.CurveState{}, ErrUnknownServer
 	}
 
 	state, err := s.cfg.Store.CurveState(ctx, server)
 	if err != nil {
-		return store.CurveState{}, fmt.Errorf("curves: %w", err)
+		return store.CurveState{}, fmt.Errorf("revisions: %w", err)
 	}
 
 	return state, nil

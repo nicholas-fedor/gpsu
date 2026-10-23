@@ -46,19 +46,18 @@ func TestServeRestoresOverride(t *testing.T) {
 func TestOverrideBook(t *testing.T) {
 	t.Parallel()
 
-	fix, cfg := newFixture(t, "a")
+	_, cfg := newFixture(t, "a")
 
 	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, past.Close()) })
 
-	controller, err := control.New(&cfg.Targets[0].Control, fix.sessions["a"], logger{}, recorders(nil))
-	require.NoError(t, err)
+	servers := rosterOf(t, cfg.Targets[0].Control)
+	controller, ok := servers.controller("a")
+	require.True(t, ok)
 
 	now := time.Now()
-	book := &overrideBook{
-		store: past, now: func() time.Time { return now }, controllers: map[string]*control.Controller{"a": controller},
-	}
+	book := &overrideBook{store: past, now: func() time.Time { return now }, servers: servers}
 	override := control.Override{Expires: now.Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0}
 
 	require.NoError(t, book.Set(t.Context(), "a", &override))

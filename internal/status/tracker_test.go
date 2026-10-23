@@ -99,3 +99,16 @@ func TestTrackerConnection(t *testing.T) {
 	assert.Equal(t, 5*time.Millisecond, summary.ReadP95)
 	assert.False(t, summary.Failing)
 }
+
+// TestTrackerForget covers a server that left. It is no longer stale.
+func TestTrackerForget(t *testing.T) {
+	t.Parallel()
+
+	now := &clock{at: time.Unix(0, 0)}
+	tracker := NewTracker(now.now)
+	tracker.Watch("r730xd", time.Second)
+	tracker.Watch("r720", time.Second)
+
+	tracker.Forget("r720")
+	assert.Equal(t, []string{"r730xd"}, tracker.Stale())
+}

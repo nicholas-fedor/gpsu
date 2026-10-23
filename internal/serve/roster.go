@@ -1,0 +1,204 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/learn"
+	"github.com/nicholas-fedor/gpsu/internal/metrics"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/revisions"
+	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages"
+)
+
+// roster answers what the API, curves, and learning ask of the servers gpsu
+// runs. It reads the fleet at each question. A server that joins or leaves
+// therefore shows at once.
+type roster struct {
+	// fleet runs the servers. It is set before any server joins.
+	fleet *fleet.Fleet
+}
+
+// members keeps what other parts of gpsu hold for each server in step with
+// the fleet.
+type members struct {
+	// ctx carries values for applying curves and logging.
+	ctx context.Context //nolint:containedctx // Observer calls carry no context of their own.
+
+	// log records what fails.
+	log control.Logger
+
+	// now returns the current time.
+	now func() time.Time
+
+	// tracker records each server's ticks for the Status page.
+	tracker *status.Tracker
+
+	// watch reports servers that stop ticking, or is nil without
+	// notifications.
+	watch *notify.Watch
+
+	// meters are each server's Prometheus series.
+	meters *metrics.Recorder
+
+	// ipmi are each server's IPMI series.
+	ipmi *metrics.Instruments
+
+	// hub is the live state of the API, or nil without an API.
+	hub *live.Hub
+
+	// chosen runs each server's chosen curve.
+	chosen *revisions.Service
+
+	// book restores each server's stored override.
+	book *overrideBook
+}
+
+var (
+	_ pages.Configs     = (*roster)(nil)
+	_ revisions.Servers = (*roster)(nil)
+	_ learn.Servers     = (*roster)(nil)
+	_ fleet.Observer    = (*members)(nil)
+)
+
+// Config returns a server's controller configuration.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - control.Config: the configuration.
+//   - bool: false for a server gpsu does not run.
+func (r *roster) Config(name string) (control.Config, bool) {
+	spec, ok := r.fleet.Spec(name)
+
+	return spec.Control, ok
+}
+
+// Configured returns a server's configured curve.
+//
+// Parameters:
+//   - server: the server's name.
+//
+// Returns:
+//   - curve.Curve: the curve.
+//   - bool: false for a server gpsu does not run.
+func (r *roster) Configured(server string) (curve.Curve, bool) {
+	spec, ok := r.fleet.Spec(server)
+
+	return spec.Control.Policy.Curve, ok
+}
+
+// Names returns every server's name in order.
+//
+// Returns:
+//   - []string: the names.
+func (r *roster) Names() []string {
+	return r.fleet.Names()
+}
+
+// Server returns what learning needs of a server.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - learn.Server: its limits and interval.
+//   - bool: false for a server gpsu does not run.
+func (r *roster) Server(name string) (learn.Server, bool) {
+	spec, ok := r.fleet.Spec(name)
+
+	return learn.Server{Limits: spec.Control.Limits, Interval: spec.Control.Interval}, ok
+}
+
+// controller returns a server's controller.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - bool: false for a server gpsu does not run.
+func (r *roster) controller(name string) (*control.Controller, bool) {
+	return r.fleet.Controller(name)
+}
+
+// statuses returns each server for the Status page in name order.
+//
+// Returns:
+//   - []status.Server: the servers.
+func (r *roster) statuses() []status.Server {
+	specs := r.fleet.Specs()
+	servers := make([]status.Server, 0, len(specs))
+
+	for i := range specs {
+		servers = append(servers, status.Server{
+			Connection: status.Connection{}, Name: specs[i].Control.Name, Address: specs[i].Session.Address,
+			Observe: specs[i].Control.Observe,
+		})
+	}
+
+	return servers
+}
+
+// stopped tells the notifications which servers failed to hand their fans
+// back and how many servers gpsu stopped watching. It does nothing before the
+// fleet exists.
+//
+// Parameters:
+//   - notifications: the running notifications.
+func (r *roster) stopped(notifications alerts) {
+	if r.fleet == nil {
+		return
+	}
+
+	notifications.stop(r.fleet.Released(), len(r.fleet.Names()))
+}
+
+// Joined starts watching a server. It runs the server's chosen curve and
+// restores its stored override before its first tick.
+//
+// Parameters:
+//   - spec: the server.
+func (m *members) Joined(spec *fleet.Spec) {
+	name, interval := spec.Control.Name, spec.Control.Interval
+
+	m.tracker.Watch(name, interval)
+
+	if m.watch != nil {
+		m.watch.Expect(name, interval, m.now())
+	}
+
+	if m.hub != nil {
+		m.hub.Join(live.Server{Name: name, IntervalSeconds: interval.Seconds(), Observe: spec.Control.Observe})
+	}
+
+	m.chosen.ApplyTo(m.ctx, name)
+	m.book.restore(m.ctx, m.log, name)
+}
+
+// Left stops watching a server and drops what is held for it.
+//
+// Parameters:
+//   - name: the server's name.
+func (m *members) Left(name string) {
+	m.tracker.Forget(name)
+	m.meters.Forget(name)
+	m.ipmi.Forget(name)
+
+	if m.watch != nil {
+		m.watch.Forget(name)
+	}
+
+	if m.hub != nil {
+		m.hub.Leave(name)
+	}
+}

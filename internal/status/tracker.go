@@ -143,6 +143,17 @@ func (t *Tracker) Connection(server string) Connection {
 	return summary
 }
 
+// Forget stops watching a server. Its ticks are dropped.
+//
+// Parameters:
+//   - server: the server's name.
+func (t *Tracker) Forget(server string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	delete(t.servers, server)
+}
+
 // Record notes a tick.
 //
 // Parameters:

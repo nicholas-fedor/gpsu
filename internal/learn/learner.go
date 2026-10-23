@@ -6,9 +6,7 @@ package learn
 import (
 	"context"
 	"fmt"
-	"maps"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -72,6 +70,25 @@ type Server struct {
 	Interval time.Duration
 }
 
+// Servers says which servers there are and what learning needs of each.
+type Servers interface {
+	// Names returns every server's name.
+	//
+	// Returns:
+	//   - []string: the names.
+	Names() []string
+
+	// Server returns what learning needs of a server.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - Server: the server's limits and interval.
+	//   - bool: false for an unknown server.
+	Server(name string) (Server, bool)
+}
+
 // Config is what a [Learner] needs.
 type Config struct {
 	// Ticks reads the ticks.
@@ -86,8 +103,8 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// Servers are each server's configuration by name.
-	Servers map[string]Server
+	// Servers says which servers there are and what learning needs of each.
+	Servers Servers
 
 	// Target is the hottest a CPU should run in degrees Celsius.
 	Target float64
@@ -161,8 +178,13 @@ func New(cfg Config) *Learner {
 // Parameters:
 //   - ctx: cancellation.
 func (l *Learner) Learn(ctx context.Context) {
-	for _, name := range slices.Sorted(maps.Keys(l.cfg.Servers)) {
-		err := l.learnServer(ctx, name, l.cfg.Servers[name])
+	for _, name := range l.cfg.Servers.Names() {
+		server, ok := l.cfg.Servers.Server(name)
+		if !ok {
+			continue
+		}
+
+		err := l.learnServer(ctx, name, server)
 		if err != nil {
 			l.cfg.Log.Warn(ctx, "Learning a server's curve failed", keyServer, name, keyError, err)
 		}

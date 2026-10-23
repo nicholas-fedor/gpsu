@@ -80,7 +80,7 @@ func newEditFixture(t *testing.T, role auth.Role) *editFixture {
 	events.EXPECT().Events(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
 	New(Deps{
-		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Servers: []string{"r730xd"},
+		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Servers: func() []string { return []string{"r730xd"} },
 		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Events: events},
 	}).Register(h.page.Router())
 

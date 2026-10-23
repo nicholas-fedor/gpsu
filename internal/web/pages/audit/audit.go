@@ -95,8 +95,8 @@ type Deps struct {
 	// Users names the users.
 	Users Users
 
-	// Servers are the names of the servers gpsu controls.
-	Servers []string
+	// Servers returns the names of the servers gpsu controls.
+	Servers func() []string
 }
 
 // Page serves the Audit log page.
@@ -302,7 +302,7 @@ func (s *Page) view(
 		filters.Actions = append(filters.Actions, auditUI.Option{Value: action, Label: action})
 	}
 
-	for _, server := range s.deps.Servers {
+	for _, server := range s.deps.Servers() {
 		filters.Servers = append(filters.Servers, auditUI.Option{Value: server, Label: server})
 	}
 
