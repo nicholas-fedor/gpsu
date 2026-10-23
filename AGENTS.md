@@ -78,6 +78,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It slows usernames that keep failing.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.
+- `internal/linalg` holds the small dense linear algebra the thermal model fits with. Its vector kernels are plain loops. A vector backend can replace them without changing their callers.
 - `internal/theme` derives each theme's tokens from its palette and raises colors that fall short of contrast. It holds the bundled themes under `bundled/` and reads theme files from other apps. Its service keeps the themes admins add and the site's defaults. `app.css` holds gpsu Light and gpsu Dark as fallbacks in a cascade layer. A test keeps them equal to `bundled/gpsu-light.json` and `bundled/gpsu-dark.json`. A new bundled theme also needs its credit in `THIRD_PARTY_NOTICES.md`.
 - `internal/seal` encrypts secrets gpsu keeps in its database such as targets set in the web UI. It uses a key from a file.
 - `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library. It uses no Vault module.
