@@ -37,7 +37,7 @@ type Info struct {
 	// Driver names the database such as "sqlite".
 	Driver string
 
-	// Issuer is the identity provider's issuer, or "" without sign-in.
+	// Issuer is the identity provider's issuer, or "" without one.
 	Issuer string
 
 	// Config is the configuration file as gpsu read it. It is YAML.
@@ -48,6 +48,9 @@ type Info struct {
 
 	// RollupRetention is how long the five-minute summaries are kept.
 	RollupRetention time.Duration
+
+	// Local reports that local accounts sign in with a password.
+	Local bool
 }
 
 // Server is a server gpsu controls and how its BMC answers.

@@ -125,7 +125,7 @@ func (s *Service) Reset(ctx context.Context, actor string) error {
 
 	builtin := Builtin(s.cfg.Longest)
 	s.defaults.Store(&builtin)
-	s.audit(ctx, actor, "reset defaults", "")
+	s.audit(ctx, actor, "defaults-reset", "")
 
 	return nil
 }
@@ -161,7 +161,7 @@ func (s *Service) Save(ctx context.Context, actor string, defaults Defaults) err
 
 	defaults.Changed = true
 	s.defaults.Store(&defaults)
-	s.audit(ctx, actor, "change defaults", defaults.describe())
+	s.audit(ctx, actor, "defaults-change", defaults.describe())
 
 	return nil
 }

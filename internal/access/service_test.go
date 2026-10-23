@@ -110,8 +110,8 @@ func TestSaveAndReset(t *testing.T) {
 	events, err := database.Events(t.Context(), 10)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
-	assert.Equal(t, "reset access", events[0].Action)
-	assert.Equal(t, "change access", events[1].Action)
+	assert.Equal(t, "access-reset", events[0].Action)
+	assert.Equal(t, "access-change", events[1].Action)
 }
 
 // TestSaveRefuses covers settings an admin may not save. Each refusal wraps

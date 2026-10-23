@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -346,24 +346,8 @@ func (s *Page) signOutEverywhere(c fiber.Ctx) error {
 // Returns:
 //   - string: the effect.
 func effectOf(logins, tokens int) string {
-	return counted(logins, "login") + " and " + counted(tokens, "API token") +
+	return util.Counted(logins, "login") + " and " + util.Counted(tokens, "API token") +
 		" stop working. Any open live view closes."
-}
-
-// counted says how many of a thing there are. An example is "2 logins".
-//
-// Parameters:
-//   - count: how many.
-//   - thing: what, in the singular.
-//
-// Returns:
-//   - string: the count and the thing.
-func counted(count int, thing string) string {
-	if count == 1 {
-		return "1 " + thing
-	}
-
-	return strconv.Itoa(count) + " " + thing + "s"
 }
 
 // subjectParam returns the user a request names.

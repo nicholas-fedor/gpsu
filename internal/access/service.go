@@ -167,7 +167,7 @@ func (s *Service) Reset(ctx context.Context, actor string) error {
 	}
 
 	s.settings.Store(&Settings{Roles: nil, Limits: nil})
-	s.audit(ctx, actor, "reset access", "")
+	s.audit(ctx, actor, "access-reset", "")
 
 	return nil
 }
@@ -199,7 +199,7 @@ func (s *Service) Save(ctx context.Context, actor string, settings Settings) err
 	}
 
 	s.settings.Store(&settings)
-	s.audit(ctx, actor, "change access", string(value))
+	s.audit(ctx, actor, "access-change", string(value))
 
 	return nil
 }

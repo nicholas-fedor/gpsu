@@ -119,8 +119,8 @@ func TestSaveAndReset(t *testing.T) {
 	events, err := database.Events(t.Context(), 10)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
-	assert.Equal(t, "reset defaults", events[0].Action)
-	assert.Equal(t, "change defaults", events[1].Action)
+	assert.Equal(t, "defaults-reset", events[0].Action)
+	assert.Equal(t, "defaults-change", events[1].Action)
 	assert.Contains(t, events[1].Detail, "override presets 15 minutes, 1 hour, 4 hours")
 }
 

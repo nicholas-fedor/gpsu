@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/util"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/notify"
@@ -370,7 +372,7 @@ func countsOf(targets []notify.View) string {
 		}
 	}
 
-	return counted(fromConfig, "target") + " from the configuration file · " +
+	return util.Counted(fromConfig, "target") + " from the configuration file · " +
 		strconv.Itoa(len(targets)-fromConfig) + " added here"
 }
 

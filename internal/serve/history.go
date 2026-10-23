@@ -6,7 +6,6 @@ package serve
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"sync"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // history keeps the samples and the audit log for the daemon's lifetime.
@@ -145,7 +145,7 @@ func (h *history) start(ctx context.Context, servers int) {
 	h.stop = stop
 
 	h.done.Go(func() { h.writer.Run(writerCtx) })
-	h.audit(ctx, store.ActionStart, strconv.Itoa(servers)+" servers")
+	h.audit(ctx, store.ActionStart, util.Counted(servers, "server"))
 
 	h.started = true
 }

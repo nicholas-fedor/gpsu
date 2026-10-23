@@ -123,7 +123,7 @@ func TestServiceThemes(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{
-		"delete theme Ops Night", "change theme Ops Night", "import theme Kanagawa Copy", "add theme Night",
+		"theme-delete Ops Night", "theme-change Ops Night", "theme-import Kanagawa Copy", "theme-add Night",
 	}, actions)
 }
 

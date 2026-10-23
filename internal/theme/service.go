@@ -270,9 +270,9 @@ func (s *Service) Add(ctx context.Context, actor string, added Theme) (string, e
 
 	s.Forget()
 
-	action := "add theme"
+	action := "theme-add"
 	if added.Source == Imported {
-		action = "import theme"
+		action = "theme-import"
 	}
 
 	s.audit(ctx, actor, action, added.Name)
@@ -341,7 +341,7 @@ func (s *Service) Change(ctx context.Context, actor string, changed Theme) error
 	}
 
 	s.Forget()
-	s.audit(ctx, actor, "change theme", changed.Name)
+	s.audit(ctx, actor, "theme-change", changed.Name)
 
 	return nil
 }
@@ -489,7 +489,7 @@ func (s *Service) Remove(ctx context.Context, actor, id string) error {
 	}
 
 	s.Forget()
-	s.audit(ctx, actor, "delete theme", current.Theme.Name)
+	s.audit(ctx, actor, "theme-delete", current.Theme.Name)
 
 	return nil
 }
@@ -538,7 +538,7 @@ func (s *Service) SaveDefaults(ctx context.Context, actor string, defaults Choic
 	}
 
 	s.Forget()
-	s.audit(ctx, actor, "change theme defaults",
+	s.audit(ctx, actor, "theme-defaults-change",
 		fmt.Sprintf("Mode %s, light %s, dark %s.", defaults.Mode, light.Theme.Name, dark.Theme.Name))
 
 	return nil

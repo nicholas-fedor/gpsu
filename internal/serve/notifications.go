@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
@@ -127,7 +128,7 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 	running.Go(func() { notifier.Run(runCtx) })
 	running.Go(func() { s.checkSilence(runCtx, watch) })
 
-	notifier.Notify(s.lifecycle("gpsu started", "Watching "+strconv.Itoa(len(cfg.Targets))+" servers."))
+	notifier.Notify(s.lifecycle("gpsu started", "Watching "+util.Counted(len(cfg.Targets), "server")+"."))
 
 	return alerts{
 		recorder: watch, sink: notifier, manager: manager,

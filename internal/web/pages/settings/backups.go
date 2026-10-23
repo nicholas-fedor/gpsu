@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -322,17 +323,17 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 
 	review := &settingsUI.Review{
 		ID: id, Question: "Restore the backup from " + credentials.Stamp(file.Header().Created, &preferences) + "?",
-		Users: counted(preview.Users.Count, "user") + ". Logins are kept.", Settings: settings,
-		Dashboards: counted(preview.Dashboards, "dashboard") + ". " + gone(preview.DashboardsGone, "dashboard",
+		Users: util.Counted(preview.Users.Count, "user") + ". Logins are kept.", Settings: settings,
+		Dashboards: util.Counted(preview.Dashboards, "dashboard") + ". " + gone(preview.DashboardsGone, "dashboard",
 			"goes away", "go away"),
-		Tokens: counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
+		Tokens: util.Counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
 			"stops working", "stop working"),
 		Curves: "", Changes: preview.Users.Changes, CurveChanges: nil, LocksOut: preview.Users.LocksOut,
 		CurvesChosen: false,
 	}
 
 	if curves := preview.Curves; curves != nil {
-		review.Curves = counted(curves.Revisions, "revision") + ". " + gone(curves.Gone, "revision",
+		review.Curves = util.Counted(curves.Revisions, "revision") + ". " + gone(curves.Gone, "revision",
 			"goes away", "go away")
 		review.CurveChanges, review.CurvesChosen = curves.Changes, curves.Fresh
 	}
@@ -391,23 +392,7 @@ func (s *Page) uploadBackup(c fiber.Ctx) error {
 // Returns:
 //   - string: the counts, such as "6 users · 2 dashboards".
 func contentsOf(made *backup.Backup) string {
-	return counted(made.Users, "user") + " · " + counted(made.Dashboards, "dashboard")
-}
-
-// counted says how many of a thing there are. An example is "2 users".
-//
-// Parameters:
-//   - count: how many.
-//   - thing: what, in the singular.
-//
-// Returns:
-//   - string: the count and the thing.
-func counted(count int, thing string) string {
-	if count == 1 {
-		return "1 " + thing
-	}
-
-	return strconv.Itoa(count) + " " + thing + "s"
+	return util.Counted(made.Users, "user") + " · " + util.Counted(made.Dashboards, "dashboard")
 }
 
 // gone says how many things made since a restore would remove. It says so when
@@ -428,7 +413,7 @@ func gone(count int, thing, one, many string) string {
 	case 1:
 		return "1 " + thing + " made since " + one + "."
 	default:
-		return counted(count, thing) + " made since " + many + "."
+		return util.Counted(count, thing) + " made since " + many + "."
 	}
 }
 
@@ -447,7 +432,7 @@ func planOf(plan *Plan) []settingsUI.Fact {
 
 	return []settingsUI.Fact{
 		{Label: "Schedule", Value: schedule},
-		{Label: "Keep", Value: counted(plan.Keep, "backup")},
+		{Label: "Keep", Value: util.Counted(plan.Keep, "backup")},
 		{Label: "Directory", Value: plan.Dir},
 	}
 }

@@ -203,7 +203,11 @@ func servicesOf(report *status.Report) []statusUI.Service {
 	issuer := statusUI.Service{
 		Name: "Identity provider", Detail: report.Info.Issuer, State: "Configured", Tone: ui.ToneNormal,
 	}
-	if report.Info.Issuer == "" {
+	switch {
+	case report.Info.Issuer != "":
+	case report.Info.Local:
+		issuer.Detail, issuer.State = "Local accounts sign in without one.", "Off"
+	default:
 		issuer.Detail, issuer.State = "Sign-in is off.", "Off"
 	}
 

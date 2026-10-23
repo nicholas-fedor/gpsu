@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/nicholas-fedor/gpsu/internal/util"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -203,8 +205,8 @@ func TestRevoke(t *testing.T) {
 func TestUserHelpers(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "1 login", counted(1, "login"))
-	assert.Equal(t, "3 API tokens", counted(3, "API token"))
+	assert.Equal(t, "1 login", util.Counted(1, "login"))
+	assert.Equal(t, "3 API tokens", util.Counted(3, "API token"))
 	assert.Equal(t, "2 logins and 1 API token stop working. Any open live view closes.", effectOf(2, 1))
 	assert.Equal(t, "Their tokens act with their role", tokenAccess(access.DefaultPolicy(auth.RoleAdmin)))
 	require.ErrorContains(t, userError(errors.New("gone"), "change user"), "change user: gone")

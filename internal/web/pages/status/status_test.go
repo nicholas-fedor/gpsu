@@ -133,3 +133,14 @@ func TestHelpers(t *testing.T) {
 	assert.Equal(t, "3 h 20 min", uptime(3*time.Hour+20*time.Minute))
 	assert.Equal(t, "5 min", uptime(5*time.Minute))
 }
+
+// TestShowLocalSignIn covers a gpsu without an identity provider whose
+// local accounts sign in. The page says so instead of calling sign-in off.
+func TestShowLocalSignIn(t *testing.T) {
+	t.Parallel()
+
+	reply := serve(t, auth.RoleAdmin, &status.Report{Info: status.Info{Driver: "sqlite", Local: true}})
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "Local accounts sign in without one.")
+	assert.NotContains(t, reply.Body, "Sign-in is off.")
+}

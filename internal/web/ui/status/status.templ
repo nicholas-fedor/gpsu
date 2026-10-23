@@ -23,7 +23,6 @@ templ Page(view View) {
 						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
 							<tr>
 								<th class="px-3 py-2">Server</th>
-								<th class="px-3 py-2">BMC</th>
 								<th class="px-3 py-2">Session</th>
 								<th class="px-3 py-2">Read time</th>
 								<th class="px-3 py-2">Errors</th>
@@ -33,8 +32,10 @@ templ Page(view View) {
 						<tbody>
 							for _, connection := range view.Connections {
 								<tr class="border-t border-border">
-									<td class="whitespace-nowrap px-3 py-2 font-semibold">{ connection.Server }</td>
-									<td class="whitespace-nowrap px-3 py-2 font-mono">{ connection.Address }</td>
+									<td class="whitespace-nowrap px-3 py-2">
+										<span class="font-semibold">{ connection.Server }</span>
+										<span class="block font-mono text-xs text-text-subtle">{ connection.Address }</span>
+									</td>
 									<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(connection.Tone) }>{ connection.Session }</span></td>
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ connection.ReadTime }</td>
 									<td class="px-3 py-2 font-mono">{ connection.Errors }</td>

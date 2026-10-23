@@ -220,6 +220,7 @@ func (s *Service) statusOf(cfg *config.Serve, past *history, tracker *status.Tra
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
 			Driver: string(cfg.Store.Driver), Issuer: issuerOf(cfg.API), Config: cfg.Source,
 			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
+			Local: cfg.API != nil && cfg.API.Local != nil,
 		},
 	})
 }
