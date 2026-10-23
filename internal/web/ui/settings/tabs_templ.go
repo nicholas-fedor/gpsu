@@ -34,12 +34,12 @@ func header(tabs []Tab) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-3\"><div class=\"flex flex-col gap-1\"><h1 class=\"text-2xl font-semibold\">Settings</h1><p class=\"text-text-muted\">Servers, hard limits, and sign-in live in the configuration file.</p></div><nav class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\" aria-label=\"Settings\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-3\"><div class=\"flex flex-col gap-1\"><h1 class=\"text-2xl font-semibold\">Settings</h1><p class=\"text-text-muted\">Servers, hard limits, and sign-in live in the configuration file.</p></div><nav class=\"inline-flex max-w-full self-start overflow-x-auto rounded-lg bg-surface-muted p-1\" aria-label=\"Settings\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, tab := range tabs {
-			var templ_7745c5c3_Var2 = []any{"rounded-md px-3 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", tab.Active),
+			var templ_7745c5c3_Var2 = []any{"whitespace-nowrap rounded-md px-3 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", tab.Active),
 				templ.KV("text-text-muted hover:text-text", !tab.Active)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var2...)
 			if templ_7745c5c3_Err != nil {

@@ -10,11 +10,11 @@ templ header(tabs []Tab) {
 			<h1 class="text-2xl font-semibold">Settings</h1>
 			<p class="text-text-muted">Servers, hard limits, and sign-in live in the configuration file.</p>
 		</div>
-		<nav class="inline-flex self-start rounded-lg bg-surface-muted p-1" aria-label="Settings">
+		<nav class="inline-flex max-w-full self-start overflow-x-auto rounded-lg bg-surface-muted p-1" aria-label="Settings">
 			for _, tab := range tabs {
 				<a
 					href={ templ.SafeURL(tab.Href) }
-					class={ "rounded-md px-3 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", tab.Active),
+					class={ "whitespace-nowrap rounded-md px-3 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", tab.Active),
 						templ.KV("text-text-muted hover:text-text", !tab.Active) }
 					if tab.Active {
 						aria-current="page"

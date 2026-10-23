@@ -322,6 +322,7 @@ func (s *App) routes() {
 	})
 
 	s.app.Get(assets.Prefix+"*", assets.Serve)
+	s.app.Get("/favicon.ico", assets.Favicon)
 	s.app.Get(theme.SheetPrefix+":file", assets.ThemeSheets(s.deps.Themes))
 	signIn.Register(s.app.Group("/auth"))
 

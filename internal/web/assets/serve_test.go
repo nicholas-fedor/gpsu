@@ -43,3 +43,24 @@ func TestServe(t *testing.T) {
 	code, _, _ = get(Prefix + "app.css")
 	assert.Equal(t, http.StatusNotFound, code)
 }
+
+// TestFavicon covers the icon at its fixed path. It is the embedded SVG
+// icon. A browser keeps it for a day.
+func TestFavicon(t *testing.T) {
+	t.Parallel()
+
+	app := fiber.New()
+	app.Get("/favicon.ico", Favicon)
+
+	response, err := app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/favicon.ico", http.NoBody))
+	require.NoError(t, err)
+
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Equal(t, "image/svg+xml", response.Header.Get("Content-Type"))
+	assert.Equal(t, faviconCacheControl, response.Header.Get("Cache-Control"))
+	assert.Contains(t, string(body), "<svg")
+}

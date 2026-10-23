@@ -7,9 +7,16 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-// assetCacheControl lets browsers keep an embedded file for good. Its name
-// changes with its contents.
-const assetCacheControl = "public, max-age=31536000, immutable"
+// Cache lifetimes.
+const (
+	// assetCacheControl lets browsers keep an embedded file for good. Its
+	// name changes with its contents.
+	assetCacheControl = "public, max-age=31536000, immutable"
+
+	// faviconCacheControl lets browsers keep the icon at its fixed path for a
+	// day.
+	faviconCacheControl = "public, max-age=86400"
+)
 
 // Serve serves an embedded file by its hashed path.
 //
@@ -26,6 +33,27 @@ func Serve(c fiber.Ctx) error {
 
 	c.Set(fiber.HeaderContentType, asset.ContentType)
 	c.Set(fiber.HeaderCacheControl, assetCacheControl)
+
+	return c.Send(asset.Body)
+}
+
+// Favicon serves gpsu's icon at /favicon.ico. A browser asks for it there on a
+// page that names no icon, such as an error. The icon is an SVG. Browsers
+// read it by its media type, not by the path's extension.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write.
+func Favicon(c fiber.Ctx) error {
+	asset, ok := Lookup(Path("favicon.svg"))
+	if !ok {
+		return fiber.ErrNotFound
+	}
+
+	c.Set(fiber.HeaderContentType, asset.ContentType)
+	c.Set(fiber.HeaderCacheControl, faviconCacheControl)
 
 	return c.Send(asset.Body)
 }
