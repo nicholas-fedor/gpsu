@@ -10,6 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
+	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/password"
@@ -54,6 +55,9 @@ type Dependencies struct {
 
 	// Curves reads and changes a server's curve for the curve command.
 	Curves curve.Curves
+
+	// Servers manages the servers for the server command.
+	Servers serverClient.Servers
 
 	// Hasher hashes a password for the password hash command.
 	Hasher password.Hasher

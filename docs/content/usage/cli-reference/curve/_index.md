@@ -8,7 +8,7 @@ type: docs
 Read and change a server's curve
 
 Read and change the curve a server runs on a running gpsu. Every change is a
-revision. The configuration file's curve is where each server starts.
+revision. Its template's curve is where each server starts.
 Only admins change curves. The hard limits govern every speed a curve gives.
 
 ## Usage

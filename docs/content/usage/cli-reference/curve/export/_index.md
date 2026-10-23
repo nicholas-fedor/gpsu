@@ -7,9 +7,8 @@ type: docs
 
 Write the curve a server runs as YAML
 
-Write the curve a server runs as YAML. Its curve key has the form of a
-server's policy curve in the configuration file. The import subcommand reads
-it back.
+Write the curve a server runs as YAML under a curve key. Each point has a
+temp and a percent. The import subcommand reads it back.
 
 ## Usage
 

@@ -61,7 +61,7 @@ func NewCommand(
 		Use:   "curve",
 		Short: "Read and change a server's curve",
 		Long: `Read and change the curve a server runs on a running gpsu. Every change is a
-revision. The configuration file's curve is where each server starts.
+revision. Its template's curve is where each server starts.
 Only admins change curves. The hard limits govern every speed a curve gives.`,
 		Example: `# Show the curve r730xd runs. Then show its history.
 gpsu curve show r730xd
@@ -117,9 +117,8 @@ func export(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "export SERVER",
 		Short: "Write the curve a server runs as YAML",
-		Long: `Write the curve a server runs as YAML. Its curve key has the form of a
-server's policy curve in the configuration file. The import subcommand reads
-it back.`,
+		Long: `Write the curve a server runs as YAML under a curve key. Each point has a
+temp and a percent. The import subcommand reads it back.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()

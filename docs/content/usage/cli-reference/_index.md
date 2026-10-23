@@ -49,5 +49,12 @@ gpsu [command]
 | [gpsu password hash](/usage/cli-reference/password/hash/) | Hash a password for a local account |
 | [gpsu probe](/usage/cli-reference/probe/) | Log in to a BMC and report what it is and what its sensors read |
 | [gpsu serve](/usage/cli-reference/serve/) | Control the fans of every server until stopped |
+| [gpsu server](/usage/cli-reference/server/) | Manage the servers gpsu controls |
+| [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its controller |
+| [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its controller |
+| [gpsu server list](/usage/cli-reference/server/list/) | List the servers and whether each runs |
+| [gpsu server remove](/usage/cli-reference/server/remove/) | Hand a server's fans back to the iDRAC and remove it |
+| [gpsu server show](/usage/cli-reference/server/show/) | Write a server's settings as YAML |
+| [gpsu server test](/usage/cli-reference/server/test/) | Read a server's BMC and show the sensors gpsu reads |
 | [gpsu status](/usage/cli-reference/status/) | Show who controls each server's fans and their latest readings |
 | [gpsu version](/usage/cli-reference/version/) | Print version |

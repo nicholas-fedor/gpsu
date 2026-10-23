@@ -115,7 +115,7 @@ func NewConsole(in *os.File, prompts io.Writer) *Console {
 //   - error: a failed read, [ErrMismatch], [ErrEmpty], or a password
 //     [Check] refuses.
 func (i *Input) Hash() (Hash, error) {
-	typed, err := i.read()
+	typed, err := i.Read()
 	if err != nil {
 		return Hash{}, err
 	}
@@ -123,12 +123,13 @@ func (i *Input) Hash() (Hash, error) {
 	return New(typed)
 }
 
-// read reads the password.
+// Read reads a password without hashing it. At a terminal, it asks twice and
+// compares. Piped input is read once. Its line ending is dropped.
 //
 // Returns:
 //   - secret.Secret: the password.
 //   - error: a failed read, [ErrMismatch], or [ErrEmpty].
-func (i *Input) read() (secret.Secret, error) {
+func (i *Input) Read() (secret.Secret, error) {
 	if !i.terminal.Interactive() {
 		line, err := bufio.NewReader(io.LimitReader(i.piped, maxPiped)).ReadString('\n')
 		if err != nil && !errors.Is(err, io.EOF) {

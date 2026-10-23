@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
+	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
@@ -93,6 +94,7 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv config.Lo
 //   - cmd.Dependencies: wired command inputs.
 func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Dependencies {
 	store := credentials.NewStore(credentials.DefaultPath())
+	input := password.NewInput(os.Stdin, password.NewConsole(os.Stdin, out.Stderr))
 
 	return cmd.Dependencies{
 		Stdout:      out.Stdout,
@@ -105,7 +107,8 @@ func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Depen
 		Loginer:     login.New(store, nil),
 		Changer:     mode.New(nil),
 		Curves:      curve.New(nil, os.ReadFile),
-		Hasher:      password.NewInput(os.Stdin, password.NewConsole(os.Stdin, out.Stderr)),
+		Servers:     serverClient.New(nil, os.ReadFile, input),
+		Hasher:      input,
 		LookupEnv:   lookupEnv,
 		ReadFile:    os.ReadFile,
 	}

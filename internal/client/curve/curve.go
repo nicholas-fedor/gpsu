@@ -113,8 +113,7 @@ type Service struct {
 	readFile ReadFile
 }
 
-// file is a curve as a YAML file holds it. It is the policy's curve key of
-// the configuration file.
+// file is a curve as a YAML file holds it under a curve key.
 type file struct {
 	// Curve is the curve.
 	Curve curve.Curve `yaml:"curve"`

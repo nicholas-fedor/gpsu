@@ -17,6 +17,7 @@ import (
 	passwordCmd "github.com/nicholas-fedor/gpsu/internal/cmd/password"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
+	serverCmd "github.com/nicholas-fedor/gpsu/internal/cmd/server"
 	statusCmd "github.com/nicholas-fedor/gpsu/internal/cmd/status"
 	versionCmd "github.com/nicholas-fedor/gpsu/internal/cmd/version"
 	"github.com/nicholas-fedor/gpsu/internal/version"
@@ -79,6 +80,7 @@ gpsu version`,
 	root.AddCommand(passwordCmd.NewCommand(deps.Stdout, deps.Hasher))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
+	root.AddCommand(serverCmd.NewCommand(ctx, deps.Stdout, deps.Servers, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(statusCmd.NewCommand(ctx, deps.Stdout, deps.Reporter, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(versionCmd.NewCommand(deps.Stdout))
 
@@ -110,6 +112,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Loginer:     nil,
 		Changer:     nil,
 		Curves:      nil,
+		Servers:     nil,
 		LookupEnv:   nil,
 		ReadFile:    nil,
 	})
