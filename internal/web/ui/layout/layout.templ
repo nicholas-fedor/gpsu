@@ -46,10 +46,10 @@ templ topBar(shell Shell) {
 	<header class="flex items-center justify-between bg-nav-bg px-4 py-3 text-nav-text md:hidden">
 		<a href="/" class="flex items-center gap-2.5">
 			@Logo(24)
-			<span class="text-lg font-semibold text-white">gpsu</span>
-			<span class="font-mono text-xs text-text-subtle">{ shell.Version }</span>
+			<span class="text-lg font-semibold text-nav-text-strong">gpsu</span>
+			<span class="font-mono text-xs text-nav-text-muted">{ shell.Version }</span>
 		</a>
-		<button type="button" popovertarget="menu" class="rounded-md px-2 py-1 text-lg text-white hover:bg-nav-active" aria-label="Menu">☰</button>
+		<button type="button" popovertarget="menu" class="rounded-md px-2 py-1 text-lg text-nav-text-strong hover:bg-nav-active" aria-label="Menu">☰</button>
 	</header>
 	<div id="menu" popover class="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none border-0 bg-nav-bg p-0">
 		@sidebar(shell, "Menu")
@@ -84,17 +84,17 @@ templ sidebar(shell Shell, label string) {
 		<div class="flex flex-col gap-1">
 			<a href="/" class="mb-4 flex items-center gap-2.5 px-2">
 				@Logo(28)
-				<span class="text-lg font-semibold text-white">gpsu</span>
-				<span class="font-mono text-xs text-text-subtle">{ shell.Version }</span>
+				<span class="text-lg font-semibold text-nav-text-strong">gpsu</span>
+				<span class="font-mono text-xs text-nav-text-muted">{ shell.Version }</span>
 			</a>
 			@navItem("/", "Overview", shell.Active == "overview")
-			<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-text-subtle uppercase">Servers</h2>
+			<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-nav-text-muted uppercase">Servers</h2>
 			for _, server := range shell.Servers {
 				<a
 					href={ templ.SafeURL("/servers/" + server.Name) }
 					data-nav-status={ server.Name }
 					class={ "flex items-center justify-between rounded-md px-3 py-2 hover:bg-nav-active",
-						templ.KV("bg-nav-active font-semibold text-white", shell.Active == server.Name) }
+						templ.KV("bg-nav-active font-semibold text-nav-text-strong", shell.Active == server.Name) }
 					if shell.Active == server.Name {
 						aria-current="page"
 					}
@@ -103,7 +103,7 @@ templ sidebar(shell Shell, label string) {
 				</a>
 			}
 			if shell.IsAdmin() {
-				<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-text-subtle uppercase">Admin</h2>
+				<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-nav-text-muted uppercase">Admin</h2>
 				@navItem("/users", "Users", shell.Active == "users")
 				@navItem("/audit", "Audit log", shell.Active == "audit")
 				@navItem("/status", "Status", shell.Active == "status")
@@ -114,10 +114,10 @@ templ sidebar(shell Shell, label string) {
 			@navItem("/account", "My account", shell.Active == "account")
 			<div class="flex items-center justify-between rounded-lg bg-nav-active px-3 py-2.5">
 				<div class="flex flex-col">
-					<span class="font-semibold text-white">{ shell.UserName }</span>
+					<span class="font-semibold text-nav-text-strong">{ shell.UserName }</span>
 					<form method="post" action="/auth/logout">
 						<input type="hidden" name={ ui.CSRFField } value={ shell.CSRFToken }/>
-						<button type="submit" class="text-xs text-text-subtle hover:text-nav-text">Sign out</button>
+						<button type="submit" class="text-xs text-nav-text-muted hover:text-nav-text">Sign out</button>
 					</form>
 				</div>
 				<span class="rounded px-1.5 py-0.5 text-xs font-semibold text-accent">{ roleName(string(shell.Role)) }</span>
@@ -133,7 +133,7 @@ templ NavStatus(server NavServer) {
 		<span class={ "size-1.5 rounded-full", dotClass(server.Tone) } aria-hidden="true"></span>
 		{ server.Name }
 	</span>
-	<span class="font-mono text-xs text-text-subtle">{ server.Status }</span>
+	<span class="font-mono text-xs text-nav-text-muted">{ server.Status }</span>
 }
 
 // liveBar says whether the page updates live and when its readings are
@@ -164,7 +164,7 @@ templ liveBar(shell Shell) {
 templ navItem(href, label string, active bool) {
 	<a
 		href={ templ.SafeURL(href) }
-		class={ "rounded-md px-3 py-2 hover:bg-nav-active", templ.KV("bg-nav-active font-semibold text-white", active) }
+		class={ "rounded-md px-3 py-2 hover:bg-nav-active", templ.KV("bg-nav-active font-semibold text-nav-text-strong", active) }
 		if active {
 			aria-current="page"
 		}

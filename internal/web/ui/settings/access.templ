@@ -99,7 +99,7 @@ templ cell(c Cell, label string) {
 			<label class="relative inline-flex cursor-pointer items-center">
 				<input type="checkbox" role="switch" name={ c.Name } value="on" checked?={ c.On } aria-label={ label } class="peer sr-only"/>
 				<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition peer-checked:translate-x-4"></span>
+				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
 			</label>
 		case CellSelect:
 			<select name={ c.Name } aria-label={ label } class="rounded-md border border-border-strong bg-surface px-3 py-1.5">

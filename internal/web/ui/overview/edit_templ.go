@@ -151,7 +151,7 @@ func EditPage(edit Edit) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " and its widgets? It cannot be undone. Anyone it was shared with loses it.</p><div class=\"flex gap-2\"><button type=\"submit\" name=\"op\" value=\"keep\" class=\"rounded-md border border-border-strong bg-surface px-3 py-1.5 font-semibold text-text\">Keep it</button> <button type=\"submit\" name=\"op\" value=\"delete-confirm\" class=\"rounded-md bg-critical px-3 py-1.5 font-semibold text-white\">Delete dashboard</button></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " and its widgets? It cannot be undone. Anyone it was shared with loses it.</p><div class=\"flex gap-2\"><button type=\"submit\" name=\"op\" value=\"keep\" class=\"rounded-md border border-border-strong bg-surface px-3 py-1.5 font-semibold text-text\">Keep it</button> <button type=\"submit\" name=\"op\" value=\"delete-confirm\" class=\"rounded-md bg-critical px-3 py-1.5 font-semibold text-on-critical\">Delete dashboard</button></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
