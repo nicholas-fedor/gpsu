@@ -94,7 +94,7 @@ templ contrastCard(checks []CheckRow, adjusted string) {
 									case "fails":
 										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneCritical) }>Fails</span>
 									default:
-										<span class="text-ok" aria-hidden="true">✓</span>
+										<span class="text-ok-text" aria-hidden="true">✓</span>
 										<span class="sr-only">Passes</span>
 								}
 							</td>
@@ -148,7 +148,7 @@ templ themeDetails(view ThemeEditor) {
 			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save</button>
 			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/preview") } class="rounded-md border border-border-strong px-4 py-2 font-semibold hover:bg-surface-muted">Preview</button>
 			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/duplicate") } class="rounded-md border border-border-strong px-4 py-2 font-semibold hover:bg-surface-muted">Duplicate</button>
-			<a href={ templ.SafeURL("/settings/themes?delete=" + view.ID) } class="rounded-md border border-critical px-4 py-2 font-semibold text-critical hover:bg-critical-soft">Delete</a>
+			<a href={ templ.SafeURL("/settings/themes?delete=" + view.ID) } class="rounded-md border border-critical px-4 py-2 font-semibold text-critical-text hover:bg-critical-soft">Delete</a>
 		</div>
 		<a href="/settings/themes" class="text-xs text-text-muted hover:text-text">Back to themes</a>
 	</section>
@@ -175,7 +175,7 @@ templ previewCard(colors map[string]string) {
 			<text x="100" y="46" font-size="9" fill={ colors["text-muted"] }>Fans at 3,600 RPM</text>
 			<text x="100" y="58" font-size="8" fill={ colors["text-subtle"] }>As of 14:30</text>
 			<rect x="100" y="68" width="34" height="14" rx="3" fill={ colors["ok-soft"] }></rect>
-			<text x="106" y="78" font-size="8" font-weight="600" fill={ colors["ok"] }>OK</text>
+			<text x="106" y="78" font-size="8" font-weight="600" fill={ colors["ok-text"] }>OK</text>
 			<rect x="140" y="68" width="40" height="14" rx="3" fill={ colors["warn-soft"] }></rect>
 			<text x="145" y="78" font-size="8" font-weight="600" fill={ colors["warn-text"] }>iDRAC</text>
 			<rect x="186" y="68" width="34" height="14" rx="3" fill={ colors["critical-soft"] }></rect>

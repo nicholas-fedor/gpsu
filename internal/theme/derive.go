@@ -20,7 +20,7 @@ type statusTokens struct {
 	// soft is its notice background.
 	soft Token
 
-	// text is its notice text, or "" when it has none.
+	// text is its text.
 	text Token
 }
 
@@ -108,7 +108,7 @@ var (
 
 // statuses lists the status roles.
 var statuses = []statusTokens{
-	{role: RoleOK, main: OK, soft: OKSoft, text: ""},
+	{role: RoleOK, main: OK, soft: OKSoft, text: OKText},
 	{role: RoleWarn, main: Warn, soft: WarnSoft, text: WarnText},
 	{role: RoleCritical, main: Critical, soft: CriticalSoft, text: CriticalText},
 	{role: RoleInfo, main: Info, soft: InfoSoft, text: InfoText},
@@ -200,6 +200,7 @@ func deriveAccent(colors Colors, kind Kind) {
 		step = -hoverStep
 	}
 
+	colors[AccentText] = accent
 	colors[AccentHover] = accent.WithLightness(accent.Lightness() + step)
 	colors[AccentSoft] = notice(colors[Surface], accent, kind)
 	colors[OnAccent] = label
@@ -224,10 +225,7 @@ func deriveStatus(colors Colors, kind Kind, pick func(Role, color.RGB) color.RGB
 
 		colors[status.main] = main
 		colors[status.soft] = notice(colors[Surface], main, kind)
-
-		if status.text != "" {
-			colors[status.text] = main.WithLightness(textLightness)
-		}
+		colors[status.text] = main.WithLightness(textLightness)
 	}
 
 	critical := colors[Critical]

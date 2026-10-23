@@ -15,7 +15,7 @@ func TestTokens(t *testing.T) {
 	t.Parallel()
 
 	all := AllTokens()
-	assert.Len(t, all, 36)
+	assert.Len(t, all, 38)
 
 	seen := map[Token]bool{}
 	for _, token := range all {

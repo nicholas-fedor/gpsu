@@ -88,7 +88,7 @@ templ AccessPage(view Access) {
 	<form method="post" action="/settings/access/reset" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-surface p-5">
 		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
 		<p class="text-text-muted">Resetting drops every change above. Each role goes back to its locked-down defaults.</p>
-		<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Reset to secure defaults</button>
+		<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Reset to secure defaults</button>
 	</form>
 }
 

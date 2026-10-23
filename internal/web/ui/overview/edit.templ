@@ -26,7 +26,7 @@ templ EditPage(edit Edit) {
 		<header class="flex flex-wrap items-start justify-between gap-4">
 			<h1 class="text-2xl font-semibold">Overview</h1>
 			<div class="flex flex-wrap items-center gap-2">
-				<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical hover:underline">Delete</button>
+				<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical-text hover:underline">Delete</button>
 				<button type="submit" name="op" value="reset" class="px-2 py-1.5 text-text-muted hover:text-text">Reset to default</button>
 				<a href={ templ.SafeURL(edit.Cancel) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold">Cancel</a>
 				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save dashboard</button>
@@ -45,7 +45,7 @@ templ EditPage(edit Edit) {
 			</section>
 		}
 		<section class="flex flex-wrap items-center gap-4 rounded-xl border border-accent bg-accent-soft px-4 py-3" aria-label="Dashboard">
-			<span class="flex items-center gap-1.5 font-semibold text-accent">
+			<span class="flex items-center gap-1.5 font-semibold text-accent-text">
 				Editing
 				@ui.InfoTip("editing-tip", "Changes show here as you make them. Nothing is saved until you save the dashboard.")
 			</span>
@@ -66,7 +66,7 @@ templ EditPage(edit Edit) {
 			for _, card := range edit.Cards {
 				@editCard(card)
 			}
-			<button type="submit" name="op" value="add" class="col-span-12 rounded-xl border-2 border-dashed border-border-strong py-10 font-semibold text-accent hover:bg-surface">+ Add widget</button>
+			<button type="submit" name="op" value="add" class="col-span-12 rounded-xl border-2 border-dashed border-border-strong py-10 font-semibold text-accent-text hover:bg-surface">+ Add widget</button>
 		</div>
 		if edit.Editor != nil {
 			@editorDialog(*edit.Editor)
@@ -101,7 +101,7 @@ templ editCard(card Card) {
 				@size("width."+card.Widget.ID, "Width", widths, card.Width)
 				@size("height."+card.Widget.ID, "Height", heights, card.Height)
 				<button type="submit" name="op" value={ "edit:" + card.Widget.ID } class="px-1.5 py-0.5 hover:underline">Edit</button>
-				<button type="submit" name="op" value={ "remove:" + card.Widget.ID } class="px-1.5 py-0.5 text-critical hover:underline">Remove</button>
+				<button type="submit" name="op" value={ "remove:" + card.Widget.ID } class="px-1.5 py-0.5 text-critical-text hover:underline">Remove</button>
 			</div>
 		</header>
 		@widgetBody(card.Widget)

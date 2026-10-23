@@ -95,7 +95,7 @@ func TestThemeEditor(t *testing.T) {
 
 	for _, part := range []string{
 		"Theme copied. Edit it below.", `value="Dracula copy"`, `name="palette.accent" value="#bd93f9"`,
-		`name="kind" value="dark" checked`, "accent on surface", "Advanced · 36 tokens", `fill="#BD93F9"`,
+		`name="kind" value="dark" checked`, "accent on surface", "Advanced · 38 tokens", `fill="#BD93F9"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

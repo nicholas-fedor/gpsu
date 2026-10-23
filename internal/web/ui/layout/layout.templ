@@ -66,7 +66,7 @@ templ tabBar(shell Shell) {
 templ tabItem(href, label string, active bool) {
 	<a
 		href={ templ.SafeURL(href) }
-		class={ "py-3 text-center", templ.KV("font-semibold text-accent", active), templ.KV("text-text-muted", !active) }
+		class={ "py-3 text-center", templ.KV("font-semibold text-accent-text", active), templ.KV("text-text-muted", !active) }
 		if active {
 			aria-current="page"
 		}
@@ -116,7 +116,7 @@ templ sidebar(shell Shell, label string) {
 						<button type="submit" class="text-xs text-nav-text-muted hover:text-nav-text">Sign out</button>
 					</form>
 				</div>
-				<span class="rounded px-1.5 py-0.5 text-xs font-semibold text-accent">{ roleName(string(shell.Role)) }</span>
+				<span class="rounded px-1.5 py-0.5 text-xs font-semibold text-nav-text-strong">{ roleName(string(shell.Role)) }</span>
 			</div>
 		</div>
 	</nav>
@@ -140,7 +140,7 @@ templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
 		<div class="mb-2 flex items-center justify-end gap-3 text-xs text-text-muted">
 			if shell.Stream != "" {
-				<span class="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">
+				<span class="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok-text">
 					<span class="size-1.5 rounded-full bg-ok" aria-hidden="true"></span>
 					Live
 				</span>

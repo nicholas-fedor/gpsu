@@ -82,7 +82,7 @@ func TestPagePhone(t *testing.T) {
 	assert.Contains(t, html, `aria-label="Menu"`)
 	assert.Contains(t, html, `aria-label="Tabs"`)
 	assert.Equal(t, 2, strings.Count(html, `data-nav-status="r730xd"`), "live updates reach both sidebars")
-	assert.Contains(t, html, `href="/account" class="py-3 text-center font-semibold text-accent" aria-current="page"`)
+	assert.Contains(t, html, `href="/account" class="py-3 text-center font-semibold text-accent-text" aria-current="page"`)
 }
 
 // TestPageChildren covers a page's content rendered inside the shell.

@@ -252,7 +252,7 @@ func AccessPage(view Access) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">Resetting drops every change above. Each role goes back to its locked-down defaults.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft\">Reset to secure defaults</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">Resetting drops every change above. Each role goes back to its locked-down defaults.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to secure defaults</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -57,7 +57,7 @@ templ UserPage(user User) {
 		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ user.Error }</p>
 	}
 	if user.Notice != "" {
-		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok" role="status">{ user.Notice }</p>
+		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok-text" role="status">{ user.Notice }</p>
 	}
 	if user.Confirm != nil {
 		@disableDialog(user)
@@ -194,7 +194,7 @@ templ disableCard(user User) {
 			} else {
 				<p class="text-text-muted">Blocks every login and token at once. They stay listed. You can enable them again.</p>
 			}
-			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Disable { user.Name }</a>
+			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Disable { user.Name }</a>
 		</section>
 	}
 }

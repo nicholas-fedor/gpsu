@@ -565,7 +565,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var28 = []any{"px-3 py-2", templ.KV("text-warn", row.Trouble)}
+				var templ_7745c5c3_Var28 = []any{"px-3 py-2", templ.KV("text-warn-text", row.Trouble)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var28...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

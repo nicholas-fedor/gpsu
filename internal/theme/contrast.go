@@ -60,24 +60,28 @@ const (
 )
 
 // checks lists every check. A check runs after the checks that fix its
-// backgrounds.
+// backgrounds. A palette's accent and status colors fill buttons, dots,
+// borders, and chart lines. They need the graphic ratio. Text in those
+// colors uses their text tokens. Those need the text ratio.
 var checks = []Check{
 	{Foreground: Text, Backgrounds: []Token{Background, Surface, SurfaceMuted}, Ratio: TextRatio},
 	{Foreground: TextMuted, Backgrounds: []Token{Background, Surface, SurfaceMuted}, Ratio: TextRatio},
 	{Foreground: TextSubtle, Backgrounds: []Token{Background, Surface, SurfaceMuted}, Ratio: TextRatio},
 	{Foreground: BorderStrong, Backgrounds: []Token{Background, Surface}, Ratio: GraphicRatio},
-	{Foreground: Accent, Backgrounds: []Token{Background, Surface}, Ratio: TextRatio},
+	{Foreground: Accent, Backgrounds: []Token{Background, Surface}, Ratio: GraphicRatio},
+	{Foreground: AccentText, Backgrounds: []Token{Background, Surface, AccentSoft}, Ratio: TextRatio},
 	{Foreground: OnAccent, Backgrounds: []Token{Accent}, Ratio: TextRatio},
 	{Foreground: AccentHover, Backgrounds: []Token{OnAccent}, Ratio: TextRatio},
 	{Foreground: Knob, Backgrounds: []Token{Accent, BorderStrong}, Ratio: GraphicRatio},
-	{Foreground: OK, Backgrounds: []Token{Surface, OKSoft}, Ratio: TextRatio},
+	{Foreground: OK, Backgrounds: []Token{Surface}, Ratio: GraphicRatio},
+	{Foreground: OKText, Backgrounds: []Token{Surface, OKSoft}, Ratio: TextRatio},
 	{Foreground: Warn, Backgrounds: []Token{Surface}, Ratio: GraphicRatio},
-	{Foreground: WarnText, Backgrounds: []Token{WarnSoft}, Ratio: TextRatio},
-	{Foreground: Critical, Backgrounds: []Token{Surface, CriticalSoft}, Ratio: TextRatio},
-	{Foreground: CriticalText, Backgrounds: []Token{CriticalSoft}, Ratio: TextRatio},
+	{Foreground: WarnText, Backgrounds: []Token{Surface, WarnSoft}, Ratio: TextRatio},
+	{Foreground: Critical, Backgrounds: []Token{Surface}, Ratio: GraphicRatio},
+	{Foreground: CriticalText, Backgrounds: []Token{Surface, CriticalSoft}, Ratio: TextRatio},
 	{Foreground: OnCritical, Backgrounds: []Token{Critical}, Ratio: TextRatio},
 	{Foreground: Info, Backgrounds: []Token{Surface}, Ratio: GraphicRatio},
-	{Foreground: InfoText, Backgrounds: []Token{InfoSoft}, Ratio: TextRatio},
+	{Foreground: InfoText, Backgrounds: []Token{Surface, InfoSoft}, Ratio: TextRatio},
 	{Foreground: NavText, Backgrounds: []Token{NavBackground, NavActive}, Ratio: TextRatio},
 	{Foreground: NavTextStrong, Backgrounds: []Token{NavBackground, NavActive}, Ratio: TextRatio},
 	{Foreground: NavTextMuted, Backgrounds: []Token{NavBackground, NavActive}, Ratio: TextRatio},

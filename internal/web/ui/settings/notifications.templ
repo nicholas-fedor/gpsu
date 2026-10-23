@@ -148,7 +148,7 @@ templ historyList(rows []HistoryRow, older string) {
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Time }</td>
 								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.Severity }</span></td>
 								<td class="px-3 py-2">{ row.Title }</td>
-								<td class={ "px-3 py-2", templ.KV("text-warn", row.Trouble) }>
+								<td class={ "px-3 py-2", templ.KV("text-warn-text", row.Trouble) }>
 									<span class="flex items-center gap-1.5">
 										{ row.Delivery }
 										if row.Reasons != "" {

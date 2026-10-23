@@ -398,7 +398,7 @@ func contrastCard(checks []CheckRow, adjusted string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			default:
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<span class=\"text-ok\" aria-hidden=\"true\">✓</span> <span class=\"sr-only\">Passes</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<span class=\"text-ok-text\" aria-hidden=\"true\">✓</span> <span class=\"sr-only\">Passes</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -677,7 +677,7 @@ func themeDetails(view ThemeEditor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" class=\"rounded-md border border-critical px-4 py-2 font-semibold text-critical hover:bg-critical-soft\">Delete</a></div><a href=\"/settings/themes\" class=\"text-xs text-text-muted hover:text-text\">Back to themes</a></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" class=\"rounded-md border border-critical px-4 py-2 font-semibold text-critical-text hover:bg-critical-soft\">Delete</a></div><a href=\"/settings/themes\" class=\"text-xs text-text-muted hover:text-text\">Back to themes</a></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -902,9 +902,9 @@ func previewCard(colors map[string]string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var50 string
-		templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.ResolveAttributeValue(colors["ok"])
+		templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.ResolveAttributeValue(colors["ok-text"])
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/themeeditor.templ`, Line: 178, Col: 75}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/themeeditor.templ`, Line: 178, Col: 80}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var50)
 		if templ_7745c5c3_Err != nil {

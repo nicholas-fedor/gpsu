@@ -20,7 +20,7 @@ templ Page(page View) {
 			if page.Override != nil && page.Override.CanHandOff {
 				<a
 					href={ templ.SafeURL("/servers/" + page.Name + "/override?kind=auto&duration=1h0m0s") }
-					class="ml-auto rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft"
+					class="ml-auto rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft"
 				>Hand to iDRAC now</a>
 			}
 		</div>

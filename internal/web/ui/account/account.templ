@@ -24,7 +24,7 @@ templ Page(view View) {
 		</div>
 		<form method="post" action="/account/sign-out" class="flex flex-col items-end gap-1">
 			<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-			<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical hover:bg-critical-soft">Sign out everywhere</button>
+			<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Sign out everywhere</button>
 			<span class="text-xs text-text-subtle">Ends every login and token. That includes this one.</span>
 		</form>
 	</header>
@@ -32,7 +32,7 @@ templ Page(view View) {
 		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ view.Error }</p>
 	}
 	if view.Notice != "" {
-		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok" role="status">{ view.Notice }</p>
+		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok-text" role="status">{ view.Notice }</p>
 	}
 	if view.Created != nil {
 		@createdDialog(*view.Created)
@@ -66,7 +66,7 @@ templ abilitiesCard(view View) {
 			for _, ability := range view.Abilities {
 				<li class="flex items-start gap-2">
 					if ability.Granted {
-						<span class="w-4 shrink-0 text-accent" aria-hidden="true">✓</span>
+						<span class="w-4 shrink-0 text-accent-text" aria-hidden="true">✓</span>
 						<span class="flex flex-col">
 							{ ability.Label }
 							if ability.Note != "" {

@@ -44,8 +44,11 @@ const (
 
 // Tokens. The accent.
 const (
-	// Accent is a primary button, a link, and the focus ring.
+	// Accent is a primary button, the focus ring, and a selected control.
 	Accent Token = "accent" //nolint:goconst // A token shares its name with the palette role that sets it.
+
+	// AccentText is a link and other text in the accent.
+	AccentText Token = "accent-text"
 
 	// AccentHover is a primary button under the pointer.
 	AccentHover Token = "accent-hover"
@@ -68,13 +71,16 @@ const (
 	// OKSoft is the background of a healthy notice.
 	OKSoft Token = "ok-soft"
 
+	// OKText is a healthy notice's text.
+	OKText Token = "ok-text"
+
 	// Warn is a state that needs attention.
 	Warn Token = "warn" //nolint:goconst // A token shares its name with the palette role that sets it.
 
 	// WarnSoft is the background of a warning.
 	WarnSoft Token = "warn-soft"
 
-	// WarnText is a warning's text.
+	// WarnText is a warning's text and other text in the warning color.
 	WarnText Token = "warn-text"
 
 	// Critical is a failure and a destructive action.
@@ -83,7 +89,7 @@ const (
 	// CriticalSoft is the background of an error.
 	CriticalSoft Token = "critical-soft"
 
-	// CriticalText is an error's text.
+	// CriticalText is an error's text and a destructive action's label.
 	CriticalText Token = "critical-text"
 
 	// OnCritical is a destructive button's label.
@@ -141,8 +147,9 @@ const (
 // tokens lists every token in the stylesheet's order.
 var tokens = []Token{
 	Background, Surface, SurfaceMuted, Border, BorderStrong, Text, TextMuted, TextSubtle,
-	Accent, AccentHover, AccentSoft, OnAccent, Knob,
-	OK, OKSoft, Warn, WarnSoft, WarnText, Critical, CriticalSoft, CriticalText, OnCritical, Info, InfoSoft, InfoText,
+	Accent, AccentText, AccentHover, AccentSoft, OnAccent, Knob,
+	OK, OKSoft, OKText, Warn, WarnSoft, WarnText,
+	Critical, CriticalSoft, CriticalText, OnCritical, Info, InfoSoft, InfoText,
 	NavBackground, NavText, NavActive, NavTextStrong, NavTextMuted,
 	SeriesCPU1, SeriesCPU2, SeriesInlet, SeriesExhaust, SeriesFan, SeriesPower,
 }
