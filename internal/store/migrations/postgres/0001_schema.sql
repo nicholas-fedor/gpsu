@@ -277,3 +277,18 @@ CREATE TABLE notification_history (
 );
 
 CREATE INDEX notification_history_time ON notification_history (time_ms);
+
+-- The servers gpsu controls. settings is a JSON document of a server's
+-- connection and control settings. It never holds a password. A password
+-- typed in is sealed in sealed_password under key_id. A password in Vault is
+-- named in settings. key_id is then '' and sealed_password is NULL.
+CREATE TABLE servers (
+    name            TEXT   PRIMARY KEY,
+    settings        TEXT   NOT NULL,
+    key_id          TEXT   NOT NULL DEFAULT '',
+    sealed_password BYTEA,
+    created_ms      BIGINT NOT NULL,
+    created_by      TEXT   NOT NULL,
+    updated_ms      BIGINT NOT NULL,
+    updated_by      TEXT   NOT NULL
+);
