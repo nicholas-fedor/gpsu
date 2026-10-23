@@ -26,6 +26,10 @@ type Serve struct {
 	// MetricsListen is the metrics and health listener's address.
 	MetricsListen string
 
+	// Seal are the keys that seal secrets in the database with the current
+	// key first. It is nil without a key.
+	Seal []Secret
+
 	// Source is the configuration file's text as read. The file holds only
 	// paths to secrets. It never holds a secret itself.
 	Source string

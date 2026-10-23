@@ -160,7 +160,7 @@ func (s *Service) startNotifications(ctx context.Context, cfg *config.Serve, dat
 func (s *Service) manage(
 	ctx context.Context, cfg *config.Serve, notifier *notify.Notifier, targets []notify.Target, database *store.Store,
 ) (*notify.Manager, error) {
-	keys, err := keyringOf(cfg.Notifications.Keys)
+	keys, err := keyringOf(cfg.Seal)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func keyringOf(keys []config.Secret) (*seal.Keyring, error) {
 	for _, material := range keys {
 		key, err := seal.NewKey(material.Value)
 		if err != nil {
-			return nil, fmt.Errorf("notifications key: %w", err)
+			return nil, fmt.Errorf("seal key: %w", err)
 		}
 
 		derived = append(derived, key)

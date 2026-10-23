@@ -1,7 +1,7 @@
 ---
 title: Monitoring
 description: Prometheus metrics, health checks, logs, and pprof
-weight: 8
+weight: 9
 ---
 
 The `metrics` block sets the listener's address. It defaults to `:9465`. It serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick. `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.

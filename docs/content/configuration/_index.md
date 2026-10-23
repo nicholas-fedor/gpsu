@@ -25,6 +25,7 @@ servers:
 | `store`, `backups` | The database, retention, and backups | [Storage and backups](/configuration/storage/) |
 | `api`, `overrides` | The web UI, the API, and sign-in | [Sign-in and the API](/configuration/sign-in/) |
 | `vault` | Secrets from HashiCorp Vault or OpenBao | [Secrets in Vault](/configuration/vault/) |
+| `seal` | The key that seals secrets in the database | [Sealed Secrets](/configuration/seal/) |
 | `notifications` | Alerts through shoutrrr | [Notifications](/configuration/notifications/) |
 | `learning` | How curves learn from readings | [Learning](/configuration/learning/) |
 | `metrics`, `profiling` | Metrics, health checks, logs, and pprof | [Monitoring](/configuration/monitoring/) |

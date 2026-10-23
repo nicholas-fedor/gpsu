@@ -1,7 +1,7 @@
 ---
 title: Learning
 description: How gpsu learns a quieter curve from its own readings
-weight: 7
+weight: 8
 ---
 
 Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing. Neither does a server without power readings.

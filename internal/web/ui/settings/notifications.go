@@ -136,9 +136,11 @@ type Editor struct {
 	Enabled bool
 }
 
-// ConfigSnippet is an example notifications block of the configuration file.
-const ConfigSnippet = `notifications:
-  keyFile: /run/secrets/notify-key
+// ConfigSnippet is an example of the configuration file's seal and
+// notifications blocks.
+const ConfigSnippet = `seal:
+  keyFile: /run/secrets/gpsu-seal-key
+notifications:
   targets:
     - name: phone
       urlFile: /run/secrets/gotify

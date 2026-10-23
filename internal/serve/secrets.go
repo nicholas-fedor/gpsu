@@ -131,6 +131,7 @@ func secretsIn(client *vault.Client, cfg *config.Serve) []pendingSecret {
 	}
 
 	pending = append(pending, notificationSecrets(cfg.Notifications)...)
+	pending = append(pending, sealSecrets(cfg.Seal)...)
 
 	for i := range cfg.Targets {
 		target := &cfg.Targets[i]
@@ -160,21 +161,34 @@ func notificationSecrets(notifications *config.Notifications) []pendingSecret {
 
 	var pending []pendingSecret
 
-	for i := range notifications.Keys {
-		key := &notifications.Keys[i]
-		if key.Ref != nil {
-			pending = append(pending, pendingSecret{
-				ref: key.Ref, setting: "notifications keyVault", fill: func(value secret.Secret) { key.Value = value },
-			})
-		}
-	}
-
 	for i := range notifications.Targets {
 		notification := &notifications.Targets[i]
 		if notification.URLRef != nil {
 			pending = append(pending, pendingSecret{
 				ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " urlVault",
 				fill: func(value secret.Secret) { notification.Target.URL = value },
+			})
+		}
+	}
+
+	return pending
+}
+
+// sealSecrets lists the seal keys in Vault.
+//
+// Parameters:
+//   - keys: the seal keys.
+//
+// Returns:
+//   - []pendingSecret: the keys to read from Vault.
+func sealSecrets(keys []config.Secret) []pendingSecret {
+	var pending []pendingSecret
+
+	for i := range keys {
+		key := &keys[i]
+		if key.Ref != nil {
+			pending = append(pending, pendingSecret{
+				ref: key.Ref, setting: "seal keyVault", fill: func(value secret.Secret) { key.Value = value },
 			})
 		}
 	}

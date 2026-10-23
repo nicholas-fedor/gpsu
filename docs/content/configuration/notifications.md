@@ -1,7 +1,7 @@
 ---
 title: Notifications
 description: Alerts through Gotify or any other shoutrrr service
-weight: 6
+weight: 7
 ---
 
 gpsu sends notifications through [shoutrrr](https://github.com/nicholas-fedor/shoutrrr). Any service it supports works. Gotify is the main target:
@@ -40,7 +40,7 @@ A target may reach private addresses such as a Gotify server on the local networ
 
 ## Targets in the web UI
 
-Admins can also add targets in the web UI beside those from the configuration file. Those need a key to seal their URLs in the database. A copy of the database then holds no usable credential. `keyFile` names a file that holds it. One example is `keyFile: /run/secrets/gpsu-notify-key`. `keyVault` names a key in Vault instead. It needs at least 32 random characters. `openssl rand -base64 48` makes a suitable key. Without a key, the web UI shows the targets but cannot change them. To rotate the key, list the old one under `previousKeyFiles`. List an old key in Vault under `previousKeyVault` instead. gpsu seals each target again under the new key when it starts. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved. The audit log records only each target's name and host.
+Admins can also add targets in the web UI beside those from the configuration file. gpsu seals their URLs in the database with the [seal key](/configuration/seal/). Without a key, the web UI shows the targets but cannot change them. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved. The audit log records only each target's name and host.
 
 Admins list targets with `GET /api/v1/notifications` and add one with `POST`. One example body is `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one. An empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent. The newest comes first. Each shows what became of it at each target. The outcomes are sent, failed with the target's reason, held by the rate limit, and dropped. `?before=` pages back from a time. `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
 

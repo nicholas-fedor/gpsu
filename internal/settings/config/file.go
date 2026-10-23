@@ -47,6 +47,9 @@ type File struct {
 	// Notifications say where gpsu sends notifications.
 	Notifications *NotificationSettings `json:"notifications,omitempty" yaml:"notifications,omitempty"`
 
+	// Seal names the key that seals the secrets gpsu keeps in its database.
+	Seal *SealSettings `json:"seal,omitempty" yaml:"seal,omitempty"`
+
 	// Servers are the servers to control.
 	Servers []Server `json:"servers" yaml:"servers"`
 }
@@ -294,15 +297,15 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	notifications, err := f.Notifications.Resolve(readFile, secrets)
+	notifications, keys, err := f.resolveSecrets(readFile, secrets)
 	if err != nil {
 		return Serve{}, err
 	}
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Targets: targets, Vault: secrets,
-		Notifications: notifications,
-		Backups:       beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
+		Notifications: notifications, Seal: keys,
+		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
 		Profiling: beside.profiling,
 	}
 	if serve.MetricsListen == "" {
@@ -344,6 +347,30 @@ func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettin
 	}
 
 	return besideSettings{backups: backups, longest: longest, learning: learning, profiling: profiling}, nil
+}
+
+// resolveSecrets resolves the notifications and the seal keys.
+//
+// Parameters:
+//   - readFile: reads the files that hold secrets.
+//   - secrets: reaches Vault, or nil without a vault block.
+//
+// Returns:
+//   - *Notifications: the notifications, or nil without a notifications block.
+//   - []Secret: the seal keys, or nil without a key.
+//   - error: [ErrInvalidSetting] describing the first problem.
+func (f *File) resolveSecrets(readFile ReadFile, secrets *vault.Config) (*Notifications, []Secret, error) {
+	notifications, err := f.Notifications.Resolve(readFile, secrets)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	keys, err := f.Seal.Resolve(readFile, secrets)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return notifications, keys, nil
 }
 
 // resolveTargets resolves every server. Each needs a name of its own.

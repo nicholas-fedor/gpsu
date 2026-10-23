@@ -171,7 +171,7 @@ func TestStartNotificationsStored(t *testing.T) {
 	url := notifications.Targets[0].Target.URL
 
 	notifications.Targets = nil
-	notifications.Keys = []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}}
+	cfg.Seal = []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}}
 	cfg.Notifications = notifications
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
