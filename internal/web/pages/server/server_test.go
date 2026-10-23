@@ -162,7 +162,7 @@ func TestServerPage(t *testing.T) {
 		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%. At 75\u00a0°C the fans run at 100%.",
 		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Maximum at 35\u00a0°C", "5880 rpm average", "112",
 		"now 56\u00a0°C → 11%", "Policy and limits", "Fall per minute", "Maximum at exhaust", `href="?range=6h"`,
-		`aria-current="page">6h`, "CPU hottest", "Hand off if still rising", "never at 100%",
+		`aria-current="page">6h`, "CPU hottest", "Hand off if still rising", "never at 100%", "Hysteresis",
 	} {
 		assert.Contains(t, body, want)
 	}
@@ -232,4 +232,12 @@ func TestHandoffAfterOf(t *testing.T) {
 
 	limits.MaxPercent = 100
 	assert.Equal(t, "never at 100%", handoffAfterOf(limits))
+}
+
+// TestDifference covers a temperature difference in Fahrenheit. It scales
+// without the offset.
+func TestDifference(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "1.8\u00a0°F", difference(1, "°F", func(celsius float64) float64 { return celsius*9/5 + 32 }))
 }

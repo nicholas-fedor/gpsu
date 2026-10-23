@@ -102,6 +102,10 @@ type Server struct {
 	// Interval is the time between control ticks.
 	Interval *time.Duration `json:"interval,omitempty" yaml:"interval,omitempty"`
 
+	// Hysteresis overrides the template's or the policy's
+	// [control.Policy.Hysteresis].
+	Hysteresis *float64 `json:"hysteresis,omitempty" yaml:"hysteresis,omitempty"`
+
 	// Name identifies the server in logs and metrics.
 	Name string `json:"name" yaml:"name"`
 
@@ -581,18 +585,26 @@ func (s *Server) policy() (control.Policy, error) {
 		return control.Policy{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errPolicyChoice)
 	}
 
-	if s.Policy != nil {
-		err := s.Policy.Validate()
-		if err != nil {
-			return control.Policy{}, fmt.Errorf("%w: policy: %w", ErrInvalidSetting, err)
-		}
+	var policy control.Policy
 
-		return *s.Policy, nil
+	if s.Policy != nil {
+		policy = *s.Policy
+	} else {
+		var err error
+
+		policy, err = control.Template(s.Template)
+		if err != nil {
+			return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
+		}
 	}
 
-	policy, err := control.Template(s.Template)
+	if s.Hysteresis != nil {
+		policy.Hysteresis = *s.Hysteresis
+	}
+
+	err := policy.Validate()
 	if err != nil {
-		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
+		return control.Policy{}, fmt.Errorf("%w: policy: %w", ErrInvalidSetting, err)
 	}
 
 	return policy, nil

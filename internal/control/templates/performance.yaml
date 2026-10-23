@@ -1,11 +1,13 @@
 # Keeps the CPUs cool at the cost of noise. The hottest CPU sets the speed.
-# Control goes to the iDRAC at 85 degrees, an inlet of 35, or an exhaust of
-# 70. It also goes to the iDRAC whenever the inlet cannot be read.
+# The fans run at their maximum at 85 degrees, an inlet of 35, or an exhaust
+# of 70. Control goes to the iDRAC whenever the inlet cannot be read. The
+# curve waits for the hottest CPU to move more than a degree.
 aggregate: max
 requireInlet: true
 handoffControlTemp: 85
 handoffInlet: 35
 handoffExhaust: 70
+hysteresis: 1
 curve:
   - {temp: 40, percent: 20}
   - {temp: 50, percent: 30}

@@ -561,6 +561,7 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 		{Label: "Mode", Value: mode},
 		{Label: "CPU temperature", Value: string(config.Policy.Aggregate)},
 		{Label: "Interval", Value: config.Interval.String()},
+		{Label: "Hysteresis", Value: difference(config.Policy.Hysteresis, degrees, convert)},
 		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
 		{Label: "Fall per minute", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxFallPerMinute)},
 		{
@@ -662,6 +663,20 @@ func fanNote(fans []live.Fan) string {
 	}
 
 	return chart.FormatValue(sum/float64(len(fans))) + " rpm average"
+}
+
+// difference formats a difference of Celsius temperatures in the caller's
+// unit.
+//
+// Parameters:
+//   - celsius: the difference.
+//   - degrees: the unit.
+//   - convert: converts a temperature to it.
+//
+// Returns:
+//   - string: the text, such as "1 °C" or "1.8 °F".
+func difference(celsius float64, degrees string, convert func(float64) float64) string {
+	return chart.FormatValue(convert(celsius)-convert(0)) + "\u00a0" + degrees
 }
 
 // temperature formats a Celsius temperature in the caller's unit.

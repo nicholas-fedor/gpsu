@@ -43,6 +43,7 @@ Each server takes either a `template` or its own `policy`. The templates are `qu
 
 | Setting | Purpose |
 |---|---|
+| `hysteresis` | Degrees the control temperature must move before the curve follows it, over the template's own. `r730xd-legacy` has none so it matches the script it replaces. The other templates hold 1 °C. |
 | `interval` | The time between control ticks with a default of `5s`. An iDRAC8 refreshes its CPU temperatures and fan speeds every 5 seconds. |
 | `limits` | Overrides of the default hard limits field by field |
 | `sensors` | The temperature sensors to use in place of the defaults |

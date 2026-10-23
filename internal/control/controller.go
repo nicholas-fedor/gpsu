@@ -152,6 +152,9 @@ type Controller struct {
 	// recorder receives every sample.
 	recorder Recorder
 
+	// released is the failure to hand fan control back on stop, or nil.
+	released error
+
 	// governor applies the hard limits.
 	governor *Governor
 
@@ -164,11 +167,11 @@ type Controller struct {
 	// curve replaces the configured curve, or is nil for the configured one.
 	curve atomic.Pointer[curve.Curve]
 
-	// released is the failure to hand fan control back on stop, or nil.
-	released error
-
 	// cfg is the configuration.
 	cfg Config
+
+	// hold keeps the control temperature the curve reads.
+	hold hold
 }
 
 // Log keys.
@@ -238,6 +241,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		log:      log,
 		recorder: recorder,
 		governor: NewGovernor(cfg.Limits, cfg.Policy.HandoffControlTemp),
+		hold:     hold{temp: 0, holding: false},
 		sensors:  nil,
 		released: nil,
 		cfg:      *cfg,
@@ -398,7 +402,9 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
-		sample.Decision = c.policy().Decide(sample.Readings)
+		policy := c.policy()
+
+		sample.Decision = c.hold.apply(&policy, policy.Decide(sample.Readings))
 
 		if override := c.activeOverride(ctx, sample.Time); override != nil {
 			sample.Decision = override.apply(sample.Decision)

@@ -96,8 +96,9 @@ func Config() control.Config {
 				{Temp: 60, Percent: 20},
 				{Temp: 74, Percent: 85},
 			},
-			InletOffsets: nil, SpreadLimit: 0, HandoffControlTemp: 75, HandoffInlet: 35, HandoffExhaust: 65,
-			RequireInlet: false, TruncateAverage: false,
+			InletOffsets: nil, SpreadLimit: 0, Hysteresis: 0, HandoffControlTemp: 75, HandoffInlet: 35,
+			HandoffExhaust: 65,
+			RequireInlet:   false, TruncateAverage: false,
 		},
 		Limits: control.Limits{
 			ReassertEvery: 0, HandoffHold: 0, HandoffAfter: 0, MinPercent: 10, MaxPercent: 100, MaxFallPerMinute: 30,

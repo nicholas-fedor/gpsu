@@ -294,3 +294,31 @@ func TestDevExample(t *testing.T) {
 	assert.Equal(t, ipmi.PrivilegeUser, serve.Targets[0].Session.Privilege)
 	assert.Equal(t, ":6060", serve.Profiling.Listen)
 }
+
+// TestLoadServeHysteresis covers a server's hysteresis over its template's.
+// A negative one is refused.
+func TestLoadServeHysteresis(t *testing.T) {
+	t.Parallel()
+
+	load := func(hysteresis string) (Serve, error) {
+		return LoadServe("/etc/gpsu/config.yaml", filesOf(map[string]string{
+			"/etc/gpsu/config.yaml": `servers:
+  - name: r730xd
+    host: idrac.example
+    username: gpsu
+    passwordFile: /run/secrets/idrac
+    template: r730xd-legacy
+    hysteresis: ` + hysteresis + `
+`,
+			"/run/secrets/idrac": "hunter2\n",
+		}))
+	}
+
+	serve, err := load("1")
+	require.NoError(t, err)
+	require.Len(t, serve.Targets, 1)
+	assert.InDelta(t, 1, serve.Targets[0].Control.Policy.Hysteresis, 0)
+
+	_, err = load("-1")
+	require.ErrorIs(t, err, ErrInvalidSetting)
+}

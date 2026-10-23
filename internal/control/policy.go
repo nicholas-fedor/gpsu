@@ -33,6 +33,13 @@ type Policy struct {
 	// by more than this many degrees. Zero never switches.
 	SpreadLimit float64 `json:"spreadLimit" yaml:"spreadLimit"`
 
+	// Hysteresis holds the control temperature the curve reads until the
+	// control temperature moves more than this many degrees from it. It
+	// keeps the fans from following every flicker of the readings. Zero
+	// follows every change. The limits always read the control temperature
+	// itself.
+	Hysteresis float64 `json:"hysteresis" yaml:"hysteresis"`
+
 	// HandoffControlTemp is the control temperature's limit. At or above it
 	// the fans run at their maximum or go to the iDRAC.
 	HandoffControlTemp float64 `json:"handoffControlTemp" yaml:"handoffControlTemp"`
@@ -189,7 +196,7 @@ func (p Policy) Validate() error {
 	case p.HandoffControlTemp <= p.Curve[0].Temp:
 		return fmt.Errorf("%w: the handoff temperature %g is not above the curve's first point",
 			curve.ErrInvalid, p.HandoffControlTemp)
-	case p.SpreadLimit < 0 || p.HandoffInlet < 0 || p.HandoffExhaust < 0:
+	case p.negative():
 		return fmt.Errorf("%w: limits cannot be negative", curve.ErrInvalid)
 	default:
 		return nil
@@ -267,6 +274,15 @@ func (p Policy) excess(reason Reason, readings Readings) float64 {
 	default:
 		return 0
 	}
+}
+
+// negative reports a limit or a margin below zero.
+//
+// Returns:
+//   - bool: true when the spread limit, a handoff limit, or the hysteresis is
+//     negative.
+func (p Policy) negative() bool {
+	return p.SpreadLimit < 0 || p.HandoffInlet < 0 || p.HandoffExhaust < 0 || p.Hysteresis < 0
 }
 
 // atLimit reports a valid reading at or above a limit. A zero limit never
