@@ -57,7 +57,7 @@ The hard limits and their defaults are:
 |---|---|---|
 | `minPercent` | `10` | The slowest fan speed gpsu sets |
 | `maxPercent` | `100` | The fastest fan speed gpsu sets |
-| `maxStepDown` | `5` | The most the fan speed falls in one tick in percent. Rises are never limited. |
+| `maxFallPerMinute` | `30` | The most the fan speed falls in a minute in percent. Rises are never limited. |
 | `reassertEvery` | `1m` | How often gpsu sends the current command again |
 | `handoffHold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
 | `handoffAfter` | `1m` | How long the fans run at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |

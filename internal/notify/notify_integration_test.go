@@ -92,7 +92,7 @@ func controlled(t *testing.T) (*control.Controller, *fakebmc.Server, *titles) {
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Interval: 10 * time.Second,
 		Limits: control.Limits{
 			ReassertEvery: time.Minute, HandoffHold: 2 * time.Minute, MinPercent: 10, MaxPercent: 100,
-			MaxStepDown: 5, ReturnMargin: 3,
+			MaxFallPerMinute: 30, ReturnMargin: 3,
 		},
 		Observe: false,
 	}, session{Server: bmc}, discard{}, notify.NewWatch(sent, func(string) string { return "" }))

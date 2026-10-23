@@ -100,7 +100,7 @@ func Config() control.Config {
 			RequireInlet: false, TruncateAverage: false,
 		},
 		Limits: control.Limits{
-			ReassertEvery: 0, HandoffHold: 0, HandoffAfter: 0, MinPercent: 10, MaxPercent: 100, MaxStepDown: 5,
+			ReassertEvery: 0, HandoffHold: 0, HandoffAfter: 0, MinPercent: 10, MaxPercent: 100, MaxFallPerMinute: 30,
 			ReturnMargin: 0,
 		},
 		Interval: intervalSeconds * time.Second,

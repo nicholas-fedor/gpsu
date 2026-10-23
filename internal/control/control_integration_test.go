@@ -109,7 +109,7 @@ func (logger) Warn(context.Context, string, ...any) {}
 // testLimits keep speeds within 10 to 100 percent and reassert every minute.
 var testLimits = control.Limits{
 	ReassertEvery: time.Minute, HandoffHold: time.Minute,
-	MinPercent: 10, MaxPercent: 100, MaxStepDown: 5, ReturnMargin: 3,
+	MinPercent: 10, MaxPercent: 100, MaxFallPerMinute: 30, ReturnMargin: 3,
 }
 
 // newController builds a controller for an R730xd-like fake BMC with the
@@ -381,7 +381,7 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 
 	for name, change := range map[string]func(*control.Config){
 		"policy":   func(c *control.Config) { c.Policy.Curve = nil },
-		"limits":   func(c *control.Config) { c.Limits.MaxStepDown = 0 },
+		"limits":   func(c *control.Config) { c.Limits.MaxFallPerMinute = 0 },
 		"sensors":  func(c *control.Config) { c.Sensors.CPUs = nil },
 		"interval": func(c *control.Config) { c.Interval = 0 },
 	} {
@@ -394,7 +394,8 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 }
 
 // TestOverrideFixed covers a fixed override: the speed replaces the curve's
-// and is still kept within the hard limits.
+// and is still kept within the hard limits. A fall waits for time to pass.
+// The minimum holds a fixed speed below it.
 func TestOverrideFixed(t *testing.T) {
 	t.Parallel()
 
@@ -417,19 +418,20 @@ func TestOverrideFixed(t *testing.T) {
 	}))
 
 	sample = controller.Tick(t.Context())
-	assert.Equal(t, uint8(25), sample.Command.Percent, "the slew limit holds the fall to 5 points")
+	assert.Equal(t, uint8(30), sample.Command.Percent, "the fall limit allows no fall without time")
 
-	for range 10 {
-		sample = controller.Tick(t.Context())
-	}
+	fresh, _, _ := newController(t, fakebmc.Config{}, false)
+	require.NoError(t, fresh.SetOverride(&control.Override{
+		Expires: expires, Actor: "admin", Kind: control.OverrideFixed, Percent: 0,
+	}))
 
-	assert.Equal(t, uint8(10), sample.Command.Percent, "the minimum holds")
+	assert.Equal(t, uint8(10), fresh.Tick(t.Context()).Command.Percent, "the minimum holds")
 }
 
 // TestSetCurve covers replacing the curve while the controller runs. The
-// next tick follows it. The slew limit still holds a fall to 5 points a
-// tick. A curve the policy cannot run is refused and changes nothing. Nil
-// goes back to the configured curve.
+// next tick follows it. The fall limit still holds a fall back. A curve the
+// policy cannot run is refused and changes nothing. Nil goes back to the
+// configured curve.
 func TestSetCurve(t *testing.T) {
 	t.Parallel()
 
@@ -450,7 +452,7 @@ func TestSetCurve(t *testing.T) {
 	require.NoError(t, controller.SetCurve(curve.Curve{{Temp: 30, Percent: 20}, {Temp: 70, Percent: 20}}))
 
 	sample = controller.Tick(t.Context())
-	assert.Equal(t, uint8(55), sample.Command.Percent, "the slew limit holds the fall to 5 points")
+	assert.Equal(t, uint8(60), sample.Command.Percent, "the fall limit allows no fall without time")
 
 	require.ErrorIs(t, controller.SetCurve(curve.Curve{{Temp: 80, Percent: 20}}), control.ErrCurve,
 		"a curve that starts past the handoff temperature is refused")

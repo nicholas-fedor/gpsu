@@ -161,7 +161,7 @@ func TestServerPage(t *testing.T) {
 	for _, want := range []string{
 		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%. At 75\u00a0°C the fans run at 100%.",
 		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Maximum at 35\u00a0°C", "5880 rpm average", "112",
-		"now 56\u00a0°C → 11%", "Policy and limits", "Step down per tick", "Maximum at exhaust", `href="?range=6h"`,
+		"now 56\u00a0°C → 11%", "Policy and limits", "Fall per minute", "Maximum at exhaust", `href="?range=6h"`,
 		`aria-current="page">6h`, "CPU hottest", "Hand off if still rising", "at once",
 	} {
 		assert.Contains(t, body, want)

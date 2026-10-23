@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// testLimits keep speeds within 10 to 90 percent. A speed falls at most 5
-// percent per command. A command is reasserted every minute. A handoff holds
+// testLimits keep speeds within 10 to 90 percent. A speed falls at most 30
+// percent a minute. A command is reasserted every minute. A handoff holds
 // for two minutes. Control returns 3 degrees below a handoff temperature of
 // 75.
 var testLimits = Limits{
 	ReassertEvery: time.Minute, HandoffHold: 2 * time.Minute,
-	MinPercent: 10, MaxPercent: 90, MaxStepDown: 5, ReturnMargin: 3,
+	MinPercent: 10, MaxPercent: 90, MaxFallPerMinute: 30, ReturnMargin: 3,
 }
 
 // start is an arbitrary instant the governor tests count from.
@@ -70,6 +70,20 @@ func TestGovernSpeeds(t *testing.T) {
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 40), "rounded up")
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: false}, govern(governor, speed(80.2, 60), 50), "unchanged, not due")
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 100), "reasserted after a minute")
+}
+
+// TestGovernFallRate covers the fall limit at a shorter interval. Each tick
+// falls in proportion to its time. Rounding up does not slow the fall.
+func TestGovernFallRate(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+	govern(governor, speed(80, 70), 0)
+
+	assert.Equal(t, uint8(78), govern(governor, speed(20, 60), 5).Percent, "2.5 points in 5 seconds, rounded up")
+	assert.Equal(t, uint8(75), govern(governor, speed(20, 60), 10).Percent)
+	assert.Equal(t, uint8(73), govern(governor, speed(20, 60), 15).Percent)
+	assert.Equal(t, uint8(70), govern(governor, speed(20, 60), 20).Percent, "10 points in 20 seconds")
 }
 
 // TestGovernHandoff covers a handoff from start to end. It takes effect at
@@ -125,8 +139,8 @@ func TestGovernMaximum(t *testing.T) {
 		govern(governor, hot(77), 70), "a minute on but no hotter, reasserted")
 	assert.Equal(t, maximum, govern(governor, speed(30, 74), 80), "below the limit, within the margin")
 	assert.Equal(t, maximum, govern(governor, speed(30, 70), 100), "below the margin, within the hold")
-	assert.Equal(t, Command{Mode: ModeManual, Percent: 85, Send: true}, govern(governor, speed(30, 70), 130),
-		"the curve takes over and falls by 5")
+	assert.Equal(t, Command{Mode: ModeManual, Percent: 75, Send: true}, govern(governor, speed(30, 70), 130),
+		"the curve takes over and falls 15 in 30 seconds")
 }
 
 // TestGovernMaximumHandsOff covers a temperature that keeps rising at the
@@ -198,7 +212,7 @@ func TestLimitsValidate(t *testing.T) {
 		"min above max":   func(l *Limits) { l.MinPercent = 95 },
 		"max above 100":   func(l *Limits) { l.MaxPercent = 101 },
 		"negative min":    func(l *Limits) { l.MinPercent = -1 },
-		"no step":         func(l *Limits) { l.MaxStepDown = 0 },
+		"no step":         func(l *Limits) { l.MaxFallPerMinute = 0 },
 		"no reassert":     func(l *Limits) { l.ReassertEvery = 0 },
 		"negative hold":   func(l *Limits) { l.HandoffHold = -time.Second },
 		"negative after":  func(l *Limits) { l.HandoffAfter = -time.Second },

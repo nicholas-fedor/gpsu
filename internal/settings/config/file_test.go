@@ -17,11 +17,11 @@ func TestLimitOverridesApply(t *testing.T) {
 	step, reassert, after := 10.0, 30*time.Second, 2*time.Minute
 	limits := LimitOverrides{
 		ReassertEvery: &reassert, HandoffHold: nil, HandoffAfter: &after, MinPercent: nil, MaxPercent: nil,
-		MaxStepDown: &step, ReturnMargin: nil,
+		MaxFallPerMinute: &step, ReturnMargin: nil,
 	}.Apply(DefaultLimits())
 
 	want := DefaultLimits()
-	want.ReassertEvery, want.HandoffAfter, want.MaxStepDown = reassert, after, step
+	want.ReassertEvery, want.HandoffAfter, want.MaxFallPerMinute = reassert, after, step
 
 	assert.Equal(t, want, limits)
 }

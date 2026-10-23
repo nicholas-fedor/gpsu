@@ -34,9 +34,10 @@ type Limits struct {
 	// MaxPercent is the highest fan speed gpsu sets.
 	MaxPercent float64 `json:"maxPercent" yaml:"maxPercent"`
 
-	// MaxStepDown is the most percent the fan speed falls in one step.
-	// Increases are never limited.
-	MaxStepDown float64 `json:"maxStepDown" yaml:"maxStepDown"`
+	// MaxFallPerMinute is the most percent the fan speed falls in a minute.
+	// The fall allowed at a tick is in proportion to the time since the last
+	// one. Increases are never limited.
+	MaxFallPerMinute float64 `json:"maxFallPerMinute" yaml:"maxFallPerMinute"`
 
 	// ReturnMargin is how many degrees below the handoff temperature the
 	// control temperature must fall before gpsu takes control back.
@@ -50,6 +51,9 @@ type Governor struct {
 
 	// sentAt is when the last command was sent.
 	sentAt time.Time
+
+	// governedAt is when the last command was decided.
+	governedAt time.Time
 
 	// hotSince is when the fans went to their maximum for a temperature at
 	// its limit. It is zero when they are not held there.
@@ -73,6 +77,10 @@ type Governor struct {
 
 	// percent is the last manual speed sent.
 	percent float64
+
+	// level is the last manual speed decided before rounding. Falls are
+	// limited from it.
+	level float64
 }
 
 // Mode is who controls the fans.
@@ -127,12 +135,14 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 	return &Governor{
 		handoffAt:   time.Time{},
 		sentAt:      time.Time{},
+		governedAt:  time.Time{},
 		hotSince:    time.Time{},
 		reason:      "",
 		limits:      limits,
 		handoffTemp: handoffTemp,
 		hotExcess:   0,
 		percent:     0,
+		level:       0,
 		mode:        ModeUnknown,
 	}
 }
@@ -145,8 +155,8 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 // by then. Any other handoff takes effect at once and holds for HandoffHold.
 // After either hold, the curve takes over again only when the control
 // temperature is at least ReturnMargin below the handoff temperature. A
-// manual speed is kept within MinPercent and MaxPercent. It rises at once and
-// falls by at most MaxStepDown per command.
+// manual speed is kept within MinPercent and MaxPercent. It rises at once. It
+// falls at most MaxFallPerMinute in a minute.
 //
 // Parameters:
 //   - decision: the policy's decision.
@@ -172,8 +182,8 @@ func (g *Governor) Govern(decision Decision, now time.Time) Command {
 	}
 
 	target := min(max(decision.Percent, g.limits.MinPercent), g.limits.MaxPercent)
-	if g.mode == ModeManual && target < g.percent {
-		target = max(target, g.percent-g.limits.MaxStepDown)
+	if g.mode == ModeManual && target < g.level {
+		target = max(target, g.level-g.limits.MaxFallPerMinute*now.Sub(g.governedAt).Minutes())
 	}
 
 	g.reason = ""
@@ -221,8 +231,8 @@ func (l Limits) Validate() error {
 	switch {
 	case l.MinPercent < 0 || l.MaxPercent > maxPercent || l.MinPercent > l.MaxPercent:
 		return fmt.Errorf("%w: speeds must satisfy 0 <= minPercent <= maxPercent <= 100", ErrLimits)
-	case l.MaxStepDown <= 0:
-		return fmt.Errorf("%w: maxStepDown must be positive", ErrLimits)
+	case l.MaxFallPerMinute <= 0:
+		return fmt.Errorf("%w: maxFallPerMinute must be positive", ErrLimits)
 	case l.ReassertEvery <= 0 || l.HandoffHold < 0 || l.HandoffAfter < 0 || l.ReturnMargin < 0:
 		return fmt.Errorf("%w: reassertEvery must be positive, and the holds and returnMargin not negative",
 			ErrLimits)
@@ -242,6 +252,8 @@ func (l Limits) Validate() error {
 //   - Command: the command.
 func (g *Governor) command(mode Mode, percent float64, now time.Time) Command {
 	rounded := uint8(math.Ceil(percent))
+
+	g.governedAt, g.level = now, percent
 
 	due := mode != g.mode || (mode == ModeManual && float64(rounded) != g.percent) ||
 		now.Sub(g.sentAt) >= g.limits.ReassertEvery

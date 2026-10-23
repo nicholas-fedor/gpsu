@@ -162,7 +162,7 @@ var learning = store.CurveState{Learning: true}
 // Returns:
 //   - *Learner: the learner.
 func newLearner(history *fakeHistory, running *fakeCurves, log *logger) *Learner {
-	limits := control.Limits{MinPercent: 10, MaxPercent: 100, MaxStepDown: 5, ReturnMargin: 3}
+	limits := control.Limits{MinPercent: 10, MaxPercent: 100, MaxFallPerMinute: 30, ReturnMargin: 3}
 	servers := map[string]Server{}
 
 	for _, name := range []string{"r730xd", "pinned", "off", "quiet"} {

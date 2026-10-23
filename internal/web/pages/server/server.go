@@ -562,7 +562,7 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 		{Label: "CPU temperature", Value: string(config.Policy.Aggregate)},
 		{Label: "Interval", Value: config.Interval.String()},
 		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
-		{Label: "Step down per tick", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxStepDown)},
+		{Label: "Fall per minute", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxFallPerMinute)},
 		{
 			Label: "Maximum at control temperature",
 			Value: temperature(config.Policy.HandoffControlTemp, degrees, convert),

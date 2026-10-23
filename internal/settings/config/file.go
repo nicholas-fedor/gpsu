@@ -167,8 +167,8 @@ type LimitOverrides struct {
 	// MaxPercent overrides [control.Limits.MaxPercent].
 	MaxPercent *float64 `json:"maxPercent,omitempty" yaml:"maxPercent,omitempty"`
 
-	// MaxStepDown overrides [control.Limits.MaxStepDown].
-	MaxStepDown *float64 `json:"maxStepDown,omitempty" yaml:"maxStepDown,omitempty"`
+	// MaxFallPerMinute overrides [control.Limits.MaxFallPerMinute].
+	MaxFallPerMinute *float64 `json:"maxFallPerMinute,omitempty" yaml:"maxFallPerMinute,omitempty"`
 
 	// ReturnMargin overrides [control.Limits.ReturnMargin].
 	ReturnMargin *float64 `json:"returnMargin,omitempty" yaml:"returnMargin,omitempty"`
@@ -194,8 +194,8 @@ const (
 	// defaultMaxPercent is the highest fan speed gpsu sets.
 	defaultMaxPercent = 100
 
-	// defaultMaxStepDown is the most the fan speed falls in one step.
-	defaultMaxStepDown = 5
+	// defaultMaxFallPerMinute is the most the fan speed falls in a minute.
+	defaultMaxFallPerMinute = 30
 
 	// defaultReturnMargin is how many degrees below the handoff temperature
 	// control returns.
@@ -237,13 +237,13 @@ var (
 //   - control.Limits: the limits.
 func DefaultLimits() control.Limits {
 	return control.Limits{
-		ReassertEvery: defaultReassertEvery,
-		HandoffHold:   defaultHandoffHold,
-		HandoffAfter:  defaultHandoffAfter,
-		MinPercent:    defaultMinPercent,
-		MaxPercent:    defaultMaxPercent,
-		MaxStepDown:   defaultMaxStepDown,
-		ReturnMargin:  defaultReturnMargin,
+		ReassertEvery:    defaultReassertEvery,
+		HandoffHold:      defaultHandoffHold,
+		HandoffAfter:     defaultHandoffAfter,
+		MinPercent:       defaultMinPercent,
+		MaxPercent:       defaultMaxPercent,
+		MaxFallPerMinute: defaultMaxFallPerMinute,
+		ReturnMargin:     defaultReturnMargin,
 	}
 }
 
@@ -489,7 +489,7 @@ func (o LimitOverrides) Apply(limits control.Limits) control.Limits {
 	}{
 		{override: o.MinPercent, target: &limits.MinPercent},
 		{override: o.MaxPercent, target: &limits.MaxPercent},
-		{override: o.MaxStepDown, target: &limits.MaxStepDown},
+		{override: o.MaxFallPerMinute, target: &limits.MaxFallPerMinute},
 		{override: o.ReturnMargin, target: &limits.ReturnMargin},
 	} {
 		if value.override != nil {
