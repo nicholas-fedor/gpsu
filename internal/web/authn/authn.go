@@ -268,9 +268,11 @@ func (s *Authn) Forgery() fiber.Handler {
 	return s.forgery
 }
 
-// Register installs the sign-in routes. They are rate limited per client. How
-// the command line signs in comes first. It sits outside the sessions and the
-// CSRF guard because a command has neither.
+// Register installs the sign-in routes. How the command line signs in comes
+// first. It sits outside the sessions and the CSRF guard because a command
+// has neither. The routes that check a password or a provider's answer are
+// rate limited per client. The pages are not. A signed-out tab that keeps
+// reloading therefore cannot lock its user out.
 //
 // With local accounts, /login is the sign-in page and /oidc starts the
 // provider's sign-in. With the provider alone, /login starts it directly.
@@ -279,13 +281,15 @@ func (s *Authn) Forgery() fiber.Handler {
 //   - router: where the routes go, such as /auth.
 func (s *Authn) Register(router fiber.Router) {
 	router.Get("/cli", s.cli)
-	router.Use(limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow}), s.sessions, s.forgery)
+	router.Use(s.sessions, s.forgery)
+
+	limited := limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow})
 
 	if s.deps.Local != nil {
 		router.Get("/login", s.signInPage)
-		router.Post("/login", s.passwordSignIn)
+		router.Post("/login", limited, s.passwordSignIn)
 		router.Get("/setup/:secret", s.setupPage)
-		router.Post("/setup/:secret", s.completeSetup)
+		router.Post("/setup/:secret", limited, s.completeSetup)
 	}
 
 	if s.deps.Auth != nil {
@@ -294,7 +298,7 @@ func (s *Authn) Register(router fiber.Router) {
 		}
 
 		router.Get("/oidc", s.login)
-		router.Get("/callback", s.callback)
+		router.Get("/callback", limited, s.callback)
 	}
 
 	router.Post("/logout", s.logout)

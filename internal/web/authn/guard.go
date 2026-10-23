@@ -23,6 +23,19 @@ const bearerScheme = "bearer "
 // maxUserAgent is the most of a User-Agent header kept with a login.
 const maxUserAgent = 256
 
+// htmx headers.
+const (
+	// headerHXRequest marks a request htmx made.
+	headerHXRequest = "HX-Request"
+
+	// headerHXCurrentURL is the page htmx made the request from.
+	headerHXCurrentURL = "HX-Current-URL"
+
+	// headerHXRedirect tells htmx to load another page in place of the
+	// current one.
+	headerHXRedirect = "HX-Redirect"
+)
+
 // Responses of failed authentication and authorization.
 var (
 	// errSignedOut is a request without a valid session or token.
@@ -140,16 +153,17 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 //   - c: the request.
 //
 // Returns:
-//   - error: a 403 for a user without access, or a failed query.
+//   - error: a 401 for a signed-out request htmx made, a 403 for a user
+//     without access, or a failed query.
 func (s *Authn) SignedIn(c fiber.Ctx) error {
 	loginID := sessionString(session.FromContext(c), keyLoginID)
 	if loginID == "" {
-		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+		return signInFirst(c)
 	}
 
 	caller, err := s.deps.Users.Browser(c.Context(), loginID)
 	if errors.Is(err, users.ErrSignedOut) {
-		return c.Redirect().To("/auth/login?next=" + url.QueryEscape(c.OriginalURL()))
+		return signInFirst(c)
 	}
 
 	if err != nil {
@@ -159,6 +173,45 @@ func (s *Authn) SignedIn(c fiber.Ctx) error {
 	authz.SetCaller(c, &caller)
 
 	return c.Next()
+}
+
+// signInFirst sends a signed-out browser to sign in. A page load is
+// redirected. A request htmx made gets a 401 instead. Its HX-Redirect header
+// sends the whole page to sign in. A redirect would land a live stream's
+// reconnect on the sign-in page. That answer looks like a stream that
+// connected. The stream would then reconnect at once and keep doing so.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 401 for a request htmx made, or the redirect's failure.
+func signInFirst(c fiber.Ctx) error {
+	if c.Get(headerHXRequest) != "true" {
+		return c.Redirect().To(signInLink(c.OriginalURL()))
+	}
+
+	page := "/"
+
+	current, err := url.Parse(c.Get(headerHXCurrentURL))
+	if err == nil && current.Path != "" {
+		page = current.RequestURI()
+	}
+
+	c.Set(headerHXRedirect, signInLink(safeNext(page)))
+
+	return errSignedOut
+}
+
+// signInLink returns the sign-in page that sends the browser back to a page.
+//
+// Parameters:
+//   - next: the page.
+//
+// Returns:
+//   - string: the link.
+func signInLink(next string) string {
+	return "/auth/login?next=" + url.QueryEscape(next)
 }
 
 // accessError maps an access decision to its response.

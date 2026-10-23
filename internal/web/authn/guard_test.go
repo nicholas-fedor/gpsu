@@ -5,6 +5,7 @@ package authn
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -136,6 +137,56 @@ func TestSignedIn(t *testing.T) {
 
 	response, _ = fix.do(t, http.MethodGet, "/page", nil, nil)
 	assert.Equal(t, http.StatusSeeOther, response.StatusCode, "an ended login signs in again")
+}
+
+// TestSignedInFromHTMX covers a signed-out request htmx made. It gets a 401
+// rather than a redirect. Its HX-Redirect header sends the page it came from
+// to sign in. A live stream's reconnect then backs off instead of landing on
+// the sign-in page. A page htmx did not name falls back to the Overview.
+func TestSignedInFromHTMX(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+
+	response, _ := fix.do(t, http.MethodGet, "/page", http.Header{
+		"Hx-Request": {"true"}, "Hx-Current-Url": {siteURL + "/servers/r730xd?range=1h"},
+	}, nil)
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+	assert.Equal(t, "/auth/login?next=%2Fservers%2Fr730xd%3Frange%3D1h", response.Header.Get("Hx-Redirect"))
+
+	for _, current := range []string{"", "https://evil.example//x", "::"} {
+		response, _ = fix.do(t, http.MethodGet, "/page", http.Header{
+			"Hx-Request": {"true"}, "Hx-Current-Url": {current},
+		}, nil)
+		assert.Equal(t, http.StatusUnauthorized, response.StatusCode, current)
+		assert.Equal(t, "/auth/login?next=%2F", response.Header.Get("Hx-Redirect"), current)
+	}
+}
+
+// TestSignInPagesNotLimited covers a signed-out tab that keeps reloading. Its
+// visits to the sign-in page are never refused. Its user can still sign in.
+// Only the requests that check credentials are rate limited.
+func TestSignInPagesNotLimited(t *testing.T) {
+	t.Parallel()
+
+	fix := newLocalFixture(t, false)
+
+	for range 2 * signInLimit {
+		response, _ := fix.do(t, http.MethodGet, "/auth/login?next=%2F", nil, nil)
+		require.Equal(t, http.StatusOK, response.StatusCode)
+	}
+
+	response, _ := fix.passwordSignIn(t, "admin", adminPassword, "/")
+	assert.Equal(t, http.StatusSeeOther, response.StatusCode)
+
+	clear(fix.cookies)
+
+	for attempt := range signInLimit {
+		fix.passwordSignIn(t, "nobody-"+strconv.Itoa(attempt), "wrong horse battery staple", "/")
+	}
+
+	response, _ = fix.passwordSignIn(t, "nobody", "wrong horse battery staple", "/")
+	assert.Equal(t, http.StatusTooManyRequests, response.StatusCode, "posting credentials stays limited")
 }
 
 // TestClientOf covers a login's client: its User-Agent kept within bounds.
