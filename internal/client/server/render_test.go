@@ -127,7 +127,7 @@ func TestWriteCheck(t *testing.T) {
 	var out bytes.Buffer
 
 	require.NoError(t, WriteCheck(&out, &rest.ServerCheck{
-		PowerWatts: &watts, Address: "idrac.example", Firmware: "2.86", IPMIVersion: "2.0",
+		PowerWatts: &watts, PCIeCooling: new(true), Address: "idrac.example", Firmware: "2.86", IPMIVersion: "2.0",
 		Sensors: []rest.CheckedSensor{
 			{Name: "Inlet Temp", Role: "inlet", Unit: "degrees C", Value: 22, Number: 4, Valid: true},
 			{Name: "Exhaust Temp", Role: "exhaust", Unit: "degrees C", Number: 1},
@@ -138,6 +138,7 @@ func TestWriteCheck(t *testing.T) {
 Firmware      2.86
 IPMI version  2.0
 Power         112 W
+PCIe cooling  on
 
 NUMBER  NAME          ROLE     READING
 0x04    Inlet Temp    inlet    22 degrees C

@@ -139,6 +139,13 @@ type ServerCheck struct {
 	// PowerWatts is the DCMI power reading, or nil for a BMC without DCMI.
 	PowerWatts *uint16 `json:"powerWatts"`
 
+	// PCIeCooling reports whether the iDRAC's cooling response to
+	// third-party PCIe cards is on, or is nil for a BMC without Dell's
+	// command.
+	//
+	//nolint:tagliatelle // "PCIe" is one word.
+	PCIeCooling *bool `json:"pcieCooling"`
+
 	// Address is the BMC's address.
 	Address string `json:"address"`
 
@@ -275,7 +282,8 @@ func (s *API) testServer(c fiber.Ctx) error {
 
 	report := check.Report
 	shown := ServerCheck{
-		PowerWatts: nil, Address: report.Address, Firmware: report.Device.FirmwareVersion(),
+		PowerWatts: nil, PCIeCooling: report.PCIeCooling, Address: report.Address,
+		Firmware:    report.Device.FirmwareVersion(),
 		IPMIVersion: report.Device.IPMIVersionString(), Sensors: make([]CheckedSensor, 0, len(report.Sensors)),
 		ManufacturerID: report.Device.ManufacturerID, ProductID: report.Device.ProductID,
 	}

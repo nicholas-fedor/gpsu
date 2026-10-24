@@ -77,6 +77,15 @@ func WriteCheck(out io.Writer, check *rest.ServerCheck) error {
 		text.WriteString("Power\t" + strconv.Itoa(int(*check.PowerWatts)) + " W\n")
 	}
 
+	if check.PCIeCooling != nil {
+		state := "off"
+		if *check.PCIeCooling {
+			state = "on"
+		}
+
+		text.WriteString("PCIe cooling\t" + state + "\n")
+	}
+
 	text.WriteString("\nNUMBER\tNAME\tROLE\tREADING\n")
 
 	for _, sensor := range check.Sensors {

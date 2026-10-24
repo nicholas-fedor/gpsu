@@ -115,7 +115,7 @@ func TestInventoryRoutes(t *testing.T) {
 
 	code, body = h.do(t, http.MethodPost, "/api/v1/settings/servers/r730xd/test", "")
 	assert.Equal(t, http.StatusOK, code)
-	assert.JSONEq(t, `{"powerWatts":112,"address":"idrac.example","firmware":"0.00","ipmiVersion":"0.0",
+	assert.JSONEq(t, `{"powerWatts":112,"pcieCooling":null,"address":"idrac.example","firmware":"0.00","ipmiVersion":"0.0",
 		"manufacturerId":674,"productId":256,"sensors":[
 		{"name":"Inlet Temp","role":"inlet","unit":"degrees C","value":22,"number":4,"entity":7,"instance":1,"valid":true},
 		{"name":"Fan1 RPM","unit":"RPM","value":3600,"number":48,"entity":29,"instance":1,"valid":true}]}`, body)
