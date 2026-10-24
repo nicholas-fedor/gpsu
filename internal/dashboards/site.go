@@ -19,8 +19,8 @@ type Site struct {
 	// Start is the dashboard a user opens when they chose none, or "" for
 	// the built-in one of the last 24 hours.
 	Start string `json:"start"`
-	// Hidden are the built-in dashboards no one is offered. Built-in
-	// dashboards gpsu adds later are offered until an admin hides them.
+	// Hidden are the built-in dashboards an admin turned off. Built-in
+	// dashboards gpsu adds later are enabled until an admin turns them off.
 	Hidden []string `json:"hidden"`
 }
 
@@ -179,7 +179,7 @@ func (s *Service) StartChoices(ctx context.Context) ([]Choice, error) {
 //     query.
 func (s *Service) validateSite(ctx context.Context, site *Site) error {
 	if len(site.Hidden) == len(builtIns) {
-		return fmt.Errorf("%w: offer at least one built-in dashboard", ErrInvalidSite)
+		return fmt.Errorf("%w: enable at least one built-in dashboard", ErrInvalidSite)
 	}
 
 	start := site.Start
@@ -188,8 +188,8 @@ func (s *Service) validateSite(ctx context.Context, site *Site) error {
 	}
 
 	if BuiltIn(start) {
-		if !site.offered(start) {
-			return fmt.Errorf("%w: pick a start page that is offered", ErrInvalidSite)
+		if !site.enabled(start) {
+			return fmt.Errorf("%w: pick a start page that is enabled", ErrInvalidSite)
 		}
 
 		return nil
@@ -225,13 +225,13 @@ func (s *Site) describe() string {
 	return "start " + start + " · hidden " + hidden
 }
 
-// offered reports whether the site offers a built-in dashboard.
+// enabled reports whether a built-in dashboard is enabled.
 //
 // Parameters:
 //   - id: the dashboard's ID.
 //
 // Returns:
-//   - bool: true when no admin hid it.
-func (s *Site) offered(id string) bool {
+//   - bool: true when no admin turned it off.
+func (s *Site) enabled(id string) bool {
 	return !slices.Contains(s.Hidden, id)
 }

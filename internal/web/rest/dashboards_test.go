@@ -83,7 +83,7 @@ func TestDashboardSiteRoutes(t *testing.T) {
 	h.boards.EXPECT().Site(mock.Anything).Return(site, nil).Twice()
 	h.boards.EXPECT().SaveSite(mock.Anything, "admin", site).Return(nil).Once()
 	h.boards.EXPECT().SaveSite(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: offer at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
+		Return(fmt.Errorf("%w: enable at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
 	h.boards.EXPECT().SaveSite(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/dashboards", "")
@@ -95,12 +95,12 @@ func TestDashboardSiteRoutes(t *testing.T) {
 
 	code, body = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"hidden":[],"start":""}`)
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, body, "offer at least one built-in dashboard")
+	assert.Contains(t, body, "enable at least one built-in dashboard")
 
 	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"hidden":[],"start":""}`)
 	assert.Equal(t, http.StatusInternalServerError, code)
 
-	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"offered":[]}`)
+	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"enabled":[]}`)
 	assert.Equal(t, http.StatusBadRequest, code)
 
 	failing := newHarness(t, auth.RoleAdmin)

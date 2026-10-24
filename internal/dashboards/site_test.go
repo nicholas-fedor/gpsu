@@ -32,7 +32,7 @@ func idsOf(list []Dashboard) []string {
 }
 
 // TestSite covers the site choices. Hidden built-in dashboards leave every
-// list. A role that may chart none of the offered ones sees the ones it may
+// list. A role that may chart none of the enabled ones sees the ones it may
 // chart. The choices are audited.
 func TestSite(t *testing.T) {
 	t.Parallel()

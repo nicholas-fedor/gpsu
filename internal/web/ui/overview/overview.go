@@ -30,7 +30,7 @@ type View struct {
 	DuplicateHref string
 
 	// ManageHref links to where an admin chooses the built-in dashboards
-	// everyone is offered, or is "".
+	// everyone may open, or is "".
 	ManageHref string
 
 	// Fleet is who controls each server's fans.

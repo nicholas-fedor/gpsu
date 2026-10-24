@@ -499,7 +499,7 @@ func creditTip(id string, credit ThemeCredit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\" popover class=\"max-w-sm rounded-lg border border-border bg-surface p-3 text-text shadow-lg\"><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\" popover class=\"tip max-w-sm rounded-lg border border-border bg-surface p-3 text-sm font-normal text-text shadow-lg\"><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

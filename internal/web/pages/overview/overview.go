@@ -380,7 +380,7 @@ func boardError(err error) error {
 }
 
 // manageLink links admins from a built-in dashboard to where they choose the
-// built-in dashboards everyone is offered.
+// built-in dashboards everyone may open.
 //
 // Parameters:
 //   - view: the page.

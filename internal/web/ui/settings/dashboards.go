@@ -21,20 +21,20 @@ type Dashboards struct {
 	Tabs []Tab
 
 	// BuiltIns are the built-in dashboards in tab order.
-	BuiltIns []Offer
+	BuiltIns []BuiltIn
 
 	// Starts are the dashboards everyone may start on.
 	Starts []Option
 }
 
-// Offer is a built-in dashboard an admin offers or hides.
-type Offer struct {
+// BuiltIn is a built-in dashboard an admin turns on or off.
+type BuiltIn struct {
 	// ID identifies it.
 	ID string
 
 	// Name names it.
 	Name string
 
-	// Offered reports that everyone is offered it.
-	Offered bool
+	// Enabled reports that everyone may open it.
+	Enabled bool
 }

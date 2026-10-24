@@ -118,7 +118,7 @@ templ creditTip(id string, credit ThemeCredit) {
 		class="inline-flex size-4 items-center justify-center rounded-full border border-border-strong text-[10px] leading-none text-text-muted hover:text-text"
 		aria-label="Credit and license"
 	>i</button>
-	<div id={ id } popover class="max-w-sm rounded-lg border border-border bg-surface p-3 text-text shadow-lg">
+	<div id={ id } popover class="tip max-w-sm rounded-lg border border-border bg-surface p-3 text-sm font-normal text-text shadow-lg">
 		<p>{ credit.Line }</p>
 		<p class="text-text-muted">{ credit.Copyright }</p>
 		if credit.URL != "" {

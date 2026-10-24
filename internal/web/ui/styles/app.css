@@ -213,3 +213,18 @@
     outline-offset: 2px;
   }
 }
+
+/* A note a button opens as a popover. The button is its anchor. The note sits
+   below it and flips to stay in view. A browser without anchor positioning
+   centers the note instead. */
+@utility tip {
+  inset: auto;
+  margin: 0.375rem 0;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+
+  @supports not (position-area: block-end) {
+    inset: 0;
+    margin: auto;
+  }
+}

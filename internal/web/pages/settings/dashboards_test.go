@@ -68,21 +68,21 @@ func TestSaveDashboards(t *testing.T) {
 		dashboards.Site{Hidden: []string{"default-6h", "default-7d"}, Start: ""}).Return(nil).Once()
 	h.dashboards.EXPECT().SaveSite(mock.Anything, "admin", dashboards.Site{
 		Hidden: []string{"default-1h", "default-6h", "default", "default-7d"}, Start: "d1",
-	}).Return(fmt.Errorf("%w: offer at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
+	}).Return(fmt.Errorf("%w: enable at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
 	h.dashboards.EXPECT().SaveSite(mock.Anything, mock.Anything, mock.Anything).Return(errBroken).Once()
 	h.dashboards.EXPECT().StartChoices(mock.Anything).Return(starts, nil)
 
 	reply := h.page.Post(t, "/settings/dashboards", url.Values{
-		"offered": {"default-1h", "default"}, "start": {"default"},
+		"enabled": {"default-1h", "default"}, "start": {"default"},
 	})
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/dashboards?done=saved", reply.Header.Get("Location"))
 
 	reply = h.page.Post(t, "/settings/dashboards", url.Values{"start": {"d1"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "Nothing was saved. Offer at least one built-in dashboard.")
+	assert.Contains(t, reply.Body, "Nothing was saved. Enable at least one built-in dashboard.")
 	assert.Contains(t, reply.Body, `<option value="d1" selected>`)
-	assert.NotContains(t, reply.Body, `checked aria-label="Offer`)
+	assert.NotContains(t, reply.Body, `checked aria-label="Enable`)
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/dashboards", url.Values{}).Status)
 }

@@ -5,8 +5,8 @@ package settings
 
 import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
-// DashboardsPage draws the Dashboards settings page. It offers each built-in
-// dashboard and picks the page everyone starts on.
+// DashboardsPage draws the Dashboards settings page. It turns each built-in
+// dashboard on or off and picks the page everyone starts on.
 templ DashboardsPage(view Dashboards) {
 	@header(view.Tabs)
 	@banners(view.Error, view.Notice)
@@ -15,22 +15,22 @@ templ DashboardsPage(view Dashboards) {
 		<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="built-ins-title">
 			<h2 id="built-ins-title" class="flex items-center gap-1.5 text-base font-semibold">
 				Built-in dashboards
-				@ui.InfoTip("tip-built-ins", "Each shows every server over its range. At least one stays offered.")
+				@ui.InfoTip("tip-built-ins", "Each shows every server over its range. At least one stays enabled.")
 			</h2>
 			<table class="w-full text-left">
 				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Dashboard</th>
-						<th class="w-28 px-3 py-2">Offered</th>
+						<th class="w-28 px-3 py-2">Enabled</th>
 					</tr>
 				</thead>
 				<tbody>
-					for _, offer := range view.BuiltIns {
+					for _, builtIn := range view.BuiltIns {
 						<tr class="border-t border-border">
-							<td class="px-3 py-2.5">{ offer.Name }</td>
+							<td class="px-3 py-2.5">{ builtIn.Name }</td>
 							<td class="px-3 py-2.5">
 								<label class="relative inline-flex cursor-pointer items-center">
-									<input type="checkbox" role="switch" name="offered" value={ offer.ID } checked?={ offer.Offered } aria-label={ "Offer " + offer.Name } class="peer sr-only"/>
+									<input type="checkbox" role="switch" name="enabled" value={ builtIn.ID } checked?={ builtIn.Enabled } aria-label={ "Enable " + builtIn.Name } class="peer sr-only"/>
 									<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
 									<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
 								</label>

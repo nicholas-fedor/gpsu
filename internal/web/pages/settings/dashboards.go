@@ -83,8 +83,8 @@ func (s *Page) drawDashboards(c fiber.Ctx, site *dashboards.Site, notice, proble
 	}
 
 	for _, shown := range dashboards.BuiltIns() {
-		page.BuiltIns = append(page.BuiltIns, settingsUI.Offer{
-			ID: shown.ID, Name: shown.Name, Offered: !slices.Contains(site.Hidden, shown.ID),
+		page.BuiltIns = append(page.BuiltIns, settingsUI.BuiltIn{
+			ID: shown.ID, Name: shown.Name, Enabled: !slices.Contains(site.Hidden, shown.ID),
 		})
 	}
 
@@ -101,7 +101,7 @@ func (s *Page) drawDashboards(c fiber.Ctx, site *dashboards.Site, notice, proble
 }
 
 // saveDashboards replaces how the site offers dashboards from the form. The
-// switches name the offered built-in dashboards. The rest are hidden.
+// switches name the enabled built-in dashboards. The rest are turned off.
 //
 // Parameters:
 //   - c: the request.
@@ -109,11 +109,11 @@ func (s *Page) drawDashboards(c fiber.Ctx, site *dashboards.Site, notice, proble
 // Returns:
 //   - error: a failed statement, or a failure to redirect or write.
 func (s *Page) saveDashboards(c fiber.Ctx) error {
-	offered := c.Request().PostArgs().PeekMulti("offered")
+	enabled := c.Request().PostArgs().PeekMulti("enabled")
 	site := dashboards.Site{Hidden: nil, Start: c.FormValue("start")}
 
 	for _, shown := range dashboards.BuiltIns() {
-		if !slices.ContainsFunc(offered, func(id []byte) bool { return string(id) == shown.ID }) {
+		if !slices.ContainsFunc(enabled, func(id []byte) bool { return string(id) == shown.ID }) {
 			site.Hidden = append(site.Hidden, shown.ID)
 		}
 	}

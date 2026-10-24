@@ -442,7 +442,7 @@ func (s *Service) builtInsFor(ctx context.Context, caller Caller) ([]Dashboard, 
 	}
 
 	servers := s.cfg.Servers()
-	offered := make([]Dashboard, 0, len(builtIns))
+	enabled := make([]Dashboard, 0, len(builtIns))
 	allowed := make([]Dashboard, 0, len(builtIns))
 
 	for _, shown := range builtIns {
@@ -457,16 +457,16 @@ func (s *Service) builtInsFor(ctx context.Context, caller Caller) ([]Dashboard, 
 
 		allowed = append(allowed, dashboard)
 
-		if site.offered(shown.id) {
-			offered = append(offered, dashboard)
+		if site.enabled(shown.id) {
+			enabled = append(enabled, dashboard)
 		}
 	}
 
-	if len(offered) == 0 {
+	if len(enabled) == 0 {
 		return allowed, nil
 	}
 
-	return offered, nil
+	return enabled, nil
 }
 
 // editable returns a stored dashboard the caller may change. A caller may
