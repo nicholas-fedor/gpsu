@@ -12,11 +12,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
@@ -24,6 +26,10 @@ import (
 
 // newName is a new dashboard's name until its owner renames it.
 const newName = "My dashboard"
+
+// newDraftID stands for a dashboard not saved yet in the editor's paths. No
+// stored dashboard has it. Stored IDs are uppercase.
+const newDraftID = "new"
 
 // Widget sizes of a new widget.
 const (
@@ -41,30 +47,21 @@ const confirmDelete = "\x00delete"
 // errBadDraft refuses a draft the form did not send intact.
 var errBadDraft = fiber.NewError(fiber.StatusBadRequest, "the dashboard being edited was not sent intact")
 
-// create starts a dashboard of the caller's own from the built-in layout and
-// opens it for editing.
+// create opens a new dashboard for editing. Nothing is stored until it is
+// saved. Leaving the editor then leaves no dashboard behind.
 //
 // Parameters:
 //   - c: the request.
 //
 // Returns:
-//   - error: a 403 for a role that may not build dashboards, a 409 for one
-//     with as many as it may have, or a failed statement.
+//   - error: a 403 for a role that may not build dashboards, or a failure to
+//     redirect.
 func (s *Page) create(c fiber.Ctx) error {
-	created, err := s.deps.Dashboards.Create(c.Context(), boardCaller(c), dashboards.Draft{
-		Name: newName, Layout: dashboards.Default(s.deps.Servers()), Shared: false,
-	})
-
-	switch {
-	case errors.Is(err, dashboards.ErrForbidden):
+	if !authz.CallerOf(c).Access.Can(access.BuildDashboards) {
 		return fiber.ErrForbidden
-	case errors.Is(err, dashboards.ErrTooMany):
-		return fiber.NewError(fiber.StatusConflict, "you have as many dashboards as your role allows")
-	case err != nil:
-		return fmt.Errorf("create dashboard: %w", err)
-	default:
-		return c.Redirect().Status(fiber.StatusSeeOther).To(editHref(created.ID))
 	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To(editHref(newDraftID))
 }
 
 // drawEdit writes a dashboard being edited.
@@ -92,6 +89,11 @@ func (s *Page) drawEdit(
 		Editor: editor, Action: editHref(id), Cancel: "/dashboards/" + id, Draft: string(encoded), Name: draft.Name,
 		Error: problem, CSRFToken: view.Shell.CSRFToken, Cards: s.cards(c.Context(), &view, draft),
 		Shared: draft.Shared, CanShare: view.Caller.Access.Can(access.ShareDashboards), ConfirmDelete: false,
+		New: id == newDraftID,
+	}
+
+	if page.New {
+		page.Cancel = "/"
 	}
 
 	switch problem {
@@ -119,6 +121,10 @@ func (s *Page) edit(c fiber.Ctx) error {
 		return err
 	}
 
+	if stored.ID == newDraftID {
+		stored.Name, stored.Layout = newName, dashboards.Default(s.deps.Servers())
+	}
+
 	return s.drawEdit(c, stored.ID, &dashboards.Draft{
 		Name: stored.Name, Layout: stored.Layout, Shared: stored.Shared,
 	}, nil, "")
@@ -134,6 +140,17 @@ func (s *Page) edit(c fiber.Ctx) error {
 //   - error: a 404 for a dashboard the caller cannot see, a 403 for one they
 //     may not change, or a failed query.
 func (s *Page) editable(c fiber.Ctx) (dashboards.Dashboard, error) {
+	if c.Params("id") == newDraftID {
+		if !authz.CallerOf(c).Access.Can(access.BuildDashboards) {
+			return dashboards.Dashboard{}, fiber.ErrForbidden
+		}
+
+		return dashboards.Dashboard{
+			Created: time.Time{}, Updated: time.Time{}, ID: newDraftID, Owner: "", Name: "",
+			Layout: dashboards.Layout{Widgets: nil}, Shared: false, Editable: true,
+		}, nil
+	}
+
 	stored, err := s.deps.Dashboards.Get(c.Context(), boardCaller(c), c.Params("id"))
 	if err != nil {
 		return dashboards.Dashboard{}, boardError(err)
@@ -228,7 +245,8 @@ func (s *Page) step(c fiber.Ctx) error {
 	return s.drawEdit(c, stored.ID, &draft, nil, "")
 }
 
-// remove deletes the dashboard and returns to the Overview.
+// remove deletes the dashboard and returns to the Overview. A new
+// dashboard was never stored and only returns.
 //
 // Parameters:
 //   - c: the request.
@@ -238,6 +256,10 @@ func (s *Page) step(c fiber.Ctx) error {
 //   - error: a 403 or a 404 for a dashboard the caller may not delete, or a
 //     failed statement.
 func (s *Page) remove(c fiber.Ctx, id string) error {
+	if id == newDraftID {
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/")
+	}
+
 	err := s.deps.Dashboards.Delete(c.Context(), boardCaller(c), id)
 	if err != nil {
 		return boardError(err)
@@ -258,18 +280,49 @@ func (s *Page) remove(c fiber.Ctx, id string) error {
 //   - error: a 403 for a change the caller may not make, a failed statement,
 //     or a failure to write.
 func (s *Page) save(c fiber.Ctx, id string, draft *dashboards.Draft) error {
-	_, err := s.deps.Dashboards.Update(c.Context(), boardCaller(c), id, *draft)
+	saved, err := s.store(c, id, draft)
 
 	switch {
 	case errors.Is(err, dashboards.ErrInvalid):
 		reason := strings.TrimPrefix(err.Error(), dashboards.ErrInvalid.Error()+": ")
 
 		return s.drawEdit(c, id, draft, nil, "Nothing was saved. "+strings.ToUpper(reason[:1])+reason[1:]+".")
+	case errors.Is(err, dashboards.ErrTooMany):
+		return s.drawEdit(c, id, draft, nil, "Nothing was saved. You have as many dashboards as your role allows.")
 	case err != nil:
 		return boardError(err)
 	default:
-		return c.Redirect().Status(fiber.StatusSeeOther).To("/dashboards/" + id)
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/dashboards/" + saved.ID)
 	}
+}
+
+// store creates a new dashboard from the draft or replaces a stored one.
+//
+// Parameters:
+//   - c: the request.
+//   - id: the dashboard, or the new draft's ID.
+//   - draft: the dashboard being edited.
+//
+// Returns:
+//   - dashboards.Dashboard: the dashboard saved.
+//   - error: the service's refusal or a failed statement.
+func (s *Page) store(c fiber.Ctx, id string, draft *dashboards.Draft) (dashboards.Dashboard, error) {
+	var (
+		saved dashboards.Dashboard
+		err   error
+	)
+
+	if id == newDraftID {
+		saved, err = s.deps.Dashboards.Create(c.Context(), boardCaller(c), *draft)
+	} else {
+		saved, err = s.deps.Dashboards.Update(c.Context(), boardCaller(c), id, *draft)
+	}
+
+	if err != nil {
+		return dashboards.Dashboard{}, fmt.Errorf("save dashboard: %w", err)
+	}
+
+	return saved, nil
 }
 
 // arrange moves a widget one place earlier or later. It can also remove it.

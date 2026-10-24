@@ -26,7 +26,9 @@ templ EditPage(edit Edit) {
 		<header class="flex flex-wrap items-start justify-between gap-4">
 			<h1 class="text-2xl font-semibold">Overview</h1>
 			<div class="flex flex-wrap items-center gap-2">
-				<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical-text hover:underline">Delete</button>
+				if !edit.New {
+					<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical-text hover:underline">Delete</button>
+				}
 				<button type="submit" name="op" value="reset" class="px-2 py-1.5 text-text-muted hover:text-text">Reset to default</button>
 				<a href={ templ.SafeURL(edit.Cancel) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold">Cancel</a>
 				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save dashboard</button>

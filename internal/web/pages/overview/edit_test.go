@@ -135,30 +135,60 @@ func draftOfMine() dashboards.Draft {
 		mine.Layout.Widgets...)}, Shared: false}
 }
 
-// TestCreate covers starting a dashboard. It opens the new dashboard for
-// editing. A role that may not build dashboards is refused. So is one with as
-// many as it may have.
+// TestCreate covers starting a dashboard. It opens a draft from the built-in
+// layout. Nothing is stored until it is saved. Leaving the draft leaves no
+// dashboard behind. Saving creates it. A role at its limit is told so.
 func TestCreate(t *testing.T) {
 	t.Parallel()
 
 	h := newEditFixture(t, auth.RoleOperator)
-	h.boards.EXPECT().Create(mock.Anything, mock.Anything, dashboards.Draft{
-		Name: newName, Layout: dashboards.Default([]string{"r730xd"}), Shared: false,
-	}).Return(dashboards.Dashboard{ID: "d2"}, nil).Once()
-	h.boards.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(dashboards.Dashboard{}, dashboards.ErrForbidden).Once()
-	h.boards.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(dashboards.Dashboard{}, dashboards.ErrTooMany).Once()
-	h.boards.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(dashboards.Dashboard{}, errors.New("gone")).Once()
 
 	reply := h.page.Post(t, "/dashboards/new", url.Values{})
 	require.Equal(t, http.StatusSeeOther, reply.Status)
-	assert.Equal(t, "/dashboards/d2/edit", reply.Header.Get("Location"))
+	assert.Equal(t, "/dashboards/new/edit", reply.Header.Get("Location"))
 
-	for _, want := range []int{http.StatusForbidden, http.StatusConflict, http.StatusInternalServerError} {
-		assert.Equal(t, want, h.page.Post(t, "/dashboards/new", url.Values{}).Status)
+	reply = h.page.Get(t, "/dashboards/new/edit")
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	draft := draftOf(t, reply.Body)
+	assert.Equal(t, dashboards.Draft{
+		Name: newName, Layout: dashboards.Default([]string{"r730xd"}), Shared: false,
+	}, draft)
+	assert.Contains(t, reply.Body, `href="/" class="rounded-md border`, "cancel returns to the Overview")
+	assert.NotContains(t, reply.Body, `value="delete"`, "a draft has nothing to delete")
+
+	post := func(op string) pagetest.Reply {
+		encoded, _ := json.Marshal(draft)
+
+		return h.page.Post(t, "/dashboards/new/edit", url.Values{"draft": {string(encoded)}, "op": {op}})
 	}
+
+	reply = post("delete-confirm")
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/", reply.Header.Get("Location"))
+
+	h.boards.EXPECT().Create(mock.Anything, mock.Anything, draft).Return(dashboards.Dashboard{ID: "D2"}, nil).Once()
+	h.boards.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
+		Return(dashboards.Dashboard{}, dashboards.ErrTooMany).Once()
+
+	reply = post("save")
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/dashboards/D2", reply.Header.Get("Location"))
+
+	reply = post("save")
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "as many dashboards as your role allows")
+}
+
+// TestCreateRefused covers a role that may not build dashboards. It cannot
+// start one or open a draft.
+func TestCreateRefused(t *testing.T) {
+	t.Parallel()
+
+	h := newEditFixture(t, auth.RoleViewer)
+
+	assert.Equal(t, http.StatusForbidden, h.page.Post(t, "/dashboards/new", url.Values{}).Status)
+	assert.Equal(t, http.StatusForbidden, h.page.Get(t, "/dashboards/new/edit").Status)
 }
 
 // TestEdit covers opening a dashboard for editing. The page carries it as a

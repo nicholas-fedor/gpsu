@@ -38,6 +38,9 @@ type Edit struct {
 
 	// ConfirmDelete asks to confirm deleting the dashboard.
 	ConfirmDelete bool
+
+	// New reports a dashboard not saved yet. It has nothing to delete.
+	New bool
 }
 
 // Card is one widget of a dashboard being edited.
