@@ -104,6 +104,13 @@ type ServerSettings struct {
 	// Updated is when it last changed.
 	Updated time.Time `json:"updated"`
 
+	// PCIeCooling reports whether the iDRAC's cooling response to
+	// third-party PCIe cards is on as the server's controller last read it.
+	// It is nil before a read and for a server that does not run.
+	//
+	//nolint:tagliatelle // "PCIe" is one word.
+	PCIeCooling *bool `json:"pcieCooling"`
+
 	// CreatedBy is who added it.
 	CreatedBy string `json:"createdBy"`
 
@@ -388,6 +395,7 @@ func settingsOf(server *inventory.Server) ServerSettings {
 	return ServerSettings{
 		Created: server.Created, Updated: server.Updated, CreatedBy: server.CreatedBy, UpdatedBy: server.UpdatedBy,
 		Problem: server.Problem, Settings: server.Settings, Sealed: server.Sealed, Running: server.Running,
+		PCIeCooling: server.PCIeCooling,
 	}
 }
 

@@ -282,8 +282,8 @@ func choicesOf(check *inventory.Check) []settingsUI.SensorChoice {
 func blankForm() settingsUI.ServerForm {
 	return settingsUI.ServerForm{
 		Notice: "", Error: "", CSRFToken: "", Name: "", Banner: "", BannerDetail: "", Host: "", Username: "",
-		PasswordVault: "", Privilege: "administrator", PCIeCooling: "", PCIeChoices: nil, CipherSuites: "", Timeout: "",
-		Template: "", Hysteresis: "",
+		PasswordVault: "", Privilege: "administrator", PCIeCooling: "", PCIeNow: "", PCIeChoices: nil,
+		CipherSuites: "", Timeout: "", Template: "", Hysteresis: "",
 		Interval: "", SensorText: defaultSensorText, Defaults: settingsUI.ServerDefaults{},
 		Tabs: nil, Templates: nil, Privileges: nil, Limits: hardLimitsOf(&config.LimitOverrides{}), Sensors: nil,
 		New: false, Sealed: false, Observe: false, Running: false, ResetSensors: false,
@@ -396,6 +396,14 @@ func storedForm(server *inventory.Server) settingsUI.ServerForm {
 	form.Host, form.Username, form.Template = settings.Host, settings.Username, settings.Template
 	form.Privilege, form.Observe = strings.ToLower(settings.Privilege), settings.Observe
 	form.PCIeCooling = settings.PCIeCooling
+
+	if server.PCIeCooling != nil {
+		form.PCIeNow = "off"
+		if *server.PCIeCooling {
+			form.PCIeNow = "on"
+		}
+	}
+
 	form.Sealed, form.Running, form.Limits = server.Sealed, server.Running, hardLimitsOf(&settings.Limits)
 	form.SensorText = sensorTextOf(settings.Sensors)
 	form.CipherSuites, form.Timeout = suitesText(settings.CipherSuites), durationText(settings.Timeout)

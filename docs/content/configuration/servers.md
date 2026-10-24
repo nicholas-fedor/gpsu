@@ -88,7 +88,7 @@ A selector lists its fields as `key=value` pairs joined by commas. A name comes 
 
 ## Third-party PCIe cooling
 
-An iDRAC raises fan speeds while it controls the fans and sees a PCIe card it does not know. gpsu leaves that response as the iDRAC has it unless `pcieCooling` says otherwise. With `enabled` or `disabled`, the controller sets it once each time it starts. A server in observe mode never sets it. The iDRAC keeps the setting itself. It therefore still applies after gpsu hands the fans back and after gpsu stops. Turn it off only when every card stays cool with the iDRAC's own fan speeds. Test on Settings › Servers and `gpsu probe` show whether it is on.
+An iDRAC raises fan speeds while it controls the fans and sees a PCIe card it does not know. gpsu leaves that response as the iDRAC has it unless `pcieCooling` says otherwise. With `enabled` or `disabled`, the controller sets it once each time it starts. A server in observe mode never sets it. The iDRAC keeps the setting itself. It therefore still applies after gpsu hands the fans back and after gpsu stops. Turn it off only when every card stays cool with the iDRAC's own fan speeds. Each controller reads the iDRAC's setting as it starts. The server's page under Settings › Servers shows it beside the choice. So do `gpsu server show` and the API's `pcieCooling` beside `running`. A test on Settings › Servers and `gpsu probe` read it again.
 
 ## Observe mode
 

@@ -118,7 +118,7 @@ func TestShowServer(t *testing.T) {
 	own.Settings.Interval, own.Settings.CipherSuites = new(90*time.Second), []uint8{17, 3}
 	own.Settings.PasswordVault = &config.VaultSecret{Mount: "kv", Path: "gpsu/r730xd", Key: "password"}
 	own.Settings.Limits.MinPercent = new(15.0)
-	own.Settings.PCIeCooling = "enabled"
+	own.Settings.PCIeCooling, own.PCIeCooling = "enabled", new(false)
 	own.Settings.Sensors = &control.Sensors{CPUs: []control.Selector{{Number: &number}}}
 
 	h := newFixture(t, auth.RoleAdmin)
@@ -133,7 +133,7 @@ func TestShowServer(t *testing.T) {
 		"Servers</a> › r730xd", `value="idrac.example"`, `value="kv:gpsu/r730xd#password"`, `value="1m30s"`,
 		`value="17,3"`, `value="15"`, `value="1"`, `value="user" checked`, "Sealed · enter a new password",
 		"CPUs: number=14. Inlet: none. Exhaust: none.", "Remove server", `formaction="/settings/servers/r730xd/sensors"`,
-		`name="pcieCooling" value="enabled" checked`, `popovertarget="pcie-tip"`,
+		`name="pcieCooling" value="enabled" checked`, `popovertarget="pcie-tip"`, "The iDRAC has it off.",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

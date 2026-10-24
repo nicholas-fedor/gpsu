@@ -121,6 +121,16 @@ type Fleet interface {
 	//   - []string: the names.
 	Names() []string
 
+	// Controller returns a running server's controller.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - *control.Controller: the controller.
+	//   - bool: false for a server the fleet does not run.
+	Controller(name string) (*control.Controller, bool)
+
 	// Session returns a running server's session with its BMC.
 	//
 	// Parameters:
@@ -200,6 +210,11 @@ type Server struct {
 
 	// Updated is when it last changed.
 	Updated time.Time
+
+	// PCIeCooling reports whether the iDRAC's cooling response to
+	// third-party PCIe cards is on as the server's controller last read it.
+	// It is nil before a read and for a server that does not run.
+	PCIeCooling *bool
 
 	// CreatedBy is who added it.
 	CreatedBy string
@@ -498,7 +513,8 @@ func (s *Service) unchanged(row *store.Server) bool {
 }
 
 // withState adds whether a server runs to what was read of it. It also adds
-// why it did not start.
+// why it did not start. A running server also gets its PCIe cooling
+// response.
 //
 // Parameters:
 //   - server: the server read. Its state is filled in.
@@ -512,6 +528,10 @@ func (s *Service) withState(server *Server) {
 
 	if last.failure != nil {
 		server.Problem = last.failure.Error()
+	}
+
+	if controller, running := s.cfg.Fleet.Controller(server.Settings.Name); running && server.Running {
+		server.PCIeCooling = controller.PCIeCooling()
 	}
 }
 
@@ -535,6 +555,6 @@ func serverOf(row *store.Server) (Server, error) {
 
 	return Server{
 		Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-		Settings: settings, Problem: "", Sealed: row.SealedPassword != nil, Running: false,
+		Settings: settings, Problem: "", Sealed: row.SealedPassword != nil, Running: false, PCIeCooling: nil,
 	}, nil
 }

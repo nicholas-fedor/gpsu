@@ -42,6 +42,10 @@ type ServerForm struct {
 	// alone.
 	PCIeCooling string
 
+	// PCIeNow is the PCIe cooling response the iDRAC has, "on" or "off", or
+	// "" when it is not known.
+	PCIeNow string
+
 	// CipherSuites are the cipher suites to propose, or "".
 	CipherSuites string
 

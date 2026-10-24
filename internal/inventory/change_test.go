@@ -111,6 +111,7 @@ func TestAuditFails(t *testing.T) {
 
 	running := mocks.NewMockFleet(t)
 	running.EXPECT().Add(mock.Anything).Return(nil)
+	running.EXPECT().Controller(mock.Anything).Return(nil, false).Maybe()
 
 	log := &warnings{}
 	service := New(Config{

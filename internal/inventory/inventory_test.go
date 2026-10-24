@@ -100,6 +100,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
 	running, log := mocks.NewMockFleet(t), &warnings{messages: nil, mu: sync.Mutex{}}
+	running.EXPECT().Controller(mock.Anything).Return(nil, false).Maybe()
 
 	return &fixture{
 		database: database, fleet: running, log: log,

@@ -171,14 +171,18 @@ type Controller struct {
 	// curve replaces the configured curve, or is nil for the configured one.
 	curve atomic.Pointer[curve.Curve]
 
+	// pcie is the PCIe cooling response as last read or set, or nil.
+	pcie atomic.Pointer[bool]
+
 	// cfg is the configuration.
 	cfg Config
 
 	// hold keeps the control temperature the curve reads.
 	hold hold
 
-	// pcieApplied reports that the PCIe cooling response is as configured.
-	pcieApplied bool
+	// pcieDone reports that the PCIe cooling response was read and is as
+	// configured.
+	pcieDone bool
 
 	// pcieWarned reports that a failure to set it was logged.
 	pcieWarned bool
@@ -241,7 +245,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
-		pcieApplied: false, pcieWarned: false,
+		pcieDone: false, pcieWarned: false, pcie: atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		session:  session,
@@ -427,7 +431,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
-		c.applyPCIeCooling(ctx)
+		c.syncPCIeCooling(ctx)
 
 		policy := c.policy()
 

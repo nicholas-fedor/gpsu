@@ -111,6 +111,18 @@ func (r *roster) Configured(server string) (curve.Curve, bool) {
 	return spec.Control.Policy.Curve, ok
 }
 
+// Controller returns a server's controller.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - bool: false for a server gpsu does not run.
+func (r *roster) Controller(name string) (*control.Controller, bool) {
+	return r.fleet.Controller(name)
+}
+
 // Names returns every server's name in order.
 //
 // Returns:
@@ -168,18 +180,6 @@ func (r *roster) Server(name string) (learn.Server, bool) {
 //nolint:ireturn // The roster only passes the fleet's call through.
 func (r *roster) Session(name string) (control.Session, bool) {
 	return r.fleet.Session(name)
-}
-
-// controller returns a server's controller.
-//
-// Parameters:
-//   - name: the server's name.
-//
-// Returns:
-//   - *control.Controller: the controller.
-//   - bool: false for a server gpsu does not run.
-func (r *roster) controller(name string) (*control.Controller, bool) {
-	return r.fleet.Controller(name)
 }
 
 // statuses returns each server for the Status page in name order.

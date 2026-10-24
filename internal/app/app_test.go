@@ -243,6 +243,13 @@ func (idleFleet) Remove(string) error { return nil }
 //   - []string: always nil.
 func (idleFleet) Names() []string { return nil }
 
+// Controller has no controller.
+//
+// Returns:
+//   - *control.Controller: always nil.
+//   - bool: always false.
+func (idleFleet) Controller(string) (*control.Controller, bool) { return nil, false }
+
 // Session has no session.
 //
 // Returns:

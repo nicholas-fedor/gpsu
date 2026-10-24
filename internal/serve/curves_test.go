@@ -33,7 +33,7 @@ func TestCurveTargets(t *testing.T) {
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
 		Interval: 10 * time.Second, Observe: true,
 	})
-	controller, ok := servers.controller("r730xd")
+	controller, ok := servers.Controller("r730xd")
 	require.True(t, ok)
 
 	targets := &curveTargets{servers: servers}

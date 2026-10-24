@@ -47,7 +47,7 @@ var errUnknownServer = errors.New("serve: unknown server")
 // Returns:
 //   - error: errUnknownServer, or a failure to store the change.
 func (b *overrideBook) Clear(ctx context.Context, server string) error {
-	controller, ok := b.servers.controller(server)
+	controller, ok := b.servers.Controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}
@@ -72,7 +72,7 @@ func (b *overrideBook) Clear(ctx context.Context, server string) error {
 // Returns:
 //   - *control.Override: the override, or nil for none or one that expired.
 func (b *overrideBook) Get(server string) *control.Override {
-	controller, ok := b.servers.controller(server)
+	controller, ok := b.servers.Controller(server)
 	if !ok {
 		return nil
 	}
@@ -95,7 +95,7 @@ func (b *overrideBook) Get(server string) *control.Override {
 // Returns:
 //   - error: errUnknownServer, [control.ErrOverride], or a failure to store it.
 func (b *overrideBook) Set(ctx context.Context, server string, override *control.Override) error {
-	controller, ok := b.servers.controller(server)
+	controller, ok := b.servers.Controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}
@@ -135,7 +135,7 @@ func (b *overrideBook) restore(ctx context.Context, log control.Logger, server s
 		return
 	}
 
-	controller, ok := b.servers.controller(server)
+	controller, ok := b.servers.Controller(server)
 	if !ok {
 		return
 	}

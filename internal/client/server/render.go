@@ -78,12 +78,7 @@ func WriteCheck(out io.Writer, check *rest.ServerCheck) error {
 	}
 
 	if check.PCIeCooling != nil {
-		state := "off"
-		if *check.PCIeCooling {
-			state = "on"
-		}
-
-		text.WriteString("PCIe cooling\t" + state + "\n")
+		text.WriteString("PCIe cooling\t" + stateOf(check.PCIeCooling) + "\n")
 	}
 
 	text.WriteString("\nNUMBER\tNAME\tROLE\tREADING\n")
@@ -179,11 +174,6 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		privilege = "administrator (default)"
 	}
 
-	cooling := settings.PCIeCooling
-	if cooling == "" {
-		cooling = "unchanged (default)"
-	}
-
 	sensors, sensorsDefault := control.DefaultSensors(), " (default)"
 	if settings.Sensors != nil {
 		sensors, sensorsDefault = *settings.Sensors, ""
@@ -202,7 +192,7 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		{"interval", orDefault(settings.Interval, defaultDuration(config.DefaultInterval), util.FormatDuration)},
 		{"timeout", orDefault(settings.Timeout, defaultDuration(config.DefaultTimeout), util.FormatDuration)},
 		{"cipher-suites", suites(settings.CipherSuites)},
-		{"pcie-cooling", cooling},
+		{"pcie-cooling", coolingText(server)},
 		{"cpu-sensor", selectors(sensors.CPUs) + sensorsDefault},
 		{"inlet-sensor", selectorText(sensors.Inlet) + sensorsDefault},
 		{"exhaust-sensor", selectorText(sensors.Exhaust) + sensorsDefault},
@@ -435,4 +425,40 @@ func writeTable(out io.Writer, text string) error {
 	}
 
 	return nil
+}
+
+// coolingText writes a server's PCIe cooling setting. It adds what the
+// iDRAC has when the server's controller read it.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - string: the setting.
+func coolingText(server *rest.ServerSettings) string {
+	cooling := server.Settings.PCIeCooling
+	if cooling == "" {
+		cooling = "unchanged (default)"
+	}
+
+	if server.PCIeCooling != nil {
+		cooling += " · the iDRAC has it " + stateOf(server.PCIeCooling)
+	}
+
+	return cooling
+}
+
+// stateOf names the state of the PCIe cooling response.
+//
+// Parameters:
+//   - state: the state. It is not nil.
+//
+// Returns:
+//   - string: "on" or "off".
+func stateOf(state *bool) string {
+	if *state {
+		return "on"
+	}
+
+	return "off"
 }

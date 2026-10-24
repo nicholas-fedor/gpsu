@@ -100,6 +100,68 @@ func (_c *MockFleet_Add_Call) RunAndReturn(run func(spec *fleet.Spec) error) *Mo
 	return _c
 }
 
+// Controller provides a mock function for the type MockFleet
+func (_mock *MockFleet) Controller(name string) (*control.Controller, bool) {
+	ret := _mock.Called(name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Controller")
+	}
+
+	var r0 *control.Controller
+	var r1 bool
+	if returnFunc, ok := ret.Get(0).(func(string) (*control.Controller, bool)); ok {
+		return returnFunc(name)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *control.Controller); ok {
+		r0 = returnFunc(name)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*control.Controller)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) bool); ok {
+		r1 = returnFunc(name)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	return r0, r1
+}
+
+// MockFleet_Controller_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Controller'
+type MockFleet_Controller_Call struct {
+	*mock.Call
+}
+
+// Controller is a helper method to define mock.On call
+//   - name string
+func (_e *MockFleet_Expecter) Controller(name any) *MockFleet_Controller_Call {
+	return &MockFleet_Controller_Call{Call: _e.mock.On("Controller", name)}
+}
+
+func (_c *MockFleet_Controller_Call) Run(run func(name string)) *MockFleet_Controller_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFleet_Controller_Call) Return(controller *control.Controller, b bool) *MockFleet_Controller_Call {
+	_c.Call.Return(controller, b)
+	return _c
+}
+
+func (_c *MockFleet_Controller_Call) RunAndReturn(run func(name string) (*control.Controller, bool)) *MockFleet_Controller_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Names provides a mock function for the type MockFleet
 func (_mock *MockFleet) Names() []string {
 	ret := _mock.Called()

@@ -134,6 +134,42 @@ func (f *recordingFleet) Names() []string {
 	return slices.Sorted(maps.Keys(f.specs))
 }
 
+// Controller returns a controller for a running server that has ticked
+// once on a fake R730xd BMC.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - *control.Controller: the controller, or nil.
+//   - bool: false for a server it does not run.
+func (f *recordingFleet) Controller(name string) (*control.Controller, bool) {
+	f.mu.Lock()
+	spec, ok := f.specs[name]
+	f.mu.Unlock()
+
+	if !ok {
+		return nil, false
+	}
+
+	session, _ := f.Session(name)
+
+	controller, err := control.New(&spec.Control, session, logger{}, discard{})
+	if err != nil {
+		return nil, false
+	}
+
+	controller.Tick(context.Background())
+
+	return controller, true
+}
+
+// discard drops the samples a controller records.
+type discard struct{}
+
+// Record drops a sample.
+func (discard) Record(string, *control.Sample) {}
+
 // Session returns a fake R730xd BMC for a running server.
 //
 // Parameters:
@@ -620,6 +656,8 @@ func TestInventoryTest(t *testing.T) {
 	assert.Contains(t, listed[0].Problem, "loud")
 	assert.True(t, listed[1].Running)
 	assert.Empty(t, listed[1].Problem)
+	assert.Nil(t, listed[0].PCIeCooling, "a server that does not run has no PCIe cooling response")
+	assert.Equal(t, new(true), listed[1].PCIeCooling, "its controller read the iDRAC's")
 
 	_, err = h.stock.Test(t.Context(), admin, "r720")
 	require.ErrorIs(t, err, inventory.ErrNotRunning)

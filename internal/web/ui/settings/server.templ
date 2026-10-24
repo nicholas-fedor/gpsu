@@ -228,7 +228,7 @@ templ controlCard(form ServerForm) {
 		<fieldset class="flex flex-col gap-1.5">
 			<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
 				Third-party PCIe cooling
-				@ui.InfoTip("pcie-tip", "What the iDRAC does with a PCIe card it does not know. On raises fan speeds while the iDRAC controls the fans. Leave alone keeps its setting.")
+				@ui.InfoTip("pcie-tip", "How the iDRAC cools PCIe cards it does not recognize. On raises fan speeds whenever the iDRAC controls the fans. Off keeps its usual speeds. Leave alone keeps the iDRAC's current setting.")
 			</legend>
 			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
 				for _, choice := range form.PCIeChoices {
@@ -238,6 +238,9 @@ templ controlCard(form ServerForm) {
 					</label>
 				}
 			</div>
+			if form.PCIeNow != "" {
+				<p class="text-xs text-text-muted">The iDRAC has it { form.PCIeNow }.</p>
+			}
 		</fieldset>
 	</section>
 }

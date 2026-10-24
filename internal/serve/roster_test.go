@@ -52,7 +52,7 @@ func TestMembers(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, []string{"a"}, tracker.Stale())
 
-	controller, ok := servers.controller("a")
+	controller, ok := servers.Controller("a")
 	require.True(t, ok)
 	require.NotNil(t, controller.Override())
 	assert.InDelta(t, 40, controller.Override().Percent, 0)

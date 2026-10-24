@@ -98,7 +98,7 @@ func TestInventoryRoutes(t *testing.T) {
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/servers", "")
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `[{"created":"1970-01-01T00:16:40Z","updated":"1970-01-01T00:33:20Z","createdBy":"admin",
-		"updatedBy":"admin","sealed":true,"running":true,"settings":{"name":"r730xd","host":"idrac.example",
+		"updatedBy":"admin","sealed":true,"running":true,"pcieCooling":null,"settings":{"name":"r730xd","host":"idrac.example",
 		"username":"gpsu","template":"quiet","limits":{},"observe":false}}]`, body)
 
 	code, body = h.do(t, http.MethodPost, "/api/v1/settings/servers", `{"password":"calvin","settings":

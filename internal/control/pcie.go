@@ -48,34 +48,45 @@ func (p PCIeCooling) Validate() error {
 	}
 }
 
-// applyPCIeCooling sets the iDRAC's cooling response to third-party PCIe
-// cards as configured. It runs until it succeeds once. It writes the
-// setting only when the iDRAC holds another. In observe mode it does
-// nothing. A failure is logged once and tried again on the next tick.
+// PCIeCooling returns the iDRAC's cooling response to third-party PCIe
+// cards as the controller last read or set it.
+//
+// Returns:
+//   - *bool: true when the response is on, or nil before a read or for a
+//     BMC without Dell's command.
+func (c *Controller) PCIeCooling() *bool {
+	if state := c.pcie.Load(); state != nil {
+		return new(*state)
+	}
+
+	return nil
+}
+
+// syncPCIeCooling reads the iDRAC's cooling response to third-party PCIe
+// cards once. It then sets it as configured. It writes only when the iDRAC
+// holds another setting. It never writes in observe mode. A read that fails
+// with nothing to set is not tried again. A failure to set is logged once
+// and tried again on the next tick.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
-func (c *Controller) applyPCIeCooling(ctx context.Context) {
-	if c.pcieApplied || c.cfg.Observe || c.cfg.PCIeCooling == PCIeUnchanged {
+func (c *Controller) syncPCIeCooling(ctx context.Context) {
+	if c.pcieDone {
 		return
 	}
 
-	want := c.cfg.PCIeCooling == PCIeEnabled
+	setting := c.cfg.PCIeCooling != PCIeUnchanged && !c.cfg.Observe
 
 	enabled, err := dell.PCIeCooling(ctx, c.session)
-	if err == nil && enabled != want {
-		if want {
-			err = dell.EnablePCIeCooling(ctx, c.session)
-		} else {
-			err = dell.DisablePCIeCooling(ctx, c.session)
-		}
+	if err == nil {
+		c.pcie.Store(&enabled)
 
-		if err == nil {
-			c.log.Info(ctx, "PCIe cooling response set", keyServer, c.cfg.Name, keyPCIe, string(c.cfg.PCIeCooling))
+		if setting && enabled != (c.cfg.PCIeCooling == PCIeEnabled) {
+			err = c.setPCIeCooling(ctx)
 		}
 	}
 
-	if err != nil {
+	if err != nil && setting {
 		if !c.pcieWarned {
 			c.log.Warn(ctx, "Setting the PCIe cooling response failed", keyServer, c.cfg.Name, keyError, err)
 		}
@@ -85,5 +96,33 @@ func (c *Controller) applyPCIeCooling(ctx context.Context) {
 		return
 	}
 
-	c.pcieApplied = true
+	c.pcieDone = true
+}
+
+// setPCIeCooling writes the configured PCIe cooling response and keeps it.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//
+// Returns:
+//   - error: a send or completion code error.
+func (c *Controller) setPCIeCooling(ctx context.Context) error {
+	enabled := c.cfg.PCIeCooling == PCIeEnabled
+
+	var err error
+
+	if enabled {
+		err = dell.EnablePCIeCooling(ctx, c.session)
+	} else {
+		err = dell.DisablePCIeCooling(ctx, c.session)
+	}
+
+	if err != nil {
+		return fmt.Errorf("set PCIe cooling response: %w", err)
+	}
+
+	c.pcie.Store(&enabled)
+	c.log.Info(ctx, "PCIe cooling response set", keyServer, c.cfg.Name, keyPCIe, string(c.cfg.PCIeCooling))
+
+	return nil
 }

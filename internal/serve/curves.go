@@ -31,7 +31,7 @@ var _ revisions.Applier = (*curveTargets)(nil)
 //   - error: [control.ErrCurve] for a curve the policy cannot run, or a
 //     server without a controller.
 func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
-	controller, ok := t.servers.controller(server)
+	controller, ok := t.servers.Controller(server)
 	if !ok {
 		return fmt.Errorf("%w: %s", errUnknownServer, server)
 	}

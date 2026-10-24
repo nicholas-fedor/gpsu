@@ -64,7 +64,9 @@ func TestWriteSettings(t *testing.T) {
 
 	var out bytes.Buffer
 
-	require.NoError(t, WriteSettings(&out, &rest.ServerSettings{Settings: current, Sealed: true, Running: true}))
+	require.NoError(t, WriteSettings(&out, &rest.ServerSettings{
+		Settings: current, Sealed: true, Running: true, PCIeCooling: new(false),
+	}))
 	assert.Equal(t, `name                 r730xd
 state                running
 host                 idrac.example
@@ -77,7 +79,7 @@ hysteresis           1 °C
 interval             5s (default)
 timeout              2s (default)
 cipher-suites        17,3 (default)
-pcie-cooling         unchanged (default)
+pcie-cooling         unchanged (default) · the iDRAC has it off
 min-percent          10% (default)
 max-percent          100% (default)
 max-fall-per-minute  30% (default)
