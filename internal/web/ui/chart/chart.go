@@ -23,6 +23,9 @@ type Chart struct {
 	// Location is the time zone of the time labels, or nil for UTC.
 	Location *time.Location
 
+	// ID names the chart within its page. Its hover panels refer to it.
+	ID string
+
 	// Lines are the series.
 	Lines []Line
 
@@ -106,11 +109,14 @@ type plot struct {
 	// times are the time labels.
 	times []label
 
-	// slots are the hover areas. Each step has one.
-	slots []slot
+	// hovers are the hover areas.
+	hovers []hover
 
 	// grid are the y positions of the horizontal grid lines.
 	grid []float64
+
+	// legend is the part every hover panel shares.
+	legend legend
 
 	// left is where the plotting area starts.
 	left float64
@@ -174,21 +180,6 @@ type plotLine struct {
 
 	// dashed draws it dashed.
 	dashed bool
-}
-
-// slot is the hover area of one step and what its tooltip says.
-type slot struct {
-	// tip is the tooltip: the time and each series' value.
-	tip string
-
-	// x is its left edge.
-	x float64
-
-	// width is its width.
-	width float64
-
-	// cursor is where its cursor line stands.
-	cursor float64
 }
 
 // Series colors.
@@ -376,43 +367,6 @@ func (c *Chart) formatTime(at time.Time, span time.Duration) string {
 	}
 }
 
-// hoverSlots returns one hover area per step that holds readings. Each one
-// has a tooltip of the time and every series' value.
-//
-// Parameters:
-//   - geometry: the geometry so far.
-//
-// Returns:
-//   - []slot: the slots.
-func (c *Chart) hoverSlots(geometry *plot) []slot {
-	values := map[time.Time][]string{}
-	times := []time.Time{}
-
-	for _, line := range c.Lines {
-		for _, point := range line.Points {
-			if _, ok := values[point.Time]; !ok {
-				times = append(times, point.Time)
-			}
-
-			values[point.Time] = append(values[point.Time], line.Label+": "+FormatValue(point.Avg)+line.Unit)
-		}
-	}
-
-	slices.SortFunc(times, time.Time.Compare)
-
-	slots := make([]slot, 0, len(times))
-	width := math.Max(geometry.x(c, c.From.Add(c.Step))-geometry.left, 1)
-
-	for _, at := range times {
-		left := geometry.x(c, at)
-		tip := c.formatTime(at, 0) + "\n" + strings.Join(values[at], "\n")
-
-		slots = append(slots, slot{tip: tip, x: left, width: width, cursor: left + width/halves})
-	}
-
-	return slots
-}
-
 // layout computes a chart's geometry.
 //
 // Returns:
@@ -420,9 +374,9 @@ func (c *Chart) hoverSlots(geometry *plot) []slot {
 func (c *Chart) layout() plot {
 	units := c.units()
 	geometry := plot{
-		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), times: nil, slots: nil,
+		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), times: nil, hovers: nil,
 		grid: nil, left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
-		width: c.Width, height: c.Height,
+		width: c.Width, height: c.Height, legend: legend{id: "", rows: nil, width: 0, height: 0},
 	}
 
 	if c.Bare {
@@ -464,7 +418,7 @@ func (c *Chart) layout() plot {
 
 	if !c.Bare {
 		geometry.times = c.timeLabels(&geometry)
-		geometry.slots = c.hoverSlots(&geometry)
+		geometry.legend, geometry.hovers = c.hoverAreas(&geometry)
 	}
 
 	return geometry

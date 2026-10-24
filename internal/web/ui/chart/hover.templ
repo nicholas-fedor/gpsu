@@ -1,0 +1,52 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package chart
+
+import "fmt"
+
+// hoverLayer draws a chart's hover areas. The panel's box, swatches, and
+// labels are drawn once and each area refers to them. Only the areas take
+// the pointer. Their cursors, markers, and panels never do. A panel thus
+// never hides the area under it.
+templ hoverLayer(shared legend, areas []hover, top, bottom float64) {
+	if len(areas) > 0 {
+		<defs>
+			<g id={ shared.id }>
+				<rect width={ number(shared.width) } height={ number(shared.height) } rx="6" class="fill-surface stroke-border"></rect>
+				for i, row := range shared.rows {
+					<line
+						x1={ number(panelPad) }
+						y1={ number(rowY(i) - swatchRaise) }
+						x2={ number(panelPad + swatchWidth) }
+						y2={ number(rowY(i) - swatchRaise) }
+						stroke-width="2"
+						class={ classesOf(row.color).stroke }
+						if row.dashed {
+							stroke-dasharray="3 2"
+						}
+					></line>
+					<text x={ number(panelPad + swatchWidth + swatchGap) } y={ number(rowY(i)) } class="fill-text-muted">{ row.label }</text>
+				}
+			</g>
+		</defs>
+	}
+	for _, area := range areas {
+		<g class="group">
+			<rect x={ number(area.x) } y={ number(top) } width={ number(area.width) } height={ number(bottom - top) } class="fill-transparent"></rect>
+			<g class="pointer-events-none opacity-0 group-hover:opacity-100">
+				<line x1={ number(area.cursor) } y1={ number(top) } x2={ number(area.cursor) } y2={ number(bottom) } stroke-dasharray="2 3" class="stroke-text-subtle"></line>
+				for _, dot := range area.markers {
+					<circle cx={ number(area.cursor) } cy={ number(dot.y) } r="3.5" stroke-width="1.5" class={ classesOf(dot.color).fill, "stroke-surface" }></circle>
+				}
+				<g transform={ fmt.Sprintf("translate(%.1f %.1f)", area.panelX, area.panelY) }>
+					<use href={ "#" + shared.id }></use>
+					<text x={ number(panelPad) } y={ number(headingBaseline) } class="fill-text-muted">{ area.heading }</text>
+					for i, value := range area.values {
+						<text x={ number(shared.valueX()) } y={ number(rowY(i)) } text-anchor="end" class="fill-text">{ value }</text>
+					}
+				</g>
+			</g>
+		</g>
+	}
+}

@@ -283,7 +283,7 @@ func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) char
 		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
 		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
 		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
-		Band: widget.Options.Band, Bare: false,
+		Band: widget.Options.Band, Bare: false, ID: widget.ID,
 	}
 
 	for i := range result.Lines {

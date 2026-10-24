@@ -98,9 +98,9 @@ func TestLayout(t *testing.T) {
 	assert.True(t, p.lines[1].dashed)
 	assert.Empty(t, p.lines[0].band)
 
-	require.Len(t, p.slots, 21)
-	assert.Contains(t, p.slots[0].tip, "Wed 2026-10-21 00:00")
-	assert.Contains(t, p.slots[0].tip, "Control: 40°C")
+	require.Len(t, p.hovers, 21)
+	assert.Equal(t, "Wed 2026-10-21 00:00", p.hovers[0].heading)
+	assert.Equal(t, "40°C", p.hovers[0].values[0])
 
 	require.Len(t, p.times, timeLabels+1)
 	assert.Equal(t, "00:00", p.times[0].text)
@@ -158,7 +158,9 @@ func TestSVG(t *testing.T) {
 	assert.Contains(t, svg, "stroke-series-fan")
 	assert.Contains(t, svg, `stroke-dasharray="5 4"`)
 	assert.Contains(t, svg, "<polygon")
-	assert.Contains(t, svg, "<title>")
+	assert.Contains(t, svg, `<use href="#chart--legend">`)
+	assert.Contains(t, svg, "group-hover:opacity-100")
+	assert.NotContains(t, svg, "<title>", "the hover panel replaces the native tooltip")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
 	legend := uitest.Render(t, Legend(chart))

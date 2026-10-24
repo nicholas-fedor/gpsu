@@ -5,8 +5,8 @@ package chart
 
 import "fmt"
 
-// SVG draws a chart with its grid, axes, and series. Each step has a hover
-// cursor and a tooltip.
+// SVG draws a chart with its grid, axes, and series. Hovering it shows a
+// cursor, a marker on each line, and a panel of the values there.
 templ SVG(chart Chart, title string) {
 	{{ p := chart.layout() }}
 	<svg
@@ -49,20 +49,7 @@ templ SVG(chart Chart, title string) {
 		for _, tick := range p.times {
 			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-subtle">{ tick.text }</text>
 		}
-		for _, s := range p.slots {
-			<g class="group">
-				<title>{ s.tip }</title>
-				<rect x={ number(s.x) } y={ number(p.top) } width={ number(s.width) } height={ number(p.bottom - p.top) } class="fill-transparent"></rect>
-				<line
-					x1={ number(s.cursor) }
-					y1={ number(p.top) }
-					x2={ number(s.cursor) }
-					y2={ number(p.bottom) }
-					stroke-dasharray="2 3"
-					class="stroke-text-subtle opacity-0 group-hover:opacity-100"
-				></line>
-			</g>
-		}
+		@hoverLayer(p.legend, p.hovers, p.top, p.bottom)
 	</svg>
 }
 
