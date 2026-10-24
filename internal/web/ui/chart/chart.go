@@ -207,6 +207,13 @@ const (
 
 	// ColorConnection is the color of connection health.
 	ColorConnection Color = "connection"
+
+	// ColorAccent is the accent color. A fan curve uses it.
+	ColorAccent Color = "accent"
+
+	// ColorSubtle is the subtle text color. A curve drawn beneath another
+	// uses it.
+	ColorSubtle Color = "subtle"
 )
 
 // Layout of a chart in SVG units.
@@ -294,6 +301,8 @@ var palette = map[Color]seriesClasses{
 	ColorFan:        {"stroke-series-fan", "fill-series-fan", "bg-series-fan"},
 	ColorPower:      {"stroke-series-power", "fill-series-power", "bg-series-power"},
 	ColorConnection: {"stroke-info", "fill-info", "bg-info"},
+	ColorAccent:     {"stroke-accent", "fill-accent", "bg-accent"},
+	ColorSubtle:     {"stroke-text-subtle", "fill-text-subtle", "bg-text-subtle"},
 }
 
 // extent returns the lowest and highest values of a unit's series. It counts

@@ -9,8 +9,8 @@ import (
 )
 
 // curveCard draws the curve a server runs and its revisions. An admin may
-// roll back to a revision or to the configured curve. An admin may also turn
-// learning on and pin the curve.
+// edit the curve. An admin may also roll back to a revision or to the
+// configured curve. An admin may also turn learning on and pin the curve.
 templ curveCard(card CurveCard, name, csrf string) {
 	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="curve-title">
 		<header class="flex flex-wrap items-start justify-between gap-3">
@@ -28,6 +28,7 @@ templ curveCard(card CurveCard, name, csrf string) {
 			</div>
 			if card.CanChange {
 				<div class="flex flex-wrap gap-2">
+					<a href={ templ.SafeURL("/servers/" + name + "/curve/edit") } class="whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit curve</a>
 					if !card.Configured {
 						@curveForm(name, "/rollback", csrf, "0", "Use configured curve")
 					}

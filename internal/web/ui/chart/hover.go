@@ -308,27 +308,27 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 	})
 }
 
-// sample picks up to limit times spread evenly. It keeps the first and the
+// sample picks up to limit items spread evenly. It keeps the first and the
 // last.
 //
 // Parameters:
-//   - times: the times in order.
+//   - items: the items in order.
 //   - limit: the most to keep.
 //
 // Returns:
-//   - []time.Time: the picked times in order.
-func sample(times []time.Time, limit int) []time.Time {
-	if len(times) <= limit || limit < 1 {
-		return times
+//   - []T: the picked items in order.
+func sample[T any](items []T, limit int) []T {
+	if len(items) <= limit || limit < 1 {
+		return items
 	}
 
 	if limit == 1 {
-		return times[:1]
+		return items[:1]
 	}
 
-	picked := make([]time.Time, 0, limit)
+	picked := make([]T, 0, limit)
 	for i := range limit {
-		picked = append(picked, times[i*(len(times)-1)/(limit-1)])
+		picked = append(picked, items[i*(len(items)-1)/(limit-1)])
 	}
 
 	return picked

@@ -10,7 +10,9 @@ package mocks
 import (
 	"context"
 
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -307,6 +309,90 @@ func (_c *MockCurves_Rollback_Call) Return(err error) *MockCurves_Rollback_Call 
 }
 
 func (_c *MockCurves_Rollback_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error) *MockCurves_Rollback_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Save provides a mock function for the type MockCurves
+func (_mock *MockCurves) Save(ctx context.Context, actor revisions.Actor, server string, replacement curve.Curve, reason string) (store.Revision, error) {
+	ret := _mock.Called(ctx, actor, server, replacement, reason)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Save")
+	}
+
+	var r0 store.Revision
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string, curve.Curve, string) (store.Revision, error)); ok {
+		return returnFunc(ctx, actor, server, replacement, reason)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, revisions.Actor, string, curve.Curve, string) store.Revision); ok {
+		r0 = returnFunc(ctx, actor, server, replacement, reason)
+	} else {
+		r0 = ret.Get(0).(store.Revision)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, revisions.Actor, string, curve.Curve, string) error); ok {
+		r1 = returnFunc(ctx, actor, server, replacement, reason)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCurves_Save_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Save'
+type MockCurves_Save_Call struct {
+	*mock.Call
+}
+
+// Save is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor revisions.Actor
+//   - server string
+//   - replacement curve.Curve
+//   - reason string
+func (_e *MockCurves_Expecter) Save(ctx any, actor any, server any, replacement any, reason any) *MockCurves_Save_Call {
+	return &MockCurves_Save_Call{Call: _e.mock.On("Save", ctx, actor, server, replacement, reason)}
+}
+
+func (_c *MockCurves_Save_Call) Run(run func(ctx context.Context, actor revisions.Actor, server string, replacement curve.Curve, reason string)) *MockCurves_Save_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 revisions.Actor
+		if args[1] != nil {
+			arg1 = args[1].(revisions.Actor)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 curve.Curve
+		if args[3] != nil {
+			arg3 = args[3].(curve.Curve)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCurves_Save_Call) Return(revision store.Revision, err error) *MockCurves_Save_Call {
+	_c.Call.Return(revision, err)
+	return _c
+}
+
+func (_c *MockCurves_Save_Call) RunAndReturn(run func(ctx context.Context, actor revisions.Actor, server string, replacement curve.Curve, reason string) (store.Revision, error)) *MockCurves_Save_Call {
 	_c.Call.Return(run)
 	return _c
 }

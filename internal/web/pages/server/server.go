@@ -13,7 +13,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
@@ -21,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
@@ -140,6 +143,23 @@ type Curves interface {
 	//   - error: [revisions.ErrForbidden], [revisions.ErrNotFound],
 	//     [revisions.ErrInvalid], or a failed statement.
 	Rollback(ctx context.Context, actor revisions.Actor, server string, revisionID int64) error
+
+	// Save stores a new revision of a server's curve and runs it.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - server: the server's name.
+	//   - replacement: the curve.
+	//   - reason: why it changes.
+	//
+	// Returns:
+	//   - store.Revision: the revision.
+	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer],
+	//     [revisions.ErrInvalid], or a failed statement.
+	Save(
+		ctx context.Context, actor revisions.Actor, server string, replacement curve.Curve, reason string,
+	) (store.Revision, error)
 
 	// Unpin lets learning propose revisions again.
 	//
@@ -281,6 +301,8 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/servers/:name/curve/unpin", s.unpinCurve)
 	router.Post("/servers/:name/curve/learn", s.learnCurve)
 	router.Post("/servers/:name/curve/unlearn", s.unlearnCurve)
+	router.With(authz.RequireRole(auth.RoleAdmin)).Get("/servers/:name/curve/edit", s.showEditor)
+	router.With(authz.RequireRole(auth.RoleAdmin)).Post("/servers/:name/curve/edit", s.editCurve)
 	router.Get("/servers/:name", s.server)
 	router.Get("/servers/:name/override", s.reviewOverride)
 	router.Post("/servers/:name/override", s.setOverride)

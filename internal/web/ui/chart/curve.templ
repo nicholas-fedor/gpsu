@@ -7,7 +7,8 @@ import "fmt"
 
 // CurveSVG draws a fan curve with its line and points. A band marks the
 // speeds below the slowest allowed. A dashed line marks the hand-off
-// temperature. A dot marks the current operating point.
+// temperature. A dot marks the current operating point. Hovering a chart
+// with an ID shows each curve's speed at a temperature.
 templ CurveSVG(curve Curve, title string) {
 	{{ p := curve.layout() }}
 	<svg
@@ -42,5 +43,6 @@ templ CurveSVG(curve Curve, title string) {
 			<circle cx={ number(p.now.x) } cy={ number(p.now.y) } r="4" class="fill-text"></circle>
 			<text x={ number(p.nowTextX()) } y={ number(p.top + 12) } text-anchor={ p.nowAnchor() } class="fill-text font-sans font-semibold">{ p.now.text }</text>
 		}
+		@hoverLayer(p.legend, p.hovers, p.top, p.bottom)
 	</svg>
 }

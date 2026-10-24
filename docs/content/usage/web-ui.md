@@ -24,6 +24,8 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 
 A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone. Duplicate opens a copy of the shown dashboard in the editor. Nothing is saved until Save.
 
+Hovering a chart shows a marker on each line at that time. A panel beside it lists the time and each series' value with its color.
+
 Four built-in dashboards draw the last hour, the last 6 hours, the last 24 hours, and the last 7 days. Each shows every server. They follow each user's own dashboards and the shared ones. A role sees only those within the longest range it may chart. No one can change them. A user who wants another layout duplicates one.
 
 ## Dashboards

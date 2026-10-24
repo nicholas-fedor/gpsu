@@ -159,6 +159,21 @@ func (s *Service) SavePreferences(ctx context.Context, subject string, preferenc
 	return nil
 }
 
+// Celsius converts a temperature in the user's unit to Celsius.
+//
+// Parameters:
+//   - value: the temperature in the user's unit.
+//
+// Returns:
+//   - float64: the temperature in Celsius.
+func (p *Preferences) Celsius(value float64) float64 {
+	if p.Temperature == Fahrenheit {
+		return (value - fahrenheitOffset) / fahrenheitScale
+	}
+
+	return value
+}
+
 // ClockTime formats a time of day on the user's clock.
 //
 // Parameters:

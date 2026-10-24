@@ -96,7 +96,8 @@ func TestClockTime(t *testing.T) {
 	assert.Equal(t, "2:30 PM", preferences.ClockTime(at))
 }
 
-// TestDegrees covers each temperature unit and its conversion from Celsius.
+// TestDegrees covers each temperature unit and its conversion from and back
+// to Celsius.
 func TestDegrees(t *testing.T) {
 	t.Parallel()
 
@@ -104,11 +105,13 @@ func TestDegrees(t *testing.T) {
 	unit, convert := preferences.Degrees()
 	assert.Equal(t, "°C", unit)
 	assert.InDelta(t, 75.0, convert(75), 0)
+	assert.InDelta(t, 75.0, preferences.Celsius(75), 0)
 
 	preferences.Temperature = Fahrenheit
 	unit, convert = preferences.Degrees()
 	assert.Equal(t, "°F", unit)
 	assert.InDelta(t, 212.0, convert(100), 1e-9)
+	assert.InDelta(t, 100.0, preferences.Celsius(212), 1e-9)
 }
 
 // TestLocation covers the time zone a user sees. A user's own zone wins. The

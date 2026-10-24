@@ -1,0 +1,132 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package server
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
+)
+
+// CurveEditorPage draws the curve editor. Typing redraws the preview through
+// htmx. Adding and removing points posts the form. Without a script the
+// preview redraws on Enter. The first button is a hidden preview button.
+// Enter therefore never removes a point.
+templ CurveEditorPage(view CurveEditor) {
+	<header class="mb-5 flex flex-col gap-1">
+		<a href={ templ.SafeURL("/servers/" + view.Name) } class="self-start text-text-muted hover:text-text">{ view.Name }</a>
+		<h1 class="text-2xl font-semibold">Edit curve</h1>
+		<p class="text-text-muted">Each point sets the fan speed at a control temperature. Hard limits still apply.</p>
+	</header>
+	<form
+		method="post"
+		action={ templ.SafeURL("/servers/" + view.Name + "/curve/edit") }
+		hx-post={ "/servers/" + view.Name + "/curve/edit" }
+		hx-trigger="input delay:400ms"
+		hx-target="#curve-preview"
+		hx-swap="outerHTML"
+		class="grid grid-cols-12 gap-6"
+	>
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		<button type="submit" name="op" value="preview" class="sr-only" tabindex="-1">Redraw preview</button>
+		<div class="col-span-12 xl:col-span-8">
+			@CurvePreviewCard(view.Preview)
+		</div>
+		<section class="col-span-12 flex flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="points-title">
+			<div class="flex flex-col gap-0.5">
+				<h2 id="points-title" class="text-base font-semibold">Points</h2>
+				<p class="text-text-muted">Temperatures rise. Speeds never fall.</p>
+			</div>
+			<table class="w-full text-left">
+				<thead class="text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<tr>
+						<th class="pb-1 pr-3">Temperature</th>
+						<th class="pb-1 pr-3">Speed</th>
+						<th class="pb-1"><span class="sr-only">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for i, point := range view.Points {
+						<tr>
+							<td class="py-1 pr-3">
+								@pointInput("temp", point.Temp, view.Unit, "Point "+strconv.Itoa(i+1)+" temperature", point.Invalid)
+							</td>
+							<td class="py-1 pr-3">
+								@pointInput("percent", point.Percent, "%", "Point "+strconv.Itoa(i+1)+" speed", point.Invalid)
+							</td>
+							<td class="py-1">
+								<button type="submit" name="op" value={ "remove:" + strconv.Itoa(i) } class="text-xs text-text-muted hover:text-text" aria-label={ "Remove point " + strconv.Itoa(i+1) }>Remove</button>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+			<button type="submit" name="op" value="add" class="self-start text-sm font-semibold text-accent-text hover:underline">+ Add point</button>
+			<div class="flex flex-col gap-1.5">
+				<label for="field-reason" class="text-xs font-medium text-text-muted">Reason</label>
+				<input
+					id="field-reason"
+					name="reason"
+					value={ view.Reason }
+					maxlength="200"
+					placeholder="Quieter at idle"
+					class={ "rounded-md border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
+						templ.KV("border-critical", view.ReasonMissing) }
+					if view.ReasonMissing {
+						aria-invalid="true"
+					}
+				/>
+				if view.ReasonMissing {
+					<p class="text-xs text-critical-text">Say why the curve changes.</p>
+				}
+			</div>
+			<div class="flex gap-3">
+				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save revision</button>
+				<a href={ templ.SafeURL("/servers/" + view.Name) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+			</div>
+		</section>
+	</form>
+}
+
+// pointInput is one field of a point with its unit after it.
+templ pointInput(name, value, unit, label string, invalid bool) {
+	<span class="flex items-center gap-1.5">
+		<input
+			name={ name }
+			value={ value }
+			inputmode="decimal"
+			aria-label={ label }
+			class={ "w-20 rounded-md border bg-surface px-2.5 py-1.5 font-mono", templ.KV("border-border-strong", !invalid),
+				templ.KV("border-critical", invalid) }
+			if invalid {
+				aria-invalid="true"
+			}
+		/>
+		<span class="text-xs text-text-muted">{ unit }</span>
+	</span>
+}
+
+// CurvePreviewCard draws the draft over the curve that runs now. It also says
+// what is wrong with the draft. htmx swaps it as the points change.
+templ CurvePreviewCard(preview CurvePreview) {
+	<section id="curve-preview" class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="preview-title">
+		<div class="flex flex-col gap-0.5">
+			<h2 id="preview-title" class="text-base font-semibold">Preview</h2>
+			<p class="text-text-muted">The draft over the curve that runs now.</p>
+		</div>
+		if preview.Problem != "" {
+			<p class="rounded-lg bg-critical-soft px-3 py-2 text-critical-text" role="alert">{ preview.Problem }</p>
+		}
+		@chart.CurveSVG(preview.Chart, "The draft and the curve that runs now")
+		<p class="flex flex-wrap items-center gap-4 text-xs text-text-muted">
+			<span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent" aria-hidden="true"></span>Draft</span>
+			<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Runs now</span>
+			<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-critical" aria-hidden="true"></span>Limit</span>
+			if preview.Note != "" {
+				<span class="ml-auto">{ preview.Note }</span>
+			}
+		</p>
+	</section>
+}

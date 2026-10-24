@@ -18,6 +18,16 @@ type Curve struct {
 	// Unit is the temperatures' unit. An example is "°C".
 	Unit string
 
+	// ID names the chart within its page. Hovering it shows each curve's
+	// speed when it is set.
+	ID string
+
+	// Label names the curve in the hover panel.
+	Label string
+
+	// ConfiguredLabel names the curve drawn beneath in the hover panel.
+	ConfiguredLabel string
+
 	// Points are the curve's points sorted by temperature.
 	Points []CurvePoint
 
@@ -70,6 +80,12 @@ type curvePlot struct {
 
 	// dots are the curve's points.
 	dots []label
+
+	// hovers are the hover areas.
+	hovers []hover
+
+	// legend is the part every hover panel shares.
+	legend legend
 
 	// floor is the top of the band below the slowest speed.
 	floor float64
@@ -147,6 +163,71 @@ func (c *Curve) extent() (low, high float64) {
 	return low, high
 }
 
+// hoverAreas computes a curve's hover areas. Each whole degree on the axis
+// has one. A chart with more degrees than fit samples them evenly.
+//
+// Parameters:
+//   - geometry: the geometry so far.
+//   - bottom: the lowest temperature on the axis.
+//   - top: the highest.
+//   - across: maps a temperature to its x position.
+//   - down: maps a speed to its y position.
+//
+// Returns:
+//   - legend: the shared part of the panels.
+//   - []hover: the hover areas.
+func (c *Curve) hoverAreas(
+	geometry *curvePlot, bottom, top float64, across, down func(float64) float64,
+) (legend, []hover) {
+	curves := []struct {
+		points []CurvePoint
+		row    legendRow
+	}{
+		{points: c.Points, row: legendRow{label: c.Label, color: ColorAccent, dashed: false}},
+		{points: c.Configured, row: legendRow{label: c.ConfiguredLabel, color: ColorSubtle, dashed: true}},
+	}
+
+	rows := make([]legendRow, 0, len(curves))
+
+	for _, drawn := range curves {
+		if len(drawn.points) > 0 {
+			rows = append(rows, drawn.row)
+		}
+	}
+
+	temps := make([]float64, 0, int(top-bottom)+1)
+	for temp := math.Ceil(bottom); temp <= top; temp++ {
+		temps = append(temps, temp)
+	}
+
+	temps = sample(temps, int((geometry.right-geometry.left)/minHoverWidth))
+
+	columns := make([]hoverColumn, 0, len(temps))
+
+	for _, temp := range temps {
+		column := hoverColumn{
+			heading: FormatValue(temp) + "\u00a0" + c.Unit, values: nil, markers: nil, cursor: across(temp),
+		}
+
+		for _, drawn := range curves {
+			if len(drawn.points) == 0 {
+				continue
+			}
+
+			speed := speedAt(drawn.points, temp)
+
+			column.values = append(column.values, FormatValue(speed)+"%")
+			column.markers = append(column.markers, marker{color: drawn.row.color, y: down(speed)})
+		}
+
+		columns = append(columns, column)
+	}
+
+	return hovers("curve-"+c.ID+"-legend", rows, columns, hoverFrame{
+		left: geometry.left, right: geometry.right, top: geometry.top, bottom: geometry.bottom, width: geometry.width,
+	})
+}
+
 // layout computes a fan curve's geometry.
 //
 // Returns:
@@ -155,7 +236,7 @@ func (c *Curve) layout() curvePlot {
 	geometry := curvePlot{
 		path: "", configured: "", temps: nil, percents: nil, grid: nil, dots: nil, floor: 0, handoff: 0, now: nil,
 		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
-		width: c.Width, height: c.Height,
+		width: c.Width, height: c.Height, hovers: nil, legend: legend{id: "", rows: nil, width: 0, height: 0},
 	}
 
 	low, high := c.extent()
@@ -190,6 +271,10 @@ func (c *Curve) layout() curvePlot {
 
 	if c.Handoff > 0 {
 		geometry.handoff = across(c.Handoff)
+	}
+
+	if c.ID != "" {
+		geometry.legend, geometry.hovers = c.hoverAreas(&geometry, bottom, top, across, down)
 	}
 
 	if c.Now != nil {
@@ -255,4 +340,30 @@ func linePath(points []CurvePoint, across, down func(float64) float64) string {
 	}
 
 	return path.String()
+}
+
+// speedAt returns a curve's fan speed at a temperature. It interpolates
+// between points as the controller does. Beyond the ends it holds the first
+// or last point's speed.
+//
+// Parameters:
+//   - points: the curve's points by temperature. There is at least one.
+//   - temp: the temperature.
+//
+// Returns:
+//   - float64: the speed in percent.
+func speedAt(points []CurvePoint, temp float64) float64 {
+	if temp <= points[0].Temp {
+		return points[0].Percent
+	}
+
+	for i := 1; i < len(points); i++ {
+		if temp <= points[i].Temp {
+			low, high := points[i-1], points[i]
+
+			return low.Percent + (temp-low.Temp)/(high.Temp-low.Temp)*(high.Percent-low.Percent)
+		}
+	}
+
+	return points[len(points)-1].Percent
 }

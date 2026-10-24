@@ -147,3 +147,32 @@ func TestNowLabel(t *testing.T) {
 	assert.Equal(t, "start", p.nowAnchor())
 	assert.Zero(t, p.nowTextX())
 }
+
+// TestCurveHover covers hovering a curve with an ID. Each whole degree on the
+// axis has an area. Its panel shows each curve's speed there. Beyond the
+// ends a curve holds its first or last speed. A curve without an ID has no
+// areas.
+func TestCurveHover(t *testing.T) {
+	t.Parallel()
+
+	drawn := testCurve()
+	assert.Empty(t, drawn.layout().hovers)
+
+	drawn.ID, drawn.Label, drawn.ConfiguredLabel = "c", "Draft", "Runs now"
+	drawn.Configured = []CurvePoint{{Temp: 40, Percent: 20}, {Temp: 74, Percent: 100}}
+	p := drawn.layout()
+
+	require.NotEmpty(t, p.hovers)
+	assert.Equal(t, "curve-c-legend", p.legend.id)
+	assert.Equal(t, []legendRow{
+		{label: "Draft", color: ColorAccent, dashed: false}, {label: "Runs now", color: ColorSubtle, dashed: true},
+	}, p.legend.rows)
+
+	assert.InDelta(t, 20, speedAt(drawn.Points, 50), 1e-9)
+	assert.InDelta(t, 20+80*10.0/34, speedAt(drawn.Configured, 50), 1e-9)
+	assert.Len(t, p.hovers[0].markers, 2)
+
+	assert.Equal(t, "10%", p.hovers[0].values[0], "below the first point the speed holds")
+	assert.Equal(t, "100%", p.hovers[len(p.hovers)-1].values[0], "above the last point the speed holds")
+	assert.Contains(t, uitest.Render(t, CurveSVG(drawn, "Curve")), `<use href="#curve-c-legend">`)
+}
