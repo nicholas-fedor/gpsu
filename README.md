@@ -172,6 +172,7 @@ The API serves these routes under `/api/v1`:
 | `/dashboards` | The dashboards a user may see |
 | `/access` | Each role's capabilities for admins |
 | `/settings/servers` | Each server's settings for admins |
+| `/settings/dashboards` | Which built-in dashboards everyone sees and where they start for admins |
 | `/notifications` | The notification targets for admins when the notifications block is set |
 | `/audit` | The audit log for admins |
 | `/users` | Every user for admins |

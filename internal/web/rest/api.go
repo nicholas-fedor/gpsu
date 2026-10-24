@@ -145,6 +145,8 @@ func (s *API) Register(v1 fiber.Router) {
 	v1.Get("/dashboards/:id", s.getDashboard)
 	v1.Put("/dashboards/:id", s.updateDashboard)
 	v1.Delete("/dashboards/:id", s.deleteDashboard)
+	v1.Get("/settings/dashboards", authz.RequireRole(auth.RoleAdmin), s.getDashboardSite)
+	v1.Put("/settings/dashboards", authz.RequireRole(auth.RoleAdmin), s.putDashboardSite)
 	v1.Get("/events", s.events())
 	v1.Get("/audit", authz.RequireRole(auth.RoleAdmin), s.auditLog)
 	v1.Get("/overrides", s.overrideChoices)

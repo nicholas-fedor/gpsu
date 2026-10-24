@@ -261,8 +261,8 @@ func (s *Service) Delete(ctx context.Context, caller Caller, id string) error {
 }
 
 // Get returns a dashboard the caller may see. The caller may see their own
-// and the built-in one. They may also see a shared one when their role may
-// see shared dashboards.
+// and the built-in ones the site offers them. They may also see a shared one
+// when their role may see shared dashboards.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -274,7 +274,12 @@ func (s *Service) Delete(ctx context.Context, caller Caller, id string) error {
 //   - error: [ErrNotFound], or a failed query.
 func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard, error) {
 	if BuiltIn(id) {
-		for _, dashboard := range s.builtInsFor(caller) {
+		drawn, err := s.builtInsFor(ctx, caller)
+		if err != nil {
+			return Dashboard{}, err
+		}
+
+		for _, dashboard := range drawn {
 			if dashboard.ID == id {
 				return dashboard, nil
 			}
@@ -300,8 +305,8 @@ func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard,
 }
 
 // List returns the dashboards the caller may see. Their own come first. The
-// shared ones follow when their role may see them. When there are none, it
-// returns the built-in one.
+// shared ones follow when their role may see them. The built-in ones the site
+// offers come last.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -311,6 +316,11 @@ func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard,
 //   - []Dashboard: the dashboards.
 //   - error: a failed query.
 func (s *Service) List(ctx context.Context, caller Caller) ([]Dashboard, error) {
+	drawn, err := s.builtInsFor(ctx, caller)
+	if err != nil {
+		return nil, err
+	}
+
 	stored, err := s.cfg.Store.OwnDashboards(ctx, caller.Subject)
 	if err != nil {
 		return nil, fmt.Errorf("dashboards: %w", err)
@@ -340,7 +350,7 @@ func (s *Service) List(ctx context.Context, caller Caller) ([]Dashboard, error) 
 		list = append(list, dashboard)
 	}
 
-	return append(list, s.builtInsFor(caller)...), nil
+	return append(list, drawn...), nil
 }
 
 // Update replaces a dashboard the caller may change. Its owner may change it.
@@ -414,29 +424,49 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 }
 
 // builtInsFor returns the built-in dashboards a caller may see. No one may
-// change them.
+// change them. The site offers some of them. A caller whose role may chart
+// none of those sees every one their role may chart. Everyone thus has at
+// least one dashboard.
 //
 // Parameters:
+//   - ctx: cancellation.
 //   - caller: the user.
 //
 // Returns:
 //   - []Dashboard: the dashboards in tab order.
-func (s *Service) builtInsFor(caller Caller) []Dashboard {
+//   - error: a failed query.
+func (s *Service) builtInsFor(ctx context.Context, caller Caller) ([]Dashboard, error) {
+	site, err := s.Site(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	servers := s.cfg.Servers()
-	dashboards := make([]Dashboard, 0, len(builtIns))
+	offered := make([]Dashboard, 0, len(builtIns))
+	allowed := make([]Dashboard, 0, len(builtIns))
 
 	for _, shown := range builtIns {
 		if !caller.Access.Allows(shown.span) {
 			continue
 		}
 
-		dashboards = append(dashboards, Dashboard{
+		dashboard := Dashboard{
 			Created: time.Time{}, Updated: time.Time{}, ID: shown.id, Owner: "", Name: shown.name,
 			Layout: DefaultOver(servers, shown.span), Shared: true, Editable: false,
-		})
+		}
+
+		allowed = append(allowed, dashboard)
+
+		if site.offered(shown.id) {
+			offered = append(offered, dashboard)
+		}
 	}
 
-	return dashboards
+	if len(offered) == 0 {
+		return allowed, nil
+	}
+
+	return offered, nil
 }
 
 // editable returns a stored dashboard the caller may change. A caller may

@@ -28,12 +28,15 @@ The API serves these routes under `/api/v1`:
 | `/dashboards` | The dashboards a user may see |
 | `/access` | Each role's capabilities for admins |
 | `/settings/servers` | Each server's settings for admins |
+| `/settings/dashboards` | Which built-in dashboards everyone sees and where they start for admins |
 | `/notifications` | The notification targets for admins when the notifications block is set |
 | `/audit` | The audit log for admins |
 | `/users` | Every user for admins |
 | `/users/{subject}` | One user where `me` stands for the caller |
 
 Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices such as the themes, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
+
+`GET` and `PUT /api/v1/settings/dashboards` read and replace how the site offers dashboards, such as `{"hidden": ["default-7d"], "start": ""}`. `hidden` names the built-in dashboards no one sees: `default-1h`, `default-6h`, `default`, and `default-7d`. `start` names the dashboard everyone starts on. It is empty for the last 24 hours. It may also name a shared dashboard.
 
 ## Overrides
 

@@ -41,6 +41,27 @@ type Dashboards interface {
 	//     failed statement.
 	Delete(ctx context.Context, caller dashboards.Caller, id string) error
 
+	// SaveSite replaces how the site offers dashboards to everyone.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - site: the new choices.
+	//
+	// Returns:
+	//   - error: [dashboards.ErrInvalidSite], or a failed statement.
+	SaveSite(ctx context.Context, actor string, site dashboards.Site) error
+
+	// Site returns how the site offers dashboards to everyone.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - dashboards.Site: the choices.
+	//   - error: a failed query.
+	Site(ctx context.Context) (dashboards.Site, error)
+
 	// Get returns a dashboard the caller may see.
 	//
 	// Parameters:
@@ -179,6 +200,51 @@ func (s *API) updateDashboard(c fiber.Ctx) error {
 	}
 
 	return c.JSON(dashboard)
+}
+
+// getDashboardSite serves how the site offers dashboards to everyone.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *API) getDashboardSite(c fiber.Ctx) error {
+	site, err := s.deps.Dashboards.Site(c.Context())
+	if err != nil {
+		return fmt.Errorf("read dashboard choices: %w", err)
+	}
+
+	return c.JSON(site)
+}
+
+// putDashboardSite replaces how the site offers dashboards to everyone from
+// the request body.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for choices an admin may not save, or a failed
+//     statement.
+func (s *API) putDashboardSite(c fiber.Ctx) error {
+	var site dashboards.Site
+
+	err := decodeStrict(c.Body(), &site)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "the body must be dashboard choices")
+	}
+
+	err = s.deps.Dashboards.SaveSite(c.Context(), authz.CallerOf(c).User.Subject, site)
+	if errors.Is(err, dashboards.ErrInvalidSite) {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	if err != nil {
+		return fmt.Errorf("save dashboard choices: %w", err)
+	}
+
+	return s.getDashboardSite(c)
 }
 
 // dashboardCaller returns the request's user as the dashboards see them.

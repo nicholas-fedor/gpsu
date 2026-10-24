@@ -70,3 +70,45 @@ func TestDashboardRoutes(t *testing.T) {
 		assert.Equal(t, want, code, "%+v", err)
 	}
 }
+
+// TestDashboardSiteRoutes covers how the site offers dashboards. An admin
+// reads and saves the choices. Invalid choices and failures are answered.
+// Other roles are refused.
+func TestDashboardSiteRoutes(t *testing.T) {
+	t.Parallel()
+
+	site := dashboards.Site{Hidden: []string{"default-7d"}, Start: ""}
+
+	h := newHarness(t, auth.RoleAdmin)
+	h.boards.EXPECT().Site(mock.Anything).Return(site, nil).Twice()
+	h.boards.EXPECT().SaveSite(mock.Anything, "admin", site).Return(nil).Once()
+	h.boards.EXPECT().SaveSite(mock.Anything, "admin", mock.Anything).
+		Return(fmt.Errorf("%w: offer at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
+	h.boards.EXPECT().SaveSite(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+
+	code, body := h.do(t, http.MethodGet, "/api/v1/settings/dashboards", "")
+	assert.Equal(t, http.StatusOK, code)
+	assert.JSONEq(t, `{"hidden":["default-7d"],"start":""}`, body)
+
+	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"hidden":["default-7d"],"start":""}`)
+	assert.Equal(t, http.StatusOK, code)
+
+	code, body = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"hidden":[],"start":""}`)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Contains(t, body, "offer at least one built-in dashboard")
+
+	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"hidden":[],"start":""}`)
+	assert.Equal(t, http.StatusInternalServerError, code)
+
+	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/dashboards", `{"offered":[]}`)
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	failing := newHarness(t, auth.RoleAdmin)
+	failing.boards.EXPECT().Site(mock.Anything).Return(dashboards.Site{}, errBroken).Once()
+
+	code, _ = failing.do(t, http.MethodGet, "/api/v1/settings/dashboards", "")
+	assert.Equal(t, http.StatusInternalServerError, code)
+
+	code, _ = newHarness(t, auth.RoleOperator).do(t, http.MethodGet, "/api/v1/settings/dashboards", "")
+	assert.Equal(t, http.StatusForbidden, code)
+}

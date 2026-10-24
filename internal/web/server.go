@@ -55,6 +55,13 @@ type Defaults interface {
 	pages.Defaults
 }
 
+// Dashboards keeps the dashboards and how the site offers them for the API
+// and the pages.
+type Dashboards interface {
+	rest.Dashboards
+	pages.Dashboards
+}
+
 // Inventory keeps the servers gpsu controls for the API and the pages.
 type Inventory interface {
 	rest.Inventory
@@ -96,7 +103,7 @@ type Deps struct {
 	Charts rest.Charts
 
 	// Dashboards keeps the dashboards users build.
-	Dashboards rest.Dashboards
+	Dashboards Dashboards
 
 	// History is the stored history.
 	History History

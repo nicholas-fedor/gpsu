@@ -122,12 +122,46 @@ func (s *Page) edit(c fiber.Ctx) error {
 	}
 
 	if stored.ID == newDraftID {
-		stored.Name, stored.Layout = newName, dashboards.Default(s.deps.Servers())
+		stored, err = s.newDraft(c)
+		if err != nil {
+			return err
+		}
 	}
 
 	return s.drawEdit(c, stored.ID, &dashboards.Draft{
 		Name: stored.Name, Layout: stored.Layout, Shared: stored.Shared,
 	}, nil, "")
+}
+
+// newDraft starts a new dashboard. It copies the dashboard the request names
+// in from. Without one, it starts from the built-in layout.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - dashboards.Dashboard: the draft.
+//   - error: a 404 for a dashboard to copy the caller cannot see, or a failed
+//     query.
+func (s *Page) newDraft(c fiber.Ctx) (dashboards.Dashboard, error) {
+	draft := dashboards.Dashboard{
+		Created: time.Time{}, Updated: time.Time{}, ID: newDraftID, Owner: "", Name: newName,
+		Layout: dashboards.Default(s.deps.Servers()), Shared: false, Editable: true,
+	}
+
+	from := c.Query("from")
+	if from == "" {
+		return draft, nil
+	}
+
+	source, err := s.deps.Dashboards.Get(c.Context(), boardCaller(c), from)
+	if err != nil {
+		return dashboards.Dashboard{}, boardError(err)
+	}
+
+	draft.Name, draft.Layout = dashboards.CopyName(source.Name), source.Layout
+
+	return draft, nil
 }
 
 // editable returns the dashboard a request names when the caller may change it.

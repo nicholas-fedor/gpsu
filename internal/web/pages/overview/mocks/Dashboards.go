@@ -325,6 +325,66 @@ func (_c *MockDashboards_List_Call) RunAndReturn(run func(ctx context.Context, c
 	return _c
 }
 
+// Site provides a mock function for the type MockDashboards
+func (_mock *MockDashboards) Site(ctx context.Context) (dashboards.Site, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Site")
+	}
+
+	var r0 dashboards.Site
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (dashboards.Site, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) dashboards.Site); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(dashboards.Site)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDashboards_Site_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Site'
+type MockDashboards_Site_Call struct {
+	*mock.Call
+}
+
+// Site is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockDashboards_Expecter) Site(ctx any) *MockDashboards_Site_Call {
+	return &MockDashboards_Site_Call{Call: _e.mock.On("Site", ctx)}
+}
+
+func (_c *MockDashboards_Site_Call) Run(run func(ctx context.Context)) *MockDashboards_Site_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDashboards_Site_Call) Return(site dashboards.Site, err error) *MockDashboards_Site_Call {
+	_c.Call.Return(site, err)
+	return _c
+}
+
+func (_c *MockDashboards_Site_Call) RunAndReturn(run func(ctx context.Context) (dashboards.Site, error)) *MockDashboards_Site_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockDashboards
 func (_mock *MockDashboards) Update(ctx context.Context, caller dashboards.Caller, id string, draft dashboards.Draft) (dashboards.Dashboard, error) {
 	ret := _mock.Called(ctx, caller, id, draft)

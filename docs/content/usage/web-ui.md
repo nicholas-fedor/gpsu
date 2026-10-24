@@ -13,7 +13,7 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 | Status | Each server's connection and the health of gpsu itself | Admins |
 | Audit log | Who changed what and when | Admins |
 | Users | Every user with their role, logins, and tokens | Admins |
-| Settings | Access, defaults, backups, notifications, themes, and servers | Admins |
+| Settings | Access, defaults, backups, notifications, themes, servers, and dashboards | Admins |
 | My account | Your preferences, logins, tokens, and password | Everyone |
 
 - [Overrides](/usage/overrides/): hold a fixed speed or hand a server to the iDRAC for a while.
@@ -22,7 +22,13 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 
 ## Overview
 
-A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone. Four built-in dashboards draw the last hour, the last 6 hours, the last 24 hours, and the last 7 days. They follow each user's own dashboards and the shared ones. A role sees only those within the longest range it may chart. The Overview opens on the last 24 hours until a user picks a start dashboard on My account. No one can change the built-in ones.
+A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone. Duplicate opens a copy of the shown dashboard in the editor. Nothing is saved until Save.
+
+Four built-in dashboards draw the last hour, the last 6 hours, the last 24 hours, and the last 7 days. Each shows every server. They follow each user's own dashboards and the shared ones. A role sees only those within the longest range it may chart. No one can change them. A user who wants another layout duplicates one.
+
+## Dashboards
+
+Settings › Dashboards turns each built-in dashboard on or off for everyone. At least one stays on. A role that may chart none of those that are on sees every one it may chart. The page also picks the dashboard everyone starts on. That is the last 24 hours until an admin picks another built-in or shared one. A user's own start dashboard on My account comes first. Manage on a built-in dashboard leads admins there.
 
 ## Servers
 

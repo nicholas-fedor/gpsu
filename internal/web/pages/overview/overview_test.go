@@ -114,9 +114,9 @@ func TestFleet(t *testing.T) {
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the
 // one named. Without a name it draws the user's start dashboard. Without one
-// of those it draws the built-in one of the last 24 hours. A user who cannot
-// see that one gets their first. A named one the user cannot see is
-// refused.
+// of those it draws the site's. Without that it draws the built-in one of
+// the last 24 hours. A user who cannot see that one gets their first. A
+// named one the user cannot see is refused.
 func TestOverviewPicks(t *testing.T) {
 	t.Parallel()
 
@@ -127,7 +127,10 @@ func TestOverviewPicks(t *testing.T) {
 
 	h := newFixture(t, auth.RoleViewer)
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared, day}, nil).Once()
-	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared}, nil)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared}, nil).Once()
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared, day}, nil)
+	h.boards.EXPECT().Site(mock.Anything).Return(dashboards.Site{Hidden: nil, Start: "gone"}, nil).Twice()
+	h.boards.EXPECT().Site(mock.Anything).Return(dashboards.Site{Hidden: nil, Start: "fleet"}, nil).Once()
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(dashboards.Dashboard{}, dashboards.ErrNotFound)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "fleet").Return(shared, nil)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "gone").Return(dashboards.Dashboard{}, dashboards.ErrNotFound)
@@ -142,6 +145,10 @@ func TestOverviewPicks(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, `href="/dashboards/first" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
 
+	code, body = h.get(t, "/")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `href="/dashboards/fleet" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
+
 	code, body = h.get(t, "/dashboards/fleet")
 	assert.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, "Shared by Nick Fedor")
@@ -151,4 +158,34 @@ func TestOverviewPicks(t *testing.T) {
 
 	code, _ = h.get(t, "/dashboards/broken")
 	assert.Equal(t, http.StatusInternalServerError, code)
+}
+
+// TestOverviewActions covers the actions above a dashboard. A role that may
+// build dashboards may duplicate the drawn one. An admin drawing a built-in
+// one may manage the built-in ones. Built-in tabs are not marked shared.
+func TestOverviewActions(t *testing.T) {
+	t.Parallel()
+
+	day := dashboards.Dashboard{ID: dashboards.DefaultID, Name: "Last 24 hours", Shared: true, Layout: dashboards.Layout{}}
+	mine := dashboards.Dashboard{ID: "mine", Name: "Mine", Owner: "operator", Editable: true, Layout: dashboards.Layout{}}
+
+	for role, managed := range map[auth.Role]bool{auth.RoleOperator: false, auth.RoleAdmin: true} {
+		h := newFixture(t, role)
+		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{mine, day}, nil)
+		h.boards.EXPECT().Get(mock.Anything, mock.Anything, mock.Anything).Return(day, nil)
+		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil)
+
+		code, body := h.get(t, "/dashboards/default")
+		require.Equal(t, http.StatusOK, code)
+		assert.Contains(t, body, `href="/dashboards/new/edit?from=default"`, "%+v", role)
+		assert.Equal(t, managed, strings.Contains(body, `href="/settings/dashboards"`), "%+v", role)
+		assert.NotContains(t, body, ">Shared</span>", "%+v", role)
+	}
+
+	viewer := newFixture(t, auth.RoleViewer)
+	viewer.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{day}, nil)
+	viewer.boards.EXPECT().Get(mock.Anything, mock.Anything, mock.Anything).Return(day, nil)
+
+	_, body := viewer.get(t, "/dashboards/default")
+	assert.NotContains(t, body, "Duplicate", "a viewer may not build dashboards")
 }

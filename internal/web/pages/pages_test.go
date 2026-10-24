@@ -27,7 +27,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/mocks"
-	overviewMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	serverMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/server/mocks"
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
@@ -71,7 +70,7 @@ func TestRegister(t *testing.T) {
 	people.EXPECT().Tokens(mock.Anything, "viewer").Return(nil, nil)
 
 	builtIn := dashboards.Dashboard{ID: dashboards.DefaultID, Name: "Overview", Layout: dashboards.Layout{}}
-	boards := overviewMocks.NewMockDashboards(t)
+	boards := mocks.NewMockDashboards(t)
 	boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{builtIn}, nil)
 	boards.EXPECT().Get(mock.Anything, mock.Anything, mock.Anything).Return(builtIn, nil)
 

@@ -180,6 +180,25 @@ func TestCreate(t *testing.T) {
 	assert.Contains(t, reply.Body, "as many dashboards as your role allows")
 }
 
+// TestDuplicate covers starting a dashboard from a copy of another. The draft
+// takes the copy's name and the other's layout and is not shared. A
+// dashboard the caller cannot see is refused.
+func TestDuplicate(t *testing.T) {
+	t.Parallel()
+
+	h := newEditFixture(t, auth.RoleOperator)
+	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "gone").Return(dashboards.Dashboard{}, dashboards.ErrNotFound)
+
+	reply := h.page.Get(t, "/dashboards/new/edit?from=d1")
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	copied := draftOfMine()
+	copied.Name = dashboards.CopyName(mine.Name)
+	assert.Equal(t, copied, draftOf(t, reply.Body))
+
+	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/dashboards/new/edit?from=gone").Status)
+}
+
 // TestCreateRefused covers a role that may not build dashboards. It cannot
 // start one or open a draft.
 func TestCreateRefused(t *testing.T) {

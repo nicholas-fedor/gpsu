@@ -42,6 +42,9 @@ type Deps struct {
 	// Servers keeps the servers gpsu controls.
 	Servers Servers
 
+	// Dashboards keeps how the site offers dashboards to everyone.
+	Dashboards Dashboards
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -69,6 +72,7 @@ var tabs = []tab{
 	{key: "notifications", label: "Notifications"},
 	{key: "themes", label: "Themes"},
 	{key: "servers", label: "Servers"},
+	{key: "dashboards", label: "Dashboards"},
 }
 
 // New returns the Settings pages.
@@ -123,6 +127,8 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/servers/:name/sensors", s.readSensors)
 	admins.Post("/settings/servers/:name/test", s.testServer)
 	admins.Post("/settings/servers/:name/remove", s.removeServer)
+	admins.Get("/settings/dashboards", s.showDashboards)
+	admins.Post("/settings/dashboards", s.saveDashboards)
 }
 
 // first sends the browser to the first Settings page.

@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -85,6 +87,16 @@ type Dashboards interface {
 	//   - []dashboards.Dashboard: the dashboards.
 	//   - error: a failed query.
 	List(ctx context.Context, caller dashboards.Caller) ([]dashboards.Dashboard, error)
+
+	// Site returns how the site offers dashboards to everyone.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - dashboards.Site: the choices.
+	//   - error: a failed query.
+	Site(ctx context.Context) (dashboards.Site, error)
 
 	// Update replaces a dashboard the caller may change.
 	//
@@ -185,12 +197,14 @@ func (s *Page) board(
 		Name: current.Name, SharedBy: "", Tabs: make([]overviewUI.Tab, 0, len(list)),
 		Widgets: make([]overviewUI.Widget, 0, len(current.Layout.Widgets)), EditHref: editLink(current),
 		CSRFToken: view.Shell.CSRFToken, Hidden: 0, CanCreate: view.Caller.Access.Can(access.BuildDashboards),
-		Fleet: overviewUI.Fleet{HandAll: "", Servers: nil},
+		Fleet: overviewUI.Fleet{HandAll: "", Servers: nil}, DuplicateHref: duplicateLink(view, current),
+		ManageHref: manageLink(view, current),
 	}
 
 	for _, dashboard := range list {
 		board.Tabs = append(board.Tabs, overviewUI.Tab{
-			ID: dashboard.ID, Name: dashboard.Name, Active: dashboard.ID == current.ID, Shared: dashboard.Shared,
+			ID: dashboard.ID, Name: dashboard.Name, Active: dashboard.ID == current.ID,
+			Shared: dashboard.Shared && !dashboards.BuiltIn(dashboard.ID),
 		})
 	}
 
@@ -262,8 +276,7 @@ func (*Page) now() time.Time {
 }
 
 // overview draws the Overview with the dashboard a request names. Without one,
-// it draws the caller's start dashboard. Failing that, it draws the last 24
-// hours or their first dashboard.
+// it draws the caller's start dashboard. Failing that, it draws the site's.
 //
 // Parameters:
 //   - c: the request.
@@ -285,7 +298,10 @@ func (s *Page) overview(c fiber.Ctx) error {
 
 	current, err := s.deps.Dashboards.Get(c.Context(), caller, c.Params("id", view.Preferences.StartDashboard))
 	if c.Params("id") == "" && err != nil {
-		current, err = startOf(list), nil
+		var site dashboards.Site
+
+		site, err = s.deps.Dashboards.Site(c.Context())
+		current = startOf(list, site.Start)
 	}
 
 	if err != nil {
@@ -308,18 +324,21 @@ func (s *Page) overview(c fiber.Ctx) error {
 }
 
 // startOf returns the dashboard to open when the caller chose none. That is
-// the built-in one of the last 24 hours. A caller who may not see it gets
-// their first dashboard.
+// the site's start page. A caller who may not see it gets the built-in one of
+// the last 24 hours. Failing that, they get their first dashboard.
 //
 // Parameters:
 //   - list: the dashboards the caller may see. It is never empty.
+//   - start: the site's start page, or "" for the last 24 hours.
 //
 // Returns:
 //   - dashboards.Dashboard: the dashboard.
-func startOf(list []dashboards.Dashboard) dashboards.Dashboard {
-	for _, dashboard := range list {
-		if dashboard.ID == dashboards.DefaultID {
-			return dashboard
+func startOf(list []dashboards.Dashboard, start string) dashboards.Dashboard {
+	for _, wanted := range []string{start, dashboards.DefaultID} {
+		for _, dashboard := range list {
+			if dashboard.ID == wanted {
+				return dashboard
+			}
 		}
 	}
 
@@ -358,6 +377,40 @@ func boardError(err error) error {
 	}
 
 	return fmt.Errorf("draw dashboard: %w", err)
+}
+
+// manageLink links admins from a built-in dashboard to where they choose the
+// built-in dashboards everyone is offered.
+//
+// Parameters:
+//   - view: the page.
+//   - current: the dashboard.
+//
+// Returns:
+//   - string: the link, or "" for another dashboard or caller.
+func manageLink(view *frame.Page, current *dashboards.Dashboard) string {
+	if !dashboards.BuiltIn(current.ID) || view.Caller.User.Role != auth.RoleAdmin {
+		return ""
+	}
+
+	return "/settings/dashboards"
+}
+
+// duplicateLink links to editing a copy of a dashboard when the caller may
+// build one.
+//
+// Parameters:
+//   - view: the page.
+//   - current: the dashboard.
+//
+// Returns:
+//   - string: the link, or "" for a caller who may not build dashboards.
+func duplicateLink(view *frame.Page, current *dashboards.Dashboard) string {
+	if !view.Caller.Access.Can(access.BuildDashboards) {
+		return ""
+	}
+
+	return editHref(newDraftID) + "?from=" + url.QueryEscape(current.ID)
 }
 
 // editLink links to editing a dashboard the caller may change.

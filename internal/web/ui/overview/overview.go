@@ -25,11 +25,19 @@ type View struct {
 	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// Tabs are the dashboards the user may see.
-	Tabs []Tab
+	// DuplicateHref links to editing a copy of the drawn dashboard, or is ""
+	// when the user may not build one.
+	DuplicateHref string
+
+	// ManageHref links to where an admin chooses the built-in dashboards
+	// everyone is offered, or is "".
+	ManageHref string
 
 	// Fleet is who controls each server's fans.
 	Fleet Fleet
+
+	// Tabs are the dashboards the user may see.
+	Tabs []Tab
 
 	// Widgets are the drawn dashboard's widgets.
 	Widgets []Widget
@@ -52,7 +60,7 @@ type Tab struct {
 	// Active marks the drawn dashboard.
 	Active bool
 
-	// Shared marks a dashboard others see.
+	// Shared marks a dashboard a user shared with others.
 	Shared bool
 }
 
