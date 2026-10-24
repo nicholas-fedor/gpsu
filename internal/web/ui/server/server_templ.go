@@ -39,7 +39,7 @@ func Page(page View) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-1\"><a href=\"/\" class=\"text-text-muted hover:text-text\">Servers</a><div class=\"flex items-center gap-3\"><h1 class=\"text-2xl font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-1\"><p class=\"text-text-muted\">Server</p><div class=\"flex items-center gap-3\"><h1 class=\"text-2xl font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

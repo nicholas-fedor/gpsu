@@ -11,7 +11,7 @@ import (
 // Page draws one server's page.
 templ Page(page View) {
 	<header class="mb-5 flex flex-col gap-1">
-		<a href="/" class="text-text-muted hover:text-text">Servers</a>
+		<p class="text-text-muted">Server</p>
 		<div class="flex items-center gap-3">
 			<h1 class="text-2xl font-semibold">{ page.Name }</h1>
 			<span data-control-badge={ page.Name }>
