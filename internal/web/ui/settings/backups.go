@@ -77,11 +77,18 @@ type Review struct {
 	// without curves.
 	Curves string
 
+	// Servers says what restoring the servers would do, or is "" for a
+	// backup without servers.
+	Servers string
+
 	// Changes name each user whose role or state goes back.
 	Changes []string
 
 	// CurveChanges name each server whose running curve would change.
 	CurveChanges []string
+
+	// ServerChanges name each server the restore would change.
+	ServerChanges []string
 
 	// LocksOut warns that the admin restoring would lose admin.
 	LocksOut bool
@@ -89,6 +96,10 @@ type Review struct {
 	// CurvesChosen starts the curves chosen. That is the case on a gpsu
 	// without curves of its own.
 	CurvesChosen bool
+
+	// ServersChosen starts the servers chosen. That is the case on a gpsu
+	// without servers of its own.
+	ServersChosen bool
 }
 
 // Fact is one labeled value.

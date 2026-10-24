@@ -146,8 +146,9 @@ func TestReviewRestore(t *testing.T) {
 	h.backups.EXPECT().Load("missing").Return(backup.File{}, backup.ErrNotFound)
 	h.backups.EXPECT().Preview(mock.Anything, "admin", mock.Anything).Return(backup.Preview{
 		Settings: []string{"access"}, DashboardsGone: 2, TokensGone: 0, Dashboards: 1, Tokens: 1,
-		Users:  backup.UserChanges{Changes: []string{"Sam becomes a viewer"}, Count: 1, LocksOut: false},
-		Curves: &backup.CurveChanges{Changes: []string{"r730xd runs revision 4"}, Revisions: 3, Gone: 1, Fresh: true},
+		Users:   backup.UserChanges{Changes: []string{"Sam becomes a viewer"}, Count: 1, LocksOut: false},
+		Curves:  &backup.CurveChanges{Changes: []string{"r730xd runs revision 4"}, Revisions: 3, Gone: 1, Fresh: true},
+		Servers: &backup.ServerChanges{Changes: []string{"r720 comes back"}, Count: 2, Fresh: false},
 	}, nil).Once()
 	h.backups.EXPECT().Preview(mock.Anything, "admin", mock.Anything).Return(backup.Preview{}, errBroken).Once()
 
@@ -158,6 +159,7 @@ func TestReviewRestore(t *testing.T) {
 		"Restore the backup from", "1 user. Logins are kept.", "Changes access.", "Sam becomes a viewer.",
 		"2 dashboards made since go away.", "1 token. Nothing made since is lost.",
 		"3 revisions. 1 revision made since goes away.", "r730xd runs revision 4.", `name="curves" value="on" checked`,
+		"2 servers. A changed server&#39;s controller restarts.", "r720 comes back.", `name="servers" value="on" class`,
 		`action="/settings/backups/` + backupID + `/restore"`,
 	} {
 		assert.Contains(t, reply.Body, part)
@@ -238,7 +240,7 @@ func TestRestoreBackup(t *testing.T) {
 	h := newFixture(t, auth.RoleAdmin)
 	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
 	h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, store.Sections{
-		Users: true, Settings: true, Dashboards: false, Tokens: false, Curves: true,
+		Users: true, Settings: true, Dashboards: false, Tokens: false, Curves: true, Servers: true,
 	}).Return(listed(backup.KindBeforeRestore), nil)
 
 	stream, stop, ok := h.page.Hub.Subscribe("sam")
@@ -246,7 +248,7 @@ func TestRestoreBackup(t *testing.T) {
 	t.Cleanup(stop)
 
 	reply := h.page.Post(t, "/settings/backups/"+backupID+"/restore", url.Values{
-		"users": {"on"}, "settings": {"on"}, "curves": {"on"},
+		"users": {"on"}, "settings": {"on"}, "curves": {"on"}, "servers": {"on"},
 	})
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/backups?done=restored", reply.Header.Get("Location"))

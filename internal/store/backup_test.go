@@ -12,7 +12,7 @@ import (
 )
 
 // everything restores every section.
-var everything = Sections{Users: true, Settings: true, Dashboards: true, Tokens: true, Curves: true}
+var everything = Sections{Users: true, Settings: true, Dashboards: true, Tokens: true, Curves: true, Servers: true}
 
 // seed fills a store with two users, a setting, preferences, a dashboard,
 // and a token.
@@ -181,6 +181,52 @@ func TestRestoreCurves(t *testing.T) {
 			next := revisionAt(40)
 			require.NoError(t, store.AddRevision(t.Context(), &next))
 			assert.Greater(t, next.ID, second.ID)
+		})
+	}
+}
+
+// TestRestoreServers covers servers in a backup. A snapshot holds each one
+// with its sealed password. Restoring it brings back a server removed since.
+// It drops one added since. A snapshot of a schema without servers leaves
+// them as they are. So does a restore that does not ask for them.
+func TestRestoreServers(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			kept := Server{
+				Created: time.UnixMilli(10 * minute), Updated: time.UnixMilli(20 * minute), Name: "r730xd",
+				Settings: `{"host":"idrac.example"}`, KeyID: "k1", CreatedBy: "nick", UpdatedBy: "nick",
+				SealedPassword: []byte{7, 8},
+			}
+			require.NoError(t, store.CreateServer(t.Context(), &kept))
+
+			snapshot, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+			require.NotNil(t, snapshot.Inventory)
+			assert.Equal(t, []Server{kept}, snapshot.Inventory.Servers)
+
+			added := kept
+			added.Name = "r740"
+			require.NoError(t, store.CreateServer(t.Context(), &added))
+			require.NoError(t, store.DeleteServer(t.Context(), "r730xd"))
+
+			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Users: true}))
+
+			require.NoError(t, store.Restore(t.Context(), &Snapshot{Inventory: nil}, everything))
+
+			servers, err := store.Servers(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, []Server{added}, servers, "neither restore touched the servers")
+
+			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Servers: true}))
+
+			servers, err = store.Servers(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, []Server{kept}, servers)
 		})
 	}
 }

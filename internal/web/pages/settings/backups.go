@@ -266,7 +266,7 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	sections := store.Sections{
 		Users: c.FormValue("users") == "on", Settings: c.FormValue("settings") == "on",
 		Dashboards: c.FormValue("dashboards") == "on", Tokens: c.FormValue("tokens") == "on",
-		Curves: c.FormValue("curves") == "on",
+		Curves: c.FormValue("curves") == "on", Servers: c.FormValue("servers") == "on",
 	}
 
 	_, err = s.deps.Backups.Restore(c.Context(), authz.CallerOf(c).User.Subject, &file, sections)
@@ -328,14 +328,19 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 			"goes away", "go away"),
 		Tokens: util.Counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
 			"stops working", "stop working"),
-		Curves: "", Changes: preview.Users.Changes, CurveChanges: nil, LocksOut: preview.Users.LocksOut,
-		CurvesChosen: false,
+		Curves: "", Servers: "", Changes: preview.Users.Changes, CurveChanges: nil, ServerChanges: nil,
+		LocksOut: preview.Users.LocksOut, CurvesChosen: false, ServersChosen: false,
 	}
 
 	if curves := preview.Curves; curves != nil {
 		review.Curves = util.Counted(curves.Revisions, "revision") + ". " + gone(curves.Gone, "revision",
 			"goes away", "go away")
 		review.CurveChanges, review.CurvesChosen = curves.Changes, curves.Fresh
+	}
+
+	if servers := preview.Servers; servers != nil {
+		review.Servers = util.Counted(servers.Count, "server") + ". A changed server's controller restarts."
+		review.ServerChanges, review.ServersChosen = servers.Changes, servers.Fresh
 	}
 
 	return review, nil

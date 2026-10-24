@@ -4,6 +4,7 @@
 package backup
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -18,6 +19,10 @@ type Preview struct {
 	// Curves is what restoring the curves would change, or nil for a backup
 	// without curves.
 	Curves *CurveChanges
+
+	// Servers is what restoring the servers would change, or nil for a
+	// backup without servers.
+	Servers *ServerChanges
 	// Settings names the settings and themes a restore would change.
 	Settings []string
 
@@ -52,6 +57,21 @@ type CurveChanges struct {
 	Gone int
 
 	// Fresh reports that gpsu has no revisions now. That is the case on a new
+	// deployment.
+	Fresh bool
+}
+
+// ServerChanges are what restoring the servers would change.
+type ServerChanges struct {
+	// Changes say what happens to each server that would differ. Each one's
+	// controller restarts. A server that goes away hands its fans to the
+	// iDRAC.
+	Changes []string
+
+	// Count counts the backup's servers.
+	Count int
+
+	// Fresh reports that gpsu has no servers now. That is the case on a new
 	// deployment.
 	Fresh bool
 }
@@ -97,7 +117,8 @@ func (s *Service) Preview(ctx context.Context, actor string, file *File) (Previe
 		DashboardsGone: countMissing(current.Dashboards, restored.Dashboards, dashboardID),
 		TokensGone:     countMissing(current.Tokens, restored.Tokens, tokenID),
 		Dashboards:     len(restored.Dashboards), Tokens: len(restored.Tokens),
-		Curves: curvesPreview(current.Curves, restored.Curves),
+		Curves:  curvesPreview(current.Curves, restored.Curves),
+		Servers: serversPreview(current.Inventory, restored.Inventory),
 	}, nil
 }
 
@@ -163,13 +184,90 @@ func runningChanges(current, restored []store.CurveState) []string {
 		switch id := then[server]; id {
 		case now[server]:
 		case 0:
-			changes = append(changes, server+" goes back to its configured curve")
+			changes = append(changes, server+" goes back to its template's curve")
 		default:
 			changes = append(changes, server+" runs revision "+strconv.FormatInt(id, 10))
 		}
 	}
 
 	return changes
+}
+
+// serversPreview says what restoring the servers would change.
+//
+// Parameters:
+//   - current: the servers now, or nil for none.
+//   - restored: the backup's servers, or nil for a backup without them.
+//
+// Returns:
+//   - *ServerChanges: the changes, or nil for a backup without servers.
+func serversPreview(current, restored *store.Inventory) *ServerChanges {
+	if restored == nil {
+		return nil
+	}
+
+	if current == nil {
+		current = &store.Inventory{Servers: nil}
+	}
+
+	now, then := serversByName(current.Servers), serversByName(restored.Servers)
+	names := slices.Collect(maps.Keys(now))
+
+	for name := range then {
+		if _, ok := now[name]; !ok {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	var changes []string
+
+	for _, name := range names {
+		if change := serverChange(now[name], then[name]); change != "" {
+			changes = append(changes, name+" "+change)
+		}
+	}
+
+	return &ServerChanges{Changes: changes, Count: len(restored.Servers), Fresh: len(current.Servers) == 0}
+}
+
+// serverChange says what restoring one server would do to it.
+//
+// Parameters:
+//   - before: the server now, or nil for none.
+//   - after: the backup's server, or nil for none.
+//
+// Returns:
+//   - string: the change without the server's name, or "" for none.
+func serverChange(before, after *store.Server) string {
+	switch {
+	case after == nil:
+		return "goes away"
+	case before == nil:
+		return "comes back"
+	case before.Settings != after.Settings || before.KeyID != after.KeyID ||
+		!bytes.Equal(before.SealedPassword, after.SealedPassword):
+		return "goes back to its earlier settings"
+	default:
+		return ""
+	}
+}
+
+// serversByName indexes servers by name.
+//
+// Parameters:
+//   - servers: the servers.
+//
+// Returns:
+//   - map[string]*store.Server: the servers by name.
+func serversByName(servers []store.Server) map[string]*store.Server {
+	named := make(map[string]*store.Server, len(servers))
+	for i := range servers {
+		named[servers[i].Name] = &servers[i]
+	}
+
+	return named
 }
 
 // countMissing counts what is now but not in the backup.

@@ -540,7 +540,8 @@ func TestInventoryLoad(t *testing.T) {
 
 // TestInventorySync covers a restore that replaces the stored servers. The
 // fleet then runs what the store holds. A server gone from the store stops.
-// One that stays restarts with its stored settings. A new one starts.
+// One whose stored settings changed restarts with them. A new one starts.
+// One that did not change keeps running. Its fans stay with gpsu.
 func TestInventorySync(t *testing.T) {
 	t.Parallel()
 
@@ -548,19 +549,33 @@ func TestInventorySync(t *testing.T) {
 
 	add(t, h, "r720")
 	add(t, h, "r730xd")
+	add(t, h, "r740")
 
-	r740, err := h.database.Server(t.Context(), "r720")
+	r750, err := h.database.Server(t.Context(), "r720")
 	require.NoError(t, err)
 
-	r740.Name = "r740"
+	r750.Name = "r750"
 	require.NoError(t, h.database.DeleteServer(t.Context(), "r720"))
-	require.NoError(t, h.database.CreateServer(t.Context(), &r740))
+	require.NoError(t, h.database.CreateServer(t.Context(), &r750))
+
+	r740, err := h.database.Server(t.Context(), "r740")
+	require.NoError(t, err)
+
+	r740.Settings, r740.Updated = strings.Replace(r740.Settings, `"observe":false`, `"observe":true`, 1),
+		r740.Updated.Add(time.Minute)
+	require.NoError(t, h.database.UpdateServer(t.Context(), &r740))
 
 	h.fleet.calls = nil
 	h.stock.Forget()
 
-	assert.Equal(t, []string{"r730xd", "r740"}, h.fleet.Names())
-	assert.Equal(t, []string{"remove r720", "replace r730xd", "add r740"}, h.fleet.calls)
+	assert.Equal(t, []string{"r730xd", "r740", "r750"}, h.fleet.Names())
+	assert.Equal(t, []string{"remove r720", "replace r740", "add r750"}, h.fleet.calls)
+	assert.True(t, h.fleet.spec("r740").Control.Observe)
+
+	h.fleet.calls = nil
+	h.stock.Forget()
+
+	assert.Empty(t, h.fleet.calls, "a restore that changes no server restarts none")
 }
 
 // TestInventoryTest covers testing a running server. It reads the BMC over

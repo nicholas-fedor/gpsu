@@ -19,6 +19,10 @@ type Snapshot struct {
 	// Curves are the curve revisions and states, or nil for a backup made
 	// before gpsu kept curves.
 	Curves *Curves
+
+	// Inventory is every server, or nil for a backup made before gpsu kept
+	// servers.
+	Inventory *Inventory
 	// Users are every user.
 	Users []User
 
@@ -87,6 +91,10 @@ type Sections struct {
 	// Curves replaces every curve revision and state. A snapshot without
 	// curves leaves them as they are.
 	Curves bool
+
+	// Servers replaces every server. A snapshot without servers leaves them
+	// as they are.
+	Servers bool
 }
 
 // Snapshot reads a consistent copy of the state a backup keeps.
@@ -105,10 +113,11 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 
 	snapshot := Snapshot{
 		Users: nil, Accounts: nil, Preferences: nil, Settings: nil, Themes: nil, Dashboards: nil, Tokens: nil,
-		Curves: nil,
+		Curves: nil, Inventory: nil,
 	}
 	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
 		readUsers, readAccounts, readPreferences, readSettings, readThemes, readDashboards, readTokens, readCurves,
+		readServers,
 	} {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
@@ -180,22 +189,9 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 		return fmt.Errorf("count admins: %w", err)
 	}
 
-	for _, step := range []struct {
-		apply func(context.Context, *sql.Tx, *Snapshot) error
-		on    bool
-	}{
-		{s.restoreUsers, sections.Users},
-		{s.restoreSettings, sections.Settings},
-		{s.restoreDashboards, sections.Dashboards},
-		{s.restoreTokens, sections.Tokens},
-		{s.restoreCurves, sections.Curves && snapshot.Curves != nil},
-	} {
-		if step.on {
-			err = step.apply(ctx, tx, snapshot)
-			if err != nil {
-				return err
-			}
-		}
+	err = s.restoreSections(ctx, tx, snapshot, sections)
+	if err != nil {
+		return err
 	}
 
 	err = tx.QueryRowContext(ctx, countAdmins).Scan(&after)
@@ -205,6 +201,40 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 
 	if before > 0 && after == 0 {
 		return ErrLastAdmin
+	}
+
+	return nil
+}
+
+// restoreSections applies the chosen sections of a snapshot. A section the
+// snapshot does not hold is left as it is.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//   - sections: what to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreSections(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections) error {
+	for _, step := range []struct {
+		apply func(context.Context, *sql.Tx, *Snapshot) error
+		on    bool
+	}{
+		{s.restoreUsers, sections.Users},
+		{s.restoreSettings, sections.Settings},
+		{s.restoreDashboards, sections.Dashboards},
+		{s.restoreTokens, sections.Tokens},
+		{s.restoreCurves, sections.Curves && snapshot.Curves != nil},
+		{s.restoreServers, sections.Servers && snapshot.Inventory != nil},
+	} {
+		if step.on {
+			err := step.apply(ctx, tx, snapshot)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil
@@ -258,6 +288,36 @@ func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 			(server, revision_id, pinned, learning, updated_ms, updated_by) VALUES ($1, $2, $3, $4, $5, $6)`,
 			state.Server, sql.NullInt64{Int64: state.RevisionID, Valid: state.RevisionID != 0}, state.Pinned,
 			state.Learning, state.Updated.UnixMilli(), state.UpdatedBy)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// restoreServers replaces every server with the snapshot's. Each password
+// stays sealed under the key it was sealed with.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: a state to restore that has servers.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreServers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := s.exec(ctx, tx, "DELETE FROM servers")
+	if err != nil {
+		return err
+	}
+
+	for i := range snapshot.Inventory.Servers {
+		server := &snapshot.Inventory.Servers[i]
+
+		err = s.exec(ctx, tx, `INSERT INTO servers (`+serverColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			server.Name, server.Settings, server.KeyID, server.SealedPassword, server.Created.UnixMilli(),
+			server.CreatedBy, server.Updated.UnixMilli(), server.UpdatedBy)
 		if err != nil {
 			return err
 		}
@@ -596,6 +656,34 @@ func readRows(ctx context.Context, tx interface {
 	}
 
 	return errors.Join(rows.Err(), rows.Close())
+}
+
+// readServers reads every server into a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readServers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	inventory := &Inventory{Servers: []Server{}}
+
+	err := readRows(ctx, tx, "SELECT "+serverColumns+" FROM servers ORDER BY name", func(row *sql.Rows) error {
+		server, scanned := scanServer(row)
+
+		inventory.Servers = append(inventory.Servers, server)
+
+		return scanned
+	})
+	if err != nil {
+		return err
+	}
+
+	snapshot.Inventory = inventory
+
+	return nil
 }
 
 // readSettings reads every setting into a snapshot.

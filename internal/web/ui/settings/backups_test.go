@@ -100,3 +100,31 @@ func TestReviewCurves(t *testing.T) {
 		assert.Contains(t, html, "r730xd runs revision 1.")
 	}
 }
+
+// TestReviewServers covers the servers in a restore. They start unchosen on
+// a gpsu that has servers. They start chosen on one without. Each server the
+// restore would change is named. A backup without servers offers none.
+func TestReviewServers(t *testing.T) {
+	t.Parallel()
+
+	for chosen, want := range map[bool]string{
+		true: `name="servers" value="on" checked`, false: `name="servers" value="on" class`,
+	} {
+		html := uitest.Render(t, BackupsPage(Backups{
+			Review: &Review{
+				ID: "20261021T100000Z-manual", Question: "Restore?", Servers: "2 servers. A changed server's controller restarts.",
+				ServerChanges: []string{"r720 comes back"}, ServersChosen: chosen,
+			},
+			CSRFToken: "token",
+		}))
+
+		assert.Contains(t, html, want)
+		assert.Contains(t, html, "2 servers. A changed server&#39;s controller restarts.")
+		assert.Contains(t, html, "r720 comes back.")
+	}
+
+	html := uitest.Render(t, BackupsPage(Backups{
+		Review: &Review{ID: "20261021T100000Z-manual", Question: "Restore?"}, CSRFToken: "token",
+	}))
+	assert.NotContains(t, html, `name="servers"`)
+}

@@ -4,6 +4,7 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -169,9 +170,9 @@ type Config struct {
 
 // Service keeps the servers gpsu controls.
 type Service struct {
-	// started holds how each server's last start went. A nil error is a
-	// server that runs. A server it lacks has not started.
-	started map[string]error
+	// started holds how each server's last start went. A server it lacks has
+	// not started.
+	started map[string]launch
 
 	// cfg is the configuration.
 	cfg Config
@@ -181,6 +182,15 @@ type Service struct {
 
 	// startedMu guards started.
 	startedMu sync.Mutex
+}
+
+// launch is how a server's last start went.
+type launch struct {
+	// failure is why it did not start, or nil for a server that runs.
+	failure error
+
+	// row is the stored server it started from.
+	row store.Server
 }
 
 // Server is a server as admins see it. It never holds a password.
@@ -275,7 +285,7 @@ var (
 // Returns:
 //   - *Service: the service.
 func New(cfg Config) *Service {
-	return &Service{cfg: cfg, started: map[string]error{}, mu: sync.Mutex{}, startedMu: sync.Mutex{}}
+	return &Service{cfg: cfg, started: map[string]launch{}, mu: sync.Mutex{}, startedMu: sync.Mutex{}}
 }
 
 // Get returns one server.
@@ -364,16 +374,16 @@ func (s *Service) Load(ctx context.Context) error {
 // noteStart notes how a server's start went.
 //
 // Parameters:
-//   - name: the server's name.
+//   - row: the stored server it started from.
 //   - err: the start's failure, or nil for a server that runs.
 //
 // Returns:
 //   - error: err.
-func (s *Service) noteStart(name string, err error) error {
+func (s *Service) noteStart(row *store.Server, err error) error {
 	s.startedMu.Lock()
 	defer s.startedMu.Unlock()
 
-	s.started[name] = err
+	s.started[row.Name] = launch{failure: err, row: *row}
 
 	return err
 }
@@ -423,7 +433,7 @@ func (s *Service) start(row *store.Server) error {
 		}
 	}
 
-	return s.noteStart(row.Name, err)
+	return s.noteStart(row, err)
 }
 
 // stateOf reads a stored server with whether it runs.
@@ -456,6 +466,25 @@ func (s *Service) stopped(name string) {
 	delete(s.started, name)
 }
 
+// unchanged reports a server that runs from the same stored server. It need
+// not restart. Times compare to the millisecond the store keeps.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - bool: true for a server that runs from the same settings and password.
+func (s *Service) unchanged(row *store.Server) bool {
+	s.startedMu.Lock()
+	defer s.startedMu.Unlock()
+
+	last, ok := s.started[row.Name]
+
+	return ok && last.failure == nil && last.row.Settings == row.Settings && last.row.KeyID == row.KeyID &&
+		bytes.Equal(last.row.SealedPassword, row.SealedPassword) &&
+		last.row.Updated.UnixMilli() == row.Updated.UnixMilli()
+}
+
 // withState adds whether a server runs to what was read of it. It also adds
 // why it did not start.
 //
@@ -465,12 +494,12 @@ func (s *Service) withState(server *Server) {
 	s.startedMu.Lock()
 	defer s.startedMu.Unlock()
 
-	failure, ok := s.started[server.Settings.Name]
+	last, ok := s.started[server.Settings.Name]
 
-	server.Running = ok && failure == nil
+	server.Running = ok && last.failure == nil
 
-	if failure != nil {
-		server.Problem = failure.Error()
+	if last.failure != nil {
+		server.Problem = last.failure.Error()
 	}
 }
 

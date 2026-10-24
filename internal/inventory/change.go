@@ -131,8 +131,9 @@ func (s *Service) Forget() {
 }
 
 // Sync makes the fleet run what the store holds. It stops servers the store
-// no longer has. It restarts the others with their stored settings. A server
-// that cannot start is logged and left out.
+// no longer has. It restarts those whose stored settings or password changed.
+// One that runs from the same stored server keeps running. Its fans then stay
+// with gpsu. A server that cannot start is logged and left out.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -163,7 +164,13 @@ func (s *Service) Sync(ctx context.Context) {
 		}
 	}
 
+	running := s.cfg.Fleet.Names()
+
 	for _, name := range slices.Sorted(maps.Keys(stored)) {
+		if slices.Contains(running, name) && s.unchanged(stored[name]) {
+			continue
+		}
+
 		err = s.restart(stored[name])
 		if err != nil {
 			s.cfg.Log.Warn(ctx, "A server did not start", keyServer, name, keyError, err)
@@ -264,10 +271,10 @@ func (s *Service) restart(row *store.Server) error {
 
 	err = s.cfg.Fleet.Replace(spec)
 	if err != nil {
-		return s.noteStart(row.Name, fmt.Errorf("inventory: %w", err))
+		return s.noteStart(row, fmt.Errorf("inventory: %w", err))
 	}
 
-	return s.noteStart(row.Name, nil)
+	return s.noteStart(row, nil)
 }
 
 // rowOf validates new settings and builds the stored server. Its password is

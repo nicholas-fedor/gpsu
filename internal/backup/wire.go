@@ -40,6 +40,10 @@ type wire struct {
 	// before gpsu kept curves.
 	Curves *wireCurves `json:"curves,omitempty"`
 
+	// Inventory is every server, or nil for a backup made before gpsu kept
+	// servers.
+	Inventory *wireInventory `json:"inventory,omitempty"`
+
 	// Header describes the backup.
 	Header Header `json:"header"`
 }
@@ -51,6 +55,39 @@ type wireCurves struct {
 
 	// States are every server's state that ever changed.
 	States []wireCurveState `json:"states"`
+}
+
+// wireInventory is every server in a backup file.
+type wireInventory struct {
+	// Servers are the servers sorted by name.
+	Servers []wireServer `json:"servers"`
+}
+
+// wireServer is a server in a backup file. Its password stays sealed.
+type wireServer struct {
+	// Created is when it was added.
+	Created time.Time `json:"created"`
+
+	// Updated is when it last changed.
+	Updated time.Time `json:"updated"`
+
+	// Name names it.
+	Name string `json:"name"`
+
+	// Settings are its settings as JSON.
+	Settings string `json:"settings"`
+
+	// KeyID names the key its password is sealed under, or is "".
+	KeyID string `json:"keyId"`
+
+	// CreatedBy is who added it.
+	CreatedBy string `json:"createdBy"`
+
+	// UpdatedBy is who last changed it.
+	UpdatedBy string `json:"updatedBy"`
+
+	// SealedPassword is its sealed password, or nil for one in Vault.
+	SealedPassword []byte `json:"sealedPassword"`
 }
 
 // wireRevision is a curve revision in a backup file.
@@ -269,6 +306,13 @@ func wireOf(file *File) wire {
 		Dashboards:  convert(state.Dashboards, func(d store.Dashboard) wireDashboard { return wireDashboard(d) }),
 		Tokens:      convert(state.Tokens, func(token store.Token) wireToken { return wireToken(token) }),
 		Curves:      nil,
+		Inventory:   nil,
+	}
+
+	if state.Inventory != nil {
+		out.Inventory = &wireInventory{
+			Servers: convert(state.Inventory.Servers, func(one store.Server) wireServer { return wireServer(one) }),
+		}
 	}
 
 	if state.Curves != nil {
@@ -303,6 +347,13 @@ func (w *wire) snapshot() store.Snapshot {
 		Dashboards:  convert(w.Dashboards, func(d wireDashboard) store.Dashboard { return store.Dashboard(d) }),
 		Tokens:      convert(w.Tokens, func(token wireToken) store.Token { return store.Token(token) }),
 		Curves:      nil,
+		Inventory:   nil,
+	}
+
+	if w.Inventory != nil {
+		state.Inventory = &store.Inventory{
+			Servers: convert(w.Inventory.Servers, func(server wireServer) store.Server { return store.Server(server) }),
+		}
 	}
 
 	if w.Curves != nil {

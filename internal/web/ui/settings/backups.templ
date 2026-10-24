@@ -23,7 +23,7 @@ templ BackupsPage(view Backups) {
 			} else {
 				{ view.Last }
 			}
-			@ui.InfoTip("backup-tip", "Holds users and their accounts, settings, themes, dashboards, API tokens, and curves. Readings and sessions stay out.")
+			@ui.InfoTip("backup-tip", "Holds users and their accounts, settings, themes, dashboards, API tokens, curves, and servers. Readings and sessions stay out.")
 		</p>
 		<div class="flex flex-wrap items-center gap-2">
 			<form method="post" action="/settings/backups/upload" enctype="multipart/form-data" class="flex items-center gap-2">
@@ -96,7 +96,8 @@ templ BackupsPage(view Backups) {
 
 // review asks to confirm a restore. It says what each section would change.
 // It leaves the API tokens out unless the admin chooses them. It offers the
-// curves only when the backup holds them.
+// curves and the servers only when the backup holds them. The servers start
+// unchosen on a gpsu that has some. Restoring them changes fan control.
 templ review(confirm Review, csrf string) {
 	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
 		<section
@@ -132,6 +133,14 @@ templ review(confirm Review, csrf string) {
 					@section("curves", "Curves", confirm.CurvesChosen) {
 						{ confirm.Curves }
 						for _, change := range confirm.CurveChanges {
+							<span class="block">{ change }.</span>
+						}
+					}
+				}
+				if confirm.Servers != "" {
+					@section("servers", "Servers", confirm.ServersChosen) {
+						{ confirm.Servers }
+						for _, change := range confirm.ServerChanges {
 							<span class="block">{ change }.</span>
 						}
 					}

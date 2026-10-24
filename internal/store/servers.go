@@ -41,6 +41,13 @@ type Server struct {
 	SealedPassword []byte
 }
 
+// Inventory is every server as a backup keeps it. Each password stays sealed
+// under the key it was sealed with.
+type Inventory struct {
+	// Servers are the servers sorted by name.
+	Servers []Server
+}
+
 // serverColumns are the columns of the servers table in the order the
 // queries read them.
 const serverColumns = `name, settings, key_id, sealed_password, created_ms, created_by, updated_ms, updated_by`

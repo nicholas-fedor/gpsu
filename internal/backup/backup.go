@@ -492,6 +492,8 @@ func sectionNames(sections store.Sections) string {
 		{"settings", sections.Settings},
 		{"dashboards", sections.Dashboards},
 		{"tokens", sections.Tokens},
+		{"curves", sections.Curves},
+		{"servers", sections.Servers},
 	} {
 		if section.on {
 			names = append(names, section.name)

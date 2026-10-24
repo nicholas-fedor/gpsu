@@ -22,7 +22,10 @@ func TestWire(t *testing.T) {
 	encoded, err := json.Marshal(form)
 	require.NoError(t, err)
 
-	for _, name := range []string{`"groupRole"`, `"roleOverride"`, `"secretHash"`, `"updatedBy"`, `"lastUsed"`} {
+	for _, name := range []string{
+		`"groupRole"`, `"roleOverride"`, `"secretHash"`, `"updatedBy"`, `"lastUsed"`,
+		`"sealedPassword"`, `"keyId"`,
+	} {
 		assert.Contains(t, string(encoded), name)
 	}
 

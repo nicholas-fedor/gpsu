@@ -92,9 +92,8 @@ func TestSyncLogsFailures(t *testing.T) {
 	f := newFixture(t)
 	add(t, f, "r730xd")
 
-	f.fleet.EXPECT().Names().Return([]string{"r720"}).Once()
+	f.fleet.EXPECT().Names().Return([]string{"r720"}).Times(3)
 	f.fleet.EXPECT().Remove("r720").Return(errBroken)
-	f.fleet.EXPECT().Names().Return([]string{"r720"}).Once()
 	f.fleet.EXPECT().Add(mock.Anything).Return(errBroken)
 
 	f.service.Sync(t.Context())

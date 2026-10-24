@@ -71,12 +71,45 @@ func TestCurvesPreview(t *testing.T) {
 
 	assert.Equal(t, &CurveChanges{
 		Changes: []string{
-			"new goes back to its configured curve", "r720 runs revision 2", "r730xd runs revision 1",
+			"new goes back to its template's curve", "r720 runs revision 2", "r730xd runs revision 1",
 		},
 		Revisions: 2, Gone: 1, Fresh: false,
 	}, curvesPreview(now, backedUp))
 
 	assert.True(t, curvesPreview(nil, backedUp).Fresh)
+}
+
+// TestServersPreview covers what restoring the servers would change. A
+// server added since goes away. One removed since comes back. One whose
+// settings or password changed goes back. One alike is not named. A backup
+// without servers offers none.
+func TestServersPreview(t *testing.T) {
+	t.Parallel()
+
+	assert.Nil(t, serversPreview(&store.Inventory{}, nil))
+
+	backedUp := &store.Inventory{Servers: []store.Server{
+		{Name: "r720", Settings: "{}"},
+		{Name: "r730xd", Settings: `{"observe":true}`},
+		{Name: "same", Settings: "{}"},
+		{Name: "sealed", Settings: "{}", SealedPassword: []byte{1}},
+	}}
+	now := &store.Inventory{Servers: []store.Server{
+		{Name: "r730xd", Settings: `{"observe":false}`},
+		{Name: "r740", Settings: "{}"},
+		{Name: "same", Settings: "{}"},
+		{Name: "sealed", Settings: "{}", SealedPassword: []byte{2}},
+	}}
+
+	assert.Equal(t, &ServerChanges{
+		Changes: []string{
+			"r720 comes back", "r730xd goes back to its earlier settings", "r740 goes away",
+			"sealed goes back to its earlier settings",
+		},
+		Count: 4, Fresh: false,
+	}, serversPreview(now, backedUp))
+
+	assert.True(t, serversPreview(nil, backedUp).Fresh)
 }
 
 // TestUsersPreview covers a user who comes back and an admin who would lock

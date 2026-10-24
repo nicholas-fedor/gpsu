@@ -52,6 +52,10 @@ func testFile() File {
 					Updated: at, Server: "r730xd", UpdatedBy: "nick", RevisionID: 3, Pinned: true, Learning: false,
 				}},
 			},
+			Inventory: &store.Inventory{Servers: []store.Server{{
+				Created: at, Updated: at, Name: "r730xd", Settings: `{"host":"idrac.example"}`, KeyID: "k1",
+				CreatedBy: "nick", UpdatedBy: "nick", SealedPassword: []byte{7, 8},
+			}}},
 		},
 	}
 }
