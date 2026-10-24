@@ -93,6 +93,10 @@ const (
 
 	// FlagPassword asks for a new password.
 	FlagPassword = "password"
+
+	// FlagPCIeCooling is what the controller does with the iDRAC's cooling
+	// response to third-party PCIe cards.
+	FlagPCIeCooling = "pcie-cooling"
 )
 
 // Flag values with a meaning of their own.
@@ -102,6 +106,9 @@ const (
 
 	// valueNone selects no sensor.
 	valueNone = "none"
+
+	// valueUnchanged leaves the iDRAC's PCIe cooling response alone.
+	valueUnchanged = "unchanged"
 )
 
 // Bind registers the flags that set a server's settings on a flag set.
@@ -121,6 +128,7 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 		{FlagInterval, "time between control ticks such as 5s"},
 		{FlagTimeout, "longest one exchange with the BMC may take such as 2s"},
 		{FlagCipherSuites, "cipher suites to propose in order such as 17,3"},
+		{FlagPCIeCooling, "the iDRAC's cooling response to third-party PCIe cards: enabled, disabled, or unchanged"},
 		{FlagMinPercent, "slowest fan speed gpsu sets in percent"},
 		{FlagMaxPercent, "fastest fan speed gpsu sets in percent"},
 		{FlagMaxFallPerMinute, "most the fan speed falls in a minute in percent"},
@@ -221,6 +229,15 @@ func (s *Server) edits() (serverClient.Edits, error) {
 
 	if s.changed(FlagObserve) {
 		edits.Observe = &s.Observe
+	}
+
+	if s.changed(FlagPCIeCooling) {
+		cooling := *s.values[FlagPCIeCooling]
+		if cooling == valueUnchanged || cooling == valueDefault {
+			cooling = string(control.PCIeUnchanged)
+		}
+
+		edits.PCIeCooling = &cooling
 	}
 
 	err := errors.Join(s.vault(&edits), s.durations(&edits), s.numbers(&edits), s.suites(&edits), s.sensors(&edits))

@@ -41,6 +41,7 @@ var fleetOf = []inventory.Server{
 var check = inventory.Check{
 	Report: probe.Report{
 		Power: &dcmi.PowerReading{Current: 175}, Device: ipmi.DeviceID{ManufacturerID: ipmi.ManufacturerDell},
+		PCIeCooling: new(false),
 		Sensors: []probe.Sensor{
 			{
 				Name: "Inlet Temp", Value: 21, Number: 4, Unit: sdr.UnitCelsius, Type: sdr.SensorTemperature,
@@ -117,7 +118,7 @@ func TestTestServer(t *testing.T) {
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Test · r730xd", "IPMI", "175 W", "0x04", "Inlet", "21 °C", "0x0E", "CPU", "37 °C", "unavailable", "3600 RPM",
+		"Test · r730xd", "IPMI", "175 W", "PCIe cooling off", "0x04", "Inlet", "21 °C", "0x0E", "CPU", "37 °C", "unavailable", "3600 RPM",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

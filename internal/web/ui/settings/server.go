@@ -38,6 +38,10 @@ type ServerForm struct {
 	// Privilege is the session privilege level.
 	Privilege string
 
+	// PCIeCooling is the chosen PCIe cooling response, or "" to leave it
+	// alone.
+	PCIeCooling string
+
 	// CipherSuites are the cipher suites to propose, or "".
 	CipherSuites string
 
@@ -67,6 +71,10 @@ type ServerForm struct {
 
 	// Privileges are the privilege levels to pick from.
 	Privileges []Option
+
+	// PCIeChoices are what to do with the iDRAC's cooling response to
+	// third-party PCIe cards.
+	PCIeChoices []Option
 
 	// Limits are the hard limits in order.
 	Limits []LimitField

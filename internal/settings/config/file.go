@@ -125,6 +125,13 @@ type Server struct {
 	// administrator. A lower level suits only a server in observe mode.
 	Privilege string `json:"privilege,omitempty"`
 
+	// PCIeCooling is what the controller does with the iDRAC's cooling
+	// response to third-party PCIe cards. It is "enabled" or "disabled". It
+	// is empty to leave the iDRAC's setting alone.
+	//
+	//nolint:tagliatelle // "PCIe" is one word.
+	PCIeCooling string `json:"pcieCooling,omitempty"`
+
 	// CipherSuites are the cipher suites to propose. The most preferred comes
 	// first.
 	CipherSuites []uint8 `json:"cipherSuites,omitempty"`
@@ -511,10 +518,10 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 
 	cfg := control.Config{
 		Name: s.Name, Sensors: sensors, Policy: policy, Limits: s.Limits.Apply(DefaultLimits()),
-		Interval: interval, Observe: s.Observe,
+		Interval: interval, Observe: s.Observe, PCIeCooling: control.PCIeCooling(s.PCIeCooling),
 	}
 
-	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate())
+	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate(), cfg.PCIeCooling.Validate())
 	if err == nil && cfg.Interval <= 0 {
 		err = fmt.Errorf("interval: %w: %s", util.ErrNotPositiveDuration, cfg.Interval)
 	}

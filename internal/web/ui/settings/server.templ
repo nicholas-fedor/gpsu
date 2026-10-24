@@ -225,6 +225,20 @@ templ controlCard(form ServerForm) {
 				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
 			</label>
 		</div>
+		<fieldset class="flex flex-col gap-1.5">
+			<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
+				Third-party PCIe cooling
+				@ui.InfoTip("pcie-tip", "What the iDRAC does with a PCIe card it does not know. On raises fan speeds while the iDRAC controls the fans. Leave alone keeps its setting.")
+			</legend>
+			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+				for _, choice := range form.PCIeChoices {
+					<label class="cursor-pointer">
+						<input type="radio" name="pcieCooling" value={ choice.Value } checked?={ choice.Value == form.PCIeCooling } class="peer sr-only"/>
+						<span class="inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+					</label>
+				}
+			</div>
+		</fieldset>
 	</section>
 }
 

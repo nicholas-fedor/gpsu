@@ -42,6 +42,14 @@ var privileges = []settingsUI.Option{
 	{Value: "administrator", Label: "Administrator"},
 }
 
+// pcieChoices are what to do with the iDRAC's cooling response to
+// third-party PCIe cards.
+var pcieChoices = []settingsUI.Option{
+	{Value: string(control.PCIeUnchanged), Label: "Leave alone"},
+	{Value: string(control.PCIeEnabled), Label: "On"},
+	{Value: string(control.PCIeDisabled), Label: "Off"},
+}
+
 // createServer adds a server from the form.
 //
 // Parameters:
@@ -92,6 +100,7 @@ func (s *Page) drawServerForm(c fiber.Ctx, status int, form *settingsUI.ServerFo
 	}
 
 	form.CSRFToken, form.Tabs, form.Privileges = view.Shell.CSRFToken, tabsOf("servers"), privileges
+	form.PCIeChoices = pcieChoices
 	form.Defaults = settingsUI.ServerDefaults{
 		CipherSuites: config.DefaultCipherSuites, Timeout: util.FormatDuration(config.DefaultTimeout),
 		Interval: util.FormatDuration(config.DefaultInterval),
@@ -273,7 +282,8 @@ func choicesOf(check *inventory.Check) []settingsUI.SensorChoice {
 func blankForm() settingsUI.ServerForm {
 	return settingsUI.ServerForm{
 		Notice: "", Error: "", CSRFToken: "", Name: "", Banner: "", BannerDetail: "", Host: "", Username: "",
-		PasswordVault: "", Privilege: "administrator", CipherSuites: "", Timeout: "", Template: "", Hysteresis: "",
+		PasswordVault: "", Privilege: "administrator", PCIeCooling: "", PCIeChoices: nil, CipherSuites: "", Timeout: "",
+		Template: "", Hysteresis: "",
 		Interval: "", SensorText: defaultSensorText, Defaults: settingsUI.ServerDefaults{},
 		Tabs: nil, Templates: nil, Privileges: nil, Limits: hardLimitsOf(&config.LimitOverrides{}), Sensors: nil,
 		New: false, Sealed: false, Observe: false, Running: false, ResetSensors: false,
@@ -313,6 +323,7 @@ func postedForm(c fiber.Ctx, form *settingsUI.ServerForm) {
 	form.CipherSuites, form.Timeout = c.FormValue("cipherSuites"), c.FormValue("timeout")
 	form.Template, form.Hysteresis = c.FormValue("template"), c.FormValue("hysteresis")
 	form.Interval, form.Observe = c.FormValue("interval"), c.FormValue("observe") == "on"
+	form.PCIeCooling = c.FormValue("pcieCooling")
 
 	for i := range form.Limits {
 		form.Limits[i].Value = c.FormValue(form.Limits[i].Key)
@@ -384,6 +395,7 @@ func storedForm(server *inventory.Server) settingsUI.ServerForm {
 
 	form.Host, form.Username, form.Template = settings.Host, settings.Username, settings.Template
 	form.Privilege, form.Observe = strings.ToLower(settings.Privilege), settings.Observe
+	form.PCIeCooling = settings.PCIeCooling
 	form.Sealed, form.Running, form.Limits = server.Sealed, server.Running, hardLimitsOf(&settings.Limits)
 	form.SensorText = sensorTextOf(settings.Sensors)
 	form.CipherSuites, form.Timeout = suitesText(settings.CipherSuites), durationText(settings.Timeout)

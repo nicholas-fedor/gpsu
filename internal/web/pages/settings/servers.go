@@ -274,6 +274,15 @@ func checkViewOf(name string, check *inventory.Check) settingsUI.ServerCheck {
 		summary += " · " + strconv.Itoa(int(report.Power.Current)) + " W"
 	}
 
+	if report.PCIeCooling != nil {
+		state := "off"
+		if *report.PCIeCooling {
+			state = "on"
+		}
+
+		summary += " · PCIe cooling " + state
+	}
+
 	view := settingsUI.ServerCheck{
 		Name: name, Summary: summary, Sensors: make([]settingsUI.SensorRow, 0, len(report.Sensors)),
 	}

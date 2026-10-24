@@ -170,6 +170,11 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		privilege = "administrator (default)"
 	}
 
+	cooling := settings.PCIeCooling
+	if cooling == "" {
+		cooling = "unchanged (default)"
+	}
+
 	sensors, sensorsDefault := control.DefaultSensors(), " (default)"
 	if settings.Sensors != nil {
 		sensors, sensorsDefault = *settings.Sensors, ""
@@ -188,6 +193,7 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		{"interval", orDefault(settings.Interval, defaultDuration(config.DefaultInterval), util.FormatDuration)},
 		{"timeout", orDefault(settings.Timeout, defaultDuration(config.DefaultTimeout), util.FormatDuration)},
 		{"cipher-suites", suites(settings.CipherSuites)},
+		{"pcie-cooling", cooling},
 		{"cpu-sensor", selectors(sensors.CPUs) + sensorsDefault},
 		{"inlet-sensor", selectorText(sensors.Inlet) + sensorsDefault},
 		{"exhaust-sensor", selectorText(sensors.Exhaust) + sensorsDefault},

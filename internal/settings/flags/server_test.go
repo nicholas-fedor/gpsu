@@ -52,13 +52,14 @@ func TestServerResolve(t *testing.T) {
 		"--hysteresis", "0", "--observe=false", "--password-vault", "gpsu/r730xd#password", "--password",
 		"--interval", "10s", "--timeout", "default", "--cipher-suites", "17", "--min-percent", "15",
 		"--max-percent", "default", "--max-fall-per-minute", "20", "--reassert-every", "30s",
-		"--handoff-hold", "5m", "--handoff-after", "0s", "--return-margin", "2",
+		"--handoff-hold", "5m", "--handoff-after", "0s", "--return-margin", "2", "--pcie-cooling", "unchanged",
 	})
 	require.NoError(t, err)
 
 	host, username, template, privilege, observe := "192.0.2.10", "gpsu", "quiet", "user", false
 	assert.Equal(t, serverClient.Edits{
 		Host: &host, Username: &username, Template: &template, Privilege: &privilege, Observe: &observe,
+		PCIeCooling:   new(""),
 		PasswordVault: &config.VaultSecret{Mount: "", Path: "gpsu/r730xd", Key: "password"},
 		Hysteresis:    &serverClient.Value[float64]{Set: new(0.0)},
 		Interval:      &serverClient.Value[time.Duration]{Set: new(10 * time.Second)},

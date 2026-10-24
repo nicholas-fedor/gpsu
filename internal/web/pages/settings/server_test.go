@@ -26,6 +26,7 @@ var addForm = url.Values{
 	"name": {"r740"}, "host": {"192.0.2.15"}, "username": {"gpsu"}, "password": {"calvin"}, "privilege": {"user"},
 	"cipherSuites": {"3"}, "timeout": {"5s"}, "template": {"balanced"}, "hysteresis": {"2"}, "interval": {"10s"},
 	"observe": {"on"}, "minPercent": {"15 %"}, "handoffHold": {"5m"}, "sensors": {"keep"},
+	"pcieCooling": {"disabled"},
 }
 
 // TestAddServer covers the page that adds a server and the form it sends.
@@ -65,6 +66,7 @@ func TestAddServer(t *testing.T) {
 			Name: "r740", Host: "192.0.2.15", Username: "gpsu", Privilege: "user", CipherSuites: []uint8{3},
 			Timeout: new(5 * time.Second), Template: "balanced", Hysteresis: new(2.0), Interval: new(10 * time.Second),
 			Observe: true, Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(5 * time.Minute)},
+			PCIeCooling: "disabled",
 		},
 	}, sent)
 }
@@ -116,6 +118,7 @@ func TestShowServer(t *testing.T) {
 	own.Settings.Interval, own.Settings.CipherSuites = new(90*time.Second), []uint8{17, 3}
 	own.Settings.PasswordVault = &config.VaultSecret{Mount: "kv", Path: "gpsu/r730xd", Key: "password"}
 	own.Settings.Limits.MinPercent = new(15.0)
+	own.Settings.PCIeCooling = "enabled"
 	own.Settings.Sensors = &control.Sensors{CPUs: []control.Selector{{Number: &number}}}
 
 	h := newFixture(t, auth.RoleAdmin)
@@ -130,6 +133,7 @@ func TestShowServer(t *testing.T) {
 		"Servers</a> › r730xd", `value="idrac.example"`, `value="kv:gpsu/r730xd#password"`, `value="1m30s"`,
 		`value="17,3"`, `value="15"`, `value="1"`, `value="user" checked`, "Sealed · enter a new password",
 		"CPUs: number=14. Inlet: none. Exhaust: none.", "Remove server", `formaction="/settings/servers/r730xd/sensors"`,
+		`name="pcieCooling" value="enabled" checked`, `popovertarget="pcie-tip"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

@@ -88,8 +88,9 @@ const (
 //nolint:mnd // The numbers are the test server's configuration.
 func Config() control.Config {
 	return control.Config{
-		Name:    Server,
-		Sensors: control.DefaultSensors(),
+		Name:        Server,
+		Sensors:     control.DefaultSensors(),
+		PCIeCooling: control.PCIeUnchanged,
 		Policy: control.Policy{
 			Aggregate: control.AggregateMax, Curve: curve.Curve{
 				{Temp: 50, Percent: 10},

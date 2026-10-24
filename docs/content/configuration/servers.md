@@ -39,6 +39,7 @@ gpsu server add r730xd --host idrac.example --username gpsu --template balanced 
 | `interval` | `--interval` | The time between control ticks with a default of `5s` |
 | `timeout` | `--timeout` | The longest one exchange with the iDRAC may take with a default of `2s` |
 | `cipherSuites` | `--cipher-suites` | The IPMI cipher suites to propose in order of preference with a default of `17,3` |
+| `pcieCooling` | `--pcie-cooling` | The iDRAC's cooling response to third-party PCIe cards: `enabled`, `disabled`, or left alone by default |
 | `limits` | `--min-percent` and others | Overrides of the [hard limits](/configuration/limits/) field by field |
 | `sensors` | `--cpu-sensor`, `--inlet-sensor`, `--exhaust-sensor` | The temperature sensors to read in place of the defaults |
 
@@ -84,6 +85,10 @@ gpsu server edit r730xd --default-sensors
 ```
 
 A selector lists its fields as `key=value` pairs joined by commas. A name comes last and may hold commas of its own. `--cpu-sensor` replaces every CPU selector. Repeat it for several. `none` reads no inlet or exhaust. `--default-sensors` returns every selector to its default. In the API, `sensors` holds `cpus`, `inlet`, and `exhaust`. Each selector there is an object of the same fields such as `{"entity": 3}`.
+
+## Third-party PCIe cooling
+
+An iDRAC raises fan speeds while it controls the fans and sees a PCIe card it does not know. gpsu leaves that response as the iDRAC has it unless `pcieCooling` says otherwise. With `enabled` or `disabled`, the controller sets it once each time it starts. A server in observe mode never sets it. The iDRAC keeps the setting itself. It therefore still applies after gpsu hands the fans back and after gpsu stops. Turn it off only when every card stays cool with the iDRAC's own fan speeds. Test on Settings › Servers and `gpsu probe` show whether it is on.
 
 ## Observe mode
 

@@ -77,6 +77,7 @@ hysteresis           1 °C
 interval             5s (default)
 timeout              2s (default)
 cipher-suites        17,3 (default)
+pcie-cooling         unchanged (default)
 min-percent          10% (default)
 max-percent          100% (default)
 max-fall-per-minute  30% (default)

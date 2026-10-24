@@ -25,6 +25,10 @@ type Edits struct {
 	// Privilege is the session privilege level, or nil. "" is the default.
 	Privilege *string
 
+	// PCIeCooling is the iDRAC's cooling response to third-party PCIe cards,
+	// or nil. "" leaves it alone.
+	PCIeCooling *string
+
 	// Observe sets observe mode, or is nil.
 	Observe *bool
 
@@ -118,6 +122,7 @@ func (e *Edits) apply(settings *config.Server, name string) {
 		{edit: e.Username, target: &settings.Username},
 		{edit: e.Template, target: &settings.Template},
 		{edit: e.Privilege, target: &settings.Privilege},
+		{edit: e.PCIeCooling, target: &settings.PCIeCooling},
 	} {
 		if field.edit != nil {
 			*field.target = *field.edit

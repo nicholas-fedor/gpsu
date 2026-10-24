@@ -166,6 +166,7 @@ func TestServerResolveRejects(t *testing.T) {
 		},
 		"invalid sensors":   func(s *Server) { s.Sensors = &control.Sensors{Inlet: control.Selector{Name: "x"}} },
 		"unknown privilege": func(s *Server) { s.Privilege = "root" },
+		"unknown cooling":   func(s *Server) { s.PCIeCooling = "off" },
 		"unsafe vault path": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "../p", Key: "k"} },
 		"vault key missing": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "p"} },
 	}

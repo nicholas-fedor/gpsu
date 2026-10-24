@@ -76,6 +76,10 @@ type Config struct {
 	// Name identifies the server in logs and metrics.
 	Name string
 
+	// PCIeCooling is what the controller does with the iDRAC's cooling
+	// response to third-party PCIe cards.
+	PCIeCooling PCIeCooling
+
 	// Sensors select the temperatures the policy reads.
 	Sensors Sensors
 
@@ -172,6 +176,12 @@ type Controller struct {
 
 	// hold keeps the control temperature the curve reads.
 	hold hold
+
+	// pcieApplied reports that the PCIe cooling response is as configured.
+	pcieApplied bool
+
+	// pcieWarned reports that a failure to set it was logged.
+	pcieWarned bool
 }
 
 // Log keys.
@@ -231,6 +241,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
+		pcieApplied: false, pcieWarned: false,
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		session:  session,
@@ -250,7 +261,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 // Returns:
 //   - error: [ErrConfig] naming the server and the first problems.
 func (c *Config) Validate() error {
-	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate())
+	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate(), c.PCIeCooling.Validate())
 	if err == nil && c.Interval <= 0 {
 		err = fmt.Errorf("%w: %s", errInterval, c.Interval)
 	}
@@ -416,6 +427,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
+		c.applyPCIeCooling(ctx)
+
 		policy := c.policy()
 
 		sample.Decision = c.hold.apply(&policy, policy.Decide(sample.Readings))

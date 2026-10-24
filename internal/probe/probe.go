@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
@@ -18,6 +19,11 @@ import (
 type Report struct {
 	// Power is the DCMI power reading, or nil when the BMC has no DCMI.
 	Power *dcmi.PowerReading
+
+	// PCIeCooling reports whether the iDRAC's cooling response to
+	// third-party PCIe cards is on. It is nil when the BMC refuses Dell's
+	// command.
+	PCIeCooling *bool
 
 	// Address is the BMC that was probed.
 	Address string
@@ -151,9 +157,39 @@ func Describe(ctx context.Context, sender ipmi.Sender) (Report, error) {
 		return Report{}, err
 	}
 
+	cooling, err := readPCIeCooling(ctx, sender)
+	if err != nil {
+		return Report{}, err
+	}
+
 	return Report{
-		Power: power, Address: "", Sensors: sensors, Device: device, CipherSuite: 0, Privilege: 0,
+		Power: power, PCIeCooling: cooling, Address: "", Sensors: sensors, Device: device, CipherSuite: 0,
+		Privilege: 0,
 	}, nil
+}
+
+// readPCIeCooling reads the iDRAC's cooling response to third-party PCIe
+// cards if the BMC has Dell's command.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - sender: the open session.
+//
+// Returns:
+//   - *bool: true when the response is on, or nil when the BMC refuses the
+//     command.
+//   - error: a transport failure.
+func readPCIeCooling(ctx context.Context, sender ipmi.Sender) (*bool, error) {
+	enabled, err := dell.PCIeCooling(ctx, sender)
+
+	switch {
+	case err == nil:
+		return &enabled, nil
+	case errors.Is(err, ipmi.ErrCompletionCode), errors.Is(err, dell.ErrMalformedResponse):
+		return nil, nil //nolint:nilnil // A BMC without Dell's command simply has no setting to show.
+	default:
+		return nil, fmt.Errorf("read PCIe cooling response: %w", err)
+	}
 }
 
 // readPower reads the DCMI power reading if the BMC has DCMI.

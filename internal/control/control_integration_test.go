@@ -6,6 +6,7 @@ package control_test
 import (
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -776,4 +777,99 @@ func TestReadAgainStops(t *testing.T) {
 		sample := controller.Tick(ctx)
 		require.ErrorIs(t, sample.ReadErr, context.DeadlineExceeded)
 	})
+}
+
+// warnings counts the warnings a controller logs about the PCIe cooling
+// response.
+type warnings struct {
+	// mu guards count.
+	mu sync.Mutex
+
+	// count is how many such warnings were logged.
+	count int
+}
+
+// Debug discards a message.
+func (*warnings) Debug(context.Context, string, ...any) {}
+
+// Info discards a message.
+func (*warnings) Info(context.Context, string, ...any) {}
+
+// Warn counts a warning about the PCIe cooling response.
+func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if strings.Contains(msg, "PCIe") {
+		w.count++
+	}
+}
+
+// newCooling builds a controller that sets the PCIe cooling response.
+//
+// Parameters:
+//   - t: the test.
+//   - bmc: the fake BMC's settings.
+//   - cooling: what to do with the PCIe cooling response.
+//   - observe: whether to run in observe mode.
+//
+// Returns:
+//   - *control.Controller: the controller.
+//   - *session: its session.
+//   - *warnings: its warnings.
+func newCooling(
+	t *testing.T, bmc fakebmc.Config, cooling control.PCIeCooling, observe bool,
+) (*control.Controller, *session, *warnings) {
+	t.Helper()
+
+	bmc.Sensors, bmc.Power = fakebmc.R730xdSensors(), fakebmc.R730xdPowerReading()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	link := &session{Server: fakebmc.New(bmc), closed: false}
+	logged := &warnings{mu: sync.Mutex{}, count: 0}
+
+	controller, err := control.New(&control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: 10 * time.Second, Observe: observe, PCIeCooling: cooling,
+	}, link, logged, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
+	require.NoError(t, err)
+
+	return controller, link, logged
+}
+
+// TestPCIeCooling covers the PCIe cooling response. A controller sets it as
+// configured on its first tick. Leaving it alone or observing never touches
+// it. A refusal is logged once and tried again on each tick.
+func TestPCIeCooling(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newCooling(t, fakebmc.Config{}, control.PCIeDisabled, false)
+	controller.Tick(t.Context())
+	assert.False(t, link.Fans().PCIeCooling)
+
+	for _, test := range []struct {
+		name    string
+		cooling control.PCIeCooling
+		observe bool
+	}{
+		{name: "unchanged", cooling: control.PCIeUnchanged, observe: false},
+		{name: "observing", cooling: control.PCIeDisabled, observe: true},
+		{name: "already on", cooling: control.PCIeEnabled, observe: false},
+	} {
+		controller, link, _ = newCooling(t, fakebmc.Config{}, test.cooling, test.observe)
+		controller.Tick(t.Context())
+		assert.True(t, link.Fans().PCIeCooling, test.name)
+	}
+
+	controller, link, logged := newCooling(t, fakebmc.Config{RejectDellCommands: true}, control.PCIeDisabled, false)
+	controller.Tick(t.Context())
+	controller.Tick(t.Context())
+	assert.True(t, link.Fans().PCIeCooling)
+
+	logged.mu.Lock()
+	defer logged.mu.Unlock()
+
+	assert.Equal(t, 1, logged.count, "only the first refusal is logged")
 }

@@ -61,6 +61,7 @@ func TestProbe(t *testing.T) {
 	assert.Equal(t, ipmi.PrivilegeAdministrator, report.Privilege)
 	assert.Equal(t, ipmi.ManufacturerDell, report.Device.ManufacturerID)
 	assert.Equal(t, fakebmc.R730xdPowerReading(), report.Power)
+	assert.Equal(t, new(true), report.PCIeCooling, "an iDRAC starts with the cooling response on")
 	require.Len(t, report.Sensors, len(fakebmc.R730xdSensors()))
 
 	assert.Equal(t, probe.Sensor{
@@ -84,6 +85,26 @@ func TestProbeWithoutDCMI(t *testing.T) {
 	report, err := probe.New().Probe(t.Context(), cfg)
 	require.NoError(t, err)
 	assert.Nil(t, report.Power)
+}
+
+// TestProbeWithoutDellCommands covers a BMC that refuses Dell's commands.
+// The probe succeeds without the PCIe cooling response.
+func TestProbeWithoutDellCommands(t *testing.T) {
+	t.Parallel()
+
+	server, err := fakebmc.Start(fakebmc.Config{
+		Sensors: fakebmc.R730xdSensors(), RejectDellCommands: true,
+		Users: []fakebmc.User{{Name: "gpsu", Password: "calvin", Privilege: ipmi.PrivilegeAdministrator}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+
+	_, cfg := start(t, nil)
+	cfg.Address = server.Addr()
+
+	report, err := probe.New().Probe(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Nil(t, report.PCIeCooling)
 }
 
 // TestProbeLoginFailure covers a wrong password. It fails before reading

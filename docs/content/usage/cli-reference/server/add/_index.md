@@ -38,6 +38,7 @@ gpsu server add NAME [flags]
 | `--min-percent` | string | | slowest fan speed gpsu sets in percent |
 | `--observe` | bool | | decide and record fan speeds without sending any fan command |
 | `--password-vault` | string | | read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a sealed one |
+| `--pcie-cooling` | string | | the iDRAC's cooling response to third-party PCIe cards: enabled, disabled, or unchanged |
 | `--privilege` | string | | user, operator, or administrator (default administrator) |
 | `--reassert-every` | string | | how often gpsu sends the current command again |
 | `--return-margin` | string | | degrees below its limit the control temperature must fall for the curve to take over |

@@ -73,6 +73,15 @@ func Render(report Report) string {
 		rows = append(rows, [2]string{"DCMI power", renderPower(*report.Power)})
 	}
 
+	if report.PCIeCooling != nil {
+		state := "off"
+		if *report.PCIeCooling {
+			state = "on"
+		}
+
+		rows = append(rows, [2]string{"PCIe cooling", state})
+	}
+
 	for _, row := range rows {
 		_, _ = fmt.Fprintf(table, "%s\t%s\n", row[0], row[1])
 	}
