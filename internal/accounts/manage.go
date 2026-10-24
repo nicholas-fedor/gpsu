@@ -160,7 +160,7 @@ func (s *Service) Add(ctx context.Context, actor string, account NewAccount) (Li
 	}
 
 	now := s.now()
-	link, hash := newLink(now)
+	link, hash := NewLink(now)
 
 	err := s.store.CreateAccount(ctx, &store.NewAccount{
 		Account: store.Account{
@@ -335,6 +335,31 @@ func (s *Service) Kinds(ctx context.Context) (map[string]Kind, error) {
 	return kinds, nil
 }
 
+// NewLink makes a setup link's secret and the hash the store keeps.
+//
+// Parameters:
+//   - now: the current time.
+//
+// Returns:
+//   - Link: the link.
+//   - []byte: the SHA-256 of its secret.
+func NewLink(now time.Time) (Link, []byte) {
+	linkSecret := secret.Secret(rand.Text())
+
+	return Link{Expires: now.Add(SetupLinkLifetime), Secret: linkSecret}, hashOf(linkSecret)
+}
+
+// URL returns the link's address under gpsu's public URL.
+//
+// Parameters:
+//   - publicURL: the address browsers use.
+//
+// Returns:
+//   - string: the link's address. It holds the secret.
+func (l Link) URL(publicURL string) string {
+	return strings.TrimSuffix(publicURL, "/") + "/auth/setup/" + l.Secret.Reveal()
+}
+
 // ResetLink makes a new setup link for a local account.
 // It replaces the account's earlier link. The password stays as it is until
 // the link is used.
@@ -364,7 +389,7 @@ func (s *Service) ResetLink(ctx context.Context, actor, subject string) (Link, e
 	}
 
 	now := s.now()
-	link, hash := newLink(now)
+	link, hash := NewLink(now)
 
 	err = s.store.SaveSetupLink(ctx, &store.SetupLink{
 		Created: now, Expires: link.Expires, Subject: subject, SecretHash: hash,
@@ -511,18 +536,4 @@ func newHash(typed, confirm secret.Secret) (password.Hash, error) {
 	}
 
 	return hash, nil
-}
-
-// newLink makes a setup link's secret and the hash the store keeps.
-//
-// Parameters:
-//   - now: the current time.
-//
-// Returns:
-//   - Link: the link.
-//   - []byte: the SHA-256 of its secret.
-func newLink(now time.Time) (Link, []byte) {
-	linkSecret := secret.Secret(rand.Text())
-
-	return Link{Expires: now.Add(SetupLinkLifetime), Secret: linkSecret}, hashOf(linkSecret)
 }

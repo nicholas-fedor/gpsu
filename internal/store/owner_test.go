@@ -134,3 +134,41 @@ func TestOwnerStaysAdmin(t *testing.T) {
 		})
 	}
 }
+
+// TestRestoreOwner covers restoring the owner's access after a change made
+// outside gpsu. Only the owner is restored. An owner without a local account
+// is refused.
+func TestRestoreOwner(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(2_000_000)
+
+			addLocal(t, store, "nick", "admin")
+			addLocal(t, store, "sam", "admin")
+			require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+
+			require.NoError(t, store.exec(t.Context(), store.db,
+				"UPDATE users SET disabled = TRUE, role_override = 'viewer' WHERE subject = $1", "local:nick"))
+
+			require.ErrorIs(t, store.RestoreOwner(t.Context(), "local:sam"), ErrNotOwner)
+			require.NoError(t, store.RestoreOwner(t.Context(), "local:nick"))
+
+			user, found, err := store.User(t.Context(), "local:nick")
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.False(t, user.Disabled)
+			assert.Equal(t, "admin", user.RoleOverride)
+
+			require.NoError(t, store.exec(t.Context(), store.db,
+				"DELETE FROM setup_links WHERE subject = $1", "local:nick"))
+			require.NoError(t, store.exec(t.Context(), store.db,
+				"DELETE FROM local_accounts WHERE subject = $1", "local:nick"))
+			require.ErrorIs(t, store.RestoreOwner(t.Context(), "local:nick"), ErrOwnerTarget)
+		})
+	}
+}

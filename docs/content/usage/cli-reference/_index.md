@@ -45,6 +45,8 @@ gpsu [command]
 | [gpsu login](/usage/cli-reference/login/) | Sign the command line in to a gpsu server |
 | [gpsu logout](/usage/cli-reference/logout/) | Forget the command line's sign-in |
 | [gpsu mode](/usage/cli-reference/mode/) | Change who controls a server's fans |
+| [gpsu owner](/usage/cli-reference/owner/) | Manage the admin who owns gpsu |
+| [gpsu owner reset](/usage/cli-reference/owner/reset/) | Give the owner back their access |
 | [gpsu password](/usage/cli-reference/password/) | Work with the passwords of local accounts |
 | [gpsu password hash](/usage/cli-reference/password/hash/) | Hash a password for a local account |
 | [gpsu probe](/usage/cli-reference/probe/) | Log in to a BMC and report what it is and what its sensors read |

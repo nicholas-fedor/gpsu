@@ -13,6 +13,7 @@ import (
 	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
+	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/serve"
@@ -39,6 +40,9 @@ type Dependencies struct {
 
 	// Daemon runs the controllers for the serve command.
 	Daemon serve.Daemon
+
+	// Owner resets gpsu's owner for the owner command.
+	Owner owner.Resetter
 
 	// Reporter reads a running gpsu's servers for the status command.
 	Reporter status.Reporter

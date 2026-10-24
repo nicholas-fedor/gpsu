@@ -55,6 +55,8 @@ When gpsu starts without an owner, its only enabled admin with a local password 
 
 The owner hands it over on another admin's page under Users. The new owner must be an enabled admin with a local password. The API does the same with `POST /api/v1/users/{subject}/owner` from a signed-in browser. A backup whose owner isn't such an admin is not restored.
 
+An owner who lost their password runs `gpsu owner reset` on gpsu's host. It reads the configuration file `gpsu serve` uses and changes the same database. `gpsu serve` can keep running. The command enables the owner and gives them the admin role. It then prints a one-time link that sets a new password. The link works for 24 hours. Using it signs out the owner's other logins and tokens. The audit log records the reset. The command never creates or upgrades a database. Without an owner, it points to the setup code in gpsu's log. In a container, run it in the container. An example is `docker compose exec gpsu gpsu owner reset`.
+
 ## Failed sign-ins
 
 After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. After that the wait doubles after each failure up to 15 minutes. Unknown usernames wait the same way. They also take as long to refuse as known ones. Neither the wait nor the timing therefore reveals which usernames exist. The log names a refused username only when it names an account. A mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.

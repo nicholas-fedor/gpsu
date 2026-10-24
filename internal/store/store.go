@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,6 +76,12 @@ var (
 	// ErrDriver reports a driver gpsu does not support.
 	ErrDriver = errors.New("store: unknown driver")
 
+	// ErrNoDatabase reports a database gpsu serve has not set up.
+	ErrNoDatabase = errors.New("store: no gpsu database here")
+
+	// ErrOlderSchema reports a database this gpsu would migrate.
+	ErrOlderSchema = errors.New("store: database schema is older than this gpsu")
+
 	// errMigrationName reports a migration file not named NNNN_name.sql.
 	errMigrationName = errors.New("migration file name must start with its number")
 
@@ -129,6 +136,55 @@ func OpenWith(ctx context.Context, driver Driver, source string, before BeforeMi
 	}
 
 	return openMigrating(ctx, driver, source, before, migrations)
+}
+
+// OpenCurrent opens a database gpsu serve set up and migrated. It never
+// creates or migrates one. A command that runs beside gpsu serve then
+// changes only the database that gpsu serve uses.
+//
+// Parameters:
+//   - ctx: cancellation for connecting.
+//   - driver: the database.
+//   - source: the SQLite file, or the PostgreSQL connection URI.
+//
+// Returns:
+//   - *Store: the store.
+//   - error: [ErrDriver], [ErrNoDatabase], [ErrOlderSchema],
+//     [ErrNewerSchema], or a failure to open or connect.
+func OpenCurrent(ctx context.Context, driver Driver, source string) (*Store, error) {
+	dialect, ok := dialects[driver]
+	if !ok {
+		return nil, fmt.Errorf("%w: %q", ErrDriver, driver)
+	}
+
+	if driver == DriverSQLite {
+		_, err := os.Stat(source)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrNoDatabase, err)
+		}
+	}
+
+	migrations, err := fs.Sub(migrationFiles, dialect.migrationDir)
+	if err != nil {
+		return nil, fmt.Errorf("store: %s: migrations: %w", driver, err)
+	}
+
+	db, err := dialect.open(ctx, source)
+	if err != nil {
+		return nil, fmt.Errorf("store: %s: %w", driver, errors.Join(err, closeIfOpen(db)))
+	}
+
+	store := &Store{
+		db: db, dialect: dialect, migrations: migrations, series: map[seriesRef]seriesEntry{},
+		seriesMu: sync.Mutex{}, schema: 0,
+	}
+
+	err = store.requireCurrent(ctx)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("store: %s: %w", driver, err), db.Close())
+	}
+
+	return store, nil
 }
 
 // Close closes the database.
@@ -318,6 +374,43 @@ func (s *Store) migrateIn(ctx context.Context, tx *sql.Tx, migrations []string) 
 	}
 
 	s.schema = len(migrations)
+
+	return nil
+}
+
+// requireCurrent checks that the database has this gpsu's schema. It
+// records the schema.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: [ErrNoDatabase], [ErrOlderSchema], [ErrNewerSchema], or a
+//     failed query.
+func (s *Store) requireCurrent(ctx context.Context) error {
+	var version int
+
+	err := s.db.QueryRowContext(ctx, "SELECT coalesce(max(version), 0) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNoDatabase, err)
+	}
+
+	migrations, err := loadMigrations(s.migrations)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case version == 0:
+		return ErrNoDatabase
+	case version < len(migrations):
+		return fmt.Errorf("%w: version %d, this gpsu knows %d", ErrOlderSchema, version, len(migrations))
+	case version > len(migrations):
+		return fmt.Errorf("%w: version %d, this gpsu knows %d", ErrNewerSchema, version, len(migrations))
+	default:
+	}
+
+	s.schema = version
 
 	return nil
 }

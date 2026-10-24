@@ -171,7 +171,7 @@ func (s *Page) names(ctx context.Context) (map[string]string, error) {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
 
-	names := map[string]string{store.ActorDaemon: store.ActorDaemon}
+	names := map[string]string{store.ActorDaemon: store.ActorDaemon, store.ActorCommandLine: store.ActorCommandLine}
 
 	for _, user := range everyone {
 		if user.Name != "" {

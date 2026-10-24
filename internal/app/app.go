@@ -95,13 +95,15 @@ func execute(ctx context.Context, args []string, out Output, lookupEnv config.Lo
 func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Dependencies {
 	store := credentials.NewStore(credentials.DefaultPath())
 	input := password.NewInput(os.Stdin, password.NewConsole(os.Stdin, out.Stderr))
+	daemon := serve.New(log)
 
 	return cmd.Dependencies{
 		Stdout:      out.Stdout,
 		Stderr:      out.Stderr,
 		Prober:      probe.New(),
 		Handoffer:   handoff.New(),
-		Daemon:      serve.New(log),
+		Daemon:      daemon,
+		Owner:       daemon,
 		Reporter:    status.New(nil),
 		Credentials: store,
 		Loginer:     login.New(store, nil),

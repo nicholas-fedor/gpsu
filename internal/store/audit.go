@@ -69,6 +69,9 @@ const (
 	// ActorDaemon is gpsu itself.
 	ActorDaemon = "gpsu"
 
+	// ActorCommandLine is someone at the command line of gpsu's host.
+	ActorCommandLine = "command line"
+
 	// ActionStart is the daemon starting.
 	ActionStart = "start"
 

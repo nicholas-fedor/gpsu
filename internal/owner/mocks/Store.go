@@ -51,6 +51,78 @@ func (_m *MockStore) EXPECT() *MockStore_Expecter {
 	return &MockStore_Expecter{mock: &_m.Mock}
 }
 
+// AccountOf provides a mock function for the type MockStore
+func (_mock *MockStore) AccountOf(ctx context.Context, subject string) (store.Account, bool, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AccountOf")
+	}
+
+	var r0 store.Account
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (store.Account, bool, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) store.Account); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Get(0).(store.Account)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) bool); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string) error); ok {
+		r2 = returnFunc(ctx, subject)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockStore_AccountOf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AccountOf'
+type MockStore_AccountOf_Call struct {
+	*mock.Call
+}
+
+// AccountOf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockStore_Expecter) AccountOf(ctx any, subject any) *MockStore_AccountOf_Call {
+	return &MockStore_AccountOf_Call{Call: _e.mock.On("AccountOf", ctx, subject)}
+}
+
+func (_c *MockStore_AccountOf_Call) Run(run func(ctx context.Context, subject string)) *MockStore_AccountOf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AccountOf_Call) Return(account store.Account, b bool, err error) *MockStore_AccountOf_Call {
+	_c.Call.Return(account, b, err)
+	return _c
+}
+
+func (_c *MockStore_AccountOf_Call) RunAndReturn(run func(ctx context.Context, subject string) (store.Account, bool, error)) *MockStore_AccountOf_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Audit provides a mock function for the type MockStore
 func (_mock *MockStore) Audit(ctx context.Context, event store.Event) error {
 	ret := _mock.Called(ctx, event)
@@ -346,6 +418,120 @@ func (_c *MockStore_Owner_Call) Return(s string, err error) *MockStore_Owner_Cal
 }
 
 func (_c *MockStore_Owner_Call) RunAndReturn(run func(ctx context.Context) (string, error)) *MockStore_Owner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RestoreOwner provides a mock function for the type MockStore
+func (_mock *MockStore) RestoreOwner(ctx context.Context, subject string) error {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RestoreOwner")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_RestoreOwner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RestoreOwner'
+type MockStore_RestoreOwner_Call struct {
+	*mock.Call
+}
+
+// RestoreOwner is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockStore_Expecter) RestoreOwner(ctx any, subject any) *MockStore_RestoreOwner_Call {
+	return &MockStore_RestoreOwner_Call{Call: _e.mock.On("RestoreOwner", ctx, subject)}
+}
+
+func (_c *MockStore_RestoreOwner_Call) Run(run func(ctx context.Context, subject string)) *MockStore_RestoreOwner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_RestoreOwner_Call) Return(err error) *MockStore_RestoreOwner_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_RestoreOwner_Call) RunAndReturn(run func(ctx context.Context, subject string) error) *MockStore_RestoreOwner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSetupLink provides a mock function for the type MockStore
+func (_mock *MockStore) SaveSetupLink(ctx context.Context, link *store.SetupLink) error {
+	ret := _mock.Called(ctx, link)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSetupLink")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *store.SetupLink) error); ok {
+		r0 = returnFunc(ctx, link)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_SaveSetupLink_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSetupLink'
+type MockStore_SaveSetupLink_Call struct {
+	*mock.Call
+}
+
+// SaveSetupLink is a helper method to define mock.On call
+//   - ctx context.Context
+//   - link *store.SetupLink
+func (_e *MockStore_Expecter) SaveSetupLink(ctx any, link any) *MockStore_SaveSetupLink_Call {
+	return &MockStore_SaveSetupLink_Call{Call: _e.mock.On("SaveSetupLink", ctx, link)}
+}
+
+func (_c *MockStore_SaveSetupLink_Call) Run(run func(ctx context.Context, link *store.SetupLink)) *MockStore_SaveSetupLink_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *store.SetupLink
+		if args[1] != nil {
+			arg1 = args[1].(*store.SetupLink)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_SaveSetupLink_Call) Return(err error) *MockStore_SaveSetupLink_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_SaveSetupLink_Call) RunAndReturn(run func(ctx context.Context, link *store.SetupLink) error) *MockStore_SaveSetupLink_Call {
 	_c.Call.Return(run)
 	return _c
 }

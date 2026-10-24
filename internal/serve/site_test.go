@@ -45,9 +45,10 @@ func openStore(t *testing.T) *store.Store {
 
 // TestSignIns covers setting up sign-in at startup. Local sign-in is on
 // even without the configuration file's accounts. Then gpsu waits for its
-// owner's setup. The file's only admin is imported and owns gpsu. A hash
-// that does not parse stops gpsu. One example is a plain password put in
-// Vault by mistake.
+// owner's setup. The file's only admin is imported and owns gpsu. The first
+// start records the import even without accounts. An account added to the
+// file later is ignored. A hash that does not parse stops gpsu. One example
+// is a plain password put in Vault by mistake.
 func TestSignIns(t *testing.T) {
 	t.Parallel()
 
@@ -76,6 +77,20 @@ func TestSignIns(t *testing.T) {
 	assert.NotNil(t, accountsOf(local))
 	assert.Nil(t, signInOf(nil), "no local accounts is a nil interface")
 	assert.Nil(t, accountsOf(nil))
+
+	empty := openStore(t)
+
+	_, _, err = daemon.signIns(t.Context(), nil, empty)
+	require.NoError(t, err)
+
+	_, _, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+		{HashRef: nil, Username: "late", Role: auth.RoleAdmin, Hash: localHash},
+	}}, empty)
+	require.NoError(t, err)
+
+	_, found, err := empty.Account(t.Context(), "late")
+	require.NoError(t, err)
+	assert.False(t, found, "the first start recorded the import without accounts")
 
 	_, _, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},

@@ -186,6 +186,49 @@ func (s *Store) Owner(ctx context.Context) (string, error) {
 	return s.ownerIn(ctx, s.db)
 }
 
+// RestoreOwner enables the owner and gives them the admin role. It repairs
+// an owner who lost access through a change made outside gpsu.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the owner.
+//
+// Returns:
+//   - error: [ErrNotOwner] for a user who does not own gpsu, [ErrOwnerTarget]
+//     for an owner without a local account, or a failed statement.
+func (s *Store) RestoreOwner(ctx context.Context, subject string) error {
+	return s.inTx(ctx, "restore owner", func(tx *sql.Tx) error {
+		err := s.lock(ctx, tx, usersLockKey)
+		if err != nil {
+			return err
+		}
+
+		current, err := s.ownerIn(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		if current == "" || current != subject {
+			return ErrNotOwner
+		}
+
+		var local bool
+
+		err = tx.QueryRowContext(ctx, s.dialect.rebind(
+			"SELECT EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)",
+		), subject).Scan(&local)
+		if err != nil {
+			return fmt.Errorf("check account: %w", err)
+		}
+
+		if !local {
+			return ErrOwnerTarget
+		}
+
+		return s.exec(ctx, tx, "UPDATE users SET disabled = FALSE, role_override = 'admin' WHERE subject = $1", subject)
+	})
+}
+
 // TransferOwner hands ownership from the owner to another user. The new
 // owner must be an enabled admin with a local password.
 //

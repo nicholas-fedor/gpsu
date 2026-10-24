@@ -65,6 +65,39 @@ type Store interface {
 	//   - error: [store.ErrOwned], [store.ErrTaken], or a failed statement.
 	CreateOwner(ctx context.Context, account *store.NewOwner) error
 
+	// RestoreOwner enables the owner and gives them the admin role.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the owner.
+	//
+	// Returns:
+	//   - error: [store.ErrNotOwner], [store.ErrOwnerTarget] for an owner
+	//     without a local account, or a failed statement.
+	RestoreOwner(ctx context.Context, subject string) error
+
+	// AccountOf returns a local account by its user's subject.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//
+	// Returns:
+	//   - store.Account: the account.
+	//   - bool: false when the user has none.
+	//   - error: a failed query.
+	AccountOf(ctx context.Context, subject string) (store.Account, bool, error)
+
+	// SaveSetupLink stores a setup link for a local account.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - link: the link.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	SaveSetupLink(ctx context.Context, link *store.SetupLink) error
+
 	// Audit records an event.
 	//
 	// Parameters:

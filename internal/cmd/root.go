@@ -14,6 +14,7 @@ import (
 	loginCmd "github.com/nicholas-fedor/gpsu/internal/cmd/login"
 	logoutCmd "github.com/nicholas-fedor/gpsu/internal/cmd/logout"
 	modeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/mode"
+	ownerCmd "github.com/nicholas-fedor/gpsu/internal/cmd/owner"
 	passwordCmd "github.com/nicholas-fedor/gpsu/internal/cmd/password"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
@@ -77,6 +78,7 @@ gpsu version`,
 	root.AddCommand(loginCmd.NewCommand(ctx, deps.Stdout, deps.Stderr, deps.Loginer, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(logoutCmd.NewCommand(deps.Stdout, deps.Loginer))
 	root.AddCommand(modeCmd.NewCommand(ctx, deps.Stdout, deps.Changer, deps.LookupEnv, deps.Credentials))
+	root.AddCommand(ownerCmd.NewCommand(ctx, deps.Stdout, deps.Owner, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(passwordCmd.NewCommand(deps.Stdout, deps.Hasher))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
@@ -107,6 +109,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Hasher:      nil,
 		Handoffer:   nil,
 		Daemon:      nil,
+		Owner:       nil,
 		Reporter:    nil,
 		Credentials: nil,
 		Loginer:     nil,

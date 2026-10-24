@@ -296,9 +296,10 @@ func (s *Service) signIns(
 }
 
 // importAccounts keeps the configuration file's accounts in the store the
-// first time gpsu starts with this store. Hashes from files or from Vault
-// were read by now. gpsu warns at every start while the file still names
-// accounts. It ignores them after the import.
+// first time gpsu starts with this store. It records the import even when
+// the file names no account. Hashes from files or from Vault were read by
+// now. gpsu warns at every start while the file still names accounts. It
+// ignores them after the import.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -308,8 +309,8 @@ func (s *Service) signIns(
 // Returns:
 //   - error: a hash that does not parse, or a failed import.
 func (s *Service) importAccounts(ctx context.Context, local *config.Local, keep accounts.Importer) error {
-	if local == nil || len(local.Users) == 0 {
-		return nil
+	if local == nil {
+		local = &config.Local{Users: nil}
 	}
 
 	file := make([]accounts.FileAccount, 0, len(local.Users))
@@ -332,7 +333,9 @@ func (s *Service) importAccounts(ctx context.Context, local *config.Local, keep 
 		s.log.Info(ctx, "Imported local accounts from the configuration file", keyAccounts, added)
 	}
 
-	s.log.Warn(ctx, "gpsu ignores api.local.users. Manage local accounts in the web UI and remove the key")
+	if len(file) > 0 {
+		s.log.Warn(ctx, "gpsu ignores api.local.users. Manage local accounts in the web UI and remove the key")
+	}
 
 	return nil
 }

@@ -37,11 +37,21 @@ const (
 // Parameters:
 //   - set: the command's flag set.
 func (s *Serve) Bind(set *pflag.FlagSet) {
+	s.BindConfig(set)
+
+	set.BoolVar(&s.Observe, FlagObserve, false,
+		"decide and record fan speeds for every server without sending any fan command")
+}
+
+// BindConfig defines only --config on a flag set. A command that reads gpsu
+// serve's configuration without serving uses it.
+//
+// Parameters:
+//   - set: the command's flag set.
+func (s *Serve) BindConfig(set *pflag.FlagSet) {
 	s.set = set
 
 	set.StringVar(&s.Config, FlagConfig, config.DefaultConfigFile, "configuration file ($"+config.EnvConfig+")")
-	set.BoolVar(&s.Observe, FlagObserve, false,
-		"decide and record fan speeds for every server without sending any fan command")
 }
 
 // Resolve finds the configuration file and loads it. The flag wins over the

@@ -243,7 +243,7 @@ func (s *Page) linkOf(c fiber.Ctx, link accounts.Link, username, name, role stri
 	}
 
 	return usersUI.SetupLink{
-		URL:      strings.TrimSuffix(s.deps.PublicURL, "/") + "/auth/setup/" + link.Secret.Reveal(),
+		URL:      link.URL(s.deps.PublicURL),
 		Username: username, Name: name, Role: role, Expires: link.Expires.In(location).Format(linkExpiry),
 		Done: "/users",
 	}

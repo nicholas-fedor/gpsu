@@ -292,6 +292,64 @@ func TestOpenRefusesNewerSchema(t *testing.T) {
 	}
 }
 
+// TestOpenCurrent covers opening a database without migrating it. A missing
+// file and a database gpsu never set up are refused. So is one at another
+// schema. None of them is created or changed.
+func TestOpenCurrent(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			driver, source := database.driver, database.source(t)
+
+			if driver == DriverSQLite {
+				_, err := OpenCurrent(t.Context(), driver, source)
+				require.ErrorIs(t, err, ErrNoDatabase)
+
+				_, err = os.Stat(source)
+				require.ErrorIs(t, err, fs.ErrNotExist, "nothing is created")
+
+				require.NoError(t, os.MkdirAll(filepath.Dir(source), 0o750))
+				require.NoError(t, os.WriteFile(source, nil, 0o600))
+
+				_, err = OpenCurrent(t.Context(), driver, source)
+				require.ErrorIs(t, err, ErrNoDatabase)
+				require.NoError(t, os.Remove(source))
+			}
+
+			store, err := Open(t.Context(), driver, source)
+			require.NoError(t, err)
+			require.NoError(t, store.Close())
+
+			current, err := OpenCurrent(t.Context(), driver, source)
+			require.NoError(t, err)
+			assert.Positive(t, current.Schema())
+
+			// The version table changes through the open store. Neither Open
+			// nor OpenCurrent runs in between.
+			for _, step := range []struct {
+				want      error
+				statement string
+			}{
+				{ErrOlderSchema, "UPDATE schema_migrations SET version = 0 - version WHERE version = $1"},
+				{ErrNewerSchema, "UPDATE schema_migrations SET version = 99 WHERE version = 0 - $1"},
+			} {
+				require.NoError(t, current.exec(t.Context(), current.db, step.statement, current.Schema()))
+
+				_, err = OpenCurrent(t.Context(), driver, source)
+				require.ErrorIs(t, err, step.want)
+			}
+
+			require.NoError(t, current.Close())
+		})
+	}
+
+	_, err := OpenCurrent(t.Context(), "mysql", "")
+	require.ErrorIs(t, err, ErrDriver)
+}
+
 // TestOpenUnknownDriver covers a driver gpsu does not support.
 func TestOpenUnknownDriver(t *testing.T) {
 	t.Parallel()
