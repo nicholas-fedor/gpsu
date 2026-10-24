@@ -33,7 +33,7 @@ GPSU_TOKEN=gpsu_... gpsu status --server https://gpsu.example
 
 ## Servers
 
-`gpsu server` manages the servers gpsu controls. Only admins may. `list` shows each server and whether it runs. `add` adds one and starts its controller. `edit` changes one and restarts its controller. `remove` hands its fans back to the iDRAC and removes it. `show` writes its settings as YAML. `--file` reads them back. `test` reads its iDRAC over its controller's own session. [Servers](/configuration/servers/) describes every setting.
+`gpsu server` manages the servers gpsu controls. Only admins may. `list` shows each server and whether it runs. `add` adds one and starts its controller. `edit` changes one and restarts its controller. `remove` hands its fans back to the iDRAC and removes it. `show` lists every setting with the flag that sets it. `test` reads its iDRAC over its controller's own session. [Servers](/configuration/servers/) describes every setting.
 
 ```bash
 gpsu server add r730xd --host idrac.example --username gpsu --template balanced

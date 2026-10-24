@@ -77,9 +77,12 @@ gpsu server add r730xd --host 192.0.2.10 --username gpsu --template quiet < idra
 gpsu server list
 gpsu server test r730xd
 
-# Save every setting to a file. Edit it and apply it.
-gpsu server show r730xd > r730xd.yaml
-gpsu server edit r730xd --file r730xd.yaml`,
+# Show every setting. Raise r730xd's slowest fan speed.
+gpsu server show r730xd
+gpsu server edit r730xd --min-percent 15
+
+# Return it to the default.
+gpsu server edit r730xd --min-percent default`,
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			err := command.Help()
@@ -127,8 +130,8 @@ func add(deps *commandDeps) *cobra.Command {
 		Long: `Add a server and start its controller at once. A name has lowercase letters,
 digits, dots, dashes, and underscores. It stays as it was added.
 
-The host, the username, and the template are needed. They come from flags
-or from --file. Without --password-vault, gpsu asks for the BMC password.`,
+The host, the username, and the template are needed. Every other setting
+has a default. Without --password-vault, gpsu asks for the BMC password.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			edits, err := serverFlags.Resolve()
@@ -171,9 +174,14 @@ func edit(deps *commandDeps) *cobra.Command {
 hands the fans back to the iDRAC first. Settings gpsu would refuse change
 nothing.
 
-The flags change only what they name. --file replaces every setting. The
-other flags then apply over it. The sealed password stays unless --password
-asks for a new one.`,
+The flags change only what they name. A setting with a default returns to it
+with the value default. The sealed password stays unless --password asks for
+a new one.
+
+A sensor selector names a sensor by number, entity, instance, and name. One
+example is "entity=3,instance=1". gpsu server test lists each sensor with
+these fields. --cpu-sensor replaces every CPU selector. Repeat it for
+several.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			edits, err := serverFlags.Resolve()
@@ -271,9 +279,9 @@ Its readings and curves stay until they age out.`,
 func show(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "show NAME",
-		Short: "Write a server's settings as YAML",
-		Long: `Write a server's settings as YAML. The edit subcommand's --file reads them
-back. They never hold the password.`,
+		Short: "Show every setting of a server",
+		Long: `Show every setting of a server. Each row is named after the flag that sets
+it. A setting left at its default says so. The password never shows.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()

@@ -124,9 +124,7 @@ func (f *fakeAPI) requests() []string {
 	return append([]string(nil), f.calls...)
 }
 
-// serve returns the service and the config of a fake API. One of its files
-// holds a server's settings. Another does not. Any other name cannot be
-// read.
+// serve returns the service and the config of a fake API.
 //
 // Parameters:
 //   - t: the test.
@@ -145,26 +143,12 @@ func serve(t *testing.T, api *fakeAPI, passwords Passwords) (*Service, client.Co
 	base, err := url.Parse(server.URL)
 	require.NoError(t, err)
 
-	files := map[string]string{
-		"r730xd.yaml": "name: ignored\nhost: 192.0.2.10\nusername: root\ntemplate: balanced\nobserve: true\n",
-		"other.yaml":  "color: blue\n",
-	}
-
-	readFile := func(name string) ([]byte, error) {
-		text, ok := files[name]
-		if !ok {
-			return nil, errors.New("no such file")
-		}
-
-		return []byte(text), nil
-	}
-
-	return New(server.Client(), readFile, passwords), client.Config{Server: base, Tokens: client.Static("gpsu_secret")}
+	return New(server.Client(), passwords), client.Config{Server: base, Tokens: client.Static("gpsu_secret")}
 }
 
-// TestServiceAdd covers adding a server. Flags set its settings. Its
-// password is read and sent. A password in Vault needs none. A file's
-// settings apply under the flags. The name comes from the argument.
+// TestServiceAdd covers adding a server. The edits set its settings. Its
+// password is read and sent. A password in Vault needs none. The name comes
+// from the argument.
 func TestServiceAdd(t *testing.T) {
 	t.Parallel()
 
@@ -176,8 +160,9 @@ func TestServiceAdd(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, added.Sealed)
 
+	observe, other := true, "192.0.2.10"
 	_, err = service.Add(t.Context(), cfg, "r720", &Edits{
-		File: "r730xd.yaml", Template: &template,
+		Host: &other, Template: &template, Observe: &observe,
 		PasswordVault: &config.VaultSecret{Mount: "", Path: "gpsu/r720", Key: "password"},
 	})
 	require.NoError(t, err)
@@ -186,15 +171,15 @@ func TestServiceAdd(t *testing.T) {
 		`POST /api/v1/settings/servers {"password":"calvin","settings":{"limits":{},"name":"r730xd",` +
 			`"host":"idrac.example","username":"gpsu","template":"quiet","observe":false}}`,
 		`POST /api/v1/settings/servers {"settings":{"limits":{},"passwordVault":{"path":"gpsu/r720",` +
-			`"key":"password"},"name":"r720","host":"192.0.2.10","username":"root","template":"quiet",` +
+			`"key":"password"},"name":"r720","host":"192.0.2.10","username":"","template":"quiet",` +
 			`"observe":true}}`,
 	}, api.requests())
 	assert.Equal(t, 1, passwords.reads, "a password in Vault needs none")
 }
 
-// TestServiceEdit covers changing a server. Without a file, it starts from
-// the server's current settings and changes what the edits name. A new
-// password is read only when asked for.
+// TestServiceEdit covers changing a server. It starts from the server's
+// current settings and changes what the edits name. A setting returns to its
+// default. A new password is read only when asked for.
 func TestServiceEdit(t *testing.T) {
 	t.Parallel()
 
@@ -207,17 +192,17 @@ func TestServiceEdit(t *testing.T) {
 	assert.True(t, changed.Settings.Observe)
 	assert.Equal(t, "idrac.example", changed.Settings.Host, "what the edits leave stays")
 
-	_, err = service.Edit(t.Context(), cfg, "r730xd", &Edits{File: "r730xd.yaml", NewPassword: true})
+	_, err = service.Edit(t.Context(), cfg, "r730xd", &Edits{Hysteresis: &Value[float64]{Set: nil}, NewPassword: true})
 	require.NoError(t, err)
 	assert.Equal(t, 1, passwords.reads, "only the change that asks reads a password")
 
 	calls := api.requests()
-	require.Len(t, calls, 3)
+	require.Len(t, calls, 4)
 	assert.Equal(t, "GET /api/v1/settings/servers/r730xd ", calls[0])
 	assert.Contains(t, calls[1], `PUT /api/v1/settings/servers/r730xd {"settings":`)
 	assert.Contains(t, calls[1], `"hysteresis":1`)
-	assert.Contains(t, calls[2], `{"password":"hunter2","settings":`)
-	assert.Contains(t, calls[2], `"host":"192.0.2.10"`)
+	assert.Contains(t, calls[3], `{"password":"hunter2","settings":`)
+	assert.NotContains(t, calls[3], `"hysteresis"`, "the hysteresis returns to the template's")
 }
 
 // TestServiceReads covers listing, showing, testing, and removing.
@@ -243,21 +228,15 @@ func TestServiceReads(t *testing.T) {
 	assert.Equal(t, "DELETE /api/v1/settings/servers/r730xd ", api.requests()[3])
 }
 
-// TestServiceFails covers each failure. A file may be missing or not a
-// server's settings. A password may not be read. The API may refuse.
+// TestServiceFails covers each failure. A password may not be read. The API
+// may refuse.
 func TestServiceFails(t *testing.T) {
 	t.Parallel()
 
 	errTyped := errors.New("the passwords differ")
 	service, cfg := serve(t, &fakeAPI{}, &typed{err: errTyped, passwords: nil, reads: 0})
 
-	_, err := service.Add(t.Context(), cfg, "r730xd", &Edits{File: "missing.yaml"})
-	require.ErrorContains(t, err, "read missing.yaml")
-
-	_, err = service.Add(t.Context(), cfg, "r730xd", &Edits{File: "other.yaml"})
-	require.ErrorContains(t, err, "not a server's settings")
-
-	_, err = service.Add(t.Context(), cfg, "r730xd", &Edits{})
+	_, err := service.Add(t.Context(), cfg, "r730xd", &Edits{})
 	require.ErrorIs(t, err, errTyped)
 
 	_, err = service.Edit(t.Context(), cfg, "r730xd", &Edits{NewPassword: true})
@@ -265,9 +244,6 @@ func TestServiceFails(t *testing.T) {
 
 	_, err = service.Edit(t.Context(), cfg, "r720", &Edits{})
 	require.ErrorIs(t, err, client.ErrNotFound)
-
-	_, err = service.Edit(t.Context(), cfg, "r730xd", &Edits{File: "other.yaml"})
-	require.ErrorContains(t, err, "not a server's settings")
 
 	_, err = service.List(t.Context(), client.Config{Server: &url.URL{Scheme: "http", Host: "127.0.0.1:1"}, Tokens: cfg.Tokens})
 	require.ErrorIs(t, err, client.ErrUnreachable)

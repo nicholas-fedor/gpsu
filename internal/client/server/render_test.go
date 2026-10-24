@@ -7,12 +7,13 @@ import (
 	"bytes"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
@@ -55,20 +56,64 @@ r740    192.0.2.12     balanced  control  sealed    stopped
 	assert.Equal(t, "gpsu has no servers. Add one with gpsu server add.\n", out.String())
 }
 
-// TestWriteSettings covers a server's settings as YAML. They decode back
-// into the same settings.
+// TestWriteSettings covers every setting of a server. A setting at its
+// default says so. A setting of its own shows its value. A password in Vault
+// shows its key. The password itself never shows.
 func TestWriteSettings(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
 
-	require.NoError(t, WriteSettings(&out, &rest.ServerSettings{Settings: current}))
-	assert.Contains(t, out.String(), "host: idrac.example\n")
+	require.NoError(t, WriteSettings(&out, &rest.ServerSettings{Settings: current, Sealed: true, Running: true}))
+	assert.Equal(t, `name                 r730xd
+state                running
+host                 idrac.example
+username             gpsu
+password             sealed
+template             quiet
+mode                 control
+privilege            administrator (default)
+hysteresis           1 °C
+interval             5s (default)
+timeout              2s (default)
+cipher-suites        17,3 (default)
+min-percent          10% (default)
+max-percent          100% (default)
+max-fall-per-minute  30% (default)
+reassert-every       1m (default)
+handoff-hold         2m (default)
+handoff-after        1m (default)
+return-margin        3 °C (default)
+cpu-sensor           entity=3 (default)
+inlet-sensor         name=Inlet Temp (default)
+exhaust-sensor       name=Exhaust Temp (default)
+`, out.String())
 
-	var read config.Server
+	number, entity := uint8(14), uint8(3)
+	own := config.Server{
+		Name: "lab", Host: "192.0.2.10", Username: "root", Template: "balanced", Privilege: "user", Observe: true,
+		PasswordVault: &config.VaultSecret{Mount: "kv", Path: "gpsu/lab", Key: "password"},
+		Interval:      new(90 * time.Second), Timeout: new(5 * time.Second), CipherSuites: []uint8{3},
+		Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(time.Hour)},
+		Sensors: &control.Sensors{
+			CPUs:  []control.Selector{{Number: &number}, {Entity: &entity, Instance: new(uint8(2))}},
+			Inlet: control.Selector{Name: "Ambient"},
+		},
+	}
 
-	require.NoError(t, util.DecodeYAML(out.Bytes(), &read))
-	assert.Equal(t, current, read)
+	out.Reset()
+	require.NoError(t, WriteSettings(&out, &rest.ServerSettings{Settings: own, Problem: "refused"}))
+
+	for _, row := range []string{
+		"state                stopped: refused\n", "password             Vault kv/gpsu/lab#password\n",
+		"mode                 observe\n", "privilege            user\n", "hysteresis           the template's\n",
+		"interval             1m30s\n", "timeout              5s\n", "cipher-suites        3\n",
+		"min-percent          15%\n", "handoff-hold         1h\n", "max-percent          100% (default)\n",
+		"cpu-sensor           number=14 · entity=3,instance=2\n", "inlet-sensor         name=Ambient\n",
+		"exhaust-sensor       none\n",
+	} {
+		assert.Contains(t, out.String(), row)
+	}
 }
 
 // TestWriteCheck covers a test's report. The sensors gpsu reads show their
@@ -124,5 +169,6 @@ func TestWriteFails(t *testing.T) {
 	require.ErrorIs(t, WriteList(failingWriter{}, nil), errWrite)
 	require.ErrorIs(t, WriteList(failingWriter{}, []rest.ServerSettings{{Settings: current}}), errWrite)
 	require.ErrorIs(t, WriteSettings(failingWriter{}, &rest.ServerSettings{Settings: current}), errWrite)
+	require.ErrorIs(t, WriteChanged(failingWriter{}, &rest.ServerSettings{Settings: current}), errWrite)
 	require.ErrorIs(t, WriteCheck(failingWriter{}, &rest.ServerCheck{}), errWrite)
 }

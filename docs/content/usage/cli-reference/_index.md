@@ -54,7 +54,7 @@ gpsu [command]
 | [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its controller |
 | [gpsu server list](/usage/cli-reference/server/list/) | List the servers and whether each runs |
 | [gpsu server remove](/usage/cli-reference/server/remove/) | Hand a server's fans back to the iDRAC and remove it |
-| [gpsu server show](/usage/cli-reference/server/show/) | Write a server's settings as YAML |
+| [gpsu server show](/usage/cli-reference/server/show/) | Show every setting of a server |
 | [gpsu server test](/usage/cli-reference/server/test/) | Read a server's BMC and show the sensors gpsu reads |
 | [gpsu status](/usage/cli-reference/status/) | Show who controls each server's fans and their latest readings |
 | [gpsu version](/usage/cli-reference/version/) | Print version |

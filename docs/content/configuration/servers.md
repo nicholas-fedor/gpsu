@@ -36,40 +36,25 @@ gpsu server add r730xd --host idrac.example --username gpsu --template balanced 
 | `hysteresis` | `--hysteresis` | Degrees the control temperature must move before the curve follows it. It applies over the template's own. |
 | `privilege` | `--privilege` | The iDRAC privilege to log in with: `user`, `operator`, or the default `administrator` |
 | `observe` | `--observe` | Decide and record fan speeds without sending them |
-| `interval` | | The time between control ticks with a default of `5s` |
-| `limits` | | Overrides of the [hard limits](/configuration/limits/) field by field |
-| `sensors` | | The temperature sensors to read in place of the defaults |
-| `cipherSuites` | | The IPMI cipher suites to propose in order of preference with a default of `[17, 3]` |
-| `timeout` | | The longest one exchange with the iDRAC may take |
+| `interval` | `--interval` | The time between control ticks with a default of `5s` |
+| `timeout` | `--timeout` | The longest one exchange with the iDRAC may take with a default of `2s` |
+| `cipherSuites` | `--cipher-suites` | The IPMI cipher suites to propose in order of preference with a default of `17,3` |
+| `limits` | `--min-percent` and others | Overrides of the [hard limits](/configuration/limits/) field by field |
+| `sensors` | `--cpu-sensor`, `--inlet-sensor`, `--exhaust-sensor` | The temperature sensors to read in place of the defaults |
 
-A setting without a flag comes from a YAML file. `gpsu server show` writes a server's settings in that form. `--file` reads them back. Its flags then apply over the file.
+The first column names each setting in the [API](/api/#servers). `gpsu server show` lists every setting of a server with its flag. It says which ones are at their default. A setting with a default returns to it with the value `default`:
 
 ```bash
-gpsu server show r730xd > r730xd.yaml
-gpsu server edit r730xd --file r730xd.yaml
-```
-
-```yaml
-name: r730xd
-host: idrac.example
-username: gpsu
-template: balanced
-hysteresis: 1
-interval: 5s
-limits:
-  minPercent: 15
-sensors:
-  cpus:
-    - {entity: 3}
-  inlet: {name: Inlet Temp}
-  exhaust: {number: 1}
+gpsu server show r730xd
+gpsu server edit r730xd --hysteresis 1 --min-percent 15
+gpsu server edit r730xd --min-percent default
 ```
 
 `gpsu server edit` changes only what its flags name. The old controller hands the fans back to the iDRAC before the new one starts. Settings gpsu would refuse change nothing. `gpsu server remove` hands the fans back to the iDRAC and removes the server. Its readings and curves stay until they age out.
 
 ## Passwords
 
-A server's password is sealed in gpsu's database or named in Vault. `--password-vault gpsu/r730xd#password` names the key `password` of the secret `gpsu/r730xd`. Its mount is `secret`. A file's `passwordVault: {mount: kv, path: gpsu/r730xd, key: password}` names another mount.
+A server's password is sealed in gpsu's database or named in Vault. `--password-vault gpsu/r730xd#password` names the key `password` of the secret `gpsu/r730xd`. Its mount is `secret`. `--password-vault kv:gpsu/r730xd#password` names the mount `kv` instead.
 
 `gpsu server edit r730xd --password` asks for a new password and seals it. A password in Vault rotates in Vault. gpsu reads it again at every login. A rotation therefore reaches the next login without a restart.
 
@@ -90,7 +75,15 @@ A template's curve is where a server's curve starts. [Curves](/usage/curves/) sh
 
 ## Sensors
 
-By default gpsu reads every processor temperature, "Inlet Temp", and "Exhaust Temp". That suits a 13th generation PowerEdge. `sensors` selects others. A selector matches by any of `number`, `name`, `entity`, and `instance`. Every field it sets must match. A CPU selector may match several sensors. `gpsu server test` and `gpsu probe` list each sensor with these fields.
+By default gpsu reads every processor temperature, "Inlet Temp", and "Exhaust Temp". That suits a 13th generation PowerEdge. The sensor flags select others. A selector matches by any of `number`, `name`, `entity`, and `instance`. Every field it sets must match. A CPU selector may match several sensors. `gpsu server test` and `gpsu probe` list each sensor with these fields.
+
+```bash
+gpsu server edit r730xd --cpu-sensor entity=3 --inlet-sensor "name=Inlet Temp" --exhaust-sensor number=1
+gpsu server edit r730xd --exhaust-sensor none
+gpsu server edit r730xd --default-sensors
+```
+
+A selector lists its fields as `key=value` pairs joined by commas. A name comes last and may hold commas of its own. `--cpu-sensor` replaces every CPU selector. Repeat it for several. `none` reads no inlet or exhaust. `--default-sensors` returns every selector to its default. In the API, `sensors` holds `cpus`, `inlet`, and `exhaust`. Each selector there is an object of the same fields such as `{"entity": 3}`.
 
 ## Observe mode
 

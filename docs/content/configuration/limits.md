@@ -4,27 +4,22 @@ description: The limits around every fan speed and what happens at a temperature
 weight: 2
 ---
 
-The hard limits come from each server's settings only. Learning never changes them. Neither does a curve or an override. A server's `limits` overrides them field by field. They come from the YAML file `gpsu server edit --file` reads:
+The hard limits come from each server's settings only. Learning never changes them. Neither does a curve or an override. Each server overrides them limit by limit with `gpsu server edit`. The value `default` returns a limit to its default:
 
-```yaml
-name: r730xd
-host: idrac.example
-username: gpsu
-template: balanced
-limits:
-  minPercent: 15
-  maxFallPerMinute: 20
+```bash
+gpsu server edit r730xd --min-percent 15 --max-fall-per-minute 20
+gpsu server edit r730xd --min-percent default
 ```
 
-| Limit | Default | Purpose |
-|---|---|---|
-| `minPercent` | `10` | The slowest fan speed gpsu sets |
-| `maxPercent` | `100` | The fastest fan speed gpsu sets |
-| `maxFallPerMinute` | `30` | The most the fan speed falls in a minute in percent. Rises are never limited. |
-| `reassertEvery` | `1m` | How often gpsu sends the current command again |
-| `handoffHold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
-| `handoffAfter` | `1m` | How long the fans run below 100 % at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
-| `returnMargin` | `3` | How many degrees below its limit the control temperature must fall before the curve takes over again |
+| Limit | Flag | Default | Purpose |
+|---|---|---|---|
+| `minPercent` | `--min-percent` | `10` | The slowest fan speed gpsu sets |
+| `maxPercent` | `--max-percent` | `100` | The fastest fan speed gpsu sets |
+| `maxFallPerMinute` | `--max-fall-per-minute` | `30` | The most the fan speed falls in a minute in percent. Rises are never limited. |
+| `reassertEvery` | `--reassert-every` | `1m` | How often gpsu sends the current command again |
+| `handoffHold` | `--handoff-hold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
+| `handoffAfter` | `--handoff-after` | `1m` | How long the fans run below 100 % at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
+| `returnMargin` | `--return-margin` | `3` | How many degrees below its limit the control temperature must fall before the curve takes over again |
 
 ## At a temperature limit
 

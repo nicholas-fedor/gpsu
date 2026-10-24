@@ -1,14 +1,14 @@
 ---
 title: "gpsu server show"
 linkTitle: "show"
-description: "Write a server's settings as YAML"
+description: "Show every setting of a server"
 type: docs
 ---
 
-Write a server's settings as YAML
+Show every setting of a server
 
-Write a server's settings as YAML. The edit subcommand's --file reads them
-back. They never hold the password.
+Show every setting of a server. Each row is named after the flag that sets
+it. A setting left at its default says so. The password never shows.
 
 ## Usage
 

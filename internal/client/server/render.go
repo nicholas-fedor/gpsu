@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
-	"go.yaml.in/yaml/v4"
-
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
@@ -134,27 +135,185 @@ func WriteRemoved(out io.Writer, name string) error {
 	return writeLine(out, "Removed "+name+". The iDRAC controls its fans.")
 }
 
-// WriteSettings writes a server's settings as YAML. The edit command's
-// --file reads them back.
+// WriteSettings writes every setting of a server, one per row. Each row is
+// named after the flag that sets it. A setting left at its default says so.
 //
 // Parameters:
 //   - out: where it goes.
 //   - server: the server.
 //
 // Returns:
-//   - error: a failure to encode or write.
+//   - error: a failure to write.
 func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
-	data, err := yaml.Marshal(server.Settings)
-	if err != nil {
-		return fmt.Errorf("encode the settings: %w", err)
+	settings := &server.Settings
+	defaults := config.DefaultLimits()
+	limits := &settings.Limits
+
+	mode := "control"
+	if settings.Observe {
+		mode = "observe"
 	}
 
-	_, err = out.Write(data)
-	if err != nil {
-		return fmt.Errorf("write: %w", err)
+	password := "sealed"
+
+	if vault := settings.PasswordVault; vault != nil {
+		ref := vault.Ref()
+
+		password = "Vault " + ref.Mount + "/" + ref.Path + "#" + ref.Key
 	}
 
-	return nil
+	privilege := settings.Privilege
+	if privilege == "" {
+		privilege = "administrator (default)"
+	}
+
+	sensors, sensorsDefault := control.DefaultSensors(), " (default)"
+	if settings.Sensors != nil {
+		sensors, sensorsDefault = *settings.Sensors, ""
+	}
+
+	rows := [][2]string{
+		{"name", settings.Name},
+		{"state", stateLabel(server)},
+		{"host", settings.Host},
+		{"username", settings.Username},
+		{"password", password},
+		{"template", settings.Template},
+		{"mode", mode},
+		{"privilege", privilege},
+		{"hysteresis", orDefault(settings.Hysteresis, "the template's", degrees)},
+		{"interval", orDefault(settings.Interval, duration(config.DefaultInterval)+" (default)", duration)},
+		{"timeout", orDefault(settings.Timeout, duration(config.DefaultTimeout)+" (default)", duration)},
+		{"cipher-suites", suites(settings.CipherSuites)},
+		{"min-percent", orDefault(limits.MinPercent, percent(defaults.MinPercent)+" (default)", percent)},
+		{"max-percent", orDefault(limits.MaxPercent, percent(defaults.MaxPercent)+" (default)", percent)},
+		{"max-fall-per-minute", orDefault(limits.MaxFallPerMinute,
+			percent(defaults.MaxFallPerMinute)+" (default)", percent)},
+		{"reassert-every", orDefault(limits.ReassertEvery, duration(defaults.ReassertEvery)+" (default)", duration)},
+		{"handoff-hold", orDefault(limits.HandoffHold, duration(defaults.HandoffHold)+" (default)", duration)},
+		{"handoff-after", orDefault(limits.HandoffAfter, duration(defaults.HandoffAfter)+" (default)", duration)},
+		{"return-margin", orDefault(limits.ReturnMargin, degrees(defaults.ReturnMargin)+" (default)", degrees)},
+		{"cpu-sensor", selectors(sensors.CPUs) + sensorsDefault},
+		{"inlet-sensor", selectorText(sensors.Inlet) + sensorsDefault},
+		{"exhaust-sensor", selectorText(sensors.Exhaust) + sensorsDefault},
+	}
+
+	var text strings.Builder
+
+	for _, row := range rows {
+		text.WriteString(row[0] + "\t" + row[1] + "\n")
+	}
+
+	return writeTable(out, text.String())
+}
+
+// degrees formats a temperature difference.
+//
+// Parameters:
+//   - value: the degrees.
+//
+// Returns:
+//   - string: the degrees such as "1 °C".
+func degrees(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64) + " °C"
+}
+
+// duration formats a duration without trailing zero units.
+//
+// Parameters:
+//   - value: the duration.
+//
+// Returns:
+//   - string: the duration such as "2m" or "1m30s".
+func duration(value time.Duration) string {
+	text := value.String()
+
+	for _, zero := range []string{"m0s", "h0m"} {
+		if strings.HasSuffix(text, zero) {
+			text = strings.TrimSuffix(text, zero[1:])
+		}
+	}
+
+	return text
+}
+
+// orDefault formats a setting, or says what its default is.
+//
+// Parameters:
+//   - value: the setting, or nil for its default.
+//   - fallback: what to show for the default.
+//   - format: formats a set value.
+//
+// Returns:
+//   - string: the setting.
+func orDefault[T any](value *T, fallback string, format func(T) string) string {
+	if value == nil {
+		return fallback
+	}
+
+	return format(*value)
+}
+
+// percent formats a fan speed in percent.
+//
+// Parameters:
+//   - value: the percent.
+//
+// Returns:
+//   - string: the percent such as "10%".
+func percent(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64) + "%"
+}
+
+// selectorText formats a selector.
+//
+// Parameters:
+//   - selector: the selector.
+//
+// Returns:
+//   - string: the selector, or "none" for one that reads nothing.
+func selectorText(selector control.Selector) string {
+	if selector.IsZero() {
+		return "none"
+	}
+
+	return selector.String()
+}
+
+// selectors formats the CPU selectors. Each one is its own --cpu-sensor.
+//
+// Parameters:
+//   - list: the selectors.
+//
+// Returns:
+//   - string: the selectors joined by " · ".
+func selectors(list []control.Selector) string {
+	texts := make([]string, 0, len(list))
+	for _, selector := range list {
+		texts = append(texts, selectorText(selector))
+	}
+
+	return strings.Join(texts, " · ")
+}
+
+// suites formats the cipher suites.
+//
+// Parameters:
+//   - list: the suites, or nil for the default.
+//
+// Returns:
+//   - string: the suites such as "17,3 (default)".
+func suites(list []uint8) string {
+	if list == nil {
+		return config.DefaultCipherSuites + " (default)"
+	}
+
+	texts := make([]string, 0, len(list))
+	for _, suite := range list {
+		texts = append(texts, strconv.Itoa(int(suite)))
+	}
+
+	return strings.Join(texts, ",")
 }
 
 // roleLabel names a sensor's role for the table.

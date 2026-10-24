@@ -89,48 +89,48 @@ type StoreSettings struct {
 // left out take their defaults. They never hold a password.
 type Server struct {
 	// Limits override the default hard limits field by field.
-	Limits LimitOverrides `json:"limits" yaml:"limits"`
+	Limits LimitOverrides `json:"limits"`
 
 	// Timeout bounds one attempt of one exchange with the BMC.
-	Timeout *time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
+	Timeout *time.Duration `json:"timeout,omitempty"`
 
 	// Sensors select the temperatures. When set, it replaces the defaults
 	// as a whole.
-	Sensors *control.Sensors `json:"sensors,omitempty" yaml:"sensors,omitempty"`
+	Sensors *control.Sensors `json:"sensors,omitempty"`
 
 	// Interval is the time between control ticks.
-	Interval *time.Duration `json:"interval,omitempty" yaml:"interval,omitempty"`
+	Interval *time.Duration `json:"interval,omitempty"`
 
 	// Hysteresis overrides the template's [control.Policy.Hysteresis].
-	Hysteresis *float64 `json:"hysteresis,omitempty" yaml:"hysteresis,omitempty"`
+	Hysteresis *float64 `json:"hysteresis,omitempty"`
 
 	// PasswordVault names the BMC password's key in Vault. Without it, gpsu
 	// keeps the password sealed in its database.
-	PasswordVault *VaultSecret `json:"passwordVault,omitempty" yaml:"passwordVault,omitempty"`
+	PasswordVault *VaultSecret `json:"passwordVault,omitempty"`
 
 	// Name identifies the server for its whole life.
-	Name string `json:"name" yaml:"name"`
+	Name string `json:"name"`
 
 	// Host is the BMC's address with an optional port.
-	Host string `json:"host" yaml:"host"`
+	Host string `json:"host"`
 
 	// Username is the BMC user name.
-	Username string `json:"username" yaml:"username"`
+	Username string `json:"username"`
 
 	// Template names the built-in policy the server starts from.
-	Template string `json:"template" yaml:"template"`
+	Template string `json:"template"`
 
 	// Privilege is the session privilege level. It is "user", "operator", or
 	// "administrator". The default is "administrator". Fan commands need
 	// administrator. A lower level suits only a server in observe mode.
-	Privilege string `json:"privilege,omitempty" yaml:"privilege,omitempty"`
+	Privilege string `json:"privilege,omitempty"`
 
 	// CipherSuites are the cipher suites to propose. The most preferred comes
 	// first.
-	CipherSuites []uint8 `json:"cipherSuites,omitempty" yaml:"cipherSuites,omitempty"`
+	CipherSuites []uint8 `json:"cipherSuites,omitempty"`
 
 	// Observe decides and records without sending any fan command.
-	Observe bool `json:"observe" yaml:"observe"`
+	Observe bool `json:"observe"`
 }
 
 // besideSettings are the resolved settings of what runs beside the controllers.
@@ -151,25 +151,25 @@ type besideSettings struct {
 // LimitOverrides override the default hard limits field by field.
 type LimitOverrides struct {
 	// ReassertEvery overrides [control.Limits.ReassertEvery].
-	ReassertEvery *time.Duration `json:"reassertEvery,omitempty" yaml:"reassertEvery,omitempty"`
+	ReassertEvery *time.Duration `json:"reassertEvery,omitempty"`
 
 	// HandoffHold overrides [control.Limits.HandoffHold].
-	HandoffHold *time.Duration `json:"handoffHold,omitempty" yaml:"handoffHold,omitempty"`
+	HandoffHold *time.Duration `json:"handoffHold,omitempty"`
 
 	// HandoffAfter overrides [control.Limits.HandoffAfter].
-	HandoffAfter *time.Duration `json:"handoffAfter,omitempty" yaml:"handoffAfter,omitempty"`
+	HandoffAfter *time.Duration `json:"handoffAfter,omitempty"`
 
 	// MinPercent overrides [control.Limits.MinPercent].
-	MinPercent *float64 `json:"minPercent,omitempty" yaml:"minPercent,omitempty"`
+	MinPercent *float64 `json:"minPercent,omitempty"`
 
 	// MaxPercent overrides [control.Limits.MaxPercent].
-	MaxPercent *float64 `json:"maxPercent,omitempty" yaml:"maxPercent,omitempty"`
+	MaxPercent *float64 `json:"maxPercent,omitempty"`
 
 	// MaxFallPerMinute overrides [control.Limits.MaxFallPerMinute].
-	MaxFallPerMinute *float64 `json:"maxFallPerMinute,omitempty" yaml:"maxFallPerMinute,omitempty"`
+	MaxFallPerMinute *float64 `json:"maxFallPerMinute,omitempty"`
 
 	// ReturnMargin overrides [control.Limits.ReturnMargin].
-	ReturnMargin *float64 `json:"returnMargin,omitempty" yaml:"returnMargin,omitempty"`
+	ReturnMargin *float64 `json:"returnMargin,omitempty"`
 }
 
 // Default hard limits.

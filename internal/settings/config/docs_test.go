@@ -21,14 +21,14 @@ import (
 var docsContent = filepath.Join("..", "..", "..", "docs", "content")
 
 // TestDocsNameEveryKey covers the documentation site against the
-// configuration file and a server's settings. Every key either accepts must
-// appear on some page.
+// configuration file and a server's settings in the API. Every key either
+// accepts must appear on some page.
 func TestDocsNameEveryKey(t *testing.T) {
 	t.Parallel()
 
 	docs := readDocs(t)
-	keys := yamlKeys(reflect.TypeFor[File](), map[reflect.Type]bool{})
-	maps.Copy(keys, yamlKeys(reflect.TypeFor[Server](), map[reflect.Type]bool{}))
+	keys := tagKeys(reflect.TypeFor[File](), "yaml", map[reflect.Type]bool{})
+	maps.Copy(keys, tagKeys(reflect.TypeFor[Server](), "json", map[reflect.Type]bool{}))
 	require.Greater(t, len(keys), 90, "the walk misses the nested settings")
 
 	for key := range keys {
@@ -98,15 +98,17 @@ func readDocs(t *testing.T) string {
 	return docs.String()
 }
 
-// yamlKeys returns the YAML keys of a type and of every type it holds.
+// tagKeys returns the keys a struct tag names in a type and in every type it
+// holds.
 //
 // Parameters:
 //   - typ: the type.
+//   - tag: the struct tag such as "yaml".
 //   - seen: the types already walked.
 //
 // Returns:
 //   - map[string]bool: the keys.
-func yamlKeys(typ reflect.Type, seen map[reflect.Type]bool) map[string]bool {
+func tagKeys(typ reflect.Type, tag string, seen map[reflect.Type]bool) map[string]bool {
 	keys := map[string]bool{}
 
 	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice || typ.Kind() == reflect.Map {
@@ -120,12 +122,12 @@ func yamlKeys(typ reflect.Type, seen map[reflect.Type]bool) map[string]bool {
 	seen[typ] = true
 
 	for field := range typ.Fields() {
-		name, _, _ := strings.Cut(field.Tag.Get("yaml"), ",")
+		name, _, _ := strings.Cut(field.Tag.Get(tag), ",")
 		if name != "" && name != "-" {
 			keys[name] = true
 		}
 
-		for key := range yamlKeys(field.Type, seen) {
+		for key := range tagKeys(field.Type, tag, seen) {
 			keys[key] = true
 		}
 	}

@@ -15,7 +15,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // TestLimitOverridesApply covers that only the fields set change.
@@ -94,33 +93,21 @@ func TestServerResolveMinimal(t *testing.T) {
 func TestServerResolveFull(t *testing.T) {
 	t.Parallel()
 
-	var server Server
-
-	err := util.DecodeYAML([]byte(`name: lab
-host: 192.0.2.10:6230
-username: admin
-cipherSuites: [3]
-privilege: User
-timeout: 5s
-interval: 30s
-hysteresis: 2
-observe: true
-template: balanced
-passwordVault: {path: gpsu/lab, key: password}
-sensors:
-  cpus: [{number: 14}]
-  inlet: {name: Ambient}
-limits:
-  minPercent: 20
-  handoffHold: 5m
-  handoffAfter: 0s
-`), &server)
-	require.NoError(t, err)
+	number := uint8(14)
+	server := Server{
+		Name: "lab", Host: "192.0.2.10:6230", Username: "admin", CipherSuites: []uint8{3}, Privilege: "User",
+		Timeout: new(5 * time.Second), Interval: new(30 * time.Second), Hysteresis: new(2.0), Observe: true,
+		Template: "balanced", PasswordVault: &VaultSecret{Mount: "", Path: "gpsu/lab", Key: "password"},
+		Sensors: &control.Sensors{
+			CPUs: []control.Selector{{Number: &number}}, Inlet: control.Selector{Name: "Ambient"},
+			Exhaust: control.Selector{},
+		},
+		Limits: LimitOverrides{MinPercent: new(20.0), HandoffHold: new(5 * time.Minute), HandoffAfter: new(time.Duration(0))},
+	}
 
 	target, err := server.Resolve(fixedPassword("p"), false)
 	require.NoError(t, err)
 
-	number := uint8(14)
 	limits := DefaultLimits()
 	limits.MinPercent, limits.HandoffHold, limits.HandoffAfter = 20, 5*time.Minute, 0
 

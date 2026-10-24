@@ -86,7 +86,7 @@ func TestServerCommands(t *testing.T) {
 		args []string
 	}{
 		{args: []string{"list"}, want: "r730xd  idrac.example"},
-		{args: []string{"show", "r730xd"}, want: "host: idrac.example\n"},
+		{args: []string{"show", "r730xd"}, want: "idrac.example"},
 		{args: []string{"add", "r730xd", "--host", host, "--template", template}, want: "Added r730xd."},
 		{args: []string{"edit", "r730xd", "--observe", "--password"}, want: "Changed r730xd."},
 		{args: []string{"test", "r730xd"}, want: "Firmware"},

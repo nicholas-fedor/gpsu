@@ -107,7 +107,7 @@ func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Depen
 		Loginer:     login.New(store, nil),
 		Changer:     mode.New(nil),
 		Curves:      curve.New(nil, os.ReadFile),
-		Servers:     serverClient.New(nil, os.ReadFile, input),
+		Servers:     serverClient.New(nil, input),
 		Hasher:      input,
 		LookupEnv:   lookupEnv,
 		ReadFile:    os.ReadFile,

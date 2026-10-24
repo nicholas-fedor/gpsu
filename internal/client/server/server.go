@@ -12,7 +12,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
@@ -105,49 +104,10 @@ type Passwords interface {
 	Read() (secret.Secret, error)
 }
 
-// ReadFile reads a whole file like [os.ReadFile] does.
-type ReadFile = func(name string) ([]byte, error)
-
-// Edits are what a command sets of a server's settings. A nil field stays as
-// it is.
-type Edits struct {
-	// Host is the BMC's address, or nil.
-	Host *string
-
-	// Username is the BMC user name, or nil.
-	Username *string
-
-	// Template is the policy the server starts from, or nil.
-	Template *string
-
-	// Privilege is the session privilege level, or nil.
-	Privilege *string
-
-	// Hysteresis overrides the template's hysteresis, or is nil.
-	Hysteresis *float64
-
-	// Observe sets observe mode, or is nil.
-	Observe *bool
-
-	// PasswordVault names the password's key in Vault, or is nil.
-	PasswordVault *config.VaultSecret
-
-	// File is a YAML file of every setting, or "". Its settings replace the
-	// server's. The other fields apply over them.
-	File string
-
-	// NewPassword asks for a new password when a change keeps the server's
-	// password otherwise.
-	NewPassword bool
-}
-
 // Service manages servers over the API.
 type Service struct {
 	// http sends the requests.
 	http *http.Client
-
-	// readFile reads the settings files.
-	readFile ReadFile
 
 	// passwords reads the BMC passwords.
 	passwords Passwords
@@ -162,13 +122,12 @@ var _ Servers = (*Service)(nil)
 //
 // Parameters:
 //   - httpClient: sends the requests, or nil for the client's default.
-//   - readFile: reads the settings files.
 //   - passwords: reads the BMC passwords.
 //
 // Returns:
 //   - *Service: the service.
-func New(httpClient *http.Client, readFile ReadFile, passwords Passwords) *Service {
-	return &Service{http: httpClient, readFile: readFile, passwords: passwords}
+func New(httpClient *http.Client, passwords Passwords) *Service {
+	return &Service{http: httpClient, passwords: passwords}
 }
 
 // Add adds a server. Without a key in Vault, it reads the password the user
@@ -182,19 +141,17 @@ func New(httpClient *http.Client, readFile ReadFile, passwords Passwords) *Servi
 //
 // Returns:
 //   - rest.ServerSettings: the server added.
-//   - error: a file that is not a server, a password not read, or a change
-//     gpsu refuses.
+//   - error: a password not read, or a change gpsu refuses.
 func (s *Service) Add(
 	ctx context.Context, cfg client.Config, name string, edits *Edits,
 ) (rest.ServerSettings, error) {
 	var settings config.Server
 
-	err := s.apply(&settings, name, edits)
-	if err != nil {
-		return rest.ServerSettings{}, err
-	}
+	edits.apply(&settings, name)
 
 	change := rest.ServerChange{Password: "", Settings: settings}
+
+	var err error
 
 	if settings.PasswordVault == nil {
 		change.Password, err = s.password()
@@ -213,8 +170,9 @@ func (s *Service) Add(
 	return added, nil
 }
 
-// Edit changes a server's settings. Without a file, it starts from the
-// server's current settings. It reads a new password only when asked.
+// Edit changes a server's settings. It starts from the server's current
+// settings and changes what the edits name. It reads a new password only
+// when asked.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -224,26 +182,17 @@ func (s *Service) Add(
 //
 // Returns:
 //   - rest.ServerSettings: the server changed.
-//   - error: a file that is not a server, a password not read, or a change
-//     gpsu refuses.
+//   - error: a password not read, or a change gpsu refuses.
 func (s *Service) Edit(
 	ctx context.Context, cfg client.Config, name string, edits *Edits,
 ) (rest.ServerSettings, error) {
-	var settings config.Server
-
-	if edits.File == "" {
-		current, err := s.Show(ctx, cfg, name)
-		if err != nil {
-			return rest.ServerSettings{}, err
-		}
-
-		settings = current.Settings
-	}
-
-	err := s.apply(&settings, name, edits)
+	current, err := s.Show(ctx, cfg, name)
 	if err != nil {
 		return rest.ServerSettings{}, err
 	}
+
+	settings := current.Settings
+	edits.apply(&settings, name)
 
 	change := rest.ServerChange{Password: "", Settings: settings}
 
@@ -342,61 +291,6 @@ func (s *Service) Test(ctx context.Context, cfg client.Config, name string) (res
 	}
 
 	return check, nil
-}
-
-// apply applies edits to settings. A file's settings replace them first.
-//
-// Parameters:
-//   - settings: the settings to change.
-//   - name: the server's name. It stays as given.
-//   - edits: what changes.
-//
-// Returns:
-//   - error: a file that cannot be read or is not a server.
-func (s *Service) apply(settings *config.Server, name string, edits *Edits) error {
-	if edits.File != "" {
-		data, err := s.readFile(edits.File)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", edits.File, err)
-		}
-
-		*settings = config.Server{}
-
-		err = util.DecodeYAML(data, settings)
-		if err != nil {
-			return fmt.Errorf("%s is not a server's settings: %w", edits.File, err)
-		}
-	}
-
-	for _, field := range []struct {
-		edit   *string
-		target *string
-	}{
-		{edit: edits.Host, target: &settings.Host},
-		{edit: edits.Username, target: &settings.Username},
-		{edit: edits.Template, target: &settings.Template},
-		{edit: edits.Privilege, target: &settings.Privilege},
-	} {
-		if field.edit != nil {
-			*field.target = *field.edit
-		}
-	}
-
-	if edits.Hysteresis != nil {
-		settings.Hysteresis = edits.Hysteresis
-	}
-
-	if edits.Observe != nil {
-		settings.Observe = *edits.Observe
-	}
-
-	if edits.PasswordVault != nil {
-		settings.PasswordVault = edits.PasswordVault
-	}
-
-	settings.Name = name
-
-	return nil
 }
 
 // password reads the BMC password.

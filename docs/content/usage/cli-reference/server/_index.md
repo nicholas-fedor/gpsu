@@ -35,9 +35,12 @@ gpsu server add r730xd --host 192.0.2.10 --username gpsu --template quiet < idra
 gpsu server list
 gpsu server test r730xd
 
-# Save every setting to a file. Edit it and apply it.
-gpsu server show r730xd > r730xd.yaml
-gpsu server edit r730xd --file r730xd.yaml
+# Show every setting. Raise r730xd's slowest fan speed.
+gpsu server show r730xd
+gpsu server edit r730xd --min-percent 15
+
+# Return it to the default.
+gpsu server edit r730xd --min-percent default
 ```
 
 ## Commands
@@ -48,7 +51,7 @@ gpsu server edit r730xd --file r730xd.yaml
 | [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its controller |
 | [gpsu server list](/usage/cli-reference/server/list/) | List the servers and whether each runs |
 | [gpsu server remove](/usage/cli-reference/server/remove/) | Hand a server's fans back to the iDRAC and remove it |
-| [gpsu server show](/usage/cli-reference/server/show/) | Write a server's settings as YAML |
+| [gpsu server show](/usage/cli-reference/server/show/) | Show every setting of a server |
 | [gpsu server test](/usage/cli-reference/server/test/) | Read a server's BMC and show the sensors gpsu reads |
 
 ## Flags

@@ -58,3 +58,34 @@ func TestSensorsRoles(t *testing.T) {
 
 	assert.Equal(t, []Role{RoleInlet, "", RoleCPU, RoleCPU, RoleExhaust, "", ""}, DefaultSensors().Roles(sensors))
 }
+
+// TestParseSelector covers each field and their combination. A name may hold
+// commas. The text round trips through String. Hex numbers read too.
+func TestParseSelector(t *testing.T) {
+	t.Parallel()
+
+	four, three, one := uint8(4), uint8(3), uint8(1)
+
+	for text, want := range map[string]Selector{
+		"number=4":                {Number: &four},
+		"number=0x04":             {Number: &four},
+		"entity=3, instance=1":    {Entity: &three, Instance: &one},
+		"name=Inlet Temp":         {Name: "Inlet Temp"},
+		"entity=3,name=Temp, CPU": {Entity: &three, Name: "Temp, CPU"},
+	} {
+		selector, err := ParseSelector(text)
+		require.NoError(t, err, text)
+		assert.Equal(t, want, selector, text)
+
+		again, err := ParseSelector(selector.String())
+		require.NoError(t, err, text)
+		assert.Equal(t, selector, again, text)
+	}
+
+	assert.Empty(t, Selector{}.String())
+
+	for _, text := range []string{"", "  ", "number", "number=256", "number=x", "color=red", "name="} {
+		_, err := ParseSelector(text)
+		require.ErrorIs(t, err, ErrSelector, text)
+	}
+}

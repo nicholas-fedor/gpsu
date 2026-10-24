@@ -11,9 +11,14 @@ Change a server's settings and restart its controller. The old controller
 hands the fans back to the iDRAC first. Settings gpsu would refuse change
 nothing.
 
-The flags change only what they name. --file replaces every setting. The
-other flags then apply over it. The sealed password stays unless --password
-asks for a new one.
+The flags change only what they name. A setting with a default returns to it
+with the value default. The sealed password stays unless --password asks for
+a new one.
+
+A sensor selector names a sensor by number, entity, instance, and name. One
+example is "entity=3,instance=1". gpsu server test lists each sensor with
+these fields. --cpu-sensor replaces every CPU selector. Repeat it for
+several.
 
 ## Usage
 
@@ -25,14 +30,27 @@ gpsu server edit NAME [flags]
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `-f`, `--file` | string | | a YAML file of every setting. The other flags apply over it |
+| `--cipher-suites` | string | | cipher suites to propose in order such as 17,3 |
+| `--cpu-sensor` | stringArray | | a CPU sensor selector such as entity=3. Repeat it for several. They replace the CPU selectors |
+| `--default-sensors` | bool | | return every sensor selector to its default first |
+| `--exhaust-sensor` | string | | the exhaust sensor as a selector such as number=1, or none |
+| `--handoff-after` | string | | how long the fans run at their maximum before a rising temperature goes to the iDRAC |
+| `--handoff-hold` | string | | least time control stays with the iDRAC or the fans stay at their maximum |
 | `--host` | string | | the BMC's address with an optional port |
-| `--hysteresis` | float64 | | degrees the temperature must fall before the fans slow |
+| `--hysteresis` | string | | degrees the temperature must fall before the fans slow (default: the template's) |
+| `--inlet-sensor` | string | | the inlet sensor as a selector such as "name=Inlet Temp", or none |
+| `--interval` | string | | time between control ticks such as 5s |
+| `--max-fall-per-minute` | string | | most the fan speed falls in a minute in percent |
+| `--max-percent` | string | | fastest fan speed gpsu sets in percent |
+| `--min-percent` | string | | slowest fan speed gpsu sets in percent |
 | `--observe` | bool | | decide and record fan speeds without sending any fan command |
 | `--password` | bool | | ask for a new BMC password and seal it |
-| `--password-vault` | string | | read the password from this key in Vault as PATH#KEY in place of a sealed one |
+| `--password-vault` | string | | read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a sealed one |
 | `--privilege` | string | | user, operator, or administrator (default administrator) |
-| `--template` | string | | the policy the server starts from such as quiet or balanced |
+| `--reassert-every` | string | | how often gpsu sends the current command again |
+| `--return-margin` | string | | degrees below its limit the control temperature must fall for the curve to take over |
+| `--template` | string | | the policy the server starts from: quiet, balanced, performance, or r730xd-legacy |
+| `--timeout` | string | | longest one exchange with the BMC may take such as 2s |
 | `--username` | string | | the BMC user name |
 
 ## Global flags
