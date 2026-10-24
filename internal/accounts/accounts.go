@@ -162,11 +162,27 @@ type Logger interface {
 	Warn(ctx context.Context, msg string, args ...any)
 }
 
+// Owners says who owns gpsu. [store.Store] implements it.
+type Owners interface {
+	// Owner returns the subject of the user who owns gpsu.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - string: the owner's subject, or "" when gpsu has none.
+	//   - error: a failed query.
+	Owner(ctx context.Context) (string, error)
+}
+
 // Config configures the service.
 type Config struct {
 	// Store keeps the accounts made in the web UI. Without it, only the
 	// configuration file's accounts sign in.
 	Store Store
+
+	// Owners says who owns gpsu, or is nil without a store.
+	Owners Owners
 
 	// Log records a failure to write the audit log, or is nil.
 	Log Logger
@@ -186,6 +202,9 @@ type Service struct {
 
 	// store keeps the accounts made in the web UI, or is nil.
 	store Store
+
+	// owners says who owns gpsu, or is nil.
+	owners Owners
 
 	// log records a failure to write the audit log, or is nil.
 	log Logger
@@ -270,7 +289,7 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		accounts: byName, store: cfg.Store, log: cfg.Log, throttle: newThrottle(),
+		accounts: byName, store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
 		hashing: make(chan struct{}, concurrentHashes),
 		now:     now, standIn: standIn,
 	}, nil

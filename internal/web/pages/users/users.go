@@ -124,6 +124,28 @@ type Users interface {
 	//   - error: [users.ErrNotFound], or a failed statement.
 	SignOutEverywhere(ctx context.Context, actor, subject string) error
 
+	// Owner returns the subject of the user who owns gpsu.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - string: the owner's subject, or "" when gpsu has none.
+	//   - error: a failed query.
+	Owner(ctx context.Context) (string, error)
+
+	// TransferOwner hands ownership of gpsu to another admin.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the owner.
+	//   - subject: the new owner.
+	//
+	// Returns:
+	//   - error: [users.ErrNotOwner], [users.ErrOwnerTarget], or a failed
+	//     statement.
+	TransferOwner(ctx context.Context, actor, subject string) error
+
 	// Tokens returns a user's personal API tokens.
 	//
 	// Parameters:
@@ -228,6 +250,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/users/:subject/sign-out", s.signOutEverywhere)
 	admins.Post("/users/:subject/logins/:id/revoke", s.revokeLogin)
 	admins.Post("/users/:subject/tokens/:id/revoke", s.revokeToken)
+	admins.Post("/users/:subject/owner", s.transferOwner)
 
 	if s.deps.Accounts != nil {
 		admins.Post("/users", s.add)
@@ -344,7 +367,7 @@ func (s *Page) row(
 	return usersUI.Row{
 		Href: Href(user.Subject), Initials: initials(nameOf(user)), Name: nameOf(user), Email: email, Role: role,
 		RoleNote: roleNote(user, kind), Status: status, LastSeen: lastSeen, RoleTone: tone,
-		StatusTone: statusTone, Logins: len(logins), Tokens: len(tokens),
+		StatusTone: statusTone, Logins: len(logins), Tokens: len(tokens), Owner: user.Owner,
 	}, nil
 }
 

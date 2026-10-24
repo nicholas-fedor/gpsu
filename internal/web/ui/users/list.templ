@@ -71,7 +71,12 @@ templ ListPage(list List) {
 									<span class="flex items-center gap-3">
 										<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-semibold text-text-muted" aria-hidden="true">{ row.Initials }</span>
 										<span class="flex flex-col">
-											<span class="font-semibold">{ row.Name }</span>
+											<span class="flex items-center gap-2">
+												<span class="font-semibold">{ row.Name }</span>
+												if row.Owner {
+													<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Owner</span>
+												}
+											</span>
 											if row.Email != "" {
 												<span class="text-xs text-text-muted">{ row.Email }</span>
 											}

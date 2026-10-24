@@ -138,7 +138,8 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 
 // Restore applies sections of a snapshot in one transaction. Nothing changes
 // when any part fails. Nothing changes either when the result would leave no
-// enabled admin where there was one.
+// enabled admin where there was one. Nor does it when the owner it leaves may
+// not own gpsu.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -146,7 +147,7 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 //   - sections: what to restore.
 //
 // Returns:
-//   - error: [ErrLastAdmin], or a failed statement.
+//   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sections) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -175,7 +176,7 @@ func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sectio
 //   - sections: what to restore.
 //
 // Returns:
-//   - error: [ErrLastAdmin], or a failed statement.
+//   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections) error {
 	err := s.lock(ctx, tx, usersLockKey)
 	if err != nil {
@@ -203,7 +204,12 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 		return ErrLastAdmin
 	}
 
-	return nil
+	current, err := s.ownerIn(ctx, tx)
+	if err != nil || current == "" {
+		return err
+	}
+
+	return s.checkOwnerIn(ctx, tx, current)
 }
 
 // restoreSections applies the chosen sections of a snapshot. A section the

@@ -98,7 +98,7 @@ var (
 //
 // Returns:
 //   - User: the user after the change.
-//   - error: [ErrNotFound], [ErrLastAdmin], or a failed statement.
+//   - error: [ErrNotFound], [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) ChangeUser(ctx context.Context, subject string, change UserChange) (User, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -268,7 +268,7 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 //
 // Returns:
 //   - User: the user after the change.
-//   - error: [ErrNotFound], [ErrLastAdmin], or a failed statement.
+//   - error: [ErrNotFound], [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) changeUserIn(ctx context.Context, tx *sql.Tx, subject string, change UserChange) (User, error) {
 	err := s.lock(ctx, tx, usersLockKey)
 	if err != nil {
@@ -304,19 +304,39 @@ func (s *Store) changeUserIn(ctx context.Context, tx *sql.Tx, subject string, ch
 		return User{}, err
 	}
 
-	var after int
-
-	err = tx.QueryRowContext(ctx, countAdmins).Scan(&after)
+	err = s.checkAdminsIn(ctx, tx, subject, before)
 	if err != nil {
-		return User{}, fmt.Errorf("count admins: %w", err)
-	}
-
-	if before > 0 && after == 0 {
-		return User{}, ErrLastAdmin
+		return User{}, err
 	}
 
 	return scanUser(tx.QueryRowContext(ctx, s.dialect.rebind("SELECT "+userColumns+" FROM users WHERE subject = $1"),
 		subject))
+}
+
+// checkAdminsIn reports a change that left no enabled admin where there was
+// one. It also reports one that left the owner unable to own gpsu.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction that made the change.
+//   - subject: the user changed.
+//   - before: how many enabled admins there were before the change.
+//
+// Returns:
+//   - error: [ErrLastAdmin], [ErrOwner], or a failed query.
+func (s *Store) checkAdminsIn(ctx context.Context, tx *sql.Tx, subject string, before int) error {
+	var after int
+
+	err := tx.QueryRowContext(ctx, countAdmins).Scan(&after)
+	if err != nil {
+		return fmt.Errorf("count admins: %w", err)
+	}
+
+	if before > 0 && after == 0 {
+		return ErrLastAdmin
+	}
+
+	return s.checkOwnerIn(ctx, tx, subject)
 }
 
 // requireRow reports a statement that changed no row.

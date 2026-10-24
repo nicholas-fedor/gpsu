@@ -150,6 +150,10 @@ func (s *Page) resetLink(c fiber.Ctx) error {
 	}
 
 	link, err := s.deps.Accounts.ResetLink(c.Context(), authz.CallerOf(c).User.Subject, subject)
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
 	if errors.Is(err, accounts.ErrNotManaged) {
 		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
 			notice: "", err: "This user's password is not set here.", confirm: false, link: nil,

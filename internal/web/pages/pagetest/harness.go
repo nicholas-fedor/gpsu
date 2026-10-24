@@ -150,7 +150,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
 			User: users.User{
 				Created: time.Time{}, LastSeen: time.Time{}, Subject: string(role), Name: "Sam", Email: "", Role: role,
-				GroupRole: role, RoleOverride: "", Disabled: false,
+				GroupRole: role, RoleOverride: "", Disabled: false, Owner: false,
 			},
 			ReadOnly: false,
 		},

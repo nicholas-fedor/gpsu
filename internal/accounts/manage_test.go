@@ -43,7 +43,8 @@ func newManaged(t *testing.T) (*Service, *store.Store) {
 	require.NoError(t, err)
 
 	service, err := New(&Config{
-		Store: database, Log: nil, Now: time.Now, Accounts: []Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
+		Store: database, Owners: database, Log: nil, Now: time.Now,
+		Accounts: []Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
 	})
 	require.NoError(t, err)
 
@@ -168,6 +169,27 @@ func TestResetLink(t *testing.T) {
 		_, err = service.ResetLink(t.Context(), "local:admin", subject)
 		require.ErrorIs(t, err, ErrNotManaged, subject)
 	}
+}
+
+// TestResetLinkOwner covers a reset link for the owner's account. Another
+// admin cannot make one. The owner can.
+func TestResetLinkOwner(t *testing.T) {
+	t.Parallel()
+
+	service, database := newManaged(t)
+
+	link, err := service.Add(t.Context(), "local:admin", NewAccount{Username: "riley", Name: "", Role: "admin"})
+	require.NoError(t, err)
+
+	_, err = service.CompleteSetup(t.Context(), link.Secret, firstPassword, firstPassword)
+	require.NoError(t, err)
+	require.NoError(t, database.ClaimOwner(t.Context(), "local:riley", time.Now()))
+
+	_, err = service.ResetLink(t.Context(), "local:sam", "local:riley")
+	require.ErrorIs(t, err, ErrOwnerProtected)
+
+	_, err = service.ResetLink(t.Context(), "local:riley", "local:riley")
+	require.NoError(t, err)
 }
 
 // TestChangePassword covers a user changing their own password. A wrong

@@ -275,6 +275,9 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	case errors.Is(err, store.ErrLastAdmin):
 		return s.drawBackups(c, fiber.StatusConflict, "",
 			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.")
+	case errors.Is(err, store.ErrOwner):
+		return s.drawBackups(c, fiber.StatusConflict, "",
+			"Not restored. The backup's owner isn't an enabled admin with a password set here.")
 	case errors.Is(err, backup.ErrNewerSchema):
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
 			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.")

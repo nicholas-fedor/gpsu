@@ -105,9 +105,15 @@ func (s *Service) CreateToken(
 //   - id: the token.
 //
 // Returns:
-//   - error: [ErrNotFound] for a token that is not the user's, or a failed
+//   - error: [ErrOwnerProtected] for the owner's token deleted by someone
+//     else, [ErrNotFound] for a token that is not the user's, or a failed
 //     statement.
 func (s *Service) DeleteToken(ctx context.Context, actor, subject, id string) error {
+	err := s.guardOwner(ctx, actor, subject)
+	if err != nil {
+		return err
+	}
+
 	stored, found, err := s.cfg.Store.Token(ctx, id)
 	if err != nil {
 		return fmt.Errorf("users: %w", err)

@@ -77,6 +77,19 @@ type User struct {
 
 	// Disabled reports a user who may not sign in.
 	Disabled bool
+
+	// Owner reports the user who owns gpsu.
+	Owner bool
+
+	// Self reports the admin's own page.
+	Self bool
+
+	// Protected reports the owner's page seen by another admin. Only the
+	// owner can change the owner's account.
+	Protected bool
+
+	// CanTransfer reports that the owner may hand ownership to this user.
+	CanTransfer bool
 }
 
 // Confirm says what disabling a user does before it is done.

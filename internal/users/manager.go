@@ -197,12 +197,37 @@ type Profile interface {
 	SavePreferences(ctx context.Context, subject string, preferences Preferences) error
 }
 
+// Ownership says who owns gpsu and hands it over. [Service] implements it.
+type Ownership interface {
+	// Owner returns the subject of the user who owns gpsu.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - string: the owner's subject, or "" when gpsu has none.
+	//   - error: a failed query.
+	Owner(ctx context.Context) (string, error)
+
+	// TransferOwner hands ownership of gpsu to another admin.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the owner.
+	//   - subject: the new owner.
+	//
+	// Returns:
+	//   - error: [ErrNotOwner], [ErrOwnerTarget], or a failed statement.
+	TransferOwner(ctx context.Context, actor, subject string) error
+}
+
 // Manager decides access and manages users. [Service] implements it. The web
 // layer takes the interface so that it can be tested with a fake.
 type Manager interface {
 	Gate
 	Directory
 	Profile
+	Ownership
 }
 
 var _ Manager = (*Service)(nil)

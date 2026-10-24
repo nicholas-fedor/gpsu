@@ -39,6 +39,12 @@ A local account signs in with a username and password at `/auth/login`. It needs
 
 With the `local` block set, admins can also add local accounts on the Users page. `local: {}` turns this on without any account in the file. The first admin then comes from the configuration file or from the identity provider. Adding an account gives a one-time setup link. gpsu shows it once. It works for 24 hours. The new user opens it and sets a password. That signs them in. An admin can make a reset link on the user's page. The old password works until the link is used. Using it ends every other login and token of the user. A user changes their own password on My account. That ends their other logins. gpsu keeps only each link's SHA-256 and each password's Argon2id hash. Backups carry the accounts with their hashes. A restored account keeps its password. A configuration file account's password stays in the file. The web UI never changes it.
 
+## The owner
+
+One admin owns gpsu. The owner signs in with a local password, so they can still get in when the identity provider is down. Other admins can't change the owner's role or disable them. They can't make the owner a reset link or revoke the owner's logins and tokens either. The owner keeps their own role and stays enabled until they hand ownership over.
+
+The owner hands it over on another admin's page under Users. The new owner must be an enabled admin with a local password. The API does the same with `POST /api/v1/users/{subject}/owner` from a signed-in browser. A backup whose owner isn't such an admin is not restored.
+
 ## Failed sign-ins
 
 After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. After that the wait doubles after each failure up to 15 minutes. Unknown usernames wait the same way. They also take as long to refuse as known ones. Neither the wait nor the timing therefore reveals which usernames exist. The log names a refused username only when it names an account. A mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.

@@ -77,7 +77,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	local, err := localAccounts(cfg.API.Local, past.store, s.log)
+	local, err := localAccounts(cfg.API.Local, past.store, past.store, s.log)
 	if err != nil {
 		return nil, err
 	}
@@ -265,12 +265,15 @@ func issuerOf(api *config.API) string {
 // Parameters:
 //   - local: the configuration file's accounts, or nil without local sign-in.
 //   - keep: the store that keeps the accounts made in the web UI.
+//   - owners: says who owns gpsu.
 //   - log: records a failure to write the audit log.
 //
 // Returns:
 //   - *accounts.Service: the accounts, or nil without local sign-in.
 //   - error: a hash from Vault that does not parse.
-func localAccounts(local *config.Local, keep accounts.Store, log accounts.Logger) (*accounts.Service, error) {
+func localAccounts(
+	local *config.Local, keep accounts.Store, owners accounts.Owners, log accounts.Logger,
+) (*accounts.Service, error) {
 	if local == nil {
 		return nil, nil //nolint:nilnil // No local accounts are configured, and that is not a failure.
 	}
@@ -286,7 +289,7 @@ func localAccounts(local *config.Local, keep accounts.Store, log accounts.Logger
 		list = append(list, accounts.Account{Username: user.Username, Role: user.Role, Hash: hash})
 	}
 
-	service, err := accounts.New(&accounts.Config{Store: keep, Log: log, Now: nil, Accounts: list})
+	service, err := accounts.New(&accounts.Config{Store: keep, Owners: owners, Log: log, Now: nil, Accounts: list})
 	if err != nil {
 		return nil, fmt.Errorf("local accounts: %w", err)
 	}

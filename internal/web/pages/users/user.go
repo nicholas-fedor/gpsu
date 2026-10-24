@@ -13,12 +13,14 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
@@ -46,8 +48,39 @@ var notices = map[string]string{
 	"disabled": "User disabled.",
 	"enabled":  "User enabled.",
 	"sign-out": "All logins and tokens revoked.",
-	"login":    "The login was revoked.",
-	"token":    "The token was revoked.",
+	"login":    "Login revoked.",
+	"token":    "Token revoked.",
+	"owner":    "Ownership transferred.",
+}
+
+// ownerRefusals explain each refusal that protects the owner.
+var ownerRefusals = []struct {
+	// err is the refusal.
+	err error
+
+	// message explains it on the page.
+	message string
+
+	// status is the response's status code.
+	status int
+}{
+	{
+		err: users.ErrOwnerProtected, message: "Only the owner can change the owner's account.",
+		status: fiber.StatusForbidden,
+	},
+	{
+		err: accounts.ErrOwnerProtected, message: "Only the owner can change the owner's account.",
+		status: fiber.StatusForbidden,
+	},
+	{
+		err: users.ErrOwner, status: fiber.StatusConflict,
+		message: "Not changed. Transfer ownership before you change the owner's role or disable them.",
+	},
+	{err: users.ErrNotOwner, message: "Only the owner can transfer ownership.", status: fiber.StatusForbidden},
+	{
+		err: users.ErrOwnerTarget, status: fiber.StatusBadRequest,
+		message: "Not transferred. The new owner must be an enabled admin with a password set here.",
+	},
 }
 
 // changed redirects to a user's page after a change. The page then confirms it.
@@ -124,14 +157,9 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		return fmt.Errorf("list tokens: %w", err)
 	}
 
-	policy, err := s.deps.Access.Policy(c.Context(), user.Role)
+	shownTokens, tokenText, err := s.tokensOf(c, &user, &view, tokens)
 	if err != nil {
-		return fmt.Errorf("read access: %w", err)
-	}
-
-	choices, err := s.deps.Defaults.Tokens(c.Context())
-	if err != nil {
-		return fmt.Errorf("read token choices: %w", err)
+		return err
 	}
 
 	kind, err := s.kindOf(c.Context(), subject)
@@ -142,17 +170,23 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 	role, roleTone := roleOf(user.Role)
 	userStatus, statusTone := statusOf(&user, kind)
 	group, _ := roleOf(user.GroupRole)
+
 	page := usersUI.User{
 		Confirm: nil, Link: result.link, Kind: kind, Account: accountOf(&user, kind), Base: Href(subject),
 		Name: nameOf(&user), Email: user.Email, Subject: user.Subject, Role: role,
 		Status: userStatus, GroupRole: group, Override: string(user.RoleOverride),
 		FirstSeen: user.Created.In(view.Preferences.Location()).Format(time.DateOnly),
-		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenAccess(policy),
+		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenText,
 		Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
 		Logins:   credentials.Logins(logins, "", &view.Preferences, s.now()),
-		Tokens:   credentials.Tokens(tokens, &view.Preferences, s.now(), choices.Warning),
+		Tokens:   shownTokens,
 		RoleTone: roleTone, StatusTone: statusTone,
-		Disabled: user.Disabled,
+		Disabled: user.Disabled, Owner: false, Self: false, Protected: false, CanTransfer: false,
+	}
+
+	err = s.withOwnership(c, &page, &user, kind)
+	if err != nil {
+		return err
 	}
 
 	if result.confirm && !user.Disabled {
@@ -194,6 +228,10 @@ func (s *Page) enable(c fiber.Ctx) error {
 //     write.
 func (s *Page) change(c fiber.Ctx, subject string, change users.Change, done string) error {
 	_, err := s.deps.Users.Change(c.Context(), authz.CallerOf(c).User.Subject, subject, change)
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
 	if errors.Is(err, users.ErrLastAdmin) {
 		return s.draw(c, subject, fiber.StatusConflict, &outcome{
 			notice: "", err: "Not changed. At least one admin must stay enabled.", confirm: false, link: nil,
@@ -231,6 +269,10 @@ func (s *Page) revokeLogin(c fiber.Ctx) error {
 	}
 
 	err = s.deps.Users.RevokeLogin(c.Context(), authz.CallerOf(c).User.Subject, subject, c.Params("id"))
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
 	if err != nil {
 		return userError(err, "revoke login")
 	}
@@ -254,6 +296,10 @@ func (s *Page) revokeToken(c fiber.Ctx) error {
 	}
 
 	err = s.deps.Users.DeleteToken(c.Context(), authz.CallerOf(c).User.Subject, subject, c.Params("id"))
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
 	if err != nil {
 		return userError(err, "revoke token")
 	}
@@ -328,6 +374,10 @@ func (s *Page) signOutEverywhere(c fiber.Ctx) error {
 	}
 
 	err = s.deps.Users.SignOutEverywhere(c.Context(), authz.CallerOf(c).User.Subject, subject)
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
 	if err != nil {
 		return userError(err, "sign out everywhere")
 	}
@@ -396,4 +446,121 @@ func userError(err error, action string) error {
 	}
 
 	return fmt.Errorf("%s: %w", action, err)
+}
+
+// refuseForOwner draws a user's page with why a change to the owner's
+// account was refused.
+//
+// Parameters:
+//   - c: the request.
+//   - subject: the user.
+//   - err: the change's failure, or nil.
+//
+// Returns:
+//   - bool: true when err was a refusal that protects the owner.
+//   - error: a failure to write the page.
+func (s *Page) refuseForOwner(c fiber.Ctx, subject string, err error) (bool, error) {
+	for _, refusal := range ownerRefusals {
+		if errors.Is(err, refusal.err) {
+			return true, s.draw(c, subject, refusal.status, &outcome{
+				notice: "", err: refusal.message, confirm: false, link: nil,
+			})
+		}
+	}
+
+	return false, nil
+}
+
+// transferOwner hands ownership of gpsu to the user once the owner types
+// their name. A name that does not match shows the page again.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 404 for an unknown user, a failed statement, or a failure to
+//     write.
+func (s *Page) transferOwner(c fiber.Ctx) error {
+	subject, err := subjectParam(c)
+	if err != nil {
+		return err
+	}
+
+	user, err := s.deps.Users.Get(c.Context(), subject)
+	if err != nil {
+		return userError(err, "read user")
+	}
+
+	if strings.TrimSpace(c.FormValue("confirm")) != nameOf(&user) {
+		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
+			notice: "", err: "Not transferred. Type their name exactly to confirm.", confirm: false, link: nil,
+		})
+	}
+
+	err = s.deps.Users.TransferOwner(c.Context(), authz.CallerOf(c).User.Subject, subject)
+	if handled, refused := s.refuseForOwner(c, subject, err); handled {
+		return refused
+	}
+
+	if err != nil {
+		return userError(err, "transfer ownership")
+	}
+
+	return changed(c, subject, "owner")
+}
+
+// withOwnership says whether a user owns gpsu and what the admin may do
+// about it.
+//
+// Parameters:
+//   - c: the request.
+//   - page: the user's page.
+//   - user: the user.
+//   - kind: where the user's sign-in comes from.
+//
+// Returns:
+//   - error: a failed query.
+func (s *Page) withOwnership(c fiber.Ctx, page *usersUI.User, user *users.User, kind string) error {
+	owner, err := s.deps.Users.Owner(c.Context())
+	if err != nil {
+		return fmt.Errorf("read owner: %w", err)
+	}
+
+	viewer := authz.CallerOf(c).User.Subject
+
+	page.Owner, page.Self = user.Owner, viewer == user.Subject
+	page.Protected = user.Owner && !page.Self
+	page.CanTransfer = owner == viewer && !page.Self && user.Role == auth.RoleAdmin && !user.Disabled &&
+		kind == usersUI.KindPassword
+
+	return nil
+}
+
+// tokensOf returns a user's tokens as the page shows them and what their
+// tokens may do.
+//
+// Parameters:
+//   - c: the request.
+//   - user: the user.
+//   - view: the page.
+//   - tokens: the user's tokens.
+//
+// Returns:
+//   - []ui.Token: the tokens.
+//   - string: what their tokens may do.
+//   - error: a failed query.
+func (s *Page) tokensOf(
+	c fiber.Ctx, user *users.User, view *frame.Page, tokens []users.Token,
+) ([]ui.Token, string, error) {
+	policy, err := s.deps.Access.Policy(c.Context(), user.Role)
+	if err != nil {
+		return nil, "", fmt.Errorf("read access: %w", err)
+	}
+
+	choices, err := s.deps.Defaults.Tokens(c.Context())
+	if err != nil {
+		return nil, "", fmt.Errorf("read token choices: %w", err)
+	}
+
+	return credentials.Tokens(tokens, &view.Preferences, s.now(), choices.Warning), tokenAccess(policy), nil
 }

@@ -86,6 +86,20 @@ var (
 	// errLastAdmin is a change that would leave no enabled admin.
 	errLastAdmin = fiber.NewError(fiber.StatusConflict, "the change would leave no enabled admin")
 
+	// errOwnerProtected is a change to the owner's account by someone else.
+	errOwnerProtected = fiber.NewError(fiber.StatusForbidden, "only the owner can change the owner's account")
+
+	// errOwner is a change that would leave the owner unable to own gpsu.
+	errOwner = fiber.NewError(fiber.StatusConflict,
+		"transfer ownership before changing the owner's role or disabling them")
+
+	// errNotOwner is a hand-over by someone who does not own gpsu.
+	errNotOwner = fiber.NewError(fiber.StatusForbidden, "only the owner can transfer ownership")
+
+	// errOwnerTarget is a user who may not own gpsu.
+	errOwnerTarget = fiber.NewError(fiber.StatusBadRequest,
+		"the new owner must be an enabled admin with a local password")
+
 	// errBadUserChange is a user change that cannot be applied.
 	errBadUserChange = fiber.NewError(fiber.StatusBadRequest,
 		`the body must be {"role": "viewer", "operator", "admin", or "", "disabled": true or false}`)
@@ -370,6 +384,23 @@ func (s *API) signOutEverywhere(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// transferOwner hands ownership of gpsu to the user. Only the owner may.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 403 for a caller who does not own gpsu, a 400 for a user who
+//     may not own it, a 404 for an unknown user, or a failed statement.
+func (s *API) transferOwner(c fiber.Ctx) error {
+	err := s.deps.Users.TransferOwner(c.Context(), authz.CallerOf(c).User.Subject, subjectOf(c))
+	if err != nil {
+		return userError(err, errUnknownUser)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 // decodeStrict decodes a JSON body. It refuses unknown fields.
 //
 // Parameters:
@@ -420,6 +451,14 @@ func userError(err, invalid error) error {
 		return errUnknownUser
 	case errors.Is(err, users.ErrLastAdmin):
 		return errLastAdmin
+	case errors.Is(err, users.ErrOwnerProtected):
+		return errOwnerProtected
+	case errors.Is(err, users.ErrOwner):
+		return errOwner
+	case errors.Is(err, users.ErrNotOwner):
+		return errNotOwner
+	case errors.Is(err, users.ErrOwnerTarget):
+		return errOwnerTarget
 	case errors.Is(err, users.ErrInvalid):
 		return invalid
 	default:

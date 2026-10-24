@@ -479,6 +479,66 @@ func (_c *MockDirectory_Logins_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
+// Owner provides a mock function for the type MockDirectory
+func (_mock *MockDirectory) Owner(ctx context.Context) (string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Owner")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDirectory_Owner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Owner'
+type MockDirectory_Owner_Call struct {
+	*mock.Call
+}
+
+// Owner is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockDirectory_Expecter) Owner(ctx any) *MockDirectory_Owner_Call {
+	return &MockDirectory_Owner_Call{Call: _e.mock.On("Owner", ctx)}
+}
+
+func (_c *MockDirectory_Owner_Call) Run(run func(ctx context.Context)) *MockDirectory_Owner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDirectory_Owner_Call) Return(s string, err error) *MockDirectory_Owner_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockDirectory_Owner_Call) RunAndReturn(run func(ctx context.Context) (string, error)) *MockDirectory_Owner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RevokeLogin provides a mock function for the type MockDirectory
 func (_mock *MockDirectory) RevokeLogin(ctx context.Context, actor string, subject string, id string) error {
 	ret := _mock.Called(ctx, actor, subject, id)
@@ -675,6 +735,69 @@ func (_c *MockDirectory_Tokens_Call) Return(tokens []users.Token, err error) *Mo
 }
 
 func (_c *MockDirectory_Tokens_Call) RunAndReturn(run func(ctx context.Context, subject string) ([]users.Token, error)) *MockDirectory_Tokens_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TransferOwner provides a mock function for the type MockDirectory
+func (_mock *MockDirectory) TransferOwner(ctx context.Context, actor string, subject string) error {
+	ret := _mock.Called(ctx, actor, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TransferOwner")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockDirectory_TransferOwner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TransferOwner'
+type MockDirectory_TransferOwner_Call struct {
+	*mock.Call
+}
+
+// TransferOwner is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - subject string
+func (_e *MockDirectory_Expecter) TransferOwner(ctx any, actor any, subject any) *MockDirectory_TransferOwner_Call {
+	return &MockDirectory_TransferOwner_Call{Call: _e.mock.On("TransferOwner", ctx, actor, subject)}
+}
+
+func (_c *MockDirectory_TransferOwner_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockDirectory_TransferOwner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDirectory_TransferOwner_Call) Return(err error) *MockDirectory_TransferOwner_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockDirectory_TransferOwner_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockDirectory_TransferOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }

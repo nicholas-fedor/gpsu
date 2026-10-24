@@ -96,6 +96,7 @@ func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
 
 	h := &fixture{page: pagetest.New(t, role), users: mocks.NewMockUsers(t), access: mocks.NewMockAccess(t)}
 	h.users.EXPECT().List(mock.Anything).Return(people, nil).Maybe()
+	h.users.EXPECT().Owner(mock.Anything).Return("", nil).Maybe()
 
 	for _, person := range people {
 		h.users.EXPECT().Get(mock.Anything, person.Subject).Return(person, nil).Maybe()

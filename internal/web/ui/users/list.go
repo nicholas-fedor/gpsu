@@ -109,6 +109,9 @@ type Row struct {
 	// StatusTone is how the status reads.
 	StatusTone ui.Tone
 
+	// Owner reports the user who owns gpsu.
+	Owner bool
+
 	// Logins counts their active logins.
 	Logins int
 

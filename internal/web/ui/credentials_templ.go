@@ -121,7 +121,7 @@ func LoginsTable(logins []Login, base, csrf string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-				} else {
+				} else if base != "" {
 					templ_7745c5c3_Err = DangerButton(templ.SafeURL(base+"/logins/"+login.ID+"/revoke"), "Revoke", csrf).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -253,9 +253,11 @@ func TokensTable(tokens []Token, base, csrf string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = DangerButton(templ.SafeURL(base+"/tokens/"+token.ID+"/revoke"), "Revoke", csrf).Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
+				if base != "" {
+					templ_7745c5c3_Err = DangerButton(templ.SafeURL(base+"/tokens/"+token.ID+"/revoke"), "Revoke", csrf).Render(ctx, templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
 				}
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</td></tr>")
 				if templ_7745c5c3_Err != nil {

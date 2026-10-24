@@ -119,6 +119,10 @@ var (
 	// ErrNotManaged reports a user whose password is not kept in the web UI.
 	ErrNotManaged = errors.New("accounts: the user's password is not set in the web UI")
 
+	// ErrOwnerProtected reports a link for the owner's account made by
+	// someone else.
+	ErrOwnerProtected = errors.New("accounts: only the owner can change the owner's account")
+
 	// ErrNoStore reports a service without a store to keep accounts in.
 	ErrNoStore = errors.New("accounts: no store keeps web UI accounts")
 )
@@ -357,9 +361,15 @@ func (s *Service) Kinds(ctx context.Context) (map[string]Kind, error) {
 //
 // Returns:
 //   - Link: the new link.
-//   - error: [ErrNotManaged], or a failed statement.
+//   - error: [ErrNotManaged], [ErrOwnerProtected] for the owner's account
+//     when someone else asks, or a failed statement.
 func (s *Service) ResetLink(ctx context.Context, actor, subject string) (Link, error) {
 	kind, err := s.Kind(ctx, subject)
+	if err != nil {
+		return Link{}, err
+	}
+
+	err = s.guardOwner(ctx, actor, subject)
 	if err != nil {
 		return Link{}, err
 	}
@@ -418,6 +428,32 @@ func (s *Service) Setup(ctx context.Context, linkSecret secret.Secret) (Pending,
 	}
 
 	return Pending{Expires: link.Expires, Username: account.Username, Name: user.Name}, nil
+}
+
+// guardOwner refuses a change to the owner's account by someone else.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who makes the change.
+//   - subject: the account changed.
+//
+// Returns:
+//   - error: [ErrOwnerProtected], or a failed query.
+func (s *Service) guardOwner(ctx context.Context, actor, subject string) error {
+	if actor == subject || s.owners == nil {
+		return nil
+	}
+
+	owner, err := s.owners.Owner(ctx)
+	if err != nil {
+		return wrap(err)
+	}
+
+	if owner == subject {
+		return ErrOwnerProtected
+	}
+
+	return nil
 }
 
 // audit records an action. A failure to record it is logged. The change it

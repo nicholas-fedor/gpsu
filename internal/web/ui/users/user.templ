@@ -37,6 +37,9 @@ templ UserPage(user User) {
 		<a href="/users" class="text-text-muted hover:text-text">Users</a>
 		<div class="flex flex-wrap items-center gap-3">
 			<h1 class="text-2xl font-semibold">{ user.Name }</h1>
+			if user.Owner {
+				<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Owner</span>
+			}
 			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.RoleTone) }>{ user.Role }</span>
 			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.StatusTone) }>{ user.Status }</span>
 		</div>
@@ -73,22 +76,35 @@ templ UserPage(user User) {
 						<h2 id="logins-title" class="text-base font-semibold">Logins</h2>
 						<p class="text-text-muted">Revoked logins are signed out right away.</p>
 					</div>
-					@ui.DangerButton(templ.SafeURL(user.Base+"/sign-out"), "Sign out everywhere", user.CSRFToken)
+					if !user.Protected {
+						@ui.DangerButton(templ.SafeURL(user.Base+"/sign-out"), "Sign out everywhere", user.CSRFToken)
+					}
 				</header>
-				@ui.LoginsTable(user.Logins, user.Base, user.CSRFToken)
+				@ui.LoginsTable(user.Logins, changeBase(user), user.CSRFToken)
 			</section>
 			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="tokens-title">
 				<header class="flex flex-col gap-0.5">
 					<h2 id="tokens-title" class="text-base font-semibold">Personal API tokens</h2>
 					<p class="text-text-muted">Only the user can create them. { user.TokenAccess }.</p>
 				</header>
-				@ui.TokensTable(user.Tokens, user.Base, user.CSRFToken)
+				@ui.TokensTable(user.Tokens, changeBase(user), user.CSRFToken)
 			</section>
 		</div>
 		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
-			@roleCard(user)
-			@passwordCard(user)
-			@disableCard(user)
+			if user.Owner {
+				@ownerCard(user)
+			} else {
+				@roleCard(user)
+			}
+			if !user.Protected {
+				@passwordCard(user)
+			}
+			if !user.Owner {
+				@disableCard(user)
+			}
+			if user.CanTransfer {
+				@transferCard(user)
+			}
 			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="details-title">
 				<h2 id="details-title" class="text-base font-semibold">Details</h2>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -116,6 +132,47 @@ templ UserPage(user User) {
 			</section>
 		</aside>
 	</div>
+}
+
+// changeBase is where the page's revoke buttons post. The owner's page seen
+// by another admin has none.
+func changeBase(user User) string {
+	if user.Protected {
+		return ""
+	}
+
+	return user.Base
+}
+
+// ownerCard says who may change the owner's account.
+templ ownerCard(user User) {
+	<section class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-5" aria-labelledby="owner-title">
+		<h2 id="owner-title" class="text-base font-semibold">Owner</h2>
+		if user.Self {
+			<p class="text-text-muted">You own gpsu. To change your role or disable this account, first transfer ownership to another admin.</p>
+		} else {
+			<p class="text-text-muted">Only { user.Name } can change this account. They can transfer ownership to another admin.</p>
+		}
+	</section>
+}
+
+// transferCard hands ownership of gpsu to the user once the owner types their
+// name.
+templ transferCard(user User) {
+	<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="transfer-title">
+		<header class="flex flex-col gap-0.5">
+			<h2 id="transfer-title" class="text-base font-semibold">Ownership</h2>
+			<p class="text-text-muted">Make { user.Name } the owner. You stay an admin but lose the owner's protection.</p>
+		</header>
+		<form method="post" action={ templ.SafeURL(user.Base + "/owner") } class="flex flex-col gap-3">
+			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Type { user.Name } to confirm</span>
+				<input type="text" name="confirm" required autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			</label>
+			<button type="submit" class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Transfer ownership</button>
+		</form>
+	</section>
 }
 
 // roleCard sets the user's role in gpsu or hands it back to their groups.

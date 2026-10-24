@@ -44,6 +44,10 @@ type User struct {
 
 	// Disabled reports a user an admin has blocked.
 	Disabled bool `json:"disabled"`
+
+	// Owner reports the user who owns gpsu. Only they can change their
+	// account.
+	Owner bool `json:"owner"`
 }
 
 // Caller is a request's user, how they got in, and what they may do.
@@ -105,6 +109,7 @@ const (
 	actionSignedOut    = "signed-out-everywhere"
 	actionTokenCreated = "token-created"
 	actionTokenDeleted = "token-deleted"
+	actionOwnerChanged = "owner-transferred"
 )
 
 // keyError is the log key of an error.
@@ -128,6 +133,20 @@ var (
 
 	// ErrNotFound reports a user, login, or token that does not exist.
 	ErrNotFound = errors.New("users: not found")
+
+	// ErrOwner reports a change that would leave the owner unable to own
+	// gpsu. The owner stays an enabled admin until they hand ownership over.
+	ErrOwner = errors.New("users: the owner must stay an enabled admin")
+
+	// ErrOwnerProtected reports a change to the owner's account by someone
+	// else.
+	ErrOwnerProtected = errors.New("users: only the owner can change the owner's account")
+
+	// ErrOwnerTarget reports a user who may not own gpsu.
+	ErrOwnerTarget = errors.New("users: the owner must be an enabled admin with a local password")
+
+	// ErrNotOwner reports a hand-over by someone who does not own gpsu.
+	ErrNotOwner = errors.New("users: only the owner can hand over ownership")
 
 	// ErrLastAdmin reports a change that would leave no enabled admin.
 	ErrLastAdmin = errors.New("users: the change would leave no enabled admin")
@@ -266,7 +285,16 @@ func (s *Service) Get(ctx context.Context, subject string) (User, error) {
 		return User{}, ErrNotFound
 	}
 
-	return userOf(&stored), nil
+	owner, err := s.cfg.Store.Owner(ctx)
+	if err != nil {
+		return User{}, fmt.Errorf("users: %w", err)
+	}
+
+	user := userOf(&stored)
+
+	user.Owner = user.Subject == owner
+
+	return user, nil
 }
 
 // List returns every user, by name.
@@ -283,9 +311,18 @@ func (s *Service) List(ctx context.Context) ([]User, error) {
 		return nil, fmt.Errorf("users: %w", err)
 	}
 
+	owner, err := s.cfg.Store.Owner(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("users: %w", err)
+	}
+
 	listed := make([]User, 0, len(stored))
 	for i := range stored {
-		listed = append(listed, userOf(&stored[i]))
+		user := userOf(&stored[i])
+
+		user.Owner = user.Subject == owner
+
+		listed = append(listed, user)
 	}
 
 	return listed, nil
@@ -452,6 +489,6 @@ func userOf(stored *store.User) User {
 	return User{
 		Created: stored.Created, LastSeen: stored.LastSeen, Subject: stored.Subject, Name: stored.Name,
 		Email: stored.Email, Role: role, GroupRole: auth.Role(stored.GroupRole),
-		RoleOverride: auth.Role(stored.RoleOverride), Disabled: stored.Disabled,
+		RoleOverride: auth.Role(stored.RoleOverride), Disabled: stored.Disabled, Owner: false,
 	}
 }

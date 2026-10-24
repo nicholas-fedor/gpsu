@@ -158,3 +158,32 @@ func TestPreferenceRoutes(t *testing.T) {
 	code, _ = h.do(t, http.MethodPut, "/api/v1/users/me/preferences", `[]`)
 	assert.Equal(t, http.StatusBadRequest, code)
 }
+
+// TestOwnerRoutes covers ownership in the API. The owner hands it over. A
+// caller who is not the owner, or a user who may not own gpsu, is refused.
+// A change to the owner's account by another admin is refused.
+func TestOwnerRoutes(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, auth.RoleAdmin)
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "sam").Return(nil).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "sam").Return(users.ErrNotOwner).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "jordan").Return(users.ErrOwnerTarget).Once()
+	h.users.EXPECT().SignOutEverywhere(mock.Anything, "admin", "nick").Return(users.ErrOwnerProtected).Once()
+
+	for _, test := range []struct {
+		path string
+		want int
+	}{
+		{"/api/v1/users/sam/owner", http.StatusNoContent},
+		{"/api/v1/users/sam/owner", http.StatusForbidden},
+		{"/api/v1/users/jordan/owner", http.StatusBadRequest},
+		{"/api/v1/users/nick/sign-out", http.StatusForbidden},
+	} {
+		code, _ := h.do(t, http.MethodPost, test.path, "")
+		assert.Equal(t, test.want, code, test.path)
+	}
+
+	code, _ := newHarness(t, auth.RoleOperator).do(t, http.MethodPost, "/api/v1/users/sam/owner", "")
+	assert.Equal(t, http.StatusForbidden, code)
+}

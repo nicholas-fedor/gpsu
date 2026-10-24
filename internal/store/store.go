@@ -191,6 +191,34 @@ func (s *Store) exec(ctx context.Context, execer interface {
 	return nil
 }
 
+// inTx runs work in a transaction. It commits when work succeeds and rolls
+// back otherwise.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - what: names the work in errors.
+//   - work: the work.
+//
+// Returns:
+//   - error: work's error or a failure to commit, prefixed with what.
+func (s *Store) inTx(ctx context.Context, what string, work func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+
+	err = work(tx)
+	if err == nil {
+		err = tx.Commit()
+	}
+
+	if err != nil {
+		return errors.Join(fmt.Errorf("store: %s: %w", what, err), tx.Rollback())
+	}
+
+	return nil
+}
+
 // lock takes an advisory lock for the rest of a transaction. It does so only
 // where the database needs one.
 //

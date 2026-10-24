@@ -183,6 +183,7 @@ func (s *API) registerUsers(v1 fiber.Router) {
 	v1.Get("/users/:subject/logins", s.selfOrAdmin, s.listLogins)
 	v1.Delete("/users/:subject/logins/:id", s.selfOrAdmin, interactive, s.revokeLogin)
 	v1.Post("/users/:subject/sign-out", s.selfOrAdmin, interactive, s.signOutEverywhere)
+	v1.Post("/users/:subject/owner", admin, interactive, s.transferOwner)
 	v1.Get("/users/:subject/preferences", s.self, s.getPreferences)
 	v1.Put("/users/:subject/preferences", s.self, s.putPreferences)
 	v1.Get("/users/:subject/tokens", s.selfOrAdmin, s.listTokens)
