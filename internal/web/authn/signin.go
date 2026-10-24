@@ -29,6 +29,7 @@ const (
 	keyLoginNonce    = "login.nonce"
 	keyLoginVerifier = "login.verifier"
 	keyLoginNext     = "login.next"
+	keyLoginIssuer   = "login.issuer"
 	keyLoginID       = "user.login"
 )
 
@@ -57,11 +58,11 @@ func (s *Authn) callback(c fiber.Ctx) error {
 
 	login := auth.Login{
 		URL: "", State: sessionString(sessions, keyLoginState), Nonce: sessionString(sessions, keyLoginNonce),
-		Verifier: sessionString(sessions, keyLoginVerifier),
+		Verifier: sessionString(sessions, keyLoginVerifier), Issuer: sessionString(sessions, keyLoginIssuer),
 	}
 	next := sessionString(sessions, keyLoginNext)
 
-	for _, key := range []string{keyLoginState, keyLoginNonce, keyLoginVerifier, keyLoginNext} {
+	for _, key := range []string{keyLoginState, keyLoginNonce, keyLoginVerifier, keyLoginNext, keyLoginIssuer} {
 		sessions.Delete(key)
 	}
 
@@ -131,6 +132,7 @@ func (s *Authn) login(c fiber.Ctx) error {
 	sessions.Set(keyLoginState, login.State)
 	sessions.Set(keyLoginNonce, login.Nonce)
 	sessions.Set(keyLoginVerifier, login.Verifier)
+	sessions.Set(keyLoginIssuer, login.Issuer)
 	sessions.Set(keyLoginNext, safeNext(c.Query("next")))
 
 	return c.Redirect().To(login.URL)

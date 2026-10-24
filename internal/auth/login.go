@@ -28,6 +28,10 @@ type Login struct {
 
 	// Verifier is the PKCE code verifier.
 	Verifier string
+
+	// Issuer is the web client's issuer when the sign-in began. A sign-in
+	// that began before the provider changed then fails cleanly.
+	Issuer string
 }
 
 // webScopes are the scopes the web client asks for. profile carries the
@@ -37,6 +41,9 @@ var webScopes = []string{oidc.ScopeOpenID, "profile", "email"}
 // errMismatch reports a callback whose state or ID token whose nonce does
 // not match the sign-in.
 var errMismatch = errors.New("state or nonce does not match the sign-in")
+
+// errSwapped reports a sign-in that began with another provider.
+var errSwapped = errors.New("the sign-in began with another identity provider")
 
 // errNoIDToken reports a token response without an ID token.
 var errNoIDToken = errors.New("token response has no ID token")
@@ -55,7 +62,9 @@ func (a *Authenticator) Begin(ctx context.Context) (Login, error) {
 		return Login{}, err
 	}
 
-	login := Login{URL: "", State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier()}
+	login := Login{
+		URL: "", State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(), Issuer: a.cfg.Web.Issuer,
+	}
 
 	login.URL = config.AuthCodeURL(login.State, oidc.Nonce(login.Nonce), oauth2.S256ChallengeOption(login.Verifier))
 
@@ -73,10 +82,15 @@ func (a *Authenticator) Begin(ctx context.Context) (Login, error) {
 // Returns:
 //   - Identity: the signed-in user's identity.
 //   - error: [ErrUnauthenticated] for a callback or token that does not
-//     verify, or [ErrUnavailable].
+//     verify or a sign-in that began with another provider, or
+//     [ErrUnavailable].
 func (a *Authenticator) Finish(ctx context.Context, login Login, state, code string) (Identity, error) {
 	if login.State == "" || subtle.ConstantTimeCompare([]byte(login.State), []byte(state)) != 1 {
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errMismatch)
+	}
+
+	if login.Issuer != a.cfg.Web.Issuer {
+		return Identity{}, fmt.Errorf("%w: %w", ErrUnauthenticated, errSwapped)
 	}
 
 	config, err := a.webConfig(ctx)

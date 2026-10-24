@@ -81,6 +81,9 @@ type fixture struct {
 	// provider is the identity provider.
 	provider *authtest.Provider
 
+	// live is the authenticator sign-in uses, or nil without a provider.
+	live *auth.Live
+
 	// store keeps the users, logins, sessions, and audit log.
 	store *store.Store
 
@@ -175,16 +178,15 @@ func newFixtureOwned(
 		Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
 	})
 
-	var authenticator Authenticator
+	var (
+		authenticator Authenticator
+		live          *auth.Live
+	)
+
 	if withProvider {
-		authenticator = auth.New(auth.Config{
-			Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
-			RedirectURL: site + "/auth/callback",
-			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
-			Roles: auth.Roles{
-				Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
-			},
-		})
+		live = auth.NewLive()
+		live.Set(providerConfig(provider, site))
+		authenticator = live
 	}
 
 	var accounts Local
@@ -199,7 +201,7 @@ func newFixtureOwned(
 
 	signIn := New(Deps{
 		Auth: authenticator, Local: accounts, Owner: setup, Users: service, Audit: database,
-		Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public, ProviderName: "",
+		Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public,
 	})
 
 	app := fiber.New()
@@ -219,7 +221,27 @@ func newFixtureOwned(
 	app.Get("/page", signIn.Sessions(), signIn.Forgery(), signIn.SignedIn, answer)
 
 	return &fixture{
-		app: app, provider: provider, store: database, users: service, cookies: make(map[string]string),
+		app: app, provider: provider, live: live, store: database, users: service, cookies: make(map[string]string),
+	}
+}
+
+// providerConfig returns the test provider's configuration.
+//
+// Parameters:
+//   - provider: the provider.
+//   - site: the public URL.
+//
+// Returns:
+//   - *auth.Config: the configuration.
+func providerConfig(provider *authtest.Provider, site string) *auth.Config {
+	return &auth.Config{
+		Name:        "",
+		Web:         auth.Client{Issuer: provider.Issuer(), ID: webID, Secret: "secret"},
+		RedirectURL: site + "/auth/callback",
+		CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: cliID, Secret: ""}},
+		Roles: auth.Roles{
+			Admins: []string{"admins"}, Operators: []string{"operators"}, Viewers: []string{"viewers"},
+		},
 	}
 }
 

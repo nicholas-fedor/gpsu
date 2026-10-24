@@ -26,7 +26,9 @@ api:
 
 ## Identity provider
 
-Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. The sign-in page shows the provider's button beside the local password form. The owner always signs in with a local password.
+gpsu keeps the identity provider in its database. Browsers sign in through its confidential web client. Its redirect URI is `<publicURL>/auth/callback`. The provider's `name` labels its button on the sign-in page. That button sits beside the local password form. The owner always signs in with a local password.
+
+The `oidc` and `roles` blocks are imported once. The first time gpsu starts with its database, it copies the provider into it. A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start. A client secret named in Vault stays named in Vault. gpsu reads it at each start. A provider the database already has stays as it is. gpsu ignores both blocks after that. It logs a warning at each start until they are removed.
 
 ## Local accounts
 

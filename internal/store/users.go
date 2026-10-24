@@ -161,6 +161,27 @@ func (s *Store) SeeUser(ctx context.Context, sighting Sighting, now time.Time) (
 	return user, inserted > 0, err
 }
 
+// SignOutProviderUsers ends every login and token issued until now to the
+// identity provider's users. Local accounts keep theirs. A changed or
+// removed provider then lets nobody in with what the old one proved.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - now: the current time.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) SignOutProviderUsers(ctx context.Context, now time.Time) error {
+	return s.inTx(ctx, "sign out provider users", func(tx *sql.Tx) error {
+		err := s.exec(ctx, tx, "UPDATE users SET not_before_ms = $1 WHERE subject NOT LIKE 'local:%'", now.UnixMilli())
+		if err != nil {
+			return err
+		}
+
+		return s.exec(ctx, tx, "UPDATE logins SET revoked = TRUE WHERE subject NOT LIKE 'local:%'")
+	})
+}
+
 // SignOutEverywhere ends every login and token of a user issued until now.
 //
 // Parameters:

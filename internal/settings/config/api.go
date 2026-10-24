@@ -217,7 +217,8 @@ func (s *APISettings) resolveOIDC(api *API, readFile ReadFile, secrets *vault.Co
 	api.ClientSecretRef = clientSecret.ref
 	api.ProviderName = s.OIDC.Name
 	api.Auth = &auth.Config{
-		Web: web, RedirectURL: api.PublicURL.String() + CallbackPath, CLI: cli,
+		Name: s.OIDC.Name,
+		Web:  web, RedirectURL: api.PublicURL.String() + CallbackPath, CLI: cli,
 		Roles: auth.Roles{Admins: s.Roles.Admins, Operators: s.Roles.Operators, Viewers: s.Roles.Viewers},
 	}
 

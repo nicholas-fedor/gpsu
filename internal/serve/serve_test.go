@@ -600,7 +600,7 @@ func TestServeAPIListenFails(t *testing.T) {
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: &auth.Config{}}
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: nil}
 
 	err = fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)

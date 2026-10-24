@@ -222,6 +222,50 @@ func (_c *MockAuthenticator_CLIClients_Call) RunAndReturn(run func() []auth.Clie
 	return _c
 }
 
+// Enabled provides a mock function for the type MockAuthenticator
+func (_mock *MockAuthenticator) Enabled() bool {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Enabled")
+	}
+
+	var r0 bool
+	if returnFunc, ok := ret.Get(0).(func() bool); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	return r0
+}
+
+// MockAuthenticator_Enabled_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Enabled'
+type MockAuthenticator_Enabled_Call struct {
+	*mock.Call
+}
+
+// Enabled is a helper method to define mock.On call
+func (_e *MockAuthenticator_Expecter) Enabled() *MockAuthenticator_Enabled_Call {
+	return &MockAuthenticator_Enabled_Call{Call: _e.mock.On("Enabled")}
+}
+
+func (_c *MockAuthenticator_Enabled_Call) Run(run func()) *MockAuthenticator_Enabled_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockAuthenticator_Enabled_Call) Return(b bool) *MockAuthenticator_Enabled_Call {
+	_c.Call.Return(b)
+	return _c
+}
+
+func (_c *MockAuthenticator_Enabled_Call) RunAndReturn(run func() bool) *MockAuthenticator_Enabled_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Finish provides a mock function for the type MockAuthenticator
 func (_mock *MockAuthenticator) Finish(ctx context.Context, login auth.Login, state string, code string) (auth.Identity, error) {
 	ret := _mock.Called(ctx, login, state, code)
@@ -296,6 +340,50 @@ func (_c *MockAuthenticator_Finish_Call) Return(identity auth.Identity, err erro
 }
 
 func (_c *MockAuthenticator_Finish_Call) RunAndReturn(run func(ctx context.Context, login auth.Login, state string, code string) (auth.Identity, error)) *MockAuthenticator_Finish_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Name provides a mock function for the type MockAuthenticator
+func (_mock *MockAuthenticator) Name() string {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Name")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func() string); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// MockAuthenticator_Name_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Name'
+type MockAuthenticator_Name_Call struct {
+	*mock.Call
+}
+
+// Name is a helper method to define mock.On call
+func (_e *MockAuthenticator_Expecter) Name() *MockAuthenticator_Name_Call {
+	return &MockAuthenticator_Name_Call{Call: _e.mock.On("Name")}
+}
+
+func (_c *MockAuthenticator_Name_Call) Run(run func()) *MockAuthenticator_Name_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockAuthenticator_Name_Call) Return(s string) *MockAuthenticator_Name_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *MockAuthenticator_Name_Call) RunAndReturn(run func() string) *MockAuthenticator_Name_Call {
 	_c.Call.Return(run)
 	return _c
 }

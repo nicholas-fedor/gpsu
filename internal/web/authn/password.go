@@ -120,8 +120,8 @@ func (s *Authn) drawSignIn(c fiber.Ctx, status int, page *layout.SignInPage) err
 	page.Version = version.Version
 	page.SetupPending = s.deps.Owner != nil && s.deps.Owner.Pending()
 
-	if s.deps.Auth != nil {
-		page.Provider = s.deps.ProviderName
+	if s.providerSet() {
+		page.Provider = s.deps.Auth.Name()
 		if page.Provider == "" {
 			page.Provider = defaultProvider
 		}

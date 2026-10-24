@@ -11,7 +11,6 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -83,6 +82,11 @@ func (s *Service) openSite(
 		return nil, err
 	}
 
+	signIn, providers, err := s.identityProvider(ctx, cfg, past.store, held)
+	if err != nil {
+		return nil, err
+	}
+
 	listener, err := s.listen(ctx, "tcp", cfg.API.Listen)
 	if err != nil {
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
@@ -104,10 +108,9 @@ func (s *Service) openSite(
 	return &site{
 		log: s.log,
 		app: web.New(&web.Deps{
-			Access: roles, Auth: authenticator(cfg.API.Auth), Local: signInOf(local), Accounts: accountsOf(local),
-			Owner:        owners,
-			ProviderName: cfg.API.ProviderName,
-			Charts:       readings, Dashboards: boards, History: past.store,
+			Access: roles, Auth: signIn, Local: signInOf(local), Accounts: accountsOf(local),
+			Owner:  owners,
+			Charts: readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
 				Book: held.book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
@@ -116,8 +119,9 @@ func (s *Service) openSite(
 				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: held.running,
-			Status:    s.statusOf(cfg, past, held.tracker, held.running),
-			Backups:   s.backups(cfg, past.store, []backup.Cache{roles, choices, held.chosen, themes, held.stock}, nil),
+			Status: s.statusOf(cfg, past, held.tracker, held.running, signIn.Issuer),
+			Backups: s.backups(cfg, past.store,
+				[]backup.Cache{roles, choices, held.chosen, themes, held.stock, providers}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			Notifications: notifications, Inventory: held.stock,
@@ -216,48 +220,17 @@ func (w *site) start(stop context.CancelCauseFunc) {
 // Returns:
 //   - *status.Service: the service.
 func (s *Service) statusOf(
-	cfg *config.Serve, past *history, tracker *status.Tracker, servers *roster,
+	cfg *config.Serve, past *history, tracker *status.Tracker, servers *roster, issuer func() string,
 ) *status.Service {
 	return status.New(status.Config{
-		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers.statuses, Info: status.Info{
+		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers.statuses, Issuer: issuer,
+		Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
-			Driver: string(cfg.Store.Driver), Issuer: issuerOf(cfg.API), Config: cfg.Source,
+			Driver: string(cfg.Store.Driver), Issuer: "", Config: cfg.Source,
 			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
 			Local: cfg.API != nil && cfg.API.Local != nil,
 		},
 	})
-}
-
-// authenticator returns sign-in through the identity provider.
-//
-// Parameters:
-//   - cfg: the provider's clients and roles, or nil without a provider.
-//
-// Returns:
-//   - authn.Authenticator: the authenticator, or nil without a provider.
-//
-//nolint:ireturn // A nil interface tells the web server there is no provider.
-func authenticator(cfg *auth.Config) authn.Authenticator {
-	if cfg == nil {
-		return nil
-	}
-
-	return auth.New(*cfg)
-}
-
-// issuerOf returns the identity provider's issuer for the Status page.
-//
-// Parameters:
-//   - api: the API configuration.
-//
-// Returns:
-//   - string: the issuer, or "" without a provider.
-func issuerOf(api *config.API) string {
-	if api.Auth == nil {
-		return ""
-	}
-
-	return api.Auth.Web.Issuer
 }
 
 // signIns sets up local sign-in and makes sure gpsu has an owner. Local

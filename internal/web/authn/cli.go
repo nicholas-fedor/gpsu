@@ -35,7 +35,7 @@ type CLIClient struct {
 func (s *Authn) cli(c fiber.Ctx) error {
 	var clients []auth.Client
 
-	if s.deps.Auth != nil {
+	if s.providerSet() {
 		clients = s.deps.Auth.CLIClients()
 	}
 

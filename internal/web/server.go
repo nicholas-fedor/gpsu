@@ -99,10 +99,6 @@ type Deps struct {
 	// local accounts.
 	Owner authn.Owner
 
-	// ProviderName names the identity provider on the sign-in page, or is ""
-	// for a generic name.
-	ProviderName string
-
 	// Charts serves chartable series and their readings.
 	Charts rest.Charts
 
@@ -338,7 +334,7 @@ func (s *App) routes() {
 
 	signIn := authn.New(authn.Deps{
 		Auth: s.deps.Auth, Local: s.deps.Local, Owner: s.deps.Owner, Users: s.deps.Users, Audit: s.deps.History,
-		Sessions: s.deps.Sessions, Log: s.deps.Log, PublicURL: s.deps.PublicURL, ProviderName: s.deps.ProviderName,
+		Sessions: s.deps.Sessions, Log: s.deps.Log, PublicURL: s.deps.PublicURL,
 	})
 
 	s.app.Get(assets.Prefix+"*", assets.Serve)

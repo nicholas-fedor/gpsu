@@ -20,6 +20,10 @@ import (
 
 // Config configures sign-in.
 type Config struct {
+	// Name names the provider on the sign-in page, or is "" for a generic
+	// name.
+	Name string
+
 	// Web is the confidential client browsers sign in through.
 	Web Client
 

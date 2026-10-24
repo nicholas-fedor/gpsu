@@ -44,6 +44,9 @@ var (
 	// errBadToken is a token or callback that did not verify.
 	errBadToken = fiber.NewError(fiber.StatusUnauthorized, "not authenticated")
 
+	// errNoProvider reports a provider sign-in while no provider is set.
+	errNoProvider = fiber.NewError(fiber.StatusNotFound, "no identity provider is set")
+
 	// errNoAccess is a user who is disabled or has no role.
 	errNoAccess = fiber.NewError(fiber.StatusForbidden, "no access for this user")
 
@@ -128,7 +131,7 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 		return caller, nil
 	}
 
-	if s.deps.Auth == nil {
+	if !s.providerSet() {
 		return users.Caller{}, errBadToken
 	}
 
@@ -243,6 +246,8 @@ func accessError(err error) error {
 //   - error: the response's error.
 func authError(err error) error {
 	switch {
+	case errors.Is(err, auth.ErrNoProvider):
+		return errNoProvider
 	case errors.Is(err, auth.ErrUnavailable):
 		return errUnavailable
 	case errors.Is(err, auth.ErrUnauthenticated):

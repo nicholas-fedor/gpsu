@@ -121,7 +121,9 @@ api:
     viewers: [gpsu-viewers]
 ```
 
-Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. The sign-in page shows the provider's button beside the local password form.
+gpsu keeps the identity provider in its database. Browsers sign in through its confidential web client. Its redirect URI is `<publicURL>/auth/callback`. The provider's `name` labels its button on the sign-in page. That button sits beside the local password form.
+
+The `oidc` and `roles` blocks are imported once. The first time gpsu starts with its database, it copies the provider into it. A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start. A client secret named in Vault stays named in Vault. gpsu reads it at each start. A provider the database already has stays as it is. gpsu ignores both blocks after that. It logs a warning at each start until they are removed.
 
 A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Local sign-in is always on. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu keeps them in its database. Admins add them on the Users page. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. A local account's role is the one set on its page. A password has at least 15 characters.
 

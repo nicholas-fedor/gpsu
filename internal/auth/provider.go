@@ -74,6 +74,33 @@ func (a *Authenticator) provider(ctx context.Context, issuer string) (*oidc.Prov
 	return discovered, nil
 }
 
+// Check discovers every issuer the authenticator uses. A provider that is
+// set up wrong is then reported before anyone signs in.
+//
+// Parameters:
+//   - ctx: carries values only. Each discovery has its own deadline.
+//
+// Returns:
+//   - error: [ErrUnavailable] naming the first issuer that fails.
+func (a *Authenticator) Check(ctx context.Context) error {
+	issuers := make([]string, 0, 1+len(a.cfg.CLI))
+
+	issuers = append(issuers, a.cfg.Web.Issuer)
+
+	for _, client := range a.cfg.CLI {
+		issuers = append(issuers, client.Issuer)
+	}
+
+	for _, issuer := range issuers {
+		_, err := a.provider(ctx, issuer)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // requestContext returns a context for requests to the provider. It keeps
 // ctx's values and carries the authenticator's HTTP client. It also has a
 // deadline of its own.

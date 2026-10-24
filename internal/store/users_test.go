@@ -175,3 +175,31 @@ func TestSignOutEverywhere(t *testing.T) {
 		})
 	}
 }
+
+// TestSignOutProviderUsers covers ending the identity provider's users'
+// logins. A local account keeps its own.
+func TestSignOutProviderUsers(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(5_000_000)
+
+			see(t, store, "oidc-user", "viewer", now)
+			addLocal(t, store, "nick", "admin")
+
+			require.NoError(t, store.SignOutProviderUsers(t.Context(), now))
+
+			provider, _, err := store.User(t.Context(), "oidc-user")
+			require.NoError(t, err)
+			assert.Equal(t, now.UnixMilli(), provider.NotBefore.UnixMilli())
+
+			local, _, err := store.User(t.Context(), "local:nick")
+			require.NoError(t, err)
+			assert.True(t, local.NotBefore.Before(now), "a local account keeps its logins")
+		})
+	}
+}

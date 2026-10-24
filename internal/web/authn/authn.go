@@ -66,6 +66,19 @@ type Authenticator interface {
 	// Returns:
 	//   - []auth.Client: the clients, which hold no secret.
 	CLIClients() []auth.Client
+
+	// Enabled reports whether an identity provider is set. An admin can set
+	// or remove it while gpsu runs.
+	//
+	// Returns:
+	//   - bool: true with a provider.
+	Enabled() bool
+
+	// Name names the provider on the sign-in page.
+	//
+	// Returns:
+	//   - string: the name, or "" for a generic name.
+	Name() string
 }
 
 // Users decides who gets in and records their sign-ins. It also ends a login
@@ -179,10 +192,6 @@ type Deps struct {
 
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
-
-	// ProviderName names the identity provider on the sign-in page, or is ""
-	// for a generic name.
-	ProviderName string
 }
 
 // Authn authenticates requests. A browser is known by its session. A script
@@ -301,6 +310,8 @@ func (s *Authn) Register(router fiber.Router) {
 		router.Post("/setup", limited, s.completeOwnerSetup)
 	}
 
+	// The provider's routes refuse while no provider is set. An admin can
+	// set one while gpsu runs.
 	if s.deps.Auth != nil {
 		if s.deps.Local == nil {
 			router.Get("/login", s.login)
@@ -328,4 +339,12 @@ func (s *Authn) Sessions() fiber.Handler {
 //   - [time.Time]: the time.
 func (*Authn) now() time.Time {
 	return time.Now()
+}
+
+// providerSet reports whether an identity provider is set now.
+//
+// Returns:
+//   - bool: true with a provider.
+func (s *Authn) providerSet() bool {
+	return s.deps.Auth != nil && s.deps.Auth.Enabled()
 }

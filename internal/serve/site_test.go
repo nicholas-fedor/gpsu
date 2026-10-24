@@ -99,26 +99,6 @@ func TestSignIns(t *testing.T) {
 	assert.Contains(t, err.Error(), "admin")
 }
 
-// TestAuthenticator covers the identity provider's sign-in. It is absent
-// without a provider. The Status page then names no issuer.
-func TestAuthenticator(t *testing.T) {
-	t.Parallel()
-
-	assert.Nil(t, authenticator(nil))
-	assert.Empty(t, issuerOf(&config.API{
-		PublicURL: nil, ClientSecretRef: nil, Listen: "", Auth: nil, Local: nil, ProviderName: "", TrustedProxies: nil,
-	}))
-
-	cfg := &auth.Config{
-		Web: auth.Client{Issuer: "https://auth.example/", ID: "web", Secret: ""}, RedirectURL: "", CLI: nil,
-		Roles: auth.Roles{Admins: nil, Operators: nil, Viewers: nil},
-	}
-	assert.NotNil(t, authenticator(cfg))
-	assert.Equal(t, "https://auth.example/", issuerOf(&config.API{
-		PublicURL: nil, ClientSecretRef: nil, Listen: "", Auth: cfg, Local: nil, ProviderName: "", TrustedProxies: nil,
-	}))
-}
-
 // TestServeLocalAPI covers an API with local accounts and no identity
 // provider. Its sign-in page offers the password form.
 func TestServeLocalAPI(t *testing.T) {

@@ -37,7 +37,8 @@ type Info struct {
 	// Driver names the database such as "sqlite".
 	Driver string
 
-	// Issuer is the identity provider's issuer, or "" without one.
+	// Issuer is the identity provider's issuer, or "" without one. A report
+	// reads it from [Config.Issuer] at the time.
 	Issuer string
 
 	// Config is the configuration file as gpsu read it. It is YAML.
@@ -101,6 +102,10 @@ type Config struct {
 	// Servers returns the servers gpsu controls in name order.
 	Servers func() []Server
 
+	// Issuer returns the identity provider's issuer, or "" without one. It
+	// is nil when sign-in is off.
+	Issuer func() string
+
 	// Info is what gpsu knows about itself.
 	Info Info
 }
@@ -133,6 +138,10 @@ func (s *Service) Report(ctx context.Context) Report {
 	report := Report{
 		Info: s.cfg.Info, DatabaseError: "", Servers: nil,
 		Stale: s.cfg.Tracker.Stale(), DatabaseLatency: 0,
+	}
+
+	if s.cfg.Issuer != nil {
+		report.Info.Issuer = s.cfg.Issuer()
 	}
 
 	start := s.cfg.Now()

@@ -41,6 +41,23 @@ func (a *Authenticator) CLIClients() []Client {
 	return clients
 }
 
+// Enabled reports that the authenticator has an identity provider. It
+// always has one.
+//
+// Returns:
+//   - bool: true.
+func (*Authenticator) Enabled() bool {
+	return true
+}
+
+// Name names the provider on the sign-in page.
+//
+// Returns:
+//   - string: the name, or "" for a generic name.
+func (a *Authenticator) Name() string {
+	return a.cfg.Name
+}
+
 // Bearer verifies a command-line client's access token.
 //
 // The token's issuer is read before verification. It only picks which

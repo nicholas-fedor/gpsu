@@ -88,6 +88,13 @@ type serverState struct {
 
 	// tracker records each server's ticks for the Status page.
 	tracker *status.Tracker
+
+	// keys encrypt the secrets gpsu keeps in its database, or are nil
+	// without a seal key.
+	keys *seal.Keyring
+
+	// secrets reads keys in Vault, or is nil without Vault.
+	secrets inventory.Secrets
 }
 
 // Log keys.
@@ -101,6 +108,7 @@ const (
 	keyFrom     = "from"
 	keyTo       = "to"
 	keyAccounts = "accounts"
+	keyIssuer   = "issuer"
 )
 
 // Timeouts of the metrics listener.
@@ -390,6 +398,7 @@ func (s *Service) serversOf(
 		book:    &overrideBook{store: past.store, now: s.now, servers: running},
 		chosen:  s.curves(past, running),
 		tracker: status.NewTracker(s.now),
+		keys:    keys, secrets: secrets,
 	}
 }
 
