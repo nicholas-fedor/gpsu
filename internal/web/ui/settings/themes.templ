@@ -24,10 +24,10 @@ templ ThemesPage(view Themes) {
 	}
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
 		<div class="flex flex-col gap-0.5">
-			<p class="font-semibold">Users pick a light and a dark theme on My account. Until they do, the defaults below apply.</p>
+			<p class="font-semibold">Users can choose their own light and dark themes in My account. These defaults apply until they do.</p>
 			<p class="flex items-center gap-1.5 text-xs text-text-muted">
 				{ view.Summary }
-				@ui.InfoTip("fixed-tip", "gpsu raises any color that falls short of WCAG 2.2 contrast. A theme's row counts the palette colors it raised. Colors set by hand are checked but never changed.")
+				@ui.InfoTip("fixed-tip", "gpsu adjusts colors that fail WCAG 2.2 contrast. The count shows how many it adjusted. Colors you set by hand are never adjusted.")
 			</p>
 		</div>
 		<a href="/settings/themes?import=1" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Import theme</a>

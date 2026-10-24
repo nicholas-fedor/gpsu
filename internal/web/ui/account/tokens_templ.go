@@ -166,7 +166,7 @@ func createdDialog(created Created) templ.Component {
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"created-title\" aria-describedby=\"created-warning\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"created-title\" class=\"text-lg font-semibold\">Copy your new token</h2><p id=\"created-warning\" class=\"rounded-lg bg-warn-soft px-4 py-3 text-warn-text\">This is the only time gpsu shows it. Store it now. If it is lost, revoke it and create another.</p><dl class=\"grid grid-cols-[1fr_auto] gap-x-4 gap-y-1\"><dt class=\"text-text-muted\">Name</dt><dd class=\"text-right\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"created-title\" aria-describedby=\"created-warning\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"created-title\" class=\"text-lg font-semibold\">Copy your new token</h2><p id=\"created-warning\" class=\"rounded-lg bg-warn-soft px-4 py-3 text-warn-text\">Copy this token now. You won't be able to see it again.</p><dl class=\"grid grid-cols-[1fr_auto] gap-x-4 gap-y-1\"><dt class=\"text-text-muted\">Name</dt><dd class=\"text-right\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

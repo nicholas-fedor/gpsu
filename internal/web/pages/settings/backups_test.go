@@ -115,7 +115,7 @@ func TestShowBackups(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Backup made.", "Uploaded", `<span class="whitespace-nowrap">2 users</span> ·  <span class="whitespace-nowrap">1 dashboard</span>`, "2 KB", "read back and verified",
+		"Backup made.", "Uploaded", `<span class="whitespace-nowrap">2 users</span> ·  <span class="whitespace-nowrap">1 dashboard</span>`, "2 KB", "verified",
 		`href="/settings/backups/` + backupID + `/download"`, "Daily at 03:00", "14 backups", "/var/lib/gpsu/backups",
 	} {
 		assert.Contains(t, reply.Body, part)
@@ -157,9 +157,9 @@ func TestReviewRestore(t *testing.T) {
 
 	for _, part := range []string{
 		"Restore the backup from", "1 user. Logins are kept.", "Changes access.", "Sam becomes a viewer.",
-		"2 dashboards made since go away.", "1 token. Nothing made since is lost.",
+		"2 dashboards made since go away.", "1 token. Nothing created since then is lost.",
 		"3 revisions. 1 revision made since goes away.", "r730xd runs revision 4.", `name="curves" value="on" checked`,
-		"2 servers. A changed server&#39;s controller restarts.", "r720 comes back.", `name="servers" value="on" class`,
+		"2 servers. Fan control restarts for each changed server.", "r720 comes back.", `name="servers" value="on" class`,
 		`action="/settings/backups/` + backupID + `/restore"`,
 	} {
 		assert.Contains(t, reply.Body, part)
@@ -222,7 +222,7 @@ func TestUploadBackup(t *testing.T) {
 
 	reply = h.page.Send(t, upload(t, []byte("text")))
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "That file is not a backup this gpsu can read.")
+	assert.Contains(t, reply.Body, "This file isn&#39;t a gpsu backup, or a newer version made it.")
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Send(t, upload(t, []byte("gz"))).Status)
 

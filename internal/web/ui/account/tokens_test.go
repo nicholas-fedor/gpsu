@@ -19,13 +19,13 @@ func TestTokensCard(t *testing.T) {
 	t.Parallel()
 
 	tokens := Tokens{
-		Access: "Tokens only read", Lifetime: "2160h0m0s", CanCreate: true,
+		Access: "Read only", Lifetime: "2160h0m0s", CanCreate: true,
 		Lifetimes: []Option{{Value: "168h0m0s", Label: "7 days"}, {Value: "2160h0m0s", Label: "90 days"}},
 		List:      []ui.Token{{ID: "t1", Name: "cron", LastUsed: "never", Expires: "10-28", Soon: true}},
 	}
 
 	html := uitest.Render(t, tokensCard(tokens, "token"))
-	assert.Contains(t, html, "For scripts. Tokens only read.")
+	assert.Contains(t, html, "For scripts. Read only.")
 	assert.Contains(t, html, "id t1")
 	assert.Contains(t, html, "text-warn-text")
 	assert.Contains(t, html, `action="/account/tokens/t1/revoke"`)
@@ -48,7 +48,7 @@ func TestCreatedDialog(t *testing.T) {
 		Name: "cron", Access: "Read only", Expires: "2027-01-19", Secret: "gpsu_ABC_def",
 	}))
 	assert.Contains(t, html, `role="alertdialog"`)
-	assert.Contains(t, html, "This is the only time gpsu shows it.")
+	assert.Contains(t, html, "Copy this token now.")
 	assert.Contains(t, html, `value="gpsu_ABC_def"`)
 	assert.Contains(t, html, `href="/account"`)
 }

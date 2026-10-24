@@ -5,6 +5,7 @@ package frame
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -42,18 +43,24 @@ func (f *Frame) Control(server string) Control {
 
 	switch state.Controller {
 	case live.ControllerUnreadable:
-		return Control{Short: "no data", Label: "No readings", Detail: "The iDRAC has the fans.", Tone: ui.ToneCritical}
+		return Control{
+			Short: "no data", Label: "No readings", Detail: "The iDRAC runs the fans until readings return.",
+			Tone: ui.ToneCritical,
+		}
 	case live.ControllerObserve:
-		return Control{Short: "observe", Label: "Observe", Detail: "gpsu only watches.", Tone: ui.ToneWarn}
+		return Control{
+			Short: "observe", Label: "Observe only", Detail: "gpsu records fan speeds but doesn't change them.",
+			Tone: ui.ToneWarn,
+		}
 	case live.ControllerOverride:
 		ends := "Ends " + state.Expires.Format("15:04") + "."
 		if state.Override == control.OverrideAuto {
-			return Control{Short: "iDRAC", Label: "Override · iDRAC", Detail: ends, Tone: ui.ToneInfo}
+			return Control{Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Tone: ui.ToneInfo}
 		}
 
 		return Control{Short: percent + " ovr", Label: "Override · " + percent, Detail: ends, Tone: ui.ToneInfo}
 	case live.ControllerIDRAC:
-		return Control{Short: "iDRAC", Label: "iDRAC", Detail: handoffDetail(state.Reason), Tone: ui.ToneWarn}
+		return Control{Short: "iDRAC", Label: "iDRAC auto", Detail: handoffDetail(state.Reason), Tone: ui.ToneWarn}
 	case live.ControllerCurve:
 		return Control{Short: percent, Label: "Curve · " + percent, Detail: "", Tone: ui.ToneNormal}
 	case live.ControllerMaximum:
@@ -95,10 +102,10 @@ func (c Control) View(server string) ui.ControlView {
 // Returns:
 //   - string: the explanation.
 func hotDetail(reason control.Reason) string {
-	return "At its limit: " + string(reason) + "."
+	return "Full speed because " + reasonText(reason) + "."
 }
 
-// handoffDetail says why the iDRAC has the fans.
+// handoffDetail says why the iDRAC runs the fans.
 //
 // Parameters:
 //   - reason: the governor's reason.
@@ -107,8 +114,36 @@ func hotDetail(reason control.Reason) string {
 //   - string: the explanation.
 func handoffDetail(reason control.Reason) string {
 	if reason == "" {
-		return "The iDRAC controls the fans."
+		return "The iDRAC runs the fans."
 	}
 
-	return "Handed off: " + string(reason) + "."
+	return "Handed off because " + reasonText(reason) + "."
+}
+
+// reasonText names why the governor acted in words for the page.
+//
+// Parameters:
+//   - reason: the governor's reason.
+//
+// Returns:
+//   - string: the reason, such as "the inlet temperature passed its limit".
+func reasonText(reason control.Reason) string {
+	switch reason {
+	case control.ReasonReadFailed:
+		return "the sensors couldn't be read"
+	case control.ReasonNoCPU:
+		return "no CPU temperature was read"
+	case control.ReasonNoInlet:
+		return "no inlet temperature was read"
+	case control.ReasonControlTemp:
+		return "the control temperature passed its limit"
+	case control.ReasonInlet:
+		return "the inlet temperature passed its limit"
+	case control.ReasonExhaust:
+		return "the exhaust temperature passed its limit"
+	case control.ReasonOverride:
+		return "of an override"
+	default:
+		return strings.ReplaceAll(string(reason), "_", " ")
+	}
 }

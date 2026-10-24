@@ -3,12 +3,17 @@
 
 package settings
 
-// header is the Settings pages' title and their tabs.
+// header is the Settings pages' title and their tabs. It says what the active
+// tab is for.
 templ header(tabs []Tab) {
 	<header class="mb-5 flex flex-col gap-3">
 		<div class="flex flex-col gap-1">
 			<h1 class="text-2xl font-semibold">Settings</h1>
-			<p class="text-text-muted">Sign-in lives in the configuration file.</p>
+			for _, tab := range tabs {
+				if tab.Active && tab.About != "" {
+					<p class="text-text-muted">{ tab.About }</p>
+				}
+			}
 		</div>
 		<nav class="inline-flex max-w-full self-start overflow-x-auto rounded-lg bg-surface-muted p-1" aria-label="Settings">
 			for _, tab := range tabs {

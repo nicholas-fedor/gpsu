@@ -73,7 +73,7 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, html, `data-control="r730xd"`)
 	assert.Contains(t, html, ui.BadgeClass(ui.ToneCritical))
 	assert.Contains(t, html, "Handoff")
-	assert.Contains(t, html, "Nothing happened in this range.")
+	assert.Contains(t, html, "No events in this time range.")
 	assert.Contains(t, html, "No readings yet.")
 	assert.Contains(t, html, hiddenText(2))
 }

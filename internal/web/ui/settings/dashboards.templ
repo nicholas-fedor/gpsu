@@ -13,10 +13,10 @@ templ DashboardsPage(view Dashboards) {
 	<form method="post" action="/settings/dashboards" class="flex max-w-2xl flex-col gap-6">
 		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
 		<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="built-ins-title">
-			<h2 id="built-ins-title" class="flex items-center gap-1.5 text-base font-semibold">
-				Built-in dashboards
-				@ui.InfoTip("tip-built-ins", "Each shows every server over its range. At least one stays enabled.")
-			</h2>
+			<div class="flex flex-col gap-0.5">
+				<h2 id="built-ins-title" class="text-base font-semibold">Built-in dashboards</h2>
+				<p class="text-text-muted">Each shows every server. At least one must stay enabled.</p>
+			</div>
 			<table class="w-full text-left">
 				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
 					<tr>
@@ -44,7 +44,7 @@ templ DashboardsPage(view Dashboards) {
 			<h2 id="start-title" class="text-base font-semibold">Start page</h2>
 			<div class="flex flex-col gap-1.5">
 				<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-					<label for="field-start">Everyone starts on</label>
+					<label for="field-start">Default start page</label>
 					@ui.InfoTip("tip-start", "Users can pick their own start page in My account.")
 				</span>
 				<select id="field-start" name="start" class="w-64 rounded-md border border-border-strong bg-surface px-3 py-2">

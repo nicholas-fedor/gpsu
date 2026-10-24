@@ -74,7 +74,7 @@ func BackupsPage(view Backups) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = ui.InfoTip("backup-tip", "Holds users and their accounts, settings, themes, dashboards, API tokens, curves, and servers. Readings and sessions stay out.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.InfoTip("backup-tip", "Includes users, settings, curves, servers, and other configuration. Readings and sign-in sessions are not included.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -371,12 +371,12 @@ func review(confirm Review, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</h2><p id=\"review-detail\" class=\"text-text-muted\">gpsu backs up the current state first. That way this can be undone.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</h2><p id=\"review-detail\" class=\"text-text-muted\">gpsu backs up the current state first. You can restore that backup to undo this.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if confirm.LocksOut {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<p class=\"rounded-lg bg-critical-soft px-4 py-3 text-critical-text\" role=\"alert\">Restoring the users takes admin away from you.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<p class=\"rounded-lg bg-critical-soft px-4 py-3 text-critical-text\" role=\"alert\">Restoring users removes your admin access.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

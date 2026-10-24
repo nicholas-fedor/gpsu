@@ -44,7 +44,7 @@ func TestPage(t *testing.T) {
 		CSRFToken: "token", History: testHistory(),
 		Curve: &CurveCard{
 			Chart:   &chart.Curve{Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Width: 600, Height: 240},
-			Running: "The configured curve runs.", Configured: true,
+			Running: "Current curve: template", Configured: true,
 		},
 		Override: &OverrideForm{Server: "r730xd", CanFixed: true, CanHandOff: true},
 		Active:   &ActiveOverride{Label: "Fixed at 30%", Ends: "Ends at 13:00"},
@@ -60,7 +60,7 @@ func TestPage(t *testing.T) {
 	html := uitest.Render(t, Page(page))
 
 	for _, part := range []string{
-		"<h1", "r730xd", "Hand to iDRAC now", `role="alert"`, "the BMC refused the command", `role="alertdialog"`,
+		"<h1", "r730xd", "Hand off to iDRAC", `role="alert"`, "the BMC refused the command", `role="alertdialog"`,
 		`data-control-badge="r730xd"`, `data-control="r730xd"`, `data-tiles="r730xd"`, page.Summary,
 		`aria-label="Fan speed for each control temperature"`, `aria-label="History"`,
 		`href="/servers/r730xd?range=1h"`, `aria-current="page"`, "Fixed at 30%", "Review override", "75 °C",
@@ -78,7 +78,7 @@ func TestPageBare(t *testing.T) {
 
 	html := uitest.Render(t, Page(View{Name: "r720", Control: ui.ControlView{Server: "r720", Label: "iDRAC"}}))
 	assert.Contains(t, html, "No readings yet.")
-	assert.NotContains(t, html, "Hand to iDRAC now")
+	assert.NotContains(t, html, "Hand off to iDRAC")
 	assert.NotContains(t, html, "Review override")
 	assert.NotContains(t, html, `role="alert"`)
 	assert.NotContains(t, html, "<svg")

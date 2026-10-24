@@ -159,10 +159,10 @@ func TestServerPage(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 
 	for _, want := range []string{
-		"<title>r730xd · gpsu</title>", "Curve · 11%", "Speed stays within 10–100%. At 75\u00a0°C the fans run at 100%.",
-		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Maximum at 35\u00a0°C", "5880 rpm average", "112",
-		"now 56\u00a0°C → 11%", "Policy and limits", "Fall per minute", "Maximum at exhaust", `href="?range=6h"`,
-		`aria-current="page">6h`, "CPU hottest", "Hand off if still rising", "never at 100%", "Hysteresis",
+		"<title>r730xd · gpsu</title>", "Curve · 11%", "Fans run between 10% and 100%. They reach 100% at 75\u00a0°C.",
+		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Limit 35\u00a0°C", "5880 rpm average", "112",
+		"now 56\u00a0°C → 11%", "Policy and limits", "Maximum slowdown per minute", "Exhaust limit", `href="?range=6h"`,
+		`aria-current="page">6h`, "CPU hottest", "Hand off to iDRAC", "Never", "Hysteresis",
 	} {
 		assert.Contains(t, body, want)
 	}
@@ -222,16 +222,16 @@ func TestHandoffAfterOf(t *testing.T) {
 	t.Parallel()
 
 	limits := &control.Limits{MaxPercent: 90}
-	assert.Equal(t, "at once", handoffAfterOf(limits))
+	assert.Equal(t, "Right away", handoffAfterOf(limits))
 
 	limits.HandoffAfter = time.Minute
-	assert.Equal(t, "after 1 minute", handoffAfterOf(limits))
+	assert.Equal(t, "After 1 minute at maximum", handoffAfterOf(limits))
 
 	limits.HandoffAfter = 90 * time.Second
-	assert.Equal(t, "after 90 seconds", handoffAfterOf(limits))
+	assert.Equal(t, "After 90 seconds at maximum", handoffAfterOf(limits))
 
 	limits.MaxPercent = 100
-	assert.Equal(t, "never at 100%", handoffAfterOf(limits))
+	assert.Equal(t, "Never", handoffAfterOf(limits))
 }
 
 // TestDifference covers a temperature difference in Fahrenheit. It scales

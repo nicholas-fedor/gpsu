@@ -253,7 +253,7 @@ func (s *Page) previewOf(c fiber.Ctx, view *frame.Page, current *draft) (serverU
 	}
 
 	if running.State.Learning && !running.State.Pinned {
-		preview.Note = "Learning may revise it later."
+		preview.Note = "Learning is on and may adjust this curve."
 	}
 
 	return preview, read, nil
@@ -306,7 +306,7 @@ func (s *Page) saveCurve(c fiber.Ctx, current *draft) error {
 	case errors.Is(err, revisions.ErrUnknownServer):
 		return fiber.ErrNotFound
 	case errors.Is(err, revisions.ErrInvalid):
-		current.refusal = "The server refused the curve: " + err.Error() + "."
+		current.refusal = "Curve not saved. " + curveReason(err)
 
 		c.Status(fiber.StatusBadRequest)
 
@@ -399,7 +399,7 @@ func editorChart(
 ) chart.Curve {
 	drawn := curveOf(config, running, latest, degrees, convert)
 
-	drawn.Configured, drawn.ID, drawn.Label, drawn.ConfiguredLabel = drawn.Points, editorID, "Draft", "Runs now"
+	drawn.Configured, drawn.ID, drawn.Label, drawn.ConfiguredLabel = drawn.Points, editorID, "Draft", "Current"
 
 	return *drawn
 }

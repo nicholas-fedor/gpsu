@@ -33,7 +33,7 @@ const (
 const sensorFields = 3
 
 // defaultSensorText says which sensors the defaults read.
-const defaultSensorText = "gpsu reads every processor, Inlet Temp, and Exhaust Temp. These are the defaults."
+const defaultSensorText = "gpsu reads every CPU sensor plus Inlet Temp and Exhaust Temp by default."
 
 // privileges are the privilege levels a server can log in with.
 var privileges = []settingsUI.Option{
@@ -45,9 +45,9 @@ var privileges = []settingsUI.Option{
 // pcieChoices are what to do with the iDRAC's cooling response to
 // third-party PCIe cards.
 var pcieChoices = []settingsUI.Option{
-	{Value: string(control.PCIeUnchanged), Label: "Leave alone"},
-	{Value: string(control.PCIeEnabled), Label: "On"},
-	{Value: string(control.PCIeDisabled), Label: "Off"},
+	{Value: string(control.PCIeUnchanged), Label: "Don't change"},
+	{Value: string(control.PCIeEnabled), Label: "Enabled"},
+	{Value: string(control.PCIeDisabled), Label: "Disabled"},
 }
 
 // createServer adds a server from the form.
@@ -300,12 +300,12 @@ func blankForm() settingsUI.ServerForm {
 func newServerForm(sealKey string) settingsUI.ServerForm {
 	form := blankForm()
 
-	form.New, form.Banner = true, "The server's controller starts once it is added"
-	form.BannerDetail = "Name its password in Vault. Without a seal key, gpsu cannot keep a typed one."
-	form.SensorText = defaultSensorText + " Once the server runs, its sensors can be read to pick others."
+	form.New, form.Banner = true, "Fan control starts when you add the server."
+	form.BannerDetail = "No seal key is configured. Store this server's password in Vault."
+	form.SensorText = defaultSensorText + " Once the server runs, you can read its sensors and pick others."
 
 	if sealKey != "" {
-		form.BannerDetail = "Its password is sealed with the seal key · key " + sealKey
+		form.BannerDetail = "Its password is encrypted with seal key " + sealKey + "."
 	}
 
 	return form
@@ -336,7 +336,7 @@ func postedForm(c fiber.Ctx, form *settingsUI.ServerForm) {
 		form.ResetSensors, form.SensorText = true, defaultSensorText+" Save to use them."
 	default:
 		if !form.New {
-			form.SensorText = "gpsu reads the sensors it read before. Read the sensors to pick others."
+			form.SensorText = "gpsu keeps reading the same sensors. Read the sensors to pick others."
 		}
 	}
 }
@@ -376,8 +376,8 @@ func postedChoices(c fiber.Ctx) []settingsUI.SensorChoice {
 func savedForm(name string) settingsUI.ServerForm {
 	form := blankForm()
 
-	form.Name, form.Banner = name, name+" · saving restarts its controller"
-	form.BannerDetail = "Its fans go to the iDRAC for a moment while the controller restarts."
+	form.Name, form.Banner = name, name
+	form.BannerDetail = "Saving restarts fan control. The iDRAC controls the fans for a moment."
 
 	return form
 }
@@ -398,9 +398,9 @@ func storedForm(server *inventory.Server) settingsUI.ServerForm {
 	form.PCIeCooling = settings.PCIeCooling
 
 	if server.PCIeCooling != nil {
-		form.PCIeNow = "off"
+		form.PCIeNow = "Disabled"
 		if *server.PCIeCooling {
-			form.PCIeNow = "on"
+			form.PCIeNow = "Enabled"
 		}
 	}
 

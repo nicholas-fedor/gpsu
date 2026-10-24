@@ -44,11 +44,10 @@ templ NotificationsPage(view Notifications) {
 				<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="config-title">
 					<h2 id="config-title" class="flex items-center gap-1.5 text-base font-semibold">
 						From the configuration file
-						@ui.InfoTip("config-tip", "The key needs at least 32 random characters. Run openssl rand -base64 48 to make one.")
 					</h2>
-					<p class="text-text-muted">Targets set there show here. They are read only.</p>
+					<p class="text-text-muted">These targets come from the configuration file and are read only.</p>
 					@configSnippet()
-					<p class="text-xs text-text-subtle">Without a key, this page cannot add or change targets.</p>
+					<p class="text-xs text-text-subtle">Without a key, this page can't add or change targets. The key needs at least 32 random characters. Run openssl rand -base64 48 to make one.</p>
 				</section>
 			</div>
 		</div>
@@ -123,7 +122,7 @@ templ historyList(rows []HistoryRow, older string) {
 		<div class="flex items-center justify-between gap-3">
 			<h2 id="history-title" class="flex items-center gap-1.5 text-base font-semibold">
 				Recent notifications
-				@ui.InfoTip("history-tip", "Each event and what became of it at each target: sent, failed, held by the rate limit, or dropped. A failure shows the target's reason. Kept as long as the five-minute summaries.")
+				@ui.InfoTip("history-tip", "Shows each event and whether each target received it. Kept as long as the five-minute summaries.")
 			</h2>
 			if older != "" {
 				<a href={ templ.SafeURL(older) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Older</a>
@@ -170,7 +169,7 @@ templ eventList(events []EventRow) {
 	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="events-title">
 		<h2 id="events-title" class="flex items-center gap-1.5 text-base font-semibold">
 			Events
-			@ui.InfoTip("events-tip", "A recovery follows each alert once the server is back to normal. A blip that clears before the second read is never sent.")
+			@ui.InfoTip("events-tip", "gpsu sends a recovery when the server returns to normal. Problems that clear within one reading aren't sent.")
 		</h2>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
@@ -225,13 +224,14 @@ templ editor(edit Editor, csrf string) {
 					name="url"
 					autocomplete="off"
 					required?={ !edit.HasURL }
-					if edit.HasURL {
-						placeholder="Saved · enter a new URL to replace it"
-					} else {
+					if !edit.HasURL {
 						placeholder="gotify://host/token?useheader=yes"
 					}
 					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
 				/>
+				if edit.HasURL {
+					<span class="text-xs text-text-muted">A URL is saved. Enter a new one to replace it.</span>
+				}
 			</label>
 			<fieldset class="flex flex-col gap-1.5">
 				<legend class="mb-1.5 text-xs font-medium text-text-muted">Minimum severity</legend>
@@ -274,7 +274,7 @@ templ deleteTarget(target TargetRow, csrf string) {
 			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
 		>
 			<h2 id="delete-title" class="text-lg font-semibold">Delete { target.Name }?</h2>
-			<p id="delete-detail" class="text-text-muted">It stops getting notifications at once. Its URL is gone for good.</p>
+			<p id="delete-detail" class="text-text-muted">This target stops receiving notifications. Its URL is deleted permanently.</p>
 			<form method="post" action={ templ.SafeURL("/settings/notifications/" + target.ID + "/delete") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 				<a href="/settings/notifications" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>

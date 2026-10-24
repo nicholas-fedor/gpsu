@@ -93,18 +93,18 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if !card.Configured {
-				templ_7745c5c3_Err = curveForm(name, "/rollback", csrf, "0", "Use configured curve").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = curveForm(name, "/rollback", csrf, "0", "Use template curve").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 			if card.Learning {
-				templ_7745c5c3_Err = curveForm(name, "/unlearn", csrf, "", "Stop learning").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = curveForm(name, "/unlearn", csrf, "", "Turn off learning").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = curveForm(name, "/learn", csrf, "", "Learn").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = curveForm(name, "/learn", csrf, "", "Turn on learning").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -134,12 +134,12 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"flex flex-wrap gap-4 text-xs text-text-muted\"><span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-accent\" aria-hidden=\"true\"></span>Runs</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"flex flex-wrap gap-4 text-xs text-text-muted\"><span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-accent\" aria-hidden=\"true\"></span>Current</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if !card.Configured {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"flex items-center gap-1.5\"><span class=\"h-0 w-4 border-t-2 border-dashed border-text-subtle\" aria-hidden=\"true\"></span>Configured</span> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"flex items-center gap-1.5\"><span class=\"h-0 w-4 border-t-2 border-dashed border-text-subtle\" aria-hidden=\"true\"></span>Template</span> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -154,7 +154,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(card.Revisions) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p class=\"text-text-muted\">No revisions yet. The configured curve runs until one is saved.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p class=\"text-text-muted\">No revisions yet. The template curve is in use.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -239,7 +239,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\">Runs</span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\">Current</span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

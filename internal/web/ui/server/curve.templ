@@ -30,12 +30,12 @@ templ curveCard(card CurveCard, name, csrf string) {
 				<div class="flex flex-wrap gap-2">
 					<a href={ templ.SafeURL("/servers/" + name + "/curve/edit") } class="whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit curve</a>
 					if !card.Configured {
-						@curveForm(name, "/rollback", csrf, "0", "Use configured curve")
+						@curveForm(name, "/rollback", csrf, "0", "Use template curve")
 					}
 					if card.Learning {
-						@curveForm(name, "/unlearn", csrf, "", "Stop learning")
+						@curveForm(name, "/unlearn", csrf, "", "Turn off learning")
 					} else {
-						@curveForm(name, "/learn", csrf, "", "Learn")
+						@curveForm(name, "/learn", csrf, "", "Turn on learning")
 					}
 					if card.Pinned {
 						@curveForm(name, "/unpin", csrf, "", "Unpin")
@@ -48,16 +48,16 @@ templ curveCard(card CurveCard, name, csrf string) {
 		if card.Chart != nil {
 			@chart.CurveSVG(*card.Chart, "Fan speed for each control temperature")
 			<p class="flex flex-wrap gap-4 text-xs text-text-muted">
-				<span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent" aria-hidden="true"></span>Runs</span>
+				<span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent" aria-hidden="true"></span>Current</span>
 				if !card.Configured {
-					<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Configured</span>
+					<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Template</span>
 				}
 				<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-critical" aria-hidden="true"></span>Limit</span>
 			</p>
 		}
 		<h3 class="mt-2 text-sm font-semibold">Revisions</h3>
 		if len(card.Revisions) == 0 {
-			<p class="text-text-muted">No revisions yet. The configured curve runs until one is saved.</p>
+			<p class="text-text-muted">No revisions yet. The template curve is in use.</p>
 		} else {
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
@@ -79,7 +79,7 @@ templ curveCard(card CurveCard, name, csrf string) {
 								<td class="px-3 py-2">{ revision.Author }</td>
 								<td class="px-3 py-2 text-right">
 									if revision.Running {
-										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Runs</span>
+										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Current</span>
 									} else if card.CanChange {
 										@curveForm(name, "/rollback", csrf, revision.ID, "Roll back")
 									}

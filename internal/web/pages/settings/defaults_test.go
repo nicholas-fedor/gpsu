@@ -57,7 +57,7 @@ func TestShowDefaults(t *testing.T) {
 	}
 
 	assert.NotContains(t, reply.Body, `name="presets" value="15m0s" checked`)
-	assert.NotContains(t, reply.Body, "Changed from the defaults")
+	assert.NotContains(t, reply.Body, "Modified")
 }
 
 // TestShowDefaultsFails covers defaults that cannot be read.
@@ -109,7 +109,7 @@ func TestSaveDefaults(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/defaults", garbled)
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "That form cannot be read.")
+	assert.Contains(t, reply.Body, "Check the values and try again.")
 }
 
 // TestResetDefaults covers resetting the defaults and a reset that fails.

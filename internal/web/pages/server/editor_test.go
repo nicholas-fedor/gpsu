@@ -51,7 +51,7 @@ func TestShowEditor(t *testing.T) {
 
 	for _, part := range []string{
 		"Edit curve", `name="temp" value="45"`, `name="percent" value="50"`, `value="remove:1"`,
-		`hx-post="/servers/r730xd/curve/edit"`, `<g id="curve-editor-legend">`, ">Runs now</text>",
+		`hx-post="/servers/r730xd/curve/edit"`, `<g id="curve-editor-legend">`, ">Current</text>",
 		`href="/servers/r730xd"`,
 	} {
 		assert.Contains(t, body, part)
@@ -131,13 +131,13 @@ func TestSaveCurve(t *testing.T) {
 		assert.Equal(t, want, got)
 
 		if want == http.StatusBadRequest {
-			assert.Contains(t, body, "The server refused the curve")
+			assert.Contains(t, body, "Curve not saved")
 		}
 	}
 
 	code, _, body := post(t, h, "/servers/r730xd/curve/edit", editorForm(opSave, " "))
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, body, "Say why the curve changes.")
+	assert.Contains(t, body, "Enter a reason for this change.")
 
 	form := editorForm(opSave, "quieter")
 	form["temp"] = []string{"45", "warm"}

@@ -158,14 +158,14 @@ func TestCurveHover(t *testing.T) {
 	drawn := testCurve()
 	assert.Empty(t, drawn.layout().hovers)
 
-	drawn.ID, drawn.Label, drawn.ConfiguredLabel = "c", "Draft", "Runs now"
+	drawn.ID, drawn.Label, drawn.ConfiguredLabel = "c", "Draft", "Current"
 	drawn.Configured = []CurvePoint{{Temp: 40, Percent: 20}, {Temp: 74, Percent: 100}}
 	p := drawn.layout()
 
 	require.NotEmpty(t, p.hovers)
 	assert.Equal(t, "curve-c-legend", p.legend.id)
 	assert.Equal(t, []legendRow{
-		{label: "Draft", color: ColorAccent, dashed: false}, {label: "Runs now", color: ColorSubtle, dashed: true},
+		{label: "Draft", color: ColorAccent, dashed: false}, {label: "Current", color: ColorSubtle, dashed: true},
 	}, p.legend.rows)
 
 	assert.InDelta(t, 20, speedAt(drawn.Points, 50), 1e-9)

@@ -261,7 +261,7 @@ func UserPage(user User) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div class=\"grid grid-cols-12 gap-6\"><div class=\"col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8\"><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"logins-title\"><header class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"logins-title\" class=\"text-base font-semibold\">Logins</h2><p class=\"text-text-muted\">Revoking one signs it out on its next request.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div class=\"grid grid-cols-12 gap-6\"><div class=\"col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8\"><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"logins-title\"><header class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"logins-title\" class=\"text-base font-semibold\">Logins</h2><p class=\"text-text-muted\">Revoked logins are signed out right away.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -382,7 +382,7 @@ func UserPage(user User) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		case KindPending:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<dt class=\"text-text-muted\">Signs in with</dt><dd class=\"text-right\">Waiting for setup</dd>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<dt class=\"text-text-muted\">Signs in with</dt><dd class=\"text-right\">Setup pending</dd>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -448,7 +448,7 @@ func roleCard(user User) templ.Component {
 			templ_7745c5c3_Var22 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"role-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"role-title\" class=\"text-base font-semibold\">Role</h2><p class=\"text-text-muted\">Applies on the user's next request.</p></header><form method=\"post\" action=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"role-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"role-title\" class=\"text-base font-semibold\">Role</h2><p class=\"text-text-muted\">Takes effect right away.</p></header><form method=\"post\" action=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -624,12 +624,12 @@ func passwordCard(user User) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			case KindPending:
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<p class=\"text-text-muted\">The account waits for its password. Make a new link if the first was lost.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<p class=\"text-text-muted\">Waiting for the user to set a password. Create a new link if the first one was lost.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			default:
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<p class=\"text-text-muted\">Make a one-time link to set a new password. The old password works until the link is used.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<p class=\"text-text-muted\">Create a one-time link to set a new password. The old password works until the link is used.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -678,7 +678,7 @@ func passwordCard(user User) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "\"> <button type=\"submit\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted\">Make reset link</button></form>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "\"> <button type=\"submit\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted\">Create reset link</button></form>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -715,7 +715,7 @@ func disableCard(user User) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		if user.Disabled {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"disable-title\"><h2 id=\"disable-title\" class=\"text-base font-semibold\">Disabled</h2><p class=\"text-text-muted\">The user may not sign in. Enabling them restores access.</p><form method=\"post\" action=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"disable-title\"><h2 id=\"disable-title\" class=\"text-base font-semibold\">Disabled</h2><p class=\"text-text-muted\">This user can't sign in. Enable them to restore access.</p><form method=\"post\" action=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

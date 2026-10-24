@@ -23,7 +23,7 @@ templ BackupsPage(view Backups) {
 			} else {
 				{ view.Last }
 			}
-			@ui.InfoTip("backup-tip", "Holds users and their accounts, settings, themes, dashboards, API tokens, curves, and servers. Readings and sessions stay out.")
+			@ui.InfoTip("backup-tip", "Includes users, settings, curves, servers, and other configuration. Readings and sign-in sessions are not included.")
 		</p>
 		<div class="flex flex-wrap items-center gap-2">
 			<form method="post" action="/settings/backups/upload" enctype="multipart/form-data" class="flex items-center gap-2">
@@ -108,9 +108,9 @@ templ review(confirm Review, csrf string) {
 			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
 		>
 			<h2 id="review-title" class="text-lg font-semibold">{ confirm.Question }</h2>
-			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first. That way this can be undone.</p>
+			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first. You can restore that backup to undo this.</p>
 			if confirm.LocksOut {
-				<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">Restoring the users takes admin away from you.</p>
+				<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">Restoring users removes your admin access.</p>
 			}
 			<form method="post" action={ templ.SafeURL("/settings/backups/" + confirm.ID + "/restore") } class="flex flex-col gap-4">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>

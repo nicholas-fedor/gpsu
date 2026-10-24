@@ -167,7 +167,7 @@ func readTime(connection *status.Connection) string {
 //   - []statusUI.Fact: the retention.
 func retentionOf(info *status.Info) []statusUI.Fact {
 	return []statusUI.Fact{
-		{Label: "Every tick", Value: days(info.RawRetention)},
+		{Label: "Each reading", Value: days(info.RawRetention)},
 		{Label: "5-minute summaries", Value: days(info.RollupRetention)},
 		{Label: "Audit log", Value: "kept"},
 		{Label: "Expired logins and tokens", Value: "deleted"},
@@ -193,10 +193,10 @@ func servicesOf(report *status.Report) []statusUI.Service {
 	}
 
 	ready := statusUI.Service{
-		Name: "Readiness", Detail: "Every server has a recent successful tick.", State: "Ready", Tone: ui.ToneNormal,
+		Name: "Readiness", Detail: "Every server is reporting.", State: "Ready", Tone: ui.ToneNormal,
 	}
 	if len(report.Stale) > 0 {
-		ready.Detail, ready.State, ready.Tone = "No recent successful tick: "+strings.Join(report.Stale, ", "),
+		ready.Detail, ready.State, ready.Tone = "Not reporting: "+strings.Join(report.Stale, ", "),
 			"Not ready", ui.ToneWarn
 	}
 

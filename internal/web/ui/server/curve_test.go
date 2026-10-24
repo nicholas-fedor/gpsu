@@ -24,7 +24,7 @@ func TestCurveCard(t *testing.T) {
 			Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Configured: []chart.CurvePoint{{Temp: 40, Percent: 20}},
 			Width: 600, Height: 240,
 		},
-		Running: "Revision 3 runs.", CanChange: true, Learning: true,
+		Running: "Current curve: revision 3", CanChange: true, Learning: true,
 		Revisions: []Revision{
 			{ID: "3", Date: "2026-10-22 09:00", Reason: "quieter", Author: "nick", Running: true},
 			{ID: "2", Date: "2026-10-21 09:00", Reason: "first", Author: "nick"},
@@ -32,10 +32,10 @@ func TestCurveCard(t *testing.T) {
 	}, "r730xd", "token"))
 
 	for _, part := range []string{
-		"Revision 3 runs.", `action="/servers/r730xd/curve/rollback"`, `name="revision" value="0"`,
-		"Use configured curve", `name="revision" value="2"`, "Roll back", `action="/servers/r730xd/curve/pin"`,
-		">Runs</span>", `stroke-dasharray="6 4"`, "Configured</span>", `name="_csrf" value="token"`,
-		">Learning</span>", `action="/servers/r730xd/curve/unlearn"`, "Stop learning",
+		"Current curve: revision 3", `action="/servers/r730xd/curve/rollback"`, `name="revision" value="0"`,
+		"Use template curve", `name="revision" value="2"`, "Roll back", `action="/servers/r730xd/curve/pin"`,
+		">Current</span>", `stroke-dasharray="6 4"`, "Template</span>", `name="_csrf" value="token"`,
+		">Learning</span>", `action="/servers/r730xd/curve/unlearn"`, "Turn off learning",
 	} {
 		assert.Contains(t, html, part)
 	}
@@ -49,7 +49,7 @@ func TestCurveCardReadOnly(t *testing.T) {
 	t.Parallel()
 
 	html := uitest.Render(t, curveCard(CurveCard{
-		Running: "The configured curve runs.", Pinned: true, Configured: true,
+		Running: "Current curve: template", Pinned: true, Configured: true,
 	}, "r730xd", "token"))
 
 	assert.Contains(t, html, "Pinned")

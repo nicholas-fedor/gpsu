@@ -52,31 +52,31 @@ const (
 // limitFields are the hard limits in the order the form shows them.
 var limitFields = []limitField{
 	{
-		key: "minPercent", label: "Slowest fan speed", unit: "%",
+		key: "minPercent", label: "Minimum fan speed", unit: "%",
 		number: func(o *config.LimitOverrides) **float64 { return &o.MinPercent }, duration: nil,
 	},
 	{
-		key: "maxPercent", label: "Fastest fan speed", unit: "%",
+		key: "maxPercent", label: "Maximum fan speed", unit: "%",
 		number: func(o *config.LimitOverrides) **float64 { return &o.MaxPercent }, duration: nil,
 	},
 	{
-		key: "maxFallPerMinute", label: "Fall per minute", unit: "%",
+		key: "maxFallPerMinute", label: "Maximum slowdown per minute", unit: "%",
 		number: func(o *config.LimitOverrides) **float64 { return &o.MaxFallPerMinute }, duration: nil,
 	},
 	{
-		key: "reassertEvery", label: "Send again every", unit: "",
+		key: "reassertEvery", label: "Resend speed every", unit: "",
 		duration: func(o *config.LimitOverrides) **time.Duration { return &o.ReassertEvery }, number: nil,
 	},
 	{
-		key: "handoffHold", label: "Handoff lasts at least", unit: "",
+		key: "handoffHold", label: "Minimum handoff time", unit: "",
 		duration: func(o *config.LimitOverrides) **time.Duration { return &o.HandoffHold }, number: nil,
 	},
 	{
-		key: "handoffAfter", label: "At maximum before handoff", unit: "",
+		key: "handoffAfter", label: "Time at maximum before handoff", unit: "",
 		duration: func(o *config.LimitOverrides) **time.Duration { return &o.HandoffAfter }, number: nil,
 	},
 	{
-		key: "returnMargin", label: "Return below a limit by", unit: "°C",
+		key: "returnMargin", label: "Resume margin", unit: "°C",
 		number: func(o *config.LimitOverrides) **float64 { return &o.ReturnMargin }, duration: nil,
 	},
 }

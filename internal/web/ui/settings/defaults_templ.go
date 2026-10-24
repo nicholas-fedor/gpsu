@@ -75,7 +75,7 @@ func DefaultsPage(view Defaults) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if view.Changed {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p class=\"self-start rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text\">Changed from the defaults</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p class=\"self-start rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text\">Modified</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -116,7 +116,7 @@ func DefaultsPage(view Defaults) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"><p class=\"text-text-muted\">Resetting drops every change above. Each choice goes back to its built-in value.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to built-in defaults</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"><p class=\"text-text-muted\">This discards your changes and restores the built-in defaults.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to built-in defaults</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

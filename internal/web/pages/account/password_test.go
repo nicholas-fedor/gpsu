@@ -70,7 +70,7 @@ func TestChangePassword(t *testing.T) {
 
 	refused := h.page.Post(t, "/account/password", form)
 	require.Equal(t, http.StatusBadRequest, refused.Status)
-	assert.Contains(t, refused.Body, "The new passwords differ.")
+	assert.Contains(t, refused.Body, "New passwords don&#39;t match.")
 
 	local.EXPECT().ChangePassword(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 

@@ -51,7 +51,34 @@ Anything driven by time uses `testing/synctest`. A cleanup that needs a context 
 
 Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections. They omit a section with nothing in it. Comments describe what the code does now and why. They never describe its history. They cite specifications by name, version, section, and table. They never mention other projects or their files. A test that runs another tool may name the tool it runs. Every `//nolint` names the linter and gives a reason.
 
-Write short sentences that each say one thing. Never chain three or more items or clauses with commas. Split them into separate sentences or use a list or table. Use no em dashes. Use no semicolons joining clauses. This applies to comments, Markdown, help text, and page text.
+Write short sentences that each say one thing. Never chain three or more items or clauses with commas. Split them into separate sentences or use a list or table. Use no em dashes. Use no semicolons joining clauses. This applies to comments, Markdown, help text, and page text. Page text also follows [UI text](#ui-text).
+
+## UI text
+
+Text in the web UI follows common interface patterns. The sentence rules above still hold. They never call for clipped fragments.
+
+- A label is a short noun phrase in sentence case with no period, such as "Minimum fan speed".
+- Helper text is one plain sentence under its field. It says what the setting does or what happens. It stays visible.
+- A placeholder holds an example value or nothing. It never holds an instruction, a default, or a status.
+- A tooltip holds optional background. Anything needed to finish the task is on the page. A tooltip never repeats its label or explains how gpsu works inside.
+- Status is a label and a value or a badge such as "Current: Disabled". It uses the same words as the control that sets it. Status is never a sentence about a device.
+- An error says what did not happen and how to fix it. It never shows a package prefix, a Go value, or a raw error chain.
+- A success notice reads "<Thing> <past participle>." such as "Server saved." A second sentence names a consequence the user must know.
+- Edit forms save with "Save changes". Create forms use "Add <thing>". The curve editor uses "Save revision".
+- Page text may use contractions such as "doesn't". A middle dot separates metadata such as "3 servers · 2 running". It never joins clauses.
+
+Use one word for each concept:
+
+| Concept | Write | Never write |
+|---|---|---|
+| A setting's state | Enabled, Disabled | On, Off, offered |
+| A choice that leaves the iDRAC as it is | Don't change | Leave alone, unchanged |
+| The iDRAC running the fans | iDRAC auto | the iDRAC has the fans |
+| Giving the fans to the iDRAC | Hand off to iDRAC, handoff | hand-off, handback, hand to iDRAC |
+| What runs a server's fans in gpsu | fan control | controller, control loop |
+| One read of a server | reading | tick |
+| A password gpsu stores | encrypted with the seal key | sealed |
+| The template's curve | template curve | configured curve |
 
 ## Docs
 

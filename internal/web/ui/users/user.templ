@@ -71,7 +71,7 @@ templ UserPage(user User) {
 				<header class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex flex-col gap-0.5">
 						<h2 id="logins-title" class="text-base font-semibold">Logins</h2>
-						<p class="text-text-muted">Revoking one signs it out on its next request.</p>
+						<p class="text-text-muted">Revoked logins are signed out right away.</p>
 					</div>
 					@ui.DangerButton(templ.SafeURL(user.Base+"/sign-out"), "Sign out everywhere", user.CSRFToken)
 				</header>
@@ -103,7 +103,7 @@ templ UserPage(user User) {
 							<dd class="text-right">{ user.GroupRole }</dd>
 						case KindPending:
 							<dt class="text-text-muted">Signs in with</dt>
-							<dd class="text-right">Waiting for setup</dd>
+							<dd class="text-right">Setup pending</dd>
 						default:
 							<dt class="text-text-muted">Signs in with</dt>
 							<dd class="text-right">Password</dd>
@@ -123,7 +123,7 @@ templ roleCard(user User) {
 	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="role-title">
 		<header class="flex flex-col gap-0.5">
 			<h2 id="role-title" class="text-base font-semibold">Role</h2>
-			<p class="text-text-muted">Applies on the user's next request.</p>
+			<p class="text-text-muted">Takes effect right away.</p>
 		</header>
 		<form method="post" action={ templ.SafeURL(user.Base + "/role") } class="flex flex-col gap-3">
 			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
@@ -160,15 +160,15 @@ templ passwordCard(user User) {
 					case KindConfig:
 						<p class="text-text-muted">Set in the configuration file.</p>
 					case KindPending:
-						<p class="text-text-muted">The account waits for its password. Make a new link if the first was lost.</p>
+						<p class="text-text-muted">Waiting for the user to set a password. Create a new link if the first one was lost.</p>
 					default:
-						<p class="text-text-muted">Make a one-time link to set a new password. The old password works until the link is used.</p>
+						<p class="text-text-muted">Create a one-time link to set a new password. The old password works until the link is used.</p>
 				}
 			</header>
 			if user.Kind != KindConfig {
 				<form method="post" action={ templ.SafeURL(user.Base + "/reset-link") }>
 					<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
-					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Make reset link</button>
+					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Create reset link</button>
 				</form>
 			}
 		</section>
@@ -180,7 +180,7 @@ templ disableCard(user User) {
 	if user.Disabled {
 		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="disable-title">
 			<h2 id="disable-title" class="text-base font-semibold">Disabled</h2>
-			<p class="text-text-muted">The user may not sign in. Enabling them restores access.</p>
+			<p class="text-text-muted">This user can't sign in. Enable them to restore access.</p>
 			<form method="post" action={ templ.SafeURL(user.Base + "/enable") }>
 				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Enable { user.Name }</button>

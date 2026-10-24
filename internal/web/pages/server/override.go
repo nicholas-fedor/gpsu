@@ -24,7 +24,7 @@ import (
 )
 
 // errBadOverride says an override form cannot be read.
-var errBadOverride = errors.New("choose a hand-off or a fixed speed, and a duration from the list")
+var errBadOverride = errors.New("choose a fixed speed or a handoff and pick a duration from the list")
 
 // activeOverride describes a server's override in effect. It names who set it
 // for a role that may see that.
@@ -250,10 +250,11 @@ func confirmOf(
 	}
 
 	if request.Kind == control.OverrideAuto {
-		confirm.Question = fmt.Sprintf("Hand %s's fans to the iDRAC for %s?", server, defaults.Label(request.Duration))
-		confirm.Detail = fmt.Sprintf("The iDRAC runs the fans at its own, higher speed until %s, when gpsu takes "+
-			"them back.", until)
-		confirm.Action = "Hand to iDRAC"
+		confirm.Question = fmt.Sprintf("Hand off %s's fans to the iDRAC for %s?",
+			server, defaults.Label(request.Duration))
+		confirm.Detail = fmt.Sprintf("The iDRAC runs the fans at its own speed until %s. gpsu then takes "+
+			"control back.", until)
+		confirm.Action = "Hand off to iDRAC"
 	}
 
 	return confirm

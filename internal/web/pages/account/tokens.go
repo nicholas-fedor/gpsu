@@ -139,11 +139,11 @@ func accessLabel(policy access.Policy) string {
 //   - policy: the role's policy.
 //
 // Returns:
-//   - string: "Tokens only read" or "Tokens act with your role".
+//   - string: "Read only" or "Same access as your role".
 func accessOf(policy access.Policy) string {
 	if policy.TokenAccess == access.TokenRole {
-		return "Tokens act with your role"
+		return "Same access as your role"
 	}
 
-	return "Tokens only read"
+	return "Read only"
 }

@@ -55,7 +55,7 @@ func TestCurveCardOfRevision(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 
 	for _, part := range []string{
-		"Revision 3 runs.", "quieter", `name="revision" value="2"`, "Use configured curve",
+		"Current curve: revision 3", "quieter", `name="revision" value="2"`, "Use template curve",
 		`action="/servers/r730xd/curve/pin"`, `stroke-dasharray="6 4"`,
 	} {
 		assert.Contains(t, body, part)
@@ -65,7 +65,7 @@ func TestCurveCardOfRevision(t *testing.T) {
 	quiet(viewer)
 
 	_, body = viewer.get(t, "/servers/r730xd")
-	assert.Contains(t, body, "Revision 3 runs.")
+	assert.Contains(t, body, "Current curve: revision 3")
 	assert.NotContains(t, body, "/curve/rollback")
 }
 
@@ -117,7 +117,7 @@ func TestChangeCurve(t *testing.T) {
 		assert.Equal(t, want, code)
 
 		if want == http.StatusBadRequest {
-			assert.Contains(t, body, "The curve did not change")
+			assert.Contains(t, body, "Curve not changed")
 		}
 	}
 

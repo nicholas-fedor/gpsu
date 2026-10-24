@@ -267,7 +267,7 @@ notifications:
 | A server runs its fans at the maximum for temperature | Critical |
 | A server hands fan control to the iDRAC for temperature | Critical |
 | A server's control loop stops ticking for three intervals | Critical |
-| A server's sensors and its handback to the iDRAC both fail | Critical |
+| A server's sensors fail and its fans can't be handed back to the iDRAC | Critical |
 | A server's fans were not handed back when gpsu stopped | Critical |
 | A server's sensors fail to read twice in a row | Warning |
 | A scheduled backup fails | Warning |

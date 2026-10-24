@@ -152,7 +152,7 @@ func paletteCard(groups []ColorGroup) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.InfoTip("palette-tip", "gpsu derives every other color from these. It then raises any color that falls short of contrast.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.InfoTip("palette-tip", "gpsu derives the other colors from these and adjusts any with low contrast.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -451,7 +451,7 @@ func overridesCard(fields []TokenField) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, " tokens</summary><p class=\"mt-2 text-text-muted\">Set a token by hand. gpsu checks it but never changes it.</p><div class=\"mt-3 grid grid-cols-1 gap-2 md:grid-cols-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, " tokens</summary><p class=\"mt-2 text-text-muted\">Override a color by hand. gpsu checks its contrast but doesn't change it.</p><div class=\"mt-3 grid grid-cols-1 gap-2 md:grid-cols-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

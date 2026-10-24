@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -24,6 +25,12 @@ import (
 
 // curveDate formats a revision's date.
 const curveDate = "2006-01-02 15:04"
+
+// curvePrefixes are the prefixes a refused curve's error carries. The page
+// leaves them out. Longer ones come first.
+var curvePrefixes = []string{
+	"revisions: invalid curve: ", "control: invalid curve: ", "curve: invalid: ", "curve: ", "control: ",
+}
 
 // curveCard builds the curve a server runs and its revisions.
 //
@@ -46,14 +53,14 @@ func (s *Page) curveCard(
 
 	degrees, convert := view.Preferences.Degrees()
 	card := &serverUI.CurveCard{
-		Chart: curveOf(config, &running, latest, degrees, convert), Running: "The configured curve runs.",
+		Chart: curveOf(config, &running, latest, degrees, convert), Running: "Current curve: template",
 		Revisions: make([]serverUI.Revision, 0, len(running.Revisions)), Pinned: running.State.Pinned,
 		Learning:   running.State.Learning,
 		Configured: running.State.RevisionID == 0, CanChange: view.Caller.User.Role.Allows(auth.RoleAdmin),
 	}
 
 	if !card.Configured {
-		card.Running = "Revision " + strconv.FormatInt(running.State.RevisionID, 10) + " runs."
+		card.Running = "Current curve: revision " + strconv.FormatInt(running.State.RevisionID, 10)
 	}
 
 	location := view.Preferences.Location()
@@ -186,7 +193,7 @@ func (s *Page) curveError(c fiber.Ctx, cause error) error {
 		return err
 	}
 
-	server.Error = "The curve did not change: " + cause.Error()
+	server.Error = "Curve not changed. " + curveReason(cause)
 
 	c.Status(fiber.StatusBadRequest)
 
@@ -212,7 +219,7 @@ func curveOf(
 	drawn := &chart.Curve{
 		Now: nil, Unit: degrees, Points: points(running.Active, convert), Configured: nil,
 		Handoff: convert(config.Policy.HandoffControlTemp), MinPercent: config.Limits.MinPercent,
-		Width: curveWidth, Height: curveHeight, ID: "curve", Label: "Runs", ConfiguredLabel: "Configured",
+		Width: curveWidth, Height: curveHeight, ID: "curve", Label: "Current", ConfiguredLabel: "Template",
 	}
 
 	if running.State.RevisionID != 0 {
@@ -241,4 +248,27 @@ func points(source curve.Curve, convert func(float64) float64) []chart.CurvePoin
 	}
 
 	return converted
+}
+
+// curveReason says why a curve was refused in a sentence for the page.
+//
+// Parameters:
+//   - err: the refusal.
+//
+// Returns:
+//   - string: the reason without its package prefixes.
+func curveReason(err error) string {
+	reason := err.Error()
+
+	for trimmed := true; trimmed; {
+		trimmed = false
+
+		for _, prefix := range curvePrefixes {
+			if rest, cut := strings.CutPrefix(reason, prefix); cut {
+				reason, trimmed = rest, true
+			}
+		}
+	}
+
+	return strings.ToUpper(reason[:1]) + reason[1:] + "."
 }

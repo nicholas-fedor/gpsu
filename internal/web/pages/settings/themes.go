@@ -352,7 +352,7 @@ func (s *Page) importTheme(c fiber.Ctx) error {
 	read, err := theme.Decode([]byte(c.FormValue("document")))
 	if err != nil {
 		return s.drawThemesWith(c, fiber.StatusBadRequest, "", "", &settingsUI.ThemeImport{
-			Error: "Nothing was imported. Read the file again.", Name: "", Kind: "", Notice: "", Document: "",
+			Error: "Import failed. Choose the file again.", Name: "", Kind: "", Notice: "", Document: "",
 			Swatches: nil,
 		})
 	}

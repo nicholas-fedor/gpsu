@@ -18,7 +18,7 @@ templ CurveEditorPage(view CurveEditor) {
 	<header class="mb-5 flex flex-col gap-1">
 		<a href={ templ.SafeURL("/servers/" + view.Name) } class="self-start text-text-muted hover:text-text">{ view.Name }</a>
 		<h1 class="text-2xl font-semibold">Edit curve</h1>
-		<p class="text-text-muted">Each point sets the fan speed at a control temperature. Hard limits still apply.</p>
+		<p class="text-text-muted">Set the fan speed for each control temperature. The server's hard limits still apply.</p>
 	</header>
 	<form
 		method="post"
@@ -37,7 +37,7 @@ templ CurveEditorPage(view CurveEditor) {
 		<section class="col-span-12 flex flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="points-title">
 			<div class="flex flex-col gap-0.5">
 				<h2 id="points-title" class="text-base font-semibold">Points</h2>
-				<p class="text-text-muted">Temperatures rise. Speeds never fall.</p>
+				<p class="text-text-muted">Each point must be warmer than the one before. Its speed can stay the same or rise.</p>
 			</div>
 			<table class="w-full text-left">
 				<thead class="text-xs font-semibold uppercase tracking-wide text-text-muted">
@@ -71,7 +71,6 @@ templ CurveEditorPage(view CurveEditor) {
 					name="reason"
 					value={ view.Reason }
 					maxlength="200"
-					placeholder="Quieter at idle"
 					class={ "rounded-md border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
 						templ.KV("border-critical", view.ReasonMissing) }
 					if view.ReasonMissing {
@@ -79,7 +78,9 @@ templ CurveEditorPage(view CurveEditor) {
 					}
 				/>
 				if view.ReasonMissing {
-					<p class="text-xs text-critical-text">Say why the curve changes.</p>
+					<p class="text-xs text-critical-text">Enter a reason for this change.</p>
+				} else {
+					<p class="text-xs text-text-muted">For example, quieter at idle.</p>
 				}
 			</div>
 			<div class="flex gap-3">
@@ -114,7 +115,7 @@ templ CurvePreviewCard(preview CurvePreview) {
 	<section id="curve-preview" class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="preview-title">
 		<div class="flex flex-col gap-0.5">
 			<h2 id="preview-title" class="text-base font-semibold">Preview</h2>
-			<p class="text-text-muted">The draft over the curve that runs now.</p>
+			<p class="text-text-muted">Your changes compared with the current curve.</p>
 		</div>
 		if preview.Problem != "" {
 			<p class="rounded-lg bg-critical-soft px-3 py-2 text-critical-text" role="alert">{ preview.Problem }</p>
@@ -122,7 +123,7 @@ templ CurvePreviewCard(preview CurvePreview) {
 		@chart.CurveSVG(preview.Chart, "The draft and the curve that runs now")
 		<p class="flex flex-wrap items-center gap-4 text-xs text-text-muted">
 			<span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent" aria-hidden="true"></span>Draft</span>
-			<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Runs now</span>
+			<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-text-subtle" aria-hidden="true"></span>Current</span>
 			<span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-critical" aria-hidden="true"></span>Limit</span>
 			if preview.Note != "" {
 				<span class="ml-auto">{ preview.Note }</span>

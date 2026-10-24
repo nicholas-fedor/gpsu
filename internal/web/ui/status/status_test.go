@@ -25,12 +25,12 @@ func TestPage(t *testing.T) {
 			Control: "iDRAC", Tone: ui.ToneWarn,
 		}},
 		Services:  []Service{{Name: "Database", Detail: "sqlite · 2 ms", State: "Healthy", Tone: ui.ToneNormal}},
-		Retention: []Fact{{Label: "Every tick", Value: "14 days"}},
+		Retention: []Fact{{Label: "Each reading", Value: "14 days"}},
 	}))
 
 	for _, part := range []string{
 		"gpsu v0.4.0 (2f9c1e7) · up 12 days", "192.0.2.120", "Failing", ui.BadgeClass(ui.ToneWarn), "1.2 s p95",
-		"sqlite · 2 ms", "Healthy", "Every tick", "14 days", "servers:\n  - name: r730xd\n",
+		"sqlite · 2 ms", "Healthy", "Each reading", "14 days", "servers:\n  - name: r730xd\n",
 	} {
 		assert.Contains(t, html, part)
 	}

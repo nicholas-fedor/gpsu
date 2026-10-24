@@ -129,7 +129,7 @@ func TestList(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"<title>Users · gpsu</title>", "Nick Fedor", "set in gpsu · groups say viewer", "No role", "no mapped group",
+		"<title>Users · gpsu</title>", "Nick Fedor", "set in gpsu. Their groups say viewer", "No role", "no mapped group",
 		"No access", "Disabled", ">All 4<", ">Admins 1<", ">Operators 1<", ">No access 1<", ">Disabled 1<",
 		`href="/users/jordan"`, ">JL<",
 	} {
@@ -212,7 +212,7 @@ func TestListHelpers(t *testing.T) {
 
 	assert.Equal(t, "set in gpsu", roleNote(&users.User{RoleOverride: "viewer"}, usersUI.KindPassword))
 	assert.Equal(t, "from the configuration file", roleNote(&users.User{GroupRole: "admin"}, usersUI.KindConfig))
-	assert.Equal(t, "set in gpsu · configured as admin",
+	assert.Equal(t, "set in gpsu. The configuration file says admin",
 		roleNote(&users.User{GroupRole: "admin", RoleOverride: "viewer"}, usersUI.KindConfig))
 	assert.Equal(t, usersUI.KindProvider, kindIn(map[string]string{}, "web-user"))
 

@@ -340,7 +340,7 @@ func TestImportTheme(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/themes/import/confirm", url.Values{"document": {"{"}})
 	require.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "Nothing was imported. Read the file again.")
+	assert.Contains(t, reply.Body, "Import failed. Choose the file again.")
 
 	reply = h.page.Send(t, themeUpload(t, "x.json", []byte(`{"hello": 1}`)))
 	require.Equal(t, http.StatusBadRequest, reply.Status)

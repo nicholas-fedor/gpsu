@@ -64,7 +64,7 @@ templ limitsCard(limits []LimitField) {
 	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
 		<div>
 			<h2 id="limits-title" class="text-base font-semibold">Hard limits</h2>
-			<p class="text-text-muted">Learning, curves, and overrides never pass them. Leave a value empty for its default.</p>
+			<p class="text-text-muted">Curves, learning, and overrides always stay within these limits. Leave a field blank to use its default.</p>
 		</div>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
@@ -81,7 +81,7 @@ templ limitsCard(limits []LimitField) {
 							<td class="px-3 py-2"><label for={ "limit-" + limit.Key }>{ limit.Label }</label></td>
 							<td class="px-3 py-1.5">
 								<span class="flex items-center gap-2">
-									<input id={ "limit-" + limit.Key } type="text" name={ limit.Key } value={ limit.Value } placeholder={ limit.Default } inputmode="decimal" class="w-28 rounded-md border border-border-strong bg-surface px-2.5 py-1"/>
+									<input id={ "limit-" + limit.Key } type="text" name={ limit.Key } value={ limit.Value } inputmode="decimal" class="w-28 rounded-md border border-border-strong bg-surface px-2.5 py-1"/>
 									<span class="text-text-muted">{ limit.Unit }</span>
 								</span>
 							</td>
@@ -101,7 +101,6 @@ templ sensorsCard(form ServerForm) {
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<h2 id="sensors-title" class="flex items-center gap-1.5 text-base font-semibold">
 				Sensors
-				@ui.InfoTip("sensors-tip", "A role picked here names its sensor by number. The defaults read every processor, Inlet Temp, and Exhaust Temp.")
 			</h2>
 			if !form.New {
 				<span class="flex gap-2">
@@ -162,38 +161,38 @@ templ connectionCard(form ServerForm) {
 	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="connection-title">
 		<h2 id="connection-title" class="text-base font-semibold">Connection</h2>
 		if form.New {
-			@textField("name", "Name", form.Name, "r730xd", true)
+			@textField("name", "Name", form.Name, "r730xd", "", true)
 		}
-		@textField("host", "Host", form.Host, "idrac.example", true)
-		@textField("username", "Username", form.Username, "", true)
+		@textField("host", "Host", form.Host, "idrac.example", "", true)
+		@textField("username", "Username", form.Username, "", "", true)
 		<label class="flex flex-col gap-1.5">
 			<span class="text-xs font-medium text-text-muted">Password</span>
 			<input
 				type="password"
 				name="password"
 				autocomplete="new-password"
-				if form.Sealed {
-					placeholder="Sealed · enter a new password to replace it"
-				} else {
-					placeholder="Typed here · sealed with the seal key"
-				}
 				class="rounded-md border border-border-strong bg-surface px-3 py-2"
 			/>
+			if form.Sealed {
+				<span class="text-xs text-text-muted">A password is saved. Enter a new one to replace it.</span>
+			} else {
+				<span class="text-xs text-text-muted">Encrypted with the seal key.</span>
+			}
 		</label>
-		@textField("passwordVault", "Password in Vault", form.PasswordVault, "mount:path#key · in place of a password", false)
+		@textField("passwordVault", "Password in Vault", form.PasswordVault, "kv:gpsu/r730xd#password", "A key in Vault to use instead of a password.", false)
 		<fieldset class="flex flex-col gap-1.5">
 			<legend class="mb-1.5 text-xs font-medium text-text-muted">Privilege</legend>
 			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
 				for _, privilege := range form.Privileges {
 					<label class="cursor-pointer">
 						<input type="radio" name="privilege" value={ privilege.Value } checked?={ privilege.Value == form.Privilege } class="peer sr-only"/>
-						<span class="inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ privilege.Label }</span>
+						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ privilege.Label }</span>
 					</label>
 				}
 			</div>
 		</fieldset>
-		@textField("cipherSuites", "Cipher suites", form.CipherSuites, form.Defaults.CipherSuites+" · default", false)
-		@textField("timeout", "Timeout", form.Timeout, form.Defaults.Timeout+" · default", false)
+		@textField("cipherSuites", "Cipher suites", form.CipherSuites, "", "Default: "+form.Defaults.CipherSuites, false)
+		@textField("timeout", "Timeout", form.Timeout, "", "Default: "+form.Defaults.Timeout, false)
 	</section>
 }
 
@@ -212,43 +211,47 @@ templ controlCard(form ServerForm) {
 				}
 			</select>
 		</label>
-		@textField("hysteresis", "Hysteresis in °C", form.Hysteresis, "the template's", false)
-		@textField("interval", "Interval", form.Interval, form.Defaults.Interval+" · default", false)
-		<div class="flex items-center justify-between gap-3">
-			<span class="flex items-center gap-1.5 font-semibold">
-				Observe
-				@ui.InfoTip("observe-tip", "Decide and record fan speeds without sending any fan command. A privilege below administrator needs it.")
-			</span>
-			<label class="relative inline-flex cursor-pointer items-center">
-				<input type="checkbox" role="switch" name="observe" value="on" checked?={ form.Observe } aria-label="Observe" class="peer sr-only"/>
-				<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
-			</label>
+		@textField("hysteresis", "Hysteresis in °C", form.Hysteresis, "", "Default: the template's value.", false)
+		@textField("interval", "Reading interval", form.Interval, "", "Default: "+form.Defaults.Interval, false)
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center justify-between gap-3">
+				<span class="font-semibold">Observe only</span>
+				<label class="relative inline-flex cursor-pointer items-center">
+					<input type="checkbox" role="switch" name="observe" value="on" checked?={ form.Observe } aria-label="Observe only" class="peer sr-only"/>
+					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+				</label>
+			</div>
+			<p class="text-xs text-text-muted">gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p>
 		</div>
 		<fieldset class="flex flex-col gap-1.5">
-			<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
-				Third-party PCIe cooling
-				@ui.InfoTip("pcie-tip", "How the iDRAC cools PCIe cards it does not recognize. On raises fan speeds whenever the iDRAC controls the fans. Off keeps its usual speeds. Leave alone keeps the iDRAC's current setting.")
+			<legend class="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-text-muted">
+				Third-party PCIe cooling response
+				if form.PCIeNow != "" {
+					<span class="rounded bg-surface-muted px-1.5 py-0.5 font-semibold text-text">Current: { form.PCIeNow }</span>
+				}
 			</legend>
 			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
 				for _, choice := range form.PCIeChoices {
 					<label class="cursor-pointer">
 						<input type="radio" name="pcieCooling" value={ choice.Value } checked?={ choice.Value == form.PCIeCooling } class="peer sr-only"/>
-						<span class="inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
 					</label>
 				}
 			</div>
-			if form.PCIeNow != "" {
-				<p class="text-xs text-text-muted">The iDRAC has it { form.PCIeNow }.</p>
-			}
+			<p class="text-xs text-text-muted">Dell's extra cooling for PCIe cards it doesn't recognize. It raises fan speeds while the iDRAC controls the fans.</p>
 		</fieldset>
 	</section>
 }
 
-// textField is one labeled text input.
-templ textField(name, label, value, placeholder string, required bool) {
+// textField is one labeled text input. Its helper text, when it has one,
+// stays visible under it.
+templ textField(name, label, value, placeholder, help string, required bool) {
 	<label class="flex flex-col gap-1.5">
 		<span class="text-xs font-medium text-text-muted">{ label }</span>
 		<input type="text" name={ name } value={ value } placeholder={ placeholder } required?={ required } autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+		if help != "" {
+			<span class="text-xs text-text-muted">{ help }</span>
+		}
 	</label>
 }

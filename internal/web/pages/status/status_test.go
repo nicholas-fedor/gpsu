@@ -86,7 +86,7 @@ func TestShowTrouble(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"postgres · connection refused", ">Unreachable<", "No recent successful tick: " + pagetest.Server, ">Not ready<",
+		"postgres · connection refused", ">Unreachable<", "Not reporting: " + pagetest.Server, ">Not ready<",
 		"No recent success", "Sign-in is off.",
 	} {
 		assert.Contains(t, reply.Body, part)

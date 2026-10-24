@@ -70,7 +70,7 @@ func TestShowServers(t *testing.T) {
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Server added. Its controller started.", "key 7f3a9c21", "3 servers · 2 running · 1 stopped", "Observes",
+		"Server added. Fan control started.", "key 7f3a9c21", "3 servers · 2 running · 1 stopped", "Observes",
 		"Stopped", "no password", "Controls", "Remove r730xd?", `action="/settings/servers/r730xd/remove"`,
 		`action="/settings/servers/r730xd/test"`,
 	} {
@@ -118,7 +118,7 @@ func TestTestServer(t *testing.T) {
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Test · r730xd", "IPMI", "175 W", "PCIe cooling off", "0x04", "Inlet", "21 °C", "0x0E", "CPU", "37 °C", "unavailable", "3600 RPM",
+		"Test · r730xd", "IPMI", "175 W", "PCIe cooling response: Disabled", "0x04", "Inlet", "21 °C", "0x0E", "CPU", "37 °C", "unavailable", "3600 RPM",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

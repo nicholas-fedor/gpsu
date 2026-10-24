@@ -132,7 +132,7 @@ const (
 // backupNotices confirm each change after the page is drawn again.
 var backupNotices = map[string]string{
 	"created":  "Backup made.",
-	"restored": "Restored. The state it replaced was backed up first.",
+	"restored": "Backup restored. gpsu backed up the previous state first.",
 }
 
 // kindNames name each kind of backup and its badge's tone.
@@ -229,7 +229,7 @@ func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string) erro
 	}
 
 	if len(backups) > 0 {
-		page.Last = "Last backup " + page.Rows[0].Time + " · " + page.Rows[0].Size + " · read back and verified"
+		page.Last = "Last backup " + page.Rows[0].Time + " · " + page.Rows[0].Size + " · verified"
 	}
 
 	if id := c.Query("restore"); id != "" {
@@ -273,9 +273,11 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 
 	switch {
 	case errors.Is(err, store.ErrLastAdmin):
-		return s.drawBackups(c, fiber.StatusConflict, "", "Nothing was restored. It would leave no enabled admin.")
+		return s.drawBackups(c, fiber.StatusConflict, "",
+			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.")
 	case errors.Is(err, backup.ErrNewerSchema):
-		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was restored. A newer gpsu made that backup.")
+		return s.drawBackups(c, fiber.StatusBadRequest, "",
+			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.")
 	case err != nil:
 		return fmt.Errorf("restore backup: %w", err)
 	default:
@@ -339,7 +341,7 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 	}
 
 	if servers := preview.Servers; servers != nil {
-		review.Servers = util.Counted(servers.Count, "server") + ". A changed server's controller restarts."
+		review.Servers = util.Counted(servers.Count, "server") + ". Fan control restarts for each changed server."
 		review.ServerChanges, review.ServersChosen = servers.Changes, servers.Fresh
 	}
 
@@ -379,7 +381,8 @@ func (s *Page) uploadBackup(c fiber.Ctx) error {
 
 	kept, err := s.deps.Backups.Import(upload)
 	if errors.Is(err, backup.ErrUnreadable) {
-		return s.drawBackups(c, fiber.StatusBadRequest, "", "That file is not a backup this gpsu can read.")
+		return s.drawBackups(c, fiber.StatusBadRequest, "",
+			"This file isn't a gpsu backup, or a newer version made it.")
 	}
 
 	if err != nil {
@@ -414,7 +417,7 @@ func contentsOf(made *backup.Backup) string {
 func gone(count int, thing, one, many string) string {
 	switch count {
 	case 0:
-		return "Nothing made since is lost."
+		return "Nothing created since then is lost."
 	case 1:
 		return "1 " + thing + " made since " + one + "."
 	default:

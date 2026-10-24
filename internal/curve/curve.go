@@ -91,7 +91,7 @@ func (c Curve) Validate() error {
 
 	for i, point := range c {
 		if point.Percent < MinPercent || point.Percent > MaxPercent {
-			return fmt.Errorf("%w: point %d is %g percent, outside 0 to 100", ErrInvalid, i, point.Percent)
+			return fmt.Errorf("%w: point %d is %g percent, outside 0 to 100", ErrInvalid, i+1, point.Percent)
 		}
 
 		if i == 0 {
@@ -101,12 +101,12 @@ func (c Curve) Validate() error {
 		previous := c[i-1]
 		if point.Temp <= previous.Temp {
 			return fmt.Errorf("%w: point %d at %g degrees does not follow %g degrees",
-				ErrInvalid, i, point.Temp, previous.Temp)
+				ErrInvalid, i+1, point.Temp, previous.Temp)
 		}
 
 		if point.Percent < previous.Percent {
 			return fmt.Errorf("%w: point %d lowers the speed from %g to %g percent",
-				ErrInvalid, i, previous.Percent, point.Percent)
+				ErrInvalid, i+1, previous.Percent, point.Percent)
 		}
 	}
 

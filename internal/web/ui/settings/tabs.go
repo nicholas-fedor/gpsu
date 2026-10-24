@@ -11,6 +11,9 @@ type Tab struct {
 	// Href links to it.
 	Href string
 
+	// About says what the page is for. The header shows the active tab's.
+	About string
+
 	// Active marks the tab shown.
 	Active bool
 }

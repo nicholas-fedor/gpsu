@@ -37,10 +37,10 @@ func TestAccessPage(t *testing.T) {
 	}))
 
 	for _, part := range []string{
-		`name="_csrf" value="token"`, "Changed from the defaults", ">Dashboards<", `popovertarget="tip-share"`,
+		`name="_csrf" value="token"`, "Modified", ">Dashboards<", `popovertarget="tip-share"`,
 		`name="viewer.shareDashboards" value="on" checked`, `<option value="24h" selected>24 hours</option>`,
 		"· set by role", `name="dashboards" value="5" min="1" max="50"`, `action="/settings/access/reset"`,
-		"Each role goes back to its locked-down defaults.",
+		"restores each role's default access.",
 	} {
 		assert.Contains(t, html, part)
 	}

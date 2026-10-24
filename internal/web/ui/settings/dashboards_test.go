@@ -18,7 +18,7 @@ func TestDashboardsPage(t *testing.T) {
 	t.Parallel()
 
 	html := uitest.Render(t, DashboardsPage(Dashboards{
-		Notice: "Dashboard choices saved.", Error: "", CSRFToken: "token", Start: "d1",
+		Notice: "Dashboard settings saved.", Error: "", CSRFToken: "token", Start: "d1",
 		Tabs: []Tab{{Label: "Dashboards", Href: "/settings/dashboards", Active: true}},
 		BuiltIns: []BuiltIn{
 			{ID: "default-1h", Name: "Last hour", Enabled: true}, {ID: "default-6h", Name: "Last 6 hours", Enabled: false},
@@ -27,7 +27,7 @@ func TestDashboardsPage(t *testing.T) {
 	}))
 
 	for _, part := range []string{
-		"Dashboard choices saved.", `action="/settings/dashboards"`, `name="_csrf" value="token"`,
+		"Dashboard settings saved.", `action="/settings/dashboards"`, `name="_csrf" value="token"`,
 		`name="enabled" value="default-1h" checked aria-label="Enable Last hour"`,
 		`name="enabled" value="default-6h" aria-label="Enable Last 6 hours"`,
 		`<option value="d1" selected>Fleet · Shared</option>`, `popovertarget="tip-start"`,

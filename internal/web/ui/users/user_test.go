@@ -20,7 +20,7 @@ func testUser() User {
 	return User{
 		Kind: KindProvider, Base: "/users/jordan", Name: "Jordan Lee", Email: "jordan@example.com", Subject: "9f3c51e0", Role: "Operator",
 		Status: "Active", GroupRole: "Viewer", Override: "operator", FirstSeen: "2026-09-02", LastSeen: "10-20 18:02",
-		TokenAccess: "Tokens only read", CSRFToken: "token", RoleTone: ui.ToneInfo, StatusTone: ui.ToneNormal,
+		TokenAccess: "Read only", CSRFToken: "token", RoleTone: ui.ToneInfo, StatusTone: ui.ToneNormal,
 		Logins: []ui.Login{{ID: "l1", Kind: "Browser", Client: "Firefox on Linux"}},
 		Tokens: []ui.Token{{ID: "t1", Name: "cron"}},
 	}
@@ -40,7 +40,7 @@ func TestUserPage(t *testing.T) {
 
 	for _, part := range []string{
 		"Jordan Lee", "jordan@example.com · ", "first signed in 2026-09-02", `action="/users/jordan/sign-out"`,
-		`action="/users/jordan/logins/l1/revoke"`, `action="/users/jordan/tokens/t1/revoke"`, "Tokens only read.",
+		`action="/users/jordan/logins/l1/revoke"`, `action="/users/jordan/tokens/t1/revoke"`, "Read only.",
 		`action="/users/jordan/role"`, `<option value="operator" selected>Operator</option>`,
 		`<option value="">Use group role</option>`, "Groups give Viewer. A role set here wins until you clear it.",
 		`href="/users/jordan?confirm=disable"`, `role="alert"`, "Role saved.", "identity provider still lets",
@@ -77,8 +77,8 @@ func TestUserPageLocal(t *testing.T) {
 	user.Kind = KindPending
 	html = uitest.Render(t, UserPage(user))
 	assert.Contains(t, html, "added 2026-09-02")
-	assert.Contains(t, html, "Waiting for setup")
-	assert.Contains(t, html, "waits for its password")
+	assert.Contains(t, html, "Setup pending")
+	assert.Contains(t, html, "Waiting for the user to set a password")
 
 	user.Kind = KindConfig
 	html = uitest.Render(t, UserPage(user))

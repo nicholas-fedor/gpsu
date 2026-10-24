@@ -36,7 +36,7 @@ templ paletteCard(groups []ColorGroup) {
 		<div>
 			<h2 id="palette-title" class="flex items-center gap-1.5 text-base font-semibold">
 				Palette
-				@ui.InfoTip("palette-tip", "gpsu derives every other color from these. It then raises any color that falls short of contrast.")
+				@ui.InfoTip("palette-tip", "gpsu derives the other colors from these and adjusts any with low contrast.")
 			</h2>
 			<p class="text-text-muted">The theme's own colors</p>
 		</div>
@@ -110,7 +110,7 @@ templ contrastCard(checks []CheckRow, adjusted string) {
 templ overridesCard(fields []TokenField) {
 	<details class="rounded-xl border border-border bg-surface p-5">
 		<summary class="cursor-pointer text-base font-semibold">Advanced · { strconv.Itoa(len(fields)) } tokens</summary>
-		<p class="mt-2 text-text-muted">Set a token by hand. gpsu checks it but never changes it.</p>
+		<p class="mt-2 text-text-muted">Override a color by hand. gpsu checks its contrast but doesn't change it.</p>
 		<div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
 			for _, field := range fields {
 				<label class="flex items-center justify-between gap-3 rounded-md px-2 py-1 hover:bg-surface-muted">

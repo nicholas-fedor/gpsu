@@ -44,7 +44,7 @@ Every page says who controls each server's fans:
 |---|---|
 | Curve | gpsu follows the server's curve |
 | Maximum | A temperature reached its limit and the fans run at their maximum |
-| iDRAC | The iDRAC has the fans after a handoff |
-| Override | A person holds a fixed speed or handed the fans to the iDRAC |
-| Observe | gpsu only watches |
-| No readings | The sensors failed to read and the iDRAC has the fans |
+| iDRAC auto | The iDRAC runs the fans after a handoff |
+| Override | A person holds a fixed speed or handed the fans off to the iDRAC |
+| Observe only | gpsu records fan speeds but doesn't change them |
+| No readings | The sensors failed to read and the iDRAC runs the fans |

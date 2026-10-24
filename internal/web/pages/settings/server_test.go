@@ -42,7 +42,7 @@ func TestAddServer(t *testing.T) {
 
 	for _, part := range []string{
 		"Servers</a> › Add server", "key 7f3a9c21", `name="name"`, `action="/settings/servers"`, "Choose a template",
-		`placeholder="17,3 · default"`, `placeholder="5s · default"`,
+		"Default: 17,3", "Default: 5s",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -92,9 +92,9 @@ func TestAddServerRefused(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
 
 	for _, part := range []string{
-		"Interval &#34;soon&#34; is not a duration", "Slowest fan speed &#34;low&#34; is not a number",
+		"Interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
 		"Cipher suites &#34;1&#34; is not a list", "Password in Vault &#34;nowhere&#34; is not mount:path#key",
-		"Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "Without a seal key",
+		"Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "No seal key is configured.",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -131,9 +131,9 @@ func TestShowServer(t *testing.T) {
 
 	for _, part := range []string{
 		"Servers</a> › r730xd", `value="idrac.example"`, `value="kv:gpsu/r730xd#password"`, `value="1m30s"`,
-		`value="17,3"`, `value="15"`, `value="1"`, `value="user" checked`, "Sealed · enter a new password",
+		`value="17,3"`, `value="15"`, `value="1"`, `value="user" checked`, "A password is saved. Enter a new one to replace it.",
 		"CPUs: number=14. Inlet: none. Exhaust: none.", "Remove server", `formaction="/settings/servers/r730xd/sensors"`,
-		`name="pcieCooling" value="enabled" checked`, `popovertarget="pcie-tip"`, "The iDRAC has it off.",
+		`name="pcieCooling" value="enabled" checked`, "Third-party PCIe cooling response", "Current: Disabled",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

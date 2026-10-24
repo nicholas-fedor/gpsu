@@ -100,7 +100,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if view.HandAll != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" popovertarget=\"hand-all\" class=\"rounded-md border border-critical px-3 py-1.5 text-xs font-semibold text-critical-text hover:bg-critical-soft\">Hand all to the iDRAC</button><div id=\"hand-all\" popover role=\"alertdialog\" aria-labelledby=\"hand-all-title\" class=\"m-auto w-full max-w-md rounded-xl border border-border bg-surface p-6 text-text shadow-xl backdrop:bg-black/50\"><form method=\"post\" action=\"/servers/hand-all\" class=\"flex flex-col gap-4\"><input type=\"hidden\" name=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" popovertarget=\"hand-all\" class=\"rounded-md border border-critical px-3 py-1.5 text-xs font-semibold text-critical-text hover:bg-critical-soft\">Hand off all to iDRAC</button><div id=\"hand-all\" popover role=\"alertdialog\" aria-labelledby=\"hand-all-title\" class=\"m-auto w-full max-w-md rounded-xl border border-border bg-surface p-6 text-text shadow-xl backdrop:bg-black/50\"><form method=\"post\" action=\"/servers/hand-all\" class=\"flex flex-col gap-4\"><input type=\"hidden\" name=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -139,7 +139,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "?</h2><p class=\"text-text-muted\">The iDRAC runs them at its own, higher speed. gpsu takes them back when the hand-off ends.</p><div class=\"flex justify-end gap-3\"><button type=\"button\" popovertarget=\"hand-all\" popovertargetaction=\"hide\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</button> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Hand all to the iDRAC</button></div></form></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "?</h2><p class=\"text-text-muted\">The iDRAC runs the fans at its own speed until the handoff ends. Expect more noise.</p><div class=\"flex justify-end gap-3\"><button type=\"button\" popovertarget=\"hand-all\" popovertargetaction=\"hide\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</button> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Hand off all to iDRAC</button></div></form></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

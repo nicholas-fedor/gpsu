@@ -33,7 +33,8 @@ templ editorDialog(editor Editor) {
 					</fieldset>
 					<label class="flex flex-col gap-1.5">
 						<span class="text-xs font-medium text-text-muted">Title</span>
-						<input type="text" name="editor.title" value={ editor.Title } maxlength="60" placeholder="From what it shows" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+						<input type="text" name="editor.title" value={ editor.Title } maxlength="60" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+						<span class="text-xs text-text-muted">Leave blank to name it after its metrics.</span>
 					</label>
 					<div class="flex items-end gap-2">
 						<label class="flex flex-1 flex-col gap-1.5">
@@ -49,7 +50,7 @@ templ editorDialog(editor Editor) {
 					<fieldset class="flex flex-col gap-2 rounded-lg border border-border p-3">
 						<legend class="px-1 text-xs font-medium text-text-muted">Metrics</legend>
 						if len(editor.Groups) == 0 {
-							<p class="text-text-muted">No metrics this role may chart yet.</p>
+							<p class="text-text-muted">Your role can't chart any metrics for this server.</p>
 						}
 						for _, group := range editor.Groups {
 							<p class="text-xs font-semibold uppercase tracking-wide text-text-subtle">{ group.Label }</p>
@@ -69,7 +70,7 @@ templ editorDialog(editor Editor) {
 					</fieldset>
 					<fieldset class="flex flex-col gap-3">
 						<legend class="mb-1.5 text-xs font-medium text-text-muted">Chart</legend>
-						@option("editor.handoffLines", "Show hand-off temperatures", editor.HandoffLines)
+						@option("editor.handoffLines", "Show handoff temperatures", editor.HandoffLines)
 						@option("editor.shadeIdrac", "Shade time under iDRAC control", editor.ShadeIDRAC)
 						@option("editor.band", "Show the low to high band", editor.Band)
 					</fieldset>

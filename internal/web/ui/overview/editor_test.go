@@ -36,5 +36,5 @@ func TestEditorDialog(t *testing.T) {
 	}
 
 	assert.NotContains(t, html, `value="inlet|" checked`)
-	assert.Contains(t, uitest.Render(t, editorDialog(Editor{ID: "w2"})), "No metrics this role may chart yet.")
+	assert.Contains(t, uitest.Render(t, editorDialog(Editor{ID: "w2"})), "Your role can't chart any metrics for this server.")
 }

@@ -145,7 +145,7 @@ templ controlBody(control ui.ControlView) {
 // eventsBody lists a server's events from newest to oldest.
 templ eventsBody(events []Event) {
 	if len(events) == 0 {
-		<p class="py-6 text-center text-text-muted">Nothing happened in this range.</p>
+		<p class="py-6 text-center text-text-muted">No events in this time range.</p>
 	} else {
 		<ul class="flex flex-col gap-2">
 			for _, event := range events {

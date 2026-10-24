@@ -145,7 +145,7 @@ func TestSetRole(t *testing.T) {
 
 	reply = h.page.Post(t, "/users/nick/role", url.Values{"role": {"viewer"}})
 	assert.Equal(t, http.StatusConflict, reply.Status)
-	assert.Contains(t, reply.Body, "It would leave no enabled admin.")
+	assert.Contains(t, reply.Body, "At least one admin must stay enabled.")
 
 	assert.Equal(t, http.StatusInternalServerError,
 		h.page.Post(t, "/users/jordan/role", url.Values{"role": {"viewer"}}).Status)

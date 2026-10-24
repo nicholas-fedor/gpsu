@@ -33,7 +33,7 @@ func TestShowDashboards(t *testing.T) {
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Dashboard choices saved.", `value="default-1h" checked`, `value="default-6h" aria-label`,
+		"Dashboard settings saved.", `value="default-1h" checked`, `value="default-6h" aria-label`,
 		`<option value="default" selected>Last 24 hours</option>`, `<option value="d1">Fleet · Shared</option>`,
 	} {
 		assert.Contains(t, reply.Body, part)

@@ -86,7 +86,7 @@ const (
 // defaultsNotices confirm each change after the page is drawn again.
 var defaultsNotices = map[string]string{
 	"saved": "Defaults saved.",
-	"reset": "Every default is back to its built-in value.",
+	"reset": "Defaults reset.",
 }
 
 // errBadDefaults refuses a form that cannot be read.
@@ -155,7 +155,7 @@ func (s *Page) saveDefaults(c fiber.Ctx) error {
 
 	switch {
 	case errors.Is(err, errBadDefaults):
-		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Nothing was saved. That form cannot be read.")
+		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Changes not saved. Check the values and try again.")
 	case errors.Is(err, defaults.ErrInvalid):
 		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, defaults.ErrInvalid))
 	case err != nil:
@@ -191,25 +191,25 @@ func cardsOf(current *defaults.Defaults, choices defaults.Choices) []settingsUI.
 		{
 			ID: "overrides", Title: "Overrides",
 			Picks: []settingsUI.Pick{
-				pickOf(fieldPresets, "Durations offered", choices.Presets, current.Overrides.Presets),
+				pickOf(fieldPresets, "Duration options", choices.Presets, current.Overrides.Presets),
 			},
 			Fields: []settingsUI.Field{
-				fieldOf(fieldStart, "Form starts on", "", choices.Presets, current.Overrides.Start),
-				fieldOf(fieldLongest, "Longest allowed",
+				fieldOf(fieldStart, "Default duration", "", choices.Presets, current.Overrides.Start),
+				fieldOf(fieldLongest, "Maximum duration",
 					"The configuration file caps this at "+defaults.Label(ceiling)+".", choices.Longest,
 					current.Overrides.Longest),
-				fieldOf(fieldHandAll, "Hand all to the iDRAC lasts", "The button on the Overview uses this.",
+				fieldOf(fieldHandAll, "Hand off all duration", "Used by Hand off all to iDRAC on the Overview.",
 					choices.Presets, current.Overrides.HandAll),
 			},
 		},
 		{
 			ID: "tokens", Title: "API tokens",
 			Picks: []settingsUI.Pick{
-				pickOf(fieldLifetimes, "Lifetimes offered", choices.Lifetimes, current.Tokens.Lifetimes),
+				pickOf(fieldLifetimes, "Lifetime options", choices.Lifetimes, current.Tokens.Lifetimes),
 			},
 			Fields: []settingsUI.Field{
-				fieldOf(fieldLifetime, "Form starts on", "", choices.Lifetimes, current.Tokens.Start),
-				fieldOf(fieldWarning, "Warn before expiry", "A token this close to its end stands out in token lists.",
+				fieldOf(fieldLifetime, "Default duration", "", choices.Lifetimes, current.Tokens.Start),
+				fieldOf(fieldWarning, "Warn before expiry", "Tokens this close to expiring are highlighted.",
 					choices.Warnings, current.Tokens.Warning),
 			},
 		},

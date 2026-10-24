@@ -530,7 +530,7 @@ func addDialog(form AddForm, csrfToken string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</div><span class=\"text-xs text-text-subtle\">You can change it later.</span></fieldset><p class=\"text-xs text-text-subtle\">gpsu makes a one-time link. The new user opens it to set a password.</p><div class=\"flex justify-end gap-3\"><a href=\"/users\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Add user</button></div></form></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</div><span class=\"text-xs text-text-subtle\">You can change it later.</span></fieldset><p class=\"text-xs text-text-subtle\">gpsu creates a one-time link. Send it to the user so they can set a password.</p><div class=\"flex justify-end gap-3\"><a href=\"/users\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Add user</button></div></form></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

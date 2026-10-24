@@ -65,9 +65,9 @@ func TestControl(t *testing.T) {
 		assert.NotEmpty(t, state.Label, name)
 	}
 
-	assert.Equal(t, "The iDRAC controls the fans.", handoffDetail(""))
-	assert.Equal(t, "Handed off: inlet.", handoffDetail("inlet"))
-	assert.Equal(t, "At its limit: control_temperature.", hotDetail(control.ReasonControlTemp))
+	assert.Equal(t, "The iDRAC runs the fans.", handoffDetail(""))
+	assert.Equal(t, "Handed off because the inlet temperature passed its limit.", handoffDetail(control.ReasonInlet))
+	assert.Equal(t, "Full speed because the control temperature passed its limit.", hotDetail(control.ReasonControlTemp))
 }
 
 // TestControlViews covers the sidebar entry and the control view built from

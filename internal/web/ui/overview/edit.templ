@@ -29,7 +29,7 @@ templ EditPage(edit Edit) {
 				if !edit.New {
 					<button type="submit" name="op" value="delete" class="px-2 py-1.5 text-critical-text hover:underline">Delete</button>
 				}
-				<button type="submit" name="op" value="reset" class="px-2 py-1.5 text-text-muted hover:text-text">Reset to default</button>
+				<button type="submit" name="op" value="reset" class="px-2 py-1.5 text-text-muted hover:text-text">Reset layout</button>
 				<a href={ templ.SafeURL(edit.Cancel) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold">Cancel</a>
 				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save dashboard</button>
 			</div>
@@ -49,7 +49,7 @@ templ EditPage(edit Edit) {
 		<section class="flex flex-wrap items-center gap-4 rounded-xl border border-accent bg-accent-soft px-4 py-3" aria-label="Dashboard">
 			<span class="flex items-center gap-1.5 font-semibold text-accent-text">
 				Editing
-				@ui.InfoTip("editing-tip", "Changes show here as you make them. Nothing is saved until you save the dashboard.")
+				<span class="text-xs font-normal text-text-muted">Changes appear as you make them. Save the dashboard to keep them.</span>
 			</span>
 			<label class="flex min-w-48 flex-1 items-center gap-2">
 				<span class="sr-only">Name</span>

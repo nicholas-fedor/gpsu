@@ -43,7 +43,7 @@ func TestCreateToken(t *testing.T) {
 	reply := h.page.Post(t, "/account/tokens", url.Values{"name": {"cron"}, "lifetime": {"2160h0m0s"}})
 	require.Equal(t, http.StatusOK, reply.Status)
 	assert.Contains(t, reply.Body, `value="gpsu_ABC_secret"`)
-	assert.Contains(t, reply.Body, "This is the only time gpsu shows it.")
+	assert.Contains(t, reply.Body, "Copy this token now.")
 	assert.Contains(t, reply.Body, "2027-01-19")
 	assert.Contains(t, reply.Body, "Your role", "an admin's tokens act with the admin role")
 
@@ -104,7 +104,7 @@ func TestTokensCard(t *testing.T) {
 		assert.Equal(t, form, strings.Contains(body, `action="/account/tokens"`), "%+v", role)
 	}
 
-	assert.Equal(t, "Tokens only read", accessOf(access.DefaultPolicy(auth.RoleOperator)))
-	assert.Equal(t, "Tokens act with your role", accessOf(access.DefaultPolicy(auth.RoleAdmin)))
+	assert.Equal(t, "Read only", accessOf(access.DefaultPolicy(auth.RoleOperator)))
+	assert.Equal(t, "Same access as your role", accessOf(access.DefaultPolicy(auth.RoleAdmin)))
 	assert.Equal(t, "Read only", accessLabel(access.DefaultPolicy(auth.RoleViewer)))
 }

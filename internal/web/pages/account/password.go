@@ -55,8 +55,8 @@ var passwordRefusals = []struct {
 	// message explains it.
 	message string
 }{
-	{err: accounts.ErrCurrent, message: "The current password is wrong."},
-	{err: accounts.ErrMismatch, message: "The new passwords differ."},
+	{err: accounts.ErrCurrent, message: "Current password is incorrect."},
+	{err: accounts.ErrMismatch, message: "New passwords don't match."},
 	{err: accounts.ErrThrottled, message: "Too many wrong passwords. Wait a few minutes before you try again."},
 	{err: accounts.ErrNotManaged, message: "Your password is not set here."},
 	{err: password.ErrTooShort, message: "Use at least " + strconv.Itoa(password.MinLength) + " characters."},

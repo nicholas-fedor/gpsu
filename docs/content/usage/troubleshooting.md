@@ -18,7 +18,7 @@ A wrong password or username shows as a refused login. After a refusal gpsu wait
 
 ## The fans do not follow gpsu
 
-- **Observe mode is on.** `gpsu serve --observe` observes every server whatever the file says. The log line "Fan control changed" then shows `"observe": true`. A server's page says Observe.
+- **Observe mode is on.** `gpsu serve --observe` observes every server whatever the file says. The log line "Fan control changed" then shows `"observe": true`. A server's page says Observe only.
 - **Another controller runs.** Only one program may control a server's fans at a time. Stop any fan control script or timer before gpsu takes over. Each sends its own speed and they undo each other.
 - **The firmware rejects Dell's fan commands.** iDRAC9 firmware from 3.30.30.30 onward is reported to reject them. The send errors then show in `gpsu_send_errors_total`.
 

@@ -43,9 +43,9 @@ var errBadRole = fiber.NewError(fiber.StatusBadRequest, "choose a role, or the g
 // notices confirm each change after a user's page is drawn again.
 var notices = map[string]string{
 	"role":     "Role saved.",
-	"disabled": "The user was disabled.",
-	"enabled":  "The user was enabled.",
-	"sign-out": "Every login and token was ended.",
+	"disabled": "User disabled.",
+	"enabled":  "User enabled.",
+	"sign-out": "All logins and tokens revoked.",
 	"login":    "The login was revoked.",
 	"token":    "The token was revoked.",
 }
@@ -196,7 +196,7 @@ func (s *Page) change(c fiber.Ctx, subject string, change users.Change, done str
 	_, err := s.deps.Users.Change(c.Context(), authz.CallerOf(c).User.Subject, subject, change)
 	if errors.Is(err, users.ErrLastAdmin) {
 		return s.draw(c, subject, fiber.StatusConflict, &outcome{
-			notice: "", err: "Nothing changed. It would leave no enabled admin.", confirm: false, link: nil,
+			notice: "", err: "Not changed. At least one admin must stay enabled.", confirm: false, link: nil,
 		})
 	}
 

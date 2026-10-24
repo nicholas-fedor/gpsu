@@ -46,7 +46,7 @@ func TestEditPage(t *testing.T) {
 		`href="/dashboards/d1"`, `value="save"`, `value="reset"`, `value="delete"`, `value="add"`,
 		`value="left:w1" disabled`, `value="right:w2" disabled`, `value="remove:w1"`, `value="edit:w2"`,
 		`<option value="6" selected>Width ½</option>`, `<option value="l" selected>Height L</option>`,
-		`value="true" disabled`, `popovertarget="editing-tip"`,
+		`value="true" disabled`, "Save the dashboard to keep them.",
 	} {
 		assert.Contains(t, html, part)
 	}

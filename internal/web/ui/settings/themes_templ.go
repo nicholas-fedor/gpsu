@@ -63,7 +63,7 @@ func ThemesPage(view Themes) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3\"><div class=\"flex flex-col gap-0.5\"><p class=\"font-semibold\">Users pick a light and a dark theme on My account. Until they do, the defaults below apply.</p><p class=\"flex items-center gap-1.5 text-xs text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3\"><div class=\"flex flex-col gap-0.5\"><p class=\"font-semibold\">Users can choose their own light and dark themes in My account. These defaults apply until they do.</p><p class=\"flex items-center gap-1.5 text-xs text-text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -76,7 +76,7 @@ func ThemesPage(view Themes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.InfoTip("fixed-tip", "gpsu raises any color that falls short of WCAG 2.2 contrast. A theme's row counts the palette colors it raised. Colors set by hand are checked but never changed.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.InfoTip("fixed-tip", "gpsu adjusts colors that fail WCAG 2.2 contrast. The count shows how many it adjusted. Colors you set by hand are never adjusted.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

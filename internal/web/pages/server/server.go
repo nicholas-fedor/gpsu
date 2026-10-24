@@ -514,7 +514,7 @@ func tilesOf(config *control.Config, latest *live.Sample, degrees string, conver
 	handoff := config.Policy.HandoffControlTemp
 	controlTile := ui.Tile{
 		Gauge: nil, Label: "Control temperature", Value: "–", Unit: degrees,
-		Note: "Maximum at " + temperature(handoff, degrees, convert),
+		Note: "Limit " + temperature(handoff, degrees, convert),
 	}
 
 	if latest == nil {
@@ -577,7 +577,7 @@ func sensorTile(
 
 	if limit > 0 {
 		tile.Gauge = gaugeOf(reading.Celsius, limit)
-		tile.Note = "Maximum at " + temperature(limit, degrees, convert)
+		tile.Note = "Limit " + temperature(limit, degrees, convert)
 	}
 
 	return tile
@@ -593,61 +593,65 @@ func sensorTile(
 // Returns:
 //   - []serverUI.Limit: the rows.
 func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []serverUI.Limit {
-	mode := "active"
+	mode, cpus := "Controlling", "Hottest CPU"
 	if config.Observe {
-		mode = "observe"
+		mode = "Observe only"
+	}
+
+	if config.Policy.Aggregate == control.AggregateAverage {
+		cpus = "Average of CPUs"
 	}
 
 	limits := []serverUI.Limit{
 		{Label: "Mode", Value: mode},
-		{Label: "CPU temperature", Value: string(config.Policy.Aggregate)},
-		{Label: "Interval", Value: config.Interval.String()},
+		{Label: "CPU temperature", Value: cpus},
+		{Label: "Reading interval", Value: util.FormatDuration(config.Interval)},
 		{Label: "Hysteresis", Value: difference(config.Policy.Hysteresis, degrees, convert)},
 		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
-		{Label: "Fall per minute", Value: fmt.Sprintf("≤ %g%%", config.Limits.MaxFallPerMinute)},
+		{Label: "Maximum slowdown per minute", Value: fmt.Sprintf("%g%%", config.Limits.MaxFallPerMinute)},
 		{
-			Label: "Maximum at control temperature",
+			Label: "Control temperature limit",
 			Value: temperature(config.Policy.HandoffControlTemp, degrees, convert),
 		},
 	}
 
 	if config.Policy.HandoffInlet > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Maximum at inlet", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
+			Label: "Inlet limit", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
 		})
 	}
 
 	if config.Policy.HandoffExhaust > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Maximum at exhaust", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
+			Label: "Exhaust limit", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
 		})
 	}
 
 	return append(limits, serverUI.Limit{
-		Label: "Hand off if still rising", Value: handoffAfterOf(&config.Limits),
+		Label: "Hand off to iDRAC", Value: handoffAfterOf(&config.Limits),
 	})
 }
 
-// handoffAfterOf says when a temperature still rising at the maximum goes to
-// the iDRAC.
+// handoffAfterOf says when a temperature still rising at the maximum speed
+// goes to the iDRAC.
 //
 // Parameters:
 //   - limits: the hard limits.
 //
 // Returns:
-//   - string: such as "after 1 minute", "at once", or "never at 100%".
+//   - string: such as "After 1 minute at maximum", "Right away", or "Never".
 func handoffAfterOf(limits *control.Limits) string {
 	after := limits.HandoffAfter
 
 	switch {
 	case limits.MaxPercent >= 100: //nolint:mnd // The fastest any fan runs.
-		return "never at 100%"
+		return "Never"
 	case after <= 0:
-		return "at once"
+		return "Right away"
 	case after%time.Minute == 0:
-		return "after " + util.Counted(int(after/time.Minute), "minute")
+		return "After " + util.Counted(int(after/time.Minute), "minute") + " at maximum"
 	default:
-		return "after " + util.Counted(int(after/time.Second), "second")
+		return "After " + util.Counted(int(after/time.Second), "second") + " at maximum"
 	}
 }
 
@@ -661,9 +665,9 @@ func handoffAfterOf(limits *control.Limits) string {
 // Returns:
 //   - string: the sentence.
 func summaryOf(config *control.Config, degrees string, convert func(float64) float64) string {
-	return fmt.Sprintf("Speed stays within %g–%g%%. At %s the fans run at %g%%.",
-		config.Limits.MinPercent, config.Limits.MaxPercent,
-		temperature(config.Policy.HandoffControlTemp, degrees, convert), config.Limits.MaxPercent)
+	return fmt.Sprintf("Fans run between %g%% and %g%%. They reach %g%% at %s.",
+		config.Limits.MinPercent, config.Limits.MaxPercent, config.Limits.MaxPercent,
+		temperature(config.Policy.HandoffControlTemp, degrees, convert))
 }
 
 // gaugeOf places a reading against its hand-off limit. The track runs a little

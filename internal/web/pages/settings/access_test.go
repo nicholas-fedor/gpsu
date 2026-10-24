@@ -61,7 +61,7 @@ func TestShowAccess(t *testing.T) {
 		"<title>Settings · gpsu</title>", `name="viewer.seeSharedDashboards" value="on" checked`,
 		`name="operator.buildDashboards" value="on" checked`, "Set and end overrides", "· set by role",
 		`<option value="24h" selected>24 hours</option>`, `<option value="read" selected>Read only</option>`,
-		`name="dashboards" value="5"`, "Settings saved.", `popovertarget="tip-seeConnection"`,
+		`name="dashboards" value="5"`, "Access settings saved.", `popovertarget="tip-seeConnection"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

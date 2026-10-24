@@ -67,7 +67,7 @@ func TestOverrideControls(t *testing.T) {
 	code, body := operator.get(t, "/servers/r730xd")
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, "Review override")
-	assert.Contains(t, body, "Hand to iDRAC now")
+	assert.Contains(t, body, "Hand off to iDRAC")
 	assert.Contains(t, body, `<option value="2h0m0s" selected>2 hours</option>`)
 
 	viewer := newFixture(t, auth.RoleViewer)
@@ -76,7 +76,7 @@ func TestOverrideControls(t *testing.T) {
 	code, body = viewer.get(t, "/servers/r730xd")
 	require.Equal(t, http.StatusOK, code)
 	assert.NotContains(t, body, "Review override")
-	assert.NotContains(t, body, "Hand to iDRAC now")
+	assert.NotContains(t, body, "/override?kind=auto", "a viewer may not hand off to the iDRAC")
 }
 
 // TestReviewOverride covers the review of an override. The review asks a
@@ -97,7 +97,7 @@ func TestReviewOverride(t *testing.T) {
 
 	code, body = h.get(t, "/servers/r730xd/override?kind=auto&duration=1h0m0s")
 	require.Equal(t, http.StatusOK, code)
-	assert.Contains(t, body, "Hand r730xd&#39;s fans to the iDRAC for 1 hour?")
+	assert.Contains(t, body, "Hand off r730xd&#39;s fans to the iDRAC for 1 hour?")
 
 	for _, query := range []string{"kind=fixed&percent=x&duration=1h0m0s", "kind=fixed&percent=40&duration=25h0m0s"} {
 		code, body = h.get(t, "/servers/r730xd/override?"+query)

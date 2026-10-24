@@ -60,13 +60,13 @@ func TestServerPage(t *testing.T) {
 	added := uitest.Render(t, ServerPage(ServerForm{
 		Banner: "Starts once added", CSRFToken: "token", New: true, Privilege: "administrator", SensorText: "Defaults.",
 		Privileges: []Option{{Value: "administrator", Label: "Administrator"}},
-		Limits:     []LimitField{{Key: "minPercent", Label: "Slowest fan speed", Default: "10", Unit: "%"}},
+		Limits:     []LimitField{{Key: "minPercent", Label: "Minimum fan speed", Default: "10", Unit: "%"}},
 		Defaults:   ServerDefaults{CipherSuites: "17,3", Timeout: "2s", Interval: "5s"},
 	}))
 
 	for _, part := range []string{
-		`action="/settings/servers"`, `name="name"`, "Choose a template", `placeholder="10"`, "Slowest fan speed",
-		`value="administrator" checked`, "Typed here · sealed with the seal key", `name="sensors" value="keep"`,
+		`action="/settings/servers"`, `name="name"`, "Choose a template", "Minimum fan speed",
+		`value="administrator" checked`, "Encrypted with the seal key.", `name="sensors" value="keep"`,
 		"Add server",
 	} {
 		assert.Contains(t, added, part)
@@ -82,7 +82,7 @@ func TestServerPage(t *testing.T) {
 	}))
 
 	for _, part := range []string{
-		`action="/settings/servers/r730xd"`, "Remove server", "Read sensors", "Sealed · enter a new password",
+		`action="/settings/servers/r730xd"`, "Remove server", "Read sensors", "A password is saved. Enter a new one to replace it.",
 		`name="role-0x04"`, `<option value="inlet" selected>`, `name="sensors" value="picked"`,
 		`value="0x04|Inlet Temp|21 °C"`, `<option value="quiet" selected>`, "Save changes",
 	} {

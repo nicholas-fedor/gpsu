@@ -465,11 +465,11 @@ func roleNote(user *users.User, kind string) string {
 	case kind == usersUI.KindConfig:
 		configured, _ := roleOf(user.GroupRole)
 
-		return "set in gpsu · configured as " + strings.ToLower(configured)
+		return "set in gpsu. The configuration file says " + strings.ToLower(configured)
 	case user.RoleOverride != "":
 		group, _ := roleOf(user.GroupRole)
 
-		return "set in gpsu · groups say " + strings.ToLower(group)
+		return "set in gpsu. Their groups say " + strings.ToLower(group)
 	case user.Role == "":
 		return "no mapped group"
 	default:

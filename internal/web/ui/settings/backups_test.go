@@ -70,7 +70,7 @@ func TestReview(t *testing.T) {
 	for _, part := range []string{
 		"Restore the backup from 2026-10-21 03:00?", `action="/settings/backups/20261021T100000Z-manual/restore"`,
 		`name="users" value="on" checked`, `name="settings" value="on" checked`,
-		`name="dashboards" value="on" checked`, "Sam becomes a viewer.", "takes admin away from you",
+		`name="dashboards" value="on" checked`, "Sam becomes a viewer.", "removes your admin access",
 	} {
 		assert.Contains(t, html, part)
 	}
@@ -89,14 +89,14 @@ func TestReviewCurves(t *testing.T) {
 	} {
 		html := uitest.Render(t, BackupsPage(Backups{
 			Review: &Review{
-				ID: "20261021T100000Z-manual", Question: "Restore?", Curves: "2 revisions. Nothing made since is lost.",
+				ID: "20261021T100000Z-manual", Question: "Restore?", Curves: "2 revisions. Nothing created since then is lost.",
 				CurveChanges: []string{"r730xd runs revision 1"}, CurvesChosen: chosen,
 			},
 			CSRFToken: "token",
 		}))
 
 		assert.Contains(t, html, want)
-		assert.Contains(t, html, "2 revisions. Nothing made since is lost.")
+		assert.Contains(t, html, "2 revisions. Nothing created since then is lost.")
 		assert.Contains(t, html, "r730xd runs revision 1.")
 	}
 }

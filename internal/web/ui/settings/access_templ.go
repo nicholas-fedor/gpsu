@@ -74,11 +74,11 @@ func AccessPage(view Access) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><section class=\"rounded-xl border border-border bg-surface\" aria-labelledby=\"access-title\"><header class=\"flex flex-wrap items-start justify-between gap-3 p-5\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"access-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">What each role can do</h2><p class=\"flex items-center gap-1.5 text-text-muted\">Non-admins start locked down.")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><section class=\"rounded-xl border border-border bg-surface\" aria-labelledby=\"access-title\"><header class=\"flex flex-wrap items-start justify-between gap-3 p-5\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"access-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">What each role can do</h2><p class=\"flex items-center gap-1.5 text-text-muted\">Viewers and operators start with minimal access.")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.InfoTip("access-tip", "Admins always have every capability. A change applies on each user's next request.").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.InfoTip("access-tip", "Admins always have every permission. Changes take effect right away.").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -87,7 +87,7 @@ func AccessPage(view Access) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if view.Changed {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text\">Changed from the defaults</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text\">Modified</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -164,7 +164,7 @@ func AccessPage(view Access) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</table></div></section><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"limits-title\"><h2 id=\"limits-title\" class=\"text-base font-semibold\">Limits for non-admins</h2><div class=\"flex flex-wrap gap-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</table></div></section><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"limits-title\"><h2 id=\"limits-title\" class=\"text-base font-semibold\">Limits for viewers and operators</h2><div class=\"flex flex-wrap gap-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -252,7 +252,7 @@ func AccessPage(view Access) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">Resetting drops every change above. Each role goes back to its locked-down defaults.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to secure defaults</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">This discards your changes and restores each role's default access.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to defaults</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

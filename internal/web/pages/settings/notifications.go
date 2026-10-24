@@ -114,7 +114,7 @@ var notificationNotices = map[string]string{
 	"created": "Target added.",
 	"changed": "Target saved.",
 	"deleted": "Target deleted.",
-	"tested":  "Test sent. Check the target.",
+	"tested":  "Test notification sent.",
 }
 
 // severityTones are how each severity reads.
@@ -124,9 +124,12 @@ var severityTones = map[notify.Severity]ui.Tone{
 
 // events are the events gpsu sends. The most urgent comes first.
 var events = []settingsUI.EventRow{
-	{Event: "A server hands fan control to the iDRAC for temperature", Severity: criticalLabel, Tone: ui.ToneCritical},
-	{Event: "A server's control loop stops ticking", Severity: criticalLabel, Tone: ui.ToneCritical},
-	{Event: "Sensors and the handback to the iDRAC both fail", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{Event: "A temperature limit hands a server's fans to the iDRAC", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{Event: "A server's fan control stops responding", Severity: criticalLabel, Tone: ui.ToneCritical},
+	{
+		Event: "Sensors fail and the fans can't be handed back to the iDRAC", Severity: criticalLabel,
+		Tone: ui.ToneCritical,
+	},
 	{Event: "Fans not handed back when gpsu stops", Severity: criticalLabel, Tone: ui.ToneCritical},
 	{Event: "A server's sensors fail to read twice in a row", Severity: "Warning", Tone: ui.ToneWarn},
 	{Event: "A scheduled backup fails", Severity: "Warning", Tone: ui.ToneWarn},
@@ -221,9 +224,9 @@ func (s *Page) drawNotifications(
 	page.Editable = s.deps.Notifications.Editable()
 	page.Targets, page.Counts = rowsOf(targets), countsOf(targets)
 
-	page.KeyLine = "No notifications key · targets show here, read only"
+	page.KeyLine = "No notifications key is configured. Targets are read only."
 	if page.Editable {
-		page.KeyLine = "Targets added here are sealed with the notifications key"
+		page.KeyLine = "Target URLs are encrypted with the notifications key."
 	}
 
 	page.History, page.Older, err = s.history(c, &view.Preferences)
@@ -321,7 +324,8 @@ func (s *Page) testTarget(c fiber.Ctx) error {
 	case errors.Is(err, notify.ErrInvalid):
 		return s.drawNotifications(c, fiber.StatusBadRequest, "", sentence(err, notify.ErrInvalid), nil)
 	default:
-		return s.drawNotifications(c, fiber.StatusBadGateway, "", "The target refused the test: "+err.Error()+".", nil)
+		return s.drawNotifications(c, fiber.StatusBadGateway, "",
+			"Test notification failed. The service replied: "+err.Error()+".", nil)
 	}
 }
 
@@ -389,7 +393,7 @@ func countsOf(targets []notify.View) string {
 //nolint:nonamedreturns // Same-type returns need names.
 func deliveryOf(deliveries []notify.Delivery) (delivery, reasons string, trouble bool) {
 	if len(deliveries) == 0 {
-		return "No target takes this severity", "", false
+		return "No target receives this severity", "", false
 	}
 
 	outcomes := make([]string, 0, len(deliveries))

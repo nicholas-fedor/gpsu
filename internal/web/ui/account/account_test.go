@@ -27,7 +27,7 @@ func testView() View {
 			{Label: "See connection health", Note: "", Granted: false},
 		},
 		Logins: []ui.Login{{ID: "l1", Kind: "Browser", Client: "Firefox on Linux", Current: true}},
-		Tokens: &Tokens{Access: "Tokens only read", CanCreate: true, List: []ui.Token{{ID: "t1", Name: "cron"}}},
+		Tokens: &Tokens{Access: "Read only", CanCreate: true, List: []ui.Token{{ID: "t1", Name: "cron"}}},
 	}
 }
 
@@ -44,7 +44,7 @@ func TestPage(t *testing.T) {
 
 	for _, part := range []string{
 		"My account", "Alex Kim", "· alex@example.com", ">Operator<", "From your groups",
-		`action="/account/sign-out"`, "Ends every login and token. That includes this one.",
+		`action="/account/sign-out"`, "Signs out every login and revokes every token. This session ends too.",
 		`role="alert"`, "Preferences saved.", "Up to 30 days back.", "(not allowed)", "Need more? Ask an admin.",
 		`id="preferences-title"`, `id="logins-title"`, `id="tokens-title"`,
 	} {

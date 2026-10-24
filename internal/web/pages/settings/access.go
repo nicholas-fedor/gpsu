@@ -80,7 +80,7 @@ var groups = []group{
 	{label: "Dashboards", capabilities: []access.Capability{
 		access.SeeSharedDashboards, access.BuildDashboards, access.ShareDashboards,
 	}},
-	{label: "What they can chart", capabilities: []access.Capability{
+	{label: "Chart access", capabilities: []access.Capability{
 		access.ChartReadings, access.ChartControl, access.SeeOverrideActors, access.SeeConnection,
 	}},
 	{label: "Fan control", capabilities: []access.Capability{access.HandToIDRAC}},
@@ -93,13 +93,13 @@ var groups = []group{
 var tips = map[access.Capability]string{
 	access.SeeOverrideActors: "Without it, an override shows what it does but not who set it.",
 	access.SeeConnection:     "IPMI read times, errors, and BMC firmware.",
-	access.HandToIDRAC:       "Hands a server's fans to the iDRAC for a while. Operators always may.",
+	access.HandToIDRAC:       "Temporarily hand a server's fans to the iDRAC. Operators always can.",
 }
 
 // accessNotices confirm each change after the page is drawn again.
 var accessNotices = map[string]string{
-	"saved": "Settings saved. They apply on each user's next request.",
-	"reset": "Every role is back to its defaults.",
+	"saved": "Access settings saved.",
+	"reset": "Roles reset to their defaults.",
 }
 
 // configured are the roles an admin may change.
@@ -239,7 +239,7 @@ func groupsOf(policies map[auth.Role]access.Policy) []settingsUI.Group {
 		}
 
 		switch entry.label {
-		case "What they can chart":
+		case "Chart access":
 			rows = append(rows, rangeRow(&viewer, &operator))
 		case "Fan control":
 			rows = append([]settingsUI.Row{{
@@ -295,7 +295,7 @@ func rangeRow(viewer, operator *access.Policy) settingsUI.Row {
 	}
 
 	return settingsUI.Row{
-		ID: "range", Label: "Longest time range", Tip: "How far back charts and the API may read.",
+		ID: "range", Label: "Longest time range", Tip: "The oldest data a role can chart or read through the API.",
 		Viewer:   choice("viewer.range", string(viewer.LongestRange), options),
 		Operator: choice("operator.range", string(operator.LongestRange), options),
 	}
@@ -360,11 +360,11 @@ func settingsOf(c fiber.Ctx) (access.Settings, error) {
 //   - settingsUI.Row: the row.
 func tokenRow(operator *access.Policy) settingsUI.Row {
 	return settingsUI.Row{
-		ID: "tokens", Label: "Token access", Tip: "What a token does: read only, or act with its owner's role.",
+		ID: "tokens", Label: "Token access", Tip: "Read only, or the same access as the token's owner.",
 		Viewer: fixed("Read only"),
 		Operator: choice("operator.tokens", string(operator.TokenAccess), []settingsUI.Option{
 			{Value: string(access.TokenRead), Label: "Read only"},
-			{Value: string(access.TokenRole), Label: "Their role"},
+			{Value: string(access.TokenRole), Label: "Same as role"},
 		}),
 	}
 }

@@ -67,7 +67,7 @@ func TestShowNotifications(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Target added.", "sealed with the notifications key", "1 target from the configuration file · 1 added here",
+		"Target added.", "encrypted with the notifications key", "1 target from the configuration file · 1 added here",
 		"gotify://gotify.lan", ">Config<", "ntfy://ntfy.sh", `href="/settings/notifications?edit=t1"`,
 		"r730xd handed fan control to the iDRAC", "phone sent · team failed", "team: server responded with 401",
 		"A scheduled backup fails", "Add target", `action="/settings/notifications"`,
@@ -81,7 +81,7 @@ func TestShowNotifications(t *testing.T) {
 	edit := h.page.Get(t, "/settings/notifications?edit=t1")
 	assert.Contains(t, edit.Body, "Edit target · team")
 	assert.Contains(t, edit.Body, `action="/settings/notifications/t1"`)
-	assert.Contains(t, edit.Body, "Saved · enter a new URL to replace it")
+	assert.Contains(t, edit.Body, "A URL is saved. Enter a new one to replace it.")
 
 	deleting := h.page.Get(t, "/settings/notifications?delete=t1")
 	assert.Contains(t, deleting.Body, `role="alertdialog"`)
@@ -260,7 +260,7 @@ func TestTestTarget(t *testing.T) {
 	}{
 		{status: http.StatusTooManyRequests, text: "Wait a few seconds"},
 		{status: http.StatusBadRequest, text: "Enter the URL again, since no key opens it."},
-		{status: http.StatusBadGateway, text: "The target refused the test: server responded with 401."},
+		{status: http.StatusBadGateway, text: "Test notification failed. The service replied: server responded with 401."},
 	} {
 		reply = h.page.Post(t, "/settings/notifications/t1/test", url.Values{})
 		assert.Equal(t, want.status, reply.Status)

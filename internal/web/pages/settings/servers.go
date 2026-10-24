@@ -107,9 +107,9 @@ type Servers interface {
 
 // serverNotices confirm each change after the page is drawn again.
 var serverNotices = map[string]string{
-	"added":   "Server added. Its controller started.",
-	"changed": "Server saved. Its controller restarted.",
-	"removed": "Server removed. The iDRAC controls its fans.",
+	"added":   "Server added. Fan control started.",
+	"changed": "Server saved. Fan control restarted.",
+	"removed": "Server removed. The iDRAC now controls its fans.",
 }
 
 // reasonPrefixes are the error prefixes a reason for the page leaves out.
@@ -143,12 +143,12 @@ func (s *Page) drawServers(c fiber.Ctx, status int, notice, problem string, chec
 
 	page := settingsUI.Servers{
 		Check: check, Removing: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
-		KeyLine: "No seal key · a server's password can only be named in Vault", Counts: countsOfServers(servers),
+		KeyLine: "No seal key is configured. Store server passwords in Vault.", Counts: countsOfServers(servers),
 		Tabs: tabsOf("servers"), Rows: make([]settingsUI.ServerRow, 0, len(servers)),
 	}
 
 	if key := s.deps.Servers.SealKey(); key != "" {
-		page.KeyLine = "Passwords added here are sealed with the seal key · key " + key
+		page.KeyLine = "Passwords are encrypted with seal key " + key + "."
 	}
 
 	for i := range servers {
@@ -275,12 +275,12 @@ func checkViewOf(name string, check *inventory.Check) settingsUI.ServerCheck {
 	}
 
 	if report.PCIeCooling != nil {
-		state := "off"
+		state := "Disabled"
 		if *report.PCIeCooling {
-			state = "on"
+			state = "Enabled"
 		}
 
-		summary += " · PCIe cooling " + state
+		summary += " · PCIe cooling response: " + state
 	}
 
 	view := settingsUI.ServerCheck{

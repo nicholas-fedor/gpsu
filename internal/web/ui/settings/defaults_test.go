@@ -23,19 +23,19 @@ func TestDefaultsPage(t *testing.T) {
 		Tabs: []Tab{{Label: "Defaults", Href: "/settings/defaults", Active: true}},
 		Cards: []Card{{
 			ID: "overrides", Title: "Overrides",
-			Picks: []Pick{{Name: "presets", Label: "Durations offered", Choices: []Choice{
+			Picks: []Pick{{Name: "presets", Label: "Duration options", Choices: []Choice{
 				{Value: "1h0m0s", Label: "1 hour", Chosen: true}, {Value: "2h0m0s", Label: "2 hours", Chosen: false},
 			}}},
 			Fields: []Field{{
-				Name: "longest", Label: "Longest allowed", Tip: "Capped at 24 hours.", Value: "2h0m0s",
+				Name: "longest", Label: "Maximum duration", Tip: "Capped at 24 hours.", Value: "2h0m0s",
 				Options: []Option{{Value: "1h0m0s", Label: "1 hour"}, {Value: "2h0m0s", Label: "2 hours"}},
 			}},
 		}},
 	}))
 
 	for _, part := range []string{
-		"Defaults saved.", "Changed from the defaults", `aria-labelledby="overrides-title"`,
-		`name="presets" value="1h0m0s" checked`, `<label for="field-longest">Longest allowed</label>`,
+		"Defaults saved.", "Modified", `aria-labelledby="overrides-title"`,
+		`name="presets" value="1h0m0s" checked`, `<label for="field-longest">Maximum duration</label>`,
 		`id="field-longest" name="longest"`, `<option value="2h0m0s" selected>2 hours</option>`,
 		`popovertarget="tip-longest"`, `action="/settings/defaults/reset"`, `name="_csrf" value="token"`,
 	} {
@@ -54,5 +54,5 @@ func TestDefaultsPageUnchanged(t *testing.T) {
 		Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Cards: nil, Changed: false,
 	}))
 
-	assert.NotContains(t, html, "Changed from the defaults")
+	assert.NotContains(t, html, "Modified")
 }

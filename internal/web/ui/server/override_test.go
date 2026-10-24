@@ -67,7 +67,7 @@ func TestConfirmDialog(t *testing.T) {
 
 	confirm := OverrideConfirm{
 		Question: "Hand r730xd to the iDRAC for 1 hour?", Detail: "The iDRAC sets the fan speed until 13:00.",
-		Kind: "auto", Percent: "", Duration: "1h0m0s", Action: "Hand to iDRAC",
+		Kind: "auto", Percent: "", Duration: "1h0m0s", Action: "Hand off to iDRAC",
 	}
 
 	html := uitest.Render(t, confirmDialog("r730xd", confirm, "token"))
@@ -79,5 +79,5 @@ func TestConfirmDialog(t *testing.T) {
 	assert.Contains(t, html, `name="kind" value="auto"`)
 	assert.Contains(t, html, `name="duration" value="1h0m0s"`)
 	assert.Contains(t, html, `href="/servers/r730xd"`)
-	assert.Contains(t, html, "Hand to iDRAC")
+	assert.Contains(t, html, "Hand off to iDRAC")
 }

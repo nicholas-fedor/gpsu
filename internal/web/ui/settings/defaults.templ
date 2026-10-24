@@ -12,7 +12,7 @@ templ DefaultsPage(view Defaults) {
 	<form method="post" action="/settings/defaults" class="flex flex-col gap-6">
 		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
 		if view.Changed {
-			<p class="self-start rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text">Changed from the defaults</p>
+			<p class="self-start rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text">Modified</p>
 		}
 		<div class="grid grid-cols-12 gap-6">
 			for _, card := range view.Cards {
@@ -26,7 +26,7 @@ templ DefaultsPage(view Defaults) {
 	</form>
 	<form method="post" action="/settings/defaults/reset" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-surface p-5">
 		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-		<p class="text-text-muted">Resetting drops every change above. Each choice goes back to its built-in value.</p>
+		<p class="text-text-muted">This discards your changes and restores the built-in defaults.</p>
 		<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Reset to built-in defaults</button>
 	</form>
 }

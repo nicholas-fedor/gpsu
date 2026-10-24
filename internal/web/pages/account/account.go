@@ -223,8 +223,8 @@ type outcome struct {
 // notices confirm each change after the page is drawn again.
 var notices = map[string]string{
 	"preferences": "Preferences saved.",
-	"login":       "The login was revoked.",
-	"token":       "The token was revoked.",
+	"login":       "Login revoked.",
+	"token":       "Token revoked.",
 	"password":    "Password changed. Your other logins were signed out.",
 }
 

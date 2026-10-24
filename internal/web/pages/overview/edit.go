@@ -217,9 +217,9 @@ func (s *Page) cards(ctx context.Context, view *frame.Page, draft *dashboards.Dr
 
 		switch {
 		case err != nil:
-			drawn.Empty = "This widget could not be drawn."
+			drawn.Empty = "This widget couldn't load. Reload the page to try again."
 		case !visible:
-			drawn.Empty = "Your role may not see what this widget shows."
+			drawn.Empty = "Your role can't view this widget's data."
 		default:
 		}
 

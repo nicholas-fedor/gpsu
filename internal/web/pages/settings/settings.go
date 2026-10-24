@@ -62,17 +62,20 @@ type tab struct {
 
 	// label names it in the tabs.
 	label string
+
+	// about says what the page is for under the Settings title.
+	about string
 }
 
 // tabs are the Settings pages in order.
 var tabs = []tab{
-	{key: "access", label: "Access"},
-	{key: "defaults", label: "Defaults"},
-	{key: "backups", label: "Backups"},
-	{key: "notifications", label: "Notifications"},
-	{key: "themes", label: "Themes"},
-	{key: "servers", label: "Servers"},
-	{key: "dashboards", label: "Dashboards"},
+	{key: "access", label: "Access", about: "Choose what viewers and operators can do."},
+	{key: "defaults", label: "Defaults", about: "Choose the options forms offer and start with."},
+	{key: "backups", label: "Backups", about: "Back up and restore gpsu's data."},
+	{key: "notifications", label: "Notifications", about: "Send alerts to chat, email, and other services."},
+	{key: "themes", label: "Themes", about: "Choose the color themes users can pick."},
+	{key: "servers", label: "Servers", about: "Add and change the servers gpsu controls."},
+	{key: "dashboards", label: "Dashboards", about: "Choose the built-in dashboards and the start page."},
 }
 
 // New returns the Settings pages.
@@ -154,7 +157,7 @@ func tabsOf(active string) []settingsUI.Tab {
 
 	for _, page := range tabs {
 		shown = append(shown, settingsUI.Tab{
-			Label: page.label, Href: "/settings/" + page.key, Active: page.key == active,
+			Label: page.label, Href: "/settings/" + page.key, About: page.about, Active: page.key == active,
 		})
 	}
 
