@@ -130,6 +130,19 @@ func (i *Input) Hash() (Hash, error) {
 //   - secret.Secret: the password.
 //   - error: a failed read, [ErrMismatch], or [ErrEmpty].
 func (i *Input) Read() (secret.Secret, error) {
+	return i.ReadAs("Password")
+}
+
+// ReadAs reads a secret like [Input.Read]. A terminal's first prompt names
+// what it asks for.
+//
+// Parameters:
+//   - label: what it asks for such as "Client secret".
+//
+// Returns:
+//   - secret.Secret: the secret.
+//   - error: a failed read, [ErrMismatch], or [ErrEmpty].
+func (i *Input) ReadAs(label string) (secret.Secret, error) {
 	if !i.terminal.Interactive() {
 		line, err := bufio.NewReader(io.LimitReader(i.piped, maxPiped)).ReadString('\n')
 		if err != nil && !errors.Is(err, io.EOF) {
@@ -144,7 +157,7 @@ func (i *Input) Read() (secret.Secret, error) {
 		return secret.Secret(line), nil
 	}
 
-	first, err := i.terminal.ReadSecret("Password: ")
+	first, err := i.terminal.ReadSecret(label + ": ")
 	if err != nil {
 		return "", fmt.Errorf("password: %w", err)
 	}

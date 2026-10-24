@@ -69,6 +69,19 @@ func TestInputPiped(t *testing.T) {
 	require.ErrorIs(t, err, ErrTooShort)
 }
 
+// TestInputReadAs covers a secret that is not a password. The terminal's
+// first prompt names it.
+func TestInputReadAs(t *testing.T) {
+	t.Parallel()
+
+	typed := &terminal{interactive: true, lines: []string{"client-secret", "client-secret"}}
+
+	read, err := NewInput(strings.NewReader(""), typed).ReadAs("Client secret")
+	require.NoError(t, err)
+	assert.Equal(t, secret.Secret("client-secret"), read)
+	assert.Equal(t, []string{"Client secret: ", "Again: "}, typed.prompts)
+}
+
 // TestInputTerminal covers a password typed at a terminal. It is asked for
 // twice. Two that differ are refused. So is a failed read.
 func TestInputTerminal(t *testing.T) {

@@ -104,6 +104,10 @@ type Deps struct {
 	// that manage them.
 	Inventory Inventory
 
+	// Provider keeps the identity provider, or is nil for no routes that
+	// manage it.
+	Provider Provider
+
 	// Profiling serves pprof to admins under /api/v1/debug/pprof.
 	Profiling bool
 }
@@ -164,6 +168,7 @@ func (s *API) Register(v1 fiber.Router) {
 	s.registerUsers(v1)
 	s.registerNotifications(v1)
 	s.registerInventory(v1)
+	s.registerProvider(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

@@ -17,6 +17,7 @@ import (
 	ownerCmd "github.com/nicholas-fedor/gpsu/internal/cmd/owner"
 	passwordCmd "github.com/nicholas-fedor/gpsu/internal/cmd/password"
 	probeCmd "github.com/nicholas-fedor/gpsu/internal/cmd/probe"
+	providerCmd "github.com/nicholas-fedor/gpsu/internal/cmd/provider"
 	serveCmd "github.com/nicholas-fedor/gpsu/internal/cmd/serve"
 	serverCmd "github.com/nicholas-fedor/gpsu/internal/cmd/server"
 	statusCmd "github.com/nicholas-fedor/gpsu/internal/cmd/status"
@@ -80,6 +81,7 @@ gpsu version`,
 	root.AddCommand(modeCmd.NewCommand(ctx, deps.Stdout, deps.Changer, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(ownerCmd.NewCommand(ctx, deps.Stdout, deps.Owner, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(passwordCmd.NewCommand(deps.Stdout, deps.Hasher))
+	root.AddCommand(providerCmd.NewCommand(ctx, deps.Stdout, deps.Providers, deps.LookupEnv, deps.Credentials))
 	root.AddCommand(probeCmd.NewCommand(ctx, deps.Stdout, deps.Prober, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serveCmd.NewCommand(ctx, deps.Daemon, deps.LookupEnv, deps.ReadFile))
 	root.AddCommand(serverCmd.NewCommand(ctx, deps.Stdout, deps.Servers, deps.LookupEnv, deps.Credentials))
@@ -110,6 +112,7 @@ func DocRoot(ctx context.Context) *cobra.Command {
 		Handoffer:   nil,
 		Daemon:      nil,
 		Owner:       nil,
+		Providers:   nil,
 		Reporter:    nil,
 		Credentials: nil,
 		Loginer:     nil,

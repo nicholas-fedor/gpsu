@@ -50,6 +50,10 @@ gpsu [command]
 | [gpsu password](/usage/cli-reference/password/) | Work with the passwords of local accounts |
 | [gpsu password hash](/usage/cli-reference/password/hash/) | Hash a password for a local account |
 | [gpsu probe](/usage/cli-reference/probe/) | Log in to a BMC and report what it is and what its sensors read |
+| [gpsu provider](/usage/cli-reference/provider/) | Manage the identity provider users sign in through |
+| [gpsu provider remove](/usage/cli-reference/provider/remove/) | Remove the identity provider and sign out its users |
+| [gpsu provider set](/usage/cli-reference/provider/set/) | Set the identity provider or change it |
+| [gpsu provider show](/usage/cli-reference/provider/show/) | Show the identity provider |
 | [gpsu serve](/usage/cli-reference/serve/) | Control the fans of every server until stopped |
 | [gpsu server](/usage/cli-reference/server/) | Manage the servers gpsu controls |
 | [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its controller |

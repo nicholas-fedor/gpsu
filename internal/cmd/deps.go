@@ -10,6 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
+	providerClient "github.com/nicholas-fedor/gpsu/internal/client/provider"
 	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
@@ -43,6 +44,9 @@ type Dependencies struct {
 
 	// Owner resets gpsu's owner for the owner command.
 	Owner owner.Resetter
+
+	// Providers manages the identity provider for the provider command.
+	Providers providerClient.Providers
 
 	// Reporter reads a running gpsu's servers for the status command.
 	Reporter status.Reporter

@@ -28,6 +28,8 @@ api:
 
 gpsu keeps the identity provider in its database. Browsers sign in through its confidential web client. Its redirect URI is `<publicURL>/auth/callback`. The provider's `name` labels its button on the sign-in page. That button sits beside the local password form. The owner always signs in with a local password.
 
+Admins set, change, or remove the provider with `gpsu provider` or `/api/v1/provider`. A personal API token works for both. Each change reaches sign-in at once. gpsu checks that each issuer answers before it saves anything. The client secret is encrypted with the seal key. `--client-secret-vault` names it in Vault instead. gpsu never shows it again. A change to the groups mapped to a role takes effect at each user's next sign-in. A new issuer signs out every user of the provider and ends their tokens. So does removing the provider. Their subjects come from the old provider. Someone at a new provider could otherwise sign in as one of them. Local accounts keep their logins. `gpsu provider set` needs `--yes` for a new issuer. `gpsu provider remove` needs it too.
+
 The `oidc` and `roles` blocks are imported once. The first time gpsu starts with its database, it copies the provider into it. A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start. A client secret named in Vault stays named in Vault. gpsu reads it at each start. A provider the database already has stays as it is. gpsu ignores both blocks after that. It logs a warning at each start until they are removed.
 
 ## Local accounts

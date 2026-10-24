@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/curve"
 	"github.com/nicholas-fedor/gpsu/internal/client/login"
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
+	providerClient "github.com/nicholas-fedor/gpsu/internal/client/provider"
 	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/cmd"
@@ -104,6 +105,7 @@ func dependencies(out Output, lookupEnv config.LookupEnv, log *logger) cmd.Depen
 		Handoffer:   handoff.New(),
 		Daemon:      daemon,
 		Owner:       daemon,
+		Providers:   providerClient.New(nil, input),
 		Reporter:    status.New(nil),
 		Credentials: store,
 		Loginer:     login.New(store, nil),

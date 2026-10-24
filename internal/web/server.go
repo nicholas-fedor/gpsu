@@ -138,6 +138,9 @@ type Deps struct {
 	// Inventory keeps the servers gpsu controls.
 	Inventory Inventory
 
+	// Provider keeps the identity provider, or is nil.
+	Provider rest.Provider
+
 	// Notifications keeps the notification targets, or is nil without a
 	// notifications block.
 	Notifications rest.Notifications
@@ -346,7 +349,7 @@ func (s *App) routes() {
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
 		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
-		Inventory: s.deps.Inventory,
+		Inventory: s.deps.Inventory, Provider: s.deps.Provider,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(&pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,

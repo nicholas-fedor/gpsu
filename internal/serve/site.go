@@ -124,7 +124,7 @@ func (s *Service) openSite(
 				[]backup.Cache{roles, choices, held.chosen, themes, held.stock, providers}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
-			Notifications: notifications, Inventory: held.stock,
+			Notifications: notifications, Inventory: held.stock, Provider: providers,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
 				Scheduled: cfg.Backups.Scheduled,
