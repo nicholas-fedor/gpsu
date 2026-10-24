@@ -262,7 +262,8 @@ func (*Page) now() time.Time {
 }
 
 // overview draws the Overview with the dashboard a request names. Without one,
-// it draws the caller's start dashboard. Failing that, it draws their first.
+// it draws the caller's start dashboard. Failing that, it draws the last 24
+// hours or their first dashboard.
 //
 // Parameters:
 //   - c: the request.
@@ -282,11 +283,9 @@ func (s *Page) overview(c fiber.Ctx) error {
 		return boardError(err)
 	}
 
-	wanted := c.Params("id", view.Preferences.StartDashboard)
-
-	current, err := s.deps.Dashboards.Get(c.Context(), caller, wanted)
+	current, err := s.deps.Dashboards.Get(c.Context(), caller, c.Params("id", view.Preferences.StartDashboard))
 	if c.Params("id") == "" && err != nil {
-		current, err = list[0], nil
+		current, err = startOf(list), nil
 	}
 
 	if err != nil {
@@ -306,6 +305,25 @@ func (s *Page) overview(c fiber.Ctx) error {
 	}
 
 	return frame.Render(c, view.Shell, overviewUI.Page(board))
+}
+
+// startOf returns the dashboard to open when the caller chose none. That is
+// the built-in one of the last 24 hours. A caller who may not see it gets
+// their first dashboard.
+//
+// Parameters:
+//   - list: the dashboards the caller may see. It is never empty.
+//
+// Returns:
+//   - dashboards.Dashboard: the dashboard.
+func startOf(list []dashboards.Dashboard) dashboards.Dashboard {
+	for _, dashboard := range list {
+		if dashboard.ID == dashboards.DefaultID {
+			return dashboard
+		}
+	}
+
+	return list[0]
 }
 
 // boardCaller returns the request's user as the dashboards see them.
@@ -350,7 +368,7 @@ func boardError(err error) error {
 // Returns:
 //   - string: the link, or "" for one the caller may not change.
 func editLink(current *dashboards.Dashboard) string {
-	if !current.Editable || current.ID == dashboards.DefaultID {
+	if !current.Editable || dashboards.BuiltIn(current.ID) {
 		return ""
 	}
 

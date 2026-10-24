@@ -139,7 +139,7 @@ func (s *Page) editable(c fiber.Ctx) (dashboards.Dashboard, error) {
 		return dashboards.Dashboard{}, boardError(err)
 	}
 
-	if !stored.Editable || stored.ID == dashboards.DefaultID {
+	if !stored.Editable || dashboards.BuiltIn(stored.ID) {
 		return dashboards.Dashboard{}, fiber.ErrForbidden
 	}
 

@@ -113,16 +113,20 @@ func TestFleet(t *testing.T) {
 }
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the
-// one named. Without a name it draws the user's start dashboard. Without
-// one of those it draws the first. A named
-// one the user cannot see is refused.
+// one named. Without a name it draws the user's start dashboard. Without one
+// of those it draws the built-in one of the last 24 hours. A user who cannot
+// see that one gets their first. A named one the user cannot see is
+// refused.
 func TestOverviewPicks(t *testing.T) {
 	t.Parallel()
 
 	first := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}, Editable: true}
 	shared := dashboards.Dashboard{ID: "fleet", Name: "Fleet", Owner: "nick", Shared: true, Layout: dashboards.Layout{}}
 
+	day := dashboards.Dashboard{ID: dashboards.DefaultID, Name: "Last 24 hours", Layout: dashboards.Layout{}}
+
 	h := newFixture(t, auth.RoleViewer)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared, day}, nil).Once()
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{first, shared}, nil)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(dashboards.Dashboard{}, dashboards.ErrNotFound)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "fleet").Return(shared, nil)
@@ -131,6 +135,10 @@ func TestOverviewPicks(t *testing.T) {
 	h.users.EXPECT().Get(mock.Anything, "nick").Return(users.User{Name: "Nick Fedor"}, nil)
 
 	code, body := h.get(t, "/")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `href="/dashboards/default" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
+
+	code, body = h.get(t, "/")
 	assert.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, `href="/dashboards/first" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
 

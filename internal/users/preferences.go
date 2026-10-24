@@ -37,7 +37,7 @@ type Preferences struct {
 	TimeZone string `json:"timeZone"`
 
 	// StartDashboard is the dashboard the Overview opens, or "" for the
-	// first.
+	// built-in one of the last 24 hours.
 	StartDashboard string `json:"startDashboard"`
 
 	// DefaultRange is the range a new chart starts with.

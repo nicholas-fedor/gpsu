@@ -136,10 +136,8 @@ const (
 // widths are the widths a widget may have.
 var widths = []int{WidthQuarter, WidthThird, WidthHalf, WidthTwoThirds, WidthFull}
 
-// Default returns the dashboard a user sees before building their own. For a
-// single server, it shows a day's chart and the latest values. It also shows
-// that server's fan control and events. For more servers, it shows a card per
-// server and the first server's events.
+// Default returns the layout a new dashboard starts from. It draws the last
+// 24 hours.
 //
 // Parameters:
 //   - servers: the servers' names.
@@ -147,6 +145,21 @@ var widths = []int{WidthQuarter, WidthThird, WidthHalf, WidthTwoThirds, WidthFul
 // Returns:
 //   - Layout: the layout.
 func Default(servers []string) Layout {
+	return DefaultOver(servers, access.RangeDay)
+}
+
+// DefaultOver returns the built-in layout over a range. For a single server,
+// it shows a chart and the latest values. It also shows that server's fan
+// control and events. For more servers, it shows a card per server and the
+// first server's events.
+//
+// Parameters:
+//   - servers: the servers' names.
+//   - span: the range the charts, cards, and events cover.
+//
+// Returns:
+//   - Layout: the layout.
+func DefaultOver(servers []string, span access.Range) Layout {
 	layout := Layout{Widgets: []Widget{}}
 	if len(servers) == 0 {
 		return layout
@@ -159,16 +172,16 @@ func Default(servers []string) Layout {
 
 	if len(servers) > 1 {
 		for _, server := range servers {
-			add(widget(WidgetServer, server, WidthHalf, access.RangeDay))
+			add(widget(WidgetServer, server, WidthHalf, span))
 		}
 
-		add(widget(WidgetEvents, servers[0], WidthFull, access.RangeWeek))
+		add(widget(WidgetEvents, servers[0], WidthFull, span))
 
 		return layout
 	}
 
 	server := servers[0]
-	overview := widget(WidgetChart, server, WidthFull, access.RangeDay)
+	overview := widget(WidgetChart, server, WidthFull, span)
 
 	overview.Height = HeightLarge
 	overview.Series = []SeriesRef{
@@ -188,7 +201,7 @@ func Default(servers []string) Layout {
 	}
 
 	add(widget(WidgetControl, server, WidthQuarter, ""))
-	add(widget(WidgetEvents, server, WidthFull, access.RangeDay))
+	add(widget(WidgetEvents, server, WidthFull, span))
 
 	return layout
 }

@@ -128,14 +128,15 @@ func TestBuildAndShare(t *testing.T) {
 
 	list, err := fix.service.List(t.Context(), viewer)
 	require.NoError(t, err)
-	require.Len(t, list, 1)
+	require.Len(t, list, 4, "the shared one, then the built-in ones up to a day")
 	assert.Equal(t, fleet.ID, list[0].ID)
 	assert.False(t, list[0].Editable, "viewers see shared dashboards read only")
 
 	list, err = fix.service.List(t.Context(), operator)
 	require.NoError(t, err)
-	require.Len(t, list, 2)
+	require.Len(t, list, 6)
 	assert.Equal(t, private.ID, list[0].ID, "their own come first")
+	assert.Equal(t, fleet.ID, list[1].ID, "shared ones follow")
 
 	_, err = fix.service.Get(t.Context(), viewer, private.ID)
 	require.ErrorIs(t, err, ErrNotFound, "a private dashboard stays private")
@@ -199,8 +200,9 @@ func TestUpdateAndDelete(t *testing.T) {
 	assert.Equal(t, "dashboard-unshare", events[0].Action)
 }
 
-// TestLimitsAndBuiltIn covers the limits on dashboards and widgets. It also
-// covers the built-in dashboard shown to someone with none.
+// TestLimitsAndBuiltIn covers the built-in dashboards. Every role sees one
+// per range it may chart. No one may change them. It also covers the limits
+// on dashboards and widgets. Admins are not held to them.
 func TestLimitsAndBuiltIn(t *testing.T) {
 	t.Parallel()
 
@@ -209,13 +211,28 @@ func TestLimitsAndBuiltIn(t *testing.T) {
 
 	list, err := fix.service.List(t.Context(), operator)
 	require.NoError(t, err)
-	require.Len(t, list, 1)
-	assert.Equal(t, DefaultID, list[0].ID)
-	assert.False(t, list[0].Editable)
+
+	names := make([]string, 0, len(list))
+	for _, dashboard := range list {
+		assert.True(t, BuiltIn(dashboard.ID))
+		assert.False(t, dashboard.Editable)
+
+		names = append(names, dashboard.Name)
+	}
+
+	assert.Equal(t, []string{"Last hour", "Last 6 hours", "Last 24 hours", "Last 7 days"}, names)
 
 	builtIn, err := fix.service.Get(t.Context(), operator, DefaultID)
 	require.NoError(t, err)
-	assert.Equal(t, Default([]string{"r730xd"}), builtIn.Layout)
+	assert.Equal(t, Default([]string{"r730xd"}), builtIn.Layout, "the start dashboard draws the last 24 hours")
+
+	week, err := fix.service.Get(t.Context(), operator, DefaultID+"-7d")
+	require.NoError(t, err)
+	assert.Equal(t, DefaultOver([]string{"r730xd"}, access.RangeWeek), week.Layout)
+
+	_, err = fix.service.Get(t.Context(), fix.caller(t, auth.RoleViewer), DefaultID+"-7d")
+	require.ErrorIs(t, err, ErrNotFound, "a viewer may not chart a week")
+	assert.False(t, BuiltIn("fleet"))
 
 	limits := access.Limits{DashboardsPerUser: 1, WidgetsPerDashboard: 1, SeriesPerChart: 1}
 	require.NoError(t, fix.access.Save(t.Context(), "admin", access.Settings{Roles: nil, Limits: &limits}))

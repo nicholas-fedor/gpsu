@@ -91,7 +91,20 @@ type Service struct {
 	cfg Config
 }
 
-// DefaultID is the ID of the built-in dashboard.
+// builtIn is one of the built-in dashboards.
+type builtIn struct {
+	// id identifies it.
+	id string
+
+	// name names it.
+	name string
+
+	// span is the range it draws.
+	span access.Range
+}
+
+// DefaultID is the ID of the built-in dashboard a user starts on. It draws
+// the last 24 hours.
 const DefaultID = "default"
 
 // Admins have their own bounds. The limits do not apply to them.
@@ -112,6 +125,16 @@ const (
 // keyError is the log key of an error.
 const keyError = "error"
 
+// builtIns are the built-in dashboards in tab order. Each draws the default
+// layout over its range. A role that may not chart a range does not see its
+// dashboard.
+var builtIns = []builtIn{
+	{id: DefaultID + "-1h", name: "Last hour", span: access.RangeHour},
+	{id: DefaultID + "-6h", name: "Last 6 hours", span: access.RangeSixHours},
+	{id: DefaultID, name: "Last 24 hours", span: access.RangeDay},
+	{id: DefaultID + "-7d", name: "Last 7 days", span: access.RangeWeek},
+}
+
 // Errors.
 var (
 	// ErrInvalid reports a dashboard that cannot be saved.
@@ -127,6 +150,23 @@ var (
 	// allowed.
 	ErrTooMany = errors.New("dashboards: too many dashboards")
 )
+
+// BuiltIn reports whether an ID names a built-in dashboard.
+//
+// Parameters:
+//   - id: the dashboard's ID.
+//
+// Returns:
+//   - bool: true for a built-in dashboard.
+func BuiltIn(id string) bool {
+	for _, shown := range builtIns {
+		if shown.id == id {
+			return true
+		}
+	}
+
+	return false
+}
 
 // New returns a service.
 //
@@ -233,8 +273,14 @@ func (s *Service) Delete(ctx context.Context, caller Caller, id string) error {
 //   - Dashboard: the dashboard.
 //   - error: [ErrNotFound], or a failed query.
 func (s *Service) Get(ctx context.Context, caller Caller, id string) (Dashboard, error) {
-	if id == DefaultID {
-		return s.builtIn(), nil
+	if BuiltIn(id) {
+		for _, dashboard := range s.builtInsFor(caller) {
+			if dashboard.ID == id {
+				return dashboard, nil
+			}
+		}
+
+		return Dashboard{}, ErrNotFound
 	}
 
 	stored, err := s.cfg.Store.GetDashboard(ctx, id)
@@ -294,11 +340,7 @@ func (s *Service) List(ctx context.Context, caller Caller) ([]Dashboard, error) 
 		list = append(list, dashboard)
 	}
 
-	if len(list) == 0 {
-		list = append(list, s.builtIn())
-	}
-
-	return list, nil
+	return append(list, s.builtInsFor(caller)...), nil
 }
 
 // Update replaces a dashboard the caller may change. Its owner may change it.
@@ -371,15 +413,30 @@ func (s *Service) audit(ctx context.Context, actor, action, detail string) {
 	}
 }
 
-// builtIn returns the built-in dashboard. No one may change it.
+// builtInsFor returns the built-in dashboards a caller may see. No one may
+// change them.
+//
+// Parameters:
+//   - caller: the user.
 //
 // Returns:
-//   - Dashboard: the dashboard.
-func (s *Service) builtIn() Dashboard {
-	return Dashboard{
-		Created: time.Time{}, Updated: time.Time{}, ID: DefaultID, Owner: "", Name: "Overview",
-		Layout: Default(s.cfg.Servers()), Shared: true, Editable: false,
+//   - []Dashboard: the dashboards in tab order.
+func (s *Service) builtInsFor(caller Caller) []Dashboard {
+	servers := s.cfg.Servers()
+	dashboards := make([]Dashboard, 0, len(builtIns))
+
+	for _, shown := range builtIns {
+		if !caller.Access.Allows(shown.span) {
+			continue
+		}
+
+		dashboards = append(dashboards, Dashboard{
+			Created: time.Time{}, Updated: time.Time{}, ID: shown.id, Owner: "", Name: shown.name,
+			Layout: DefaultOver(servers, shown.span), Shared: true, Editable: false,
+		})
 	}
+
+	return dashboards
 }
 
 // editable returns a stored dashboard the caller may change. A caller may
@@ -395,7 +452,7 @@ func (s *Service) builtIn() Dashboard {
 //   - store.Dashboard: the dashboard.
 //   - error: [ErrNotFound], [ErrForbidden], or a failed query.
 func (s *Service) editable(ctx context.Context, caller Caller, id string) (store.Dashboard, error) {
-	if id == DefaultID {
+	if BuiltIn(id) {
 		return store.Dashboard{}, ErrForbidden
 	}
 

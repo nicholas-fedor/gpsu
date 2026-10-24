@@ -22,7 +22,7 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 
 ## Overview
 
-A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone.
+A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone. Four built-in dashboards draw the last hour, the last 6 hours, the last 24 hours, and the last 7 days. They follow each user's own dashboards and the shared ones. A role sees only those within the longest range it may chart. The Overview opens on the last 24 hours until a user picks a start dashboard on My account. No one can change the built-in ones.
 
 ## Servers
 
