@@ -36,7 +36,7 @@ func newSetupFixture(t *testing.T) (*fixture, string) {
 	fix := newFixtureWith(t, siteURL, false, func(database *store.Store) Local {
 		var err error
 
-		service, err = accounts.New(&accounts.Config{Store: database, Log: nil, Now: nil, Accounts: nil})
+		service, err = accounts.New(&accounts.Config{Store: database, Owners: database, Log: nil, Now: nil})
 		require.NoError(t, err)
 
 		return service

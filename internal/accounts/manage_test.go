@@ -23,8 +23,8 @@ const (
 	secondPassword = "second long enough passphrase"
 )
 
-// newManaged returns a service over a fresh store, with the configuration
-// file's admin account "admin".
+// newManaged returns a service over a fresh store. The store holds the admin
+// account "admin" imported from the configuration file.
 //
 // Parameters:
 //   - t: the test.
@@ -42,10 +42,11 @@ func newManaged(t *testing.T) (*Service, *store.Store) {
 	hash, err := password.Parse(referenceHash)
 	require.NoError(t, err)
 
-	service, err := New(&Config{
-		Store: database, Owners: database, Log: nil, Now: time.Now,
-		Accounts: []Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
-	})
+	_, err = Import(t.Context(), database, []FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
+		time.Now())
+	require.NoError(t, err)
+
+	service, err := New(&Config{Store: database, Owners: database, Log: nil, Now: time.Now})
 	require.NoError(t, err)
 
 	return service, database
@@ -104,9 +105,8 @@ func TestAddAndSetUp(t *testing.T) {
 	assert.Equal(t, "local:admin", events[1].Actor)
 }
 
-// TestAddRefuses covers accounts an admin cannot add. That covers a
-// configuration file username and one in use. It also covers an invalid
-// username, role, or name.
+// TestAddRefuses covers accounts an admin cannot add. That covers usernames
+// in use. It also covers an invalid username, role, or name.
 func TestAddRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -119,10 +119,10 @@ func TestAddRefuses(t *testing.T) {
 		want    error
 		account NewAccount
 	}{
-		"configured": {account: NewAccount{Username: "admin", Name: "", Role: "admin"}, want: ErrTaken},
-		"in use":     {account: NewAccount{Username: "riley", Name: "", Role: "admin"}, want: ErrTaken},
-		"username":   {account: NewAccount{Username: "a b", Name: "", Role: "admin"}, want: ErrUsername},
-		"role":       {account: NewAccount{Username: "sam", Name: "", Role: "root"}, want: ErrRole},
+		"imported": {account: NewAccount{Username: "admin", Name: "", Role: "admin"}, want: ErrTaken},
+		"in use":   {account: NewAccount{Username: "riley", Name: "", Role: "admin"}, want: ErrTaken},
+		"username": {account: NewAccount{Username: "a b", Name: "", Role: "admin"}, want: ErrUsername},
+		"role":     {account: NewAccount{Username: "sam", Name: "", Role: "root"}, want: ErrRole},
 		"name": {
 			account: NewAccount{Username: "sam", Name: string(make([]rune, maxName+1)), Role: "admin"}, want: ErrName,
 		},
@@ -133,12 +133,12 @@ func TestAddRefuses(t *testing.T) {
 
 	kinds, err := service.Kinds(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]Kind{"local:admin": KindConfig, "local:riley": KindPending}, kinds)
+	assert.Equal(t, map[string]Kind{"local:admin": KindPassword, "local:riley": KindPending}, kinds)
 }
 
 // TestResetLink covers a reset link. The old password works until the link
-// is used. Then only the new one works. Accounts whose password is not kept
-// in the web UI get no link.
+// is used. Then only the new one works. A user without an account gets no
+// link.
 func TestResetLink(t *testing.T) {
 	t.Parallel()
 
@@ -165,7 +165,7 @@ func TestResetLink(t *testing.T) {
 	_, err = service.SignIn(t.Context(), "riley", secondPassword)
 	require.NoError(t, err)
 
-	for _, subject := range []string{"local:admin", "web-user", "local:nobody"} {
+	for _, subject := range []string{"web-user", "local:nobody"} {
 		_, err = service.ResetLink(t.Context(), "local:admin", subject)
 		require.ErrorIs(t, err, ErrNotManaged, subject)
 	}
@@ -193,8 +193,8 @@ func TestResetLinkOwner(t *testing.T) {
 }
 
 // TestChangePassword covers a user changing their own password. A wrong
-// current password and a confirmation that differs are refused. So is an
-// account whose password is set in the configuration file.
+// current password and a confirmation that differs are refused. An account
+// imported from the configuration file changes its password like any other.
 func TestChangePassword(t *testing.T) {
 	t.Parallel()
 
@@ -222,18 +222,23 @@ func TestChangePassword(t *testing.T) {
 	err = service.ChangePassword(t.Context(), "local:admin", "login", &Password{
 		Current: rightPassword, New: secondPassword, Confirm: secondPassword,
 	})
+	require.NoError(t, err)
+
+	err = service.ChangePassword(t.Context(), "web-user", "login", &Password{
+		Current: rightPassword, New: secondPassword, Confirm: secondPassword,
+	})
 	require.ErrorIs(t, err, ErrNotManaged)
 }
 
-// TestWithoutStore covers a service with only the configuration file's
-// accounts. It cannot add or set up accounts. Every local subject is from
-// the configuration file.
+// TestWithoutStore covers a service without a store. It cannot add or set
+// up accounts. No local subject has an account.
 func TestWithoutStore(t *testing.T) {
 	t.Parallel()
 
-	service := newService(t)
+	service, err := New(&Config{Store: nil, Owners: nil, Log: nil, Now: nil})
+	require.NoError(t, err)
 
-	_, err := service.Add(t.Context(), "local:admin", NewAccount{Username: "riley", Name: "", Role: "viewer"})
+	_, err = service.Add(t.Context(), "local:admin", NewAccount{Username: "riley", Name: "", Role: "viewer"})
 	require.ErrorIs(t, err, ErrNoStore)
 
 	_, err = service.Setup(t.Context(), "anything")
@@ -245,5 +250,11 @@ func TestWithoutStore(t *testing.T) {
 
 	kinds, err := service.Kinds(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]Kind{"local:admin": KindConfig}, kinds)
+	assert.Empty(t, kinds)
+
+	kind, err = service.Kind(t.Context(), "local:admin")
+	require.NoError(t, err)
+	assert.Equal(t, KindNone, kind)
+
+	assert.False(t, service.Known(t.Context(), "admin"))
 }

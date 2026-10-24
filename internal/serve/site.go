@@ -260,24 +260,29 @@ func issuerOf(api *config.API) string {
 	return api.Auth.Web.Issuer
 }
 
-// signIns returns the local accounts and the owner setup. It makes sure gpsu
-// has an owner, or a setup code to make one.
+// signIns sets up local sign-in and makes sure gpsu has an owner. Local
+// sign-in is always on. The owner signs in with a local password.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - local: the configuration file's accounts, or nil for none.
-//   - keep: the store.
+//   - keep: the store that keeps the accounts.
 //
 // Returns:
-//   - *accounts.Service: the local accounts.
-//   - *owner.Service: the owner setup.
-//   - error: a hash that does not parse, or a failed query.
+//   - *accounts.Service: the accounts.
+//   - *owner.Service: the owner's setup.
+//   - error: a failed import, or a failed query or statement.
 func (s *Service) signIns(
 	ctx context.Context, local *config.Local, keep *store.Store,
 ) (*accounts.Service, *owner.Service, error) {
-	accountsService, err := localAccounts(local, keep, keep, s.log)
+	err := s.importAccounts(ctx, local, keep)
 	if err != nil {
 		return nil, nil, err
+	}
+
+	accountsService, err := accounts.New(&accounts.Config{Store: keep, Owners: keep, Log: s.log, Now: nil})
+	if err != nil {
+		return nil, nil, fmt.Errorf("local accounts: %w", err)
 	}
 
 	owners := owner.New(owner.Config{Store: keep, Log: s.log, Now: s.now})
@@ -290,44 +295,46 @@ func (s *Service) signIns(
 	return accountsService, owners, nil
 }
 
-// localAccounts returns the local accounts. Local sign-in is always on. The
-// owner signs in with a local password. Hashes of the configuration file's
-// accounts were read from files or from Vault by now. The accounts made in
-// the web UI live in the store.
+// importAccounts keeps the configuration file's accounts in the store the
+// first time gpsu starts with this store. Hashes from files or from Vault
+// were read by now. gpsu warns at every start while the file still names
+// accounts. It ignores them after the import.
 //
 // Parameters:
+//   - ctx: cancellation.
 //   - local: the configuration file's accounts, or nil for none.
-//   - keep: the store that keeps the accounts made in the web UI.
-//   - owners: says who owns gpsu.
-//   - log: records a failure to write the audit log.
+//   - keep: the store.
 //
 // Returns:
-//   - *accounts.Service: the accounts.
-//   - error: a hash from Vault that does not parse.
-func localAccounts(
-	local *config.Local, keep accounts.Store, owners accounts.Owners, log accounts.Logger,
-) (*accounts.Service, error) {
-	if local == nil {
-		local = &config.Local{Users: nil}
+//   - error: a hash that does not parse, or a failed import.
+func (s *Service) importAccounts(ctx context.Context, local *config.Local, keep accounts.Importer) error {
+	if local == nil || len(local.Users) == 0 {
+		return nil
 	}
 
-	list := make([]accounts.Account, 0, len(local.Users))
+	file := make([]accounts.FileAccount, 0, len(local.Users))
 
 	for _, user := range local.Users {
 		hash, err := password.Parse(user.Hash.Reveal())
 		if err != nil {
-			return nil, fmt.Errorf("api.local.users %s: %w", user.Username, err)
+			return fmt.Errorf("api.local.users %s: %w", user.Username, err)
 		}
 
-		list = append(list, accounts.Account{Username: user.Username, Role: user.Role, Hash: hash})
+		file = append(file, accounts.FileAccount{Username: user.Username, Role: user.Role, Hash: hash})
 	}
 
-	service, err := accounts.New(&accounts.Config{Store: keep, Owners: owners, Log: log, Now: nil, Accounts: list})
+	added, err := accounts.Import(ctx, keep, file, s.now())
 	if err != nil {
-		return nil, fmt.Errorf("local accounts: %w", err)
+		return fmt.Errorf("import local accounts: %w", err)
 	}
 
-	return service, nil
+	if len(added) > 0 {
+		s.log.Info(ctx, "Imported local accounts from the configuration file", keyAccounts, added)
+	}
+
+	s.log.Warn(ctx, "gpsu ignores api.local.users. Manage local accounts in the web UI and remove the key")
+
+	return nil
 }
 
 // signInOf returns sign-in to the local accounts for authentication.

@@ -130,9 +130,6 @@ var (
 	// errNoGroups reports roles with no group.
 	errNoGroups = errors.New("map at least one group to a role")
 
-	// errNoSignIn reports an API with no way to sign in.
-	errNoSignIn = errors.New("set oidc, local, or both")
-
 	// errProxy reports a trusted proxy that is not an address or range.
 	errProxy = errors.New("not an IP address or CIDR range")
 )
@@ -157,10 +154,6 @@ func (s *APISettings) Resolve(readFile ReadFile, secrets *vault.Config) (*API, e
 	err = checkProxies(s.TrustedProxies)
 	if err != nil {
 		return nil, err
-	}
-
-	if s.OIDC == nil && s.Local == nil {
-		return nil, fmt.Errorf("%w: api: %w", ErrInvalidSetting, errNoSignIn)
 	}
 
 	listen := s.Listen

@@ -17,15 +17,13 @@ type roleChoice struct {
 // setRoles are the roles an admin may set in gpsu.
 var setRoles = []roleChoice{{"viewer", "Viewer"}, {"operator", "Operator"}, {"admin", "Admin"}}
 
-// rolesFor returns the roles the role form offers a user. A user whose role
-// comes from elsewhere may also go back to it. A local account made here
-// takes its role from this form alone.
+// rolesFor returns the roles the role form offers a user. A user of the
+// identity provider may also go back to their group role. A local user takes
+// their role from this form alone.
 func rolesFor(user User) []roleChoice {
 	switch user.Kind {
 	case KindProvider:
 		return append([]roleChoice{{"", "Use group role"}}, setRoles...)
-	case KindConfig:
-		return append([]roleChoice{{"", "Use configured role"}}, setRoles...)
 	default:
 		return setRoles
 	}
@@ -114,9 +112,9 @@ templ UserPage(user User) {
 						case KindProvider:
 							<dt class="text-text-muted">Groups give</dt>
 							<dd class="text-right">{ user.GroupRole }</dd>
-						case KindConfig:
-							<dt class="text-text-muted">Configured role</dt>
-							<dd class="text-right">{ user.GroupRole }</dd>
+						case KindNone:
+							<dt class="text-text-muted">Signs in with</dt>
+							<dd class="text-right">Nothing</dd>
 						case KindPending:
 							<dt class="text-text-muted">Signs in with</dt>
 							<dd class="text-right">Setup pending</dd>
@@ -195,8 +193,6 @@ templ roleCard(user User) {
 			switch user.Kind {
 				case KindProvider:
 					<p class="text-xs text-text-subtle">Groups give { user.GroupRole }. A role set here wins until you clear it.</p>
-				case KindConfig:
-					<p class="text-xs text-text-subtle">The configuration file gives { user.GroupRole }. A role set here wins until you clear it.</p>
 				default:
 					<p class="text-xs text-text-subtle">A local account takes its role from here.</p>
 			}
@@ -205,24 +201,24 @@ templ roleCard(user User) {
 	</section>
 }
 
-// passwordCard makes a reset link for a local account made here. An account
-// from the configuration file says where its password is set. A user of the
-// identity provider has no card.
+// passwordCard makes a reset link for a local account. A local user without
+// an account only learns that they can't sign in. A user of the identity
+// provider has no card.
 templ passwordCard(user User) {
 	if user.Kind != KindProvider {
 		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="password-title">
 			<header class="flex flex-col gap-0.5">
 				<h2 id="password-title" class="text-base font-semibold">Password</h2>
 				switch user.Kind {
-					case KindConfig:
-						<p class="text-text-muted">Set in the configuration file.</p>
+					case KindNone:
+						<p class="text-text-muted">This user has no password and can't sign in.</p>
 					case KindPending:
 						<p class="text-text-muted">Waiting for the user to set a password. Create a new link if the first one was lost.</p>
 					default:
 						<p class="text-text-muted">Create a one-time link to set a new password. The old password works until the link is used.</p>
 				}
 			</header>
-			if user.Kind != KindConfig {
+			if user.Kind != KindNone {
 				<form method="post" action={ templ.SafeURL(user.Base + "/reset-link") }>
 					<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Create reset link</button>

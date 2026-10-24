@@ -15,7 +15,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
-	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
 
 // Accounts changes the passwords of local accounts.
@@ -96,32 +95,25 @@ func (s *Page) changePassword(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/account?done=password")
 }
 
-// passwordCard returns the caller's password card.
+// changesPassword reports whether the caller may change their own password.
+// Only a local account with a password may.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - subject: the caller.
 //
 // Returns:
-//   - *accountUI.Password: the card, or nil for a user of the identity
-//     provider.
+//   - bool: true for a local account with a password.
 //   - error: a failed query.
-func (s *Page) passwordCard(ctx context.Context, subject string) (*accountUI.Password, error) {
+func (s *Page) changesPassword(ctx context.Context, subject string) (bool, error) {
 	if s.deps.Accounts == nil {
-		return nil, nil //nolint:nilnil // Without local accounts there is no card, and that is not a failure.
+		return false, nil
 	}
 
 	kind, err := s.deps.Accounts.Kind(ctx, subject)
 	if err != nil {
-		return nil, fmt.Errorf("read the account: %w", err)
+		return false, fmt.Errorf("read the account: %w", err)
 	}
 
-	switch kind {
-	case accounts.KindConfig:
-		return &accountUI.Password{Configured: true}, nil
-	case accounts.KindPassword:
-		return &accountUI.Password{Configured: false}, nil
-	default:
-		return nil, nil //nolint:nilnil // Only a local account has a card, and that is not a failure.
-	}
+	return kind == accounts.KindPassword, nil
 }

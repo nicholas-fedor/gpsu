@@ -14,7 +14,7 @@ type User struct {
 	Link *SetupLink
 
 	// Kind says where the user's sign-in comes from: [KindProvider],
-	// [KindConfig], [KindPending], or [KindPassword].
+	// [KindNone], [KindPending], or [KindPassword].
 	Kind string
 
 	// Account names the user's local account, such as "Local account
@@ -106,12 +106,12 @@ const (
 	// KindProvider signs in through the identity provider.
 	KindProvider = "provider"
 
-	// KindConfig is a local account from the configuration file.
-	KindConfig = "config"
+	// KindNone is a local user without an account. It cannot sign in.
+	KindNone = "none"
 
-	// KindPending is a local account made here that waits for its password.
+	// KindPending is a local account that waits for its password.
 	KindPending = "pending"
 
-	// KindPassword is a local account made here with a password.
+	// KindPassword is a local account with a password.
 	KindPassword = "password"
 )

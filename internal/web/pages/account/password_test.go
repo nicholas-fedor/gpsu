@@ -35,9 +35,9 @@ func newLocalFixture(t *testing.T, kind accounts.Kind) (*fixture, *mocks.MockAcc
 	return newFixtureWith(t, auth.RoleOperator, local), local
 }
 
-// TestPasswordCard covers the password card. A local account made in the web
-// UI gets the form. One from the configuration file is told where its
-// password is set. A user of the identity provider gets no card.
+// TestPasswordCard covers the password card. A local account with a
+// password gets the form. One waiting for setup and a user of the identity
+// provider get no card.
 func TestPasswordCard(t *testing.T) {
 	t.Parallel()
 
@@ -46,11 +46,8 @@ func TestPasswordCard(t *testing.T) {
 	assert.Contains(t, reply.Body, `action="/account/password"`)
 	assert.Contains(t, reply.Body, `autocomplete="current-password"`)
 
-	h, _ = newLocalFixture(t, accounts.KindConfig)
-	reply = h.page.Get(t, "/account")
-	assert.Contains(t, reply.Body, "Your password is set in the configuration file.")
-	assert.NotContains(t, reply.Body, `action="/account/password"`)
-	assert.Contains(t, reply.Body, "From the configuration file")
+	h, _ = newLocalFixture(t, accounts.KindPending)
+	assert.NotContains(t, h.page.Get(t, "/account").Body, "password-title")
 
 	h, _ = newLocalFixture(t, accounts.KindProvider)
 	assert.NotContains(t, h.page.Get(t, "/account").Body, "password-title")

@@ -11,10 +11,13 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/accounts/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // rightPassword is the password of [referenceHash].
@@ -24,7 +27,8 @@ const rightPassword = "correct horse battery staple"
 // command. It keeps tests fast under the race detector.
 const referenceHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-// newService returns a service with one admin account named "admin".
+// newService returns a service whose store holds one account named "admin".
+// A mock store keeps it usable inside a synctest bubble.
 //
 // Parameters:
 //   - t: the test.
@@ -37,9 +41,14 @@ func newService(t *testing.T) *Service {
 	hash, err := password.Parse(referenceHash)
 	require.NoError(t, err)
 
-	service, err := New(&Config{
-		Store: nil, Log: nil, Now: nil, Accounts: []Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
-	})
+	keep := mocks.NewMockStore(t)
+	keep.EXPECT().Account(mock.Anything, "admin").Return(store.Account{
+		Subject: "local:admin", Username: "admin", PasswordHash: referenceHash,
+	}, true, nil).Maybe()
+	keep.EXPECT().Account(mock.Anything, mock.Anything).Return(store.Account{}, false, nil).Maybe()
+	keep.EXPECT().User(mock.Anything, "local:admin").Return(store.User{Name: "Admin User"}, true, nil).Maybe()
+
+	service, err := New(&Config{Store: keep, Owners: nil, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	// The stand-in costs what the account's hash costs. That matches its
@@ -61,8 +70,8 @@ func TestSignIn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "local:admin", identity.Subject)
 	assert.Equal(t, auth.LocalIssuer, identity.Issuer)
-	assert.Equal(t, "admin", identity.Name)
-	assert.Equal(t, auth.RoleAdmin, identity.GroupRole)
+	assert.Equal(t, "Admin User", identity.Name)
+	assert.Empty(t, identity.GroupRole, "a local account's role is the one set in gpsu")
 	assert.False(t, identity.IssuedAt.IsZero())
 
 	_, err = service.SignIn(t.Context(), "admin", "wrong horse battery staple")
@@ -143,23 +152,6 @@ func TestSignInWaitsForHashing(t *testing.T) {
 
 	_, err := service.SignIn(ctx, "admin", rightPassword)
 	require.ErrorIs(t, err, context.Canceled)
-}
-
-// TestNewRejects covers accounts New refuses: an invalid username and a
-// username used twice.
-func TestNewRejects(t *testing.T) {
-	t.Parallel()
-
-	_, err := New(&Config{
-		Store: nil, Log: nil, Now: nil, Accounts: []Account{{Username: "Admin", Role: auth.RoleAdmin, Hash: password.Hash{}}},
-	})
-	require.ErrorIs(t, err, ErrUsername)
-
-	_, err = New(&Config{Store: nil, Log: nil, Now: nil, Accounts: []Account{
-		{Username: "a", Role: auth.RoleAdmin, Hash: password.Hash{}},
-		{Username: "a", Role: auth.RoleViewer, Hash: password.Hash{}},
-	}})
-	require.ErrorIs(t, err, ErrUsername)
 }
 
 // TestCheckUsername covers the username rules.

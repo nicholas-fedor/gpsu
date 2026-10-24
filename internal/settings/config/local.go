@@ -18,7 +18,8 @@ import (
 // LocalSettings configure sign-in to local accounts with a password. They need
 // no identity provider.
 type LocalSettings struct {
-	// Users are the accounts set in the configuration file.
+	// Users are the accounts set in the configuration file. gpsu imports
+	// them into its database once.
 	Users []LocalUserSettings `json:"users,omitempty" yaml:"users,omitempty"`
 }
 

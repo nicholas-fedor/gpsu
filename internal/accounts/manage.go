@@ -71,14 +71,13 @@ const (
 	// KindProvider signs in through the identity provider.
 	KindProvider Kind = "provider"
 
-	// KindConfig is a local account from the configuration file.
-	KindConfig Kind = "config"
+	// KindNone is a local user without an account. It cannot sign in.
+	KindNone Kind = "none"
 
-	// KindPending is a local account made in the web UI that waits for its
-	// password.
+	// KindPending is a local account that waits for its password.
 	KindPending Kind = "pending"
 
-	// KindPassword is a local account made in the web UI with a password.
+	// KindPassword is a local account with a password.
 	KindPassword Kind = "password"
 )
 
@@ -154,10 +153,6 @@ func (s *Service) Add(ctx context.Context, actor string, account NewAccount) (Li
 	case len([]rune(display)) > maxName:
 		return Link{}, ErrName
 	default:
-	}
-
-	if _, configured := s.accounts[name]; configured {
-		return Link{}, ErrTaken
 	}
 
 	if display == "" {
@@ -295,17 +290,12 @@ func (s *Service) CompleteSetup(ctx context.Context, linkSecret, typed, confirm 
 //   - Kind: where it comes from.
 //   - error: a failed query.
 func (s *Service) Kind(ctx context.Context, subject string) (Kind, error) {
-	username, local := strings.CutPrefix(subject, auth.LocalPrefix)
-	if !local {
+	if !strings.HasPrefix(subject, auth.LocalPrefix) {
 		return KindProvider, nil
 	}
 
-	if _, ok := s.accounts[username]; ok {
-		return KindConfig, nil
-	}
-
 	if s.store == nil {
-		return KindConfig, nil
+		return KindNone, nil
 	}
 
 	account, found, err := s.store.AccountOf(ctx, subject)
@@ -316,8 +306,9 @@ func (s *Service) Kind(ctx context.Context, subject string) (Kind, error) {
 	return kindOf(account, found), nil
 }
 
-// Kinds says where each local account's sign-in comes from. A user missing
-// from the map signs in through the identity provider.
+// Kinds says where each local account's sign-in comes from. A local user
+// missing from the map has no account. Any other user signs in through the
+// identity provider.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -326,14 +317,8 @@ func (s *Service) Kind(ctx context.Context, subject string) (Kind, error) {
 //   - map[string]Kind: each local account's kind by subject.
 //   - error: a failed query.
 func (s *Service) Kinds(ctx context.Context) (map[string]Kind, error) {
-	kinds := make(map[string]Kind, len(s.accounts))
-
-	for name := range s.accounts {
-		kinds[Subject(name)] = KindConfig
-	}
-
 	if s.store == nil {
-		return kinds, nil
+		return map[string]Kind{}, nil
 	}
 
 	stored, err := s.store.Accounts(ctx)
@@ -341,16 +326,16 @@ func (s *Service) Kinds(ctx context.Context) (map[string]Kind, error) {
 		return nil, wrap(err)
 	}
 
+	kinds := make(map[string]Kind, len(stored))
+
 	for _, account := range stored {
-		if _, configured := kinds[account.Subject]; !configured {
-			kinds[account.Subject] = kindOf(account, true)
-		}
+		kinds[account.Subject] = kindOf(account, true)
 	}
 
 	return kinds, nil
 }
 
-// ResetLink makes a new setup link for a local account made in the web UI.
+// ResetLink makes a new setup link for a local account.
 // It replaces the account's earlier link. The password stays as it is until
 // the link is used.
 //
@@ -493,12 +478,12 @@ func hashOf(linkSecret secret.Secret) []byte {
 //   - found: whether the store had it.
 //
 // Returns:
-//   - Kind: the account's kind. A local subject the store lacks is from the
-//     configuration file.
+//   - Kind: the account's kind. A local subject the store lacks has no
+//     account.
 func kindOf(account store.Account, found bool) Kind {
 	switch {
 	case !found:
-		return KindConfig
+		return KindNone
 	case account.PasswordHash == "":
 		return KindPending
 	default:

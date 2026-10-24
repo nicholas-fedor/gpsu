@@ -18,20 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// Account is a local account from the configuration file.
-type Account struct {
-	// Username names the account. It is lowercase.
-	Username string
-
-	// Role is the role the account starts with. An admin may set another
-	// in gpsu.
-	Role auth.Role
-
-	// Hash is the account's password hash.
-	Hash password.Hash
-}
-
-// Store keeps the local accounts made in the web UI and their users.
+// Store keeps the local accounts and their users.
 // [store.Store] implements it.
 type Store interface {
 	// Account returns a local account by username.
@@ -177,8 +164,8 @@ type Owners interface {
 
 // Config configures the service.
 type Config struct {
-	// Store keeps the accounts made in the web UI. Without it, only the
-	// configuration file's accounts sign in.
+	// Store keeps the accounts and their users. Without it, no account signs
+	// in.
 	Store Store
 
 	// Owners says who owns gpsu, or is nil without a store.
@@ -189,18 +176,11 @@ type Config struct {
 
 	// Now returns the current time.
 	Now func() time.Time
-
-	// Accounts are the configuration file's accounts.
-	Accounts []Account
 }
 
-// Service signs users in to local accounts and manages the ones made in the
-// web UI.
+// Service signs users in to local accounts and manages them.
 type Service struct {
-	// accounts are the configuration file's accounts by username.
-	accounts map[string]Account
-
-	// store keeps the accounts made in the web UI, or is nil.
+	// store keeps the accounts, or is nil.
 	store Store
 
 	// owners says who owns gpsu, or is nil.
@@ -254,30 +234,15 @@ var (
 // digit.
 var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// New returns a service over the configuration file's accounts and the store.
+// New returns a service over the store.
 //
 // Parameters:
-//   - cfg: the accounts, the store, and the clock.
+//   - cfg: the store, the logger, and the clock.
 //
 // Returns:
 //   - *Service: the service.
-//   - error: [ErrUsername] for an invalid username, or a duplicate.
+//   - error: a failure to make the stand-in hash.
 func New(cfg *Config) (*Service, error) {
-	byName := make(map[string]Account, len(cfg.Accounts))
-
-	for _, account := range cfg.Accounts {
-		err := CheckUsername(account.Username)
-		if err != nil {
-			return nil, err
-		}
-
-		if _, taken := byName[account.Username]; taken {
-			return nil, fmt.Errorf("%w: %q is used twice", ErrUsername, account.Username)
-		}
-
-		byName[account.Username] = account
-	}
-
 	standIn, err := password.New(secret.Secret(rand.Text()))
 	if err != nil {
 		return nil, fmt.Errorf("accounts: stand-in hash: %w", err)
@@ -289,7 +254,7 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		accounts: byName, store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
+		store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
 		hashing: make(chan struct{}, concurrentHashes),
 		now:     now, standIn: standIn,
 	}, nil
@@ -350,9 +315,6 @@ func (*ThrottledError) Is(target error) bool {
 //   - bool: true when it names one.
 func (s *Service) Known(ctx context.Context, username string) bool {
 	name := normalize(username)
-	if _, ok := s.accounts[name]; ok {
-		return true
-	}
 
 	if s.store == nil {
 		return false
@@ -363,8 +325,7 @@ func (s *Service) Known(ctx context.Context, username string) bool {
 	return err == nil && found
 }
 
-// SignIn checks a username and password. The configuration file's accounts
-// come first. Then come the accounts made in the web UI that have a
+// SignIn checks a username and password against the accounts that have a
 // password.
 //
 // Parameters:
@@ -427,12 +388,6 @@ func (s *Service) lookup(ctx context.Context, name string) (auth.Identity, passw
 	identity := auth.Identity{
 		IssuedAt: time.Time{}, Expires: time.Time{}, Subject: Subject(name), Issuer: auth.LocalIssuer, Name: name,
 		Email: "", GroupRole: "", LoginKey: "",
-	}
-
-	if account, ok := s.accounts[name]; ok {
-		identity.GroupRole = account.Role
-
-		return identity, account.Hash, true, nil
 	}
 
 	if s.store == nil {

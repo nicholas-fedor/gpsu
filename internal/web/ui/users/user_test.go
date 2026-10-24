@@ -80,11 +80,10 @@ func TestUserPageLocal(t *testing.T) {
 	assert.Contains(t, html, "Setup pending")
 	assert.Contains(t, html, "Waiting for the user to set a password")
 
-	user.Kind = KindConfig
+	user.Kind = KindNone
 	html = uitest.Render(t, UserPage(user))
-	assert.Contains(t, html, `<option value="">Use configured role</option>`)
-	assert.Contains(t, html, "The configuration file gives Viewer.")
-	assert.Contains(t, html, "Set in the configuration file.")
+	assert.NotContains(t, html, `<option value="">`)
+	assert.Contains(t, html, "This user has no password and can't sign in.")
 	assert.NotContains(t, html, "reset-link")
 }
 

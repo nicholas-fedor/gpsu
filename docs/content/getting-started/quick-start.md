@@ -13,21 +13,16 @@ Only one program may control a server's fans at a time. Start gpsu in observe mo
 
 ## Write a configuration file
 
-`gpsu serve` reads `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another file. It turns on the web UI and the API with a local admin. It also names a key that seals each server's iDRAC password in gpsu's database:
+`gpsu serve` reads `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another file. It turns on the web UI and the API. It also names a key that seals each server's iDRAC password in gpsu's database:
 
 ```yaml
 api:
   publicURL: http://127.0.0.1:8080
-  local:
-    users:
-      - username: admin
-        role: admin
-        passwordHashFile: /run/secrets/admin-password-hash
 seal:
   keyFile: /run/secrets/gpsu-seal-key
 ```
 
-`gpsu password hash` writes the admin's password hash. `openssl rand -base64 48` makes a seal key. [Sign-in and the API](/configuration/sign-in/) shows how to sign in through an identity provider instead.
+`openssl rand -base64 48` makes a seal key. [Sign-in and the API](/configuration/sign-in/) shows how to sign in through an identity provider too.
 
 ## Add a server
 
@@ -37,7 +32,7 @@ Start gpsu:
 gpsu serve
 ```
 
-Sign in to the web UI as the admin. Make a personal API token on My account. Then add the server from a terminal. gpsu asks for its iDRAC password:
+gpsu prints a setup code in its log at its first start. Open the web UI and choose Set up gpsu. Enter the code with a username and password for yourself. That makes you the admin who owns gpsu and signs you in. Make a personal API token on My account. Then add the server from a terminal. gpsu asks for its iDRAC password:
 
 ```bash
 export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...

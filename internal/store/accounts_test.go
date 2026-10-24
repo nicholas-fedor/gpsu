@@ -102,6 +102,65 @@ func TestCreateAccount(t *testing.T) {
 	}
 }
 
+// TestImportAccount covers keeping a configuration file's account. A user
+// without a row gets one with the file's role. A user who signed in before
+// keeps a role an admin set. A username or subject the store has is left
+// alone.
+func TestImportAccount(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(1_000_000)
+
+			account := func(username string) *Account {
+				return &Account{
+					Created: now, Changed: now, Subject: "local:" + username, Username: username,
+					CreatedBy: "configuration file", PasswordHash: testHash,
+				}
+			}
+
+			see(t, store, "local:ops", "operator", now)
+
+			viewer := "viewer"
+
+			_, err := store.ChangeUser(t.Context(), "local:ops", UserChange{RoleOverride: &viewer, Disabled: nil})
+			require.NoError(t, err)
+
+			for username, want := range map[string]string{"admin": "admin", "ops": "viewer"} {
+				added, importErr := store.ImportAccount(t.Context(), account(username), "admin")
+				require.NoError(t, importErr)
+				assert.True(t, added, username)
+
+				user, found, userErr := store.User(t.Context(), "local:"+username)
+				require.NoError(t, userErr)
+				require.True(t, found)
+				assert.Equal(t, want, user.RoleOverride, username)
+			}
+
+			stored, found, err := store.Account(t.Context(), "admin")
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, testHash, stored.PasswordHash)
+			assert.Equal(t, "configuration file", stored.CreatedBy)
+
+			added, err := store.ImportAccount(t.Context(), account("admin"), "viewer")
+			require.NoError(t, err)
+			assert.False(t, added, "an account the store has stays")
+
+			taken := account("other")
+			taken.Subject = "local:admin"
+
+			added, err = store.ImportAccount(t.Context(), taken, "viewer")
+			require.NoError(t, err)
+			assert.False(t, added, "a subject the store has stays")
+		})
+	}
+}
+
 // TestUseSetupLink covers setting a password through a link. The link works
 // once. The user's earlier logins end. A new link replaces the old one. A
 // user without a local account gets no link.

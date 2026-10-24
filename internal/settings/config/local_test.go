@@ -72,8 +72,20 @@ func TestLoadServeLocalAndProvider(t *testing.T) {
 	assert.Len(t, serve.API.Local.Users, 1)
 }
 
-// TestLoadServeLocalRejects covers each invalid local account. It also covers
-// an API with no way to sign in.
+// TestLoadServeNoSignIn covers an API without oidc or local. Local sign-in is
+// always on. The owner's setup makes the first account.
+func TestLoadServeNoSignIn(t *testing.T) {
+	t.Parallel()
+
+	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
+		"config.yaml": "api:\n  publicURL: https://gpsu.example\n",
+	}))
+	require.NoError(t, err)
+	require.NotNil(t, serve.API)
+	assert.Nil(t, serve.API.Local)
+}
+
+// TestLoadServeLocalRejects covers each invalid local account.
 func TestLoadServeLocalRejects(t *testing.T) {
 	t.Parallel()
 
@@ -83,7 +95,6 @@ func TestLoadServeLocalRejects(t *testing.T) {
 		want string
 		api  string
 	}{
-		"no sign-in":        {api: head, want: "set oidc, local, or both"},
 		"bad username":      {api: head + "  local: {users: [{username: Admin, role: admin, passwordHashFile: hash}]}", want: "username"},
 		"duplicate":         {api: head + "  local: {users: [{username: a, role: admin, passwordHashFile: hash}, {username: a, role: viewer, passwordHashFile: hash}]}", want: "used twice"},
 		"unknown role":      {api: head + "  local: {users: [{username: a, role: root, passwordHashFile: hash}]}", want: "role"},

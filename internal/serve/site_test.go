@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,36 +19,67 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // localHash is a hash of "correct horse battery staple" from the reference
 // argon2 command.
 const localHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-// TestLocalAccounts covers building sign-in to local accounts. It is on even
-// without the configuration file's accounts. A hash that does not parse stops
-// gpsu. One example is a plain password put in Vault by mistake.
-func TestLocalAccounts(t *testing.T) {
+// openStore opens a fresh SQLite store that closes with the test.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *store.Store: the store.
+func openStore(t *testing.T) *store.Store {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	return database
+}
+
+// TestSignIns covers setting up sign-in at startup. Local sign-in is on
+// even without the configuration file's accounts. Then gpsu waits for its
+// owner's setup. The file's only admin is imported and owns gpsu. A hash
+// that does not parse stops gpsu. One example is a plain password put in
+// Vault by mistake.
+func TestSignIns(t *testing.T) {
 	t.Parallel()
 
-	none, err := localAccounts(nil, nil, nil, nil)
+	daemon := New(logger{})
+
+	none, owners, err := daemon.signIns(t.Context(), nil, openStore(t))
 	require.NoError(t, err)
 	assert.NotNil(t, none, "local sign-in is always on")
+	assert.True(t, owners.Pending(), "without an admin, gpsu waits for its owner's setup")
 
-	local, err := localAccounts(&config.Local{Users: []config.LocalUser{
+	keep := openStore(t)
+
+	local, owners, err := daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-	}}, nil, nil, nil)
+	}}, keep)
 	require.NoError(t, err)
 	require.NotNil(t, local)
 	assert.True(t, local.Known(t.Context(), "admin"))
+	assert.False(t, owners.Pending())
+
+	owner, err := keep.Owner(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "local:admin", owner)
+
 	assert.NotNil(t, signInOf(local))
 	assert.NotNil(t, accountsOf(local))
 	assert.Nil(t, signInOf(nil), "no local accounts is a nil interface")
 	assert.Nil(t, accountsOf(nil))
 
-	_, err = localAccounts(&config.Local{Users: []config.LocalUser{
+	_, _, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
-	}}, nil, nil, nil)
+	}}, openStore(t))
 	require.ErrorIs(t, err, password.ErrMalformed)
 	assert.Contains(t, err.Error(), "admin")
 }

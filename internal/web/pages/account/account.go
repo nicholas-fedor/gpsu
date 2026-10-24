@@ -298,14 +298,14 @@ func (s *Page) draw(c fiber.Ctx, status int, result *outcome) error {
 		return err
 	}
 
-	card, err := s.passwordCard(c.Context(), subject)
+	changes, err := s.changesPassword(c.Context(), subject)
 	if err != nil {
 		return err
 	}
 
 	page := accountUI.View{
-		Tokens: tokens, Created: result.created, Password: card, Name: user.Name, Email: user.Email,
-		Role: roleName(user.Role), RoleFrom: roleFrom(&user, card), Notice: result.notice, Error: result.err,
+		Tokens: tokens, Created: result.created, ChangesPassword: changes, Name: user.Name, Email: user.Email,
+		Role: roleName(user.Role), RoleFrom: roleFrom(&user), Notice: result.notice, Error: result.err,
 		CSRFToken:   view.Shell.CSRFToken,
 		Preferences: preferences, Abilities: abilitiesOf(view.Caller.Access),
 		Logins:   credentials.Logins(logins, view.Caller.LoginID, &view.Preferences, s.now()),
@@ -409,20 +409,15 @@ func reasonOf(err error) string {
 //
 // Parameters:
 //   - user: the user.
-//   - card: the user's password card, or nil for a user of the identity
-//     provider.
 //
 // Returns:
 //   - string: the source.
-func roleFrom(user *users.User, card *accountUI.Password) string {
-	switch {
-	case user.RoleOverride != "":
-		return "Set by an admin"
-	case card != nil && card.Configured:
-		return "From the configuration file"
-	default:
-		return "From your groups"
+func roleFrom(user *users.User) string {
+	if user.RoleOverride != "" {
+		return "Set in gpsu"
 	}
+
+	return "From your groups"
 }
 
 // roleName names a role for a badge. An example is "Operator".

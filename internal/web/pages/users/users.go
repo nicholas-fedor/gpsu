@@ -483,12 +483,10 @@ func roleNote(user *users.User, kind string) string {
 	switch {
 	case kind == usersUI.KindPending || kind == usersUI.KindPassword:
 		return "set in gpsu"
-	case kind == usersUI.KindConfig && user.RoleOverride == "":
-		return "from the configuration file"
-	case kind == usersUI.KindConfig:
-		configured, _ := roleOf(user.GroupRole)
-
-		return "set in gpsu. The configuration file says " + strings.ToLower(configured)
+	case kind == usersUI.KindNone && user.RoleOverride == "":
+		return "no account"
+	case kind == usersUI.KindNone:
+		return "set in gpsu"
 	case user.RoleOverride != "":
 		group, _ := roleOf(user.GroupRole)
 
@@ -584,11 +582,15 @@ func statusOf(user *users.User, kind string) (string, ui.Tone) {
 //   - subject: the user.
 //
 // Returns:
-//   - string: the user's kind. A user missing from the map signs in through
-//     the identity provider.
+//   - string: the user's kind. A local user missing from the map has no
+//     account. Any other user signs in through the identity provider.
 func kindIn(kinds map[string]string, subject string) string {
 	if kind, ok := kinds[subject]; ok {
 		return kind
+	}
+
+	if strings.HasPrefix(subject, auth.LocalPrefix) {
+		return usersUI.KindNone
 	}
 
 	return usersUI.KindProvider

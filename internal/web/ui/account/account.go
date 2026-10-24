@@ -14,10 +14,6 @@ type View struct {
 	// Created is a token just created, or nil. Its secret shows only once.
 	Created *Created
 
-	// Password is the password card, or nil for a user of the identity
-	// provider.
-	Password *Password
-
 	// Name is the user's name.
 	Name string
 
@@ -53,6 +49,10 @@ type View struct {
 
 	// AskAdmin offers users who are not admins a way to ask an admin for more.
 	AskAdmin bool
+
+	// ChangesPassword shows the card that changes the user's own password. A
+	// local account with a password has it.
+	ChangesPassword bool
 }
 
 // Ability is one thing a role may or may not do.
@@ -65,11 +65,4 @@ type Ability struct {
 
 	// Granted reports that the role may do it.
 	Granted bool
-}
-
-// Password is the card that changes a local account's own password.
-type Password struct {
-	// Configured reports a password set in the configuration file. The card
-	// then only says so.
-	Configured bool
 }

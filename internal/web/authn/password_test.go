@@ -46,9 +46,11 @@ func newLocalFixture(t *testing.T, withProvider bool) *fixture {
 	require.NoError(t, err)
 
 	return newFixtureWith(t, siteURL, withProvider, func(database *store.Store) Local {
-		local, err := accounts.New(&accounts.Config{
-			Store: database, Log: nil, Now: nil, Accounts: []accounts.Account{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
-		})
+		_, err := accounts.Import(t.Context(), database,
+			[]accounts.FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}}, time.Now())
+		require.NoError(t, err)
+
+		local, err := accounts.New(&accounts.Config{Store: database, Owners: database, Log: nil, Now: nil})
 		require.NoError(t, err)
 
 		return local

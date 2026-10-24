@@ -212,10 +212,10 @@ func TestListHelpers(t *testing.T) {
 	assert.Equal(t, "Setup pending", status)
 
 	assert.Equal(t, "set in gpsu", roleNote(&users.User{RoleOverride: "viewer"}, usersUI.KindPassword))
-	assert.Equal(t, "from the configuration file", roleNote(&users.User{GroupRole: "admin"}, usersUI.KindConfig))
-	assert.Equal(t, "set in gpsu. The configuration file says admin",
-		roleNote(&users.User{GroupRole: "admin", RoleOverride: "viewer"}, usersUI.KindConfig))
+	assert.Equal(t, "no account", roleNote(&users.User{GroupRole: "admin"}, usersUI.KindNone))
+	assert.Equal(t, "set in gpsu", roleNote(&users.User{GroupRole: "admin", RoleOverride: "viewer"}, usersUI.KindNone))
 	assert.Equal(t, usersUI.KindProvider, kindIn(map[string]string{}, "web-user"))
+	assert.Equal(t, usersUI.KindNone, kindIn(map[string]string{}, "local:gone"))
 
 	assert.Equal(t, "never", seen(time.Time{}, new(users.DefaultPreferences())))
 	assert.True(t, shown(&users.User{}, "bogus"), "an unknown tab shows everyone")

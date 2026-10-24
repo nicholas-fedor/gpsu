@@ -92,14 +92,15 @@ type serverState struct {
 
 // Log keys.
 const (
-	keyServer  = "server"
-	keyServers = "servers"
-	keyListen  = "listen"
-	keyPanic   = "panic"
-	keyError   = "error"
-	keyBackup  = "backup"
-	keyFrom    = "from"
-	keyTo      = "to"
+	keyServer   = "server"
+	keyServers  = "servers"
+	keyListen   = "listen"
+	keyPanic    = "panic"
+	keyError    = "error"
+	keyBackup   = "backup"
+	keyFrom     = "from"
+	keyTo       = "to"
+	keyAccounts = "accounts"
 )
 
 // Timeouts of the metrics listener.

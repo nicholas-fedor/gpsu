@@ -24,7 +24,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
-	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
 
 // fixture is the My account page behind a harness. Mocks stand in for what it
@@ -282,9 +281,8 @@ func TestHelpers(t *testing.T) {
 
 	assert.Equal(t, "Operator", roleName(auth.RoleOperator))
 	assert.Empty(t, roleName(""))
-	assert.Equal(t, "Set by an admin", roleFrom(&users.User{RoleOverride: auth.RoleAdmin}, nil))
-	assert.Equal(t, "From your groups", roleFrom(&users.User{}, nil))
-	assert.Equal(t, "From the configuration file", roleFrom(&users.User{}, &accountUI.Password{Configured: true}))
+	assert.Equal(t, "Set in gpsu", roleFrom(&users.User{RoleOverride: auth.RoleAdmin}))
+	assert.Equal(t, "From your groups", roleFrom(&users.User{}))
 
 	assert.Equal(t, "The clock must be 24h or 12h.",
 		reasonOf(fmt.Errorf("%w: the clock must be 24h or 12h", users.ErrInvalid)))

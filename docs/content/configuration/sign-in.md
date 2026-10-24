@@ -4,7 +4,7 @@ description: The web UI and API listener, identity providers, local accounts, ro
 weight: 4
 ---
 
-The `api` block turns on the web UI, the JSON API, and browser sign-in. `listen` is the address they share. `publicURL` is the address browsers use. Users sign in through an OpenID Connect provider, to local accounts, or both. It needs at least one of `oidc` and `local`:
+The `api` block turns on the web UI, the JSON API, and browser sign-in. `listen` is the address they share. `publicURL` is the address browsers use. Users sign in to local accounts. They can also sign in through an OpenID Connect provider:
 
 ```yaml
 api:
@@ -22,11 +22,6 @@ api:
     admins: [gpsu-admins]
     operators: [gpsu-operators]
     viewers: [gpsu-viewers]
-  local:
-    users:
-      - username: breakglass
-        role: admin
-        passwordHashFile: /run/secrets/gpsu/breakglass-hash
 ```
 
 ## Identity provider
@@ -35,9 +30,22 @@ Browsers sign in through the confidential `oidc` client. Its redirect URI is `<p
 
 ## Local accounts
 
-A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Its `role` is the role it starts with. `passwordHashFile` names a file that holds an Argon2id hash of its password. The file never holds the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input. A password has at least 15 characters. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu reads the hashes when it starts. A changed hash therefore needs a restart.
+A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Local sign-in is always on. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu keeps them in its database. Admins add them on the Users page. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. A local account's role is the one set on its page. A password has at least 15 characters.
 
-With the `local` block set, admins can also add local accounts on the Users page. `local: {}` turns this on without any account in the file. The first admin then comes from the configuration file or from the identity provider. Adding an account gives a one-time setup link. gpsu shows it once. It works for 24 hours. The new user opens it and sets a password. That signs them in. An admin can make a reset link on the user's page. The old password works until the link is used. Using it ends every other login and token of the user. A user changes their own password on My account. That ends their other logins. gpsu keeps only each link's SHA-256 and each password's Argon2id hash. Backups carry the accounts with their hashes. A restored account keeps its password. A configuration file account's password stays in the file. The web UI never changes it.
+Adding an account gives a one-time setup link. gpsu shows it once. It works for 24 hours. The new user opens it and sets a password. That signs them in. An admin can make a reset link on the user's page. The old password works until the link is used. Using it ends every other login and token of the user. A user changes their own password on My account. That ends their other logins. gpsu keeps only each link's SHA-256 and each password's Argon2id hash. Backups carry the accounts with their hashes. A restored account keeps its password.
+
+Accounts listed under `api.local.users` are imported once. The first time gpsu starts with its database, it copies each account into it. Each account keeps its username and password. Its role becomes the one set in gpsu. An account the database already has stays as it is. gpsu ignores the list after that. It logs a warning at each start until the list is removed. Manage the accounts on the Users page from then on. Changing a hash file or a hash in Vault no longer changes a password.
+
+```yaml
+api:
+  local:
+    users:
+      - username: breakglass
+        role: admin
+        passwordHashFile: /run/secrets/gpsu/breakglass-hash
+```
+
+`passwordHashFile` names a file that holds an Argon2id hash of the password. The file never holds the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input.
 
 ## The owner
 
