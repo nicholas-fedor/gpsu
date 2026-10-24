@@ -95,6 +95,10 @@ type Deps struct {
 	// Accounts adds local accounts, or is nil without them.
 	Accounts pages.Accounts
 
+	// Owner sets up gpsu's owner with the setup code, or is nil without
+	// local accounts.
+	Owner authn.Owner
+
 	// ProviderName names the identity provider on the sign-in page, or is ""
 	// for a generic name.
 	ProviderName string
@@ -333,8 +337,8 @@ func (s *App) routes() {
 	)
 
 	signIn := authn.New(authn.Deps{
-		Auth: s.deps.Auth, Local: s.deps.Local, Users: s.deps.Users, Audit: s.deps.History, Sessions: s.deps.Sessions,
-		Log: s.deps.Log, PublicURL: s.deps.PublicURL, ProviderName: s.deps.ProviderName,
+		Auth: s.deps.Auth, Local: s.deps.Local, Owner: s.deps.Owner, Users: s.deps.Users, Audit: s.deps.History,
+		Sessions: s.deps.Sessions, Log: s.deps.Log, PublicURL: s.deps.PublicURL, ProviderName: s.deps.ProviderName,
 	})
 
 	s.app.Get(assets.Prefix+"*", assets.Serve)

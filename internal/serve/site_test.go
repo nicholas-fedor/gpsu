@@ -24,15 +24,15 @@ import (
 // argon2 command.
 const localHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-// TestLocalAccounts covers building sign-in to local accounts. Without them
-// there is none. A hash that does not parse stops gpsu. One example is a
-// plain password put in Vault by mistake.
+// TestLocalAccounts covers building sign-in to local accounts. It is on even
+// without the configuration file's accounts. A hash that does not parse stops
+// gpsu. One example is a plain password put in Vault by mistake.
 func TestLocalAccounts(t *testing.T) {
 	t.Parallel()
 
 	none, err := localAccounts(nil, nil, nil, nil)
 	require.NoError(t, err)
-	assert.Nil(t, none)
+	assert.NotNil(t, none, "local sign-in is always on")
 
 	local, err := localAccounts(&config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},

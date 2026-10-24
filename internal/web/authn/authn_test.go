@@ -142,6 +142,26 @@ func newFixtureAt(t *testing.T, site string) *fixture {
 func newFixtureWith(t *testing.T, site string, withProvider bool, local func(*store.Store) Local) *fixture {
 	t.Helper()
 
+	return newFixtureOwned(t, site, withProvider, local, nil)
+}
+
+// newFixtureOwned returns the handlers like [newFixtureWith] with gpsu's
+// owner setup.
+//
+// Parameters:
+//   - t: the test.
+//   - site: the public URL.
+//   - withProvider: whether to sign in through the identity provider.
+//   - local: builds sign-in to local accounts over the store, or is nil.
+//   - owners: builds the owner setup over the store, or is nil.
+//
+// Returns:
+//   - *fixture: the fixture.
+func newFixtureOwned(
+	t *testing.T, site string, withProvider bool, local func(*store.Store) Local, owners func(*store.Store) Owner,
+) *fixture {
+	t.Helper()
+
 	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
@@ -172,9 +192,14 @@ func newFixtureWith(t *testing.T, site string, withProvider bool, local func(*st
 		accounts = local(database)
 	}
 
+	var setup Owner
+	if owners != nil {
+		setup = owners(database)
+	}
+
 	signIn := New(Deps{
-		Auth: authenticator, Local: accounts, Users: service, Audit: database, Sessions: store.NewSessions(database),
-		Log: discard{}, PublicURL: public, ProviderName: "",
+		Auth: authenticator, Local: accounts, Owner: setup, Users: service, Audit: database,
+		Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public, ProviderName: "",
 	})
 
 	app := fiber.New()

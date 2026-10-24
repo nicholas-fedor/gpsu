@@ -28,6 +28,9 @@ type SignInPage struct {
 
 	// Version is gpsu's version.
 	Version string
+
+	// SetupPending reports that gpsu waits for its owner to be set up.
+	SetupPending bool
 }
 
 // ProviderURL is where the provider's button starts its sign-in.

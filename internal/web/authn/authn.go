@@ -161,6 +161,10 @@ type Deps struct {
 	// Local signs users in to local accounts, or is nil without them.
 	Local Local
 
+	// Owner sets up gpsu's owner with the setup code, or is nil without
+	// local accounts.
+	Owner Owner
+
 	// Users decides who gets in and records their logins.
 	Users Users
 
@@ -290,6 +294,11 @@ func (s *Authn) Register(router fiber.Router) {
 		router.Post("/login", limited, s.passwordSignIn)
 		router.Get("/setup/:secret", s.setupPage)
 		router.Post("/setup/:secret", limited, s.completeSetup)
+	}
+
+	if s.deps.Owner != nil {
+		router.Get("/setup", s.ownerSetupPage)
+		router.Post("/setup", limited, s.completeOwnerSetup)
 	}
 
 	if s.deps.Auth != nil {

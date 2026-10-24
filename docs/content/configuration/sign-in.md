@@ -31,7 +31,7 @@ api:
 
 ## Identity provider
 
-Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. Without local accounts, `/auth/login` goes straight to the provider.
+Browsers sign in through the confidential `oidc` client. Its redirect URI is `<publicURL>/auth/callback`. `name` labels the provider's button on the sign-in page. The sign-in page shows the provider's button beside the local password form. The owner always signs in with a local password.
 
 ## Local accounts
 
@@ -42,6 +42,8 @@ With the `local` block set, admins can also add local accounts on the Users page
 ## The owner
 
 One admin owns gpsu. The owner signs in with a local password, so they can still get in when the identity provider is down. Other admins can't change the owner's role or disable them. They can't make the owner a reset link or revoke the owner's logins and tokens either. The owner keeps their own role and stays enabled until they hand ownership over.
+
+When gpsu starts without an owner, its only enabled admin with a local password becomes the owner. With no such admin, or more than one, gpsu prints a setup code in its log. The sign-in page then offers Set up gpsu. That page takes the code and makes an admin account with a local password that owns gpsu. Each start prints a new code until setup is done. The code then stops working.
 
 The owner hands it over on another admin's page under Users. The new owner must be an enabled admin with a local password. The API does the same with `POST /api/v1/users/{subject}/owner` from a signed-in browser. A backup whose owner isn't such an admin is not restored.
 

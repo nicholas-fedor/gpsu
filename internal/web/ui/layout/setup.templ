@@ -54,6 +54,78 @@ templ Setup(page *SetupPage) {
 	}
 }
 
+// OwnerSetup is the page that makes gpsu's owner. It asks for the setup code
+// from gpsu's log. It then makes an admin account that owns gpsu and signs
+// them in.
+templ OwnerSetup(page *OwnerSetupPage) {
+	@card("Set up gpsu") {
+		<h1 class="text-xl font-semibold">Set up gpsu</h1>
+		<p class="text-text-muted">Create the owner account. The owner can always sign in, even when the identity provider can't.</p>
+		if page.Error != "" {
+			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+		}
+		<form method="post" action="/auth/setup" class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Setup code</span>
+				<input
+					type="text"
+					name="code"
+					required
+					autocomplete="off"
+					autocapitalize="characters"
+					spellcheck="false"
+					autofocus
+					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+				/>
+				<span class="text-xs text-text-subtle">Find it in gpsu's log. Each start prints a new code until setup is done.</span>
+			</label>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Username</span>
+				<input
+					type="text"
+					name="username"
+					value={ page.Username }
+					required
+					maxlength="64"
+					autocomplete="username"
+					autocapitalize="none"
+					spellcheck="false"
+					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				/>
+			</label>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Password</span>
+				<input
+					type="password"
+					name="password"
+					required
+					minlength={ strconv.Itoa(password.MinLength) }
+					maxlength={ strconv.Itoa(password.MaxLength) }
+					autocomplete="new-password"
+					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				/>
+				<span class="text-xs text-text-subtle">At least { strconv.Itoa(password.MinLength) } characters.</span>
+			</label>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Confirm password</span>
+				<input
+					type="password"
+					name="confirm"
+					required
+					minlength={ strconv.Itoa(password.MinLength) }
+					maxlength={ strconv.Itoa(password.MaxLength) }
+					autocomplete="new-password"
+					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				/>
+			</label>
+			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Create owner and sign in</button>
+		</form>
+		<p class="text-xs text-text-subtle">You can add more users and admins after you sign in.</p>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
+	}
+}
+
 // SetupGone is the page of a setup link that no longer works.
 templ SetupGone(version string) {
 	@card("Link no longer works") {

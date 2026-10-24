@@ -113,6 +113,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues. It therefore never slows a tick.
 - `internal/fleet` runs a controller for each server while gpsu runs. Servers join, change, and leave without a restart. A server that leaves hands its fans back first. What holds per-server state observes the fleet. Everything else looks servers up through it when it needs them.
 - `internal/inventory` keeps the servers in the database. It is the only source of servers. The configuration file holds none. Admins add, change, and remove them. Each change reaches the fleet at once. A server's password is sealed in the database or named in Vault. It resolves again at each login.
+- `internal/owner` makes sure one admin owns gpsu. It makes the only eligible admin the owner at startup. Otherwise it logs a one-time setup code that sets up the owner's account.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It slows usernames that keep failing.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.
@@ -130,4 +131,5 @@ Prefer the standard library and small code written here over a dependency that d
 - **Tests never send fan commands to real hardware.** They use the in-process fake BMC.
 - **A failed login closes what it opened.** Once RAKP Message 4 is verified, the BMC holds a session. An iDRAC has only a few sessions. Every error path after that point sends Close Session.
 - **Logs never carry handshake material.** Log IPMI exchanges by network function, command, completion code, length, and timing only. Never log a password, a key, a RAKP code, a random, or a raw packet. A RAKP Message 2 code lets anyone who reads the log guess the password offline (CVE-2013-4786).
+- **The setup code is the one secret gpsu logs.** It sets up the first owner from the sign-in page. It works only until setup is done. Each start replaces it. gpsu keeps only its hash.
 - **A refused login waits before the next.** An iDRAC can block an address after a few failed logins. The lanplus client backs off after each refusal and never retries a refused login on every tick. It resolves the password again at each login. A rotated one therefore needs no restart. It keeps the last password the BMC accepted and falls back to it. Manual fan mode outlives a session. gpsu must therefore always be able to log in again to hand control back.

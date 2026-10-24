@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -77,7 +78,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	local, err := localAccounts(cfg.API.Local, past.store, past.store, s.log)
+	local, owners, err := s.signIns(ctx, cfg.API.Local, past.store)
 	if err != nil {
 		return nil, err
 	}
@@ -104,6 +105,7 @@ func (s *Service) openSite(
 		log: s.log,
 		app: web.New(&web.Deps{
 			Access: roles, Auth: authenticator(cfg.API.Auth), Local: signInOf(local), Accounts: accountsOf(local),
+			Owner:        owners,
 			ProviderName: cfg.API.ProviderName,
 			Charts:       readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
@@ -258,24 +260,55 @@ func issuerOf(api *config.API) string {
 	return api.Auth.Web.Issuer
 }
 
-// localAccounts returns the local accounts. Their hashes were read from
-// files or from Vault by now. The accounts made in the web UI live in the
-// store.
+// signIns returns the local accounts and the owner setup. It makes sure gpsu
+// has an owner, or a setup code to make one.
 //
 // Parameters:
-//   - local: the configuration file's accounts, or nil without local sign-in.
+//   - ctx: cancellation.
+//   - local: the configuration file's accounts, or nil for none.
+//   - keep: the store.
+//
+// Returns:
+//   - *accounts.Service: the local accounts.
+//   - *owner.Service: the owner setup.
+//   - error: a hash that does not parse, or a failed query.
+func (s *Service) signIns(
+	ctx context.Context, local *config.Local, keep *store.Store,
+) (*accounts.Service, *owner.Service, error) {
+	accountsService, err := localAccounts(local, keep, keep, s.log)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	owners := owner.New(owner.Config{Store: keep, Log: s.log, Now: s.now})
+
+	err = owners.Start(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("make sure gpsu has an owner: %w", err)
+	}
+
+	return accountsService, owners, nil
+}
+
+// localAccounts returns the local accounts. Local sign-in is always on. The
+// owner signs in with a local password. Hashes of the configuration file's
+// accounts were read from files or from Vault by now. The accounts made in
+// the web UI live in the store.
+//
+// Parameters:
+//   - local: the configuration file's accounts, or nil for none.
 //   - keep: the store that keeps the accounts made in the web UI.
 //   - owners: says who owns gpsu.
 //   - log: records a failure to write the audit log.
 //
 // Returns:
-//   - *accounts.Service: the accounts, or nil without local sign-in.
+//   - *accounts.Service: the accounts.
 //   - error: a hash from Vault that does not parse.
 func localAccounts(
 	local *config.Local, keep accounts.Store, owners accounts.Owners, log accounts.Logger,
 ) (*accounts.Service, error) {
 	if local == nil {
-		return nil, nil //nolint:nilnil // No local accounts are configured, and that is not a failure.
+		local = &config.Local{Users: nil}
 	}
 
 	list := make([]accounts.Account, 0, len(local.Users))

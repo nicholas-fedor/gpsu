@@ -17,6 +17,12 @@ templ SignIn(page *SignInPage) {
 				</div>
 				<h1 class="text-xl font-semibold">Sign in to gpsu</h1>
 				<p class="text-text-muted">Fan control for PowerEdge servers.</p>
+				if page.SetupPending {
+					<div class="flex flex-col gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-info-text" role="status">
+						<p>gpsu has no owner yet. Set one up with the code in gpsu's log.</p>
+						<a href="/auth/setup" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Set up gpsu</a>
+					</div>
+				}
 				if page.Error != "" {
 					<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
 				}

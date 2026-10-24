@@ -12,6 +12,24 @@ import (
 	"time"
 )
 
+// NewOwner is the first owner's account as setup makes it.
+type NewOwner struct {
+	// Created is when it is made.
+	Created time.Time
+
+	// Subject is its user's subject.
+	Subject string
+
+	// Username names the account.
+	Username string
+
+	// Name is the user's display name.
+	Name string
+
+	// PasswordHash is the account's Argon2id hash.
+	PasswordHash string
+}
+
 // owner is the document of the owner setting.
 type owner struct {
 	// Subject is the owner's subject.
@@ -57,6 +75,103 @@ func (s *Store) ClaimOwner(ctx context.Context, subject string, at time.Time) er
 	return s.inTx(ctx, "claim owner", func(tx *sql.Tx) error {
 		return s.claimOwnerIn(ctx, tx, subject, at)
 	})
+}
+
+// CreateOwner makes the first owner's account and makes them the owner. It
+// refuses when gpsu already has an owner. Two setups at once never both
+// succeed.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - account: the owner's account.
+//
+// Returns:
+//   - error: [ErrOwned], [ErrTaken], or a failed statement.
+func (s *Store) CreateOwner(ctx context.Context, account *NewOwner) error {
+	return s.inTx(ctx, "create owner", func(tx *sql.Tx) error {
+		err := s.lock(ctx, tx, usersLockKey)
+		if err != nil {
+			return err
+		}
+
+		current, err := s.ownerIn(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		if current != "" {
+			return ErrOwned
+		}
+
+		var taken bool
+
+		err = tx.QueryRowContext(ctx, s.dialect.rebind(`SELECT
+			EXISTS (SELECT 1 FROM users WHERE subject = $1) OR
+			EXISTS (SELECT 1 FROM local_accounts WHERE username = $2)`), account.Subject, account.Username).Scan(&taken)
+		if err != nil {
+			return fmt.Errorf("check username: %w", err)
+		}
+
+		if taken {
+			return ErrTaken
+		}
+
+		createdMs := account.Created.UnixMilli()
+
+		err = s.exec(ctx, tx, `INSERT INTO users (`+userColumns+`) VALUES ($1, $2, '', '', 'admin', FALSE, 0, $3, $3)`,
+			account.Subject, account.Name, createdMs)
+		if err != nil {
+			return err
+		}
+
+		err = s.exec(ctx, tx, `INSERT INTO local_accounts (`+accountColumns+`) VALUES ($1, $2, 'setup', $3, $4, $4)`,
+			account.Subject, account.Username, account.PasswordHash, createdMs)
+		if err != nil {
+			return err
+		}
+
+		return s.claimOwnerIn(ctx, tx, account.Subject, account.Created)
+	})
+}
+
+// EligibleOwners returns every user who may own gpsu. Each is an enabled
+// admin with a local password.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - []string: their subjects in order.
+//   - error: a failed query.
+func (s *Store) EligibleOwners(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT u.subject FROM users u JOIN local_accounts a ON a.subject = u.subject
+		WHERE NOT u.disabled AND a.password_hash <> '' AND
+		(u.role_override = 'admin' OR (u.role_override = '' AND u.group_role = 'admin')) ORDER BY u.subject`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list eligible owners: %w", err)
+	}
+
+	defer rows.Close()
+
+	var subjects []string
+
+	for rows.Next() {
+		var subject string
+
+		err = rows.Scan(&subject)
+		if err != nil {
+			return nil, fmt.Errorf("store: list eligible owners: %w", err)
+		}
+
+		subjects = append(subjects, subject)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("store: list eligible owners: %w", err)
+	}
+
+	return subjects, nil
 }
 
 // Owner returns the subject of the user who owns gpsu.
