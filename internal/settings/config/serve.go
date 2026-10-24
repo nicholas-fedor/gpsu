@@ -85,6 +85,7 @@ type Store struct {
 type Target struct {
 	// Session is how to log in to the BMC.
 	Session lanplus.Config
+
 	// Control is the controller's configuration.
 	Control control.Config
 }

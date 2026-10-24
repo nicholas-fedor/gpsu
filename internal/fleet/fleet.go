@@ -19,6 +19,7 @@ import (
 type Spec struct {
 	// Session is how to log in to the server's BMC.
 	Session lanplus.Config
+
 	// Control is the server's controller configuration. Its name names the
 	// server.
 	Control control.Config
