@@ -80,6 +80,44 @@ func (v *VaultSecret) Ref() vault.Ref {
 	return ref
 }
 
+// ParseVaultSecret reads a key in Vault from its text. The text is
+// [MOUNT:]PATH#KEY. Without a mount, the mount is the default.
+//
+// Parameters:
+//   - text: the key's text such as "kv:gpsu/r730xd#password".
+//
+// Returns:
+//   - *VaultSecret: the key.
+//   - error: [ErrInvalidSetting] for text without a path or a key.
+func ParseVaultSecret(text string) (*VaultSecret, error) {
+	path, key, ok := strings.Cut(strings.TrimSpace(text), "#")
+
+	mount, inMount, named := strings.Cut(path, ":")
+	if !named {
+		mount, inMount = "", path
+	}
+
+	if !ok || inMount == "" || key == "" {
+		return nil, fmt.Errorf("%w: %q is not [MOUNT:]PATH#KEY", ErrInvalidSetting, text)
+	}
+
+	return &VaultSecret{Mount: mount, Path: inMount, Key: key}, nil
+}
+
+// String writes the key as [ParseVaultSecret] reads it. The default mount is
+// left out.
+//
+// Returns:
+//   - string: the key's text.
+func (v *VaultSecret) String() string {
+	text := v.Path + "#" + v.Key
+	if v.Mount != "" && v.Mount != defaultKVMount {
+		text = v.Mount + ":" + text
+	}
+
+	return text
+}
+
 // newSecretRef names a secret set by a pair of settings such as passwordFile
 // and passwordVault.
 //

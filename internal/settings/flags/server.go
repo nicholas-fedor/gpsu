@@ -104,9 +104,6 @@ const (
 	valueNone = "none"
 )
 
-// errVaultKey reports a --password-vault value without both a path and a key.
-var errVaultKey = errors.New("--password-vault takes [MOUNT:]PATH#KEY")
-
 // Bind registers the flags that set a server's settings on a flag set.
 //
 // Parameters:
@@ -335,21 +332,12 @@ func (s *Server) vault(edits *serverClient.Edits) error {
 		return nil
 	}
 
-	path, key, ok := strings.Cut(*s.values[FlagPasswordVault], "#")
-	if !ok || path == "" || key == "" {
-		return errVaultKey
+	secret, err := config.ParseVaultSecret(*s.values[FlagPasswordVault])
+	if err != nil {
+		return fmt.Errorf("--%s: %w", FlagPasswordVault, err)
 	}
 
-	mount, inMount, named := strings.Cut(path, ":")
-	if !named {
-		mount, inMount = "", path
-	}
-
-	if inMount == "" {
-		return errVaultKey
-	}
-
-	edits.PasswordVault = &config.VaultSecret{Mount: mount, Path: inMount, Key: key}
+	edits.PasswordVault = secret
 
 	return nil
 }

@@ -6,6 +6,7 @@ package util
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -29,4 +30,24 @@ func ParsePositiveDuration(text string) (time.Duration, error) {
 	}
 
 	return duration, nil
+}
+
+// FormatDuration writes a duration without trailing zero units. One example
+// is "2m" in place of "2m0s". [time.ParseDuration] reads it back.
+//
+// Parameters:
+//   - value: the duration.
+//
+// Returns:
+//   - string: the duration.
+func FormatDuration(value time.Duration) string {
+	text := value.String()
+
+	for _, zero := range []string{"m0s", "h0m"} {
+		if strings.HasSuffix(text, zero) {
+			text = strings.TrimSuffix(text, zero[1:])
+		}
+	}
+
+	return text
 }

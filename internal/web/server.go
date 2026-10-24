@@ -55,6 +55,12 @@ type Defaults interface {
 	pages.Defaults
 }
 
+// Inventory keeps the servers gpsu controls for the API and the pages.
+type Inventory interface {
+	rest.Inventory
+	pages.Inventory
+}
+
 // History is the stored history for the API and the pages.
 type History interface {
 	rest.History
@@ -123,7 +129,7 @@ type Deps struct {
 	Themes Themes
 
 	// Inventory keeps the servers gpsu controls.
-	Inventory rest.Inventory
+	Inventory Inventory
 
 	// Notifications keeps the notification targets, or is nil without a
 	// notifications block.
@@ -340,7 +346,7 @@ func (s *App) routes() {
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
 		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
-		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(),
+		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }
 

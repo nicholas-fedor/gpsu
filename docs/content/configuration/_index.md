@@ -9,7 +9,7 @@ cascade:
 
 `gpsu serve` reads one YAML file. It is `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another. gpsu refuses unknown keys, duplicate keys, and values of the wrong type. The file says how gpsu starts. It holds the database, the listeners, sign-in, and where secrets come from. Every block has defaults. An empty file starts gpsu with no API.
 
-The servers gpsu controls live in its database instead. An admin manages them with `gpsu server` or the API. A typical file turns on the API and names a seal key for the servers' passwords:
+The servers gpsu controls live in its database instead. An admin manages them in the web UI under Settings › Servers. The `gpsu server` command and the API do the same. A typical file turns on the API and names a seal key for the servers' passwords:
 
 ```yaml
 api:

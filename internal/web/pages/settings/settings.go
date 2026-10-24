@@ -39,6 +39,9 @@ type Deps struct {
 	// Themes keeps the themes and the site's defaults.
 	Themes Themes
 
+	// Servers keeps the servers gpsu controls.
+	Servers Servers
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -65,6 +68,7 @@ var tabs = []tab{
 	{key: "backups", label: "Backups"},
 	{key: "notifications", label: "Notifications"},
 	{key: "themes", label: "Themes"},
+	{key: "servers", label: "Servers"},
 }
 
 // New returns the Settings pages.
@@ -112,6 +116,13 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/themes/:id/duplicate", s.duplicateTheme)
 	admins.Post("/settings/themes/:id/delete", s.deleteTheme)
 	admins.Get("/settings/themes/:id/export", s.exportTheme)
+	admins.Get("/settings/servers", s.showServers)
+	admins.Post("/settings/servers", s.createServer)
+	admins.Get("/settings/servers/:name", s.showServer)
+	admins.Post("/settings/servers/:name", s.saveServer)
+	admins.Post("/settings/servers/:name/sensors", s.readSensors)
+	admins.Post("/settings/servers/:name/test", s.testServer)
+	admins.Post("/settings/servers/:name/remove", s.removeServer)
 }
 
 // first sends the browser to the first Settings page.

@@ -1,0 +1,176 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// ServersPage draws the Servers settings page.
+templ ServersPage(view Servers) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	if view.Removing != nil {
+		@removeServer(*view.Removing, view.CSRFToken)
+	}
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+		<div class="flex flex-col gap-0.5">
+			<p class="font-semibold">{ view.KeyLine }</p>
+			<p class="flex items-center gap-1.5 text-xs text-text-muted">
+				{ view.Counts }
+				@ui.InfoTip("servers-tip", "A password is never shown again once saved. A change restarts only that server's controller.")
+			</p>
+		</div>
+		<a href="/settings/servers?new" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Add server</a>
+	</div>
+	<div class="grid grid-cols-12 gap-6">
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			@serverList(view)
+			if view.Check != nil {
+				@serverCheck(*view.Check, view.CSRFToken)
+			}
+		</div>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="cli-title">
+				<h2 id="cli-title" class="flex items-center gap-1.5 text-base font-semibold">
+					From the command line
+					@ui.InfoTip("cli-tip", "Sign in with gpsu login. A personal API token in $GPSU_TOKEN works too.")
+				</h2>
+				<p class="text-text-muted">Every setting here has a flag.</p>
+				<pre class="overflow-x-auto rounded-lg bg-surface-muted p-3 font-mono text-xs">{ CLISnippet }</pre>
+				<p class="text-xs text-text-subtle">The password is typed or piped in. No flag takes it. The value default returns a setting to its default.</p>
+			</section>
+		</div>
+	</div>
+}
+
+// serverList draws the servers and what each may do.
+templ serverList(view Servers) {
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="servers-title">
+		<div>
+			<h2 id="servers-title" class="text-base font-semibold">Servers</h2>
+			<p class="text-text-muted">Each server's controller runs from these settings.</p>
+		</div>
+		if len(view.Rows) == 0 {
+			<p class="py-3 text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
+		} else {
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-3 py-2">Name</th>
+							<th class="px-3 py-2">State</th>
+							<th class="px-3 py-2">Host</th>
+							<th class="px-3 py-2">Template</th>
+							<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range view.Rows {
+							<tr class="border-t border-border align-top">
+								<td class="px-3 py-2">
+									<span class="whitespace-nowrap">{ row.Name }</span>
+									if row.Problem != "" {
+										<span class="block max-w-xs text-xs text-warn-text">{ row.Problem }</span>
+									}
+								</td>
+								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.State }</span></td>
+								<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Host }</td>
+								<td class="whitespace-nowrap px-3 py-2">{ row.Template }</td>
+								<td class="px-3 py-2">
+									<span class="flex justify-end gap-2">
+										if row.Running {
+											<form method="post" action={ templ.SafeURL("/settings/servers/" + row.Name + "/test") }>
+												<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+												<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Test</button>
+											</form>
+										}
+										<a href={ templ.SafeURL("/settings/servers/" + row.Name) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit</a>
+										<a href={ templ.SafeURL("/settings/servers?remove=" + row.Name) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Remove</a>
+									</span>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// serverCheck draws what a test read from a server's BMC.
+templ serverCheck(check ServerCheck, csrf string) {
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="check-title">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div>
+				<h2 id="check-title" class="flex items-center gap-1.5 text-base font-semibold">
+					Test · { check.Name }
+					@ui.InfoTip("check-tip", "Read over the controller's own session. It opens no second session and logs in no more often than the controller may.")
+				</h2>
+				<p class="text-text-muted">{ check.Summary }</p>
+			</div>
+			<form method="post" action={ templ.SafeURL("/settings/servers/" + check.Name + "/test") }>
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+				<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Test again</button>
+			</form>
+		</div>
+		<div class="relative overflow-x-auto">
+			<table class="w-full text-left">
+				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<tr>
+						<th class="px-3 py-2">Number</th>
+						<th class="px-3 py-2">Role</th>
+						<th class="px-3 py-2">Sensor</th>
+						<th class="px-3 py-2">Reading</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, sensor := range check.Sensors {
+						<tr class="border-t border-border">
+							<td class="whitespace-nowrap px-3 py-2 font-mono">{ sensor.Number }</td>
+							<td class="px-3 py-2">
+								if sensor.Role != "" {
+									<span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneNormal) }>{ sensor.Role }</span>
+								}
+							</td>
+							<td class="px-3 py-2">{ sensor.Name }</td>
+							<td class="whitespace-nowrap px-3 py-2">{ sensor.Reading }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}
+
+// removeServer asks to confirm removing a server. The admin types its name.
+templ removeServer(row ServerRow, csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="remove-title"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="remove-title" class="text-lg font-semibold">Remove { row.Name }?</h2>
+			<dl class="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4">
+				<dt class="text-text-muted">At once</dt>
+				<dd>Its controller hands the fans back to the iDRAC. gpsu stops reading its sensors.</dd>
+				<dt class="text-text-muted">Kept</dt>
+				<dd>Its readings and curves until they age out. Adding { row.Name } again picks them up.</dd>
+				<dt class="text-text-muted">Recorded</dt>
+				<dd>In the audit log under your name.</dd>
+			</dl>
+			<form method="post" action={ templ.SafeURL("/settings/servers/" + row.Name + "/remove") } class="flex flex-col gap-4">
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+				<label class="flex flex-col gap-1.5">
+					<span class="text-xs font-medium text-text-muted">Type { row.Name } to confirm</span>
+					<input type="text" name="confirm" required autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				</label>
+				<div class="flex justify-end gap-3">
+					<a href="/settings/servers" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+					<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Remove server</button>
+				</div>
+			</form>
+		</section>
+	</div>
+}

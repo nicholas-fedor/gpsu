@@ -38,7 +38,7 @@ seal:
   keyFile: /run/secrets/gpsu-seal-key
 ```
 
-An admin then adds each server with `gpsu server` or the API. Each change reaches the server's controller at once:
+An admin then adds each server under Settings › Servers in the web UI. The `gpsu server` command and the API do the same. Each change reaches the server's controller at once:
 
 ```bash
 gpsu server add r730xd --host idrac.example --username gpsu --template balanced

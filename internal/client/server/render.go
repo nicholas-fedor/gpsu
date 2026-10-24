@@ -6,6 +6,7 @@ package server
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -13,8 +14,12 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
+
+// sensorRows counts the sensor selector rows. They end the settings.
+const sensorRows = 3
 
 // Table layout.
 const (
@@ -146,10 +151,8 @@ func WriteRemoved(out io.Writer, name string) error {
 //   - error: a failure to write.
 func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 	settings := &server.Settings
-	defaults := config.DefaultLimits()
-	limits := &settings.Limits
-
 	mode := "control"
+
 	if settings.Observe {
 		mode = "observe"
 	}
@@ -182,21 +185,15 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		{"mode", mode},
 		{"privilege", privilege},
 		{"hysteresis", orDefault(settings.Hysteresis, "the template's", degrees)},
-		{"interval", orDefault(settings.Interval, duration(config.DefaultInterval)+" (default)", duration)},
-		{"timeout", orDefault(settings.Timeout, duration(config.DefaultTimeout)+" (default)", duration)},
+		{"interval", orDefault(settings.Interval, defaultDuration(config.DefaultInterval), util.FormatDuration)},
+		{"timeout", orDefault(settings.Timeout, defaultDuration(config.DefaultTimeout), util.FormatDuration)},
 		{"cipher-suites", suites(settings.CipherSuites)},
-		{"min-percent", orDefault(limits.MinPercent, percent(defaults.MinPercent)+" (default)", percent)},
-		{"max-percent", orDefault(limits.MaxPercent, percent(defaults.MaxPercent)+" (default)", percent)},
-		{"max-fall-per-minute", orDefault(limits.MaxFallPerMinute,
-			percent(defaults.MaxFallPerMinute)+" (default)", percent)},
-		{"reassert-every", orDefault(limits.ReassertEvery, duration(defaults.ReassertEvery)+" (default)", duration)},
-		{"handoff-hold", orDefault(limits.HandoffHold, duration(defaults.HandoffHold)+" (default)", duration)},
-		{"handoff-after", orDefault(limits.HandoffAfter, duration(defaults.HandoffAfter)+" (default)", duration)},
-		{"return-margin", orDefault(limits.ReturnMargin, degrees(defaults.ReturnMargin)+" (default)", degrees)},
 		{"cpu-sensor", selectors(sensors.CPUs) + sensorsDefault},
 		{"inlet-sensor", selectorText(sensors.Inlet) + sensorsDefault},
 		{"exhaust-sensor", selectorText(sensors.Exhaust) + sensorsDefault},
 	}
+
+	rows = slices.Insert(rows, len(rows)-sensorRows, limitRows(&settings.Limits)...)
 
 	var text strings.Builder
 
@@ -205,6 +202,29 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 	}
 
 	return writeTable(out, text.String())
+}
+
+// limitRows formats each hard limit as a row named after its flag.
+//
+// Parameters:
+//   - limits: the server's limit overrides.
+//
+// Returns:
+//   - [][2]string: the rows.
+func limitRows(limits *config.LimitOverrides) [][2]string {
+	defaults := config.DefaultLimits()
+
+	return [][2]string{
+		{"min-percent", orDefault(limits.MinPercent, percent(defaults.MinPercent)+" (default)", percent)},
+		{"max-percent", orDefault(limits.MaxPercent, percent(defaults.MaxPercent)+" (default)", percent)},
+		{"max-fall-per-minute", orDefault(limits.MaxFallPerMinute,
+			percent(defaults.MaxFallPerMinute)+" (default)", percent)},
+		{"reassert-every", orDefault(limits.ReassertEvery, defaultDuration(defaults.ReassertEvery),
+			util.FormatDuration)},
+		{"handoff-hold", orDefault(limits.HandoffHold, defaultDuration(defaults.HandoffHold), util.FormatDuration)},
+		{"handoff-after", orDefault(limits.HandoffAfter, defaultDuration(defaults.HandoffAfter), util.FormatDuration)},
+		{"return-margin", orDefault(limits.ReturnMargin, degrees(defaults.ReturnMargin)+" (default)", degrees)},
+	}
 }
 
 // degrees formats a temperature difference.
@@ -218,23 +238,15 @@ func degrees(value float64) string {
 	return strconv.FormatFloat(value, 'f', -1, 64) + " °C"
 }
 
-// duration formats a duration without trailing zero units.
+// defaultDuration formats a duration that is a setting's default.
 //
 // Parameters:
-//   - value: the duration.
+//   - value: the default.
 //
 // Returns:
-//   - string: the duration such as "2m" or "1m30s".
-func duration(value time.Duration) string {
-	text := value.String()
-
-	for _, zero := range []string{"m0s", "h0m"} {
-		if strings.HasSuffix(text, zero) {
-			text = strings.TrimSuffix(text, zero[1:])
-		}
-	}
-
-	return text
+//   - string: the default such as "5s (default)".
+func defaultDuration(value time.Duration) string {
+	return util.FormatDuration(value) + " (default)"
 }
 
 // orDefault formats a setting, or says what its default is.

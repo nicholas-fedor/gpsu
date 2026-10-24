@@ -79,3 +79,27 @@ func TestSecretRefRead(t *testing.T) {
 	assert.Empty(t, resolved.value)
 	assert.NotNil(t, resolved.ref)
 }
+
+// TestParseVaultSecret covers a key with and without a mount. Each one
+// writes back as it was read. The default mount is left out. Text without a
+// path or a key is an invalid setting.
+func TestParseVaultSecret(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]VaultSecret{
+		"gpsu/r730xd#password":    {Mount: "", Path: "gpsu/r730xd", Key: "password"},
+		"kv:gpsu/r730xd#password": {Mount: "kv", Path: "gpsu/r730xd", Key: "password"},
+	} {
+		key, err := ParseVaultSecret(text)
+		require.NoError(t, err, text)
+		assert.Equal(t, &want, key, text)
+		assert.Equal(t, text, key.String())
+	}
+
+	assert.Equal(t, "p#k", (&VaultSecret{Mount: "secret", Path: "p", Key: "k"}).String())
+
+	for _, text := range []string{"", "gpsu/r730xd", "#password", "gpsu/r730xd#", "kv:#password"} {
+		_, err := ParseVaultSecret(text)
+		require.ErrorIs(t, err, ErrInvalidSetting, text)
+	}
+}

@@ -1,0 +1,237 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// ServerPage adds a server or changes one. Every card belongs to one form.
+// Reading the sensors or returning them to the defaults draws the page again
+// without saving.
+templ ServerPage(form ServerForm) {
+	@header(form.Tabs)
+	<div class="-mt-2 mb-5 flex flex-wrap items-center justify-between gap-3">
+		<p class="text-text-muted">
+			<a href="/settings/servers" class="hover:text-text">Servers</a> ›
+			if form.New {
+				Add server
+			} else {
+				{ form.Name }
+			}
+		</p>
+		if !form.New {
+			<a href={ templ.SafeURL("/settings/servers?remove=" + form.Name) } class="rounded-md bg-critical px-3 py-1.5 font-semibold text-on-critical">Remove server</a>
+		}
+	</div>
+	@banners(form.Error, form.Notice)
+	<div class="mb-5 flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3">
+		<p class="font-semibold">{ form.Banner }</p>
+		<p class="text-xs text-text-muted">{ form.BannerDetail }</p>
+	</div>
+	<form
+		method="post"
+		if form.New {
+			action="/settings/servers"
+		} else {
+			action={ templ.SafeURL("/settings/servers/" + form.Name) }
+		}
+		class="grid grid-cols-12 gap-6"
+	>
+		<input type="hidden" name={ ui.CSRFField } value={ form.CSRFToken }/>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			@limitsCard(form.Limits)
+			@sensorsCard(form)
+			<div class="flex flex-wrap gap-2">
+				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">
+					if form.New {
+						Add server
+					} else {
+						Save changes
+					}
+				</button>
+				<a href="/settings/servers" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Cancel</a>
+			</div>
+		</div>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			@connectionCard(form)
+			@controlCard(form)
+		</div>
+	</form>
+}
+
+// limitsCard draws the hard limits. An empty value keeps the default.
+templ limitsCard(limits []LimitField) {
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
+		<div>
+			<h2 id="limits-title" class="text-base font-semibold">Hard limits</h2>
+			<p class="text-text-muted">Learning, curves, and overrides never pass them. Leave a value empty for its default.</p>
+		</div>
+		<div class="relative overflow-x-auto">
+			<table class="w-full text-left">
+				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<tr>
+						<th class="px-3 py-2">Limit</th>
+						<th class="px-3 py-2">Value</th>
+						<th class="px-3 py-2">Default</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, limit := range limits {
+						<tr class="border-t border-border">
+							<td class="px-3 py-2"><label for={ "limit-" + limit.Key }>{ limit.Label }</label></td>
+							<td class="px-3 py-1.5">
+								<span class="flex items-center gap-2">
+									<input id={ "limit-" + limit.Key } type="text" name={ limit.Key } value={ limit.Value } placeholder={ limit.Default } inputmode="decimal" class="w-28 rounded-md border border-border-strong bg-surface px-2.5 py-1"/>
+									<span class="text-text-muted">{ limit.Unit }</span>
+								</span>
+							</td>
+							<td class="whitespace-nowrap px-3 py-2 font-mono">{ limit.Default } { limit.Unit }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}
+
+// sensorsCard draws the sensors gpsu reads. After a read, each temperature
+// sensor gets a role. Before one, it says which sensors gpsu reads now.
+templ sensorsCard(form ServerForm) {
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="sensors-title">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<h2 id="sensors-title" class="flex items-center gap-1.5 text-base font-semibold">
+				Sensors
+				@ui.InfoTip("sensors-tip", "A role picked here names its sensor by number. The defaults read every processor, Inlet Temp, and Exhaust Temp.")
+			</h2>
+			if !form.New {
+				<span class="flex gap-2">
+					if form.Running {
+						<button type="submit" name="use" value="read" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Read sensors</button>
+					}
+					<button type="submit" name="use" value="defaults" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Use defaults</button>
+				</span>
+			}
+		</div>
+		if form.Sensors == nil {
+			if form.ResetSensors {
+				<input type="hidden" name="sensors" value="default"/>
+			} else {
+				<input type="hidden" name="sensors" value="keep"/>
+			}
+			<p class="text-text-muted">{ form.SensorText }</p>
+		} else {
+			<input type="hidden" name="sensors" value="picked"/>
+			for _, sensor := range form.Sensors {
+				<input type="hidden" name="sensor" value={ sensor.Number + "|" + sensor.Name + "|" + sensor.Reading }/>
+			}
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<tr>
+							<th class="px-3 py-2">Number</th>
+							<th class="px-3 py-2">Role</th>
+							<th class="px-3 py-2">Sensor</th>
+							<th class="px-3 py-2">Reading</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, sensor := range form.Sensors {
+							<tr class="border-t border-border">
+								<td class="whitespace-nowrap px-3 py-2 font-mono">{ sensor.Number }</td>
+								<td class="px-3 py-1.5">
+									<select name={ "role-" + sensor.Number } aria-label={ "Role of " + sensor.Name + " " + sensor.Number } class="rounded-md border border-border-strong bg-surface px-2.5 py-1">
+										for _, role := range Roles {
+											<option value={ role.Value } selected?={ role.Value == sensor.Role }>{ role.Label }</option>
+										}
+									</select>
+								</td>
+								<td class="px-3 py-2">{ sensor.Name }</td>
+								<td class="whitespace-nowrap px-3 py-2">{ sensor.Reading }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// connectionCard draws how gpsu logs in to the BMC. The password field is
+// write-only. A saved password is never shown again.
+templ connectionCard(form ServerForm) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="connection-title">
+		<h2 id="connection-title" class="text-base font-semibold">Connection</h2>
+		if form.New {
+			@textField("name", "Name", form.Name, "r730xd", true)
+		}
+		@textField("host", "Host", form.Host, "idrac.example", true)
+		@textField("username", "Username", form.Username, "", true)
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">Password</span>
+			<input
+				type="password"
+				name="password"
+				autocomplete="new-password"
+				if form.Sealed {
+					placeholder="Sealed · enter a new password to replace it"
+				} else {
+					placeholder="Typed here · sealed with the seal key"
+				}
+				class="rounded-md border border-border-strong bg-surface px-3 py-2"
+			/>
+		</label>
+		@textField("passwordVault", "Password in Vault", form.PasswordVault, "mount:path#key · in place of a password", false)
+		<fieldset class="flex flex-col gap-1.5">
+			<legend class="mb-1.5 text-xs font-medium text-text-muted">Privilege</legend>
+			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+				for _, privilege := range form.Privileges {
+					<label class="cursor-pointer">
+						<input type="radio" name="privilege" value={ privilege.Value } checked?={ privilege.Value == form.Privilege } class="peer sr-only"/>
+						<span class="inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ privilege.Label }</span>
+					</label>
+				}
+			</div>
+		</fieldset>
+		@textField("cipherSuites", "Cipher suites", form.CipherSuites, form.Defaults.CipherSuites+" · default", false)
+		@textField("timeout", "Timeout", form.Timeout, form.Defaults.Timeout+" · default", false)
+	</section>
+}
+
+// controlCard draws how the server's controller decides its fan speed.
+templ controlCard(form ServerForm) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="control-title">
+		<h2 id="control-title" class="text-base font-semibold">Control</h2>
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">Template</span>
+			<select name="template" required class="rounded-md border border-border-strong bg-surface px-3 py-2">
+				if form.Template == "" {
+					<option value="" selected>Choose a template</option>
+				}
+				for _, template := range form.Templates {
+					<option value={ template.Value } selected?={ template.Value == form.Template }>{ template.Label }</option>
+				}
+			</select>
+		</label>
+		@textField("hysteresis", "Hysteresis in °C", form.Hysteresis, "the template's", false)
+		@textField("interval", "Interval", form.Interval, form.Defaults.Interval+" · default", false)
+		<div class="flex items-center justify-between gap-3">
+			<span class="flex items-center gap-1.5 font-semibold">
+				Observe
+				@ui.InfoTip("observe-tip", "Decide and record fan speeds without sending any fan command. A privilege below administrator needs it.")
+			</span>
+			<label class="relative inline-flex cursor-pointer items-center">
+				<input type="checkbox" role="switch" name="observe" value="on" checked?={ form.Observe } aria-label="Observe" class="peer sr-only"/>
+				<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+				<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+			</label>
+		</div>
+	</section>
+}
+
+// textField is one labeled text input.
+templ textField(name, label, value, placeholder string, required bool) {
+	<label class="flex flex-col gap-1.5">
+		<span class="text-xs font-medium text-text-muted">{ label }</span>
+		<input type="text" name={ name } value={ value } placeholder={ placeholder } required?={ required } autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+	</label>
+}

@@ -13,7 +13,7 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 | Status | Each server's connection and the health of gpsu itself | Admins |
 | Audit log | Who changed what and when | Admins |
 | Users | Every user with their role, logins, and tokens | Admins |
-| Settings | Access, defaults, themes, notifications, and backups | Admins |
+| Settings | Access, defaults, backups, notifications, themes, and servers | Admins |
 | My account | Your preferences, logins, tokens, and password | Everyone |
 
 - [Overrides](/usage/overrides/): hold a fixed speed or hand a server to the iDRAC for a while.
@@ -23,6 +23,10 @@ The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign
 ## Overview
 
 A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone.
+
+## Servers
+
+Settings › Servers lists each server and whether its controller runs. A server that did not start says why. Test reads a running server's iDRAC over its controller's own session. It shows every sensor and the role of each one gpsu reads. Add server and Edit open a page with every setting. [Servers](/configuration/servers/) describes each one. Saving restarts the server's controller. Its fans go to the iDRAC for a moment. Read sensors lists the server's temperature sensors with a role to pick for each. A picked role names its sensor by number. Use defaults returns to every processor, Inlet Temp, and Exhaust Temp. Remove asks for the server's name before it hands the fans back to the iDRAC.
 
 ## Who controls the fans
 

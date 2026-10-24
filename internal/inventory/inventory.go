@@ -371,6 +371,18 @@ func (s *Service) Load(ctx context.Context) error {
 	return nil
 }
 
+// SealKey names the key a new password is sealed under.
+//
+// Returns:
+//   - string: the key's ID, or "" without a seal key.
+func (s *Service) SealKey() string {
+	if s.cfg.Keys == nil {
+		return ""
+	}
+
+	return s.cfg.Keys.Current()
+}
+
 // noteStart notes how a server's start went.
 //
 // Parameters:

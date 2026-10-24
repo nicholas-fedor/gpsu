@@ -4,7 +4,7 @@ description: Each iDRAC gpsu controls and the template that picks its fan speed
 weight: 1
 ---
 
-gpsu keeps the servers it controls in its database. The configuration file holds none. An admin adds, changes, and removes them with `gpsu server` or the [API](/api/#servers). Each change reaches the server's controller at once. gpsu needs no restart.
+gpsu keeps the servers it controls in its database. The configuration file holds none. An admin adds, changes, and removes them in the [web UI](/usage/web-ui/#servers) under Settings › Servers. The `gpsu server` command and the [API](/api/#servers) do the same. Each change reaches the server's controller at once. gpsu needs no restart.
 
 Managing servers needs the `api` block from [Sign-in and the API](/configuration/sign-in/). It also needs a place for each server's password. That is the `seal` block from [Sealed Secrets](/configuration/seal/) or the `vault` block from [Secrets in Vault](/configuration/vault/).
 

@@ -40,6 +40,9 @@ type fixture struct {
 
 	// themes keeps the themes in a fresh store.
 	themes *theme.Service
+
+	// servers keeps the servers gpsu controls.
+	servers *mocks.MockServers
 }
 
 // quietLog drops what a service logs.
@@ -66,12 +69,13 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 	h := &fixture{
 		page: pagetest.New(t, role), access: mocks.NewMockAccess(t), defaults: mocks.NewMockDefaults(t),
 		backups: mocks.NewMockBackups(t), notifications: mocks.NewMockNotifications(t),
-		themes: theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
+		themes:  theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
+		servers: mocks.NewMockServers(t),
 	}
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
 		Plan:          Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
-		Notifications: h.notifications, Themes: h.themes,
+		Notifications: h.notifications, Themes: h.themes, Servers: h.servers,
 	}).Register(h.page.Router())
 
 	return h

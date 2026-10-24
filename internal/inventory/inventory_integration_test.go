@@ -296,7 +296,9 @@ func add(t *testing.T, h *harness, name string) {
 func TestInventoryLifecycle(t *testing.T) {
 	t.Parallel()
 
-	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	key := keyOf(t, "a")
+	h := newHarness(t, seal.NewKeyring(key))
+	assert.Equal(t, key.ID(), h.stock.SealKey())
 
 	added, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings("r730xd")})
 	require.NoError(t, err)
@@ -503,11 +505,12 @@ func TestInventoryObservesAll(t *testing.T) {
 }
 
 // TestInventoryWithoutKey covers gpsu without a seal key. A typed password
-// has nowhere to go.
+// has nowhere to go. No key names where passwords are sealed.
 func TestInventoryWithoutKey(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, nil)
+	assert.Empty(t, h.stock.SealKey())
 
 	_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings("r730xd")})
 	require.ErrorIs(t, err, inventory.ErrPassword)

@@ -85,6 +85,11 @@ type Accounts interface {
 	account.Accounts
 }
 
+// Inventory keeps the servers gpsu controls.
+type Inventory interface {
+	settings.Servers
+}
+
 // Themes picks and lists the themes.
 type Themes interface {
 	frame.Themes
@@ -153,6 +158,9 @@ type Deps struct {
 	// Themes picks and lists the themes.
 	Themes Themes
 
+	// Inventory keeps the servers gpsu controls.
+	Inventory Inventory
+
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL string
 
@@ -220,6 +228,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
 		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
+		Servers: s.deps.Inventory,
 	}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: s.deps.Configs.Names,

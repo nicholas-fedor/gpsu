@@ -34,7 +34,7 @@ func header(tabs []Tab) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-3\"><div class=\"flex flex-col gap-1\"><h1 class=\"text-2xl font-semibold\">Settings</h1><p class=\"text-text-muted\">Sign-in lives in the configuration file. Servers are managed with gpsu server.</p></div><nav class=\"inline-flex max-w-full self-start overflow-x-auto rounded-lg bg-surface-muted p-1\" aria-label=\"Settings\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"mb-5 flex flex-col gap-3\"><div class=\"flex flex-col gap-1\"><h1 class=\"text-2xl font-semibold\">Settings</h1><p class=\"text-text-muted\">Sign-in lives in the configuration file.</p></div><nav class=\"inline-flex max-w-full self-start overflow-x-auto rounded-lg bg-surface-muted p-1\" aria-label=\"Settings\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
