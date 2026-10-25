@@ -85,8 +85,8 @@ const (
 
 // defaultsNotices confirm each change after the page is drawn again.
 var defaultsNotices = map[string]string{
-	"saved": "Defaults saved.",
-	"reset": "Defaults reset.",
+	doneSaved: "Defaults saved.",
+	"reset":   "Defaults reset.",
 }
 
 // errBadDefaults refuses a form that cannot be read.

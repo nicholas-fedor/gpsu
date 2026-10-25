@@ -133,7 +133,7 @@ const criticalLabel = "Critical"
 var themeNotices = map[string]string{
 	"defaults":   "Default themes saved.",
 	"duplicated": "Theme copied. Edit it below.",
-	"saved":      "Theme saved.",
+	doneSaved:    "Theme saved.",
 	"imported":   "Theme imported. Check its colors below.",
 	"deleted":    "Theme deleted.",
 }

@@ -46,6 +46,9 @@ type fixture struct {
 
 	// dashboards keeps how the site offers dashboards.
 	dashboards *mocks.MockDashboards
+
+	// provider keeps the identity provider.
+	provider *mocks.MockProvider
 }
 
 // quietLog drops what a service logs.
@@ -73,12 +76,13 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		page: pagetest.New(t, role), access: mocks.NewMockAccess(t), defaults: mocks.NewMockDefaults(t),
 		backups: mocks.NewMockBackups(t), notifications: mocks.NewMockNotifications(t),
 		themes:  theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
-		servers: mocks.NewMockServers(t), dashboards: mocks.NewMockDashboards(t),
+		servers: mocks.NewMockServers(t), dashboards: mocks.NewMockDashboards(t), provider: mocks.NewMockProvider(t),
 	}
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
 		Plan:          Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
 		Notifications: h.notifications, Themes: h.themes, Servers: h.servers, Dashboards: h.dashboards,
+		Provider: h.provider,
 	}).Register(h.page.Router())
 
 	return h
@@ -107,6 +111,7 @@ func TestTabsOf(t *testing.T) {
 	assert.Equal(t, "/settings/access", shown[0].Href)
 	assert.True(t, shown[0].Active)
 	assert.False(t, tabsOf("other")[0].Active)
-	assert.True(t, tabsOf("backups")[2].Active)
-	assert.True(t, tabsOf("notifications")[3].Active)
+	assert.True(t, tabsOf("sign-in")[1].Active)
+	assert.True(t, tabsOf("backups")[3].Active)
+	assert.True(t, tabsOf("notifications")[4].Active)
 }

@@ -45,6 +45,9 @@ type Deps struct {
 	// Dashboards keeps how the site offers dashboards to everyone.
 	Dashboards Dashboards
 
+	// Provider keeps the identity provider, or is nil for no Sign-in page.
+	Provider Provider
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -67,9 +70,13 @@ type tab struct {
 	about string
 }
 
+// doneSaved is the ?done= value after a page saves its settings.
+const doneSaved = "saved"
+
 // tabs are the Settings pages in order.
 var tabs = []tab{
 	{key: "access", label: "Access", about: "Choose what viewers and operators can do."},
+	{key: "sign-in", label: "Sign-in", about: "Choose how users sign in."},
 	{key: "defaults", label: "Defaults", about: "Choose the options forms offer and start with."},
 	{key: "backups", label: "Backups", about: "Back up and restore gpsu's data."},
 	{key: "notifications", label: "Notifications", about: "Send alerts to chat, email, and other services."},
@@ -132,6 +139,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/servers/:name/remove", s.removeServer)
 	admins.Get("/settings/dashboards", s.showDashboards)
 	admins.Post("/settings/dashboards", s.saveDashboards)
+	s.registerSignIn(admins)
 }
 
 // first sends the browser to the first Settings page.
@@ -143,6 +151,21 @@ func (s *Page) Register(router frame.Router) {
 //   - error: a failure to redirect.
 func (*Page) first(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/" + tabs[0].key)
+}
+
+// registerSignIn installs the Sign-in page's routes. Without a provider
+// service there is no page.
+//
+// Parameters:
+//   - admins: where the routes go, behind the admin guard.
+func (s *Page) registerSignIn(admins frame.Router) {
+	if s.deps.Provider == nil {
+		return
+	}
+
+	admins.Get("/settings/sign-in", s.showSignIn)
+	admins.Post("/settings/sign-in", s.saveSignIn)
+	admins.Post("/settings/sign-in/remove", s.removeSignIn)
 }
 
 // tabsOf returns the tabs with one shown.

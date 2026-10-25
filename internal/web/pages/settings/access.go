@@ -98,8 +98,8 @@ var tips = map[access.Capability]string{
 
 // accessNotices confirm each change after the page is drawn again.
 var accessNotices = map[string]string{
-	"saved": "Access settings saved.",
-	"reset": "Roles reset to their defaults.",
+	doneSaved: "Access settings saved.",
+	"reset":   "Roles reset to their defaults.",
 }
 
 // configured are the roles an admin may change.

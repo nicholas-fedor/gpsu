@@ -60,7 +60,8 @@ func (s *Service) identityProvider(
 
 	if cfg.API.Auth != nil {
 		s.log.Warn(ctx,
-			"gpsu ignores api.oidc and api.roles. Manage the identity provider with gpsu provider and remove the keys")
+			"gpsu ignores api.oidc and api.roles. Manage the identity provider under Settings › Sign-in. "+
+				"Then remove the keys")
 	}
 
 	return live, providers, nil

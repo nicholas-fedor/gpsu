@@ -1,0 +1,179 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
+
+// SignInPage sets the identity provider. Every card on the left belongs to
+// one form. A new issuer opens a dialog inside that form. Confirming it sends
+// the form again.
+templ SignInPage(view SignIn) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	<form method="post" action="/settings/sign-in" class="grid grid-cols-12 gap-6">
+		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			@providerCard(view)
+			@rolesCard(view)
+			@cliCard(view)
+			<div class="flex flex-wrap justify-end gap-2">
+				<a href="/settings/sign-in" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Cancel</a>
+				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">
+					if view.Enabled {
+						Save changes
+					} else {
+						Add provider
+					}
+				</button>
+			</div>
+		</div>
+		if view.Enabled {
+			<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+				<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="remove-provider-title">
+					<div class="flex flex-col gap-0.5">
+						<h2 id="remove-provider-title" class="text-base font-semibold">Remove provider</h2>
+						<p class="text-text-muted">Signs out every user of the provider and ends their tokens. Local accounts still sign in.</p>
+					</div>
+					<a href="/settings/sign-in?confirm=remove" class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove provider</a>
+				</section>
+			</div>
+		}
+		if view.Confirm == ConfirmIssuer {
+			@confirmIssuer()
+		}
+	</form>
+	if view.Confirm == ConfirmRemove {
+		@confirmRemove(view.CSRFToken)
+	}
+}
+
+// providerCard draws the web client. The secret is write-only. A saved
+// secret is never shown again.
+templ providerCard(view SignIn) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="provider-title">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h2 id="provider-title" class="text-base font-semibold">Identity provider</h2>
+			if view.Enabled {
+				<span class="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
+			} else {
+				<span class="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
+			}
+		</div>
+		@textField("name", "Name", view.Name, "Authentik", "Labels the button on the sign-in page.", false)
+		@textField("issuer", "Issuer URL", view.Issuer, "https://auth.example.com/application/o/gpsu/", "", true)
+		@textField("clientID", "Client ID", view.ClientID, "gpsu-web", "", true)
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">Client secret</span>
+			<input
+				type="password"
+				name="clientSecret"
+				value={ view.Secret }
+				autocomplete="off"
+				class="rounded-md border border-border-strong bg-surface px-3 py-2"
+			/>
+			<span class="text-xs text-text-muted">{ view.SecretHelp }</span>
+		</label>
+		@textField("clientSecretVault", "Client secret in Vault", view.SecretVault, "kv:gpsu/oidc#client-secret", "A key in Vault to use instead of a secret.", false)
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">Redirect URL</span>
+			<input type="text" value={ view.RedirectURL } readonly class="rounded-md border border-border-strong bg-surface-muted px-3 py-2"/>
+			<span class="text-xs text-text-muted">Allow this URL in the provider's web client. Select it to copy it.</span>
+		</label>
+	</section>
+}
+
+// rolesCard draws the groups mapped to each role.
+templ rolesCard(view SignIn) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="roles-title">
+		<div class="flex flex-col gap-0.5">
+			<h2 id="roles-title" class="text-base font-semibold">Roles from groups</h2>
+			<p class="text-text-muted">A user gets the highest role their groups map to at their next sign-in. A role set on a user's page wins.</p>
+		</div>
+		@textField("admins", "Admins", view.Admins, "gpsu-admins", "Separate groups with commas.", false)
+		@textField("operators", "Operators", view.Operators, "gpsu-operators", "", false)
+		@textField("viewers", "Viewers", view.Viewers, "gpsu-viewers", "", false)
+	</section>
+}
+
+// cliCard draws the command-line clients. An empty row adds one. Clearing a
+// row removes it.
+templ cliCard(view SignIn) {
+	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="cli-title">
+		<div class="flex flex-col gap-0.5">
+			<h2 id="cli-title" class="text-base font-semibold">Command-line clients</h2>
+			<p class="text-text-muted">Public clients that gpsu login signs in through.</p>
+		</div>
+		<div class="flex flex-col gap-3">
+			<div class="grid grid-cols-[1fr_14rem] gap-3 text-xs font-medium text-text-muted" aria-hidden="true">
+				<span>Issuer URL</span>
+				<span>Client ID</span>
+			</div>
+			for i, client := range append(view.CLI, CLIClient{Issuer: "", ClientID: ""}) {
+				<div class="grid grid-cols-[1fr_14rem] gap-3">
+					<input type="text" name="cliIssuer" value={ client.Issuer } placeholder="https://auth.example.com/application/o/gpsu-cli/" aria-label={ "Issuer URL of client " + strconv.Itoa(i+1) } autocomplete="off" class="min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2"/>
+					<input type="text" name="cliClientID" value={ client.ClientID } placeholder="gpsu-cli" aria-label={ "Client ID of client " + strconv.Itoa(i+1) } autocomplete="off" class="min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				</div>
+			}
+		</div>
+		<p class="text-xs text-text-muted">Fill in the empty row to add a client. Clear a row to remove it.</p>
+	</section>
+}
+
+// confirmIssuer asks to confirm a new issuer. It sits inside the page's
+// form. Its button sends the form again with the confirmation.
+templ confirmIssuer() {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="issuer-title"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="issuer-title" class="text-lg font-semibold">Change the issuer?</h2>
+			<dl class="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4">
+				<dt class="text-text-muted">At once</dt>
+				<dd>Every user of the provider is signed out. Their logins and tokens end.</dd>
+				<dt class="text-text-muted">Why</dt>
+				<dd>Their accounts came from the old issuer. Someone at the new one could otherwise sign in as them.</dd>
+				<dt class="text-text-muted">Kept</dt>
+				<dd>Local accounts stay signed in. Users stay listed with their roles.</dd>
+			</dl>
+			<div class="flex justify-end gap-3">
+				<a href="/settings/sign-in" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+				<button type="submit" name="confirmIssuer" value="on" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Change issuer</button>
+			</div>
+		</section>
+	</div>
+}
+
+// confirmRemove asks to confirm removing the provider.
+templ confirmRemove(csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24">
+		<section
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="remove-title"
+			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+		>
+			<h2 id="remove-title" class="text-lg font-semibold">Remove the identity provider?</h2>
+			<dl class="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4">
+				<dt class="text-text-muted">At once</dt>
+				<dd>Every user of the provider is signed out. Their logins and tokens end.</dd>
+				<dt class="text-text-muted">Afterwards</dt>
+				<dd>Only local accounts sign in. You can add a provider again at any time.</dd>
+				<dt class="text-text-muted">Kept</dt>
+				<dd>Users stay listed with their roles.</dd>
+			</dl>
+			<form method="post" action="/settings/sign-in/remove" class="flex justify-end gap-3">
+				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+				<a href="/settings/sign-in" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Remove provider</button>
+			</form>
+		</section>
+	</div>
+}

@@ -167,6 +167,9 @@ type Deps struct {
 	// Inventory keeps the servers gpsu controls.
 	Inventory Inventory
 
+	// Provider keeps the identity provider, or is nil.
+	Provider settings.Provider
+
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL string
 
@@ -234,7 +237,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
 		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
-		Servers: s.deps.Inventory, Dashboards: s.deps.Dashboards,
+		Servers: s.deps.Inventory, Dashboards: s.deps.Dashboards, Provider: s.deps.Provider,
 	}).Register(routes)
 	audit.New(audit.Deps{
 		Frame: shared, Events: s.deps.History, Users: s.deps.Users, Servers: s.deps.Configs.Names,

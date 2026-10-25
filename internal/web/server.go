@@ -357,6 +357,7 @@ func (s *App) routes() {
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
 		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
 		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
+		Provider: s.deps.Provider,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }
 

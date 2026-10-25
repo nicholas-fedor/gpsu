@@ -150,7 +150,7 @@ func (s *Page) showDashboards(c fiber.Ctx) error {
 	}
 
 	notice := ""
-	if c.Query("done") == "saved" {
+	if c.Query("done") == doneSaved {
 		notice = "Dashboard settings saved."
 	}
 
