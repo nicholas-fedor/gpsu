@@ -57,6 +57,9 @@ type Deps struct {
 
 	// Retention keeps how long the history stays.
 	Retention Retention
+
+	// Learning keeps the learning settings, or is nil for no Learning page.
+	Learning Learning
 }
 
 // Page serves the Settings pages.
@@ -89,6 +92,7 @@ var tabs = []tab{
 	{key: "notifications", label: "Notifications", about: "Send alerts to chat, email, and other services."},
 	{key: "themes", label: "Themes", about: "Choose the color themes users can pick."},
 	{key: "servers", label: "Servers", about: "Add and change the servers gpsu controls."},
+	{key: "learning", label: "Learning", about: "Tune how curves learn from readings."},
 	{key: "dashboards", label: "Dashboards", about: "Choose the built-in dashboards and the start page."},
 }
 
@@ -144,6 +148,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Get("/settings/dashboards", s.showDashboards)
 	admins.Post("/settings/dashboards", s.saveDashboards)
 	s.registerNotifications(admins)
+	s.registerLearning(admins)
 	s.registerSignIn(admins)
 }
 
@@ -156,6 +161,20 @@ func (s *Page) Register(router frame.Router) {
 //   - error: a failure to redirect.
 func (*Page) first(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/" + tabs[0].key)
+}
+
+// registerLearning installs the Learning page's routes. Without a learner
+// there is no page.
+//
+// Parameters:
+//   - admins: where the routes go, behind the admin guard.
+func (s *Page) registerLearning(admins frame.Router) {
+	if s.deps.Learning == nil {
+		return
+	}
+
+	admins.Get("/settings/learning", s.showLearning)
+	admins.Post("/settings/learning", s.saveLearning)
 }
 
 // registerNotifications installs the Notifications page's routes. Without a

@@ -7,9 +7,7 @@ import (
 	"fmt"
 
 	"github.com/nicholas-fedor/gpsu/internal/curve"
-	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
-	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
 // curveTargets runs the chosen curves on the controllers.
@@ -55,24 +53,5 @@ func (t *curveTargets) SetCurve(server string, replacement curve.Curve) error {
 func (s *Service) curves(past *history, servers *roster) *revisions.Service {
 	return revisions.New(revisions.Config{
 		Store: past.store, Apply: &curveTargets{servers: servers}, Servers: servers, Now: s.now, Log: s.log,
-	})
-}
-
-// learner returns the learner that proposes curves for the servers that
-// learn.
-//
-// Parameters:
-//   - cfg: learning's settings.
-//   - past: the database learning reads.
-//   - chosen: keeps the curves learning proposes.
-//   - servers: the servers gpsu runs.
-//
-// Returns:
-//   - *learn.Learner: the learner.
-func (s *Service) learner(cfg *config.Serve, past *history, chosen *revisions.Service, servers *roster) *learn.Learner {
-	return learn.New(learn.Config{
-		Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: servers, Target: cfg.Learning.Target,
-		Margin: cfg.Learning.Margin, Step: cfg.Learning.Step, Window: cfg.Learning.Window,
-		MinWindows: cfg.Learning.MinWindows,
 	})
 }

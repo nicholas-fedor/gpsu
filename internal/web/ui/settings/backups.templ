@@ -132,20 +132,6 @@ templ historyCard(history History, csrf string) {
 	</form>
 }
 
-// helpedSelect picks one choice from a list. Its helper text stays visible
-// under it.
-templ helpedSelect(field Field, help string) {
-	<label class="flex flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ field.Label }</span>
-		<select name={ field.Name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
-			for _, option := range field.Options {
-				<option value={ option.Value } selected?={ option.Value == field.Value }>{ option.Label }</option>
-			}
-		</select>
-		<span class="text-xs text-text-muted">{ help }</span>
-	</label>
-}
-
 // review asks to confirm a restore. It says what each section would change.
 // It leaves the API tokens out unless the admin chooses them. It offers the
 // curves and the servers only when the backup holds them. The servers start

@@ -34,9 +34,6 @@ type File struct {
 	// Store configures the database of samples and events.
 	Store StoreSettings `json:"store" yaml:"store"`
 
-	// Learning configures how learning proposes curves.
-	Learning LearningSettings `json:"learning" yaml:"learning"`
-
 	// Backups configures the backups.
 	Backups BackupSettings `json:"backups" yaml:"backups"`
 
@@ -135,9 +132,6 @@ type besideSettings struct {
 
 	// profiling is where pprof is served.
 	profiling Profiling
-
-	// learning is how learning proposes curves.
-	learning Learning
 }
 
 // LimitOverrides override the default hard limits field by field.
@@ -278,7 +272,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Vault: secrets,
 		Seal:    keys,
-		Backups: beside.backups, Learning: beside.learning, Source: "",
+		Backups: beside.backups, Source: "",
 		Profiling: beside.profiling, Observe: false,
 	}
 	if serve.MetricsListen == "" {
@@ -289,7 +283,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 }
 
 // resolveBeside resolves the settings of what runs beside the controllers.
-// That is the backups, learning, and profiling.
+// That is the backups and profiling.
 //
 // Parameters:
 //   - api: the API, or nil when none is configured.
@@ -298,17 +292,12 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 //   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (f *File) resolveBeside(api *API) (besideSettings, error) {
-	learning, err := f.Learning.Resolve()
-	if err != nil {
-		return besideSettings{}, err
-	}
-
 	profiling, err := f.Profiling.Resolve(api)
 	if err != nil {
 		return besideSettings{}, err
 	}
 
-	return besideSettings{backups: f.Backups.Resolve(), learning: learning, profiling: profiling}, nil
+	return besideSettings{backups: f.Backups.Resolve(), profiling: profiling}, nil
 }
 
 // Resolve applies the defaults to the store settings and validates them. It

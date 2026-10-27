@@ -45,9 +45,6 @@ type Serve struct {
 	// Profiling is where pprof is served. It is empty when pprof is off.
 	Profiling Profiling
 
-	// Learning is how learning proposes curves.
-	Learning Learning
-
 	// Observe observes every server whatever its own setting says. No fan
 	// command is sent.
 	Observe bool

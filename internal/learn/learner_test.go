@@ -151,6 +151,80 @@ func (l *logger) Warn(ctx context.Context, msg string, args ...any) {
 	l.Info(ctx, msg, args...)
 }
 
+// settingsStore keeps settings and audit events in memory. Its reads can be
+// made to fail.
+type settingsStore struct {
+	// values are the settings by name.
+	values map[string]string
+
+	// audits are the audit events' details.
+	audits []string
+
+	// failing makes every read fail.
+	failing bool
+
+	// mu guards the fields.
+	mu sync.Mutex
+}
+
+// Setting returns a setting.
+//
+// Parameters:
+//   - name: the setting's name.
+//
+// Returns:
+//   - string: the document.
+//   - error: [store.ErrNotFound] for a setting never kept, or a failure
+//     while the store is failing.
+func (s *settingsStore) Setting(_ context.Context, name string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.failing {
+		return "", errors.New("database gone")
+	}
+
+	value, ok := s.values[name]
+	if !ok {
+		return "", store.ErrNotFound
+	}
+
+	return value, nil
+}
+
+// PutSetting keeps a setting.
+//
+// Parameters:
+//   - name: the setting's name.
+//   - value: the document.
+//
+// Returns:
+//   - error: nil.
+func (s *settingsStore) PutSetting(_ context.Context, name, value string, _ time.Time, _ string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.values[name] = value
+
+	return nil
+}
+
+// Audit keeps an event's action and detail.
+//
+// Parameters:
+//   - event: the event.
+//
+// Returns:
+//   - error: nil.
+func (s *settingsStore) Audit(_ context.Context, event store.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.audits = append(s.audits, event.Action+": "+event.Detail)
+
+	return nil
+}
+
 // learning is a server state with learning on.
 var learning = store.CurveState{Learning: true}
 
@@ -198,8 +272,8 @@ func newLearner(history *fakeHistory, running *fakeCurves, log *logger) *Learner
 	}
 
 	return New(Config{
-		Ticks: history, Curves: running, Log: log, Now: time.Now, Servers: servers, Target: 70, Margin: 3, Step: 2,
-		Window: 7 * 24 * time.Hour, MinWindows: 3,
+		Ticks: history, Curves: running, Log: log, Now: time.Now, Servers: servers,
+		Store: &settingsStore{values: map[string]string{}, audits: nil, failing: false, mu: sync.Mutex{}},
 	})
 }
 
@@ -254,7 +328,22 @@ func TestLearnFails(t *testing.T) {
 	assert.Contains(t, log.messages, "Learning a server's curve failed")
 }
 
-// TestRun covers the daily schedule. Learning runs at the time of day.
+// TestLearnUnreadSettings covers settings that cannot be read. The failure
+// is logged and nothing is learned.
+func TestLearnUnreadSettings(t *testing.T) {
+	t.Parallel()
+
+	running, log := curvesOf(), &logger{}
+	learner := newLearner(&fakeHistory{}, running, log)
+	learner.cfg.Store.(*settingsStore).failing = true //nolint:forcetypeassert // The fixture's store is this fake.
+
+	learner.Learn(t.Context())
+	assert.Empty(t, running.learned)
+	assert.Contains(t, log.messages, "Reading the learning settings failed. Nothing was learned")
+}
+
+// TestRun covers the daily schedule. Learning runs at the default time of
+// day. New settings move it at once.
 func TestRun(t *testing.T) {
 	t.Parallel()
 
@@ -267,7 +356,7 @@ func TestRun(t *testing.T) {
 		go func() {
 			defer close(done)
 
-			learner.Run(ctx, util.TimeOfDay{Hour: 4, Minute: 0}, time.UTC)
+			learner.Run(ctx, time.UTC)
 		}()
 
 		time.Sleep(4*time.Hour + time.Second)
@@ -277,9 +366,105 @@ func TestRun(t *testing.T) {
 		assert.Len(t, running.learned, 1)
 		running.mu.Unlock()
 
+		later := DefaultSettings()
+		later.At = util.TimeOfDay{Hour: 6, Minute: 0}
+		require.NoError(t, learner.SaveSettings(t.Context(), "nick", later))
+
+		running.mu.Lock()
+		running.learned = map[string]curve.Curve{}
+		running.mu.Unlock()
+
+		time.Sleep(2 * time.Hour)
+		synctest.Wait()
+
+		running.mu.Lock()
+		assert.Len(t, running.learned, 1, "learning runs at the new time the same day")
+		running.mu.Unlock()
+
 		cancel()
 		<-done
 	})
+}
+
+// TestSettings covers the settings an admin sets. Before any, the defaults
+// apply. Saved settings apply at once and after a restart. The audit log
+// records them. Settings out of bounds are refused.
+func TestSettings(t *testing.T) {
+	t.Parallel()
+
+	learner := newLearner(&fakeHistory{}, curvesOf(), &logger{})
+	kept := learner.cfg.Store.(*settingsStore) //nolint:forcetypeassert // The fixture's store is this fake.
+
+	settings, err := learner.Settings(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, DefaultSettings(), settings)
+	assert.Equal(t, 7*24*time.Hour, settings.window())
+
+	saved := Settings{
+		At: util.TimeOfDay{Hour: 2, Minute: 30}, Target: 65, Margin: 5, Step: 1, WindowDays: 14, MinWindows: 6,
+	}
+	require.NoError(t, learner.SaveSettings(t.Context(), "nick", saved))
+
+	settings, err = learner.Settings(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, saved, settings)
+	assert.JSONEq(t, `{"at":"02:30","target":65,"margin":5,"step":1,"windowDays":14,"minWindows":6}`,
+		kept.values[settingName])
+	assert.Equal(t, []string{"learning-settings-saved: target 65 °C · margin 5 °C · step 1 · window 14 days · " +
+		"minimum windows 6 · at 02:30"}, kept.audits)
+
+	restarted := New(learner.cfg)
+
+	settings, err = restarted.Settings(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, saved, settings, "the settings survive a restart")
+
+	for name, change := range map[string]func(*Settings){
+		"cold target":   func(s *Settings) { s.Target = 30 },
+		"hot target":    func(s *Settings) { s.Target = 99 },
+		"margin":        func(s *Settings) { s.Margin = -1 },
+		"step":          func(s *Settings) { s.Step = 20 },
+		"no windows":    func(s *Settings) { s.MinWindows = 0 },
+		"window choice": func(s *Settings) { s.WindowDays = 5 },
+	} {
+		refused := DefaultSettings()
+		change(&refused)
+		require.ErrorIs(t, learner.SaveSettings(t.Context(), "nick", refused), ErrInvalidSettings, name)
+	}
+
+	err = learner.SaveSettings(t.Context(), "nick", Settings{
+		At: util.TimeOfDay{}, Target: 99, Margin: 3, Step: 2, WindowDays: 7, MinWindows: 3,
+	})
+	require.EqualError(t, err, "learn: invalid settings: the target must be from 40 °C to 95 °C")
+	assert.Equal(t, []int{1, 3, 7, 14, 30, 60, 90}, WindowChoices())
+}
+
+// TestSettingsReads covers stored settings that do not read and a failed
+// query. The first is logged and the defaults apply. The second is an error.
+// After a restore, Forget reads the settings again.
+func TestSettingsReads(t *testing.T) {
+	t.Parallel()
+
+	log := &logger{}
+	learner := newLearner(&fakeHistory{}, curvesOf(), log)
+	kept := learner.cfg.Store.(*settingsStore) //nolint:forcetypeassert // The fixture's store is this fake.
+
+	for _, value := range []string{`[`, `{"at":"04:00","target":10,"margin":3,"step":2,"windowDays":7,"minWindows":3}`} {
+		kept.values[settingName] = value
+		learner.Forget()
+
+		settings, err := learner.Settings(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, DefaultSettings(), settings, value)
+	}
+
+	assert.Contains(t, log.messages, "The learning settings do not read. The defaults apply")
+
+	kept.failing = true
+	learner.Forget()
+
+	_, err := learner.Settings(t.Context())
+	require.Error(t, err)
 }
 
 // TestReasonOf covers the reason a revision gives. It counts the points

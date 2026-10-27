@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -62,6 +63,9 @@ type fixture struct {
 
 	// retention keeps how long the history stays.
 	retention *mocks.MockRetention
+
+	// learning keeps the learning settings.
+	learning *mocks.MockLearning
 }
 
 // quietLog drops what a service logs.
@@ -91,14 +95,16 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		themes:  theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
 		servers: mocks.NewMockServers(t), dashboards: mocks.NewMockDashboards(t), provider: mocks.NewMockProvider(t),
 		limits: mocks.NewMockLimits(t), plans: mocks.NewMockPlans(t), retention: mocks.NewMockRetention(t),
+		learning: mocks.NewMockLearning(t),
 	}
 	h.limits.EXPECT().Set(mock.Anything).Return(signin.Limits{}, nil).Maybe()
 	h.plans.EXPECT().Plan(mock.Anything).Return(backup.DefaultPlan(), nil).Maybe()
 	h.backups.EXPECT().Dir().Return("/var/lib/gpsu/backups").Maybe()
 	h.retention.EXPECT().Retention(mock.Anything).Return(retention.Default(), nil).Maybe()
+	h.learning.EXPECT().Settings(mock.Anything).Return(learn.DefaultSettings(), nil).Maybe()
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
-		Plans: h.plans, Retention: h.retention, Notifications: h.notifications, Themes: h.themes, Servers: h.servers, Dashboards: h.dashboards,
+		Plans: h.plans, Retention: h.retention, Learning: h.learning, Notifications: h.notifications, Themes: h.themes, Servers: h.servers, Dashboards: h.dashboards,
 		Provider: h.provider, Limits: h.limits,
 	}).Register(h.page.Router())
 

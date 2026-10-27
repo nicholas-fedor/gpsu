@@ -116,6 +116,10 @@ type Deps struct {
 	// that set it.
 	Retention Retention
 
+	// Learning keeps the learning settings, or is nil for no routes that set
+	// them.
+	Learning Learning
+
 	// Limits keeps the limits on signing in, or is nil for no routes that
 	// manage them.
 	Limits Limits
@@ -184,6 +188,7 @@ func (s *API) Register(v1 fiber.Router) {
 	s.registerLimits(v1)
 	s.registerBackupPlan(v1)
 	s.registerRetention(v1)
+	s.registerLearning(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

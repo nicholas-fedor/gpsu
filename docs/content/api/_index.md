@@ -41,6 +41,7 @@ Paths are relative to `/api/v1`.
 | `/settings/dashboards` | Which built-in dashboards appear and the default start page | Admins |
 | `/settings/backups` | When the daily backup runs and how many backups stay | Admins |
 | `/settings/history` | How long each reading and each five-minute summary stays | Admins |
+| `/settings/learning` | How curves learn from readings | Admins |
 | `/settings/sign-in-limits` | How long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor | Admins |
 | `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
 | `/audit` | The audit log | Admins |
@@ -97,6 +98,16 @@ Only that user can read or change their preferences.
 | --- | --- |
 | `raw` | How long each reading stays: `24h`, `72h`, `168h`, `336h`, `720h`, `1440h`, or `2160h` |
 | `rollup` | How long each five-minute summary stays: `2160h`, `4320h`, `9600h`, `17520h`, or `43800h` |
+
+### Learning settings
+
+`GET /api/v1/settings/learning` reads how curves learn. `PUT` replaces the settings with a body like this:
+
+```json
+{"target": 70, "margin": 3, "step": 2, "windowDays": 7, "minWindows": 3, "at": "04:00"}
+```
+
+[Learning](/configuration/learning/#settings) lists each default and range.
 
 ### Sign-in limits
 

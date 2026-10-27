@@ -19,7 +19,7 @@ The web UI is served at gpsu's public URL. [Sign-In and the API](/configuration/
 | Status | Each server's connection and gpsu's own health | Admins |
 | Audit log | Who changed what, and when | Admins |
 | Users | Every user with their role, logins, and API tokens | Admins |
-| Settings | Access, sign-in, defaults, backups, notifications, themes, servers, and dashboards | Admins |
+| Settings | Access, sign-in, defaults, backups, notifications, themes, servers, learning, and dashboards | Admins |
 
 These pages cover specific tasks:
 

@@ -140,7 +140,9 @@ func (s *Service) openSite(
 			Status: s.statusOf(cfg, past, held.tracker, held.running, signIn.Issuer),
 			Backups: s.backups(cfg, past.store, past.plans, []backup.Cache{
 				roles, choices, held.chosen, themes, held.stock, providers, parts.limits, past.plans, past.kept,
+				held.learner,
 			}, nil),
+			Learning:    held.learner,
 			BackupPlans: past.plans, Retention: past.kept,
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,

@@ -124,9 +124,9 @@ func TestLearner(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	servers := rosterOf(t, controlOf(t, "a"))
-	chosen := fix.service.curves(past, servers)
-	fix.service.learner(&cfg, past, chosen, servers).Learn(t.Context())
+	held := fix.service.serversOf(&cfg, past, nil, nil)
+	held.running.fleet = rosterOf(t, controlOf(t, "a")).fleet
+	held.learner.Learn(t.Context())
 
 	revisions, err := past.store.Revisions(t.Context(), "a", 1)
 	require.NoError(t, err)

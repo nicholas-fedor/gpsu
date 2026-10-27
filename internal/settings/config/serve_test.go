@@ -15,7 +15,6 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // TestLoadServeMinimal covers an empty file. Every setting takes its
@@ -32,11 +31,7 @@ func TestLoadServeMinimal(t *testing.T) {
 			Driver: store.DriverSQLite, Path: DefaultStorePath, URI: "",
 		},
 		Backups: Backups{Dir: DefaultBackupDir},
-		Learning: Learning{
-			Target: DefaultLearningTarget, Margin: DefaultLearningMargin, Step: DefaultLearningStep,
-			Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, At: util.TimeOfDay{Hour: 4, Minute: 0},
-		},
-		Source: "{}\n",
+		Source:  "{}\n",
 	}, serve)
 }
 

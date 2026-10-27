@@ -26,31 +26,24 @@ Once a day, learning:
 
 1. Finds windows where the fan speed and temperatures stayed steady.
 2. Uses those windows to estimate how far above the inlet temperature each fan speed keeps the hottest CPU.
-3. Moves each curve point by up to `step` toward the slowest speed that keeps the hottest CPU at least `margin` below `target`.
+3. Moves each curve point by up to the step toward the slowest speed that keeps the hottest CPU at least the margin below the target.
 4. Saves the result as a new curve revision. gpsu is its author. Its note lists what changed.
 
-- A point with fewer than `minWindows` steady windows stays where it is.
+- A point with fewer steady windows than the minimum stays where it is.
 - A learned curve never leaves the [hard limits](/configuration/limits/).
 
 ## Settings
 
-The `learning` block applies to every server:
+Admins set how learning works under **Settings › Learning** or at [`/api/v1/settings/learning`](/api/#learning-settings). The settings apply to every server that learns.
 
-```yaml {filename="config.yaml"}
-learning:
-  target: 70
-  margin: 3
-  step: 2
-  window: 168h
-  minWindows: 3
-  at: "04:00"
-```
+| Setting | Default | Accepts | Description |
+| --- | --- | --- | --- |
+| Target temperature | 70 °C | 40 to 95 °C | The hottest a CPU should run |
+| Margin | 3 °C | 0 to 20 °C | How far below the target the predicted CPU temperature must stay |
+| Step | 2 | 0.5 to 10 | The most a point moves in one day, in percentage points |
+| Window | 7 days | 1, 3, 7, 14, 30, 60, or 90 days | How far back learning looks |
+| Minimum windows | 3 | 1 to 100 | The fewest steady windows a point needs before it moves |
+| Time | `04:00` | Any time of day | When learning runs each day, in gpsu's local time zone |
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `target` | `70` | The hottest a CPU should run, in °C |
-| `margin` | `3` | How far below `target` the predicted CPU temperature must stay, in °C |
-| `step` | `2` | The most a point moves in one day, in percentage points |
-| `window` | `168h` | How far back learning looks, from `1h` to `2160h`. Learning reads no further back than [each reading stays](/configuration/storage/#retention). |
-| `minWindows` | `3` | The fewest steady windows a point needs before it moves |
-| `at` | `04:00` | When learning runs each day, in gpsu's local time zone |
+- Learning reads no further back than [each reading stays](/configuration/storage/#retention).
+- A new time applies at once. Learning runs at the new time the next time it comes.

@@ -44,10 +44,16 @@ seal:
 | `seal` | The key that encrypts secrets in the database | [Seal Key](/configuration/seal/) |
 | `store`, `backups` | The database and where backups live | [Storage and Backups](/configuration/storage/) |
 | `vault` | Secrets from HashiCorp Vault or OpenBao | [Secrets in Vault](/configuration/vault/) |
-| `learning` | How curves learn from readings | [Learning](/configuration/learning/) |
 | `metrics`, `profiling` | Metrics, health checks, and pprof | [Monitoring](/configuration/monitoring/) |
 
-Servers, their hard limits, and notifications live in the database. See [Servers](/configuration/servers/), [Hard Limits](/configuration/limits/), and [Notifications](/configuration/notifications/).
+These live in the database instead:
+
+| Settings | Page |
+| --- | --- |
+| Servers and their hard limits | [Servers](/configuration/servers/), [Hard Limits](/configuration/limits/) |
+| Notification targets and delivery rules | [Notifications](/configuration/notifications/) |
+| How curves learn | [Learning](/configuration/learning/) |
+| Backups and history retention | [Storage and Backups](/configuration/storage/) |
 
 ## Secrets
 

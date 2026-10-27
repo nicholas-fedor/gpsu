@@ -1,0 +1,38 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package settings
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// LearningPage draws the Learning settings page.
+templ LearningPage(view Learning) {
+	@header(view.Tabs)
+	@banners(view.Error, view.Notice)
+	<div class="grid grid-cols-12 gap-6">
+		<form method="post" action="/settings/learning" class="col-span-12 flex min-w-0 flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-8" aria-labelledby="learning-title">
+			<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
+			<div class="flex flex-col gap-0.5">
+				<h2 id="learning-title" class="text-base font-semibold">Learning</h2>
+				<p class="text-text-muted">Applies to every server where learning is enabled.</p>
+			</div>
+			@numberField("target", "Target temperature", view.Form.Target, "40", "95", "0.5", "Learning keeps the hottest CPU at or below this, in °C.")
+			@numberField("margin", "Margin", view.Form.Margin, "0", "20", "0.5", "Predictions stay this far below the target, in °C.")
+			@numberField("step", "Step", view.Form.Step, "0.5", "10", "0.5", "The most a curve point moves in one day, in percentage points.")
+			<div class="max-w-xs">
+				@helpedSelect(view.Form.Window, "Learning reads this far back. It reads no further back than each reading stays.")
+			</div>
+			@numberField("minWindows", "Minimum windows", view.Form.MinWindows, "1", "100", "1", "The fewest steady windows a point needs before it moves.")
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Time</span>
+				<input type="time" name="at" value={ view.Form.At } required class="max-w-xs rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				<span class="text-xs text-text-muted">Learning runs each day at this time in gpsu's time zone, { view.Form.Zone }.</span>
+			</label>
+			<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+		</form>
+		<aside class="col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="where-title">
+			<h2 id="where-title" class="text-base font-semibold">Where learning runs</h2>
+			<p class="text-text-muted">Learning runs only for servers where an admin enables it on the server's Curve page. A learned curve never leaves the server's hard limits.</p>
+		</aside>
+	</div>
+}

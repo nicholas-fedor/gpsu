@@ -99,6 +99,12 @@ type Retention interface {
 	pages.Retention
 }
 
+// Learning keeps the learning settings.
+type Learning interface {
+	rest.Learning
+	pages.Learning
+}
+
 // Deps are what the web server serves from.
 type Deps struct {
 	// Access shows and changes what each role may do.
@@ -180,6 +186,9 @@ type Deps struct {
 
 	// Retention keeps how long the history stays.
 	Retention Retention
+
+	// Learning keeps the learning settings, or is nil for none.
+	Learning Learning
 
 	// Live is the servers' live state.
 	Live *live.Hub
@@ -381,15 +390,16 @@ func (s *App) routes() {
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
 		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
 		Inventory: s.deps.Inventory, Provider: s.deps.Provider, Limits: s.deps.Limits,
-		BackupPlans: s.deps.BackupPlans, Retention: s.deps.Retention,
+		BackupPlans: s.deps.BackupPlans, Retention: s.deps.Retention, Learning: s.deps.Learning,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(&pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
-		BackupPlans: s.deps.BackupPlans, Retention: s.deps.Retention, Notifications: s.deps.Notifications,
-		Accounts: s.deps.Accounts,
-		Themes:   s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
+		BackupPlans: s.deps.BackupPlans, Retention: s.deps.Retention, Learning: s.deps.Learning,
+		Notifications: s.deps.Notifications,
+		Accounts:      s.deps.Accounts,
+		Themes:        s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
 		Provider: s.deps.Provider, Limits: s.deps.Limits, Factors: s.deps.Factors,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }

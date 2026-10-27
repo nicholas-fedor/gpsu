@@ -93,6 +93,10 @@ type serverState struct {
 	// tracker records each server's ticks for the Status page.
 	tracker *status.Tracker
 
+	// learner proposes curves for the servers that learn. It keeps the
+	// learning settings.
+	learner *learn.Learner
+
 	// keys encrypt the secrets gpsu keeps in its database, or are nil
 	// without a seal key.
 	keys *seal.Keyring
@@ -278,7 +282,7 @@ func (s *Service) fleetOf(
 // Parameters:
 //   - ctx: ends them.
 //   - servers: the fleet.
-//   - cfg: the backups' and learning's configuration.
+//   - cfg: the backups' configuration.
 //   - past: the database the backups hold.
 //   - learner: proposes curves for the servers that learn.
 //   - notifications: hear of a scheduled backup that failed.
@@ -291,7 +295,7 @@ func (s *Service) runAll(
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
 
-	running.Go(func() { learner.Run(ctx, cfg.Learning.At, time.Local) })
+	running.Go(func() { learner.Run(ctx, time.Local) })
 	running.Go(func() { servers.Run(ctx) })
 
 	backups := s.backups(cfg, past.store, past.plans, nil, func(err error) {
@@ -369,7 +373,7 @@ func (s *Service) runDaemon(
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(held.running.Names()))
 
-	running := s.runAll(runCtx, held.running.fleet, cfg, past, s.learner(cfg, past, held.chosen, held.running),
+	running := s.runAll(runCtx, held.running.fleet, cfg, past, held.learner,
 		notifications)
 
 	<-runCtx.Done()
@@ -394,6 +398,7 @@ func (s *Service) serversOf(
 	cfg *config.Serve, past *history, keys *seal.Keyring, secrets inventory.Secrets,
 ) *serverState {
 	running := &roster{fleet: nil}
+	chosen := s.curves(past, running)
 
 	return &serverState{
 		running: running,
@@ -402,9 +407,12 @@ func (s *Service) serversOf(
 			Observe: cfg.Observe,
 		}),
 		book:    &overrideBook{store: past.store, now: s.now, servers: running},
-		chosen:  s.curves(past, running),
+		chosen:  chosen,
 		tracker: status.NewTracker(s.now),
-		keys:    keys, secrets: secrets,
+		learner: learn.New(learn.Config{
+			Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: running, Store: past.store,
+		}),
+		keys: keys, secrets: secrets,
 	}
 }
 
