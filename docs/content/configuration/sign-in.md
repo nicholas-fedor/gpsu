@@ -146,7 +146,7 @@ gpsu shows ten recovery codes once. Keep them somewhere safe.
 | Action | Effect |
 | --- | --- |
 | New recovery codes | Shows ten new codes once. The old codes stop working. |
-| Remove app | gpsu stops asking for a code. The recovery codes stop working. An account that must have an app adds a new one at its next sign-in. |
+| Remove app | gpsu stops asking for a code. The recovery codes stop working unless a passkey remains. An account that must have a second factor adds a new one at its next sign-in. |
 
 An admin can remove the app of a user who lost it and their recovery codes. They do it from the user's page under **Users**.
 
@@ -158,6 +158,29 @@ An admin can remove the app of a user who lost it and their recovery codes. They
 - Wrong codes count with wrong passwords toward the [sign-in limits](#sign-in-limits). A right password doesn't clear the count while a code follows.
 - The audit log records each app added, each set of new recovery codes, each recovery code used, and each removal.
 - Without a seal key, gpsu asks no one to add an app.
+
+### Passkeys
+
+A passkey signs in with a device's fingerprint, face, or PIN. **My account** lists each passkey and adds, renames, and removes them.
+
+| Action | Asks for |
+| --- | --- |
+| Add passkey | A name and your current password. Your browser then asks your device to make the passkey. |
+| Rename | The new name |
+| Remove | A code from your app or a recovery code |
+
+| Item | Detail |
+| --- | --- |
+| Second factor | A passkey counts as one. The first passkey of an account without an app brings ten recovery codes. |
+| Name | 1 to 64 characters, such as the device it lives on |
+| Stored as | The credential record, encrypted with the [seal key](/configuration/seal/), under a random user handle |
+| Script | Adding a passkey needs JavaScript. gpsu bundles the SimpleWebAuthn browser library for it. |
+
+> [!IMPORTANT]
+> Passkeys belong to the host of `publicURL`. That host must be a name, such as `gpsu.example.com`. An IP address can't have passkeys. A different host later can't use the passkeys made for the old one.
+
+- Removing a passkey in gpsu doesn't remove it from the device. Remove it there too.
+- The audit log records each passkey added and removed.
 
 ### Import accounts from the file
 

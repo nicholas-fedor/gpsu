@@ -19,6 +19,9 @@ type SecondFactor struct {
 
 	// App reports an authenticator app.
 	App bool
+
+	// Enabled reports a second factor: an app or a passkey.
+	Enabled bool
 }
 
 // keyGroup is how many characters of an app's key go in each group.

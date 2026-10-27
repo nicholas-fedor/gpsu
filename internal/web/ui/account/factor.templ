@@ -5,36 +5,84 @@ package account
 
 import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
-// secondFactorCard shows a local account's second factor with what changes
-// it.
+// secondFactorCard shows a local account's app and recovery codes with what
+// changes them.
 templ secondFactorCard(card SecondFactor) {
 	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="factor-title">
 		<header class="flex items-start justify-between gap-3">
 			<div class="flex flex-col gap-0.5">
 				<h2 id="factor-title" class="text-base font-semibold">Second factor</h2>
 				switch {
-					case card.App:
+					case card.Enabled:
 						<p class="text-text-muted">Asked for after your password.</p>
 					case card.Available:
-						<p class="text-text-muted">Add an authenticator app to be asked for a code after your password.</p>
+						<p class="text-text-muted">Add an authenticator app or a passkey to be asked for one after your password.</p>
 					default:
 						<p class="text-text-muted">An authenticator app needs gpsu's seal key.</p>
 				}
 			</div>
-			if card.App {
+			if card.Enabled {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
 			} else {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
 			}
 		</header>
-		if card.App {
+		if card.Enabled {
 			@ui.SecondFactorDetails(card.SecondFactor)
-			<div class="flex flex-wrap gap-2">
+		}
+		<div class="flex flex-wrap gap-2">
+			if card.Enabled {
 				<a href={ templ.SafeURL("/account?dialog=" + DialogNewCodes) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New recovery codes</a>
+			}
+			if card.App {
 				<a href={ templ.SafeURL("/account?dialog=" + DialogRemoveApp) } class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove app</a>
-			</div>
-		} else if card.Available {
-			<a href={ templ.SafeURL("/account?dialog=" + DialogAddApp) } class="self-start rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Add authenticator app</a>
+			} else if card.Available {
+				<a href={ templ.SafeURL("/account?dialog=" + DialogAddApp) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Add authenticator app</a>
+			}
+		</div>
+	</section>
+}
+
+// passkeysCard lists a local account's passkeys with what changes them. A
+// browser without WebAuthn gets no button that adds one.
+templ passkeysCard(card SecondFactor) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="passkeys-title">
+		<header class="flex flex-col gap-0.5">
+			<h2 id="passkeys-title" class="text-base font-semibold">Passkeys</h2>
+			if card.PasskeysAvailable {
+				<p class="text-text-muted">Sign in with your device's fingerprint, face, or PIN.</p>
+			} else {
+				<p class="text-text-muted">Passkeys need gpsu's public URL to name a host, not an IP address.</p>
+			}
+		</header>
+		if len(card.Passkeys) > 0 {
+			<ul class="flex flex-col gap-3">
+				for _, passkey := range card.Passkeys {
+					<li class="flex flex-wrap items-center justify-between gap-2">
+						<span class="flex flex-col">
+							<span class="font-semibold">{ passkey.Name }</span>
+							<span class="text-xs text-text-subtle">
+								added { passkey.Added } · 
+								if passkey.LastUsed == "" {
+									never used
+								} else {
+									used { passkey.LastUsed }
+								}
+							</span>
+						</span>
+						<span class="flex gap-1.5">
+							<a href={ templ.SafeURL("/account?dialog=" + DialogRenamePasskey + "&passkey=" + passkey.ID) } class="rounded-md border border-border-strong px-2 py-1 text-xs font-semibold hover:bg-surface-muted">Rename</a>
+							<a href={ templ.SafeURL("/account?dialog=" + DialogRemovePasskey + "&passkey=" + passkey.ID) } class="rounded-md border border-critical px-2 py-1 text-xs font-semibold text-critical-text hover:bg-critical-soft">Remove</a>
+						</span>
+					</li>
+				}
+			</ul>
+		} else if card.PasskeysAvailable {
+			<p class="text-text-muted">No passkeys yet.</p>
+		}
+		if card.PasskeysAvailable {
+			<a href={ templ.SafeURL("/account?dialog=" + DialogAddPasskey) } data-passkey-needs class="self-start rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Add passkey</a>
+			<p class="text-xs text-text-subtle">A passkey also stands in for the code after your password.</p>
 		}
 	</section>
 }
@@ -54,9 +102,29 @@ templ factorDialog(dialog FactorDialog, csrf string) {
 			case DialogRemoveApp:
 				@confirmDialog(dialog, csrf, "Remove your authenticator app", "/account/second-factor/remove", "Remove app") {
 					<p id="factor-dialog-text" class="text-text-muted">
-						gpsu stops asking you for a code. Your recovery codes stop working too.
-						if dialog.Required {
-							You'll add a new app at your next sign-in.
+						if dialog.KeepsCodes {
+							Your passkeys still sign you in.
+						} else {
+							gpsu stops asking you for a code. Your recovery codes stop working too.
+							if dialog.Required {
+								You'll add a new app or passkey at your next sign-in.
+							}
+						}
+					</p>
+				}
+			case DialogAddPasskey:
+				@addPasskeyDialog(dialog, csrf)
+			case DialogRenamePasskey:
+				@renamePasskeyDialog(dialog, csrf)
+			case DialogRemovePasskey:
+				@confirmDialog(dialog, csrf, "Remove "+dialog.Passkey.Name+"?", "/account/passkeys/"+dialog.Passkey.ID+"/remove", "Remove passkey") {
+					<p id="factor-dialog-text" class="text-text-muted">
+						It stops signing you in. Remove it from the device too.
+						if !dialog.KeepsCodes {
+							Your recovery codes stop working too.
+							if dialog.Required {
+								You'll add a new app or passkey at your next sign-in.
+							}
 						}
 					</p>
 				}
@@ -86,6 +154,44 @@ templ addAppDialog(dialog FactorDialog, csrf string) {
 	</section>
 }
 
+// addPasskeyDialog adds a passkey. It asks for a name and the current
+// password. The passkey script runs the browser's part when it submits.
+templ addPasskeyDialog(dialog FactorDialog, csrf string) {
+	<section role="dialog" aria-modal="true" aria-labelledby="factor-dialog-title" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
+		<h2 id="factor-dialog-title" class="text-lg font-semibold">Add a passkey</h2>
+		<p class="text-text-muted">Your browser asks your device to make it. Confirm with your fingerprint, face, or PIN.</p>
+		@dialogError(dialog.Error)
+		<form method="post" action="/account/passkeys" data-passkey="register" data-passkey-begin="/account/passkeys/begin" class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+			<input type="hidden" name="response" value=""/>
+			<p role="alert" data-passkey-error hidden class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">Your device didn't make a passkey. Try again, or use another device.</p>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Name</span>
+				<input type="text" name="name" value={ typedName(dialog) } required maxlength="64" placeholder="Laptop" autocomplete="off" autofocus class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			</label>
+			@passwordField("Current password", "current", "current-password")
+			<p class="text-xs text-text-subtle">Name it after the device so you can tell your passkeys apart.</p>
+			@dialogActions("Add passkey", false)
+		</form>
+	</section>
+}
+
+// renamePasskeyDialog renames a passkey.
+templ renamePasskeyDialog(dialog FactorDialog, csrf string) {
+	<section role="dialog" aria-modal="true" aria-labelledby="factor-dialog-title" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
+		<h2 id="factor-dialog-title" class="text-lg font-semibold">Rename passkey</h2>
+		@dialogError(dialog.Error)
+		<form method="post" action={ templ.SafeURL("/account/passkeys/" + dialog.Passkey.ID + "/rename") } class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Name</span>
+				<input type="text" name="name" value={ dialog.Passkey.Name } required maxlength="64" autocomplete="off" autofocus class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			</label>
+			@dialogActions("Save changes", false)
+		</form>
+	</section>
+}
+
 // codesDialog shows new recovery codes. It is the only time gpsu shows them.
 templ codesDialog(dialog FactorDialog) {
 	<section role="alertdialog" aria-modal="true" aria-labelledby="factor-dialog-title" aria-describedby="factor-dialog-text" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
@@ -107,7 +213,7 @@ templ confirmDialog(dialog FactorDialog, csrf, title, action, label string) {
 			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 			@codeField("Code", "text", "32")
 			<p class="text-xs text-text-subtle">Enter a code from your app or a recovery code.</p>
-			@dialogActions(label, dialog.Kind == DialogRemoveApp)
+			@dialogActions(label, dialog.Kind == DialogRemoveApp || dialog.Kind == DialogRemovePasskey)
 		</form>
 	</section>
 }

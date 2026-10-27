@@ -136,9 +136,10 @@ templ SetupGone(version string) {
 	}
 }
 
-// card draws a signed-out page: one centered card under gpsu's mark.
+// card draws a signed-out page: one centered card under gpsu's mark. It
+// loads the passkey scripts for the sign-in steps.
 templ card(title string) {
-	@document(title, nil) {
+	@document(title, passkeyScripts()) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
 			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
 				<div class="flex items-center gap-2.5">

@@ -498,7 +498,8 @@ func SetupGone(version string) templ.Component {
 	})
 }
 
-// card draws a signed-out page: one centered card under gpsu's mark.
+// card draws a signed-out page: one centered card under gpsu's mark. It
+// loads the passkey scripts for the sign-in steps.
 func card(title string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -554,7 +555,7 @@ func card(title string) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = document(title, nil).Render(templ.WithChildren(ctx, templ_7745c5c3_Var32), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = document(title, passkeyScripts()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var32), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

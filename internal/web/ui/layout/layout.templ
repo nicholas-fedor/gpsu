@@ -29,11 +29,20 @@ templ Page(shell Shell) {
 	}
 }
 
-// scripts loads htmx with its configuration and its SSE extension.
+// scripts loads htmx with its configuration and its SSE extension. It also
+// loads the passkey scripts.
 templ scripts() {
 	<meta name="htmx-config" content={ htmxConfig }/>
 	<script src={ assets.Path("htmx.min.js") } defer></script>
 	<script src={ assets.Path("hx-sse.min.js") } defer></script>
+	@passkeyScripts()
+}
+
+// passkeyScripts loads SimpleWebAuthn and the script that runs gpsu's
+// passkey forms with it. The second needs the first.
+templ passkeyScripts() {
+	<script src={ assets.Path("simplewebauthn.umd.min.js") } defer></script>
+	<script src={ assets.Path("passkeys.js") } defer></script>
 }
 
 // topBar is a phone's header. It holds the logo and a button that opens the

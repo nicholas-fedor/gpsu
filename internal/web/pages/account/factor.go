@@ -40,6 +40,48 @@ type Factors interface {
 	//     statement.
 	Begin(ctx context.Context, subject, account string) (factors.Enrollment, error)
 
+	// BeginPasskey starts registering a passkey.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - account: names the account in the authenticator.
+	//
+	// Returns:
+	//   - factors.Ceremony: the options and the session.
+	//   - error: [factors.ErrNoPasskeys], or a failed query or statement.
+	BeginPasskey(ctx context.Context, subject, account string) (factors.Ceremony, error)
+
+	// Passkeys returns an account's passkeys.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - []factors.Passkey: the passkeys, oldest first.
+	//   - error: a failed query.
+	Passkeys(ctx context.Context, subject string) ([]factors.Passkey, error)
+
+	// PasskeysAvailable reports whether gpsu can offer passkeys.
+	//
+	// Returns:
+	//   - bool: true with a seal key and a public URL whose host is a name.
+	PasskeysAvailable() bool
+
+	// RenamePasskey renames one of an account's passkeys.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - id: the credential ID.
+	//   - name: the new name.
+	//
+	// Returns:
+	//   - error: [factors.ErrPasskeyName], a not found error for a passkey
+	//     the account lacks, or a failed statement.
+	RenamePasskey(ctx context.Context, subject string, id []byte, name string) error
+
 	// Status returns what second factors an account has.
 	//
 	// Parameters:
@@ -65,6 +107,8 @@ var codeRefusals = []struct {
 	{err: accounts.ErrThrottled, message: "Too many wrong attempts. Wait a few minutes before you try again."},
 	{err: factors.ErrNotPending, message: "That key expired. Scan this new code and try again."},
 	{err: factors.ErrNoKey, message: "gpsu can't check codes without its seal key. Restore the key and try again."},
+	{err: factors.ErrPasskeyName, message: "Enter a name of 1 to 64 characters."},
+	{err: factors.ErrPasskey, message: "Your device didn't make a passkey. Try again, or use another device."},
 }
 
 // addApp adds the authenticator app the dialog showed. It shows the new
@@ -79,7 +123,7 @@ func (s *Page) addApp(c fiber.Ctx) error {
 	codes, err := s.deps.Accounts.AddApp(c.Context(), subjectOf(c), secret.Secret(c.FormValue("current")),
 		c.FormValue("code"))
 
-	return s.drawCodes(c, accountUI.DialogAddApp, codes, err)
+	return s.drawCodes(c, dialogOf(accountUI.DialogAddApp), codes, err)
 }
 
 // newCodes replaces the caller's recovery codes after a code. It shows the
@@ -93,7 +137,7 @@ func (s *Page) addApp(c fiber.Ctx) error {
 func (s *Page) newCodes(c fiber.Ctx) error {
 	codes, err := s.deps.Accounts.NewRecoveryCodes(c.Context(), subjectOf(c), c.FormValue("code"))
 
-	return s.drawCodes(c, accountUI.DialogNewCodes, codes, err)
+	return s.drawCodes(c, dialogOf(accountUI.DialogNewCodes), codes, err)
 }
 
 // removeApp removes the caller's authenticator app and recovery codes after
@@ -107,11 +151,9 @@ func (s *Page) newCodes(c fiber.Ctx) error {
 func (s *Page) removeApp(c fiber.Ctx) error {
 	err := s.deps.Accounts.RemoveApp(c.Context(), subjectOf(c), c.FormValue("code"))
 
-	message := refusalOf(err)
-	if message != "" {
-		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: nil, created: nil, dialog: dialogOf(accountUI.DialogRemoveApp, message), notice: "", err: "",
-		})
+	refused, drawErr := s.redraw(c, dialogOf(accountUI.DialogRemoveApp), err)
+	if refused {
+		return drawErr
 	}
 
 	if err != nil {
@@ -126,18 +168,16 @@ func (s *Page) removeApp(c fiber.Ctx) error {
 //
 // Parameters:
 //   - c: the request.
-//   - kind: the form's dialog.
+//   - failed: the form's dialog, drawn again after a refusal.
 //   - codes: the new codes.
 //   - err: the form's failure, or nil.
 //
 // Returns:
 //   - error: a failed statement, or a failure to draw the page.
-func (s *Page) drawCodes(c fiber.Ctx, kind string, codes []secret.Secret, err error) error {
-	message := refusalOf(err)
-	if message != "" {
-		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: nil, created: nil, dialog: dialogOf(kind, message), notice: "", err: "",
-		})
+func (s *Page) drawCodes(c fiber.Ctx, failed *accountUI.FactorDialog, codes []secret.Secret, err error) error {
+	refused, drawErr := s.redraw(c, failed, err)
+	if refused {
+		return drawErr
 	}
 
 	if err != nil {
@@ -151,9 +191,11 @@ func (s *Page) drawCodes(c fiber.Ctx, kind string, codes []secret.Secret, err er
 
 	c.Set(fiber.HeaderCacheControl, "no-store")
 
-	return s.draw(c, fiber.StatusOK, &outcome{form: nil, created: nil, dialog: &accountUI.FactorDialog{
-		Kind: accountUI.DialogCodes, URI: "", Key: "", Error: "", Codes: shown, Required: false,
-	}, notice: "", err: ""})
+	codesDialog := dialogOf(accountUI.DialogCodes)
+
+	codesDialog.Codes = shown
+
+	return s.draw(c, fiber.StatusOK, &outcome{form: nil, created: nil, dialog: codesDialog, notice: "", err: ""})
 }
 
 // openDialog completes the dialog the page asked for. A dialog the account
@@ -181,17 +223,13 @@ func (s *Page) openDialog(
 	switch dialog.Kind {
 	case accountUI.DialogCodes:
 	case accountUI.DialogNewCodes:
-		if !card.App {
-			return nil, nil //nolint:nilnil // New codes need an app.
+		if !card.Enabled {
+			return nil, nil //nolint:nilnil // New codes need an app or a passkey.
 		}
-	case accountUI.DialogAddApp:
-		dialog, err = s.withKey(c.Context(), subject, dialog, card)
-	case accountUI.DialogRemoveApp:
-		if !card.App {
-			return nil, nil //nolint:nilnil // There is no app to remove.
-		}
-
-		dialog.Required, err = s.deps.Accounts.RequiresApp(c.Context(), subject)
+	case accountUI.DialogAddApp, accountUI.DialogRemoveApp:
+		dialog, err = s.appDialog(c.Context(), subject, card, dialog)
+	case accountUI.DialogAddPasskey, accountUI.DialogRenamePasskey, accountUI.DialogRemovePasskey:
+		dialog, err = s.passkeyDialog(c.Context(), subject, card, dialog)
 	default:
 		return nil, nil //nolint:nilnil // An unknown dialog opens nothing.
 	}
@@ -231,9 +269,90 @@ func (s *Page) secondFactor(
 		return nil, fmt.Errorf("read the second factor: %w", err)
 	}
 
+	passkeys, err := s.deps.Factors.Passkeys(ctx, subject)
+	if err != nil {
+		return nil, fmt.Errorf("read the passkeys: %w", err)
+	}
+
 	return &accountUI.SecondFactor{
-		SecondFactor: credentials.SecondFactor(&status, preferences), Available: s.deps.Factors.Available(),
+		SecondFactor: credentials.SecondFactor(&status, preferences), Passkeys: passkeyRows(passkeys, preferences),
+		Available: s.deps.Factors.Available(), PasskeysAvailable: s.deps.Factors.PasskeysAvailable(),
 	}, nil
+}
+
+// appDialog completes the app's dialog. Adding one shows its key. Removing
+// it says what else the account keeps.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the caller.
+//   - card: the caller's second factors.
+//   - dialog: the dialog asked for.
+//
+// Returns:
+//   - *accountUI.FactorDialog: the dialog, or nil.
+//   - error: a failed query or statement.
+func (s *Page) appDialog(
+	ctx context.Context, subject string, card *accountUI.SecondFactor, dialog *accountUI.FactorDialog,
+) (*accountUI.FactorDialog, error) {
+	if dialog.Kind == accountUI.DialogAddApp {
+		return s.withKey(ctx, subject, dialog, card)
+	}
+
+	if !card.App {
+		return nil, nil //nolint:nilnil // There is no app to remove.
+	}
+
+	dialog.KeepsCodes = len(card.Passkeys) > 0
+
+	return s.withRequired(ctx, subject, dialog)
+}
+
+// redraw draws a form's dialog again after a refusal, with the reason.
+//
+// Parameters:
+//   - c: the request.
+//   - failed: the form's dialog.
+//   - err: the form's failure, or nil.
+//
+// Returns:
+//   - bool: true when err was a refusal the dialog explains.
+//   - error: a failure to draw the page.
+func (s *Page) redraw(c fiber.Ctx, failed *accountUI.FactorDialog, err error) (bool, error) {
+	message := refusalOf(err)
+	if message == "" {
+		return false, nil
+	}
+
+	failed.Error = message
+
+	return true, s.draw(c, fiber.StatusBadRequest, &outcome{
+		form: nil, created: nil, dialog: failed, notice: "", err: "",
+	})
+}
+
+// withRequired says in a removal's dialog whether the account must have a
+// second factor.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the caller.
+//   - dialog: the removal's dialog.
+//
+// Returns:
+//   - *accountUI.FactorDialog: the dialog.
+//   - error: a failed query.
+func (s *Page) withRequired(
+	ctx context.Context, subject string, dialog *accountUI.FactorDialog,
+) (*accountUI.FactorDialog, error) {
+	required, err := s.deps.Accounts.RequiresApp(ctx, subject)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // The caller wraps it.
+	}
+
+	dialog.Required = required
+
+	return dialog, nil
 }
 
 // withKey adds the key of the app to add to its dialog. An account with an
@@ -290,10 +409,11 @@ func refusalOf(err error) string {
 //
 // Parameters:
 //   - kind: the dialog, such as [accountUI.DialogRemoveApp].
-//   - message: why its form was refused, or "".
 //
 // Returns:
 //   - *accountUI.FactorDialog: the dialog.
-func dialogOf(kind, message string) *accountUI.FactorDialog {
-	return &accountUI.FactorDialog{Kind: kind, URI: "", Key: "", Error: message, Codes: nil, Required: false}
+func dialogOf(kind string) *accountUI.FactorDialog {
+	return &accountUI.FactorDialog{
+		Kind: kind, URI: "", Key: "", Error: "", Codes: nil, Passkey: nil, Required: false, KeepsCodes: false,
+	}
 }

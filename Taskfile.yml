@@ -34,6 +34,8 @@ vars:
   TAILWIND: bin/tools/tailwindcss-v{{.TAILWIND_VERSION}}
   HTMX_VERSION: 4.0.0
   HTMX_SHA256: 858d5fb806ed3003704bc9c9a7fc7aad15213dcfc78c5b78b005fff4211ce57c
+  SIMPLEWEBAUTHN_VERSION: 14.0.0
+  SIMPLEWEBAUTHN_SHA256: 4b811631f0a377ca7fd9363e65e5e8b747657108a47cffcf881dcfc1c06cd9c4
   UI: internal/web/ui
   ASSETS: internal/web/assets/static
 
@@ -116,6 +118,18 @@ tasks:
           "https://github.com/bigskysoftware/htmx/releases/download/v{{.HTMX_VERSION}}/htmx-{{.HTMX_VERSION}}-dist.zip"
         echo "{{.HTMX_SHA256}}  $work/htmx.zip" | shasum -a 256 -c - >/dev/null
         unzip -q -o -j "$work/htmx.zip" dist/htmx.min.js dist/ext/hx-sse.min.js -d {{.ASSETS}}
+
+  vendor:webauthn:
+    desc: "Vendor the SimpleWebAuthn browser bundle from the pinned npm release and check its SHA-256"
+    cmds:
+      - |
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        curl -fsSL -o "$work/browser.tgz" \
+          "https://registry.npmjs.org/@simplewebauthn/browser/-/browser-{{.SIMPLEWEBAUTHN_VERSION}}.tgz"
+        echo "{{.SIMPLEWEBAUTHN_SHA256}}  $work/browser.tgz" | shasum -a 256 -c - >/dev/null
+        tar -xzf "$work/browser.tgz" -C "$work" package/dist/bundle/index.umd.min.js
+        cp "$work/package/dist/bundle/index.umd.min.js" {{.ASSETS}}/simplewebauthn.umd.min.js
 
   vet:
     desc: "Run go vet"

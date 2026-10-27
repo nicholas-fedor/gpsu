@@ -18,6 +18,7 @@ task modernize      # fails when go fix would change code, and FIX=true applies 
 task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
+task vendor:webauthn # vendor the SimpleWebAuthn browser bundle from the pinned npm release
 task docs           # regenerate the CLI reference under docs/content/usage/cli-reference
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
@@ -34,7 +35,7 @@ Never edit mockery output. Regenerate it with `task mocks` and commit everything
 
 Never edit `docs/content/usage/cli-reference`. `tools/docgen` writes it from the command tree with `task docs`. Commit what it writes. `TestReferenceIsCurrent` fails when a command's help changed without it.
 
-The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. htmx is the only JavaScript. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
+The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. `task vendor:webauthn` vendors the SimpleWebAuthn browser bundle the same way. htmx and SimpleWebAuthn are the only third-party JavaScript. `internal/web/assets/static/passkeys.js` is the only first-party script. It runs the browser's part of each passkey form and holds no text the user reads. Every other page works without script. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
 
 ## Test tiers
 

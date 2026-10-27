@@ -229,11 +229,14 @@ type outcome struct {
 
 // notices confirm each change after the page is drawn again.
 var notices = map[string]string{
-	"preferences": "Preferences saved.",
-	"login":       "Login revoked.",
-	"token":       "Token revoked.",
-	"password":    "Password changed. Your other logins were signed out.",
-	"app-removed": "Authenticator app removed.",
+	"preferences":     "Preferences saved.",
+	"login":           "Login revoked.",
+	"token":           "Token revoked.",
+	"password":        "Password changed. Your other logins were signed out.",
+	"app-removed":     "Authenticator app removed.",
+	"passkey-added":   "Passkey added.",
+	"passkey-renamed": "Passkey renamed.",
+	"passkey-removed": "Passkey removed.",
 }
 
 // New returns the My account page.
@@ -267,6 +270,10 @@ func (s *Page) Register(router frame.Router) {
 		router.Post("/account/second-factor", s.addApp)
 		router.Post("/account/second-factor/codes", s.newCodes)
 		router.Post("/account/second-factor/remove", s.removeApp)
+		router.Post("/account/passkeys/begin", s.beginPasskey)
+		router.Post("/account/passkeys", s.addPasskey)
+		router.Post("/account/passkeys/:id/rename", s.renamePasskey)
+		router.Post("/account/passkeys/:id/remove", s.removePasskey)
 	}
 }
 
@@ -362,7 +369,11 @@ func (s *Page) show(c fiber.Ctx) error {
 	var dialog *accountUI.FactorDialog
 
 	if kind := c.Query("dialog"); kind != "" && kind != accountUI.DialogCodes {
-		dialog = dialogOf(kind, "")
+		dialog = dialogOf(kind)
+	}
+
+	if id := c.Query("passkey"); dialog != nil && id != "" {
+		dialog.Passkey = &accountUI.PasskeyRow{ID: id, Name: "", Added: "", LastUsed: ""}
 	}
 
 	if dialog != nil {

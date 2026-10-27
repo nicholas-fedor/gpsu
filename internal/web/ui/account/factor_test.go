@@ -19,7 +19,7 @@ func TestSecondFactorCard(t *testing.T) {
 
 	view := testView()
 	view.SecondFactor = &SecondFactor{
-		Added: "10-21 08:40", LastUsed: "10-27 09:12", RecoveryCodes: "8", App: true, Available: true,
+		Added: "10-21 08:40", LastUsed: "10-27 09:12", RecoveryCodes: "8", App: true, Enabled: true, Available: true,
 	}
 
 	html := uitest.Render(t, Page(view))
@@ -75,8 +75,85 @@ func TestFactorDialogs(t *testing.T) {
 	view.Dialog = &FactorDialog{Kind: DialogRemoveApp, URI: "", Key: "", Error: "", Codes: nil, Required: true}
 	html = uitest.Render(t, Page(view))
 	assert.Contains(t, html, `action="/account/second-factor/remove"`)
-	assert.Contains(t, html, "You'll add a new app at your next sign-in.")
+	assert.Contains(t, html, "You'll add a new app or passkey at your next sign-in.")
 
 	view.Dialog.Required = false
 	assert.NotContains(t, uitest.Render(t, Page(view)), "next sign-in")
+}
+
+// TestPasskeysCard covers the Passkeys card. Each passkey shows with its
+// links. An unused one says so. Without passkeys there is an empty state.
+// A browser without WebAuthn hides the button that adds one. Without a host
+// name the card says why passkeys are missing.
+func TestPasskeysCard(t *testing.T) {
+	t.Parallel()
+
+	view := testView()
+	view.SecondFactor = &SecondFactor{
+		Passkeys: []PasskeyRow{
+			{ID: "YQ", Name: "Laptop", Added: "10-21 08:40", LastUsed: "10-27 10:41"},
+			{ID: "Yg", Name: "Phone", Added: "10-24 09:00", LastUsed: ""},
+		},
+		Enabled: true, Available: true, PasskeysAvailable: true,
+	}
+
+	html := uitest.Render(t, Page(view))
+	for _, part := range []string{
+		"Laptop", "used 10-27 10:41", "never used", `href="/account?dialog=rename-passkey&amp;passkey=YQ"`,
+		`href="/account?dialog=remove-passkey&amp;passkey=Yg"`, `data-passkey-needs`, "Add passkey",
+	} {
+		assert.Contains(t, html, part)
+	}
+
+	view.SecondFactor.Passkeys = nil
+	assert.Contains(t, uitest.Render(t, Page(view)), "No passkeys yet.")
+
+	view.SecondFactor.PasskeysAvailable = false
+	html = uitest.Render(t, Page(view))
+	assert.Contains(t, html, "Passkeys need gpsu's public URL to name a host, not an IP address.")
+	assert.NotContains(t, html, "Add passkey")
+
+	view.SecondFactor.Available = false
+	assert.NotContains(t, uitest.Render(t, Page(view)), "passkeys-title", "no seal key, no passkeys card")
+}
+
+// TestPasskeyDialogs covers the passkey dialogs. The add form runs the
+// passkey script with its begin path and keeps a refused name. The rename
+// form keeps the passkey's name. Removing the last factor warns about the
+// codes. Removing the app with a passkey left keeps them.
+func TestPasskeyDialogs(t *testing.T) {
+	t.Parallel()
+
+	view := testView()
+	view.Dialog = &FactorDialog{
+		Kind: DialogAddPasskey, Error: "Enter a name of 1 to 64 characters.",
+		Passkey: &PasskeyRow{ID: "", Name: "Work laptop", Added: "", LastUsed: ""},
+	}
+
+	html := uitest.Render(t, Page(view))
+	for _, part := range []string{
+		`data-passkey="register"`, `data-passkey-begin="/account/passkeys/begin"`, `name="response"`,
+		`data-passkey-error hidden`, `name="name" value="Work laptop"`, `name="current"`,
+		"Enter a name of 1 to 64 characters.",
+	} {
+		assert.Contains(t, html, part)
+	}
+
+	view.Dialog = &FactorDialog{Kind: DialogRenamePasskey, Passkey: &PasskeyRow{ID: "YQ", Name: "Laptop"}}
+	html = uitest.Render(t, Page(view))
+	assert.Contains(t, html, `action="/account/passkeys/YQ/rename"`)
+	assert.Contains(t, html, `name="name" value="Laptop"`)
+
+	view.Dialog = &FactorDialog{Kind: DialogRemovePasskey, Passkey: &PasskeyRow{ID: "YQ", Name: "Laptop"}}
+	html = uitest.Render(t, Page(view))
+	assert.Contains(t, html, "Remove Laptop?")
+	assert.Contains(t, html, `action="/account/passkeys/YQ/remove"`)
+	assert.Contains(t, html, "Your recovery codes stop working too.")
+	assert.Contains(t, html, `text-critical-text hover:bg-critical-soft">Remove passkey</button>`, "removal is critical")
+
+	view.Dialog.KeepsCodes = true
+	assert.NotContains(t, uitest.Render(t, Page(view)), "recovery codes stop working")
+
+	view.Dialog = &FactorDialog{Kind: DialogRemoveApp, KeepsCodes: true}
+	assert.Contains(t, uitest.Render(t, Page(view)), "Your passkeys still sign you in.")
 }

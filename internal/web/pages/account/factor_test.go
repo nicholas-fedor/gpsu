@@ -21,7 +21,7 @@ import (
 )
 
 // newFactorFixture returns the page for an operator with a local password.
-// Their authenticator app is added or not.
+// Their authenticator app is added or not. They have no passkey.
 //
 // Parameters:
 //   - t: the test.
@@ -34,19 +34,43 @@ import (
 func newFactorFixture(t *testing.T, app bool) (*fixture, *mocks.MockAccounts, *mocks.MockFactors) {
 	t.Helper()
 
+	return newPasskeyFixture(t, app, nil)
+}
+
+// newPasskeyFixture returns the page for an operator with a local password,
+// an app or none, and passkeys.
+//
+// Parameters:
+//   - t: the test.
+//   - app: whether the operator has an app.
+//   - passkeys: the operator's passkeys.
+//
+// Returns:
+//   - *fixture: the fixture.
+//   - *mocks.MockAccounts: the local accounts.
+//   - *mocks.MockFactors: the second factors.
+func newPasskeyFixture(
+	t *testing.T, app bool, passkeys []factors.Passkey,
+) (*fixture, *mocks.MockAccounts, *mocks.MockFactors) {
+	t.Helper()
+
 	local := mocks.NewMockAccounts(t)
 	local.EXPECT().Kind(mock.Anything, mock.Anything).Return(accounts.KindPassword, nil).Maybe()
 
 	added := time.Date(2026, time.October, 21, 8, 40, 0, 0, time.UTC)
-	status := factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: false}
+	status := factors.Status{
+		Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, Passkeys: len(passkeys), App: false,
+	}
 
 	if app {
-		status = factors.Status{Added: added, LastUsed: time.Time{}, RecoveryCodes: 8, App: true}
+		status.Added, status.RecoveryCodes, status.App = added, 8, true
 	}
 
 	seconds := mocks.NewMockFactors(t)
 	seconds.EXPECT().Status(mock.Anything, "operator").Return(status, nil).Maybe()
+	seconds.EXPECT().Passkeys(mock.Anything, "operator").Return(passkeys, nil).Maybe()
 	seconds.EXPECT().Available().Return(true).Maybe()
+	seconds.EXPECT().PasskeysAvailable().Return(true).Maybe()
 
 	return newFixtureWith(t, auth.RoleOperator, local, seconds), local, seconds
 }
@@ -147,7 +171,7 @@ func TestRemoveAppDialog(t *testing.T) {
 	local.EXPECT().RequiresApp(mock.Anything, "operator").Return(true, nil)
 
 	reply := h.page.Get(t, "/account?dialog=remove-app")
-	assert.Contains(t, reply.Body, "You'll add a new app at your next sign-in.")
+	assert.Contains(t, reply.Body, "You'll add a new app or passkey at your next sign-in.")
 	assert.Contains(t, reply.Body, `action="/account/second-factor/remove"`)
 
 	local.EXPECT().RemoveApp(mock.Anything, "operator", "000000").

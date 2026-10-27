@@ -194,3 +194,33 @@ func TestRemoveUserApp(t *testing.T) {
 	require.ErrorIs(t, service.RemoveUserApp(t.Context(), "local:admin", "local:admin"), ErrOwnApp)
 	require.ErrorIs(t, newService(t).RemoveUserApp(t.Context(), "local:admin", "local:sam"), ErrNotManaged)
 }
+
+// TestPasskeyChanges covers adding and removing a passkey from My account.
+// Adding checks the password first. Removing checks a code first.
+func TestPasskeyChanges(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+
+	seconds := mocks.NewMockFactors(t)
+	seconds.EXPECT().Status(mock.Anything, "local:admin").
+		Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: false}, nil).Maybe()
+	seconds.EXPECT().Available().Return(false).Maybe()
+	seconds.EXPECT().AddPasskey(mock.Anything, "local:admin", "Laptop", []byte("s"), []byte("r")).
+		Return([]secret.Secret{"K7QF2-MXR9W"}, nil).Once()
+	seconds.EXPECT().Verify(mock.Anything, "local:admin", "000000").Return("", factors.ErrCode)
+	seconds.EXPECT().Verify(mock.Anything, "local:admin", "123456").Return(factors.UsedApp, nil)
+	seconds.EXPECT().RemovePasskey(mock.Anything, "local:admin", "local:admin", []byte("a")).Return(nil).Once()
+
+	service.factors = seconds
+
+	_, err := service.AddPasskey(t.Context(), "local:admin", "wrong", "Laptop", []byte("s"), []byte("r"))
+	require.ErrorIs(t, err, ErrCurrent)
+
+	codes, err := service.AddPasskey(t.Context(), "local:admin", rightPassword, "Laptop", []byte("s"), []byte("r"))
+	require.NoError(t, err)
+	assert.Equal(t, []secret.Secret{"K7QF2-MXR9W"}, codes)
+
+	require.ErrorIs(t, service.RemovePasskey(t.Context(), "local:admin", []byte("a"), "000000"), factors.ErrCode)
+	require.NoError(t, service.RemovePasskey(t.Context(), "local:admin", []byte("a"), "123456"))
+}

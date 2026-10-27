@@ -9,10 +9,13 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/extractors"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
@@ -28,7 +31,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 )
 
-// Harness serves pages to one signed-in caller.
+// Harness serves pages to one signed-in caller. Its requests share one
+// browser session, as a browser's would.
 type Harness struct {
 	// App serves the pages.
 	App *fiber.App
@@ -45,8 +49,14 @@ type Harness struct {
 	// Configs holds Server's configuration.
 	Configs control.Configs
 
+	// cookies are the browser's cookies by name.
+	cookies map[string]string
+
 	// Caller is who every request comes from.
 	Caller users.Caller
+
+	// mu guards cookies.
+	mu sync.Mutex
 }
 
 // Reply is a response with its body read.
@@ -77,6 +87,9 @@ const (
 
 	// timeout bounds one request.
 	timeout = 10 * time.Second
+
+	// sessionCookie names the browser session's cookie.
+	sessionCookie = "session"
 )
 
 // Config returns Server's configuration. Its three-point curve hands off at
@@ -143,7 +156,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 	t.Helper()
 
 	harness := &Harness{
-		App: fiber.New(), Users: mocks.NewMockUsers(t),
+		App: fiber.New(), Users: mocks.NewMockUsers(t), cookies: map[string]string{}, mu: sync.Mutex{},
 		Hub:   live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Observe: false}}),
 		Frame: nil, Configs: control.Configs{Server: Config()},
 		Caller: users.Caller{
@@ -164,6 +177,8 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		Readings:     control.Readings{CPUs: nil, Inlet: 0, Exhaust: 0, HasInlet: false, HasExhaust: false},
 		ReadDuration: 0, Sent: false, Observe: false,
 	})
+	harness.App.Use(session.New(session.Config{Extractor: extractors.FromCookie(sessionCookie)}))
+
 	harness.Users.EXPECT().Preferences(mock.Anything, string(role)).Return(users.DefaultPreferences(), nil).Maybe()
 
 	themes := mocks.NewMockThemes(t)
@@ -246,10 +261,27 @@ func (h *Harness) Router() frame.Router {
 func (h *Harness) Send(t *testing.T, request *http.Request) Reply {
 	t.Helper()
 
+	h.mu.Lock()
+
+	for name, value := range h.cookies {
+		//nolint:exhaustruct_v5,gosec // A request cookie carries only its name and value.
+		request.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+
+	h.mu.Unlock()
+
 	response, err := h.App.Test(request, fiber.TestConfig{Timeout: timeout})
 	require.NoError(t, err)
 
 	defer response.Body.Close()
+
+	h.mu.Lock()
+
+	for _, cookie := range response.Cookies() {
+		h.cookies[cookie.Name] = cookie.Value
+	}
+
+	h.mu.Unlock()
 
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)

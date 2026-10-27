@@ -107,6 +107,7 @@ func Stamp(at time.Time, preferences *users.Preferences) string {
 func SecondFactor(status *factors.Status, preferences *users.Preferences) ui.SecondFactor {
 	factor := ui.SecondFactor{
 		Added: "", LastUsed: "never", RecoveryCodes: strconv.Itoa(status.RecoveryCodes), App: status.App,
+		Enabled: status.Enabled(),
 	}
 
 	if status.App {

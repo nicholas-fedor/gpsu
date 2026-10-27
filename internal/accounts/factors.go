@@ -45,6 +45,34 @@ type Factors interface {
 	//   - error: [factors.ErrNoFactor], or a failed query or statement.
 	NewRecoveryCodes(ctx context.Context, subject string) ([]secret.Secret, error)
 
+	// AddPasskey adds the passkey a registration made.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - name: what the user calls the passkey.
+	//   - session: the ceremony's session.
+	//   - response: the browser's registration response, as JSON.
+	//
+	// Returns:
+	//   - []secret.Secret: new recovery codes, or nil.
+	//   - error: [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	AddPasskey(ctx context.Context, subject, name string, session, response []byte) ([]secret.Secret, error)
+
+	// RemovePasskey deletes one of an account's passkeys.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who removes it.
+	//   - subject: the account's user.
+	//   - id: the credential ID.
+	//
+	// Returns:
+	//   - error: a not found error for a passkey the account lacks, or a
+	//     failed statement.
+	RemovePasskey(ctx context.Context, actor, subject string, id []byte) error
+
 	// Remove deletes an account's app, passkeys, and recovery codes.
 	//
 	// Parameters:
@@ -126,20 +154,45 @@ const (
 func (s *Service) AddApp(ctx context.Context, subject string, current secret.Secret, code string) (
 	[]secret.Secret, error,
 ) {
-	if s.factors == nil {
-		return nil, ErrNotManaged
-	}
-
-	_, err := s.SignIn(ctx, Username(subject), current)
-	if errors.Is(err, ErrRefused) {
-		return nil, ErrCurrent
-	}
-
+	err := s.checkPassword(ctx, subject, current)
 	if err != nil {
 		return nil, err
 	}
 
 	codes, err := s.factors.Confirm(ctx, subject, code)
+	if err != nil {
+		return nil, wrap(err)
+	}
+
+	return codes, nil
+}
+
+// AddPasskey adds the passkey a registration made to a user's own account.
+// It checks the current password first, like a password change.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - current: the current password.
+//   - name: what the user calls the passkey.
+//   - session: the ceremony's session.
+//   - response: the browser's registration response, as JSON.
+//
+// Returns:
+//   - []secret.Secret: new recovery codes, or nil when the account keeps
+//     its own.
+//   - error: [ErrNotManaged], [ErrCurrent], an [*ThrottledError],
+//     [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed query or
+//     statement.
+func (s *Service) AddPasskey(
+	ctx context.Context, subject string, current secret.Secret, name string, session, response []byte,
+) ([]secret.Secret, error) {
+	err := s.checkPassword(ctx, subject, current)
+	if err != nil {
+		return nil, err
+	}
+
+	codes, err := s.factors.AddPasskey(ctx, subject, name, session, response)
 	if err != nil {
 		return nil, wrap(err)
 	}
@@ -229,6 +282,27 @@ func (s *Service) RemoveApp(ctx context.Context, subject, code string) error {
 	}
 
 	return wrap(s.factors.RemoveApp(ctx, subject, subject))
+}
+
+// RemovePasskey removes one of a user's own passkeys. It checks a code from
+// the app or a recovery code first.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - id: the passkey's credential ID.
+//   - code: a code from the app or a recovery code.
+//
+// Returns:
+//   - error: [ErrNotManaged], what [Service.VerifyCode] returns, a not
+//     found error for a passkey the account lacks, or a failed statement.
+func (s *Service) RemovePasskey(ctx context.Context, subject string, id []byte, code string) error {
+	_, err := s.VerifyCode(ctx, subject, code)
+	if err != nil {
+		return err
+	}
+
+	return wrap(s.factors.RemovePasskey(ctx, subject, subject, id))
 }
 
 // RemoveUserApp removes another user's authenticator app and recovery
@@ -333,4 +407,28 @@ func (s *Service) VerifyCode(ctx context.Context, subject, typed string) (factor
 	s.throttle.forget(name)
 
 	return used, nil
+}
+
+// checkPassword checks a user's current password before a change to their
+// second factors. Wrong passwords count toward the username's throttle.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - current: the current password.
+//
+// Returns:
+//   - error: [ErrNotManaged] without second factors, [ErrCurrent], an
+//     [*ThrottledError], or a failed query.
+func (s *Service) checkPassword(ctx context.Context, subject string, current secret.Secret) error {
+	if s.factors == nil {
+		return ErrNotManaged
+	}
+
+	_, err := s.SignIn(ctx, Username(subject), current)
+	if errors.Is(err, ErrRefused) {
+		return ErrCurrent
+	}
+
+	return err
 }

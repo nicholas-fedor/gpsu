@@ -203,6 +203,98 @@ func (_c *MockAccounts_AddApp_Call) RunAndReturn(run func(ctx context.Context, s
 	return _c
 }
 
+// AddPasskey provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) AddPasskey(ctx context.Context, subject string, current secret.Secret, name string, session []byte, response []byte) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject, current, name, session, response)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddPasskey")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, secret.Secret, string, []byte, []byte) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject, current, name, session, response)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, secret.Secret, string, []byte, []byte) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject, current, name, session, response)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, secret.Secret, string, []byte, []byte) error); ok {
+		r1 = returnFunc(ctx, subject, current, name, session, response)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccounts_AddPasskey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddPasskey'
+type MockAccounts_AddPasskey_Call struct {
+	*mock.Call
+}
+
+// AddPasskey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - current secret.Secret
+//   - name string
+//   - session []byte
+//   - response []byte
+func (_e *MockAccounts_Expecter) AddPasskey(ctx any, subject any, current any, name any, session any, response any) *MockAccounts_AddPasskey_Call {
+	return &MockAccounts_AddPasskey_Call{Call: _e.mock.On("AddPasskey", ctx, subject, current, name, session, response)}
+}
+
+func (_c *MockAccounts_AddPasskey_Call) Run(run func(ctx context.Context, subject string, current secret.Secret, name string, session []byte, response []byte)) *MockAccounts_AddPasskey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 secret.Secret
+		if args[2] != nil {
+			arg2 = args[2].(secret.Secret)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 []byte
+		if args[4] != nil {
+			arg4 = args[4].([]byte)
+		}
+		var arg5 []byte
+		if args[5] != nil {
+			arg5 = args[5].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_AddPasskey_Call) Return(secrets []secret.Secret, err error) *MockAccounts_AddPasskey_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockAccounts_AddPasskey_Call) RunAndReturn(run func(ctx context.Context, subject string, current secret.Secret, name string, session []byte, response []byte) ([]secret.Secret, error)) *MockAccounts_AddPasskey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ChangePassword provides a mock function for the type MockAccounts
 func (_mock *MockAccounts) ChangePassword(ctx context.Context, subject string, loginID string, change *accounts.Password) error {
 	ret := _mock.Called(ctx, subject, loginID, change)
@@ -533,6 +625,75 @@ func (_c *MockAccounts_RemoveApp_Call) Return(err error) *MockAccounts_RemoveApp
 }
 
 func (_c *MockAccounts_RemoveApp_Call) RunAndReturn(run func(ctx context.Context, subject string, code string) error) *MockAccounts_RemoveApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemovePasskey provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RemovePasskey(ctx context.Context, subject string, id []byte, code string) error {
+	ret := _mock.Called(ctx, subject, id, code)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemovePasskey")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte, string) error); ok {
+		r0 = returnFunc(ctx, subject, id, code)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAccounts_RemovePasskey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemovePasskey'
+type MockAccounts_RemovePasskey_Call struct {
+	*mock.Call
+}
+
+// RemovePasskey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - id []byte
+//   - code string
+func (_e *MockAccounts_Expecter) RemovePasskey(ctx any, subject any, id any, code any) *MockAccounts_RemovePasskey_Call {
+	return &MockAccounts_RemovePasskey_Call{Call: _e.mock.On("RemovePasskey", ctx, subject, id, code)}
+}
+
+func (_c *MockAccounts_RemovePasskey_Call) Run(run func(ctx context.Context, subject string, id []byte, code string)) *MockAccounts_RemovePasskey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_RemovePasskey_Call) Return(err error) *MockAccounts_RemovePasskey_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAccounts_RemovePasskey_Call) RunAndReturn(run func(ctx context.Context, subject string, id []byte, code string) error) *MockAccounts_RemovePasskey_Call {
 	_c.Call.Return(run)
 	return _c
 }

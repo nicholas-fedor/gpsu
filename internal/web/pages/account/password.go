@@ -35,6 +35,26 @@ type Accounts interface {
 	//     statement.
 	AddApp(ctx context.Context, subject string, current secret.Secret, code string) ([]secret.Secret, error)
 
+	// AddPasskey adds the passkey a registration made to a user's own
+	// account.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - current: the current password.
+	//   - name: what the user calls the passkey.
+	//   - session: the ceremony's session.
+	//   - response: the browser's registration response, as JSON.
+	//
+	// Returns:
+	//   - []secret.Secret: new recovery codes, or nil.
+	//   - error: [accounts.ErrCurrent], an [*accounts.ThrottledError],
+	//     [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed query or
+	//     statement.
+	AddPasskey(
+		ctx context.Context, subject string, current secret.Secret, name string, session, response []byte,
+	) ([]secret.Secret, error)
+
 	// NewRecoveryCodes replaces a user's own recovery codes after a code.
 	//
 	// Parameters:
@@ -59,6 +79,19 @@ type Accounts interface {
 	//   - error: [factors.ErrCode], an [*accounts.ThrottledError], or a
 	//     failed statement.
 	RemoveApp(ctx context.Context, subject, code string) error
+
+	// RemovePasskey removes one of a user's own passkeys after a code.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - id: the passkey's credential ID.
+	//   - code: a code from the app or a recovery code.
+	//
+	// Returns:
+	//   - error: [factors.ErrCode], an [*accounts.ThrottledError], a not
+	//     found error for a passkey the user lacks, or a failed statement.
+	RemovePasskey(ctx context.Context, subject string, id []byte, code string) error
 
 	// RequiresApp reports whether an account must have an authenticator
 	// app.

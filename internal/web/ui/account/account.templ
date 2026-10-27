@@ -55,6 +55,9 @@ templ Page(view View) {
 			}
 			if view.SecondFactor != nil {
 				@secondFactorCard(*view.SecondFactor)
+				if view.SecondFactor.Available {
+					@passkeysCard(*view.SecondFactor)
+				}
 			}
 		</aside>
 	</div>
