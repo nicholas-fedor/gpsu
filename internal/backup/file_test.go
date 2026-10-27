@@ -17,7 +17,7 @@ import (
 )
 
 // testFile returns a backup of one of each thing it holds. That is a user,
-// local account, setting, theme, preference, dashboard, token, and curve
+// local account, its second factors, setting, theme, preference, dashboard, token, and curve
 // revision.
 //
 // Returns:
@@ -33,8 +33,12 @@ func testFile() File {
 				Created: at, Changed: at, Subject: "local:riley", Username: "riley", CreatedBy: "nick",
 				PasswordHash: "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$a2V5",
 			}},
-			Preferences: []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
-			Settings:    []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
+			TOTPFactors: []store.TOTPFactor{{
+				Created: at, Confirmed: at, Subject: "local:riley", KeyID: "k1", SealedSecret: []byte{3}, LastStep: 9,
+			}},
+			RecoveryCodes: []store.RecoveryCode{{Created: at, Subject: "local:riley", Hash: []byte{4}}},
+			Preferences:   []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
+			Settings:      []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
 			Themes: []store.Theme{{
 				Created: at, Updated: at, ID: "ops-night", Name: "Ops Night", Source: "added", Document: "{}",
 				CreatedBy: "nick", UpdatedBy: "nick",

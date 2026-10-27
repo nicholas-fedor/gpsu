@@ -20,6 +20,14 @@ type wire struct {
 	// hash. A backup made before gpsu kept them has none.
 	Accounts []wireAccount `json:"accounts,omitempty"`
 
+	// TOTPFactors are every local account's authenticator app with its
+	// encrypted secret. A backup made before gpsu kept them has none.
+	TOTPFactors []wireTOTP `json:"totpFactors,omitempty"`
+
+	// RecoveryCodes are every unused recovery code's hash. A backup made
+	// before gpsu kept them has none.
+	RecoveryCodes []wireRecoveryCode `json:"recoveryCodes,omitempty"`
+
 	// Preferences are each user's preferences.
 	Preferences []wirePreference `json:"preferences"`
 
@@ -235,6 +243,42 @@ type wireAccount struct {
 	PasswordHash string `json:"passwordHash"`
 }
 
+// wireTOTP is a local account's authenticator app in a backup file.
+type wireTOTP struct {
+	// Created is when the secret was made.
+	Created time.Time `json:"created"`
+
+	// Confirmed is when the user confirmed the app, or the zero time.
+	Confirmed time.Time `json:"confirmed"`
+
+	// LastUsed is when a code was last used, or the zero time.
+	LastUsed time.Time `json:"lastUsed"`
+
+	// Subject is the account's user.
+	Subject string `json:"subject"`
+
+	// KeyID names the seal key that encrypted the secret.
+	KeyID string `json:"keyID"` //nolint:tagliatelle // "ID" is an initialism.
+
+	// SealedSecret is the encrypted secret.
+	SealedSecret []byte `json:"sealedSecret"`
+
+	// LastStep is the last TOTP step used.
+	LastStep uint64 `json:"lastStep"`
+}
+
+// wireRecoveryCode is one unused recovery code's hash in a backup file.
+type wireRecoveryCode struct {
+	// Created is when it was made.
+	Created time.Time `json:"created"`
+
+	// Subject is the account's user.
+	Subject string `json:"subject"`
+
+	// Hash is the SHA-256 of the code.
+	Hash []byte `json:"hash"`
+}
+
 // wireTheme is a theme an admin added or imported, in a backup file.
 type wireTheme struct {
 	// Created is when it was added.
@@ -300,6 +344,9 @@ func wireOf(file *File) wire {
 		Header:      file.header,
 		Users:       convert(state.Users, func(user store.User) wireUser { return wireUser(user) }),
 		Accounts:    convert(state.Accounts, func(account store.Account) wireAccount { return wireAccount(account) }),
+		TOTPFactors: convert(state.TOTPFactors, func(factor store.TOTPFactor) wireTOTP { return wireTOTP(factor) }),
+		RecoveryCodes: convert(state.RecoveryCodes,
+			func(code store.RecoveryCode) wireRecoveryCode { return wireRecoveryCode(code) }),
 		Preferences: convert(state.Preferences, func(p store.Preference) wirePreference { return wirePreference(p) }),
 		Settings:    convert(state.Settings, func(setting store.Setting) wireSetting { return wireSetting(setting) }),
 		Themes:      convert(state.Themes, func(theme store.Theme) wireTheme { return wireTheme(theme) }),
@@ -341,6 +388,9 @@ func (w *wire) snapshot() store.Snapshot {
 	state := store.Snapshot{
 		Users:       convert(w.Users, func(user wireUser) store.User { return store.User(user) }),
 		Accounts:    convert(w.Accounts, func(account wireAccount) store.Account { return store.Account(account) }),
+		TOTPFactors: convert(w.TOTPFactors, func(factor wireTOTP) store.TOTPFactor { return store.TOTPFactor(factor) }),
+		RecoveryCodes: convert(w.RecoveryCodes,
+			func(code wireRecoveryCode) store.RecoveryCode { return store.RecoveryCode(code) }),
 		Preferences: convert(w.Preferences, func(p wirePreference) store.Preference { return store.Preference(p) }),
 		Settings:    convert(w.Settings, func(setting wireSetting) store.Setting { return store.Setting(setting) }),
 		Themes:      convert(w.Themes, func(theme wireTheme) store.Theme { return store.Theme(theme) }),

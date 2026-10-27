@@ -68,6 +68,7 @@ A backup includes:
 
 - users and their preferences
 - local accounts and their password hashes
+- second factors, with each authenticator app's secret encrypted and only a hash of each recovery code
 - settings
 - themes admins added
 - dashboards

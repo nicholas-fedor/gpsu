@@ -30,6 +30,13 @@ type Snapshot struct {
 	// hash. Setup links stay out.
 	Accounts []Account
 
+	// TOTPFactors are every local account's authenticator app with its
+	// encrypted secret.
+	TOTPFactors []TOTPFactor
+
+	// RecoveryCodes are every unused recovery code's hash.
+	RecoveryCodes []RecoveryCode
+
 	// Preferences are each user's preferences.
 	Preferences []Preference
 
@@ -112,13 +119,21 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	snapshot := Snapshot{
-		Users: nil, Accounts: nil, Preferences: nil, Settings: nil, Themes: nil, Dashboards: nil, Tokens: nil,
-		Curves: nil, Inventory: nil,
+		Users: nil, Accounts: nil, TOTPFactors: nil, RecoveryCodes: nil, Preferences: nil, Settings: nil, Themes: nil,
+		Dashboards: nil, Tokens: nil, Curves: nil, Inventory: nil,
 	}
-	for _, read := range []func(context.Context, *sql.Tx, *Snapshot) error{
+	reads := []func(context.Context, *sql.Tx, *Snapshot) error{
 		readUsers, readAccounts, readPreferences, readSettings, readThemes, readDashboards, readTokens, readCurves,
 		readServers,
-	} {
+	}
+
+	// A backup made before an upgrade reads the old schema. Tables a later
+	// migration adds are not there yet.
+	if s.schema >= secondFactorsSchema {
+		reads = append(reads, readSecondFactors)
+	}
+
+	for _, read := range reads {
 		err = read(ctx, tx, &snapshot)
 		if err != nil {
 			break
@@ -473,6 +488,11 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 		}
 	}
 
+	err := s.restoreSecondFactors(ctx, tx, snapshot)
+	if err != nil {
+		return err
+	}
+
 	for _, preference := range snapshot.Preferences {
 		err := s.exec(ctx, tx, `INSERT INTO preferences (subject, value, updated_ms)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
@@ -504,6 +524,101 @@ func readAccounts(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 			}
 
 			snapshot.Accounts = append(snapshot.Accounts, account)
+
+			return nil
+		})
+}
+
+// restoreSecondFactors puts back each account's authenticator app and its
+// recovery codes. An account in the backup gets the backup's recovery codes
+// in place of its own. An account the store lacks gets none.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restoreSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	for i := range snapshot.TOTPFactors {
+		factor := &snapshot.TOTPFactors[i]
+
+		err := s.exec(ctx, tx, `INSERT INTO totp_factors (`+totpColumns+`)
+			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
+			ON CONFLICT (subject) DO UPDATE SET key_id = excluded.key_id, sealed_secret = excluded.sealed_secret,
+				last_step = excluded.last_step, created_ms = excluded.created_ms,
+				confirmed_ms = excluded.confirmed_ms, last_used_ms = excluded.last_used_ms`,
+			factor.Subject, factor.KeyID, factor.SealedSecret,
+			int64(factor.LastStep), //nolint:gosec // A TOTP step fits in an int64.
+			factor.Created.UnixMilli(), unixMilliOrZero(factor.Confirmed), unixMilliOrZero(factor.LastUsed))
+		if err != nil {
+			return err
+		}
+	}
+
+	replaced := map[string]bool{}
+
+	for _, code := range snapshot.RecoveryCodes {
+		if !replaced[code.Subject] {
+			err := s.exec(ctx, tx, "DELETE FROM recovery_codes WHERE subject = $1", code.Subject)
+			if err != nil {
+				return err
+			}
+
+			replaced[code.Subject] = true
+		}
+
+		err := s.exec(ctx, tx, `INSERT INTO recovery_codes (subject, code_hash, created_ms)
+			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)`,
+			code.Subject, code.Hash, code.Created.UnixMilli())
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// readSecondFactors reads every authenticator app and recovery code into a
+// snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := readRows(ctx, tx, "SELECT "+totpColumns+" FROM totp_factors ORDER BY subject", func(row *sql.Rows) error {
+		factor, err := scanTOTP(row)
+		if err != nil {
+			return fmt.Errorf("totp: %w", err)
+		}
+
+		snapshot.TOTPFactors = append(snapshot.TOTPFactors, factor)
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	return readRows(ctx, tx, "SELECT subject, code_hash, created_ms FROM recovery_codes ORDER BY subject, code_hash",
+		func(row *sql.Rows) error {
+			var (
+				code      RecoveryCode
+				createdMS int64
+			)
+
+			err := row.Scan(&code.Subject, &code.Hash, &createdMS)
+			if err != nil {
+				return fmt.Errorf("recovery code: %w", err)
+			}
+
+			code.Created = time.UnixMilli(createdMS)
+			snapshot.RecoveryCodes = append(snapshot.RecoveryCodes, code)
 
 			return nil
 		})
