@@ -225,7 +225,6 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 		MetricsListen: "127.0.0.1:0",
 		Store: config.Store{
 			Driver: store.DriverSQLite, Path: filepath.Join(t.TempDir(), "gpsu.db"), URI: "",
-			RawRetention: time.Hour, RollupRetention: time.Hour,
 		},
 		Seal:    []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}},
 		Backups: config.Backups{Dir: filepath.Join(t.TempDir(), "backups")},

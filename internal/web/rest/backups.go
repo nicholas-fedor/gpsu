@@ -13,6 +13,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/retention"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
@@ -39,6 +41,31 @@ type BackupPlans interface {
 	// Returns:
 	//   - error: [backup.ErrInvalidPlan], or a failed statement.
 	Save(ctx context.Context, actor string, plan backup.Plan) error
+}
+
+// Retention keeps how long the history stays. [retention.Service]
+// implements it.
+type Retention interface {
+	// Retention returns the retention in force.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - [store.Retention]: the retention.
+	//   - error: a failed query.
+	Retention(ctx context.Context) (store.Retention, error)
+
+	// Save replaces the retention.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin's subject.
+	//   - kept: the retention.
+	//
+	// Returns:
+	//   - error: [retention.ErrInvalid], or a failed statement.
+	Save(ctx context.Context, actor string, kept store.Retention) error
 }
 
 // registerBackupPlan installs the routes of the backup plan.
@@ -99,4 +126,67 @@ func (s *API) putBackupPlan(c fiber.Ctx) error {
 	}
 
 	return c.JSON(plan)
+}
+
+// registerRetention installs the routes of the history's retention.
+//
+// Parameters:
+//   - v1: the group the routes go under.
+func (s *API) registerRetention(v1 fiber.Router) {
+	if s.deps.Retention == nil {
+		return
+	}
+
+	admin := authz.RequireRole(auth.RoleAdmin)
+	v1.Get("/settings/history", admin, s.getRetention)
+	v1.Put("/settings/history", admin, s.putRetention)
+}
+
+// getRetention serves the retention in force.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query.
+func (s *API) getRetention(c fiber.Ctx) error {
+	kept, err := s.deps.Retention.Retention(c.Context())
+	if err != nil {
+		return fmt.Errorf("read the history retention: %w", err)
+	}
+
+	return c.JSON(retention.TextOf(kept))
+}
+
+// putRetention replaces the retention from the request body.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for a retention that does not read or that is not a
+//     choice, or a failed statement.
+func (s *API) putRetention(c fiber.Ctx) error {
+	var text retention.Text
+
+	err := decodeStrict(c.Body(), &text)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "the body must be a history retention")
+	}
+
+	kept, err := text.Retention()
+	if err == nil {
+		err = s.deps.Retention.Save(c.Context(), authz.CallerOf(c).User.Subject, kept)
+	}
+
+	if errors.Is(err, retention.ErrInvalid) {
+		return fiber.NewError(fiber.StatusBadRequest,
+			strings.TrimPrefix(err.Error(), retention.ErrInvalid.Error()+": "))
+	}
+
+	if err != nil {
+		return fmt.Errorf("save the history retention: %w", err)
+	}
+
+	return c.JSON(retention.TextOf(kept))
 }

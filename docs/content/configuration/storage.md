@@ -48,10 +48,16 @@ Each reading records:
 
 ## Retention
 
-| Data | Setting in `store` | Default |
+Admins set how long history stays under **History** on **Settings › Backups**, or at [`/api/v1/settings/history`](/api/#history-retention).
+
+| Setting | Default | Accepts |
 | --- | --- | --- |
-| Every reading | `rawRetention` | `336h` (2 weeks) |
-| Five-minute summaries | `rollupRetention` | `9600h` (400 days) |
+| Each reading | 14 days | 1, 3, 7, 14, 30, 60, or 90 days |
+| 5-minute summaries | 400 days | 90, 180, or 400 days, or 2 or 5 years |
+
+- gpsu deletes older history within the hour.
+- Charts read the five-minute summaries for any range past each reading's limit.
+- Learning reads no further back than each reading stays.
 
 ## Backups
 

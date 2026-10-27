@@ -51,6 +51,6 @@ learning:
 | `target` | `70` | The hottest a CPU should run, in °C |
 | `margin` | `3` | How far below `target` the predicted CPU temperature must stay, in °C |
 | `step` | `2` | The most a point moves in one day, in percentage points |
-| `window` | `168h` | How far back learning looks. It can't exceed [`rawRetention`](/configuration/storage/#retention). |
+| `window` | `168h` | How far back learning looks, from `1h` to `2160h`. Learning reads no further back than [each reading stays](/configuration/storage/#retention). |
 | `minWindows` | `3` | The fewest steady windows a point needs before it moves |
 | `at` | `04:00` | When learning runs each day, in gpsu's local time zone |

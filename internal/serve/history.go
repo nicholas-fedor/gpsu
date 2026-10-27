@@ -13,13 +13,14 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // history keeps the database for the daemon's lifetime. That holds the
-// samples, the audit log, and the backup plan.
+// samples, the audit log, how long they stay, and the backup plan.
 type history struct {
 	// log records failures.
 	log control.Logger
@@ -35,6 +36,9 @@ type history struct {
 
 	// plans keeps when the daily backup runs and how many backups stay.
 	plans *backup.Planner
+
+	// kept keeps how long the history stays.
+	kept *retention.Service
 
 	// stop ends the writer.
 	stop context.CancelFunc
@@ -78,8 +82,8 @@ func openHistory(
 		return nil, fmt.Errorf("open history: %w", err)
 	}
 
-	writer := store.NewWriter(database, log,
-		store.Retention{Raw: settings.RawRetention, Rollup: settings.RollupRetention})
+	kept := retention.New(retention.Config{Store: database, Log: log, Now: now})
+	writer := store.NewWriter(database, log, kept)
 
 	registerer.MustRegister(
 		prometheus.NewCounterFunc(prometheus.CounterOpts{
@@ -95,7 +99,7 @@ func openHistory(
 	)
 
 	return &history{
-		log: log, now: now, store: database, writer: writer,
+		log: log, now: now, store: database, writer: writer, kept: kept,
 		plans: backup.NewPlanner(backup.PlannerConfig{Store: database, Audit: database, Log: log, Now: now}),
 		stop:  func() {}, done: sync.WaitGroup{}, started: false,
 	}, nil

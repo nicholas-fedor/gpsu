@@ -28,6 +28,9 @@ type Serve struct {
 	// Notifications are where gpsu sends notifications, or nil for nowhere.
 	Notifications *Notifications
 
+	// Store is the database of samples and events.
+	Store Store
+
 	// MetricsListen is the metrics and health listener's address.
 	MetricsListen string
 
@@ -44,9 +47,6 @@ type Serve struct {
 
 	// Profiling is where pprof is served. It is empty when pprof is off.
 	Profiling Profiling
-
-	// Store is the database of samples and events.
-	Store Store
 
 	// Learning is how learning proposes curves.
 	Learning Learning
@@ -69,12 +69,6 @@ type Store struct {
 
 	// URI is the PostgreSQL connection URI.
 	URI secret.Secret
-
-	// RawRetention is how long every tick's sample is kept.
-	RawRetention time.Duration
-
-	// RollupRetention is how long the five-minute summaries are kept.
-	RollupRetention time.Duration
 }
 
 // Target is one server to control. It says how to reach its BMC and how to
@@ -108,13 +102,6 @@ const (
 
 	// DefaultStorePath is the SQLite database file on the persistent volume.
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
-
-	// DefaultRawRetention keeps every tick's sample for two weeks.
-	DefaultRawRetention = 14 * 24 * time.Hour
-
-	// DefaultRollupRetention keeps the five-minute summaries for 400 days.
-	// That way a year can be compared with the one before.
-	DefaultRollupRetention = 400 * 24 * time.Hour
 )
 
 // errObservePrivilege reports a server whose session cannot send fan

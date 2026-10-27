@@ -112,6 +112,10 @@ type Deps struct {
 	// or is nil for no routes that set them.
 	BackupPlans BackupPlans
 
+	// Retention keeps how long the history stays, or is nil for no routes
+	// that set it.
+	Retention Retention
+
 	// Limits keeps the limits on signing in, or is nil for no routes that
 	// manage them.
 	Limits Limits
@@ -136,8 +140,8 @@ const Prefix = "/api/v1"
 //
 // Returns:
 //   - *API: the API.
-func New(deps Deps) *API {
-	return &API{deps: deps}
+func New(deps *Deps) *API {
+	return &API{deps: *deps}
 }
 
 // Register installs the API's routes. Each sits behind the role or capability
@@ -179,6 +183,7 @@ func (s *API) Register(v1 fiber.Router) {
 	s.registerProvider(v1)
 	s.registerLimits(v1)
 	s.registerBackupPlan(v1)
+	s.registerRetention(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

@@ -25,8 +25,9 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// RawRetention is how long raw readings are kept.
-	RawRetention time.Duration
+	// Retention says how long raw readings are kept. Older ranges read the
+	// five-minute summaries.
+	Retention store.Retentions
 }
 
 // Query asks for some series' readings.
@@ -167,7 +168,7 @@ func (s *Service) Read(ctx context.Context, policy access.Policy, query Query) (
 		return Result{}, err
 	}
 
-	result, step, err := s.window(policy, query)
+	result, step, err := s.window(ctx, policy, query)
 	if err != nil {
 		return Result{}, err
 	}
@@ -262,19 +263,26 @@ func (s *Service) checkCount(ctx context.Context, policy access.Policy, count in
 // step reaches five minutes or the raw readings are gone.
 //
 // Parameters:
+//   - ctx: cancellation.
 //   - policy: the caller's role's policy.
 //   - query: the query.
 //
 // Returns:
 //   - Result: the range, step, and source. It has no lines.
 //   - [time.Duration]: the step.
-//   - error: [ErrInvalid] for a range or points that make no sense.
-func (s *Service) window(policy access.Policy, query Query) (Result, time.Duration, error) {
+//   - error: [ErrInvalid] for a range or points that make no sense, or a
+//     failed query.
+func (s *Service) window(ctx context.Context, policy access.Policy, query Query) (Result, time.Duration, error) {
 	now := s.cfg.Now()
 
 	from, to, points, err := bounds(query, now)
 	if err != nil {
 		return Result{}, 0, err
+	}
+
+	kept, err := s.cfg.Retention.Retention(ctx)
+	if err != nil {
+		return Result{}, 0, fmt.Errorf("charts: %w", err)
 	}
 
 	if earliest := now.Add(-policy.Clamp(now.Sub(from))); from.Before(earliest) {
@@ -285,7 +293,7 @@ func (s *Service) window(policy access.Policy, query Query) (Result, time.Durati
 	}
 
 	step := max(to.Sub(from)/time.Duration(points), time.Second).Truncate(time.Second)
-	summarized := step >= summary || from.Before(now.Add(-s.cfg.RawRetention))
+	summarized := step >= summary || from.Before(now.Add(-kept.Raw))
 
 	if remainder := step % summary; summarized && remainder != 0 {
 		step += summary - remainder

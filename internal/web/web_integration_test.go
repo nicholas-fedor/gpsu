@@ -43,6 +43,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
@@ -293,6 +294,7 @@ func newSite(t *testing.T) *site {
 	tracker := status.NewTracker(time.Now)
 	tracker.Watch("r730xd", 10*time.Second)
 	plans := backup.NewPlanner(backup.PlannerConfig{Store: database, Audit: database, Log: discard{}, Now: time.Now})
+	retained := retention.New(retention.Config{Store: database, Log: discard{}, Now: time.Now})
 
 	app := web.New(&web.Deps{
 		Access: roles,
@@ -305,7 +307,7 @@ func newSite(t *testing.T) *site {
 			},
 		}),
 		Charts: charts.New(charts.Config{
-			Store: database, Access: roles, Now: time.Now, RawRetention: 14 * 24 * time.Hour,
+			Store: database, Access: roles, Now: time.Now, Retention: retained,
 		}),
 		Dashboards: dashboards.New(dashboards.Config{
 			Store: database, Access: roles, Now: time.Now, Log: discard{}, Servers: func() []string { return []string{"r730xd"} },
@@ -322,7 +324,7 @@ func newSite(t *testing.T) *site {
 		Sessions: store.NewSessions(database), Log: discard{}, Live: hub,
 		Themes: theme.New(theme.Config{Store: database, Log: discard{}, Now: time.Now}),
 		Status: status.New(status.Config{
-			Tracker: tracker, Database: database, Now: time.Now,
+			Tracker: tracker, Database: database, Now: time.Now, Retention: retained,
 			Servers: func() []status.Server { return []status.Server{{Name: "r730xd", Address: "192.0.2.120"}} },
 			Info:    status.Info{Version: "test", Driver: "sqlite", Config: "servers:\n  - name: r730xd\n"},
 		}),
@@ -332,10 +334,10 @@ func newSite(t *testing.T) *site {
 		}},
 		Backups: backup.New(backup.Config{
 			Store: database, Audit: database, Log: discard{}, Now: time.Now, Dir: t.TempDir(), Version: "test",
-			Plans: plans, Caches: []backup.Cache{roles, choices, chosen, plans},
+			Plans: plans, Caches: []backup.Cache{roles, choices, chosen, plans, retained},
 		}),
-		BackupPlans: plans,
-		PublicURL:   public, TrustedProxies: nil,
+		BackupPlans: plans, Retention: retained,
+		PublicURL: public, TrustedProxies: nil,
 	})
 
 	served := make(chan error, 1)
@@ -883,7 +885,8 @@ func TestIntegrationUsers(t *testing.T) {
 }
 
 // TestIntegrationStatus covers the Status page against the real services.
-// Admins see each BMC and the configuration file. Others are refused.
+// Admins see each BMC, the retention, and the configuration file. Others are
+// refused.
 func TestIntegrationStatus(t *testing.T) {
 	t.Parallel()
 
@@ -896,6 +899,7 @@ func TestIntegrationStatus(t *testing.T) {
 	assert.Contains(t, body, "192.0.2.120")
 	assert.Contains(t, body, "- name: r730xd")
 	assert.Contains(t, body, ">Healthy<")
+	assert.Contains(t, body, "14 days", "the retention in force")
 
 	response, _ = viewer.send(t, http.MethodGet, "/status", "", nil)
 	assert.Equal(t, http.StatusForbidden, response.StatusCode)
@@ -1140,7 +1144,9 @@ func TestIntegrationReadings(t *testing.T) {
 	t.Parallel()
 
 	site := newSite(t)
-	writer := store.NewWriter(site.store, discard{}, store.Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
+	writer := store.NewWriter(site.store, discard{}, retention.New(retention.Config{
+		Store: site.store, Log: discard{}, Now: time.Now,
+	}))
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,7 +30,6 @@ func TestLoadServeMinimal(t *testing.T) {
 		MetricsListen: DefaultMetricsListen,
 		Store: Store{
 			Driver: store.DriverSQLite, Path: DefaultStorePath, URI: "",
-			RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 		},
 		Backups: Backups{Dir: DefaultBackupDir},
 		Learning: Learning{
@@ -51,8 +49,6 @@ func TestLoadServeFull(t *testing.T) {
   listen: 127.0.0.1:9000
 store:
   path: /data/gpsu.db
-  rawRetention: 72h
-  rollupRetention: 8760h
 `,
 	}))
 	require.NoError(t, err)
@@ -60,7 +56,6 @@ store:
 	assert.Equal(t, "127.0.0.1:9000", serve.MetricsListen)
 	assert.Equal(t, Store{
 		Driver: store.DriverSQLite, Path: "/data/gpsu.db", URI: "",
-		RawRetention: 72 * time.Hour, RollupRetention: 8760 * time.Hour,
 	}, serve.Store)
 }
 
@@ -74,7 +69,6 @@ func TestLoadServeRejects(t *testing.T) {
 		config string
 	}{
 		{name: "query in store path", config: "store: {path: 'gpsu.db?mode=ro'}\n"},
-		{name: "zero retention", config: "store: {rawRetention: 0s}\n"},
 		{name: "unknown driver", config: "store: {driver: mysql}\n"},
 		{name: "sqlite with a URI file", config: "store: {uriFile: password}\n"},
 		{name: "postgres without a URI file", config: "store: {driver: postgres}\n"},

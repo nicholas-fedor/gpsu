@@ -42,7 +42,7 @@ func limitsHarness(t *testing.T, role auth.Role) (*harness, *mocks.MockLimits) {
 		return c.Next()
 	})
 
-	New(Deps{
+	New(&Deps{
 		Access: h.access, Charts: h.charts, Dashboards: h.boards, History: h.history, Overrides: h.overrides,
 		Defaults: h.defaults, Curves: h.curves, Users: h.users, Log: h.log, Live: h.hub, Limits: limits,
 	}).Register(v1)

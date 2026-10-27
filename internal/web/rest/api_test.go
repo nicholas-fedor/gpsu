@@ -124,7 +124,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 		return c.Next()
 	})
 
-	New(Deps{
+	New(&Deps{
 		Access: h.access, Charts: h.charts, Dashboards: h.boards, History: h.history, Overrides: h.overrides,
 		Defaults: h.defaults, Curves: h.curves, Users: h.users, Log: h.log, Live: h.hub,
 	}).Register(v1)
@@ -177,7 +177,7 @@ func TestProfilingRoutes(t *testing.T) {
 			return c.Next()
 		})
 
-		New(Deps{
+		New(&Deps{
 			Access: h.access, Charts: h.charts, Dashboards: h.boards, History: h.history, Overrides: h.overrides,
 			Defaults: h.defaults, Curves: h.curves, Users: h.users, Log: h.log, Live: h.hub, Profiling: true,
 		}).Register(v1)

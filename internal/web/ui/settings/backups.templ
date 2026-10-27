@@ -86,6 +86,7 @@ templ BackupsPage(view Backups) {
 		</section>
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
 			@planCard(view.Plan, view.CSRFToken)
+			@historyCard(view.History, view.CSRFToken)
 		</div>
 	</div>
 }
@@ -112,17 +113,37 @@ templ planCard(plan BackupPlan, csrf string) {
 			<input type="time" name="at" value={ plan.At } required class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
 			<span class="text-xs text-text-muted">In gpsu's time zone, { plan.Zone }.</span>
 		</label>
-		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-medium text-text-muted">{ plan.Keep.Label }</span>
-			<select name={ plan.Keep.Name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
-				for _, option := range plan.Keep.Options {
-					<option value={ option.Value } selected?={ option.Value == plan.Keep.Value }>{ option.Label }</option>
-				}
-			</select>
-			<span class="text-xs text-text-muted">Older backups are deleted.</span>
-		</label>
+		@helpedSelect(plan.Keep, "Older backups are deleted.")
 		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
 	</form>
+}
+
+// historyCard sets how long the history stays. It is its own form.
+templ historyCard(history History, csrf string) {
+	<form method="post" action="/settings/backups/history" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="history-title">
+		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+		<div class="flex flex-col gap-0.5">
+			<h2 id="history-title" class="text-base font-semibold">History</h2>
+			<p class="text-text-muted">gpsu deletes older history within the hour.</p>
+		</div>
+		@helpedSelect(history.Raw, "Charts show every reading this far back. Learning reads no further.")
+		@helpedSelect(history.Rollup, "Charts use these past each reading's limit.")
+		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+	</form>
+}
+
+// helpedSelect picks one choice from a list. Its helper text stays visible
+// under it.
+templ helpedSelect(field Field, help string) {
+	<label class="flex flex-col gap-1.5">
+		<span class="text-xs font-medium text-text-muted">{ field.Label }</span>
+		<select name={ field.Name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+			for _, option := range field.Options {
+				<option value={ option.Value } selected?={ option.Value == field.Value }>{ option.Label }</option>
+			}
+		</select>
+		<span class="text-xs text-text-muted">{ help }</span>
+	</label>
 }
 
 // review asks to confirm a restore. It says what each section would change.

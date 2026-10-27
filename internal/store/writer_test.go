@@ -23,6 +23,12 @@ type logger struct {
 	warnings chan string
 }
 
+// fixed is a retention that never changes.
+type fixed Retention
+
+// unreadable is a retention that cannot be read.
+type unreadable struct{}
+
 // errRead is a sensor read failure.
 var errRead = errors.New("read failed")
 
@@ -54,6 +60,24 @@ func (l logger) Warn(_ context.Context, msg string, _ ...any) {
 	case l.warnings <- msg:
 	default:
 	}
+}
+
+// Retention returns the retention.
+//
+// Returns:
+//   - Retention: the retention.
+//   - error: nil.
+func (f fixed) Retention(context.Context) (Retention, error) {
+	return Retention(f), nil
+}
+
+// Retention fails.
+//
+// Returns:
+//   - Retention: the zero retention.
+//   - error: a failure.
+func (unreadable) Retention(context.Context) (Retention, error) {
+	return Retention{}, errRead
 }
 
 // manualSample is a tick at timeMS that read every sensor and set 12%.
@@ -111,7 +135,7 @@ func runWriter(t *testing.T, store *Store) (*Writer, logger) {
 	t.Helper()
 
 	log := logger{warnings: make(chan string, 16)}
-	writer := NewWriter(store, log, Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
+	writer := NewWriter(store, log, fixed{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -193,7 +217,7 @@ func TestWriterDrops(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
 
 			for i := range queueSize + 2 {
 				writer.Record("r730xd", manualSample(int64(i)))
@@ -216,7 +240,7 @@ func TestWriterFails(t *testing.T) {
 			store := storeOf(t, database)
 
 			log := logger{warnings: make(chan string, 2)}
-			writer := NewWriter(store, log, Retention{Raw: time.Hour, Rollup: time.Hour})
+			writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
 
 			require.NoError(t, store.db.Close())
 			writer.Record("r730xd", manualSample(1000))
@@ -230,6 +254,24 @@ func TestWriterFails(t *testing.T) {
 			assert.Equal(t, "Writing samples failed", <-log.warnings)
 		})
 	}
+}
+
+// TestWriterKeepsUnreadRetention covers a retention that cannot be read.
+// Maintenance logs it and deletes nothing. The samples are still written.
+func TestWriterKeepsUnreadRetention(t *testing.T) {
+	t.Parallel()
+
+	store := storeOf(t, backends[0])
+	log := logger{warnings: make(chan string, 1)}
+	writer := NewWriter(store, log, unreadable{})
+	writer.Record("r730xd", manualSample(1000))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	writer.Run(ctx)
+
+	assert.Equal(t, "Reading the history retention failed. Nothing was deleted", <-log.warnings)
+	assert.Zero(t, writer.Failed())
 }
 
 // TestFlushFails covers a flush whose write fails returning the failure.
@@ -270,7 +312,7 @@ func TestWriterFinalWrite(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
 			writer.now = func() time.Time { return time.UnixMilli(0) }
 
 			writer.Record("r730xd", manualSample(1000))
@@ -297,7 +339,7 @@ func TestFlushStopped(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, Retention{Raw: time.Hour, Rollup: time.Hour})
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
 
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()

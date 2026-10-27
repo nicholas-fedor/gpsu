@@ -33,6 +33,16 @@ func TestBackupsPage(t *testing.T) {
 				Options: []Option{{Value: "7", Label: "7 backups"}, {Value: "14", Label: "14 backups"}},
 			},
 		},
+		History: History{
+			Raw: Field{
+				Name: "raw", Label: "Each reading", Tip: "", Value: "336h",
+				Options: []Option{{Value: "72h", Label: "3 days"}, {Value: "336h", Label: "14 days"}},
+			},
+			Rollup: Field{
+				Name: "rollup", Label: "5-minute summaries", Tip: "", Value: "9600h",
+				Options: []Option{{Value: "9600h", Label: "400 days"}},
+			},
+		},
 	}))
 
 	for _, part := range []string{
@@ -40,7 +50,9 @@ func TestBackupsPage(t *testing.T) {
 		`href="/settings/backups?restore=20261021T100000Z-scheduled"`, ">Scheduled<", "/var/lib/gpsu/backups",
 		`enctype="multipart/form-data"`, `name="_csrf" value="token"`, `action="/settings/backups/plan"`,
 		`name="daily" value="on" checked`, `type="time" name="at" value="03:00"`, "In gpsu's time zone, UTC.",
-		`<option value="14" selected>14 backups</option>`,
+		`<option value="14" selected>14 backups</option>`, `action="/settings/backups/history"`,
+		`<option value="336h" selected>14 days</option>`, "Learning reads no further.",
+		"gpsu deletes older history within the hour.",
 	} {
 		assert.Contains(t, html, part)
 	}
@@ -55,6 +67,10 @@ func TestBackupsPageEmpty(t *testing.T) {
 	html := uitest.Render(t, BackupsPage(Backups{
 		Review: nil, Last: "", Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Dir: "", Rows: nil,
 		Plan: BackupPlan{At: "", Zone: "", Keep: Field{Name: "", Label: "", Tip: "", Value: "", Options: nil}, Daily: false},
+		History: History{
+			Raw:    Field{Name: "", Label: "", Tip: "", Value: "", Options: nil},
+			Rollup: Field{Name: "", Label: "", Tip: "", Value: "", Options: nil},
+		},
 	}))
 
 	assert.Contains(t, html, "No backups yet.")

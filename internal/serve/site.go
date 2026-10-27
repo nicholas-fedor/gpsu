@@ -119,7 +119,7 @@ func (s *Service) openSite(
 		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: held.running.Names,
 	})
 	readings := charts.New(charts.Config{
-		Store: past.store, Access: roles, Now: s.now, RawRetention: cfg.Store.RawRetention,
+		Store: past.store, Access: roles, Now: s.now, Retention: past.kept,
 	})
 	themes := theme.New(theme.Config{Store: past.store, Log: s.log, Now: s.now})
 
@@ -139,11 +139,11 @@ func (s *Service) openSite(
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: held.running,
 			Status: s.statusOf(cfg, past, held.tracker, held.running, signIn.Issuer),
 			Backups: s.backups(cfg, past.store, past.plans, []backup.Cache{
-				roles, choices, held.chosen, themes, held.stock, providers, parts.limits, past.plans,
+				roles, choices, held.chosen, themes, held.stock, providers, parts.limits, past.plans, past.kept,
 			}, nil),
-			BackupPlans: past.plans,
-			Themes:      themes,
-			PublicURL:   cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
+			BackupPlans: past.plans, Retention: past.kept,
+			Themes:    themes,
+			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			Notifications: notifications, Inventory: held.stock, Provider: providers, Limits: parts.limits,
 		}),
 		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
@@ -240,10 +240,10 @@ func (s *Service) statusOf(
 ) *status.Service {
 	return status.New(status.Config{
 		Tracker: tracker, Database: past.store, Now: s.now, Servers: servers.statuses, Issuer: issuer,
+		Retention: past.kept,
 		Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
 			Driver: string(cfg.Store.Driver), Issuer: "", Config: cfg.Source,
-			RawRetention: cfg.Store.RawRetention, RollupRetention: cfg.Store.RollupRetention,
 			Local: cfg.API != nil && cfg.API.Local != nil,
 		},
 	})

@@ -6,6 +6,8 @@ package status
 import (
 	"context"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
 // Database is the database the status checks.
@@ -44,12 +46,6 @@ type Info struct {
 	// Config is the configuration file as gpsu read it. It is YAML.
 	Config string
 
-	// RawRetention is how long every tick's readings are kept.
-	RawRetention time.Duration
-
-	// RollupRetention is how long the five-minute summaries are kept.
-	RollupRetention time.Duration
-
 	// Local reports that local accounts sign in with a password.
 	Local bool
 }
@@ -84,6 +80,10 @@ type Report struct {
 	// Info is what gpsu knows about itself.
 	Info Info
 
+	// Retention is how long the history stays, or zero when it cannot be
+	// read.
+	Retention store.Retention
+
 	// DatabaseLatency is how long the database took to answer.
 	DatabaseLatency time.Duration
 }
@@ -105,6 +105,9 @@ type Config struct {
 	// Issuer returns the identity provider's issuer, or "" without one. It
 	// is nil when sign-in is off.
 	Issuer func() string
+
+	// Retention says how long the history stays.
+	Retention store.Retentions
 
 	// Info is what gpsu knows about itself.
 	Info Info
@@ -136,7 +139,7 @@ func New(cfg Config) *Service {
 //   - Report: how gpsu is doing.
 func (s *Service) Report(ctx context.Context) Report {
 	report := Report{
-		Info: s.cfg.Info, DatabaseError: "", Servers: nil,
+		Info: s.cfg.Info, DatabaseError: "", Servers: nil, Retention: store.Retention{Raw: 0, Rollup: 0},
 		Stale: s.cfg.Tracker.Stale(), DatabaseLatency: 0,
 	}
 
@@ -152,6 +155,11 @@ func (s *Service) Report(ctx context.Context) Report {
 	}
 
 	report.DatabaseLatency = s.cfg.Now().Sub(start)
+
+	kept, err := s.cfg.Retention.Retention(ctx)
+	if err == nil {
+		report.Retention = kept
+	}
 
 	servers := s.cfg.Servers()
 

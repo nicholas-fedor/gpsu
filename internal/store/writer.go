@@ -34,14 +34,28 @@ type Writer struct {
 	// flushes asks the writer to write the queue now.
 	flushes chan chan error
 
-	// retention is how long samples and summaries are kept.
-	retention Retention
+	// kept says how long samples and summaries are kept.
+	kept Retentions
 
 	// dropped counts samples that found the queue full.
 	dropped atomic.Uint64
 
 	// failed counts samples a write lost.
 	failed atomic.Uint64
+}
+
+// Retentions says how long samples and summaries are kept. An admin may
+// change it while gpsu runs.
+type Retentions interface {
+	// Retention returns how long samples and summaries are kept now.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - Retention: the retention.
+	//   - error: a failed query.
+	Retention(ctx context.Context) (Retention, error)
 }
 
 // Retention is how long samples and summaries are kept.
@@ -148,20 +162,20 @@ var errStopped = errors.New("store: writer did not flush")
 // Parameters:
 //   - store: the database.
 //   - log: records write failures.
-//   - retention: how long samples and summaries are kept.
+//   - kept: says how long samples and summaries are kept.
 //
 // Returns:
 //   - *Writer: the writer.
-func NewWriter(store *Store, log control.Logger, retention Retention) *Writer {
+func NewWriter(store *Store, log control.Logger, kept Retentions) *Writer {
 	return &Writer{
-		store:     store,
-		log:       log,
-		now:       time.Now,
-		rows:      make(chan sampleRow, queueSize),
-		flushes:   make(chan chan error),
-		retention: retention,
-		dropped:   atomic.Uint64{},
-		failed:    atomic.Uint64{},
+		store:   store,
+		log:     log,
+		now:     time.Now,
+		rows:    make(chan sampleRow, queueSize),
+		flushes: make(chan chan error),
+		kept:    kept,
+		dropped: atomic.Uint64{},
+		failed:  atomic.Uint64{},
 	}
 }
 
@@ -273,7 +287,8 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 }
 
 // maintain rolls up finished buckets and deletes rows past their retention.
-// It logs any failure.
+// It logs any failure. A retention it cannot read leaves every row for the
+// next hour.
 //
 // Parameters:
 //   - ctx: the writer's context. Its values are kept.
@@ -281,7 +296,14 @@ func (w *Writer) maintain(ctx context.Context) {
 	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operationTimeout)
 	defer cancel()
 
-	err := w.store.Maintain(opCtx, w.now(), w.retention)
+	retention, err := w.kept.Retention(opCtx)
+	if err != nil {
+		w.log.Warn(ctx, "Reading the history retention failed. Nothing was deleted", keyError, err)
+
+		return
+	}
+
+	err = w.store.Maintain(opCtx, w.now(), retention)
 	if err != nil {
 		w.log.Warn(ctx, "Store maintenance failed", keyError, err)
 	}

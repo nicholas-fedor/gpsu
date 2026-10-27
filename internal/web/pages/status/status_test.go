@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	gpsuUsers "github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/status/mocks"
@@ -46,8 +47,8 @@ func serve(t *testing.T, role auth.Role, report *status.Report) pagetest.Reply {
 }
 
 // TestShow covers the Status page. Each server's BMC shows its address, its
-// session, and its read time. The services show their health. Retention and
-// the configuration file show as configured.
+// session, and its read time. The services show their health. Retention
+// shows as kept. The configuration file shows as configured.
 func TestShow(t *testing.T) {
 	t.Parallel()
 
@@ -55,8 +56,8 @@ func TestShow(t *testing.T) {
 		Info: status.Info{
 			Started: time.Now().Add(-(50*time.Hour + 30*time.Minute)), Version: "v0.4.0", Commit: "2f9c1e7",
 			MetricsListen: ":9465", Driver: "sqlite", Issuer: "https://auth.example.com", Config: "servers: []\n",
-			RawRetention: 14 * 24 * time.Hour, RollupRetention: 400 * 24 * time.Hour,
 		},
+		Retention: store.Retention{Raw: 14 * 24 * time.Hour, Rollup: 400 * 24 * time.Hour},
 		Servers: []status.Server{{
 			Name: "r730xd", Address: "192.0.2.120",
 			Connection: status.Connection{Reads: 360, Errors: 2, ReadP95: 38 * time.Millisecond},
@@ -112,7 +113,7 @@ func TestShowAdminsOnly(t *testing.T) {
 func TestHelpers(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "not kept", days(0))
+	assert.Equal(t, "–", days(0))
 	assert.Equal(t, "1 day", days(24*time.Hour))
 	assert.Equal(t, "12h0m0s", days(12*time.Hour))
 

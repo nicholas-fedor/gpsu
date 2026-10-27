@@ -5,6 +5,7 @@ package charts
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -21,6 +22,12 @@ import (
 // discard drops log messages.
 type discard struct{}
 
+// kept is a retention that never changes.
+type kept store.Retention
+
+// lost is a retention that cannot be read.
+type lost struct{}
+
 // Debug discards a message.
 func (discard) Debug(context.Context, string, ...any) {}
 
@@ -29,6 +36,24 @@ func (discard) Info(context.Context, string, ...any) {}
 
 // Warn discards a message.
 func (discard) Warn(context.Context, string, ...any) {}
+
+// Retention returns the retention.
+//
+// Returns:
+//   - [store.Retention]: the retention.
+//   - error: nil.
+func (k kept) Retention(context.Context) (store.Retention, error) {
+	return store.Retention(k), nil
+}
+
+// Retention fails.
+//
+// Returns:
+//   - [store.Retention]: the zero retention.
+//   - error: a failure.
+func (lost) Retention(context.Context) (store.Retention, error) {
+	return store.Retention{}, errors.New("database gone")
+}
 
 // now is the fixed current time of the tests.
 var now = time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
@@ -49,10 +74,7 @@ func newService(t *testing.T) *Service {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
-	writer := store.NewWriter(database, discard{}, store.Retention{
-		Raw:    100 * 365 * 24 * time.Hour,
-		Rollup: 100 * 365 * 24 * time.Hour,
-	})
+	writer := store.NewWriter(database, discard{}, kept{Raw: 100 * 365 * 24 * time.Hour, Rollup: 100 * 365 * 24 * time.Hour})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -82,10 +104,10 @@ func newService(t *testing.T) *Service {
 	<-done
 
 	return New(Config{
-		Store:        database,
-		Access:       access.New(access.Config{Store: database, Now: func() time.Time { return now }, Log: discard{}}),
-		Now:          func() time.Time { return now },
-		RawRetention: 14 * 24 * time.Hour,
+		Store:     database,
+		Access:    access.New(access.Config{Store: database, Now: func() time.Time { return now }, Log: discard{}}),
+		Now:       func() time.Time { return now },
+		Retention: kept{Raw: 14 * 24 * time.Hour, Rollup: 400 * 24 * time.Hour},
 	})
 }
 
@@ -149,6 +171,8 @@ func TestCatalog(t *testing.T) {
 
 // TestReadRawAndSummarized covers the step and source. A short range reads
 // raw readings. A long one reads five-minute summaries in whole summaries.
+// So does a short range past the readings kept. A retention that cannot be
+// read is an error.
 func TestReadRawAndSummarized(t *testing.T) {
 	t.Parallel()
 
@@ -179,6 +203,17 @@ func TestReadRawAndSummarized(t *testing.T) {
 	assert.Equal(t, 6, first.Count)
 	assert.InDelta(t, 40, first.Min, 1e-9)
 	assert.InDelta(t, 40+50.0/60, first.Max, 1e-9)
+
+	hourQuery := Query{From: now.Add(-time.Hour), To: now, IDs: []int64{cpu}, Points: 0}
+
+	service.cfg.Retention = kept{Raw: 30 * time.Minute, Rollup: 400 * 24 * time.Hour}
+	hour, err = service.Read(t.Context(), admin, hourQuery)
+	require.NoError(t, err)
+	assert.True(t, hour.Summarized, "readings past the retention come from the summaries")
+
+	service.cfg.Retention = lost{}
+	_, err = service.Read(t.Context(), admin, hourQuery)
+	require.Error(t, err)
 }
 
 // TestReadLimits covers what a role may read. The range is cut to its

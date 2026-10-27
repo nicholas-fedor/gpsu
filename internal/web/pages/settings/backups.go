@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -134,6 +135,40 @@ type Plans interface {
 	Save(ctx context.Context, actor string, plan backup.Plan) error
 }
 
+// Retention is how long the history stays. [retention.Service] implements
+// it.
+type Retention interface {
+	// Retention returns the retention in force.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - [store.Retention]: the retention.
+	//   - error: a failed query.
+	Retention(ctx context.Context) (store.Retention, error)
+
+	// Save replaces the retention.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin's subject.
+	//   - kept: the retention.
+	//
+	// Returns:
+	//   - error: [retention.ErrInvalid], or a failed statement.
+	Save(ctx context.Context, actor string, kept store.Retention) error
+}
+
+// Lengths of time the history may stay.
+const (
+	// day is a day.
+	day = 24 * time.Hour
+
+	// year is 365 days.
+	year = 365 * day
+)
+
 // Sizes.
 const (
 	// kibibyte is 1024 bytes.
@@ -147,6 +182,7 @@ const (
 var backupNotices = map[string]string{
 	"created":  "Backup made.",
 	"plan":     "Backup settings saved.",
+	"history":  "History settings saved. Older history is deleted within the hour.",
 	"restored": "Backup restored. gpsu backed up the previous state first.",
 }
 
@@ -238,10 +274,15 @@ func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string, type
 		typed = &plan
 	}
 
+	kept, err := s.deps.Retention.Retention(c.Context())
+	if err != nil {
+		return fmt.Errorf("read the history retention: %w", err)
+	}
+
 	page := settingsUI.Backups{
 		Review: nil, Last: "", Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
 		Tabs: tabsOf("backups"), Dir: s.deps.Backups.Dir(), Rows: make([]settingsUI.BackupRow, 0, len(backups)),
-		Plan: planOf(typed, time.Now()),
+		Plan: planOf(typed, time.Now()), History: historyOf(kept),
 	}
 
 	for i := range backups {
@@ -425,6 +466,34 @@ func (s *Page) saveBackupPlan(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=plan")
 }
 
+// saveHistory saves how long the history stays. A refused form draws the
+// page again.
+//
+// Parameters:
+//   - c: the request, with how long each reading and each summary stays.
+//
+// Returns:
+//   - error: a failed statement, or a failure to write or redirect.
+func (s *Page) saveHistory(c fiber.Ctx) error {
+	text := retention.Text{Raw: c.FormValue("raw"), Rollup: c.FormValue("rollup")}
+
+	kept, err := text.Retention()
+	if err == nil {
+		err = s.deps.Retention.Save(c.Context(), authz.CallerOf(c).User.Subject, kept)
+	}
+
+	if errors.Is(err, retention.ErrInvalid) {
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, retention.ErrInvalid),
+			nil)
+	}
+
+	if err != nil {
+		return fmt.Errorf("save the history retention: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=history")
+}
+
 // uploadBackup keeps an uploaded backup and reviews restoring it.
 //
 // Parameters:
@@ -515,6 +584,63 @@ func planOf(plan *backup.Plan, now time.Time) settingsUI.BackupPlan {
 	}
 
 	return settingsUI.BackupPlan{At: plan.At.String(), Zone: zone, Keep: keep, Daily: plan.Daily}
+}
+
+// historyOf builds the History card.
+//
+// Parameters:
+//   - kept: the retention in force.
+//
+// Returns:
+//   - settingsUI.History: the card.
+func historyOf(kept store.Retention) settingsUI.History {
+	choices := retention.Offered()
+
+	return settingsUI.History{
+		Raw:    retentionField("raw", "Each reading", choices.Raw, kept.Raw),
+		Rollup: retentionField("rollup", "5-minute summaries", choices.Rollup, kept.Rollup),
+	}
+}
+
+// retentionField builds one retention's choices.
+//
+// Parameters:
+//   - name: the form field.
+//   - label: names it.
+//   - choices: what it may be.
+//   - value: what it is.
+//
+// Returns:
+//   - settingsUI.Field: the field.
+func retentionField(name, label string, choices []time.Duration, value time.Duration) settingsUI.Field {
+	field := settingsUI.Field{
+		Name: name, Label: label, Tip: "", Value: util.FormatDuration(value),
+		Options: make([]settingsUI.Option, 0, len(choices)),
+	}
+
+	for _, choice := range choices {
+		field.Options = append(field.Options, settingsUI.Option{
+			Value: util.FormatDuration(choice), Label: retentionLabel(choice),
+		})
+	}
+
+	return field
+}
+
+// retentionLabel names how long history stays, such as "14 days" or
+// "2 years".
+//
+// Parameters:
+//   - length: how long it stays.
+//
+// Returns:
+//   - string: the name.
+func retentionLabel(length time.Duration) string {
+	if length >= 2*year && length%year == 0 {
+		return util.Counted(int(length/year), "year")
+	}
+
+	return util.Counted(int(length/day), "day")
 }
 
 // sizeOf names a file's size. An example is "2.4 MB".

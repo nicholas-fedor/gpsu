@@ -54,6 +54,9 @@ type Deps struct {
 
 	// Plans keeps when the daily backup runs and how many backups stay.
 	Plans Plans
+
+	// Retention keeps how long the history stays.
+	Retention Retention
 }
 
 // Page serves the Settings pages.
@@ -82,7 +85,7 @@ var tabs = []tab{
 	{key: "access", label: "Access", about: "Choose what viewers and operators can do."},
 	{key: "sign-in", label: "Sign-in", about: "Choose how users sign in."},
 	{key: "defaults", label: "Defaults", about: "Choose the options forms offer and start with."},
-	{key: "backups", label: "Backups", about: "Back up and restore gpsu's data."},
+	{key: "backups", label: "Backups", about: "Back up gpsu's data and choose how long its history stays."},
 	{key: "notifications", label: "Notifications", about: "Send alerts to chat, email, and other services."},
 	{key: "themes", label: "Themes", about: "Choose the color themes users can pick."},
 	{key: "servers", label: "Servers", about: "Add and change the servers gpsu controls."},
@@ -118,6 +121,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/backups", s.createBackup)
 	admins.Post("/settings/backups/upload", s.uploadBackup)
 	admins.Post("/settings/backups/plan", s.saveBackupPlan)
+	admins.Post("/settings/backups/history", s.saveHistory)
 	admins.Get("/settings/backups/:id/download", s.downloadBackup)
 	admins.Post("/settings/backups/:id/restore", s.restoreBackup)
 	admins.Get("/settings/notifications", s.showNotifications)

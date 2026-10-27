@@ -22,6 +22,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -121,6 +122,8 @@ func TestShowBackups(t *testing.T) {
 		"Backup made.", "Uploaded", `<span class="whitespace-nowrap">2 users</span> ·  <span class="whitespace-nowrap">1 dashboard</span>`, "2 KB", "verified",
 		`href="/settings/backups/` + backupID + `/download"`, `name="daily" value="on" checked`,
 		`type="time" name="at" value="03:00"`, `<option value="14" selected>14 backups</option>`, "/var/lib/gpsu/backups",
+		`action="/settings/backups/history"`, `<option value="336h" selected>14 days</option>`,
+		`<option value="9600h" selected>400 days</option>`, `<option value="17520h">2 years</option>`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -317,6 +320,55 @@ func TestPlanOf(t *testing.T) {
 	assert.Equal(t, "7", card.Keep.Value)
 	assert.Len(t, card.Keep.Options, len(backup.KeepChoices()))
 	assert.Equal(t, settingsUI.Option{Value: "3", Label: "3 backups"}, card.Keep.Options[0])
+}
+
+// TestSaveHistory covers saving how long the history stays. A saved
+// retention is confirmed with its consequence. A retention the service
+// refuses and text that does not read draw the page again. A failed
+// statement is an error.
+func TestSaveHistory(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, nil)
+
+	saved := store.Retention{Raw: 3 * day, Rollup: 2 * year}
+	h.retention.EXPECT().Save(mock.Anything, "admin", saved).Return(nil).Once()
+
+	reply := h.page.Post(t, "/settings/backups/history", url.Values{"raw": {"72h"}, "rollup": {"17520h"}})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/backups?done=history", reply.Header.Get("Location"))
+
+	reply = h.page.Get(t, "/settings/backups?done=history")
+	assert.Contains(t, reply.Body, "History settings saved. Older history is deleted within the hour.")
+
+	h.retention.EXPECT().Save(mock.Anything, "admin", mock.Anything).
+		Return(fmt.Errorf("%w: choose how long each reading stays from the list", retention.ErrInvalid)).Once()
+
+	reply = h.page.Post(t, "/settings/backups/history", url.Values{"raw": {"5h"}, "rollup": {"9600h"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Choose how long each reading stays from the list.")
+
+	reply = h.page.Post(t, "/settings/backups/history", url.Values{"raw": {"soon"}, "rollup": {"9600h"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Enter each retention as a duration such as 336h.")
+
+	h.retention.EXPECT().Save(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+
+	reply = h.page.Post(t, "/settings/backups/history", url.Values{"raw": {"72h"}, "rollup": {"9600h"}})
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
+}
+
+// TestRetentionLabel covers the names of retentions in days and in years.
+func TestRetentionLabel(t *testing.T) {
+	t.Parallel()
+
+	for length, want := range map[time.Duration]string{
+		day: "1 day", 14 * day: "14 days", 400 * day: "400 days", year: "365 days", 2 * year: "2 years",
+		5 * year: "5 years",
+	} {
+		assert.Equal(t, want, retentionLabel(length), "%v", length)
+	}
 }
 
 // TestSaveBackupPlan covers saving the plan. A saved plan is confirmed. A

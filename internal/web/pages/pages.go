@@ -76,6 +76,11 @@ type BackupPlans interface {
 	settings.Plans
 }
 
+// Retention keeps how long the history stays.
+type Retention interface {
+	settings.Retention
+}
+
 // Notifications keeps the notification targets and their history.
 type Notifications interface {
 	settings.Notifications
@@ -193,6 +198,9 @@ type Deps struct {
 	// stay.
 	BackupPlans BackupPlans
 
+	// Retention keeps how long the history stays.
+	Retention Retention
+
 	// Live is the servers' live state.
 	Live *live.Hub
 
@@ -253,7 +261,8 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
-		Plans: s.deps.BackupPlans, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
+		Plans: s.deps.BackupPlans, Retention: s.deps.Retention, Notifications: s.deps.Notifications,
+		Themes:  s.deps.Themes,
 		Servers: s.deps.Inventory, Dashboards: s.deps.Dashboards, Provider: s.deps.Provider,
 		Limits: s.deps.Limits,
 	}).Register(routes)

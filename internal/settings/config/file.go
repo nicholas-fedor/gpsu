@@ -59,12 +59,6 @@ type Metrics struct {
 // StoreSettings configure the database of samples and events. Fields left out
 // take their defaults.
 type StoreSettings struct {
-	// RawRetention is how long every tick's sample is kept.
-	RawRetention *time.Duration `json:"rawRetention,omitempty" yaml:"rawRetention,omitempty"`
-
-	// RollupRetention is how long the five-minute summaries are kept.
-	RollupRetention *time.Duration `json:"rollupRetention,omitempty" yaml:"rollupRetention,omitempty"`
-
 	// URIVault names the PostgreSQL connection URI's key in Vault. It takes
 	// the place of URIFile.
 	URIVault *VaultSecret `json:"uriVault,omitempty" yaml:"uriVault,omitempty"`
@@ -274,7 +268,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 		}
 	}
 
-	beside, err := f.resolveBeside(storeSettings.RawRetention, api)
+	beside, err := f.resolveBeside(api)
 	if err != nil {
 		return Serve{}, err
 	}
@@ -301,14 +295,13 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 // That is the backups, learning, and profiling.
 //
 // Parameters:
-//   - rawRetention: how long every tick is kept.
 //   - api: the API, or nil when none is configured.
 //
 // Returns:
 //   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettings, error) {
-	learning, err := f.Learning.Resolve(rawRetention)
+func (f *File) resolveBeside(api *API) (besideSettings, error) {
+	learning, err := f.Learning.Resolve()
 	if err != nil {
 		return besideSettings{}, err
 	}
@@ -359,7 +352,6 @@ func (f *File) resolveSecrets(readFile ReadFile, secrets *vault.Config) (*Notifi
 func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store, error) {
 	resolved := Store{
 		Driver: store.Driver(s.Driver), Path: s.Path, URI: "", URIRef: nil,
-		RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 	}
 
 	var err error
@@ -376,26 +368,6 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 
 	if err != nil {
 		return Store{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
-	}
-
-	for _, retention := range []struct {
-		override *time.Duration
-		target   *time.Duration
-		key      string
-	}{
-		{override: s.RawRetention, target: &resolved.RawRetention, key: "rawRetention"},
-		{override: s.RollupRetention, target: &resolved.RollupRetention, key: "rollupRetention"},
-	} {
-		if retention.override == nil {
-			continue
-		}
-
-		if *retention.override <= 0 {
-			return Store{}, fmt.Errorf("%w: store.%s: %w: %s",
-				ErrInvalidSetting, retention.key, util.ErrNotPositiveDuration, *retention.override)
-		}
-
-		*retention.target = *retention.override
 	}
 
 	return resolved, nil

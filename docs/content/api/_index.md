@@ -40,6 +40,7 @@ Paths are relative to `/api/v1`.
 | `/settings/servers` | Each server's settings | Admins |
 | `/settings/dashboards` | Which built-in dashboards appear and the default start page | Admins |
 | `/settings/backups` | When the daily backup runs and how many backups stay | Admins |
+| `/settings/history` | How long each reading and each five-minute summary stays | Admins |
 | `/settings/sign-in-limits` | How long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor | Admins |
 | `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
 | `/audit` | The audit log | Admins |
@@ -83,6 +84,19 @@ Only that user can read or change their preferences.
 | `daily` | `true` runs the daily backup |
 | `at` | The time of day such as `03:00`, in gpsu's local time zone |
 | `keep` | How many backups stay: 3, 7, 14, 30, 60, or 90 |
+
+### History retention
+
+`GET /api/v1/settings/history` reads how long the history stays. `PUT` replaces it with a body like this:
+
+```json
+{"raw": "336h", "rollup": "9600h"}
+```
+
+| Field | Values |
+| --- | --- |
+| `raw` | How long each reading stays: `24h`, `72h`, `168h`, `336h`, `720h`, `1440h`, or `2160h` |
+| `rollup` | How long each five-minute summary stays: `2160h`, `4320h`, `9600h`, `17520h`, or `43800h` |
 
 ### Sign-in limits
 

@@ -22,17 +22,29 @@ type Backups struct {
 	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// Tabs are the Settings pages' tabs.
-	Tabs []Tab
-
 	// Dir is the directory the backups live in.
 	Dir string
+
+	// History sets how long the history stays.
+	History History
+
+	// Tabs are the Settings pages' tabs.
+	Tabs []Tab
 
 	// Rows list the backups from newest to oldest.
 	Rows []BackupRow
 
 	// Plan sets when backups are made and how many stay.
 	Plan BackupPlan
+}
+
+// History is the History card. It sets how long the history stays.
+type History struct {
+	// Raw is how long every reading stays.
+	Raw Field
+
+	// Rollup is how long the five-minute summaries stay.
+	Rollup Field
 }
 
 // BackupPlan is the Automatic backups card. It sets when the daily backup

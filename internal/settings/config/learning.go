@@ -90,6 +90,10 @@ const (
 
 	// minLearningWindow is the shortest window learning reads.
 	minLearningWindow = time.Hour
+
+	// maxLearningWindow is the longest window learning reads. That is as long
+	// as admins may keep every reading.
+	maxLearningWindow = 90 * 24 * time.Hour
 )
 
 // Bounds of the learning settings. Each number is named by the setting it
@@ -113,17 +117,14 @@ var (
 // errLearningAt reports a time of day that cannot be read.
 var errLearningAt = errors.New(`learning.at must be a time of day such as "04:00"`)
 
-// Resolve applies the defaults and checks the learning settings.
-//
-// Parameters:
-//   - rawRetention: how long every tick is kept. Learning cannot read
-//     further back.
+// Resolve applies the defaults and checks the learning settings. Learning
+// reads no further back than every reading is kept, whatever the window.
 //
 // Returns:
 //   - Learning: the resolved settings.
 //   - error: [ErrInvalidSetting] for a value out of bounds or a time of day
 //     that cannot be read.
-func (l LearningSettings) Resolve(rawRetention time.Duration) (Learning, error) {
+func (l LearningSettings) Resolve() (Learning, error) {
 	resolved := Learning{
 		Target: DefaultLearningTarget, Margin: DefaultLearningMargin, Step: DefaultLearningStep,
 		Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, At: util.TimeOfDay{},
@@ -151,9 +152,9 @@ func (l LearningSettings) Resolve(rawRetention time.Duration) (Learning, error) 
 	}
 
 	if l.Window != nil {
-		if *l.Window < minLearningWindow || *l.Window > rawRetention {
-			return Learning{}, fmt.Errorf("%w: learning.window must be from %s to the raw retention, %s",
-				ErrInvalidSetting, minLearningWindow, rawRetention)
+		if *l.Window < minLearningWindow || *l.Window > maxLearningWindow {
+			return Learning{}, fmt.Errorf("%w: learning.window must be from %s to %s",
+				ErrInvalidSetting, minLearningWindow, maxLearningWindow)
 		}
 
 		resolved.Window = *l.Window
@@ -170,7 +171,6 @@ func (l LearningSettings) Resolve(rawRetention time.Duration) (Learning, error) 
 	}
 
 	resolved.At = clock
-	resolved.Window = min(resolved.Window, rawRetention)
 
 	return resolved, nil
 }

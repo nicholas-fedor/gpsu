@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -103,7 +104,7 @@ func (s *Page) show(c fiber.Ctx) error {
 	page := statusUI.View{
 		Summary: summaryOf(&report.Info, s.now(), view.Preferences.Location()), Config: report.Info.Config,
 		Connections: make([]statusUI.Connection, 0, len(report.Servers)), Services: servicesOf(&report),
-		Retention: retentionOf(&report.Info),
+		Retention: retentionOf(report.Retention),
 	}
 
 	for i := range report.Servers {
@@ -120,7 +121,8 @@ func (s *Page) show(c fiber.Ctx) error {
 	return frame.Render(c, view.Shell, statusUI.Page(page))
 }
 
-// days names a retention. An example is "14 days".
+// days names a retention. An example is "14 days". A retention that could
+// not be read is "–".
 //
 // Parameters:
 //   - length: the retention.
@@ -130,7 +132,7 @@ func (s *Page) show(c fiber.Ctx) error {
 func days(length time.Duration) string {
 	switch count := int(length / day); {
 	case length <= 0:
-		return "not kept"
+		return "–"
 	case count == 1:
 		return "1 day"
 	case count > 1:
@@ -161,14 +163,14 @@ func readTime(connection *status.Connection) string {
 // retentionOf says how long gpsu keeps each kind of data.
 //
 // Parameters:
-//   - info: what gpsu knows about itself.
+//   - kept: how long the history stays, or zero when it cannot be read.
 //
 // Returns:
 //   - []statusUI.Fact: the retention.
-func retentionOf(info *status.Info) []statusUI.Fact {
+func retentionOf(kept store.Retention) []statusUI.Fact {
 	return []statusUI.Fact{
-		{Label: "Each reading", Value: days(info.RawRetention)},
-		{Label: "5-minute summaries", Value: days(info.RollupRetention)},
+		{Label: "Each reading", Value: days(kept.Raw)},
+		{Label: "5-minute summaries", Value: days(kept.Rollup)},
 		{Label: "Audit log", Value: "kept"},
 		{Label: "Expired logins and tokens", Value: "deleted"},
 	}
