@@ -197,39 +197,45 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 //   - range is that page's history range. Its history chart updates too.
 //   - dashboard names the Overview's dashboard. Its widgets update too.
 //
+// The request is read before the stream starts. The stream then runs on its
+// own while the middleware around the handler finishes with the request.
+//
 // Returns:
 //   - fiber.Handler: the handler.
 func (s *Stream) handler() fiber.Handler {
-	return sse.New(sse.Config{Retry: liveRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
+	return func(c fiber.Ctx) error {
 		caller := authz.CallerOf(c)
+		page, asked, dashboard := c.Query("server"), c.Query("range"), c.Query("dashboard")
 
-		preferences, err := s.deps.Frame.Preferences(c.Context(), caller.User.Subject)
-		if err != nil {
-			return err
-		}
+		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
+			ctx := stream.Context()
 
-		open := &view{
-			policy: caller.Access, server: c.Query("server"), span: "", widgets: nil, preferences: preferences,
-		}
+			preferences, err := s.deps.Frame.Preferences(ctx, caller.User.Subject)
+			if err != nil {
+				return err
+			}
 
-		if asked := c.Query("range"); asked != "" {
-			open.span = server.HistoryRange(caller.Access, &preferences, asked)
-		}
+			open := &view{policy: caller.Access, server: page, span: "", widgets: nil, preferences: preferences}
 
-		open.widgets, err = s.board(c.Context(), &caller, c.Query("dashboard"))
-		if err != nil {
-			return err
-		}
+			if asked != "" {
+				open.span = server.HistoryRange(caller.Access, &preferences, asked)
+			}
 
-		samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
-		if !ok {
-			return nil
-		}
+			open.widgets, err = s.board(ctx, &caller, dashboard)
+			if err != nil {
+				return err
+			}
 
-		defer unsubscribe()
+			samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
+			if !ok {
+				return nil
+			}
 
-		return s.follow(c.Context(), stream, samples, open)
-	}})
+			defer unsubscribe()
+
+			return s.follow(ctx, stream, samples, open)
+		}})(c)
+	}
 }
 
 // liveUpdate renders what a sample changes on a page. Every page gets its

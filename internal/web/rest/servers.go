@@ -131,16 +131,33 @@ func (s *API) auditLog(c fiber.Ctx) error {
 }
 
 // events returns the handler of the live event stream. Every sample goes out
-// as an event named "sample".
+// as an event named "sample". The caller is read before the stream starts.
+// The stream then runs on its own while the middleware around the handler
+// finishes with the request.
 //
 // Returns:
 //   - fiber.Handler: the handler.
 func (s *API) events() fiber.Handler {
-	// The retry hint is the stream's first frame. It also sends the response
-	// headers at once rather than with the first heartbeat.
-	stream := sse.New(sse.Config{Retry: streamRetry, Handler: func(c fiber.Ctx, stream *sse.Stream) error {
-		subject := authz.CallerOf(c).User.Subject
+	return func(c fiber.Ctx) error {
+		if s.deps.Live.Closed() {
+			return errClosing
+		}
 
+		return s.stream(authz.CallerOf(c).User.Subject)(c)
+	}
+}
+
+// stream returns a caller's live event stream. The retry hint is its first
+// frame. That also sends the response headers at once rather than with the
+// first heartbeat.
+//
+// Parameters:
+//   - subject: the caller.
+//
+// Returns:
+//   - fiber.Handler: the stream.
+func (s *API) stream(subject string) fiber.Handler {
+	return sse.New(sse.Config{Retry: streamRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 		samples, unsubscribe, ok := s.deps.Live.Subscribe(subject)
 		if !ok {
 			return nil
@@ -164,14 +181,6 @@ func (s *API) events() fiber.Handler {
 			}
 		}
 	}})
-
-	return func(c fiber.Ctx) error {
-		if s.deps.Live.Closed() {
-			return errClosing
-		}
-
-		return stream(c)
-	}
 }
 
 // history serves a server's history. ?from= and ?to= (RFC 3339) set the span.
