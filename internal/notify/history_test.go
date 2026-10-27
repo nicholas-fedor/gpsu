@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -35,7 +36,7 @@ func recorded(t *testing.T, minimum Severity, setup func(*fakeGotify), queue fun
 	target.MinSeverity = minimum
 	setup(fake)
 
-	memory := &memoryStore{rows: nil, audits: nil, history: nil, mu: sync.Mutex{}}
+	memory := &memoryStore{rows: nil, audits: nil, history: nil, settings: nil, mu: sync.Mutex{}}
 	log := &warnings{messages: nil, mu: sync.Mutex{}}
 
 	notifier, err := New([]Target{target}, testPolicy, log, memory)
@@ -135,11 +136,14 @@ func TestHistoryBelowMinimum(t *testing.T) {
 func TestHistoryTest(t *testing.T) {
 	t.Parallel()
 
-	fix := newManaged(t, nil)
+	fix := newManaged(t, seal.NewKeyring(testKey(t, "k")))
 	notifier := fix.manager.cfg.Notifier
 	notifier.history = newHistorian(fix.store, notifier.log)
 
-	require.NoError(t, fix.manager.Test(t.Context(), "sam", "config-phone"))
+	view, err := fix.manager.Create(t.Context(), "sam",
+		&Draft{URL: fix.url, Name: "phone", MinSeverity: SeverityInfo, Enabled: true})
+	require.NoError(t, err)
+	require.NoError(t, fix.manager.Test(t.Context(), "sam", view.ID))
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -157,7 +161,7 @@ func TestHistoryTest(t *testing.T) {
 func TestHistorianBounds(t *testing.T) {
 	t.Parallel()
 
-	memory := &memoryStore{rows: nil, audits: nil, history: nil, mu: sync.Mutex{}}
+	memory := &memoryStore{rows: nil, audits: nil, history: nil, settings: nil, mu: sync.Mutex{}}
 	writer := newHistorian(memory, &warnings{messages: nil, mu: sync.Mutex{}})
 
 	writer.apply(t.Context(), update{record: nil, id: "missing", delivery: Delivery{Target: "x", Outcome: OutcomeSent}})

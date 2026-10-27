@@ -96,8 +96,8 @@ type Deps struct {
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Notifications keeps the notification targets, or is nil when the
-	// configuration has no notifications block.
+	// Notifications keeps the notification targets and where they may send,
+	// or is nil for no routes that manage them.
 	Notifications Notifications
 
 	// Inventory keeps the servers gpsu controls, or is nil for no routes

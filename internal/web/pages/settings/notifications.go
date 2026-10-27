@@ -27,7 +27,8 @@ import (
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
 
-// Notifications keeps the notification targets and their history.
+// Notifications keeps the notification targets, their history, and where
+// they may send. [notify.Manager] implements it.
 type Notifications interface {
 	// Create adds a target.
 	//
@@ -79,6 +80,23 @@ type Notifications interface {
 	//   - []notify.View: the targets.
 	List() []notify.View
 
+	// Policy returns where targets may send.
+	//
+	// Returns:
+	//   - notify.Policy: the policy.
+	Policy() notify.Policy
+
+	// SavePolicy replaces where targets may send.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - policy: the policy.
+	//
+	// Returns:
+	//   - error: [notify.ErrInvalid], or a failed statement.
+	SavePolicy(ctx context.Context, actor string, policy notify.Policy) error
+
 	// Test sends a test to a target.
 	//
 	// Parameters:
@@ -115,6 +133,7 @@ var notificationNotices = map[string]string{
 	"changed": "Target saved.",
 	"deleted": "Target deleted.",
 	"tested":  "Test notification sent.",
+	"policy":  "Delivery rules saved.",
 }
 
 // severityTones are how each severity reads.
@@ -210,23 +229,16 @@ func (s *Page) drawNotifications(
 	page := settingsUI.Notifications{
 		Editor: nil, Deleting: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken, KeyLine: "",
 		Counts: "", Older: "", Tabs: tabsOf("notifications"), Targets: nil, History: nil, Events: events,
-		Off: s.deps.Notifications == nil, Editable: false,
-	}
-
-	if page.Off {
-		c.Status(status)
-
-		return frame.Render(c, view.Shell, settingsUI.NotificationsPage(page))
+		Rules: rulesOf(s.deps.Notifications.Policy()), Editable: s.deps.Notifications.Editable(),
 	}
 
 	targets := s.deps.Notifications.List()
 
-	page.Editable = s.deps.Notifications.Editable()
 	page.Targets, page.Counts = rowsOf(targets), countsOf(targets)
 
-	page.KeyLine = "No notifications key is configured. Targets are read only."
+	page.KeyLine = "Adding targets needs gpsu's seal key."
 	if page.Editable {
-		page.KeyLine = "Target URLs are encrypted with the notifications key."
+		page.KeyLine = "Target URLs are encrypted with the seal key."
 	}
 
 	page.History, page.Older, err = s.history(c, &view.Preferences)
@@ -288,6 +300,49 @@ func (s *Page) history(c fiber.Ctx, preferences *users.Preferences) ([]settingsU
 	}
 
 	return rows, older, nil
+}
+
+// savePolicy saves where targets may send. Every service chosen saves as
+// every service. A refused form draws the page again.
+//
+// Parameters:
+//   - c: the request, with the private networks switch and the services.
+//
+// Returns:
+//   - error: a failed statement, or a failure to write or redirect.
+func (s *Page) savePolicy(c fiber.Ctx) error {
+	chosen := c.Request().PostArgs().PeekMulti("services")
+	policy := notify.Policy{
+		Services: make([]string, 0, len(chosen)), AllowPrivate: c.FormValue("private") == "on", AllowLoopback: false,
+	}
+
+	for _, service := range chosen {
+		policy.Services = append(policy.Services, string(service))
+	}
+
+	slices.Sort(policy.Services)
+
+	switch {
+	case len(policy.Services) == 0:
+		return s.drawNotifications(c, fiber.StatusBadRequest, "", "Nothing was saved. Choose at least one service.",
+			nil)
+	case slices.Equal(policy.Services, notify.Services()):
+		policy.Services = nil
+	default:
+	}
+
+	err := s.deps.Notifications.SavePolicy(c.Context(), authz.CallerOf(c).User.Subject, policy)
+	if errors.Is(err, notify.ErrInvalid) {
+		problem := "Nothing was saved. " + sentence(err, notify.ErrInvalid)
+
+		return s.drawNotifications(c, fiber.StatusBadRequest, "", problem, nil)
+	}
+
+	if err != nil {
+		return fmt.Errorf("save the notification policy: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/notifications?done=policy")
 }
 
 // showNotifications draws the Notifications page. ?done= names a change
@@ -360,7 +415,8 @@ func (s *Page) updateTarget(c fiber.Ctx) error {
 	return s.drawNotifications(c, fiber.StatusBadRequest, "", problem, editorOf(id, &draft, true))
 }
 
-// countsOf says how many targets come from where.
+// countsOf says how many targets there are and how many are enabled, such
+// as "4 targets · 3 enabled".
 //
 // Parameters:
 //   - targets: the targets.
@@ -368,16 +424,15 @@ func (s *Page) updateTarget(c fiber.Ctx) error {
 // Returns:
 //   - string: the counts.
 func countsOf(targets []notify.View) string {
-	fromConfig := 0
+	enabled := 0
 
 	for _, target := range targets {
-		if target.FromConfig {
-			fromConfig++
+		if target.Enabled && !target.NeedsURL {
+			enabled++
 		}
 	}
 
-	return util.Counted(fromConfig, "target") + " from the configuration file · " +
-		strconv.Itoa(len(targets)-fromConfig) + " added here"
+	return util.Counted(len(targets), "target") + " · " + strconv.Itoa(enabled) + " enabled"
 }
 
 // deliveryOf says what became of a notification at each target.
@@ -414,8 +469,7 @@ func deliveryOf(deliveries []notify.Delivery) (delivery, reasons string, trouble
 	return strings.Join(outcomes, " · "), strings.Join(failures, ". "), trouble
 }
 
-// deletingOf finds the target a delete asks to confirm. A target from the
-// configuration file cannot be deleted here.
+// deletingOf finds the target a delete asks to confirm.
 //
 // Parameters:
 //   - rows: the targets.
@@ -425,7 +479,7 @@ func deliveryOf(deliveries []notify.Delivery) (delivery, reasons string, trouble
 //   - *settingsUI.TargetRow: the target, or nil.
 func deletingOf(rows []settingsUI.TargetRow, id string) *settingsUI.TargetRow {
 	index := slices.IndexFunc(rows, func(row settingsUI.TargetRow) bool { return row.ID == id })
-	if id == "" || index < 0 || rows[index].FromConfig {
+	if id == "" || index < 0 {
 		return nil
 	}
 
@@ -465,7 +519,7 @@ func draftOf(c fiber.Ctx) (notify.Draft, string) {
 //   - *settingsUI.Editor: the editor.
 func editorFor(edit string, targets []notify.View) *settingsUI.Editor {
 	for _, target := range targets {
-		if target.ID == edit && !target.FromConfig {
+		if target.ID == edit {
 			return &settingsUI.Editor{
 				ID: target.ID, Name: target.Name, Minimum: target.MinSeverity.String(), HasURL: !target.NeedsURL,
 				Enabled: target.Enabled,
@@ -526,12 +580,34 @@ func rowsOf(targets []notify.View) []settingsUI.TargetRow {
 	for _, target := range targets {
 		rows = append(rows, settingsUI.TargetRow{
 			ID: target.ID, Name: target.Name, Minimum: titled(target.MinSeverity.String()), SendsTo: target.Display,
-			MinimumTone: severityTones[target.MinSeverity], FromConfig: target.FromConfig, Disabled: !target.Enabled,
+			MinimumTone: severityTones[target.MinSeverity], Disabled: !target.Enabled,
 			NeedsURL: target.NeedsURL,
 		})
 	}
 
 	return rows
+}
+
+// rulesOf builds the Delivery rules card. Without a list of services, every
+// service is chosen.
+//
+// Parameters:
+//   - policy: where targets may send.
+//
+// Returns:
+//   - settingsUI.Rules: the card.
+func rulesOf(policy notify.Policy) settingsUI.Rules {
+	services := notify.Services()
+	rules := settingsUI.Rules{Services: make([]settingsUI.Choice, 0, len(services)), AllowPrivate: policy.AllowPrivate}
+
+	for _, service := range services {
+		rules.Services = append(rules.Services, settingsUI.Choice{
+			Value: service, Label: service,
+			Chosen: len(policy.Services) == 0 || slices.Contains(policy.Services, service),
+		})
+	}
+
+	return rules
 }
 
 // targetProblem turns a refused change into a sentence for the page.
@@ -547,7 +623,7 @@ func targetProblem(err error) (string, error) {
 	case errors.Is(err, notify.ErrInvalid):
 		return sentence(err, notify.ErrInvalid), nil
 	case errors.Is(err, notify.ErrReadOnly):
-		return "Targets cannot be changed here without a notifications key.", nil
+		return "Targets can't change without gpsu's seal key.", nil
 	default:
 		return "", fmt.Errorf("notification target: %w", err)
 	}

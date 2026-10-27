@@ -188,9 +188,9 @@ func TestNewRejects(t *testing.T) {
 }
 
 // TestSet covers changing targets while the notifier runs. An unchanged
-// target keeps its worker. A new target starts sending at once. A removed
-// target receives nothing more. A target that cannot be used leaves the
-// targets as they were.
+// target keeps its worker. A new policy starts a new worker for each target.
+// A new target starts sending at once. A removed target receives nothing
+// more. A target that cannot be used leaves the targets as they were.
 func TestSet(t *testing.T) {
 	t.Parallel()
 
@@ -214,20 +214,26 @@ func TestSet(t *testing.T) {
 	kept := notifier.workers["phone"]
 	phoneTarget := kept.sender.target
 
-	require.NoError(t, notifier.Set([]Target{phoneTarget, teamTarget}))
+	require.NoError(t, notifier.Set([]Target{phoneTarget, teamTarget}, testPolicy))
 	assert.Same(t, kept, notifier.workers["phone"], "an unchanged target keeps its worker")
 
 	notifier.Notify(Event{Title: "both", Message: "m", Severity: SeverityInfo})
 	require.Eventually(t, func() bool { return len(phone.received()) == 1 && len(team.received()) == 1 },
 		5*time.Second, time.Millisecond)
 
-	require.NoError(t, notifier.Set([]Target{teamTarget}))
+	private := testPolicy
+	private.AllowPrivate = !testPolicy.AllowPrivate
+
+	require.NoError(t, notifier.Set([]Target{phoneTarget, teamTarget}, private))
+	assert.NotSame(t, kept, notifier.workers["phone"], "a new policy gives each target a new worker")
+
+	require.NoError(t, notifier.Set([]Target{teamTarget}, testPolicy))
 
 	notifier.Notify(Event{Title: "team only", Message: "m", Severity: SeverityInfo})
 	require.Eventually(t, func() bool { return len(team.received()) == 2 }, 5*time.Second, time.Millisecond)
 	assert.Len(t, phone.received(), 1, "a removed target receives nothing more")
 
-	err := notifier.Set([]Target{{URL: "nosuch://x", Name: "bad", MinSeverity: SeverityInfo}})
+	err := notifier.Set([]Target{{URL: "nosuch://x", Name: "bad", MinSeverity: SeverityInfo}}, testPolicy)
 	require.ErrorIs(t, err, ErrTarget)
 	assert.Contains(t, notifier.workers, "team", "a failed Set changes nothing")
 }

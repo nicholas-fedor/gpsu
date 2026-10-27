@@ -9,7 +9,7 @@ gpsu encrypts the secrets in its database with the key the `seal` block names. A
 | Encrypted secret | Set in |
 | --- | --- |
 | Each server's iDRAC password | [Servers](/configuration/servers/#passwords) |
-| Notification target URLs added in the web UI | [Notifications](/configuration/notifications/#targets-in-the-web-ui) |
+| Notification target URLs | [Notifications](/configuration/notifications/#targets) |
 | The identity provider's client secret | [Sign-In and the API](/configuration/sign-in/#identity-provider) |
 | Each authenticator app's key | [Second factors](/configuration/sign-in/#second-factors) |
 
@@ -17,7 +17,7 @@ Without a seal key:
 
 - server passwords must come from [Vault](/configuration/vault/)
 - the identity provider's client secret must come from Vault
-- admins can't add or change notification targets in the web UI
+- admins can't add or change notification targets
 - no account can add an authenticator app, and gpsu asks no one to add one
 
 > [!CAUTION]

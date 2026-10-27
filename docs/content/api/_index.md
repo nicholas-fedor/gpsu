@@ -190,11 +190,19 @@ Admins manage notification targets under `/api/v1/notifications`. Each target is
 | `DELETE /api/v1/notifications/{id}` | Removes a target |
 | `POST /api/v1/notifications/{id}/test` | Sends a test notification. Each target allows one test every 10 seconds. |
 | `GET /api/v1/notifications/history` | Lists sent notifications, newest first |
+| `GET /api/v1/notifications/policy` | Reads the delivery rules |
+| `PUT /api/v1/notifications/policy` | Replaces the delivery rules |
 
 A target looks like this:
 
 ```json
 {"name": "phone", "url": "<Shoutrrr URL>", "minSeverity": "warning", "enabled": true}
+```
+
+The delivery rules look like this. Leave `services` out to allow every service.
+
+```json
+{"allowPrivate": true, "services": ["gotify", "ntfy"]}
 ```
 
 ### History

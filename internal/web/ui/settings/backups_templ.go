@@ -130,7 +130,7 @@ func BackupsPage(view Backups) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <button type=\"submit\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Create backup now</button></form></div></div><div class=\"grid grid-cols-12 gap-6\"><section class=\"col-span-12 flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5 xl:col-span-8\" aria-labelledby=\"backups-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"backups-title\" class=\"text-base font-semibold\">Backups</h2><p class=\"text-text-muted\">Stored in <span class=\"font-mono\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <button type=\"submit\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Create backup now</button></form></div></div><div class=\"grid grid-cols-12 gap-6\"><section class=\"col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-8\" aria-labelledby=\"backups-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"backups-title\" class=\"text-base font-semibold\">Backups</h2><p class=\"text-text-muted\">Stored in <span class=\"font-mono\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

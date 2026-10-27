@@ -10,6 +10,9 @@
 // one. It pairs each alert with its recovery. A [Notifier] delivers each
 // event to the targets whose minimum severity it meets.
 //
+// A [Manager] keeps the targets and the [Policy] in the database. Admins
+// change both while gpsu runs. A target's URL is encrypted with the seal key.
+//
 // A notification never slows fan control. The watch only queues events. A
 // full queue drops them. Each target has its own worker and its own rate
 // limit. A slow or broken target therefore delays no other. Its HTTP client

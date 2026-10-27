@@ -32,8 +32,8 @@ type Deps struct {
 	// Live ends each user's live streams after a restore.
 	Live *live.Hub
 
-	// Notifications keeps the notification targets, or is nil without a
-	// notifications block.
+	// Notifications keeps the notification targets and where they may send,
+	// or is nil for no notifications.
 	Notifications Notifications
 
 	// Themes keeps the themes and the site's defaults.
@@ -124,11 +124,6 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/backups/history", s.saveHistory)
 	admins.Get("/settings/backups/:id/download", s.downloadBackup)
 	admins.Post("/settings/backups/:id/restore", s.restoreBackup)
-	admins.Get("/settings/notifications", s.showNotifications)
-	admins.Post("/settings/notifications", s.createTarget)
-	admins.Post("/settings/notifications/:id", s.updateTarget)
-	admins.Post("/settings/notifications/:id/delete", s.deleteTarget)
-	admins.Post("/settings/notifications/:id/test", s.testTarget)
 	admins.Get("/settings/themes", s.showThemes)
 	admins.Post("/settings/themes/defaults", s.saveThemeDefaults)
 	admins.Post("/settings/themes/import", s.readThemeFile)
@@ -148,6 +143,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Post("/settings/servers/:name/remove", s.removeServer)
 	admins.Get("/settings/dashboards", s.showDashboards)
 	admins.Post("/settings/dashboards", s.saveDashboards)
+	s.registerNotifications(admins)
 	s.registerSignIn(admins)
 }
 
@@ -160,6 +156,24 @@ func (s *Page) Register(router frame.Router) {
 //   - error: a failure to redirect.
 func (*Page) first(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/" + tabs[0].key)
+}
+
+// registerNotifications installs the Notifications page's routes. Without a
+// notifications service there is no page.
+//
+// Parameters:
+//   - admins: where the routes go, behind the admin guard.
+func (s *Page) registerNotifications(admins frame.Router) {
+	if s.deps.Notifications == nil {
+		return
+	}
+
+	admins.Get("/settings/notifications", s.showNotifications)
+	admins.Post("/settings/notifications", s.createTarget)
+	admins.Post("/settings/notifications/policy", s.savePolicy)
+	admins.Post("/settings/notifications/:id", s.updateTarget)
+	admins.Post("/settings/notifications/:id/delete", s.deleteTarget)
+	admins.Post("/settings/notifications/:id/test", s.testTarget)
 }
 
 // registerSignIn installs the Sign-in page's routes. Without a provider

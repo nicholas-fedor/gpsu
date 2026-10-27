@@ -15,15 +15,26 @@ gpsu sends alerts with the [Shoutrrr](https://github.com/nicholas-fedor/shoutrrr
 
 The [Shoutrrr services overview](https://shoutrrr.nickfedor.com/latest/services/overview/) lists every service and its URL format.
 
-Each target is one destination with its own Shoutrrr URL. Add targets in the `notifications` block:
+Each target is one destination with its own Shoutrrr URL. Admins add targets under **Settings › Notifications** or through the [API](/api/#notifications).
 
-```yaml {filename="config.yaml"}
-notifications:
-  targets:
-    - name: phone
-      urlFile: /run/secrets/notify-url
-      minSeverity: warning
-```
+{{% steps %}}
+
+### Add a target
+
+Select **Add target**. Enter a name and the target's Shoutrrr URL.
+
+### Choose a minimum severity
+
+The target receives events at or above it: info, warning, or critical.
+
+### Send a test
+
+Select **Send test** to check the URL and its credentials.
+
+{{% /steps %}}
+
+> [!IMPORTANT]
+> Adding targets needs the [seal key](/configuration/seal/). gpsu encrypts each target's URL with it.
 
 ## Events
 
@@ -44,18 +55,30 @@ notifications:
 - When an alert clears, gpsu names the alert and says how long it lasted.
 - A single sensor failure that clears at the next reading sends nothing.
 
-## Settings
+## Targets
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `services` | All services | Limits targets to these services, named by URL scheme such as `ntfy` |
-| `allowPrivateNetworks` | `true` | Lets targets reach private addresses, such as a self-hosted service on your LAN |
-| `targets[].name` | | Names the target in the web UI and the audit log |
-| `targets[].urlFile` | | A file that holds the target's Shoutrrr URL |
-| `targets[].urlVault` | | A key in [Vault](/configuration/vault/) that holds the URL |
-| `targets[].minSeverity` | `info` | The least severe event the target receives: `info`, `warning`, or `critical` |
+| Name | | Names the target in the web UI and the audit log |
+| URL | | The target's Shoutrrr URL. It holds the service's credentials. |
+| Minimum severity | Warning | The least severe event the target receives |
+| Enabled | Enabled | Disabled targets receive nothing |
 
-A Shoutrrr URL holds the service's credentials. gpsu therefore reads it from a file or from Vault. See [Secrets](/configuration/#secrets).
+- gpsu encrypts each URL with the seal key. A saved URL is never shown again.
+- If the key that encrypted a URL is gone, the target receives nothing. Enter its URL again to fix it.
+- The audit log records only each target's name and host.
+
+## Delivery rules
+
+**Delivery rules** on **Settings › Notifications** limit where targets may send. The API sets them at [`/api/v1/notifications/policy`](/api/#notifications).
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Private networks | Enabled | Lets targets reach private addresses, such as a self-hosted service on your LAN |
+| Allowed services | Every service | Targets may use only the services chosen, named by URL scheme such as `ntfy` |
+
+- New rules apply to every target at once.
+- gpsu refuses rules that would leave an existing target's service out. Change or delete that target first.
 
 ## Priority and links
 
@@ -74,21 +97,10 @@ Gotify and ntfy accept a priority and a link to open. gpsu sets both:
 | Destination | Allowed |
 | --- | --- |
 | Public addresses | Always |
-| Private addresses | Unless `allowPrivateNetworks` is `false` |
+| Private addresses | While **Private networks** is enabled |
 | Loopback, link-local, multicast, and unspecified addresses | Never |
 
 gpsu never follows a redirect. These rules keep a target from reaching gpsu's own host or a cloud metadata service.
-
-## Targets in the web UI
-
-Admins can also add targets under **Settings › Notifications**. gpsu sends to them and to the targets in the configuration file.
-
-- gpsu encrypts their URLs with the [seal key](/configuration/seal/). Without a seal key, the page lists targets but can't change them.
-- If the key that encrypted a URL is gone, the target receives nothing. Enter its URL again to fix it.
-- A saved URL is never shown again.
-- The audit log records only each target's name and host.
-
-The API manages the same targets. See [Notifications in the API](/api/#notifications).
 
 ## Delivery
 

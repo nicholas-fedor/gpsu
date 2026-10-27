@@ -167,8 +167,8 @@ type Deps struct {
 	// Limits keeps the limits on signing in, or is nil.
 	Limits rest.Limits
 
-	// Notifications keeps the notification targets, or is nil without a
-	// notifications block.
+	// Notifications keeps the notification targets and where they may send,
+	// or is nil for no notifications.
 	Notifications rest.Notifications
 
 	// Configs holds each server's configuration by name.

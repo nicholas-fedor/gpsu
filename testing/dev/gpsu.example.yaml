@@ -24,9 +24,3 @@ profiling:
 #   openssl rand -base64 48 > testing/dev/secrets/seal-key
 seal:
   keyFile: /run/secrets/seal-key
-# Notifications are optional. Put a shoutrrr service URL in
-# secrets/notify-url and add it to compose.yaml's secrets.
-# notifications:
-#   targets:
-#     - name: phone
-#       urlFile: /run/secrets/notify-url

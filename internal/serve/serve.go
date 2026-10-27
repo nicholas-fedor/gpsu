@@ -67,6 +67,10 @@ type Service struct {
 
 	// now returns the current time for health checks.
 	now func() time.Time
+
+	// loopback lets notification targets reach the loopback address. Only
+	// tests set it.
+	loopback bool
 }
 
 // recorders passes every sample to each recorder.
@@ -147,10 +151,11 @@ func New(log Logger) *Service {
 	listenConfig := &net.ListenConfig{}
 
 	return &Service{
-		log:    log,
-		dial:   func(cfg lanplus.Config) control.Session { return lanplus.NewClient(cfg, log) },
-		listen: listenConfig.Listen,
-		now:    time.Now,
+		log:      log,
+		dial:     func(cfg lanplus.Config) control.Session { return lanplus.NewClient(cfg, log) },
+		listen:   listenConfig.Listen,
+		now:      time.Now,
+		loopback: false,
 	}
 }
 
@@ -331,7 +336,7 @@ func (s *Service) runDaemon(
 
 	defer held.running.stopped(notifications)
 
-	site, err := s.openSite(ctx, cfg, past, notifications.api(), held)
+	site, err := s.openSite(ctx, cfg, past, notifications.manager, held)
 	if err != nil {
 		return err
 	}

@@ -25,7 +25,7 @@ type Notifications struct {
 	// KeyLine says whether targets can be added here and under which key.
 	KeyLine string
 
-	// Counts says how many targets come from where.
+	// Counts says how many targets there are and how many are enabled.
 	Counts string
 
 	// Older links to older notifications, or is "" on the last page.
@@ -34,8 +34,7 @@ type Notifications struct {
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
-	// Targets are the targets. Those from the configuration file come
-	// first.
+	// Targets are the targets in name order.
 	Targets []TargetRow
 
 	// History lists the recent notifications from newest to oldest.
@@ -44,8 +43,8 @@ type Notifications struct {
 	// Events lists the events gpsu sends from most to least urgent.
 	Events []EventRow
 
-	// Off reports a configuration without a notifications block.
-	Off bool
+	// Rules says where targets may send.
+	Rules Rules
 
 	// Editable reports that targets can be added and changed here.
 	Editable bool
@@ -67,9 +66,6 @@ type TargetRow struct {
 
 	// MinimumTone is how its minimum reads.
 	MinimumTone ui.Tone
-
-	// FromConfig marks a target from the configuration file.
-	FromConfig bool
 
 	// Disabled marks a target that receives nothing.
 	Disabled bool
@@ -135,16 +131,6 @@ type Editor struct {
 	// Enabled lets it receive events.
 	Enabled bool
 }
-
-// ConfigSnippet is an example of the configuration file's seal and
-// notifications blocks.
-const ConfigSnippet = `seal:
-  keyFile: /run/secrets/gpsu-seal-key
-notifications:
-  targets:
-    - name: phone
-      urlFile: /run/secrets/notify-url
-      minSeverity: warning`
 
 // Severities are the minimum severities a target can have.
 var Severities = []Option{

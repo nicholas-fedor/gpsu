@@ -40,15 +40,14 @@ seal:
 
 | Block | Covers | Page |
 | --- | --- | --- |
-| `api`, `overrides` | The web UI, the API, sign-in, and override length | [Sign-In and the API](/configuration/sign-in/) |
+| `api` | The web UI, the API, and sign-in | [Sign-In and the API](/configuration/sign-in/) |
 | `seal` | The key that encrypts secrets in the database | [Seal Key](/configuration/seal/) |
 | `store`, `backups` | The database and where backups live | [Storage and Backups](/configuration/storage/) |
 | `vault` | Secrets from HashiCorp Vault or OpenBao | [Secrets in Vault](/configuration/vault/) |
-| `notifications` | Alerts through Shoutrrr | [Notifications](/configuration/notifications/) |
 | `learning` | How curves learn from readings | [Learning](/configuration/learning/) |
 | `metrics`, `profiling` | Metrics, health checks, and pprof | [Monitoring](/configuration/monitoring/) |
 
-Servers and their hard limits live in the database. See [Servers](/configuration/servers/) and [Hard Limits](/configuration/limits/).
+Servers, their hard limits, and notifications live in the database. See [Servers](/configuration/servers/), [Hard Limits](/configuration/limits/), and [Notifications](/configuration/notifications/).
 
 ## Secrets
 

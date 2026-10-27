@@ -168,8 +168,8 @@ type Deps struct {
 	// Backups keeps the backups and restores them.
 	Backups Backups
 
-	// Notifications keeps the notification targets, or is nil without a
-	// notifications block.
+	// Notifications keeps the notification targets and where they may send,
+	// or is nil for no notifications.
 	Notifications Notifications
 
 	// Accounts adds local accounts, or is nil without them.

@@ -30,8 +30,8 @@ import (
 //
 // Returns:
 //   - func() []string: the titles so far.
-//   - *config.Notifications: settings with the fake as their one target.
-func gotifyTitles(t *testing.T) (func() []string, *config.Notifications) {
+//   - [secret.Secret]: the fake's shoutrrr URL.
+func gotifyTitles(t *testing.T) (func() []string, secret.Secret) {
 	t.Helper()
 
 	var (
@@ -59,20 +59,42 @@ func gotifyTitles(t *testing.T) (func() []string, *config.Notifications) {
 	}))
 	t.Cleanup(server.Close)
 
-	target := notify.Target{
-		URL:  secret.Secret("gotify://" + strings.TrimPrefix(server.URL, "http://") + "/Aabcdefghijklmn?disabletls=yes"),
-		Name: "phone", MinSeverity: notify.SeverityInfo,
-	}
-
 	return func() []string {
 		mu.Lock()
 		defer mu.Unlock()
 
 		return append([]string(nil), titles...)
-	}, &config.Notifications{
-		Targets: []config.Notification{{URLRef: nil, Target: target}},
-		Policy:  notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: true},
-	}
+	}, secret.Secret("gotify://" + strings.TrimPrefix(server.URL, "http://") + "/Aabcdefghijklmn?disabletls=yes")
+}
+
+// addTarget stores a notification target in the fixture's database. gpsu
+// sends to it once it starts. The fixture's notifications may then reach
+// the loopback address.
+//
+// Parameters:
+//   - t: the test.
+//   - fix: the fixture.
+//   - cfg: the configuration with its seal key.
+//   - address: the target's shoutrrr URL.
+func addTarget(t *testing.T, fix *fixture, cfg *config.Serve, address secret.Secret) {
+	t.Helper()
+
+	fix.service.loopback = true
+
+	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+
+	defer func() { assert.NoError(t, database.Close()) }()
+
+	keys, err := keyringOf(cfg.Seal)
+	require.NoError(t, err)
+
+	running, err := fix.service.startNotifications(t.Context(), cfg, keys, database)
+	require.NoError(t, err)
+
+	_, err = running.manager.Create(t.Context(), "sam",
+		&notify.Draft{URL: address, Name: "phone", MinSeverity: notify.SeverityInfo, Enabled: true})
+	require.NoError(t, err)
 }
 
 // TestServeNotifies covers notifications over the daemon's life. gpsu says
@@ -81,8 +103,8 @@ func TestServeNotifies(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	titles, notifications := gotifyTitles(t)
-	cfg.Notifications = notifications
+	titles, address := gotifyTitles(t)
+	addTarget(t, fix, &cfg, address)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
@@ -101,8 +123,8 @@ func TestServeNotifiesHandbackFailure(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	titles, notifications := gotifyTitles(t)
-	cfg.Notifications = notifications
+	titles, address := gotifyTitles(t)
+	addTarget(t, fix, &cfg, address)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
@@ -117,34 +139,38 @@ func TestServeNotifiesHandbackFailure(t *testing.T) {
 	assert.Equal(t, []string{"gpsu started", "a's fans were not handed back to the iDRAC", "gpsu stopped"}, titles())
 }
 
-// TestStartNotificationsNone covers a daemon without targets. Its recorder
-// does nothing.
+// TestStartNotificationsNone covers a daemon without targets. It still
+// watches the servers. Its events reach no one.
 func TestStartNotificationsNone(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
 
-	running, err := fix.service.startNotifications(t.Context(), &cfg, nil, nil)
+	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
-	assert.Equal(t, quiet{}, running.recorder)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
-	running.recorder.Record("a", nil)
+	running, err := fix.service.startNotifications(t.Context(), &cfg, nil, database)
+	require.NoError(t, err)
+	assert.Empty(t, running.manager.List())
+	assert.False(t, running.manager.Editable(), "targets need the seal key")
+
 	running.sink.Notify(notify.Event{})
 	running.stop(nil, 0)
 }
 
-// TestStartNotificationsFails covers a target that cannot be used.
+// TestStartNotificationsFails covers a database that does not answer.
 func TestStartNotificationsFails(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	cfg.Notifications = &config.Notifications{
-		Targets: []config.Notification{{URLRef: nil, Target: notify.Target{URL: "nosuch://x", Name: "x", MinSeverity: 1}}},
-		Policy:  notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: false},
-	}
 
-	_, err := fix.service.startNotifications(t.Context(), &cfg, nil, nil)
-	require.ErrorIs(t, err, notify.ErrTarget)
+	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+	require.NoError(t, database.Close())
+
+	_, err = fix.service.startNotifications(t.Context(), &cfg, nil, database)
+	require.Error(t, err)
 }
 
 // TestLinkTo covers each server's page link. The link needs the API.
@@ -161,18 +187,13 @@ func TestLinkTo(t *testing.T) {
 }
 
 // TestStartNotificationsStored covers a target set in the web UI. It is kept
-// sealed in the database and sends again after a restart. A configuration
-// without targets of its own still runs the manager.
+// sealed in the database and sends again after a restart.
 func TestStartNotificationsStored(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	titles, notifications := gotifyTitles(t)
-	url := notifications.Targets[0].Target.URL
-
-	notifications.Targets = nil
-	cfg.Seal = []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}}
-	cfg.Notifications = notifications
+	titles, url := gotifyTitles(t)
+	fix.service.loopback = true
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)

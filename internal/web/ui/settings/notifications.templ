@@ -12,46 +12,31 @@ templ NotificationsPage(view Notifications) {
 	if view.Deleting != nil {
 		@deleteTarget(*view.Deleting, view.CSRFToken)
 	}
-	if view.Off {
-		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="off-title">
-			<h2 id="off-title" class="text-base font-semibold">Notifications are off</h2>
-			<p class="text-text-muted">Add a notifications block to the configuration file to send alerts.</p>
-			@configSnippet()
-		</section>
-	} else {
-		<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-			<div class="flex flex-col gap-0.5">
-				<p class="font-semibold">{ view.KeyLine }</p>
-				<p class="flex items-center gap-1.5 text-xs text-text-muted">
-					{ view.Counts }
-					@ui.InfoTip("key-tip", "URLs are never shown again once saved. The audit log records only each target's name and host.")
-				</p>
-			</div>
-			if view.Editable {
-				<a href="/settings/notifications?edit=new" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Add target</a>
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+		<div class="flex flex-col gap-0.5">
+			<p class="font-semibold">{ view.KeyLine }</p>
+			<p class="flex items-center gap-1.5 text-xs text-text-muted">
+				{ view.Counts }
+				@ui.InfoTip("key-tip", "URLs are never shown again once saved. The audit log records only each target's name and host.")
+			</p>
+		</div>
+		if view.Editable {
+			<a href="/settings/notifications?edit=new" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Add target</a>
+		}
+	</div>
+	<div class="grid grid-cols-12 gap-6">
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			@targetList(view)
+			@historyList(view.History, view.Older)
+			@eventList(view.Events)
+		</div>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			if view.Editor != nil {
+				@editor(*view.Editor, view.CSRFToken)
 			}
+			@rulesCard(view.Rules, view.CSRFToken)
 		</div>
-		<div class="grid grid-cols-12 gap-6">
-			<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
-				@targetList(view)
-				@historyList(view.History, view.Older)
-				@eventList(view.Events)
-			</div>
-			<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
-				if view.Editor != nil {
-					@editor(*view.Editor, view.CSRFToken)
-				}
-				<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="config-title">
-					<h2 id="config-title" class="flex items-center gap-1.5 text-base font-semibold">
-						From the configuration file
-					</h2>
-					<p class="text-text-muted">These targets come from the configuration file and are read only.</p>
-					@configSnippet()
-					<p class="text-xs text-text-subtle">Without a key, this page can't add or change targets. The key needs at least 32 random characters. Run openssl rand -base64 48 to make one.</p>
-				</section>
-			</div>
-		</div>
-	}
+	</div>
 }
 
 // targetList draws the targets and what each may do.
@@ -71,7 +56,7 @@ templ targetList(view Notifications) {
 							<th class="px-3 py-2">Name</th>
 							<th class="px-3 py-2">Minimum</th>
 							<th class="px-3 py-2">Sends to</th>
-							<th class="px-3 py-2">Source</th>
+							<th class="px-3 py-2">State</th>
 							<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
@@ -83,14 +68,12 @@ templ targetList(view Notifications) {
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ target.SendsTo }</td>
 								<td class="whitespace-nowrap px-3 py-2">
 									switch {
-										case target.FromConfig:
-											<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneNormal) }>Config</span>
 										case target.NeedsURL:
 											<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn) }>Enter URL again</span>
 										case target.Disabled:
-											Web UI · off
+											Disabled
 										default:
-											Web UI
+											Enabled
 									}
 								</td>
 								<td class="px-3 py-2">
@@ -101,7 +84,7 @@ templ targetList(view Notifications) {
 												<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Test</button>
 											</form>
 										}
-										if view.Editable && !target.FromConfig {
+										if view.Editable {
 											<a href={ templ.SafeURL("/settings/notifications?edit=" + target.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit</a>
 											<a href={ templ.SafeURL("/settings/notifications?delete=" + target.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Delete</a>
 										}
@@ -282,7 +265,37 @@ templ deleteTarget(target TargetRow, csrf string) {
 	</div>
 }
 
-// configSnippet shows the notifications block of the configuration file.
-templ configSnippet() {
-	<pre class="overflow-x-auto rounded-lg bg-surface-muted p-3 font-mono text-xs">{ ConfigSnippet }</pre>
+// rulesCard sets where targets may send. It is its own form.
+templ rulesCard(rules Rules, csrf string) {
+	<form method="post" action="/settings/notifications/policy" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="rules-title">
+		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+		<div class="flex flex-col gap-0.5">
+			<h2 id="rules-title" class="text-base font-semibold">Delivery rules</h2>
+			<p class="text-text-muted">Where targets may send.</p>
+		</div>
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center justify-between gap-3">
+				<span id="private-label" class="font-semibold">Private networks</span>
+				<label class="relative inline-flex cursor-pointer items-center">
+					<input type="checkbox" role="switch" name="private" value="on" checked?={ rules.AllowPrivate } aria-labelledby="private-label" aria-describedby="private-help" class="peer sr-only"/>
+					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+				</label>
+			</div>
+			<p id="private-help" class="text-xs text-text-muted">Lets targets reach addresses on the local network. Loopback and link-local addresses are always refused.</p>
+		</div>
+		<fieldset class="flex flex-col gap-2" aria-describedby="services-help">
+			<legend class="mb-2 text-xs font-medium text-text-muted">Allowed services</legend>
+			<div class="flex flex-wrap gap-2">
+				for _, service := range rules.Services {
+					<label class="cursor-pointer">
+						<input type="checkbox" name="services" value={ service.Value } checked?={ service.Chosen } class="peer sr-only"/>
+						<span class="inline-flex rounded-full border border-border-strong px-3 py-1 font-mono text-text-muted peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-text peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ service.Label }</span>
+					</label>
+				}
+			</div>
+			<p id="services-help" class="text-xs text-text-muted">Targets may use only the services chosen.</p>
+		</fieldset>
+		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+	</form>
 }

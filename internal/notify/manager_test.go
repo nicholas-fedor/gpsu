@@ -31,8 +31,50 @@ type memoryStore struct {
 	// history holds the notifications from oldest to newest.
 	history []store.NotificationRecord
 
+	// settings are the settings by name.
+	settings map[string]string
+
 	// mu guards the fields above.
 	mu sync.Mutex
+}
+
+// Setting returns a setting.
+//
+// Parameters:
+//   - ctx: unused.
+//   - name: the setting's name.
+//
+// Returns:
+//   - string: the document.
+//   - error: [store.ErrNotFound] for a setting never kept.
+func (m *memoryStore) Setting(_ context.Context, name string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	value, ok := m.settings[name]
+	if !ok {
+		return "", store.ErrNotFound
+	}
+
+	return value, nil
+}
+
+// PutSetting keeps a setting.
+//
+// Parameters:
+//   - ctx: unused.
+//   - name: the setting's name.
+//   - value: the document.
+//
+// Returns:
+//   - error: always nil.
+func (m *memoryStore) PutSetting(_ context.Context, name, value string, _ time.Time, _ string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.settings[name] = value
+
+	return nil
 }
 
 // NotificationTargets returns the targets.
@@ -196,8 +238,8 @@ type managed struct {
 	now time.Time
 }
 
-// newManaged returns a loaded manager with one target from the
-// configuration file. It holds the given keys when there are any.
+// newManaged returns a loaded manager without targets. It holds the given
+// keys when there are any.
 //
 // Parameters:
 //   - t: the test.
@@ -210,33 +252,26 @@ func newManaged(t *testing.T, keys *seal.Keyring) *managed {
 
 	notifier, _, log := newNotifier(t, SeverityInfo)
 	fake, target := startGotify(t)
-	static := notifier.workers["phone"].sender.target
-	memory := &memoryStore{rows: nil, audits: nil, history: nil, mu: sync.Mutex{}}
+	memory := &memoryStore{rows: nil, audits: nil, history: nil, settings: map[string]string{}, mu: sync.Mutex{}}
 	fix := &managed{manager: nil, store: memory, gotify: fake, url: target.URL, now: time.Unix(1000, 0)}
 
 	fix.manager = NewManager(ManagerConfig{
 		Store: memory, Audit: memory, Notifier: notifier, Keys: keys, Log: log,
-		Now: func() time.Time { return fix.now }, Static: []Target{static},
+		Now: func() time.Time { return fix.now },
 	})
 	require.NoError(t, fix.manager.Load(t.Context()))
 
 	return fix
 }
 
-// TestManagerReadOnly covers a manager without keys. It lists the targets
-// from the configuration file and changes nothing.
+// TestManagerReadOnly covers a manager without keys. It changes nothing.
 func TestManagerReadOnly(t *testing.T) {
 	t.Parallel()
 
 	fix := newManaged(t, nil)
 
 	assert.False(t, fix.manager.Editable())
-
-	views := fix.manager.List()
-	require.Len(t, views, 1)
-	assert.Equal(t, "config-phone", views[0].ID)
-	assert.True(t, views[0].FromConfig)
-	assert.Equal(t, "gotify://127.0.0.1", views[0].Display)
+	assert.Empty(t, fix.manager.List())
 
 	_, err := fix.manager.Create(t.Context(), "sam", &Draft{URL: fix.url, Name: "team", MinSeverity: SeverityInfo})
 	require.ErrorIs(t, err, ErrReadOnly)
@@ -265,7 +300,7 @@ func TestManagerCreate(t *testing.T) {
 	assert.False(t, bytes.Contains(fix.store.rows[0].SealedURL, []byte(gotifyToken)), "the URL is sealed")
 	assert.Equal(t, []string{"notify-target-created: team (gotify://127.0.0.1)"}, fix.store.audits)
 	assert.Contains(t, fix.manager.cfg.Notifier.workers, "team")
-	assert.Len(t, fix.manager.List(), 2)
+	assert.Len(t, fix.manager.List(), 1)
 }
 
 // TestManagerRejects covers drafts that cannot be saved. A draft may lack a
@@ -282,7 +317,6 @@ func TestManagerRejects(t *testing.T) {
 	for name, draft := range map[string]Draft{
 		"no URL":           {URL: "", Name: "other", MinSeverity: SeverityInfo},
 		"no name":          {URL: fix.url, Name: " ", MinSeverity: SeverityInfo},
-		"config name":      {URL: fix.url, Name: "phone", MinSeverity: SeverityInfo},
 		"taken name":       {URL: fix.url, Name: "team", MinSeverity: SeverityInfo},
 		"refused URL":      {URL: "nosuch://x", Name: "other", MinSeverity: SeverityInfo},
 		"unknown severity": {URL: fix.url, Name: "other", MinSeverity: 9},
@@ -293,8 +327,7 @@ func TestManagerRejects(t *testing.T) {
 }
 
 // TestManagerUpdateDelete covers changing and removing a target. An empty URL
-// keeps the URL it has. A disabled target receives nothing. A target from
-// the configuration file changes only there.
+// keeps the URL it has. A disabled target receives nothing.
 func TestManagerUpdateDelete(t *testing.T) {
 	t.Parallel()
 
@@ -310,9 +343,6 @@ func TestManagerUpdateDelete(t *testing.T) {
 	assert.Equal(t, "pager", view.Name)
 	assert.False(t, view.NeedsURL, "the URL is kept")
 	assert.NotContains(t, fix.manager.cfg.Notifier.workers, "pager", "a disabled target receives nothing")
-
-	_, err = fix.manager.Update(t.Context(), "alex", "config-phone", &Draft{Name: "x", MinSeverity: SeverityInfo})
-	require.ErrorIs(t, err, ErrInvalid)
 
 	_, err = fix.manager.Update(t.Context(), "alex", "missing", &Draft{Name: "x", MinSeverity: SeverityInfo})
 	require.ErrorIs(t, err, ErrNotFound)
@@ -350,25 +380,24 @@ func TestManagerLoad(t *testing.T) {
 	assert.Equal(t, current.ID(), second.store.rows[0].KeyID, "sealed again under the current key")
 
 	views := second.manager.List()
-	require.Len(t, views, 3)
-	assert.False(t, views[1].NeedsURL)
-	assert.True(t, views[2].NeedsURL)
+	require.Len(t, views, 2)
+	assert.False(t, views[0].NeedsURL)
+	assert.True(t, views[1].NeedsURL)
 	assert.Contains(t, second.manager.cfg.Notifier.workers, "kept")
 	assert.NotContains(t, second.manager.cfg.Notifier.workers, "lost")
 
-	_, err := second.manager.Update(t.Context(), "sam", views[2].ID,
+	_, err := second.manager.Update(t.Context(), "sam", views[1].ID,
 		&Draft{URL: "", Name: "lost", MinSeverity: SeverityInfo, Enabled: true})
 	require.ErrorIs(t, err, ErrInvalid, "an enabled target needs its URL")
 
-	view, err := second.manager.Update(t.Context(), "sam", views[2].ID,
+	view, err := second.manager.Update(t.Context(), "sam", views[1].ID,
 		&Draft{URL: second.url, Name: "lost", MinSeverity: SeverityInfo, Enabled: true})
 	require.NoError(t, err)
 	assert.False(t, view.NeedsURL)
 }
 
 // TestManagerTest covers a test from the web UI. It reaches the target at
-// once. That holds for a target from the configuration file too. A second
-// test within ten seconds is refused. Each test is audited.
+// once. A second test within ten seconds is refused. Each test is audited.
 func TestManagerTest(t *testing.T) {
 	t.Parallel()
 
@@ -386,8 +415,64 @@ func TestManagerTest(t *testing.T) {
 
 	fix.now = fix.now.Add(testEvery)
 	require.NoError(t, fix.manager.Test(t.Context(), "sam", view.ID))
-	require.NoError(t, fix.manager.Test(t.Context(), "sam", "config-phone"))
 	require.ErrorIs(t, fix.manager.Test(t.Context(), "sam", "missing"), ErrNotFound)
 
 	assert.Contains(t, fix.store.audits, "notify-target-tested: team (gotify://127.0.0.1)")
+}
+
+// TestManagerPolicy covers where targets may send. Before an admin sets it,
+// every service and private networks are allowed. A saved policy applies at
+// once and after a restart. The targets keep sending under it. A policy that
+// would refuse a target or that names an unknown service is refused.
+func TestManagerPolicy(t *testing.T) {
+	t.Parallel()
+
+	fix := newManaged(t, seal.NewKeyring(testKey(t, "k")))
+	assert.Equal(t, Policy{Services: nil, AllowPrivate: true, AllowLoopback: true}, fix.manager.Policy())
+
+	_, err := fix.manager.Create(t.Context(), "sam",
+		&Draft{URL: fix.url, Name: "team", MinSeverity: SeverityInfo, Enabled: true})
+	require.NoError(t, err)
+
+	for name, refused := range map[string]Policy{
+		"refuses a target": {Services: []string{"ntfy"}, AllowPrivate: true, AllowLoopback: false},
+		"unknown service":  {Services: []string{"gotify", "nosuch"}, AllowPrivate: true, AllowLoopback: false},
+	} {
+		require.ErrorIs(t, fix.manager.SavePolicy(t.Context(), "sam", refused), ErrInvalid, name)
+	}
+
+	saved := Policy{Services: []string{"gotify", "ntfy"}, AllowPrivate: false, AllowLoopback: false}
+	require.NoError(t, fix.manager.SavePolicy(t.Context(), "sam", saved))
+
+	policy := fix.manager.Policy()
+	assert.Equal(t, []string{"gotify", "ntfy"}, policy.Services)
+	assert.False(t, policy.AllowPrivate)
+	assert.True(t, policy.AllowLoopback, "admins cannot change the loopback permission")
+	assert.JSONEq(t, `{"services":["gotify","ntfy"],"allowPrivate":false}`,
+		fix.store.settings[policySetting])
+	assert.Contains(t, fix.store.audits, "notify-policy-changed: private networks disabled · gotify, ntfy")
+	assert.True(t, fix.manager.cfg.Notifier.workers["team"].sender.policy.equal(&policy),
+		"the target sends under the new policy")
+
+	restarted := NewManager(ManagerConfig{
+		Store: fix.store, Audit: fix.store, Notifier: fix.manager.cfg.Notifier, Keys: fix.manager.cfg.Keys,
+		Log: fix.manager.cfg.Log, Now: time.Now,
+	})
+	require.NoError(t, restarted.Load(t.Context()))
+	assert.Equal(t, policy, restarted.Policy(), "the policy survives a restart")
+}
+
+// TestManagerPolicyReads covers a stored policy that does not read. It is
+// logged and the default policy applies.
+func TestManagerPolicyReads(t *testing.T) {
+	t.Parallel()
+
+	fix := newManaged(t, nil)
+
+	for _, value := range []string{`[`, `{"services":["nosuch"]}`} {
+		fix.store.settings[policySetting] = value
+		require.NoError(t, fix.manager.Load(t.Context()))
+		assert.Equal(t, DefaultPolicy().Services, fix.manager.Policy().Services, value)
+		assert.True(t, fix.manager.Policy().AllowPrivate, value)
+	}
 }

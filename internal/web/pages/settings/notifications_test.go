@@ -20,11 +20,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
 
-// targetViews are a target from the configuration file and one added here.
+// targetViews are an enabled target and a disabled one.
 var targetViews = []notify.View{
 	{
-		ID: "config-phone", Name: "phone", Display: "gotify://gotify.lan", MinSeverity: notify.SeverityWarning,
-		Enabled: true, FromConfig: true,
+		Updated: time.Unix(900, 0), ID: "t0", Name: "phone", Display: "gotify://gotify.lan", UpdatedBy: "admin",
+		MinSeverity: notify.SeverityWarning, Enabled: false,
 	},
 	{
 		Updated: time.Unix(1000, 0), ID: "t1", Name: "team", Display: "ntfy://ntfy.sh", UpdatedBy: "admin",
@@ -50,13 +50,17 @@ var sentRecord = notify.Record{
 func expectPage(h *fixture, editable bool) {
 	h.notifications.EXPECT().List().Return(targetViews).Maybe()
 	h.notifications.EXPECT().Editable().Return(editable).Maybe()
+	h.notifications.EXPECT().Policy().Return(notify.Policy{
+		Services: []string{"gotify", "ntfy"}, AllowPrivate: true, AllowLoopback: false,
+	}).Maybe()
 	h.notifications.EXPECT().History(mock.Anything, mock.Anything, historyRows).
 		Return([]notify.Record{sentRecord}, nil).Maybe()
 }
 
 // TestShowNotifications covers the page with a key. It lists the targets,
 // the history with what became of each notification, and the events. The
-// editor adds a target unless the query opens one.
+// editor adds a target unless the query opens one. The delivery rules show
+// the policy.
 func TestShowNotifications(t *testing.T) {
 	t.Parallel()
 
@@ -67,15 +71,17 @@ func TestShowNotifications(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Target added.", "encrypted with the notifications key", "1 target from the configuration file · 1 added here",
-		"gotify://gotify.lan", ">Config<", "ntfy://ntfy.sh", `href="/settings/notifications?edit=t1"`,
+		"Target added.", "encrypted with the seal key", "2 targets · 1 enabled",
+		"gotify://gotify.lan", "Disabled", "ntfy://ntfy.sh", `href="/settings/notifications?edit=t1"`,
+		`href="/settings/notifications?edit=t0"`,
 		"r730xd handed fan control to the iDRAC", "phone sent · team failed", "team: server responded with 401",
 		"A scheduled backup fails", "Add target", `action="/settings/notifications"`,
+		`name="private" value="on" checked`, `name="services" value="gotify" checked`,
+		`name="services" value="ntfy" checked`, `name="services" value="slack" class`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
 
-	assert.NotContains(t, reply.Body, `href="/settings/notifications?edit=config-phone"`, "config targets change only there")
 	assert.NotContains(t, reply.Body, "alertdialog")
 
 	edit := h.page.Get(t, "/settings/notifications?edit=t1")
@@ -86,7 +92,7 @@ func TestShowNotifications(t *testing.T) {
 	deleting := h.page.Get(t, "/settings/notifications?delete=t1")
 	assert.Contains(t, deleting.Body, `role="alertdialog"`)
 	assert.Contains(t, deleting.Body, `action="/settings/notifications/t1/delete"`)
-	assert.NotContains(t, h.page.Get(t, "/settings/notifications?delete=config-phone").Body, "alertdialog")
+	assert.NotContains(t, h.page.Get(t, "/settings/notifications?delete=gone").Body, "alertdialog")
 }
 
 // TestShowNotificationsReadOnly covers the page without a key. Targets show
@@ -99,13 +105,14 @@ func TestShowNotificationsReadOnly(t *testing.T) {
 
 	reply := h.page.Get(t, "/settings/notifications?edit=t1&delete=t1")
 	require.Equal(t, http.StatusOK, reply.Status)
-	assert.Contains(t, reply.Body, "No notifications key")
+	assert.Contains(t, reply.Body, "Adding targets needs gpsu&#39;s seal key.")
 	assert.NotContains(t, reply.Body, "Add target")
 	assert.NotContains(t, reply.Body, "editor-title")
 	assert.NotContains(t, reply.Body, "alertdialog")
 }
 
-// TestShowNotificationsOff covers a gpsu without a notifications block.
+// TestShowNotificationsOff covers a gpsu without notifications. The page
+// does not exist.
 func TestShowNotificationsOff(t *testing.T) {
 	t.Parallel()
 
@@ -115,9 +122,45 @@ func TestShowNotificationsOff(t *testing.T) {
 		Notifications: nil,
 	}).Register(page.Router())
 
-	reply := page.Get(t, "/settings/notifications")
-	require.Equal(t, http.StatusOK, reply.Status)
-	assert.Contains(t, reply.Body, "Notifications are off")
+	assert.Equal(t, http.StatusNotFound, page.Get(t, "/settings/notifications").Status)
+}
+
+// TestSavePolicy covers saving where targets may send. Every service chosen
+// saves as every service. Some services save as those. None chosen is
+// refused here. A policy the manager refuses draws the page again. A failed
+// statement is an error.
+func TestSavePolicy(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+
+	all := url.Values{"services": notify.Services(), "private": {"on"}}
+	h.notifications.EXPECT().SavePolicy(mock.Anything, "admin",
+		notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: false}).Return(nil).Once()
+
+	reply := h.page.Post(t, "/settings/notifications/policy", all)
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/notifications?done=policy", reply.Header.Get("Location"))
+	assert.Contains(t, h.page.Get(t, "/settings/notifications?done=policy").Body, "Delivery rules saved.")
+
+	h.notifications.EXPECT().SavePolicy(mock.Anything, "admin",
+		notify.Policy{Services: []string{"gotify", "ntfy"}, AllowPrivate: false, AllowLoopback: false}).
+		Return(fmt.Errorf("%w: change or delete team first, since its service would not be allowed",
+			notify.ErrInvalid)).Once()
+
+	reply = h.page.Post(t, "/settings/notifications/policy", url.Values{"services": {"ntfy", "gotify"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Change or delete team first")
+
+	reply = h.page.Post(t, "/settings/notifications/policy", url.Values{"private": {"on"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Choose at least one service.")
+
+	h.notifications.EXPECT().SavePolicy(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+
+	reply = h.page.Post(t, "/settings/notifications/policy", url.Values{"services": {"gotify"}})
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
 }
 
 // TestShowNotificationsHistory covers paging back through the history. A
@@ -129,6 +172,7 @@ func TestShowNotificationsHistory(t *testing.T) {
 	h := newFixture(t, auth.RoleAdmin)
 	h.notifications.EXPECT().List().Return(nil)
 	h.notifications.EXPECT().Editable().Return(false)
+	h.notifications.EXPECT().Policy().Return(notify.DefaultPolicy())
 
 	full := make([]notify.Record, historyRows)
 	for i := range full {
@@ -207,11 +251,11 @@ func TestUpdateTarget(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/notifications/t1", form)
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "without a notifications key")
+	assert.Contains(t, reply.Body, "Targets can&#39;t change without gpsu&#39;s seal key.")
 }
 
 // TestDeleteTarget covers deleting a target, one that does not exist, one
-// from the configuration file, and a failure.
+// that cannot change without a key, and a failure.
 func TestDeleteTarget(t *testing.T) {
 	t.Parallel()
 
@@ -219,8 +263,7 @@ func TestDeleteTarget(t *testing.T) {
 	expectPage(h, true)
 	h.notifications.EXPECT().Delete(mock.Anything, "admin", "t1").Return(nil).Once()
 	h.notifications.EXPECT().Delete(mock.Anything, "admin", "gone").Return(notify.ErrNotFound).Once()
-	h.notifications.EXPECT().Delete(mock.Anything, "admin", "config-phone").
-		Return(fmt.Errorf("%w: targets from the configuration file change only there", notify.ErrInvalid)).Once()
+	h.notifications.EXPECT().Delete(mock.Anything, "admin", "t0").Return(notify.ErrReadOnly).Once()
 	h.notifications.EXPECT().Delete(mock.Anything, "admin", "t2").Return(errBroken).Once()
 
 	reply := h.page.Post(t, "/settings/notifications/t1/delete", url.Values{})
@@ -229,9 +272,9 @@ func TestDeleteTarget(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/settings/notifications/gone/delete", url.Values{}).Status)
 
-	reply = h.page.Post(t, "/settings/notifications/config-phone/delete", url.Values{})
+	reply = h.page.Post(t, "/settings/notifications/t0/delete", url.Values{})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "Targets from the configuration file change only there.")
+	assert.Contains(t, reply.Body, "Targets can&#39;t change without gpsu&#39;s seal key.")
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/notifications/t2/delete", url.Values{}).Status)
 }

@@ -38,19 +38,20 @@ type Target struct {
 	MinSeverity Severity
 }
 
-// Policy limits where targets may send.
+// Policy limits where targets may send. Admins set it on the Notifications
+// page and through the API.
 type Policy struct {
 	// Services are the shoutrrr services a target may use such as "gotify".
 	// Empty allows every service.
-	Services []string
+	Services []string `json:"services,omitempty"`
 
 	// AllowPrivate permits private network addresses such as a Gotify server
 	// on the local network.
-	AllowPrivate bool
+	AllowPrivate bool `json:"allowPrivate"`
 
-	// AllowLoopback permits the loopback address. Only tests set it. The
-	// configuration file cannot.
-	AllowLoopback bool
+	// AllowLoopback permits the loopback address. Only tests set it. Admins
+	// cannot.
+	AllowLoopback bool `json:"-"`
 }
 
 // sender sends to one target.
@@ -63,6 +64,9 @@ type sender struct {
 
 	// target is the target.
 	target Target
+
+	// policy limits where it may send.
+	policy Policy
 }
 
 // Sending limits.
@@ -92,6 +96,23 @@ var (
 	// reach.
 	ErrRefusedAddress = errors.New("notify: address refused")
 )
+
+// DefaultPolicy returns the policy before an admin sets one. It allows every
+// service and private network addresses.
+//
+// Returns:
+//   - Policy: the policy.
+func DefaultPolicy() Policy {
+	return Policy{Services: nil, AllowPrivate: true, AllowLoopback: false}
+}
+
+// Services returns the shoutrrr services a target may use in name order.
+//
+// Returns:
+//   - []string: the services such as "gotify".
+func Services() []string {
+	return router.SupportedSchemas()
+}
 
 // Validate checks a target without sending to it. It cannot show that the
 // target's credentials work. Only a send can.
@@ -138,7 +159,7 @@ func newSender(target Target, policy Policy) (*sender, error) {
 		return nil, fmt.Errorf("%w: %s: %w", ErrTarget, target.Name, err)
 	}
 
-	return &sender{router: serviceRouter, service: service, target: target}, nil
+	return &sender{router: serviceRouter, service: service, target: target, policy: policy}, nil
 }
 
 // send sends one event with the params the target's service takes.
@@ -286,4 +307,48 @@ func checkAddress(address string, policy Policy) error {
 	default:
 		return nil
 	}
+}
+
+// check reports a policy that names a service shoutrrr lacks.
+//
+// Returns:
+//   - error: [ErrInvalid] naming the service.
+func (p *Policy) check() error {
+	for _, service := range p.Services {
+		if !router.SupportsSchema(service) {
+			return fmt.Errorf("%w: %q is not a service", ErrInvalid, service)
+		}
+	}
+
+	return nil
+}
+
+// describe says what the policy allows for the audit log, such as "private
+// networks enabled · every service".
+//
+// Returns:
+//   - string: the description.
+func (p *Policy) describe() string {
+	private := "private networks disabled"
+	if p.AllowPrivate {
+		private = "private networks enabled"
+	}
+
+	if len(p.Services) == 0 {
+		return private + " · every service"
+	}
+
+	return private + " · " + strings.Join(p.Services, ", ")
+}
+
+// equal reports whether two policies allow the same.
+//
+// Parameters:
+//   - other: the other policy.
+//
+// Returns:
+//   - bool: true when they allow the same.
+func (p *Policy) equal(other *Policy) bool {
+	return slices.Equal(p.Services, other.Services) && p.AllowPrivate == other.AllowPrivate &&
+		p.AllowLoopback == other.AllowLoopback
 }

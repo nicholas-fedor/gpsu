@@ -350,6 +350,113 @@ func (_c *MockNotifications_List_Call) RunAndReturn(run func() []notify.View) *M
 	return _c
 }
 
+// Policy provides a mock function for the type MockNotifications
+func (_mock *MockNotifications) Policy() notify.Policy {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Policy")
+	}
+
+	var r0 notify.Policy
+	if returnFunc, ok := ret.Get(0).(func() notify.Policy); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(notify.Policy)
+	}
+	return r0
+}
+
+// MockNotifications_Policy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Policy'
+type MockNotifications_Policy_Call struct {
+	*mock.Call
+}
+
+// Policy is a helper method to define mock.On call
+func (_e *MockNotifications_Expecter) Policy() *MockNotifications_Policy_Call {
+	return &MockNotifications_Policy_Call{Call: _e.mock.On("Policy")}
+}
+
+func (_c *MockNotifications_Policy_Call) Run(run func()) *MockNotifications_Policy_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockNotifications_Policy_Call) Return(policy notify.Policy) *MockNotifications_Policy_Call {
+	_c.Call.Return(policy)
+	return _c
+}
+
+func (_c *MockNotifications_Policy_Call) RunAndReturn(run func() notify.Policy) *MockNotifications_Policy_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SavePolicy provides a mock function for the type MockNotifications
+func (_mock *MockNotifications) SavePolicy(ctx context.Context, actor string, policy notify.Policy) error {
+	ret := _mock.Called(ctx, actor, policy)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SavePolicy")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, notify.Policy) error); ok {
+		r0 = returnFunc(ctx, actor, policy)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockNotifications_SavePolicy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SavePolicy'
+type MockNotifications_SavePolicy_Call struct {
+	*mock.Call
+}
+
+// SavePolicy is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - policy notify.Policy
+func (_e *MockNotifications_Expecter) SavePolicy(ctx any, actor any, policy any) *MockNotifications_SavePolicy_Call {
+	return &MockNotifications_SavePolicy_Call{Call: _e.mock.On("SavePolicy", ctx, actor, policy)}
+}
+
+func (_c *MockNotifications_SavePolicy_Call) Run(run func(ctx context.Context, actor string, policy notify.Policy)) *MockNotifications_SavePolicy_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 notify.Policy
+		if args[2] != nil {
+			arg2 = args[2].(notify.Policy)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifications_SavePolicy_Call) Return(err error) *MockNotifications_SavePolicy_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockNotifications_SavePolicy_Call) RunAndReturn(run func(ctx context.Context, actor string, policy notify.Policy) error) *MockNotifications_SavePolicy_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Test provides a mock function for the type MockNotifications
 func (_mock *MockNotifications) Test(ctx context.Context, actor string, id string) error {
 	ret := _mock.Called(ctx, actor, id)

@@ -16,23 +16,20 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
-	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // alerts are the running notifications.
 type alerts struct {
-	// recorder reads each tick for events. It does nothing without targets.
+	// recorder reads each tick for events.
 	recorder control.Recorder
 
-	// sink takes events from elsewhere such as a failed backup. It does
-	// nothing without targets.
+	// sink takes events from elsewhere such as a failed backup.
 	sink notify.Sink
 
-	// manager keeps the targets set in the web UI, or is nil when the
-	// configuration has no notifications block.
+	// manager keeps the targets and where they may send.
 	manager *notify.Manager
 
-	// watch reports servers that stop ticking, or is nil without targets.
+	// watch reports servers that stop ticking.
 	watch *notify.Watch
 
 	// started says gpsu started watching some number of servers.
@@ -44,86 +41,43 @@ type alerts struct {
 	stop func(released map[string]error, servers int)
 }
 
-// quiet is a recorder and sink that does nothing. A daemon without targets
-// uses it.
-type quiet struct{}
-
 // silenceCheck is how often the watch looks for control loops that stopped
 // ticking.
 const silenceCheck = 15 * time.Second
 
-// api returns the manager for the API. It returns nil without a
-// notifications block. It never returns a nil manager inside the interface.
-//
-// Returns:
-//   - rest.Notifications: the manager, or nil.
-//
-//nolint:ireturn // A missing manager must become a nil interface, not a nil pointer inside one.
-func (a alerts) api() rest.Notifications {
-	if a.manager == nil {
-		return nil
-	}
-
-	return a.manager
-}
-
-// Notify does nothing.
-//
-// Parameters:
-//   - event: unused.
-func (quiet) Notify(notify.Event) {}
-
-// Record does nothing.
-//
-// Parameters:
-//   - server: unused.
-//   - sample: unused.
-func (quiet) Record(string, *control.Sample) {}
-
-// startNotifications starts sending notifications when the configuration
-// has a notifications block. It loads the targets set in the web UI beside
-// those from the configuration file. It watches each server for a control
-// loop that stops. Notifications run on their own context. The last ones
-// then still go out after the controllers stop.
+// startNotifications starts sending notifications. It loads the targets and
+// where they may send. It watches each server for a control loop that stops.
+// Notifications run on their own context. The last ones then still go out
+// after the controllers stop.
 //
 // Parameters:
 //   - ctx: the daemon's context. Its values are kept.
-//   - cfg: the configuration, with its secrets.
-//   - keys: seal the targets set in the web UI, or are nil without a key.
-//   - database: keeps the targets set in the web UI.
+//   - cfg: the configuration.
+//   - keys: seal the targets' URLs, or are nil without a key.
+//   - database: keeps the targets, the policy, and the history.
 //
 // Returns:
 //   - alerts: the running notifications.
-//   - error: a target that cannot be used, or a failed query.
+//   - error: a failed query.
 func (s *Service) startNotifications(
 	ctx context.Context, cfg *config.Serve, keys *seal.Keyring, database *store.Store,
 ) (alerts, error) {
-	if cfg.Notifications == nil {
-		return alerts{
-			recorder: quiet{}, sink: quiet{}, manager: nil, watch: nil, started: func(int) {},
-			stop: func(map[string]error, int) {},
-		}, nil
-	}
+	policy := notify.DefaultPolicy()
 
-	targets := make([]notify.Target, 0, len(cfg.Notifications.Targets))
-	for _, target := range cfg.Notifications.Targets {
-		targets = append(targets, target.Target)
-	}
+	policy.AllowLoopback = s.loopback
 
-	var history notify.History
-
-	if database != nil {
-		history = database
-	}
-
-	notifier, err := notify.New(targets, cfg.Notifications.Policy, s.log, history)
+	notifier, err := notify.New(nil, policy, s.log, database)
 	if err != nil {
 		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
 
-	manager, err := s.manage(ctx, keys, notifier, targets, database)
+	manager := notify.NewManager(notify.ManagerConfig{
+		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now,
+	})
+
+	err = manager.Load(ctx)
 	if err != nil {
-		return alerts{}, err
+		return alerts{}, fmt.Errorf("notifications: %w", err)
 	}
 
 	watch := notify.NewWatch(notifier, linkTo(cfg))
@@ -150,34 +104,6 @@ func (s *Service) startNotifications(
 			running.Wait()
 		},
 	}, nil
-}
-
-// manage keeps the targets set in the web UI beside those from the
-// configuration file. It starts sending to them.
-//
-// Parameters:
-//   - ctx: cancellation for loading.
-//   - keys: seal the targets set in the web UI, or are nil without a key.
-//   - notifier: sends to the targets.
-//   - targets: the targets from the configuration file.
-//   - database: keeps the targets set in the web UI.
-//
-// Returns:
-//   - *notify.Manager: the manager.
-//   - error: a failure to load the targets.
-func (s *Service) manage(
-	ctx context.Context, keys *seal.Keyring, notifier *notify.Notifier, targets []notify.Target, database *store.Store,
-) (*notify.Manager, error) {
-	manager := notify.NewManager(notify.ManagerConfig{
-		Store: database, Audit: database, Notifier: notifier, Keys: keys, Log: s.log, Now: s.now, Static: targets,
-	})
-
-	err := manager.Load(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("notifications: %w", err)
-	}
-
-	return manager, nil
 }
 
 // checkSilence has the watch look for stopped control loops until ctx ends.

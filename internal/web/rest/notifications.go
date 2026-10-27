@@ -17,7 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
-// Notifications keeps the notification targets.
+// Notifications keeps the notification targets and where they may send.
 type Notifications interface {
 	// Create adds a target.
 	//
@@ -69,6 +69,23 @@ type Notifications interface {
 	//   - []notify.View: the targets.
 	List() []notify.View
 
+	// Policy returns where targets may send.
+	//
+	// Returns:
+	//   - notify.Policy: the policy.
+	Policy() notify.Policy
+
+	// SavePolicy replaces where targets may send.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin.
+	//   - policy: the policy.
+	//
+	// Returns:
+	//   - error: [notify.ErrInvalid], or a failed statement.
+	SavePolicy(ctx context.Context, actor string, policy notify.Policy) error
+
 	// Test sends a test to a target.
 	//
 	// Parameters:
@@ -107,9 +124,8 @@ type targetList struct {
 
 // targetJSON is a target as the API shows it. It never holds the URL.
 type targetJSON struct {
-	// Updated is when it last changed, or null for one from the
-	// configuration file.
-	Updated *time.Time `json:"updated"`
+	// Updated is when it last changed.
+	Updated time.Time `json:"updated"`
 
 	// ID identifies it.
 	ID string `json:"id"`
@@ -128,9 +144,6 @@ type targetJSON struct {
 
 	// Enabled lets it receive events.
 	Enabled bool `json:"enabled"`
-
-	// FromConfig marks a target from the configuration file.
-	FromConfig bool `json:"fromConfig"`
 
 	// NeedsURL marks a target whose URL must be entered again.
 	NeedsURL bool `json:"needsURL"` //nolint:tagliatelle // "URL" is an initialism.
@@ -335,8 +348,7 @@ func (s *API) updateTarget(c fiber.Ctx) error {
 }
 
 // registerNotifications installs the notification routes for admins.
-// Changes need a browser sign-in. Without a notifications block, gpsu has no
-// such routes.
+// Changes to targets need a browser sign-in.
 //
 // Parameters:
 //   - v1: the group the routes go under.
@@ -348,10 +360,47 @@ func (s *API) registerNotifications(v1 fiber.Router) {
 	admin, interactive := authz.RequireRole(auth.RoleAdmin), authz.RequireInteractive
 	v1.Get("/notifications", admin, s.listTargets)
 	v1.Get("/notifications/history", admin, s.notificationHistory)
+	v1.Get("/notifications/policy", admin, s.getPolicy)
+	v1.Put("/notifications/policy", admin, interactive, s.putPolicy)
 	v1.Post("/notifications", admin, interactive, s.createTarget)
 	v1.Patch("/notifications/:id", admin, interactive, s.updateTarget)
 	v1.Delete("/notifications/:id", admin, interactive, s.deleteTarget)
 	v1.Post("/notifications/:id/test", admin, interactive, s.testTarget)
+}
+
+// getPolicy serves where targets may send.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failure to write.
+func (s *API) getPolicy(c fiber.Ctx) error {
+	return c.JSON(s.deps.Notifications.Policy())
+}
+
+// putPolicy replaces where targets may send from the request body.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 400 for a policy that does not read or that the manager
+//     refuses, or a failed statement.
+func (s *API) putPolicy(c fiber.Ctx) error {
+	var policy notify.Policy
+
+	err := decodeStrict(c.Body(), &policy)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "the body must be a notification policy")
+	}
+
+	err = s.deps.Notifications.SavePolicy(c.Context(), authz.CallerOf(c).User.Subject, policy)
+	if err != nil {
+		return notificationError(err)
+	}
+
+	return c.JSON(s.deps.Notifications.Policy())
 }
 
 // draftOf reads a target from the request body. The URL becomes a secret at
@@ -389,16 +438,11 @@ func draftOf(c fiber.Ctx) (notify.Draft, error) {
 // Returns:
 //   - targetJSON: the target.
 func jsonOf(view *notify.View) targetJSON {
-	shown := targetJSON{
-		Updated: nil, ID: view.ID, Name: view.Name, Display: view.Display, MinSeverity: view.MinSeverity.String(),
-		UpdatedBy: view.UpdatedBy, Enabled: view.Enabled, FromConfig: view.FromConfig, NeedsURL: view.NeedsURL,
+	return targetJSON{
+		Updated: view.Updated, ID: view.ID, Name: view.Name, Display: view.Display,
+		MinSeverity: view.MinSeverity.String(), UpdatedBy: view.UpdatedBy, Enabled: view.Enabled,
+		NeedsURL: view.NeedsURL,
 	}
-
-	if !view.Updated.IsZero() {
-		shown.Updated = &view.Updated
-	}
-
-	return shown
 }
 
 // notificationError maps a target change's failure to a response.

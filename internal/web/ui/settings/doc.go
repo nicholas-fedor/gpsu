@@ -4,6 +4,5 @@
 // Package settings draws the admin's Settings pages.
 //
 // Tabs lead to each page. Access sets what each role may do. The settings
-// here live in the database. Sign-in lives in the configuration file
-// instead.
+// here live in the database.
 package settings

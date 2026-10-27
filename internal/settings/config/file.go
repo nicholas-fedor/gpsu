@@ -28,9 +28,6 @@ type File struct {
 	// Vault says how to reach Vault or OpenBao for the secrets that name it.
 	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
 
-	// Notifications say where gpsu sends notifications.
-	Notifications *NotificationSettings `json:"notifications,omitempty" yaml:"notifications,omitempty"`
-
 	// Seal names the key that seals the secrets gpsu keeps in its database.
 	Seal *SealSettings `json:"seal,omitempty" yaml:"seal,omitempty"`
 
@@ -273,14 +270,14 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 		return Serve{}, err
 	}
 
-	notifications, keys, err := f.resolveSecrets(readFile, secrets)
+	keys, err := f.Seal.Resolve(readFile, secrets)
 	if err != nil {
 		return Serve{}, err
 	}
 
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Vault: secrets,
-		Notifications: notifications, Seal: keys,
+		Seal:    keys,
 		Backups: beside.backups, Learning: beside.learning, Source: "",
 		Profiling: beside.profiling, Observe: false,
 	}
@@ -312,30 +309,6 @@ func (f *File) resolveBeside(api *API) (besideSettings, error) {
 	}
 
 	return besideSettings{backups: f.Backups.Resolve(), learning: learning, profiling: profiling}, nil
-}
-
-// resolveSecrets resolves the notifications and the seal keys.
-//
-// Parameters:
-//   - readFile: reads the files that hold secrets.
-//   - secrets: reaches Vault, or nil without a vault block.
-//
-// Returns:
-//   - *Notifications: the notifications, or nil without a notifications block.
-//   - []Secret: the seal keys, or nil without a key.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func (f *File) resolveSecrets(readFile ReadFile, secrets *vault.Config) (*Notifications, []Secret, error) {
-	notifications, err := f.Notifications.Resolve(readFile, secrets)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	keys, err := f.Seal.Resolve(readFile, secrets)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return notifications, keys, nil
 }
 
 // Resolve applies the defaults to the store settings and validates them. It

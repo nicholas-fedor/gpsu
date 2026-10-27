@@ -6,6 +6,7 @@ package notify
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -19,8 +20,33 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// Store keeps the targets set in the web UI.
+// Store keeps the targets and the policy.
 type Store interface {
+	// Setting returns the JSON document stored under a setting's name.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - name: the setting's name.
+	//
+	// Returns:
+	//   - string: the document.
+	//   - error: [store.ErrNotFound] when it was never stored, or a failed
+	//     query.
+	Setting(ctx context.Context, name string) (string, error)
+
+	// PutSetting stores a setting's JSON document.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - name: the setting's name.
+	//   - value: the document.
+	//   - at: when it changed.
+	//   - by: who changed it.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	PutSetting(ctx context.Context, name, value string, at time.Time, by string) error
+
 	// NotificationTargets returns every target sorted by name.
 	//
 	// Parameters:
@@ -98,23 +124,22 @@ type ManagerConfig struct {
 
 	// Now returns the current time.
 	Now func() time.Time
-
-	// Static are the targets from the configuration file. The web UI shows
-	// them but cannot change them.
-	Static []Target
 }
 
-// Manager keeps the targets set in the web UI beside those from the
-// configuration file. It keeps the notifier sending to all of them.
+// Manager keeps the targets and where they may send. It keeps the notifier
+// sending to them.
 type Manager struct {
+	// cfg is what the manager works with.
+	cfg ManagerConfig
+
 	// tested holds when each target was last sent a test. It is keyed by ID.
 	tested map[string]time.Time
 
 	// stored holds the targets set in the web UI sorted by name.
 	stored []stored
 
-	// cfg is what the manager works with.
-	cfg ManagerConfig
+	// policy limits where targets may send.
+	policy Policy
 
 	// mu serializes changes and guards the fields above.
 	mu sync.Mutex
@@ -122,8 +147,7 @@ type Manager struct {
 
 // View is a target as the web UI shows it. It never holds the URL.
 type View struct {
-	// Updated is when it last changed, or the zero time for a target from
-	// the configuration file.
+	// Updated is when it last changed.
 	Updated time.Time
 
 	// ID identifies it.
@@ -143,9 +167,6 @@ type View struct {
 
 	// Enabled lets it receive events.
 	Enabled bool
-
-	// FromConfig marks a target from the configuration file.
-	FromConfig bool
 
 	// NeedsURL marks a target whose URL no key opens. Its URL must be entered
 	// again.
@@ -188,6 +209,9 @@ const (
 
 	// ActionTargetTested records a test sent from the web UI.
 	ActionTargetTested = "notify-target-tested"
+
+	// ActionPolicyChanged records a new policy.
+	ActionPolicyChanged = "notify-policy-changed"
 )
 
 // Manager limits.
@@ -195,8 +219,8 @@ const (
 	// testEvery is the least time between two tests of one target.
 	testEvery = 10 * time.Second
 
-	// configPrefix starts the ID of a target from the configuration file.
-	configPrefix = "config-"
+	// policySetting names the setting that holds the policy.
+	policySetting = "notification-policy"
 
 	// sealLabel starts the label a target's URL is sealed with.
 	sealLabel = "gpsu notification target "
@@ -225,7 +249,9 @@ var (
 // Returns:
 //   - *Manager: the manager.
 func NewManager(cfg ManagerConfig) *Manager {
-	return &Manager{tested: map[string]time.Time{}, stored: nil, cfg: cfg, mu: sync.Mutex{}}
+	return &Manager{
+		tested: map[string]time.Time{}, stored: nil, policy: DefaultPolicy(), cfg: cfg, mu: sync.Mutex{},
+	}
 }
 
 // Create adds a target.
@@ -329,8 +355,7 @@ func (m *Manager) History(ctx context.Context, before time.Time, limit int) ([]R
 	return records, nil
 }
 
-// List returns every target. Those from the configuration file come first.
-// Those set in the web UI follow in name order.
+// List returns every target in name order.
 //
 // Returns:
 //   - []View: the targets.
@@ -338,14 +363,7 @@ func (m *Manager) List() []View {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	views := make([]View, 0, len(m.cfg.Static)+len(m.stored))
-
-	for _, target := range m.cfg.Static {
-		views = append(views, View{
-			Updated: time.Time{}, ID: configPrefix + target.Name, Name: target.Name, Display: display(target.URL),
-			UpdatedBy: "", MinSeverity: target.MinSeverity, Enabled: true, FromConfig: true, NeedsURL: false,
-		})
-	}
+	views := make([]View, 0, len(m.stored))
 
 	for _, target := range m.stored {
 		views = append(views, viewOf(&target))
@@ -354,9 +372,10 @@ func (m *Manager) List() []View {
 	return views
 }
 
-// Load reads the targets set in the web UI and starts sending to them. A
-// target whose URL no key opens is kept but receives nothing. One sealed
-// under a previous key is sealed again under the current one.
+// Load reads the policy and the targets and starts sending to them. A target
+// whose URL no key opens is kept but receives nothing. One sealed under a
+// previous key is sealed again under the current one. A stored policy that
+// does not read is logged, and the default policy applies.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -366,6 +385,11 @@ func (m *Manager) List() []View {
 func (m *Manager) Load(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	err := m.loadPolicy(ctx)
+	if err != nil {
+		return err
+	}
 
 	rows, err := m.cfg.Store.NotificationTargets(ctx)
 	if err != nil {
@@ -399,8 +423,65 @@ func (m *Manager) Load(ctx context.Context) error {
 	return m.apply()
 }
 
-// Test sends a test to a target. The target may come from the configuration
-// file or the web UI.
+// Policy returns where targets may send.
+//
+// Returns:
+//   - Policy: the policy.
+func (m *Manager) Policy() Policy {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.policy
+}
+
+// SavePolicy replaces where targets may send. Every target sends under it at
+// once.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who changes it.
+//   - policy: the policy. Its loopback permission is ignored.
+//
+// Returns:
+//   - error: [ErrInvalid] for a service shoutrrr lacks or a target the
+//     policy would refuse, or a failed statement.
+func (m *Manager) SavePolicy(ctx context.Context, actor string, policy Policy) error {
+	err := policy.check()
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	policy.AllowLoopback = m.policy.AllowLoopback
+
+	for _, target := range m.stored {
+		if target.url == "" {
+			continue
+		}
+
+		err = Validate(Target{URL: target.url, Name: target.row.Name, MinSeverity: SeverityInfo}, policy)
+		if err != nil {
+			return fmt.Errorf("%w: change or delete %s first, since its service would not be allowed", ErrInvalid,
+				target.row.Name)
+		}
+	}
+
+	value, _ := json.Marshal(policy)
+
+	err = m.cfg.Store.PutSetting(ctx, policySetting, string(value), m.cfg.Now(), actor)
+	if err != nil {
+		return fmt.Errorf("notify: %w", err)
+	}
+
+	m.policy = policy
+	m.audit(ctx, actor, ActionPolicyChanged, policy.describe())
+
+	return m.apply()
+}
+
+// Test sends a test to a target.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -455,14 +536,13 @@ func (m *Manager) Update(ctx context.Context, actor, id string, draft *Draft) (V
 	return m.save(ctx, actor, &changed, draft, ActionTargetChanged)
 }
 
-// apply sends to the targets from the configuration file. It also sends to
-// each enabled target set in the web UI whose URL opened. The caller holds
-// m.mu.
+// apply sends to each enabled target whose URL opened under the policy. The
+// caller holds m.mu.
 //
 // Returns:
 //   - error: a target that cannot be used.
 func (m *Manager) apply() error {
-	targets := slices.Clone(m.cfg.Static)
+	targets := make([]Target, 0, len(m.stored))
 
 	for _, target := range m.stored {
 		if target.row.Enabled && target.url != "" {
@@ -472,7 +552,7 @@ func (m *Manager) apply() error {
 		}
 	}
 
-	return m.cfg.Notifier.Set(targets)
+	return m.cfg.Notifier.Set(targets, m.policy)
 }
 
 // audit records a change and logs a failure to record it. The caller holds
@@ -517,7 +597,7 @@ func (m *Manager) check(target *stored, draft *Draft, address secret.Secret) err
 	default:
 	}
 
-	err = Validate(Target{URL: address, Name: draft.Name, MinSeverity: draft.MinSeverity}, m.cfg.Notifier.policy)
+	err = Validate(Target{URL: address, Name: draft.Name, MinSeverity: draft.MinSeverity}, m.policy)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -537,8 +617,6 @@ func (m *Manager) checkName(target *stored, name string) error {
 	switch {
 	case name == "":
 		return fmt.Errorf("%w: a name is required", ErrInvalid)
-	case slices.ContainsFunc(m.cfg.Static, func(static Target) bool { return static.Name == name }):
-		return fmt.Errorf("%w: the configuration file has a target named %q", ErrInvalid, name)
 	case slices.ContainsFunc(m.stored, func(other stored) bool {
 		return other.row.Name == name && other.row.ID != target.row.ID
 	}):
@@ -556,15 +634,10 @@ func (m *Manager) checkName(target *stored, name string) error {
 //
 // Returns:
 //   - int: its index.
-//   - error: [ErrReadOnly] without a key, [ErrInvalid] for a target from the
-//     configuration file, or [ErrNotFound].
+//   - error: [ErrReadOnly] without a key, or [ErrNotFound].
 func (m *Manager) find(id string) (int, error) {
-	switch {
-	case m.cfg.Keys == nil:
+	if m.cfg.Keys == nil {
 		return 0, ErrReadOnly
-	case strings.HasPrefix(id, configPrefix):
-		return 0, fmt.Errorf("%w: targets from the configuration file change only there", ErrInvalid)
-	default:
 	}
 
 	index := slices.IndexFunc(m.stored, func(target stored) bool { return target.row.ID == id })
@@ -573,6 +646,51 @@ func (m *Manager) find(id string) (int, error) {
 	}
 
 	return index, nil
+}
+
+// loadPolicy reads the policy. The notifier's loopback permission carries
+// over. The caller holds m.mu.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: a failed query.
+func (m *Manager) loadPolicy(ctx context.Context) error {
+	m.policy = DefaultPolicy()
+
+	m.cfg.Notifier.mu.Lock()
+
+	m.policy.AllowLoopback = m.cfg.Notifier.policy.AllowLoopback
+	m.cfg.Notifier.mu.Unlock()
+
+	value, err := m.cfg.Store.Setting(ctx, policySetting)
+
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("notify: %w", err)
+	default:
+	}
+
+	var read Policy
+
+	err = json.Unmarshal([]byte(value), &read)
+	if err == nil {
+		err = read.check()
+	}
+
+	if err != nil {
+		m.cfg.Log.Warn(ctx, "The notification policy does not read. The default policy applies", keyError, err)
+
+		return nil
+	}
+
+	read.AllowLoopback = m.policy.AllowLoopback
+	m.policy = read
+
+	return nil
 }
 
 // save checks a draft and seals its URL. It stores the draft and starts
@@ -649,12 +767,6 @@ func (m *Manager) testTarget(id string) (Target, string, error) {
 		found  bool
 	)
 
-	for _, static := range m.cfg.Static {
-		if configPrefix+static.Name == id {
-			target, found = static, true
-		}
-	}
-
 	for _, one := range m.stored {
 		if one.row.ID != id {
 			continue
@@ -707,6 +819,6 @@ func viewOf(target *stored) View {
 	return View{
 		Updated: target.row.Updated, ID: target.row.ID, Name: target.row.Name, Display: target.row.Display,
 		UpdatedBy: target.row.UpdatedBy, MinSeverity: Severity(target.row.MinSeverity), Enabled: target.row.Enabled,
-		FromConfig: false, NeedsURL: target.url == "",
+		NeedsURL: target.url == "",
 	}
 }

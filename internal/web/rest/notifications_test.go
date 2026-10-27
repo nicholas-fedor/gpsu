@@ -56,7 +56,7 @@ func notificationsHarness(t *testing.T, role auth.Role) (*harness, *mocks.MockNo
 // phoneView is a target set in the web UI.
 var phoneView = notify.View{
 	Updated: time.Unix(1000, 0).UTC(), ID: "t1", Name: "phone", Display: "gotify://gotify.lan", UpdatedBy: "admin",
-	MinSeverity: notify.SeverityWarning, Enabled: true, FromConfig: false, NeedsURL: false,
+	MinSeverity: notify.SeverityWarning, Enabled: true, NeedsURL: false,
 }
 
 // TestTargetRoutes covers managing notification targets. An admin lists
@@ -80,7 +80,7 @@ func TestTargetRoutes(t *testing.T) {
 	code, body := h.do(t, http.MethodGet, "/api/v1/notifications", "")
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"editable":true,"targets":[{"id":"t1","name":"phone","display":"gotify://gotify.lan",
-		"minSeverity":"warning","enabled":true,"fromConfig":false,"needsURL":false,
+		"minSeverity":"warning","enabled":true,"needsURL":false,
 		"updated":"1970-01-01T00:16:40Z","updatedBy":"admin"}]}`, body)
 
 	code, body = h.do(t, http.MethodPost, "/api/v1/notifications",
@@ -154,6 +154,41 @@ func TestTargetRoutesRefused(t *testing.T) {
 
 	code, _ = newHarness(t, auth.RoleAdmin).do(t, http.MethodGet, "/api/v1/notifications", "")
 	assert.Equal(t, http.StatusNotFound, code)
+}
+
+// TestPolicyRoutes covers where targets may send. An admin reads the policy
+// and replaces it. A policy that does not read or that the manager refuses
+// is a 400. The loopback permission never shows.
+func TestPolicyRoutes(t *testing.T) {
+	t.Parallel()
+
+	h, targets := notificationsHarness(t, auth.RoleAdmin)
+	saved := notify.Policy{Services: []string{"gotify"}, AllowPrivate: false, AllowLoopback: false}
+	targets.EXPECT().Policy().Return(notify.Policy{Services: nil, AllowPrivate: true, AllowLoopback: true}).Once()
+	targets.EXPECT().SavePolicy(mock.Anything, "admin", saved).Return(nil).Once()
+	targets.EXPECT().Policy().Return(saved).Once()
+	targets.EXPECT().SavePolicy(mock.Anything, "admin", mock.Anything).
+		Return(fmt.Errorf("%w: \"nosuch\" is not a service", notify.ErrInvalid)).Once()
+	targets.EXPECT().SavePolicy(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+
+	code, body := h.do(t, http.MethodGet, "/api/v1/notifications/policy", "")
+	assert.Equal(t, http.StatusOK, code)
+	assert.JSONEq(t, `{"allowPrivate":true}`, body)
+
+	code, body = h.do(t, http.MethodPut, "/api/v1/notifications/policy",
+		`{"services":["gotify"],"allowPrivate":false}`)
+	assert.Equal(t, http.StatusOK, code)
+	assert.JSONEq(t, `{"services":["gotify"],"allowPrivate":false}`, body)
+
+	code, body = h.do(t, http.MethodPut, "/api/v1/notifications/policy", `{"services":["nosuch"]}`)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Contains(t, body, "is not a service")
+
+	code, _ = h.do(t, http.MethodPut, "/api/v1/notifications/policy", `{"allowLoopback":true}`)
+	assert.Equal(t, http.StatusBadRequest, code, "the loopback permission is no field")
+
+	code, _ = h.do(t, http.MethodPut, "/api/v1/notifications/policy", `{"services":["gotify"]}`)
+	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
 // TestHistoryRoute covers the notification history. A full page names the

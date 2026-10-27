@@ -51,7 +51,7 @@ type Notifier struct {
 	// retryAfter is how long a failed send waits before its one retry.
 	retryAfter time.Duration
 
-	// mu guards launch, workers, and stopped.
+	// mu guards launch, workers, policy, and stopped.
 	mu sync.Mutex
 
 	// stopped reports that Run is ending. No worker may start then.
@@ -123,7 +123,7 @@ func New(targets []Target, policy Policy, log Logger, history History) (*Notifie
 		dropped: atomic.Int64{}, retryAfter: defaultRetryAfter, mu: sync.Mutex{}, stopped: false,
 	}
 
-	err := notifier.Set(targets)
+	err := notifier.Set(targets, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +234,12 @@ func (n *Notifier) Run(ctx context.Context) {
 //   - error: [ErrTarget] for a target that cannot be used, or the send's
 //     failure. The failure never holds the target's URL.
 func (n *Notifier) Send(ctx context.Context, target Target, event *Event) error {
-	sender, err := newSender(target, n.policy)
+	n.mu.Lock()
+
+	policy := n.policy
+	n.mu.Unlock()
+
+	sender, err := newSender(target, policy)
 	if err != nil {
 		return err
 	}
@@ -255,21 +260,23 @@ func (n *Notifier) Send(ctx context.Context, target Target, event *Event) error 
 	return err
 }
 
-// Set replaces the targets. A target whose URL and minimum severity are
-// unchanged keeps its queue and its rate limit. A removed target stops once
-// it has sent what it holds.
+// Set replaces the targets and where they may send. A target whose URL and
+// minimum severity are unchanged keeps its queue and its rate limit while
+// the policy stays the same. A removed target stops once it has sent what it
+// holds.
 //
 // Parameters:
 //   - targets: the targets, each with a name of its own.
+//   - policy: where targets may send.
 //
 // Returns:
 //   - error: [ErrTarget] for the first target that cannot be used. The
-//     targets are then left as they were.
-func (n *Notifier) Set(targets []Target) error {
+//     targets and the policy are then left as they were.
+func (n *Notifier) Set(targets []Target, policy Policy) error {
 	senders := make([]*sender, 0, len(targets))
 
 	for _, target := range targets {
-		sender, err := newSender(target, n.policy)
+		sender, err := newSender(target, policy)
 		if err != nil {
 			return err
 		}
@@ -283,7 +290,8 @@ func (n *Notifier) Set(targets []Target) error {
 	old, next := n.workers, make(map[string]*worker, len(senders))
 
 	for _, sender := range senders {
-		if kept, ok := old[sender.target.Name]; ok && kept.sender.target == sender.target {
+		kept, ok := old[sender.target.Name]
+		if ok && kept.sender.target == sender.target && kept.sender.policy.equal(&policy) {
 			next[sender.target.Name] = kept
 			delete(old, sender.target.Name)
 
@@ -304,7 +312,7 @@ func (n *Notifier) Set(targets []Target) error {
 		}
 	}
 
-	n.workers = next
+	n.workers, n.policy = next, policy
 
 	return nil
 }

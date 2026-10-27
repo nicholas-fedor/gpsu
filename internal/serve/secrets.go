@@ -128,36 +128,7 @@ func secretsIn(cfg *config.Serve) []pendingSecret {
 		}
 	}
 
-	pending = append(pending, notificationSecrets(cfg.Notifications)...)
 	pending = append(pending, sealSecrets(cfg.Seal)...)
-
-	return pending
-}
-
-// notificationSecrets lists the notification secrets kept in Vault. They are
-// the keys that seal targets set in the web UI and the targets' URLs.
-//
-// Parameters:
-//   - notifications: the notification settings, or nil for none.
-//
-// Returns:
-//   - []pendingSecret: the secrets.
-func notificationSecrets(notifications *config.Notifications) []pendingSecret {
-	if notifications == nil {
-		return nil
-	}
-
-	var pending []pendingSecret
-
-	for i := range notifications.Targets {
-		notification := &notifications.Targets[i]
-		if notification.URLRef != nil {
-			pending = append(pending, pendingSecret{
-				ref: notification.URLRef, setting: "notifications " + notification.Target.Name + " urlVault",
-				fill: func(value secret.Secret) { notification.Target.URL = value },
-			})
-		}
-	}
 
 	return pending
 }

@@ -72,7 +72,6 @@ gpsu never reads `VAULT_` or `BAO_` environment variables. Set everything in the
 | --- | --- |
 | PostgreSQL URI (`uriVault`) | Once at startup |
 | Seal key (`keyVault`) | Once at startup |
-| Notification URLs (`urlVault`) | Once at startup |
 | OIDC client secret (`clientSecretVault`) | At each start |
 | Local password hashes (`passwordHashVault`) | Once, at the first start with a new database |
 | Each iDRAC password | At each iDRAC login. A rotated password takes effect at the next login. |

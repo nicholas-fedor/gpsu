@@ -25,9 +25,6 @@ type Serve struct {
 	// Vault is how to reach Vault, or nil when no secret is kept there.
 	Vault *vault.Config
 
-	// Notifications are where gpsu sends notifications, or nil for nowhere.
-	Notifications *Notifications
-
 	// Store is the database of samples and events.
 	Store Store
 

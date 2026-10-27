@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/password"
@@ -32,7 +33,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
-	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
 
 // signInParts are the services that sign users in.
@@ -81,7 +81,7 @@ type site struct {
 //   - cfg: the daemon's configuration. Without its API settings, there is
 //     no API.
 //   - past: the history the API reads. Sessions live there too.
-//   - notifications: keeps the notification targets, or is nil without them.
+//   - notifications: keeps the notification targets and where they may send.
 //   - held: what the daemon keeps for its servers. A restore loads the
 //     servers and their curves again.
 //
@@ -89,7 +89,7 @@ type site struct {
 //   - *site: the API, or nil for none.
 //   - error: a listener that cannot bind.
 func (s *Service) openSite(
-	ctx context.Context, cfg *config.Serve, past *history, notifications rest.Notifications, held *serverState,
+	ctx context.Context, cfg *config.Serve, past *history, notifications *notify.Manager, held *serverState,
 ) (*site, error) {
 	if cfg.API == nil {
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
