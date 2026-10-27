@@ -28,14 +28,7 @@ templ secondFactorCard(card SecondFactor) {
 			}
 		</header>
 		if card.App {
-			<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
-				<dt class="text-text-muted">Authenticator app</dt>
-				<dd class="text-right font-medium">added { card.Added }</dd>
-				<dt class="text-text-muted">Last used</dt>
-				<dd class="text-right font-medium">{ card.LastUsed }</dd>
-				<dt class="text-text-muted">Recovery codes</dt>
-				<dd class="text-right font-medium">{ card.RecoveryCodes } left</dd>
-			</dl>
+			@ui.SecondFactorDetails(card.SecondFactor)
 			<div class="flex flex-wrap gap-2">
 				<a href={ templ.SafeURL("/account?dialog=" + DialogNewCodes) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New recovery codes</a>
 				<a href={ templ.SafeURL("/account?dialog=" + DialogRemoveApp) } class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove app</a>

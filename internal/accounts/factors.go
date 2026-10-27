@@ -218,6 +218,36 @@ func (s *Service) RemoveApp(ctx context.Context, subject, code string) error {
 	return wrap(s.factors.Remove(ctx, subject, subject))
 }
 
+// RemoveUserApp removes another user's authenticator app and recovery
+// codes. An admin does it for a user who lost their app. Only the owner can
+// change the owner's account. A user removes their own app with
+// [Service.RemoveApp], which asks for a code.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin's subject.
+//   - subject: the account's user.
+//
+// Returns:
+//   - error: [ErrNotManaged], [ErrOwnApp], [ErrOwnerProtected], or a failed
+//     query or statement.
+func (s *Service) RemoveUserApp(ctx context.Context, actor, subject string) error {
+	if s.factors == nil {
+		return ErrNotManaged
+	}
+
+	if actor == subject {
+		return ErrOwnApp
+	}
+
+	err := s.guardOwner(ctx, actor, subject)
+	if err != nil {
+		return err
+	}
+
+	return wrap(s.factors.Remove(ctx, actor, subject))
+}
+
 // RequiresApp reports whether an account must have an authenticator app.
 // Admins must. Every account must when the sign-in limits say so. Without a
 // seal key, no account must. None could add one.

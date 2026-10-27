@@ -4,9 +4,11 @@
 package credentials
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -92,6 +94,30 @@ func Stamp(at time.Time, preferences *users.Preferences) string {
 	local := at.In(preferences.Location())
 
 	return local.Format("01-02") + " " + preferences.ClockTime(local)
+}
+
+// SecondFactor returns how an account's second factor reads.
+//
+// Parameters:
+//   - status: the account's app and recovery codes.
+//   - preferences: the viewer's preferences.
+//
+// Returns:
+//   - ui.SecondFactor: the second factor.
+func SecondFactor(status *factors.Status, preferences *users.Preferences) ui.SecondFactor {
+	factor := ui.SecondFactor{
+		Added: "", LastUsed: "never", RecoveryCodes: strconv.Itoa(status.RecoveryCodes), App: status.App,
+	}
+
+	if status.App {
+		factor.Added = Stamp(status.Added, preferences)
+	}
+
+	if !status.LastUsed.IsZero() {
+		factor.LastUsed = Stamp(status.LastUsed, preferences)
+	}
+
+	return factor
 }
 
 // Tokens returns the rows of a user's API tokens. A token that ends within

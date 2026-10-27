@@ -5,6 +5,22 @@ package ui
 
 import "strings"
 
+// SecondFactor is a local account's second factor as the account pages show
+// it.
+type SecondFactor struct {
+	// Added says when the app was added, such as "10-21 08:40", or is "".
+	Added string
+
+	// LastUsed says when a code from the app was last used, or "never".
+	LastUsed string
+
+	// RecoveryCodes counts the unused recovery codes, such as "8".
+	RecoveryCodes string
+
+	// App reports an authenticator app.
+	App bool
+}
+
 // keyGroup is how many characters of an app's key go in each group.
 const keyGroup = 4
 

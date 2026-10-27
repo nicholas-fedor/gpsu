@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -232,20 +231,9 @@ func (s *Page) secondFactor(
 		return nil, fmt.Errorf("read the second factor: %w", err)
 	}
 
-	card := &accountUI.SecondFactor{
-		Added: "", LastUsed: "never", RecoveryCodes: strconv.Itoa(status.RecoveryCodes), App: status.App,
-		Available: s.deps.Factors.Available(),
-	}
-
-	if status.App {
-		card.Added = credentials.Stamp(status.Added, preferences)
-	}
-
-	if !status.LastUsed.IsZero() {
-		card.LastUsed = credentials.Stamp(status.LastUsed, preferences)
-	}
-
-	return card, nil
+	return &accountUI.SecondFactor{
+		SecondFactor: credentials.SecondFactor(&status, preferences), Available: s.deps.Factors.Available(),
+	}, nil
 }
 
 // withKey adds the key of the app to add to its dialog. An account with an

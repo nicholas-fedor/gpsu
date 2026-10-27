@@ -9,6 +9,19 @@ templ AppKey(key string) {
 	<code class="font-mono text-sm tracking-wide break-words">{ keyGroups(key) }</code>
 }
 
+// SecondFactorDetails lists when an authenticator app was added and last
+// used, and how many recovery codes are left.
+templ SecondFactorDetails(factor SecondFactor) {
+	<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
+		<dt class="text-text-muted">Authenticator app</dt>
+		<dd class="text-right font-medium">added { factor.Added }</dd>
+		<dt class="text-text-muted">Last used</dt>
+		<dd class="text-right font-medium">{ factor.LastUsed }</dd>
+		<dt class="text-text-muted">Recovery codes</dt>
+		<dd class="text-right font-medium">{ factor.RecoveryCodes } left</dd>
+	</dl>
+}
+
 // RecoveryCodes lists an account's ten recovery codes in two columns of
 // five, filled top to bottom.
 templ RecoveryCodes(codes []string) {

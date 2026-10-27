@@ -148,12 +148,16 @@ gpsu shows ten recovery codes once. Keep them somewhere safe.
 | New recovery codes | Shows ten new codes once. The old codes stop working. |
 | Remove app | gpsu stops asking for a code. The recovery codes stop working. An account that must have an app adds a new one at its next sign-in. |
 
+An admin can remove the app of a user who lost it and their recovery codes. They do it from the user's page under **Users**.
+
+- It needs no code. The admin confirms first.
+- The user keeps their password, logins, and tokens.
+- An admin removes their own app on **My account**, which asks for a code.
+- Only the owner can remove the owner's app. An owner who lost theirs can [reset their access](#reset-a-lost-owner-password-or-app).
+
 - Wrong codes count with wrong passwords toward the [sign-in limits](#sign-in-limits). A right password doesn't clear the count while a code follows.
 - The audit log records each app added, each set of new recovery codes, each recovery code used, and each removal.
 - Without a seal key, gpsu asks no one to add an app.
-
-> [!TIP]
-> An owner who lost their app and their recovery codes can [reset their access](#reset-a-lost-owner-password-or-app).
 
 ### Import accounts from the file
 
@@ -189,6 +193,7 @@ Other admins can't do any of these to the owner:
 - change their role
 - disable them
 - create a reset link for them
+- remove their authenticator app
 - revoke their logins or tokens
 
 ### First owner

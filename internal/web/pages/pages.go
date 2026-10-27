@@ -85,10 +85,11 @@ type Accounts interface {
 	account.Accounts
 }
 
-// Factors reads local accounts' second factors and makes the keys of new
-// apps.
+// Factors reads local accounts' second factors for My account and the user
+// pages. It also makes the keys of new apps.
 type Factors interface {
 	account.Factors
+	users.Factors
 }
 
 // Dashboards keeps the dashboards and how the site offers them.
@@ -244,7 +245,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	users.New(users.Deps{
 		Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Defaults: s.deps.Defaults, Live: s.deps.Live,
-		Accounts: s.deps.Accounts, PublicURL: s.deps.PublicURL,
+		Accounts: s.deps.Accounts, Factors: s.deps.Factors, PublicURL: s.deps.PublicURL,
 	}).Register(routes)
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{

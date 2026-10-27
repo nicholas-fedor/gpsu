@@ -3,19 +3,12 @@
 
 package account
 
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
 // SecondFactor is the card of a local account's second factor.
 type SecondFactor struct {
-	// Added says when the app was added, such as "10-21 08:40".
-	Added string
-
-	// LastUsed says when a code from the app was last used, or "never".
-	LastUsed string
-
-	// RecoveryCodes counts the unused recovery codes, such as "8".
-	RecoveryCodes string
-
-	// App reports an authenticator app.
-	App bool
+	// SecondFactor is the account's app and recovery codes.
+	ui.SecondFactor
 
 	// Available reports that the account can add an app. That needs gpsu's
 	// seal key.

@@ -37,7 +37,7 @@ func newLocalFixture(t *testing.T) (*fixture, *mocks.MockAccounts) {
 	local.EXPECT().Kind(mock.Anything, "jordan").Return(accounts.KindPending, nil).Maybe()
 	local.EXPECT().Kind(mock.Anything, mock.Anything).Return(accounts.KindProvider, nil).Maybe()
 
-	return newFixtureWith(t, auth.RoleAdmin, local), local
+	return newFixtureWith(t, auth.RoleAdmin, local, nil), local
 }
 
 // TestListLocal covers the list with local accounts. It offers to add one.

@@ -13,6 +13,14 @@ type User struct {
 	// Link is a new setup link, shown once, or nil.
 	Link *SetupLink
 
+	// SecondFactor is a local account's app and recovery codes, or nil for
+	// a user without a local password.
+	SecondFactor *ui.SecondFactor
+
+	// ConfirmRemoveApp asks to confirm removing the user's authenticator
+	// app, or is nil. Its effect follows from [User.RequiresApp].
+	ConfirmRemoveApp *Confirm
+
 	// Kind says where the user's sign-in comes from: [KindProvider],
 	// [KindNone], [KindPending], or [KindPassword].
 	Kind string
@@ -90,11 +98,14 @@ type User struct {
 
 	// CanTransfer reports that the owner may hand ownership to this user.
 	CanTransfer bool
+
+	// RequiresApp reports an account that must have an authenticator app.
+	RequiresApp bool
 }
 
-// Confirm says what disabling a user does before it is done.
+// Confirm says what a change to a user does before it is done.
 type Confirm struct {
-	// Effect says what stops at once.
+	// Effect says what changes at once.
 	Effect string
 
 	// Actor names the admin as the audit log records them.

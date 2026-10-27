@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
@@ -67,6 +68,46 @@ type Accounts interface {
 	//   - map[string]accounts.Kind: each local account's kind by subject.
 	//   - error: a failed query.
 	Kinds(ctx context.Context) (map[string]accounts.Kind, error)
+
+	// RemoveUserApp removes another user's authenticator app and recovery
+	// codes.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin's subject.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - error: [accounts.ErrOwnApp], [accounts.ErrOwnerProtected], or a
+	//     failed query or statement.
+	RemoveUserApp(ctx context.Context, actor, subject string) error
+
+	// RequiresApp reports whether an account must have an authenticator
+	// app.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - bool: true when it must.
+	//   - error: a failed query.
+	RequiresApp(ctx context.Context, subject string) (bool, error)
+}
+
+// Factors reads local accounts' second factors. [factors.Service]
+// implements it.
+type Factors interface {
+	// Status returns what second factors an account has.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - factors.Status: the factors.
+	//   - error: a failed query.
+	Status(ctx context.Context, subject string) (factors.Status, error)
 }
 
 // linkExpiry is how a setup link's expiry reads to the admin.
@@ -156,7 +197,7 @@ func (s *Page) resetLink(c fiber.Ctx) error {
 
 	if errors.Is(err, accounts.ErrNotManaged) {
 		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
-			notice: "", err: "This user's password is not set here.", confirm: false, link: nil,
+			notice: "", err: "This user's password is not set here.", confirm: "", link: nil,
 		})
 	}
 
@@ -169,7 +210,7 @@ func (s *Page) resetLink(c fiber.Ctx) error {
 
 	shown.Done = Href(subject)
 
-	return s.draw(c, subject, fiber.StatusOK, &outcome{notice: "", err: "", confirm: false, link: &shown})
+	return s.draw(c, subject, fiber.StatusOK, &outcome{notice: "", err: "", confirm: "", link: &shown})
 }
 
 // kindOf says where a user's sign-in comes from. Without local accounts,

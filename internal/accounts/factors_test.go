@@ -173,3 +173,24 @@ func TestCodeGuardedChanges(t *testing.T) {
 
 	require.ErrorIs(t, newService(t).RemoveApp(t.Context(), "local:admin", "123456"), ErrNotManaged)
 }
+
+// TestRemoveUserApp covers an admin removing another user's app. The
+// owner's app is protected. An admin's own app needs My account's code.
+func TestRemoveUserApp(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+
+	owners := mocks.NewMockOwners(t)
+	owners.EXPECT().Owner(mock.Anything).Return("local:owner", nil)
+
+	seconds := mocks.NewMockFactors(t)
+	seconds.EXPECT().Remove(mock.Anything, "local:admin", "local:sam").Return(nil).Once()
+
+	service.owners, service.factors = owners, seconds
+
+	require.NoError(t, service.RemoveUserApp(t.Context(), "local:admin", "local:sam"))
+	require.ErrorIs(t, service.RemoveUserApp(t.Context(), "local:admin", "local:owner"), ErrOwnerProtected)
+	require.ErrorIs(t, service.RemoveUserApp(t.Context(), "local:admin", "local:admin"), ErrOwnApp)
+	require.ErrorIs(t, newService(t).RemoveUserApp(t.Context(), "local:admin", "local:sam"), ErrNotManaged)
+}

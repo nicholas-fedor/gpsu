@@ -537,6 +537,69 @@ func (_c *MockAccounts_RemoveApp_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// RemoveUserApp provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RemoveUserApp(ctx context.Context, actor string, subject string) error {
+	ret := _mock.Called(ctx, actor, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveUserApp")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAccounts_RemoveUserApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveUserApp'
+type MockAccounts_RemoveUserApp_Call struct {
+	*mock.Call
+}
+
+// RemoveUserApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - subject string
+func (_e *MockAccounts_Expecter) RemoveUserApp(ctx any, actor any, subject any) *MockAccounts_RemoveUserApp_Call {
+	return &MockAccounts_RemoveUserApp_Call{Call: _e.mock.On("RemoveUserApp", ctx, actor, subject)}
+}
+
+func (_c *MockAccounts_RemoveUserApp_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockAccounts_RemoveUserApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_RemoveUserApp_Call) Return(err error) *MockAccounts_RemoveUserApp_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAccounts_RemoveUserApp_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockAccounts_RemoveUserApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RequiresApp provides a mock function for the type MockAccounts
 func (_mock *MockAccounts) RequiresApp(ctx context.Context, subject string) (bool, error) {
 	ret := _mock.Called(ctx, subject)

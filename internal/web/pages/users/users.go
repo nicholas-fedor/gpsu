@@ -193,6 +193,10 @@ type Deps struct {
 	// Accounts adds local accounts, or is nil without them.
 	Accounts Accounts
 
+	// Factors reads local accounts' second factors, or is nil without
+	// local accounts.
+	Factors Factors
+
 	// PublicURL is the URL users reach gpsu at. Setup links start with it.
 	PublicURL string
 }
@@ -256,6 +260,10 @@ func (s *Page) Register(router frame.Router) {
 	if s.deps.Accounts != nil {
 		admins.Post("/users", s.add)
 		admins.Post("/users/:subject/reset-link", s.resetLink)
+	}
+
+	if s.deps.Accounts != nil && s.deps.Factors != nil {
+		admins.Post("/users/:subject/second-factor/remove", s.removeApp)
 	}
 }
 

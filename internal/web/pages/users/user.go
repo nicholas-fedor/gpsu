@@ -35,9 +35,18 @@ type outcome struct {
 	// err explains a change that failed, or is "".
 	err string
 
-	// confirm asks to confirm disabling the user.
-	confirm bool
+	// confirm names the change to confirm, such as "disable", or is "".
+	confirm string
 }
+
+// Changes a user's page asks to confirm.
+const (
+	// confirmDisable confirms disabling the user.
+	confirmDisable = "disable"
+
+	// confirmRemoveApp confirms removing the user's authenticator app.
+	confirmRemoveApp = "remove-app"
+)
 
 // errBadRole refuses a role the form cannot set.
 var errBadRole = fiber.NewError(fiber.StatusBadRequest, "choose a role, or the group role")
@@ -51,6 +60,7 @@ var notices = map[string]string{
 	"login":    "Login revoked.",
 	"token":    "Token revoked.",
 	"owner":    "Ownership transferred.",
+	"app":      "Authenticator app removed.",
 }
 
 // ownerRefusals explain each refusal that protects the owner.
@@ -118,7 +128,8 @@ func (s *Page) disable(c fiber.Ctx) error {
 
 	if strings.TrimSpace(c.FormValue("confirm")) != nameOf(&user) {
 		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
-			notice: "", err: "The user was not disabled. Type their name exactly to confirm.", confirm: true, link: nil,
+			notice: "", err: "The user was not disabled. Type their name exactly to confirm.",
+			confirm: confirmDisable, link: nil,
 		})
 	}
 
@@ -172,16 +183,16 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 	group, _ := roleOf(user.GroupRole)
 
 	page := usersUI.User{
-		Confirm: nil, Link: result.link, Kind: kind, Account: accountOf(&user, kind), Base: Href(subject),
-		Name: nameOf(&user), Email: user.Email, Subject: user.Subject, Role: role,
-		Status: userStatus, GroupRole: group, Override: string(user.RoleOverride),
+		Confirm: disableConfirm(result.confirm, &user, len(logins), len(tokens), view.Caller.User.Name),
+		Link:    result.link, SecondFactor: nil, ConfirmRemoveApp: nil, Kind: kind,
+		Account: accountOf(&user, kind), Base: Href(subject), Name: nameOf(&user), Email: user.Email,
+		Subject: user.Subject, Role: role, Status: userStatus, GroupRole: group, Override: string(user.RoleOverride),
 		FirstSeen: user.Created.In(view.Preferences.Location()).Format(time.DateOnly),
 		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenText,
 		Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
-		Logins:   credentials.Logins(logins, "", &view.Preferences, s.now()),
-		Tokens:   shownTokens,
+		Logins: credentials.Logins(logins, "", &view.Preferences, s.now()), Tokens: shownTokens,
 		RoleTone: roleTone, StatusTone: statusTone,
-		Disabled: user.Disabled, Owner: false, Self: false, Protected: false, CanTransfer: false,
+		Disabled: user.Disabled, Owner: false, Self: false, Protected: false, CanTransfer: false, RequiresApp: false,
 	}
 
 	err = s.withOwnership(c, &page, &user, kind)
@@ -189,8 +200,9 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		return err
 	}
 
-	if result.confirm && !user.Disabled {
-		page.Confirm = &usersUI.Confirm{Effect: effectOf(len(logins), len(tokens)), Actor: view.Caller.User.Name}
+	err = s.withSecondFactor(c, &page, &view, result.confirm)
+	if err != nil {
+		return err
 	}
 
 	c.Status(status)
@@ -234,7 +246,7 @@ func (s *Page) change(c fiber.Ctx, subject string, change users.Change, done str
 
 	if errors.Is(err, users.ErrLastAdmin) {
 		return s.draw(c, subject, fiber.StatusConflict, &outcome{
-			notice: "", err: "Not changed. At least one admin must stay enabled.", confirm: false, link: nil,
+			notice: "", err: "Not changed. At least one admin must stay enabled.", confirm: "", link: nil,
 		})
 	}
 
@@ -340,8 +352,8 @@ func (s *Page) setRole(c fiber.Ctx) error {
 	return s.change(c, subject, users.Change{Role: &role, Disabled: nil}, "role")
 }
 
-// show draws a user's page. ?confirm=disable reviews disabling them. ?done=
-// names a change just made.
+// show draws a user's page. ?confirm= reviews disabling them or removing
+// their authenticator app. ?done= names a change just made.
 //
 // Parameters:
 //   - c: the request.
@@ -356,7 +368,7 @@ func (s *Page) show(c fiber.Ctx) error {
 	}
 
 	return s.draw(c, subject, fiber.StatusOK, &outcome{
-		notice: notices[c.Query("done")], err: "", confirm: c.Query("confirm") == "disable", link: nil,
+		notice: notices[c.Query("done")], err: "", confirm: c.Query("confirm"), link: nil,
 	})
 }
 
@@ -385,6 +397,26 @@ func (s *Page) signOutEverywhere(c fiber.Ctx) error {
 	s.deps.Live.Disconnect(subject)
 
 	return changed(c, subject, "sign-out")
+}
+
+// disableConfirm asks to confirm disabling a user when the page asked. A
+// disabled user needs no confirmation.
+//
+// Parameters:
+//   - confirm: the change the page asked to confirm, or "".
+//   - user: the user.
+//   - logins: how many logins they have.
+//   - tokens: how many tokens they have.
+//   - actor: the admin's name.
+//
+// Returns:
+//   - *usersUI.Confirm: the confirmation, or nil.
+func disableConfirm(confirm string, user *users.User, logins, tokens int, actor string) *usersUI.Confirm {
+	if confirm != confirmDisable || user.Disabled {
+		return nil
+	}
+
+	return &usersUI.Confirm{Effect: effectOf(logins, tokens), Actor: actor}
 }
 
 // effectOf says what stops when a user is disabled.
@@ -463,7 +495,7 @@ func (s *Page) refuseForOwner(c fiber.Ctx, subject string, err error) (bool, err
 	for _, refusal := range ownerRefusals {
 		if errors.Is(err, refusal.err) {
 			return true, s.draw(c, subject, refusal.status, &outcome{
-				notice: "", err: refusal.message, confirm: false, link: nil,
+				notice: "", err: refusal.message, confirm: "", link: nil,
 			})
 		}
 	}
@@ -493,7 +525,7 @@ func (s *Page) transferOwner(c fiber.Ctx) error {
 
 	if strings.TrimSpace(c.FormValue("confirm")) != nameOf(&user) {
 		return s.draw(c, subject, fiber.StatusBadRequest, &outcome{
-			notice: "", err: "Not transferred. Type their name exactly to confirm.", confirm: false, link: nil,
+			notice: "", err: "Not transferred. Type their name exactly to confirm.", confirm: "", link: nil,
 		})
 	}
 
