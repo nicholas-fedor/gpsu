@@ -293,7 +293,7 @@ func (s *Service) signIns(
 	}
 
 	passwords, err := accounts.New(&accounts.Config{
-		Limits: limits, Store: keep, Owners: keep, Factors: seconds, Log: s.log, Now: nil,
+		Limits: limits, Store: keep, Owners: keep, Factors: seconds, Passkeys: seconds, Log: s.log, Now: nil,
 	})
 	if err != nil {
 		return signInParts{}, fmt.Errorf("local accounts: %w", err)

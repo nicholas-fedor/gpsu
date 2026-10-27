@@ -345,7 +345,7 @@ func (s *Page) redraw(c fiber.Ctx, failed *accountUI.FactorDialog, err error) (b
 func (s *Page) withRequired(
 	ctx context.Context, subject string, dialog *accountUI.FactorDialog,
 ) (*accountUI.FactorDialog, error) {
-	required, err := s.deps.Accounts.RequiresApp(ctx, subject)
+	required, err := s.deps.Accounts.RequiresSecondFactor(ctx, subject)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // The caller wraps it.
 	}

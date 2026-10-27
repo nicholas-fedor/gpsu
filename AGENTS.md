@@ -116,6 +116,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/web` composes the HTTP server. It sets up the middleware and error handling and mounts the packages below. It holds no route handlers of its own.
   - `internal/web/authn` keeps browser sessions and CSRF tokens. It signs users in and out through the identity provider. It authenticates each request by session or bearer token.
   - `internal/web/authz` carries the request's caller. It also holds the guards that check roles, capabilities, and tokens. It imports nothing else from `internal/web`.
+  - `internal/web/ceremony` keeps a passkey ceremony's session between its start and the browser's answer. `authn` and the My account page use it.
   - `internal/web/live` keeps each server's latest sample for the API and the pages. It feeds the event stream and derives who controls each server's fans.
   - `internal/web/rest` serves the JSON API under `/api/v1`. It holds the interfaces it consumes.
   - `internal/web/pages` wires the pages together and mounts their routes. Each page has its own subpackage that mirrors its `ui` package. A page package holds its handlers and the interfaces it consumes. `frame` builds the shell every page shares and says who controls each server's fans. `widgets` turns dashboard widgets into views for the Overview and a server's history. `credentials` turns logins and API tokens into table rows for My account and the user pages. `stream` serves the live updates. `pagetest` serves a page in tests.

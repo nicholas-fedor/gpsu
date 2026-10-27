@@ -303,7 +303,7 @@ templ secondFactorCard(user User, factor ui.SecondFactor) {
 				switch {
 					case factor.App:
 						<p class="text-text-muted">Asked for after the password.</p>
-					case user.RequiresApp:
+					case user.RequiresSecondFactor:
 						<p class="text-text-muted">{ user.Name } adds an authenticator app at their next sign-in.</p>
 					default:
 						<p class="text-text-muted">{ user.Name } can add an authenticator app on My account.</p>
@@ -340,7 +340,7 @@ templ removeAppDialog(user User) {
 			<dl id="remove-app-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
 				<dt class="text-text-muted">At once</dt>
 				<dd>
-					if user.RequiresApp {
+					if user.RequiresSecondFactor {
 						{ user.Name } adds a new app at their next sign-in.
 					} else {
 						{ user.Name } signs in with a password alone.

@@ -66,3 +66,42 @@ func TestSaveCodes(t *testing.T) {
 		assert.Contains(t, html, want)
 	}
 }
+
+// TestPasskeyForms covers the passkey forms of the sign-in pages. The
+// sign-in page offers a passkey sign-in that keeps where to land. The code
+// page offers the account's passkey and names it when there is no app. The
+// setup page offers a passkey instead of an app.
+func TestPasskeyForms(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, SignIn(&SignInPage{
+		Error: "", Wait: "", Username: "", Next: "/audit", CSRFToken: "token", Provider: "", Version: "v0.4.0",
+		SetupPending: false, Passkeys: true,
+	}))
+	for _, want := range []string{
+		`action="/auth/passkey"`, `data-passkey="authenticate"`, `data-passkey-begin="/auth/passkey/begin"`,
+		`name="next" value="/audit"`, "Sign in with a passkey", "passkeys.",
+	} {
+		assert.Contains(t, html, want)
+	}
+
+	html = uitest.Render(t, Code(&CodePage{
+		Username: "nick", Error: "", Wait: "", App: false, Passkey: true, CSRFToken: "token", Version: "v0.4.0",
+	}))
+	assert.Contains(t, html, "Use your passkey to finish signing in as nick.")
+	assert.Contains(t, html, `data-passkey-begin="/auth/verify/passkey/begin"`)
+	assert.Contains(t, html, "Lost your passkey?")
+
+	html = uitest.Render(t, Code(&CodePage{
+		Username: "nick", Error: "", Wait: "", App: true, Passkey: false, CSRFToken: "token", Version: "v0.4.0",
+	}))
+	assert.NotContains(t, html, "Use a passkey")
+
+	html = uitest.Render(t, AddApp(&AddAppPage{
+		URI: "otpauth://totp/gpsu:nick?secret=JBSWY3DPEHPK3PXP", Key: "JBSWY3DPEHPK3PXP", Error: "",
+		CSRFToken: "token", Version: "v0.4.0", Passkeys: true,
+	}))
+	assert.Contains(t, html, "<title>Add a second factor · gpsu</title>")
+	assert.Contains(t, html, `data-passkey="register"`)
+	assert.Contains(t, html, "Add a passkey instead")
+}

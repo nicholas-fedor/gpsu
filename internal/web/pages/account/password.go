@@ -93,8 +93,8 @@ type Accounts interface {
 	//     found error for a passkey the user lacks, or a failed statement.
 	RemovePasskey(ctx context.Context, subject string, id []byte, code string) error
 
-	// RequiresApp reports whether an account must have an authenticator
-	// app.
+	// RequiresSecondFactor reports whether an account must have a second
+	// factor.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -103,7 +103,7 @@ type Accounts interface {
 	// Returns:
 	//   - bool: true when it must.
 	//   - error: a failed query.
-	RequiresApp(ctx context.Context, subject string) (bool, error)
+	RequiresSecondFactor(ctx context.Context, subject string) (bool, error)
 
 	// Kind says where a user's sign-in comes from.
 	//

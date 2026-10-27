@@ -38,8 +38,8 @@ func newFactorFixture(t *testing.T) (*fixture, *mocks.MockAccounts) {
 	local.EXPECT().Kind(mock.Anything, "jordan").Return(accounts.KindPassword, nil).Maybe()
 	local.EXPECT().Kind(mock.Anything, "taylor").Return(accounts.KindPassword, nil).Maybe()
 	local.EXPECT().Kind(mock.Anything, mock.Anything).Return(accounts.KindProvider, nil).Maybe()
-	local.EXPECT().RequiresApp(mock.Anything, "jordan").Return(false, nil).Maybe()
-	local.EXPECT().RequiresApp(mock.Anything, "taylor").Return(true, nil).Maybe()
+	local.EXPECT().RequiresSecondFactor(mock.Anything, "jordan").Return(false, nil).Maybe()
+	local.EXPECT().RequiresSecondFactor(mock.Anything, "taylor").Return(true, nil).Maybe()
 
 	seconds := mocks.NewMockFactors(t)
 	seconds.EXPECT().Status(mock.Anything, "jordan").Return(factors.Status{

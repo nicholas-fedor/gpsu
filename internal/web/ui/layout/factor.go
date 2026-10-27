@@ -20,9 +20,16 @@ type CodePage struct {
 
 	// Version is gpsu's version.
 	Version string
+
+	// App reports an account with an authenticator app.
+	App bool
+
+	// Passkey reports an account with a passkey.
+	Passkey bool
 }
 
-// AddAppPage adds an authenticator app before a sign-in finishes.
+// AddAppPage adds a second factor before a sign-in finishes: an
+// authenticator app, or a passkey when gpsu can offer passkeys.
 type AddAppPage struct {
 	// URI is the key URI the QR code holds.
 	URI string
@@ -38,6 +45,9 @@ type AddAppPage struct {
 
 	// Version is gpsu's version.
 	Version string
+
+	// Passkeys reports that a passkey can be the second factor instead.
+	Passkeys bool
 }
 
 // SaveCodesPage shows an account's new recovery codes once.
@@ -49,4 +59,17 @@ type SaveCodesPage struct {
 	Version string
 	// Codes are the recovery codes.
 	Codes []string
+}
+
+// Title names the page. It offers a second factor of either kind when gpsu
+// can offer passkeys.
+//
+// Returns:
+//   - string: the title.
+func (p *AddAppPage) Title() string {
+	if p.Passkeys {
+		return "Add a second factor"
+	}
+
+	return "Set up an authenticator app"
 }

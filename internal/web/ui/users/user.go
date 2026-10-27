@@ -18,7 +18,7 @@ type User struct {
 	SecondFactor *ui.SecondFactor
 
 	// ConfirmRemoveApp asks to confirm removing the user's authenticator
-	// app, or is nil. Its effect follows from [User.RequiresApp].
+	// app, or is nil. Its effect follows from [User.RequiresSecondFactor].
 	ConfirmRemoveApp *Confirm
 
 	// Kind says where the user's sign-in comes from: [KindProvider],
@@ -99,8 +99,8 @@ type User struct {
 	// CanTransfer reports that the owner may hand ownership to this user.
 	CanTransfer bool
 
-	// RequiresApp reports an account that must have an authenticator app.
-	RequiresApp bool
+	// RequiresSecondFactor reports an account that must have a second factor.
+	RequiresSecondFactor bool
 }
 
 // Confirm says what a change to a user does before it is done.

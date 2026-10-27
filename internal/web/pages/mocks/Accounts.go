@@ -761,12 +761,12 @@ func (_c *MockAccounts_RemoveUserApp_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// RequiresApp provides a mock function for the type MockAccounts
-func (_mock *MockAccounts) RequiresApp(ctx context.Context, subject string) (bool, error) {
+// RequiresSecondFactor provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RequiresSecondFactor(ctx context.Context, subject string) (bool, error) {
 	ret := _mock.Called(ctx, subject)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RequiresApp")
+		panic("no return value specified for RequiresSecondFactor")
 	}
 
 	var r0 bool
@@ -787,19 +787,19 @@ func (_mock *MockAccounts) RequiresApp(ctx context.Context, subject string) (boo
 	return r0, r1
 }
 
-// MockAccounts_RequiresApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RequiresApp'
-type MockAccounts_RequiresApp_Call struct {
+// MockAccounts_RequiresSecondFactor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RequiresSecondFactor'
+type MockAccounts_RequiresSecondFactor_Call struct {
 	*mock.Call
 }
 
-// RequiresApp is a helper method to define mock.On call
+// RequiresSecondFactor is a helper method to define mock.On call
 //   - ctx context.Context
 //   - subject string
-func (_e *MockAccounts_Expecter) RequiresApp(ctx any, subject any) *MockAccounts_RequiresApp_Call {
-	return &MockAccounts_RequiresApp_Call{Call: _e.mock.On("RequiresApp", ctx, subject)}
+func (_e *MockAccounts_Expecter) RequiresSecondFactor(ctx any, subject any) *MockAccounts_RequiresSecondFactor_Call {
+	return &MockAccounts_RequiresSecondFactor_Call{Call: _e.mock.On("RequiresSecondFactor", ctx, subject)}
 }
 
-func (_c *MockAccounts_RequiresApp_Call) Run(run func(ctx context.Context, subject string)) *MockAccounts_RequiresApp_Call {
+func (_c *MockAccounts_RequiresSecondFactor_Call) Run(run func(ctx context.Context, subject string)) *MockAccounts_RequiresSecondFactor_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -817,12 +817,12 @@ func (_c *MockAccounts_RequiresApp_Call) Run(run func(ctx context.Context, subje
 	return _c
 }
 
-func (_c *MockAccounts_RequiresApp_Call) Return(b bool, err error) *MockAccounts_RequiresApp_Call {
+func (_c *MockAccounts_RequiresSecondFactor_Call) Return(b bool, err error) *MockAccounts_RequiresSecondFactor_Call {
 	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *MockAccounts_RequiresApp_Call) RunAndReturn(run func(ctx context.Context, subject string) (bool, error)) *MockAccounts_RequiresApp_Call {
+func (_c *MockAccounts_RequiresSecondFactor_Call) RunAndReturn(run func(ctx context.Context, subject string) (bool, error)) *MockAccounts_RequiresSecondFactor_Call {
 	_c.Call.Return(run)
 	return _c
 }

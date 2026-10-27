@@ -49,6 +49,6 @@ func TestSecondFactorCard(t *testing.T) {
 	user.SecondFactor = &ui.SecondFactor{Added: "", LastUsed: "never", RecoveryCodes: "0", App: false}
 	assert.Contains(t, uitest.Render(t, UserPage(user)), "Jordan Lee can add an authenticator app on My account.")
 
-	user.RequiresApp = true
+	user.RequiresSecondFactor = true
 	assert.Contains(t, uitest.Render(t, UserPage(user)), "Jordan Lee adds an authenticator app at their next sign-in.")
 }

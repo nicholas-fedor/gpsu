@@ -131,6 +131,75 @@ func (_c *MockLocal_CompleteSetup_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// FinishPasskeyStep provides a mock function for the type MockLocal
+func (_mock *MockLocal) FinishPasskeyStep(ctx context.Context, subject string, ceremony []byte, response []byte) error {
+	ret := _mock.Called(ctx, subject, ceremony, response)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FinishPasskeyStep")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte, []byte) error); ok {
+		r0 = returnFunc(ctx, subject, ceremony, response)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockLocal_FinishPasskeyStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FinishPasskeyStep'
+type MockLocal_FinishPasskeyStep_Call struct {
+	*mock.Call
+}
+
+// FinishPasskeyStep is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - ceremony []byte
+//   - response []byte
+func (_e *MockLocal_Expecter) FinishPasskeyStep(ctx any, subject any, ceremony any, response any) *MockLocal_FinishPasskeyStep_Call {
+	return &MockLocal_FinishPasskeyStep_Call{Call: _e.mock.On("FinishPasskeyStep", ctx, subject, ceremony, response)}
+}
+
+func (_c *MockLocal_FinishPasskeyStep_Call) Run(run func(ctx context.Context, subject string, ceremony []byte, response []byte)) *MockLocal_FinishPasskeyStep_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_FinishPasskeyStep_Call) Return(err error) *MockLocal_FinishPasskeyStep_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockLocal_FinishPasskeyStep_Call) RunAndReturn(run func(ctx context.Context, subject string, ceremony []byte, response []byte) error) *MockLocal_FinishPasskeyStep_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Known provides a mock function for the type MockLocal
 func (_mock *MockLocal) Known(ctx context.Context, username string) bool {
 	ret := _mock.Called(ctx, username)
@@ -388,6 +457,78 @@ func (_c *MockLocal_SignIn_Call) Return(identity auth.Identity, err error) *Mock
 }
 
 func (_c *MockLocal_SignIn_Call) RunAndReturn(run func(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error)) *MockLocal_SignIn_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SignInWithPasskey provides a mock function for the type MockLocal
+func (_mock *MockLocal) SignInWithPasskey(ctx context.Context, ceremony []byte, response []byte) (auth.Identity, error) {
+	ret := _mock.Called(ctx, ceremony, response)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SignInWithPasskey")
+	}
+
+	var r0 auth.Identity
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []byte) (auth.Identity, error)); ok {
+		return returnFunc(ctx, ceremony, response)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []byte) auth.Identity); ok {
+		r0 = returnFunc(ctx, ceremony, response)
+	} else {
+		r0 = ret.Get(0).(auth.Identity)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte, []byte) error); ok {
+		r1 = returnFunc(ctx, ceremony, response)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLocal_SignInWithPasskey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignInWithPasskey'
+type MockLocal_SignInWithPasskey_Call struct {
+	*mock.Call
+}
+
+// SignInWithPasskey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ceremony []byte
+//   - response []byte
+func (_e *MockLocal_Expecter) SignInWithPasskey(ctx any, ceremony any, response any) *MockLocal_SignInWithPasskey_Call {
+	return &MockLocal_SignInWithPasskey_Call{Call: _e.mock.On("SignInWithPasskey", ctx, ceremony, response)}
+}
+
+func (_c *MockLocal_SignInWithPasskey_Call) Run(run func(ctx context.Context, ceremony []byte, response []byte)) *MockLocal_SignInWithPasskey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_SignInWithPasskey_Call) Return(identity auth.Identity, err error) *MockLocal_SignInWithPasskey_Call {
+	_c.Call.Return(identity, err)
+	return _c
+}
+
+func (_c *MockLocal_SignInWithPasskey_Call) RunAndReturn(run func(ctx context.Context, ceremony []byte, response []byte) (auth.Identity, error)) *MockLocal_SignInWithPasskey_Call {
 	_c.Call.Return(run)
 	return _c
 }

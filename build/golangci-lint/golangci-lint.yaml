@@ -3792,8 +3792,10 @@ linters:
       # Default: [".Errorf(", "errors.New(", "errors.Unwrap(", "errors.Join(", ".Wrap(", ".Wrapf(", ".WithMessage(", ".WithMessagef(", ".WithStack("]
       # A handler returns Fiber's own errors as they are. They come from
       # responses, middleware chaining, and session changes. The error handler
-      # logs and answers them.
+      # logs and answers them. ceremony.Send is such a response. It wraps the
+      # errors it does not answer.
       extra-ignore-sigs:
+        - ceremony.Send(
         - .NewError(
         - .JSON(
         - fiber/v3.Ctx).Send(

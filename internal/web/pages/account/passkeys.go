@@ -10,20 +10,16 @@ import (
 	"fmt"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/session"
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/ceremony"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
 )
-
-// keyPasskeyRegister is the session key of a passkey registration that
-// waits for the browser's answer.
-const keyPasskeyRegister = "passkey.register"
 
 // addPasskey adds the passkey the browser made. The account's first second
 // factor shows its recovery codes once.
@@ -35,19 +31,10 @@ const keyPasskeyRegister = "passkey.register"
 // Returns:
 //   - error: a failed statement, or a failure to draw the page.
 func (s *Page) addPasskey(c fiber.Ctx) error {
-	sessions := session.FromContext(c)
-
-	kept, found := sessions.Get(keyPasskeyRegister).(string)
-	if !found {
-		kept = ""
-	}
-
-	sessions.Delete(keyPasskeyRegister)
-
 	name := c.FormValue("name")
 
 	codes, err := s.deps.Accounts.AddPasskey(c.Context(), subjectOf(c), secret.Secret(c.FormValue("current")),
-		name, []byte(kept), []byte(c.FormValue("response")))
+		name, ceremony.Take(c, ceremony.Register), []byte(c.FormValue("response")))
 	if err == nil && len(codes) == 0 {
 		return changed(c, "passkey-added")
 	}
@@ -71,21 +58,9 @@ func (s *Page) addPasskey(c fiber.Ctx) error {
 func (s *Page) beginPasskey(c fiber.Ctx) error {
 	subject := subjectOf(c)
 
-	ceremony, err := s.deps.Factors.BeginPasskey(c.Context(), subject, accounts.Username(subject))
-	if errors.Is(err, factors.ErrNoPasskeys) {
-		return fiber.ErrNotFound
-	}
+	started, err := s.deps.Factors.BeginPasskey(c.Context(), subject, accounts.Username(subject))
 
-	if err != nil {
-		return fmt.Errorf("begin a passkey: %w", err)
-	}
-
-	session.FromContext(c).Set(keyPasskeyRegister, string(ceremony.Session))
-
-	c.Set(fiber.HeaderCacheControl, "no-store")
-	c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-
-	return c.Send(ceremony.Options)
+	return ceremony.Send(c, ceremony.Register, started, err)
 }
 
 // passkeyDialog completes a passkey's dialog. A dialog for a passkey the

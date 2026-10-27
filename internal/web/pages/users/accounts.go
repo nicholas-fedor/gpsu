@@ -82,8 +82,8 @@ type Accounts interface {
 	//     failed query or statement.
 	RemoveUserApp(ctx context.Context, actor, subject string) error
 
-	// RequiresApp reports whether an account must have an authenticator
-	// app.
+	// RequiresSecondFactor reports whether an account must have a second
+	// factor.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -92,7 +92,7 @@ type Accounts interface {
 	// Returns:
 	//   - bool: true when it must.
 	//   - error: a failed query.
-	RequiresApp(ctx context.Context, subject string) (bool, error)
+	RequiresSecondFactor(ctx context.Context, subject string) (bool, error)
 }
 
 // Factors reads local accounts' second factors. [factors.Service]

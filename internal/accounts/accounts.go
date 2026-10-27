@@ -192,6 +192,9 @@ type Config struct {
 	// Factors checks second factors, or is nil without them.
 	Factors Factors
 
+	// Passkeys checks and changes passkeys, or is nil without them.
+	Passkeys Passkeys
+
 	// Log records a failure to write the audit log, or is nil.
 	Log Logger
 
@@ -212,6 +215,9 @@ type Service struct {
 
 	// factors checks second factors, or is nil.
 	factors Factors
+
+	// passkeys checks and changes passkeys, or is nil.
+	passkeys Passkeys
 
 	// log records a failure to write the audit log, or is nil.
 	log Logger
@@ -281,10 +287,10 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, factors: cfg.Factors, log: cfg.Log,
-		throttle: newThrottle(),
-		hashing:  make(chan struct{}, concurrentHashes),
-		now:      now, standIn: standIn,
+		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, factors: cfg.Factors, passkeys: cfg.Passkeys,
+		log: cfg.Log, throttle: newThrottle(),
+		hashing: make(chan struct{}, concurrentHashes),
+		now:     now, standIn: standIn,
 	}, nil
 }
 

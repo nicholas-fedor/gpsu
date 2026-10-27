@@ -30,11 +30,13 @@ func TestNextStep(t *testing.T) {
 		name      string
 		role      string
 		want      Step
+		passkeys  int
 		app       bool
 		available bool
 		require   bool
 	}{
 		{name: "app", role: "viewer", want: StepCode, app: true, available: true, require: false},
+		{name: "passkey", role: "viewer", want: StepCode, app: false, passkeys: 1, available: true, require: false},
 		{name: "app without key", role: "admin", want: StepCode, app: true, available: false, require: false},
 		{name: "admin", role: "admin", want: StepSetup, app: false, available: true, require: false},
 		{name: "operator", role: "operator", want: StepDone, app: false, available: true, require: false},
@@ -55,7 +57,9 @@ func TestNextStep(t *testing.T) {
 
 			seconds := mocks.NewMockFactors(t)
 			seconds.EXPECT().Status(mock.Anything, "local:nick").
-				Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: tc.app}, nil)
+				Return(factors.Status{
+					Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, Passkeys: tc.passkeys, App: tc.app,
+				}, nil)
 			seconds.EXPECT().Available().Return(tc.available).Maybe()
 
 			service, err := New(&Config{
@@ -206,13 +210,15 @@ func TestPasskeyChanges(t *testing.T) {
 	seconds.EXPECT().Status(mock.Anything, "local:admin").
 		Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: false}, nil).Maybe()
 	seconds.EXPECT().Available().Return(false).Maybe()
-	seconds.EXPECT().AddPasskey(mock.Anything, "local:admin", "Laptop", []byte("s"), []byte("r")).
+
+	keys := mocks.NewMockPasskeys(t)
+	keys.EXPECT().AddPasskey(mock.Anything, "local:admin", "Laptop", []byte("s"), []byte("r")).
 		Return([]secret.Secret{"K7QF2-MXR9W"}, nil).Once()
 	seconds.EXPECT().Verify(mock.Anything, "local:admin", "000000").Return("", factors.ErrCode)
 	seconds.EXPECT().Verify(mock.Anything, "local:admin", "123456").Return(factors.UsedApp, nil)
-	seconds.EXPECT().RemovePasskey(mock.Anything, "local:admin", "local:admin", []byte("a")).Return(nil).Once()
+	keys.EXPECT().RemovePasskey(mock.Anything, "local:admin", "local:admin", []byte("a")).Return(nil).Once()
 
-	service.factors = seconds
+	service.factors, service.passkeys = seconds, keys
 
 	_, err := service.AddPasskey(t.Context(), "local:admin", "wrong", "Laptop", []byte("s"), []byte("r"))
 	require.ErrorIs(t, err, ErrCurrent)
@@ -223,4 +229,48 @@ func TestPasskeyChanges(t *testing.T) {
 
 	require.ErrorIs(t, service.RemovePasskey(t.Context(), "local:admin", []byte("a"), "000000"), factors.ErrCode)
 	require.NoError(t, service.RemovePasskey(t.Context(), "local:admin", []byte("a"), "123456"))
+}
+
+// TestPasskeySignIn covers signing in with a passkey. A passkey alone signs
+// in to its account. A refused passkey signs nobody in. A passkey as the
+// second step clears the username's failures, like a right code.
+func TestPasskeySignIn(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		service := newService(t)
+
+		keys := mocks.NewMockPasskeys(t)
+		keys.EXPECT().FinishPasskeySignIn(mock.Anything, []byte("s"), []byte("good")).Return("local:admin", nil)
+		keys.EXPECT().FinishPasskeySignIn(mock.Anything, []byte("s"), []byte("bad")).Return("", factors.ErrPasskey)
+		keys.EXPECT().FinishPasskeySignIn(mock.Anything, []byte("s"), []byte("pending")).Return("local:nobody", nil)
+		keys.EXPECT().FinishPasskeyStep(mock.Anything, "local:admin", []byte("s"), []byte("good")).Return(nil)
+
+		service.passkeys = keys
+
+		identity, err := service.SignInWithPasskey(t.Context(), []byte("s"), []byte("good"))
+		require.NoError(t, err)
+		assert.Equal(t, "local:admin", identity.Subject)
+		assert.Equal(t, "Admin User", identity.Name)
+
+		_, err = service.SignInWithPasskey(t.Context(), []byte("s"), []byte("bad"))
+		require.ErrorIs(t, err, factors.ErrPasskey)
+
+		_, err = service.SignInWithPasskey(t.Context(), []byte("s"), []byte("pending"))
+		require.ErrorIs(t, err, ErrRefused, "an account without a password signs nobody in")
+
+		for range 4 {
+			_, err = service.SignIn(t.Context(), "admin", "wrong")
+			require.ErrorIs(t, err, ErrRefused)
+		}
+
+		require.NoError(t, service.FinishPasskeyStep(t.Context(), "local:admin", []byte("s"), []byte("good")))
+
+		for range 5 {
+			_, err = service.SignIn(t.Context(), "admin", "wrong")
+			require.ErrorIs(t, err, ErrRefused, "the passkey cleared the failures")
+		}
+
+		require.ErrorIs(t, newService(t).FinishPasskeyStep(t.Context(), "local:admin", nil, nil), ErrNotManaged)
+	})
 }

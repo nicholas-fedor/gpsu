@@ -191,8 +191,8 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 		LastSeen:  seen(user.LastSeen, &view.Preferences), TokenAccess: tokenText,
 		Notice: result.notice, Error: result.err, CSRFToken: view.Shell.CSRFToken,
 		Logins: credentials.Logins(logins, "", &view.Preferences, s.now()), Tokens: shownTokens,
-		RoleTone: roleTone, StatusTone: statusTone,
-		Disabled: user.Disabled, Owner: false, Self: false, Protected: false, CanTransfer: false, RequiresApp: false,
+		RoleTone: roleTone, StatusTone: statusTone, Disabled: user.Disabled, Owner: false, Self: false,
+		Protected: false, CanTransfer: false, RequiresSecondFactor: false,
 	}
 
 	err = s.withOwnership(c, &page, &user, kind)

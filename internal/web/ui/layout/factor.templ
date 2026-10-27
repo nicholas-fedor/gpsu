@@ -10,7 +10,11 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 templ Code(page *CodePage) {
 	@card("Enter your code") {
 		<h1 class="text-xl font-semibold">Enter your code</h1>
-		<p class="text-text-muted">Enter a code from your authenticator app to finish signing in as { page.Username }.</p>
+		if page.App {
+			<p class="text-text-muted">Enter a code from your authenticator app to finish signing in as { page.Username }.</p>
+		} else {
+			<p class="text-text-muted">Use your passkey to finish signing in as { page.Username }.</p>
+		}
 		if page.Error != "" {
 			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
 		}
@@ -38,7 +42,17 @@ templ Code(page *CodePage) {
 			</label>
 			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Verify</button>
 		</form>
-		<p class="text-xs text-text-subtle">Lost your app? Enter a recovery code instead. Each one works once.</p>
+		if page.Passkey {
+			@orDivider()
+			@passkeyForm("/auth/verify/passkey", "authenticate", page.CSRFToken, "Your passkey didn't sign you in. Try again, or enter a code.") {
+				<button type="submit" class="rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted">Use a passkey</button>
+			}
+		}
+		if page.App {
+			<p class="text-xs text-text-subtle">Lost your app? Enter a recovery code instead. Each one works once.</p>
+		} else {
+			<p class="text-xs text-text-subtle">Lost your passkey? Enter a recovery code instead. Each one works once.</p>
+		}
 		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
 	}
 }
@@ -46,8 +60,8 @@ templ Code(page *CodePage) {
 // AddApp adds an authenticator app before a sign-in finishes. It shows the
 // app's key as a QR code and as text.
 templ AddApp(page *AddAppPage) {
-	@card("Set up an authenticator app") {
-		<h1 class="text-xl font-semibold">Set up an authenticator app</h1>
+	@card(page.Title()) {
+		<h1 class="text-xl font-semibold">{ page.Title() }</h1>
 		<p class="text-text-muted">Your account needs a second factor. Scan this code with an authenticator app such as Aegis or 1Password.</p>
 		if page.Error != "" {
 			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
@@ -76,6 +90,16 @@ templ AddApp(page *AddAppPage) {
 			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Add app</button>
 		</form>
 		<p class="text-xs text-text-subtle">You'll get recovery codes next. Keep them somewhere safe.</p>
+		if page.Passkeys {
+			@orDivider()
+			@passkeyForm("/auth/second-factor/passkey", "register", page.CSRFToken, "Your device didn't make a passkey. Try again, or add an app.") {
+				<label class="flex flex-col gap-1.5">
+					<span class="text-xs font-medium text-text-muted">Passkey name</span>
+					<input type="text" name="name" required maxlength="64" placeholder="Laptop" autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				</label>
+				<button type="submit" class="rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted">Add a passkey instead</button>
+			}
+		}
 		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
 	}
 }

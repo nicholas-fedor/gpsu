@@ -51,6 +51,92 @@ func (_m *MockFactors) EXPECT() *MockFactors_Expecter {
 	return &MockFactors_Expecter{mock: &_m.Mock}
 }
 
+// AddPasskey provides a mock function for the type MockFactors
+func (_mock *MockFactors) AddPasskey(ctx context.Context, subject string, name string, ceremony []byte, response []byte) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject, name, ceremony, response)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddPasskey")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []byte, []byte) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject, name, ceremony, response)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []byte, []byte) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject, name, ceremony, response)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, []byte, []byte) error); ok {
+		r1 = returnFunc(ctx, subject, name, ceremony, response)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFactors_AddPasskey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddPasskey'
+type MockFactors_AddPasskey_Call struct {
+	*mock.Call
+}
+
+// AddPasskey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - name string
+//   - ceremony []byte
+//   - response []byte
+func (_e *MockFactors_Expecter) AddPasskey(ctx any, subject any, name any, ceremony any, response any) *MockFactors_AddPasskey_Call {
+	return &MockFactors_AddPasskey_Call{Call: _e.mock.On("AddPasskey", ctx, subject, name, ceremony, response)}
+}
+
+func (_c *MockFactors_AddPasskey_Call) Run(run func(ctx context.Context, subject string, name string, ceremony []byte, response []byte)) *MockFactors_AddPasskey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		var arg4 []byte
+		if args[4] != nil {
+			arg4 = args[4].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_AddPasskey_Call) Return(secrets []secret.Secret, err error) *MockFactors_AddPasskey_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockFactors_AddPasskey_Call) RunAndReturn(run func(ctx context.Context, subject string, name string, ceremony []byte, response []byte) ([]secret.Secret, error)) *MockFactors_AddPasskey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Available provides a mock function for the type MockFactors
 func (_mock *MockFactors) Available() bool {
 	ret := _mock.Called()
@@ -235,6 +321,125 @@ func (_c *MockFactors_BeginPasskey_Call) Return(ceremony factors.Ceremony, err e
 }
 
 func (_c *MockFactors_BeginPasskey_Call) RunAndReturn(run func(ctx context.Context, subject string, account string) (factors.Ceremony, error)) *MockFactors_BeginPasskey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// BeginPasskeySignIn provides a mock function for the type MockFactors
+func (_mock *MockFactors) BeginPasskeySignIn() (factors.Ceremony, error) {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for BeginPasskeySignIn")
+	}
+
+	var r0 factors.Ceremony
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func() (factors.Ceremony, error)); ok {
+		return returnFunc()
+	}
+	if returnFunc, ok := ret.Get(0).(func() factors.Ceremony); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(factors.Ceremony)
+	}
+	if returnFunc, ok := ret.Get(1).(func() error); ok {
+		r1 = returnFunc()
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFactors_BeginPasskeySignIn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BeginPasskeySignIn'
+type MockFactors_BeginPasskeySignIn_Call struct {
+	*mock.Call
+}
+
+// BeginPasskeySignIn is a helper method to define mock.On call
+func (_e *MockFactors_Expecter) BeginPasskeySignIn() *MockFactors_BeginPasskeySignIn_Call {
+	return &MockFactors_BeginPasskeySignIn_Call{Call: _e.mock.On("BeginPasskeySignIn")}
+}
+
+func (_c *MockFactors_BeginPasskeySignIn_Call) Run(run func()) *MockFactors_BeginPasskeySignIn_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockFactors_BeginPasskeySignIn_Call) Return(ceremony factors.Ceremony, err error) *MockFactors_BeginPasskeySignIn_Call {
+	_c.Call.Return(ceremony, err)
+	return _c
+}
+
+func (_c *MockFactors_BeginPasskeySignIn_Call) RunAndReturn(run func() (factors.Ceremony, error)) *MockFactors_BeginPasskeySignIn_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// BeginPasskeyStep provides a mock function for the type MockFactors
+func (_mock *MockFactors) BeginPasskeyStep(ctx context.Context, subject string) (factors.Ceremony, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BeginPasskeyStep")
+	}
+
+	var r0 factors.Ceremony
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (factors.Ceremony, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) factors.Ceremony); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Get(0).(factors.Ceremony)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFactors_BeginPasskeyStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BeginPasskeyStep'
+type MockFactors_BeginPasskeyStep_Call struct {
+	*mock.Call
+}
+
+// BeginPasskeyStep is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockFactors_Expecter) BeginPasskeyStep(ctx any, subject any) *MockFactors_BeginPasskeyStep_Call {
+	return &MockFactors_BeginPasskeyStep_Call{Call: _e.mock.On("BeginPasskeyStep", ctx, subject)}
+}
+
+func (_c *MockFactors_BeginPasskeyStep_Call) Run(run func(ctx context.Context, subject string)) *MockFactors_BeginPasskeyStep_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_BeginPasskeyStep_Call) Return(ceremony factors.Ceremony, err error) *MockFactors_BeginPasskeyStep_Call {
+	_c.Call.Return(ceremony, err)
+	return _c
+}
+
+func (_c *MockFactors_BeginPasskeyStep_Call) RunAndReturn(run func(ctx context.Context, subject string) (factors.Ceremony, error)) *MockFactors_BeginPasskeyStep_Call {
 	_c.Call.Return(run)
 	return _c
 }

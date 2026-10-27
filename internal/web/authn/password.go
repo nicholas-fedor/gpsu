@@ -65,7 +65,7 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 
 		return s.drawSignIn(c, fiber.StatusTooManyRequests, &layout.SignInPage{
 			Error: "", Wait: waitText(throttled.Wait), Username: username, Next: next, CSRFToken: "", Provider: "",
-			Version: "", SetupPending: false,
+			Version: "", SetupPending: false, Passkeys: false,
 		})
 	case errors.Is(err, accounts.ErrRefused):
 		s.deps.Log.Warn(c.Context(), "Sign-in refused",
@@ -73,7 +73,7 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 
 		return s.drawSignIn(c, fiber.StatusUnauthorized, &layout.SignInPage{
 			Error: refusedMessage, Wait: "", Username: username, Next: next, CSRFToken: "", Provider: "", Version: "",
-			SetupPending: false,
+			SetupPending: false, Passkeys: false,
 		})
 	case err != nil:
 		return fmt.Errorf("sign in: %w", err)
@@ -103,6 +103,7 @@ func (s *Authn) signInPage(c fiber.Ctx) error {
 
 	return s.drawSignIn(c, fiber.StatusOK, &layout.SignInPage{
 		Error: "", Wait: "", Username: "", Next: next, CSRFToken: "", Provider: "", Version: "", SetupPending: false,
+		Passkeys: false,
 	})
 }
 
@@ -119,6 +120,7 @@ func (s *Authn) drawSignIn(c fiber.Ctx, status int, page *layout.SignInPage) err
 	page.CSRFToken = csrf.TokenFromContext(c)
 	page.Version = version.Version
 	page.SetupPending = s.deps.Owner != nil && s.deps.Owner.Pending()
+	page.Passkeys = s.passkeysAvailable()
 
 	if s.providerSet() {
 		page.Provider = s.deps.Auth.Name()

@@ -32,8 +32,9 @@ var appKey = regexp.MustCompile(`<code[^>]*>([A-Z2-7 ]+)</code>`)
 // recoveryCode finds the recovery codes on the page that shows them.
 var recoveryCode = regexp.MustCompile(`<li>([A-Z2-7]{5}-[A-Z2-7]{5})</li>`)
 
-// newFactorFixture returns a fixture with one local admin named "admin" and
-// a seal key. The admin has no authenticator app yet.
+// newFactorFixture returns a fixture with one local admin named "admin", a
+// seal key, and passkeys at the site's host. The admin has no second factor
+// yet.
 //
 // Parameters:
 //   - t: the test.
@@ -49,6 +50,9 @@ func newFactorFixture(t *testing.T) *fixture {
 	key, err := seal.NewKey(secret.Secret(strings.Repeat("k", 32)))
 	require.NoError(t, err)
 
+	public, err := url.Parse(siteURL)
+	require.NoError(t, err)
+
 	return newFixtureLocal(t, siteURL, false, func(database *store.Store) localParts {
 		_, err := accounts.Import(t.Context(), database,
 			[]accounts.FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}}, time.Now())
@@ -56,12 +60,12 @@ func newFactorFixture(t *testing.T) *fixture {
 
 		seconds := factors.New(factors.Config{
 			Store: database, Codes: database, Passkeys: database, Audit: database, Keys: seal.NewKeyring(key),
-			Site: nil, Log: discard{}, Now: time.Now,
+			Site: public, Log: discard{}, Now: time.Now,
 		})
 
 		local, err := accounts.New(&accounts.Config{
 			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database,
-			Owners: database, Factors: seconds, Log: nil, Now: nil,
+			Owners: database, Factors: seconds, Passkeys: seconds, Log: nil, Now: nil,
 		})
 		require.NoError(t, err)
 

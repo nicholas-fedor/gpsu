@@ -31,6 +31,9 @@ type SignInPage struct {
 
 	// SetupPending reports that gpsu waits for its owner to be set up.
 	SetupPending bool
+
+	// Passkeys reports that a passkey can sign in.
+	Passkeys bool
 }
 
 // ProviderURL is where the provider's button starts its sign-in.

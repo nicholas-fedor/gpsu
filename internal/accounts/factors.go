@@ -45,34 +45,6 @@ type Factors interface {
 	//   - error: [factors.ErrNoFactor], or a failed query or statement.
 	NewRecoveryCodes(ctx context.Context, subject string) ([]secret.Secret, error)
 
-	// AddPasskey adds the passkey a registration made.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - subject: the account's user.
-	//   - name: what the user calls the passkey.
-	//   - session: the ceremony's session.
-	//   - response: the browser's registration response, as JSON.
-	//
-	// Returns:
-	//   - []secret.Secret: new recovery codes, or nil.
-	//   - error: [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed
-	//     query or statement.
-	AddPasskey(ctx context.Context, subject, name string, session, response []byte) ([]secret.Secret, error)
-
-	// RemovePasskey deletes one of an account's passkeys.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//   - actor: who removes it.
-	//   - subject: the account's user.
-	//   - id: the credential ID.
-	//
-	// Returns:
-	//   - error: a not found error for a passkey the account lacks, or a
-	//     failed statement.
-	RemovePasskey(ctx context.Context, actor, subject string, id []byte) error
-
 	// Remove deletes an account's app, passkeys, and recovery codes.
 	//
 	// Parameters:
@@ -119,6 +91,61 @@ type Factors interface {
 	//   - error: [factors.ErrCode], [factors.ErrNoKey], or a failed query or
 	//     statement.
 	Verify(ctx context.Context, subject, typed string) (factors.Used, error)
+}
+
+// Passkeys checks and changes the passkeys of local accounts.
+// [factors.Service] implements it.
+type Passkeys interface {
+	// AddPasskey adds the passkey a registration made.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - name: what the user calls the passkey.
+	//   - session: the ceremony's session.
+	//   - response: the browser's registration response, as JSON.
+	//
+	// Returns:
+	//   - []secret.Secret: new recovery codes, or nil.
+	//   - error: [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	AddPasskey(ctx context.Context, subject, name string, session, response []byte) ([]secret.Secret, error)
+	// FinishPasskeySignIn checks a sign-in with a passkey.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - session: the ceremony's session.
+	//   - response: the browser's sign-in response, as JSON.
+	//
+	// Returns:
+	//   - string: the passkey's account.
+	//   - error: [factors.ErrNoPasskeys], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	FinishPasskeySignIn(ctx context.Context, session, response []byte) (string, error)
+	// FinishPasskeyStep checks a passkey used after the account's password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - session: the ceremony's session.
+	//   - response: the browser's sign-in response, as JSON.
+	//
+	// Returns:
+	//   - error: [factors.ErrNoPasskeys], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	FinishPasskeyStep(ctx context.Context, subject string, session, response []byte) error
+	// RemovePasskey deletes one of an account's passkeys.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who removes it.
+	//   - subject: the account's user.
+	//   - id: the credential ID.
+	//
+	// Returns:
+	//   - error: a not found error for a passkey the account lacks, or a
+	//     failed statement.
+	RemovePasskey(ctx context.Context, actor, subject string, id []byte) error
 }
 
 // Step is what a local sign-in still needs after the password.
@@ -187,17 +214,48 @@ func (s *Service) AddApp(ctx context.Context, subject string, current secret.Sec
 func (s *Service) AddPasskey(
 	ctx context.Context, subject string, current secret.Secret, name string, session, response []byte,
 ) ([]secret.Secret, error) {
+	if s.passkeys == nil {
+		return nil, ErrNotManaged
+	}
+
 	err := s.checkPassword(ctx, subject, current)
 	if err != nil {
 		return nil, err
 	}
 
-	codes, err := s.factors.AddPasskey(ctx, subject, name, session, response)
+	codes, err := s.passkeys.AddPasskey(ctx, subject, name, session, response)
 	if err != nil {
 		return nil, wrap(err)
 	}
 
 	return codes, nil
+}
+
+// FinishPasskeyStep checks a passkey used as the second step after the
+// password. A right one clears the username's failures, like a right code.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the account's user.
+//   - session: the ceremony's session.
+//   - response: the browser's sign-in response, as JSON.
+//
+// Returns:
+//   - error: [ErrNotManaged], [factors.ErrNoPasskeys], [factors.ErrPasskey],
+//     or a failed query or statement.
+func (s *Service) FinishPasskeyStep(ctx context.Context, subject string, session, response []byte) error {
+	if s.passkeys == nil {
+		return ErrNotManaged
+	}
+
+	err := s.passkeys.FinishPasskeyStep(ctx, subject, session, response)
+	if err != nil {
+		return wrap(err)
+	}
+
+	s.throttle.forget(Username(subject))
+
+	return nil
 }
 
 // NewRecoveryCodes replaces a user's own recovery codes. It checks a code
@@ -227,7 +285,7 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, subject, code string) ([
 }
 
 // NextStep decides what a local sign-in needs after the password. An
-// account with an app needs a code. An account that must have one and has
+// account with an app or a passkey needs a code or the passkey. An account that must have one and has
 // none adds one first.
 //
 // Parameters:
@@ -247,11 +305,11 @@ func (s *Service) NextStep(ctx context.Context, subject string) (Step, error) {
 		return "", wrap(err)
 	}
 
-	if status.App {
+	if status.Enabled() {
 		return StepCode, nil
 	}
 
-	required, err := s.RequiresApp(ctx, subject)
+	required, err := s.RequiresSecondFactor(ctx, subject)
 	if err != nil {
 		return "", err
 	}
@@ -297,12 +355,16 @@ func (s *Service) RemoveApp(ctx context.Context, subject, code string) error {
 //   - error: [ErrNotManaged], what [Service.VerifyCode] returns, a not
 //     found error for a passkey the account lacks, or a failed statement.
 func (s *Service) RemovePasskey(ctx context.Context, subject string, id []byte, code string) error {
+	if s.passkeys == nil {
+		return ErrNotManaged
+	}
+
 	_, err := s.VerifyCode(ctx, subject, code)
 	if err != nil {
 		return err
 	}
 
-	return wrap(s.factors.RemovePasskey(ctx, subject, subject, id))
+	return wrap(s.passkeys.RemovePasskey(ctx, subject, subject, id))
 }
 
 // RemoveUserApp removes another user's authenticator app and recovery
@@ -335,9 +397,9 @@ func (s *Service) RemoveUserApp(ctx context.Context, actor, subject string) erro
 	return wrap(s.factors.Remove(ctx, actor, subject))
 }
 
-// RequiresApp reports whether an account must have an authenticator app.
-// Admins must. Every account must when the sign-in limits say so. Without a
-// seal key, no account must. None could add one.
+// RequiresSecondFactor reports whether an account must have a second factor:
+// an app or a passkey. Admins must. Every account must when the sign-in
+// limits say so. Without a seal key, no account must. None could add one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -346,7 +408,7 @@ func (s *Service) RemoveUserApp(ctx context.Context, actor, subject string) erro
 // Returns:
 //   - bool: true when it must.
 //   - error: a failed query.
-func (s *Service) RequiresApp(ctx context.Context, subject string) (bool, error) {
+func (s *Service) RequiresSecondFactor(ctx context.Context, subject string) (bool, error) {
 	if s.factors == nil || !s.factors.Available() {
 		return false, nil
 	}
@@ -362,6 +424,47 @@ func (s *Service) RequiresApp(ctx context.Context, subject string) (bool, error)
 	}
 
 	return user.Role() == string(auth.RoleAdmin) || limits.RequireSecondFactor, nil
+}
+
+// SignInWithPasskey signs in with a passkey alone. The passkey's PIN or
+// biometric makes it both factors. Its account must still have a password.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - session: the ceremony's session.
+//   - response: the browser's sign-in response, as JSON.
+//
+// Returns:
+//   - auth.Identity: the account's identity.
+//   - error: [ErrNotManaged], [ErrRefused] for an account without a
+//     password, [factors.ErrNoPasskeys], [factors.ErrPasskey], or a failed
+//     query or statement.
+func (s *Service) SignInWithPasskey(ctx context.Context, session, response []byte) (auth.Identity, error) {
+	if s.passkeys == nil {
+		return auth.Identity{}, ErrNotManaged
+	}
+
+	subject, err := s.passkeys.FinishPasskeySignIn(ctx, session, response)
+	if err != nil {
+		return auth.Identity{}, wrap(err)
+	}
+
+	name := Username(subject)
+
+	identity, _, known, err := s.lookup(ctx, name)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+
+	if !known {
+		return auth.Identity{}, ErrRefused
+	}
+
+	s.throttle.forget(name)
+
+	identity.IssuedAt = s.now()
+
+	return identity, nil
 }
 
 // VerifyCode checks the second factor of a sign-in. Wrong codes slow the

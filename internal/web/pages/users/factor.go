@@ -76,7 +76,7 @@ func (s *Page) withSecondFactor(c fiber.Ctx, page *usersUI.User, view *frame.Pag
 
 	page.SecondFactor = &factor
 
-	page.RequiresApp, err = s.deps.Accounts.RequiresApp(c.Context(), page.Subject)
+	page.RequiresSecondFactor, err = s.deps.Accounts.RequiresSecondFactor(c.Context(), page.Subject)
 	if err != nil {
 		return fmt.Errorf("read the second factor: %w", err)
 	}

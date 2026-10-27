@@ -22,7 +22,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
-// Factors adds an authenticator app before a sign-in finishes.
+// Factors adds a second factor before a sign-in finishes. It also runs the
+// passkey ceremonies of sign-in.
 // [factors.Service] implements it.
 type Factors interface {
 	// Begin returns the secret of an app to add.
@@ -50,6 +51,69 @@ type Factors interface {
 	//   - error: [factors.ErrCode], [factors.ErrNotPending], or a failed
 	//     statement.
 	Confirm(ctx context.Context, subject, typed string) ([]secret.Secret, error)
+
+	// AddPasskey adds the passkey a registration made.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - name: what the user calls the passkey.
+	//   - ceremony: the ceremony's session.
+	//   - response: the browser's registration response, as JSON.
+	//
+	// Returns:
+	//   - []secret.Secret: new recovery codes, or nil.
+	//   - error: [factors.ErrPasskeyName], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	AddPasskey(ctx context.Context, subject, name string, ceremony, response []byte) ([]secret.Secret, error)
+
+	// BeginPasskey starts registering a passkey.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - account: names the account in the authenticator.
+	//
+	// Returns:
+	//   - factors.Ceremony: the options and the session.
+	//   - error: [factors.ErrNoPasskeys], or a failed query or statement.
+	BeginPasskey(ctx context.Context, subject, account string) (factors.Ceremony, error)
+
+	// BeginPasskeySignIn starts a sign-in with any account's passkey.
+	//
+	// Returns:
+	//   - factors.Ceremony: the options and the session.
+	//   - error: [factors.ErrNoPasskeys].
+	BeginPasskeySignIn() (factors.Ceremony, error)
+
+	// BeginPasskeyStep starts using a passkey after the account's password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - factors.Ceremony: the options and the session.
+	//   - error: [factors.ErrNoPasskeys], [factors.ErrPasskey] for an account
+	//     without one, or a failed query.
+	BeginPasskeyStep(ctx context.Context, subject string) (factors.Ceremony, error)
+
+	// PasskeysAvailable reports whether gpsu can offer passkeys.
+	//
+	// Returns:
+	//   - bool: true with a seal key and a public URL whose host is a name.
+	PasskeysAvailable() bool
+
+	// Status returns what second factors an account has.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - factors.Status: the factors.
+	//   - error: a failed query.
+	Status(ctx context.Context, subject string) (factors.Status, error)
 }
 
 // pending is a local sign-in that waits for its second factor.
@@ -117,23 +181,7 @@ func (s *Authn) addApp(c fiber.Ctx) error {
 	default:
 	}
 
-	session.FromContext(c).Set(keyPendingStep, string(stepSaveCodes))
-
-	shown := make([]string, 0, len(codes))
-	for _, code := range codes {
-		shown = append(shown, code.Reveal())
-	}
-
-	setNoStore(c, fiber.StatusOK)
-
-	err = layout.SaveCodes(&layout.SaveCodesPage{
-		Codes: shown, CSRFToken: csrf.TokenFromContext(c), Version: version.Version,
-	}).Render(c.Context(), c.Response().BodyWriter())
-	if err != nil {
-		return fmt.Errorf("render recovery codes: %w", err)
-	}
-
-	return nil
+	return s.drawSaveCodes(c, codes)
 }
 
 // addAppPage draws the page that adds an authenticator app.
@@ -165,8 +213,9 @@ func (s *Authn) codePage(c fiber.Ctx) error {
 		return toSignIn(c)
 	}
 
-	return drawCode(c, fiber.StatusOK, &layout.CodePage{
-		Username: accounts.Username(waiting.subject), Error: "", Wait: "", CSRFToken: "", Version: "",
+	return s.drawCode(c, fiber.StatusOK, waiting, &layout.CodePage{
+		Username: accounts.Username(waiting.subject), Error: "", Wait: "", App: false, Passkey: false, CSRFToken: "",
+		Version: "",
 	})
 }
 
@@ -248,7 +297,9 @@ func (s *Authn) verifyCode(c fiber.Ctx) error {
 	}
 
 	username := accounts.Username(waiting.subject)
-	page := &layout.CodePage{Username: username, Error: "", Wait: "", CSRFToken: "", Version: ""}
+	page := &layout.CodePage{
+		Username: username, Error: "", Wait: "", App: false, Passkey: false, CSRFToken: "", Version: "",
+	}
 
 	_, err := s.deps.Local.VerifyCode(c.Context(), waiting.subject, c.FormValue("code"))
 
@@ -261,17 +312,17 @@ func (s *Authn) verifyCode(c fiber.Ctx) error {
 
 		page.Wait = waitText(throttled.Wait)
 
-		return drawCode(c, fiber.StatusTooManyRequests, page)
+		return s.drawCode(c, fiber.StatusTooManyRequests, waiting, page)
 	case errors.Is(err, factors.ErrCode):
 		s.deps.Log.Warn(c.Context(), "Second factor refused", keyUser, username, keyAddress, c.IP())
 
 		page.Error = wrongCode
 
-		return drawCode(c, fiber.StatusUnauthorized, page)
+		return s.drawCode(c, fiber.StatusUnauthorized, waiting, page)
 	case errors.Is(err, factors.ErrNoKey):
 		page.Error = noSealKey
 
-		return drawCode(c, fiber.StatusServiceUnavailable, page)
+		return s.drawCode(c, fiber.StatusServiceUnavailable, waiting, page)
 	case err != nil:
 		return fmt.Errorf("check a second factor: %w", err)
 	default:
@@ -308,10 +359,73 @@ func (s *Authn) drawAddApp(c fiber.Ctx, status int, waiting *pending, refusal st
 
 	err = layout.AddApp(&layout.AddAppPage{
 		URI: enrollment.URI.Reveal(), Key: enrollment.Secret.Reveal(), Error: refusal,
-		CSRFToken: csrf.TokenFromContext(c), Version: version.Version,
+		CSRFToken: csrf.TokenFromContext(c), Version: version.Version, Passkeys: s.passkeysAvailable(),
 	}).Render(c.Context(), c.Response().BodyWriter())
 	if err != nil {
 		return fmt.Errorf("render add app: %w", err)
+	}
+
+	return nil
+}
+
+// drawCode writes the page that asks for a code. It names the account's
+// app or offers its passkey.
+//
+// Parameters:
+//   - c: the request.
+//   - status: the response's status.
+//   - waiting: the sign-in.
+//   - page: the page, whose factors, token, and version are filled in here.
+//
+// Returns:
+//   - error: a failed query, or a failure to draw the page.
+func (s *Authn) drawCode(c fiber.Ctx, status int, waiting *pending, page *layout.CodePage) error {
+	if s.deps.Factors != nil {
+		status, err := s.deps.Factors.Status(c.Context(), waiting.subject)
+		if err != nil {
+			return fmt.Errorf("read the second factors: %w", err)
+		}
+
+		page.App, page.Passkey = status.App, status.Passkeys > 0 && s.passkeysAvailable()
+	}
+
+	page.CSRFToken = csrf.TokenFromContext(c)
+	page.Version = version.Version
+
+	setNoStore(c, status)
+
+	err := layout.Code(page).Render(c.Context(), c.Response().BodyWriter())
+	if err != nil {
+		return fmt.Errorf("render code: %w", err)
+	}
+
+	return nil
+}
+
+// drawSaveCodes shows a new second factor's recovery codes once. The sign-in
+// then waits for the user to continue.
+//
+// Parameters:
+//   - c: the request.
+//   - codes: the codes.
+//
+// Returns:
+//   - error: a failure to draw the page.
+func (s *Authn) drawSaveCodes(c fiber.Ctx, codes []secret.Secret) error {
+	session.FromContext(c).Set(keyPendingStep, string(stepSaveCodes))
+
+	shown := make([]string, 0, len(codes))
+	for _, code := range codes {
+		shown = append(shown, code.Reveal())
+	}
+
+	setNoStore(c, fiber.StatusOK)
+
+	err := layout.SaveCodes(&layout.SaveCodesPage{
+		Codes: shown, CSRFToken: csrf.TokenFromContext(c), Version: version.Version,
+	}).Render(c.Context(), c.Response().BodyWriter())
+	if err != nil {
+		return fmt.Errorf("render recovery codes: %w", err)
 	}
 
 	return nil
@@ -363,29 +477,6 @@ func (s *Authn) pendingOf(c fiber.Ctx, step accounts.Step) (*pending, bool) {
 		subject: sessionString(sessions, keyPendingSubject), name: sessionString(sessions, keyPendingName),
 		next: sessionString(sessions, keyPendingNext),
 	}, true
-}
-
-// drawCode writes the page that asks for a code.
-//
-// Parameters:
-//   - c: the request.
-//   - status: the response's status.
-//   - page: the page, whose token and version are filled in here.
-//
-// Returns:
-//   - error: a failure to draw the page.
-func drawCode(c fiber.Ctx, status int, page *layout.CodePage) error {
-	page.CSRFToken = csrf.TokenFromContext(c)
-	page.Version = version.Version
-
-	setNoStore(c, status)
-
-	err := layout.Code(page).Render(c.Context(), c.Response().BodyWriter())
-	if err != nil {
-		return fmt.Errorf("render code: %w", err)
-	}
-
-	return nil
 }
 
 // forgetPending ends the wait of the session's sign-in.

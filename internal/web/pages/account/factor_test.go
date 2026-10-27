@@ -168,7 +168,7 @@ func TestRemoveAppDialog(t *testing.T) {
 	t.Parallel()
 
 	h, local, _ := newFactorFixture(t, true)
-	local.EXPECT().RequiresApp(mock.Anything, "operator").Return(true, nil)
+	local.EXPECT().RequiresSecondFactor(mock.Anything, "operator").Return(true, nil)
 
 	reply := h.page.Get(t, "/account?dialog=remove-app")
 	assert.Contains(t, reply.Body, "You'll add a new app or passkey at your next sign-in.")

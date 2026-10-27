@@ -8,7 +8,7 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 // SignIn is the sign-in page of local accounts. It offers the identity
 // provider too when one is set.
 templ SignIn(page *SignInPage) {
-	@document("Sign in", nil) {
+	@document("Sign in", passkeyScripts()) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
 			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
 				<div class="flex items-center gap-2.5">
@@ -63,12 +63,16 @@ templ SignIn(page *SignInPage) {
 					</label>
 					<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Sign in</button>
 				</form>
+				if page.Passkeys || page.Provider != "" {
+					@orDivider()
+				}
+				if page.Passkeys {
+					@passkeyForm("/auth/passkey", "authenticate", page.CSRFToken, "Your passkey didn't sign you in. Try again, or use your password.") {
+						<input type="hidden" name="next" value={ page.Next }/>
+						<button type="submit" class="rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted">Sign in with a passkey</button>
+					}
+				}
 				if page.Provider != "" {
-					<div class="flex items-center gap-2.5 text-xs text-text-subtle" aria-hidden="true">
-						<span class="h-px flex-1 bg-border"></span>
-						or
-						<span class="h-px flex-1 bg-border"></span>
-					</div>
 					<a href={ templ.SafeURL(page.ProviderURL()) } class="rounded-md border border-border-strong px-3.5 py-2 text-center font-semibold hover:bg-surface-muted">Sign in with { page.Provider }</a>
 					<p class="text-xs text-text-subtle">Command-line tools use gpsu login or an API token from My account.</p>
 				} else {
@@ -78,4 +82,26 @@ templ SignIn(page *SignInPage) {
 			</main>
 		</body>
 	}
+}
+
+// orDivider separates two ways of doing one thing.
+templ orDivider() {
+	<div class="flex items-center gap-2.5 text-xs text-text-subtle" aria-hidden="true">
+		<span class="h-px flex-1 bg-border"></span>
+		or
+		<span class="h-px flex-1 bg-border"></span>
+	</div>
+}
+
+// passkeyForm is a form the passkey script runs. It posts to action. Its
+// ceremony starts at action's begin path. A browser without WebAuthn hides
+// it. A failed ceremony shows its message. Its children are its fields and
+// its button.
+templ passkeyForm(action, kind, csrfToken, failed string) {
+	<form method="post" action={ templ.SafeURL(action) } data-passkey={ kind } data-passkey-begin={ action + "/begin" } data-passkey-needs class="flex flex-col gap-3">
+		<input type="hidden" name={ ui.CSRFField } value={ csrfToken }/>
+		<input type="hidden" name="response" value=""/>
+		<p role="alert" data-passkey-error hidden class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ failed }</p>
+		{ children... }
+	</form>
 }

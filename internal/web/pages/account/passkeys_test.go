@@ -32,7 +32,7 @@ func TestPasskeysCard(t *testing.T) {
 	t.Parallel()
 
 	h, local, _ := newPasskeyFixture(t, false, []factors.Passkey{laptop})
-	local.EXPECT().RequiresApp(mock.Anything, "operator").Return(false, nil).Maybe()
+	local.EXPECT().RequiresSecondFactor(mock.Anything, "operator").Return(false, nil).Maybe()
 
 	body := h.page.Get(t, "/account").Body
 	assert.Contains(t, body, "Laptop")
@@ -75,7 +75,7 @@ func TestAddPasskey(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 	assert.Contains(t, reply.Body, "<li>K7QF2-MXR9W</li>")
 
-	local.EXPECT().AddPasskey(mock.Anything, "operator", secret.Secret("right"), "Phone", []byte{},
+	local.EXPECT().AddPasskey(mock.Anything, "operator", secret.Secret("right"), "Phone", []byte(nil),
 		[]byte(`{"id":"y"}`)).Return(nil, nil).Once()
 
 	reply = h.page.Post(t, "/account/passkeys", url.Values{
@@ -126,7 +126,7 @@ func TestRemovePasskey(t *testing.T) {
 	t.Parallel()
 
 	h, local, _ := newPasskeyFixture(t, true, []factors.Passkey{laptop})
-	local.EXPECT().RequiresApp(mock.Anything, "operator").Return(false, nil).Maybe()
+	local.EXPECT().RequiresSecondFactor(mock.Anything, "operator").Return(false, nil).Maybe()
 	local.EXPECT().RemovePasskey(mock.Anything, "operator", []byte("a"), "000000").Return(factors.ErrCode).Once()
 	local.EXPECT().RemovePasskey(mock.Anything, "operator", []byte("a"), "123456").Return(nil).Once()
 

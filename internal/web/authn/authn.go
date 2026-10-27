@@ -189,6 +189,31 @@ type Local interface {
 	//   - error: [factors.ErrCode], an [*accounts.ThrottledError],
 	//     [factors.ErrNoKey], or a failed query or statement.
 	VerifyCode(ctx context.Context, subject, typed string) (factors.Used, error)
+
+	// SignInWithPasskey signs in with a passkey alone.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - ceremony: the ceremony's session.
+	//   - response: the browser's sign-in response, as JSON.
+	//
+	// Returns:
+	//   - auth.Identity: the account's identity.
+	//   - error: [accounts.ErrRefused], [factors.ErrPasskey], or a failed
+	//     query or statement.
+	SignInWithPasskey(ctx context.Context, ceremony, response []byte) (auth.Identity, error)
+
+	// FinishPasskeyStep checks a passkey used after the account's password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - ceremony: the ceremony's session.
+	//   - response: the browser's sign-in response, as JSON.
+	//
+	// Returns:
+	//   - error: [factors.ErrPasskey], or a failed query or statement.
+	FinishPasskeyStep(ctx context.Context, subject string, ceremony, response []byte) error
 }
 
 // Deps are what authentication needs.
@@ -335,6 +360,15 @@ func (s *Authn) Register(router fiber.Router) {
 		router.Get("/second-factor", s.addAppPage)
 		router.Post("/second-factor", limited, s.addApp)
 		router.Post("/second-factor/done", s.codesSaved)
+	}
+
+	if s.deps.Local != nil && s.deps.Factors != nil {
+		router.Post("/passkey/begin", s.beginPasskeySignIn)
+		router.Post("/passkey", limited, s.passkeySignIn)
+		router.Post("/verify/passkey/begin", s.beginPasskeyStep)
+		router.Post("/verify/passkey", limited, s.passkeyStep)
+		router.Post("/second-factor/passkey/begin", s.beginPasskey)
+		router.Post("/second-factor/passkey", limited, s.addPasskey)
 	}
 
 	if s.deps.Owner != nil {

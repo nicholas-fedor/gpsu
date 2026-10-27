@@ -108,11 +108,11 @@ gpsu stores only a SHA-256 hash of each link.
 
 ### Second factors
 
-A local account can add an authenticator app. gpsu then asks for a code from the app after the password.
+A local account can add an authenticator app or a [passkey](#passkeys). gpsu then asks for a code from the app or the passkey after the password.
 
 | Account | Second factor |
 | --- | --- |
-| Admin | Required. An admin without an app adds one at their next sign-in. |
+| Admin | Required. An admin without an app or a passkey adds one at their next sign-in. |
 | Viewer or operator | Optional. Required when an admin enables **Require for every local account** in the [sign-in limits](#sign-in-limits). |
 | Identity provider user | Never asked. The provider handles its own second factor. |
 
@@ -120,7 +120,7 @@ A local account can add an authenticator app. gpsu then asks for a code from the
 
 #### Add the app
 
-Select **Add authenticator app** on **My account**, or follow the prompt at sign-in. Scan the QR code with an authenticator app such as Aegis or 1Password. You can type the key into the app instead.
+Select **Add authenticator app** on **My account**, or follow the prompt at sign-in. The prompt also offers **Add a passkey instead**. Scan the QR code with an authenticator app such as Aegis or 1Password. You can type the key into the app instead.
 
 #### Confirm it
 
@@ -163,6 +163,12 @@ An admin can remove the app of a user who lost it and their recovery codes. They
 
 A passkey signs in with a device's fingerprint, face, or PIN. **My account** lists each passkey and adds, renames, and removes them.
 
+| Sign-in | What the passkey does |
+| --- | --- |
+| **Sign in with a passkey** on the sign-in page | Signs in alone. The device's PIN or biometric makes it both factors. |
+| **Use a passkey** after the password | Stands in for the code from the app |
+| The prompt for a second factor | **Add a passkey instead** adds one in place of an app |
+
 | Action | Asks for |
 | --- | --- |
 | Add passkey | A name and your current password. Your browser then asks your device to make the passkey. |
@@ -180,6 +186,7 @@ A passkey signs in with a device's fingerprint, face, or PIN. **My account** lis
 > Passkeys belong to the host of `publicURL`. That host must be a name, such as `gpsu.example.com`. An IP address can't have passkeys. A different host later can't use the passkeys made for the old one.
 
 - Removing a passkey in gpsu doesn't remove it from the device. Remove it there too.
+- A passkey sign-in signs in only to an account that still has a password. A password reset doesn't remove the account's passkeys.
 - The audit log records each passkey added and removed.
 
 ### Import accounts from the file
