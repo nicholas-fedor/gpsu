@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
+	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
 
 // backupID names the backup the tests list and restore.
@@ -103,8 +106,8 @@ func upload(t *testing.T, data []byte) *http.Request {
 }
 
 // TestShowBackups covers the Backups page. Each backup is listed with its
-// kind, contents, and size. The newest leads the bar. The plan shows as
-// configured. A change just made is confirmed.
+// kind, contents, and size. The newest leads the bar. The plan's form shows
+// the plan in force. A change just made is confirmed.
 func TestShowBackups(t *testing.T) {
 	t.Parallel()
 
@@ -116,7 +119,8 @@ func TestShowBackups(t *testing.T) {
 
 	for _, part := range []string{
 		"Backup made.", "Uploaded", `<span class="whitespace-nowrap">2 users</span> ·  <span class="whitespace-nowrap">1 dashboard</span>`, "2 KB", "verified",
-		`href="/settings/backups/` + backupID + `/download"`, "Daily at 03:00", "14 backups", "/var/lib/gpsu/backups",
+		`href="/settings/backups/` + backupID + `/download"`, `name="daily" value="on" checked`,
+		`type="time" name="at" value="03:00"`, `<option value="14" selected>14 backups</option>`, "/var/lib/gpsu/backups",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -299,11 +303,54 @@ func TestSizeOf(t *testing.T) {
 	assert.Equal(t, "2.5 MB", sizeOf(5*mebibyte/2))
 }
 
-// TestPlanOf covers the plan with backups off and one backup kept.
+// TestPlanOf covers the Automatic backups card. It shows the time of day in
+// its zone. It offers every number of backups an admin may keep.
 func TestPlanOf(t *testing.T) {
 	t.Parallel()
 
-	facts := planOf(&Plan{Dir: "/backups", Hour: 0, Minute: 0, Keep: 1, Scheduled: false})
-	assert.Equal(t, "Off", facts[0].Value)
-	assert.Equal(t, "1 backup", facts[1].Value)
+	plan := backup.Plan{At: util.TimeOfDay{Hour: 22, Minute: 5}, Keep: 7, Daily: false}
+	card := planOf(&plan, time.Date(2026, time.October, 21, 3, 0, 0, 0, time.FixedZone("EDT", -4*60*60)))
+
+	assert.Equal(t, "22:05", card.At)
+	assert.Equal(t, "EDT", card.Zone)
+	assert.False(t, card.Daily)
+	assert.Equal(t, "7", card.Keep.Value)
+	assert.Len(t, card.Keep.Options, len(backup.KeepChoices()))
+	assert.Equal(t, settingsUI.Option{Value: "3", Label: "3 backups"}, card.Keep.Options[0])
+}
+
+// TestSaveBackupPlan covers saving the plan. A saved plan is confirmed. A
+// time that does not read and a plan the planner refuses draw the page again
+// with what was sent. A failed statement is an error.
+func TestSaveBackupPlan(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, nil)
+
+	saved := backup.Plan{At: util.TimeOfDay{Hour: 1, Minute: 30}, Keep: 30, Daily: false}
+	h.plans.EXPECT().Save(mock.Anything, "admin", saved).Return(nil).Once()
+
+	reply := h.page.Post(t, "/settings/backups/plan", url.Values{"at": {"01:30"}, "keep": {"30"}})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/backups?done=plan", reply.Header.Get("Location"))
+
+	reply = h.page.Post(t, "/settings/backups/plan", url.Values{"at": {"noon"}, "keep": {"30"}, "daily": {"on"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Enter a time such as 03:00.")
+	assert.Contains(t, reply.Body, `name="daily" value="on" checked`)
+
+	refused := backup.Plan{At: util.TimeOfDay{Hour: 4, Minute: 0}, Keep: 5, Daily: true}
+	h.plans.EXPECT().Save(mock.Anything, "admin", refused).
+		Return(fmt.Errorf("%w: choose how many backups to keep from the list", backup.ErrInvalidPlan)).Once()
+
+	reply = h.page.Post(t, "/settings/backups/plan", url.Values{"at": {"04:00"}, "keep": {"5"}, "daily": {"on"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Choose how many backups to keep from the list.")
+	assert.Contains(t, reply.Body, `value="04:00"`)
+
+	h.plans.EXPECT().Save(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+
+	reply = h.page.Post(t, "/settings/backups/plan", url.Values{"at": {"04:00"}, "keep": {"14"}})
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
 }

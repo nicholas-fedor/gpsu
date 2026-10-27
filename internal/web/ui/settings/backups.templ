@@ -39,7 +39,10 @@ templ BackupsPage(view Backups) {
 	</div>
 	<div class="grid grid-cols-12 gap-6">
 		<section class="col-span-12 flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5 xl:col-span-8" aria-labelledby="backups-title">
-			<h2 id="backups-title" class="text-base font-semibold">Backups</h2>
+			<div class="flex flex-col gap-0.5">
+				<h2 id="backups-title" class="text-base font-semibold">Backups</h2>
+				<p class="text-text-muted">Stored in <span class="font-mono">{ view.Dir }</span></p>
+			</div>
 			if len(view.Rows) == 0 {
 				<p class="py-3 text-text-muted">The first backup appears here once it is made.</p>
 			} else {
@@ -81,17 +84,45 @@ templ BackupsPage(view Backups) {
 				</div>
 			}
 		</section>
-		<aside class="col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="plan-title">
-			<h2 id="plan-title" class="text-base font-semibold">Automatic backups</h2>
-			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-				for _, fact := range view.Plan {
-					<dt class="text-text-muted">{ fact.Label }</dt>
-					<dd class="truncate text-right font-mono" title={ fact.Value }>{ fact.Value }</dd>
-				}
-			</dl>
-			<p class="text-xs text-text-subtle">Change these in the configuration file.</p>
-		</aside>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			@planCard(view.Plan, view.CSRFToken)
+		</div>
 	</div>
+}
+
+// planCard sets when the daily backup runs and how many backups stay. It is
+// its own form.
+templ planCard(plan BackupPlan, csrf string) {
+	<form method="post" action="/settings/backups/plan" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="plan-title">
+		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+		<h2 id="plan-title" class="text-base font-semibold">Automatic backups</h2>
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center justify-between gap-3">
+				<span id="daily-label" class="font-semibold">Daily backup</span>
+				<label class="relative inline-flex cursor-pointer items-center">
+					<input type="checkbox" role="switch" name="daily" value="on" checked?={ plan.Daily } aria-labelledby="daily-label" aria-describedby="daily-help" class="peer sr-only"/>
+					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+				</label>
+			</div>
+			<p id="daily-help" class="text-xs text-text-muted">Without it, gpsu backs up only on request and before a restore or an upgrade.</p>
+		</div>
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">Time</span>
+			<input type="time" name="at" value={ plan.At } required class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			<span class="text-xs text-text-muted">In gpsu's time zone, { plan.Zone }.</span>
+		</label>
+		<label class="flex flex-col gap-1.5">
+			<span class="text-xs font-medium text-text-muted">{ plan.Keep.Label }</span>
+			<select name={ plan.Keep.Name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+				for _, option := range plan.Keep.Options {
+					<option value={ option.Value } selected?={ option.Value == plan.Keep.Value }>{ option.Label }</option>
+				}
+			</select>
+			<span class="text-xs text-text-muted">Older backups are deleted.</span>
+		</label>
+		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+	</form>
 }
 
 // review asks to confirm a restore. It says what each section would change.

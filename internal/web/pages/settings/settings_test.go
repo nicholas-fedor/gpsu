@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
@@ -54,6 +55,9 @@ type fixture struct {
 
 	// limits keeps the limits on signing in.
 	limits *mocks.MockLimits
+
+	// plans keeps when the daily backup runs and how many backups stay.
+	plans *mocks.MockPlans
 }
 
 // quietLog drops what a service logs.
@@ -82,13 +86,14 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		backups: mocks.NewMockBackups(t), notifications: mocks.NewMockNotifications(t),
 		themes:  theme.New(theme.Config{Store: database, Log: quietLog{}, Now: time.Now}),
 		servers: mocks.NewMockServers(t), dashboards: mocks.NewMockDashboards(t), provider: mocks.NewMockProvider(t),
-		limits: mocks.NewMockLimits(t),
+		limits: mocks.NewMockLimits(t), plans: mocks.NewMockPlans(t),
 	}
 	h.limits.EXPECT().Set(mock.Anything).Return(signin.Limits{}, nil).Maybe()
+	h.plans.EXPECT().Plan(mock.Anything).Return(backup.DefaultPlan(), nil).Maybe()
+	h.backups.EXPECT().Dir().Return("/var/lib/gpsu/backups").Maybe()
 	New(Deps{
 		Frame: h.page.Frame, Access: h.access, Defaults: h.defaults, Backups: h.backups, Live: h.page.Hub,
-		Plan:          Plan{Dir: "/var/lib/gpsu/backups", Hour: 3, Minute: 0, Keep: 14, Scheduled: true},
-		Notifications: h.notifications, Themes: h.themes, Servers: h.servers, Dashboards: h.dashboards,
+		Plans: h.plans, Notifications: h.notifications, Themes: h.themes, Servers: h.servers, Dashboards: h.dashboards,
 		Provider: h.provider, Limits: h.limits,
 	}).Register(h.page.Router())
 

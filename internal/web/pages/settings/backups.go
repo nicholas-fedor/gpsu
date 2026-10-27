@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -35,6 +36,12 @@ type Backups interface {
 	//   - backup.Backup: the backup.
 	//   - error: a failure to make it.
 	Create(ctx context.Context, kind backup.Kind) (backup.Backup, error)
+
+	// Dir returns the directory the backups live in.
+	//
+	// Returns:
+	//   - string: the directory.
+	Dir() string
 
 	// Download returns a backup's file and records who took it.
 	//
@@ -102,22 +109,29 @@ type Backups interface {
 	Restore(ctx context.Context, actor string, file *backup.File, sections store.Sections) (backup.Backup, error)
 }
 
-// Plan is when backups are made and how many stay as configured.
-type Plan struct {
-	// Dir is the directory the backups live in.
-	Dir string
+// Plans keeps when the daily backup runs and how many backups stay.
+// [backup.Planner] implements it.
+type Plans interface {
+	// Plan returns the plan in force.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - backup.Plan: the plan.
+	//   - error: a failed query.
+	Plan(ctx context.Context) (backup.Plan, error)
 
-	// Hour is the hour of the daily backup.
-	Hour int
-
-	// Minute is its minute.
-	Minute int
-
-	// Keep is how many backups stay.
-	Keep int
-
-	// Scheduled reports a daily backup.
-	Scheduled bool
+	// Save replaces the plan.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin's subject.
+	//   - plan: the plan.
+	//
+	// Returns:
+	//   - error: [backup.ErrInvalidPlan], or a failed statement.
+	Save(ctx context.Context, actor string, plan backup.Plan) error
 }
 
 // Sizes.
@@ -132,6 +146,7 @@ const (
 // backupNotices confirm each change after the page is drawn again.
 var backupNotices = map[string]string{
 	"created":  "Backup made.",
+	"plan":     "Backup settings saved.",
 	"restored": "Backup restored. gpsu backed up the previous state first.",
 }
 
@@ -198,11 +213,12 @@ func (s *Page) downloadBackup(c fiber.Ctx) error {
 //   - status: the response's status code.
 //   - notice: confirms a change, or is "".
 //   - problem: explains a change that failed, or is "".
+//   - typed: the plan a refused form sent, or nil to show the plan in force.
 //
 // Returns:
 //   - error: a 404 for a backup to review that does not exist, a failed
 //     query, or a failure to write.
-func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string) error {
+func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string, typed *backup.Plan) error {
 	view, err := s.deps.Frame.Page(c, "Settings", "settings")
 	if err != nil {
 		return err
@@ -213,9 +229,19 @@ func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string) erro
 		return fmt.Errorf("list backups: %w", err)
 	}
 
+	if typed == nil {
+		plan, readErr := s.deps.Plans.Plan(c.Context())
+		if readErr != nil {
+			return fmt.Errorf("read the backup plan: %w", readErr)
+		}
+
+		typed = &plan
+	}
+
 	page := settingsUI.Backups{
 		Review: nil, Last: "", Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
-		Tabs: tabsOf("backups"), Rows: make([]settingsUI.BackupRow, 0, len(backups)), Plan: planOf(&s.deps.Plan),
+		Tabs: tabsOf("backups"), Dir: s.deps.Backups.Dir(), Rows: make([]settingsUI.BackupRow, 0, len(backups)),
+		Plan: planOf(typed, time.Now()),
 	}
 
 	for i := range backups {
@@ -260,7 +286,7 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	}
 
 	if err != nil {
-		return s.drawBackups(c, fiber.StatusBadRequest, "", "That backup cannot be read.")
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "That backup cannot be read.", nil)
 	}
 
 	sections := store.Sections{
@@ -274,13 +300,13 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	switch {
 	case errors.Is(err, store.ErrLastAdmin):
 		return s.drawBackups(c, fiber.StatusConflict, "",
-			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.")
+			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.", nil)
 	case errors.Is(err, store.ErrOwner):
 		return s.drawBackups(c, fiber.StatusConflict, "",
-			"Not restored. The backup's owner isn't an enabled admin with a password set here.")
+			"Not restored. The backup's owner isn't an enabled admin with a password set here.", nil)
 	case errors.Is(err, backup.ErrNewerSchema):
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
-			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.")
+			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
 	case err != nil:
 		return fmt.Errorf("restore backup: %w", err)
 	default:
@@ -359,7 +385,44 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 // Returns:
 //   - error: a failed query, or a failure to write.
 func (s *Page) showBackups(c fiber.Ctx) error {
-	return s.drawBackups(c, fiber.StatusOK, backupNotices[c.Query("done")], "")
+	return s.drawBackups(c, fiber.StatusOK, backupNotices[c.Query("done")], "", nil)
+}
+
+// saveBackupPlan saves when the daily backup runs and how many backups stay.
+// A refused form draws the page again with what was sent.
+//
+// Parameters:
+//   - c: the request, with the switch, the time of day, and the number kept.
+//
+// Returns:
+//   - error: a failed statement, or a failure to write or redirect.
+func (s *Page) saveBackupPlan(c fiber.Ctx) error {
+	plan := backup.Plan{At: util.TimeOfDay{Hour: 0, Minute: 0}, Keep: 0, Daily: c.FormValue("daily") == "on"}
+
+	// A number that does not read stays 0. The planner refuses it.
+	keep, err := strconv.Atoi(c.FormValue("keep"))
+	if err == nil {
+		plan.Keep = keep
+	}
+
+	at, err := util.ParseTimeOfDay(c.FormValue("at"))
+	if err != nil {
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was saved. Enter a time such as 03:00.", &plan)
+	}
+
+	plan.At = at
+
+	err = s.deps.Plans.Save(c.Context(), authz.CallerOf(c).User.Subject, plan)
+	if errors.Is(err, backup.ErrInvalidPlan) {
+		return s.drawBackups(c, fiber.StatusBadRequest, "",
+			"Nothing was saved. "+sentence(err, backup.ErrInvalidPlan), &plan)
+	}
+
+	if err != nil {
+		return fmt.Errorf("save the backup plan: %w", err)
+	}
+
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=plan")
 }
 
 // uploadBackup keeps an uploaded backup and reviews restoring it.
@@ -372,7 +435,7 @@ func (s *Page) showBackups(c fiber.Ctx) error {
 func (s *Page) uploadBackup(c fiber.Ctx) error {
 	header, err := c.FormFile("file")
 	if err != nil {
-		return s.drawBackups(c, fiber.StatusBadRequest, "", "Choose a backup file to upload.")
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Choose a backup file to upload.", nil)
 	}
 
 	upload, err := header.Open()
@@ -385,7 +448,7 @@ func (s *Page) uploadBackup(c fiber.Ctx) error {
 	kept, err := s.deps.Backups.Import(upload)
 	if errors.Is(err, backup.ErrUnreadable) {
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
-			"This file isn't a gpsu backup, or a newer version made it.")
+			"This file isn't a gpsu backup, or a newer version made it.", nil)
 	}
 
 	if err != nil {
@@ -428,24 +491,30 @@ func gone(count int, thing, one, many string) string {
 	}
 }
 
-// planOf says when backups are made and how many stay.
+// planOf builds the Automatic backups card.
 //
 // Parameters:
-//   - plan: the configured plan.
+//   - plan: the plan to show.
+//   - now: the current time. Its zone names the plan's time zone.
 //
 // Returns:
-//   - []settingsUI.Fact: the facts.
-func planOf(plan *Plan) []settingsUI.Fact {
-	schedule := "Off"
-	if plan.Scheduled {
-		schedule = fmt.Sprintf("Daily at %02d:%02d", plan.Hour, plan.Minute)
+//   - settingsUI.BackupPlan: the card.
+func planOf(plan *backup.Plan, now time.Time) settingsUI.BackupPlan {
+	zone, _ := now.Zone()
+	choices := backup.KeepChoices()
+
+	keep := settingsUI.Field{
+		Name: "keep", Label: "Backups kept", Tip: "", Value: strconv.Itoa(plan.Keep),
+		Options: make([]settingsUI.Option, 0, len(choices)),
 	}
 
-	return []settingsUI.Fact{
-		{Label: "Schedule", Value: schedule},
-		{Label: "Keep", Value: util.Counted(plan.Keep, "backup")},
-		{Label: "Directory", Value: plan.Dir},
+	for _, choice := range choices {
+		keep.Options = append(keep.Options, settingsUI.Option{
+			Value: strconv.Itoa(choice), Label: util.Counted(choice, "backup"),
+		})
 	}
+
+	return settingsUI.BackupPlan{At: plan.At.String(), Zone: zone, Keep: keep, Daily: plan.Daily}
 }
 
 // sizeOf names a file's size. An example is "2.4 MB".

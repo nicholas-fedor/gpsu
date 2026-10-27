@@ -71,8 +71,10 @@ type Backups interface {
 	settings.Backups
 }
 
-// BackupPlan is when backups are made and how many stay.
-type BackupPlan = settings.Plan
+// BackupPlans keeps when the daily backup runs and how many backups stay.
+type BackupPlans interface {
+	settings.Plans
+}
 
 // Notifications keeps the notification targets and their history.
 type Notifications interface {
@@ -184,17 +186,18 @@ type Deps struct {
 	// Limits keeps the limits on signing in, or is nil.
 	Limits settings.Limits
 
-	// PublicURL is the URL users reach gpsu at.
-	PublicURL string
+	// Configs holds each server's configuration by name.
+	Configs Configs
+
+	// BackupPlans keeps when the daily backup runs and how many backups
+	// stay.
+	BackupPlans BackupPlans
 
 	// Live is the servers' live state.
 	Live *live.Hub
 
-	// Configs holds each server's configuration by name.
-	Configs Configs
-
-	// BackupPlan is when backups are made and how many stay.
-	BackupPlan BackupPlan
+	// PublicURL is the URL users reach gpsu at.
+	PublicURL string
 }
 
 // Pages serves gpsu's web pages to signed-in browsers.
@@ -250,7 +253,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	status.New(status.Deps{Frame: shared, Status: s.deps.Status}).Register(routes)
 	settings.New(settings.Deps{
 		Frame: shared, Access: s.deps.Access, Defaults: s.deps.Defaults, Backups: s.deps.Backups, Live: s.deps.Live,
-		Plan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
+		Plans: s.deps.BackupPlans, Notifications: s.deps.Notifications, Themes: s.deps.Themes,
 		Servers: s.deps.Inventory, Dashboards: s.deps.Dashboards, Provider: s.deps.Provider,
 		Limits: s.deps.Limits,
 	}).Register(routes)

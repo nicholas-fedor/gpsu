@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // fakeHistory serves ticks from a simulated server. At 25 percent its
@@ -266,7 +267,7 @@ func TestRun(t *testing.T) {
 		go func() {
 			defer close(done)
 
-			learner.Run(ctx, 4, 0, time.UTC)
+			learner.Run(ctx, util.TimeOfDay{Hour: 4, Minute: 0}, time.UTC)
 		}()
 
 		time.Sleep(4*time.Hour + time.Second)

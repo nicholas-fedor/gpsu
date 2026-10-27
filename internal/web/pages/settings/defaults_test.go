@@ -44,7 +44,7 @@ func TestShowDefaults(t *testing.T) {
 
 	for _, part := range []string{
 		"Defaults saved.", `name="presets" value="2h0m0s" checked`, `<option value="2h0m0s" selected>2 hours</option>`,
-		`name="lifetimes" value="2160h0m0s" checked`, "No override lasts longer than this.",
+		`name="lifetimes" value="2160h0m0s" checked`,
 		`<option value="168h0m0s" selected>7 days</option>`, `aria-current="page">Defaults<`,
 		`id="field-handAll" name="handAll"`,
 	} {

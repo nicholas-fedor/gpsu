@@ -118,6 +118,50 @@ func (_c *MockBackups_Create_Call) RunAndReturn(run func(ctx context.Context, ki
 	return _c
 }
 
+// Dir provides a mock function for the type MockBackups
+func (_mock *MockBackups) Dir() string {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Dir")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func() string); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// MockBackups_Dir_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Dir'
+type MockBackups_Dir_Call struct {
+	*mock.Call
+}
+
+// Dir is a helper method to define mock.On call
+func (_e *MockBackups_Expecter) Dir() *MockBackups_Dir_Call {
+	return &MockBackups_Dir_Call{Call: _e.mock.On("Dir")}
+}
+
+func (_c *MockBackups_Dir_Call) Run(run func()) *MockBackups_Dir_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockBackups_Dir_Call) Return(s string) *MockBackups_Dir_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *MockBackups_Dir_Call) RunAndReturn(run func() string) *MockBackups_Dir_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Download provides a mock function for the type MockBackups
 func (_mock *MockBackups) Download(ctx context.Context, actor string, id string) ([]byte, error) {
 	ret := _mock.Called(ctx, actor, id)

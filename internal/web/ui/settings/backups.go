@@ -25,11 +25,30 @@ type Backups struct {
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
+	// Dir is the directory the backups live in.
+	Dir string
+
 	// Rows list the backups from newest to oldest.
 	Rows []BackupRow
 
-	// Plan says when backups are made and how many stay.
-	Plan []Fact
+	// Plan sets when backups are made and how many stay.
+	Plan BackupPlan
+}
+
+// BackupPlan is the Automatic backups card. It sets when the daily backup
+// runs and how many backups stay.
+type BackupPlan struct {
+	// At is the time of day of the daily backup, such as "03:00".
+	At string
+
+	// Zone names the time zone the time of day is in, such as "UTC".
+	Zone string
+
+	// Keep is how many backups stay.
+	Keep Field
+
+	// Daily reports a daily backup.
+	Daily bool
 }
 
 // BackupRow is one backup in the list.
@@ -100,13 +119,4 @@ type Review struct {
 	// ServersChosen starts the servers chosen. That is the case on a gpsu
 	// without servers of its own.
 	ServersChosen bool
-}
-
-// Fact is one labeled value.
-type Fact struct {
-	// Label names it.
-	Label string
-
-	// Value is its value.
-	Value string
 }

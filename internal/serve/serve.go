@@ -196,17 +196,18 @@ func (s *Service) Serve(ctx context.Context, cfg *config.Serve) error {
 // Parameters:
 //   - cfg: the backups' configuration.
 //   - database: the database the backups hold.
+//   - plans: keeps when the daily backup runs and how many backups stay.
 //   - caches: hold stored state in memory. A restore drops it.
 //   - failed: hears of a scheduled backup that failed, or is nil.
 //
 // Returns:
 //   - *backup.Service: the service.
 func (s *Service) backups(
-	cfg *config.Serve, database *store.Store, caches []backup.Cache, failed func(error),
+	cfg *config.Serve, database *store.Store, plans *backup.Planner, caches []backup.Cache, failed func(error),
 ) *backup.Service {
 	return backup.New(backup.Config{
 		Store: database, Audit: database, Log: s.log, Now: s.now, Dir: cfg.Backups.Dir, Version: version.Version,
-		Caches: caches, Keep: cfg.Backups.Keep, Failed: failed,
+		Plans: plans, Caches: caches, Failed: failed,
 	})
 }
 
@@ -221,7 +222,9 @@ func (s *Service) backups(
 //   - store.BeforeMigrate: the hook.
 func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 	return func(ctx context.Context, database *store.Store, upgrade store.Upgrade) error {
-		made, err := s.backups(cfg, database, nil, nil).Create(ctx, backup.KindBeforeUpgrade)
+		plans := backup.NewPlanner(backup.PlannerConfig{Store: database, Audit: database, Log: s.log, Now: s.now})
+
+		made, err := s.backups(cfg, database, plans, nil, nil).Create(ctx, backup.KindBeforeUpgrade)
 		if err != nil {
 			return fmt.Errorf("back up the database: %w", err)
 		}
@@ -283,16 +286,14 @@ func (s *Service) runAll(
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
 
-	running.Go(func() { learner.Run(ctx, cfg.Learning.Hour, cfg.Learning.Minute, time.Local) })
+	running.Go(func() { learner.Run(ctx, cfg.Learning.At, time.Local) })
 	running.Go(func() { servers.Run(ctx) })
 
-	if cfg.Backups.Scheduled {
-		backups := s.backups(cfg, past.store, nil, func(err error) {
-			notifications.sink.Notify(notify.BackupFailed(err, s.now()))
-		})
+	backups := s.backups(cfg, past.store, past.plans, nil, func(err error) {
+		notifications.sink.Notify(notify.BackupFailed(err, s.now()))
+	})
 
-		running.Go(func() { backups.Run(ctx, cfg.Backups.Hour, cfg.Backups.Minute, time.Local) })
-	}
+	running.Go(func() { backups.Run(ctx, time.Local) })
 
 	return &running
 }

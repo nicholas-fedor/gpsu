@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // emptyStore is a store with nothing in it. Its snapshots can be made to fail.
@@ -68,16 +69,18 @@ func (c *counter) Warn(context.Context, string, ...any) {
 
 // TestRun covers the daily schedule. A backup is made at the time of day.
 // Another follows a day later. A failure is logged and the schedule goes on.
-// The schedule ends with its context.
+// A new plan applies at once. Without a daily backup, none is made. The
+// schedule ends with its context.
 func TestRun(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
 		empty, log := &emptyStore{}, &counter{}
 		failures := 0
+		plans := NewPlanner(PlannerConfig{Store: memorySettings(), Audit: discardAudit{}, Log: log, Now: time.Now})
 		service := New(Config{
 			Store: empty, Audit: nil, Log: log, Now: time.Now, Dir: filepath.Join(t.TempDir(), "backups"),
-			Version: "test", Caches: nil, Keep: 10, Failed: func(error) { failures++ },
+			Version: "test", Plans: plans, Caches: nil, Failed: func(error) { failures++ },
 		})
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
@@ -85,15 +88,12 @@ func TestRun(t *testing.T) {
 		go func() {
 			defer close(done)
 
-			service.Run(ctx, 3, 0, time.UTC)
+			service.Run(ctx, time.UTC)
 		}()
 
 		time.Sleep(3*time.Hour + time.Second)
 		synctest.Wait()
-
-		backups, err := service.List()
-		require.NoError(t, err)
-		assert.Len(t, backups, 1)
+		assert.Len(t, listed(t, service), 1)
 
 		empty.failing.Store(true)
 		time.Sleep(24 * time.Hour)
@@ -102,14 +102,38 @@ func TestRun(t *testing.T) {
 		assert.Equal(t, 1, failures, "the failure is passed on")
 
 		empty.failing.Store(false)
-		time.Sleep(24 * time.Hour)
+		require.NoError(t, plans.Save(t.Context(), "nick", Plan{
+			At: util.TimeOfDay{Hour: 5, Minute: 0}, Keep: 14, Daily: true,
+		}))
+		time.Sleep(2*time.Hour + time.Second)
 		synctest.Wait()
+		assert.Len(t, listed(t, service), 2, "the new time of day applies the same day")
 
-		backups, err = service.List()
-		require.NoError(t, err)
-		assert.Len(t, backups, 2)
+		require.NoError(t, plans.Save(t.Context(), "nick", Plan{
+			At: util.TimeOfDay{Hour: 5, Minute: 0}, Keep: 14, Daily: false,
+		}))
+		time.Sleep(48 * time.Hour)
+		synctest.Wait()
+		assert.Len(t, listed(t, service), 2, "without a daily backup, none is made")
 
 		cancel()
 		<-done
 	})
+}
+
+// listed lists the service's backups.
+//
+// Parameters:
+//   - t: the test.
+//   - service: the service.
+//
+// Returns:
+//   - []Backup: the backups.
+func listed(t *testing.T, service *Service) []Backup {
+	t.Helper()
+
+	backups, err := service.List()
+	require.NoError(t, err)
+
+	return backups
 }

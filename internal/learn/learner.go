@@ -195,11 +195,10 @@ func (l *Learner) Learn(ctx context.Context) {
 //
 // Parameters:
 //   - ctx: ends the schedule.
-//   - hour: the hour learning runs.
-//   - minute: its minute.
+//   - at: the time of day learning runs.
 //   - location: the time zone the time of day is in.
-func (l *Learner) Run(ctx context.Context, hour, minute int, location *time.Location) {
-	util.Daily(ctx, l.cfg.Now, hour, minute, location, l.Learn)
+func (l *Learner) Run(ctx context.Context, at util.TimeOfDay, location *time.Location) {
+	util.Daily(ctx, l.cfg.Now, location, func() (util.TimeOfDay, bool) { return at, true }, nil, l.Learn)
 }
 
 // learnServer proposes and keeps a curve for one server when it learns.

@@ -55,13 +55,23 @@ Each reading records:
 
 ## Backups
 
-Every day at 03:00, gpsu backs up everything admins have set up. It keeps the newest 14 backups. The time is in gpsu's local time zone. The `TZ` environment variable sets it.
+gpsu backs up everything admins have set up once a day. Admins set when and how many backups stay under **Automatic backups** on **Settings › Backups**, or at [`/api/v1/settings/backups`](/api/#backup-settings).
+
+| Setting | Default | Accepts |
+| --- | --- | --- |
+| Daily backup | Enabled | Enabled, Disabled |
+| Time | `03:00` | Any time of day |
+| Backups kept | 14 | 3, 7, 14, 30, 60, or 90 |
+
+- The time is in gpsu's local time zone. The `TZ` environment variable sets it.
+- A new time applies at once. The next backup runs at the new time.
+- Older backups past the number kept are deleted after the next backup.
+
+The `backups` block sets where backups live:
 
 ```yaml {filename="config.yaml"}
 backups:
   dir: /var/lib/gpsu/backups
-  at: "03:00"   # "off" disables the daily backup
-  keep: 14
 ```
 
 A backup includes:

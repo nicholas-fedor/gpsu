@@ -228,7 +228,7 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 			RawRetention: time.Hour, RollupRetention: time.Hour,
 		},
 		Seal:    []config.Secret{{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))}},
-		Backups: config.Backups{Dir: filepath.Join(t.TempDir(), "backups"), Hour: 3, Minute: 0, Keep: 3, Scheduled: true},
+		Backups: config.Backups{Dir: filepath.Join(t.TempDir(), "backups")},
 	}
 
 	for _, name := range names {
@@ -618,7 +618,7 @@ func TestBackups(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
 
-	made, err := fix.service.backups(&cfg, past.store, nil, nil).Create(t.Context(), backup.KindManual)
+	made, err := fix.service.backups(&cfg, past.store, past.plans, nil, nil).Create(t.Context(), backup.KindManual)
 	require.NoError(t, err)
 
 	_, err = os.Stat(filepath.Join(cfg.Backups.Dir, made.ID+".gpsu"))

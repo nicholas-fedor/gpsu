@@ -111,7 +111,7 @@ func TestShowNotificationsOff(t *testing.T) {
 
 	page := pagetest.New(t, auth.RoleAdmin)
 	New(Deps{
-		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plan: Plan{},
+		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plans: nil,
 		Notifications: nil,
 	}).Register(page.Router())
 

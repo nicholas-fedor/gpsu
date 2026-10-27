@@ -187,7 +187,7 @@ func cardsOf(current *defaults.Defaults, choices defaults.Choices) []settingsUI.
 			},
 			Fields: []settingsUI.Field{
 				fieldOf(fieldStart, "Default duration", "", choices.Presets, current.Overrides.Start),
-				fieldOf(fieldLongest, "Maximum duration", "No override lasts longer than this.", choices.Longest,
+				fieldOf(fieldLongest, "Maximum duration", "", choices.Longest,
 					current.Overrides.Longest),
 				fieldOf(fieldHandAll, "Hand off all duration", "Used by Hand off all to iDRAC on the Overview.",
 					choices.Presets, current.Overrides.HandAll),

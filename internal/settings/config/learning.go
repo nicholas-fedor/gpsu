@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // LearningSettings configure how learning proposes curves. Fields left out
@@ -47,14 +49,11 @@ type Learning struct {
 	// Window is how far back the readings a proposal learns from reach.
 	Window time.Duration
 
+	// At is the time of day learning runs.
+	At util.TimeOfDay
+
 	// MinWindows is the fewest steady windows a curve point needs to move.
 	MinWindows int
-
-	// Hour is the hour learning runs.
-	Hour int
-
-	// Minute is its minute.
-	Minute int
 }
 
 // learningBound is the range one learning setting may take.
@@ -127,7 +126,7 @@ var errLearningAt = errors.New(`learning.at must be a time of day such as "04:00
 func (l LearningSettings) Resolve(rawRetention time.Duration) (Learning, error) {
 	resolved := Learning{
 		Target: DefaultLearningTarget, Margin: DefaultLearningMargin, Step: DefaultLearningStep,
-		Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, Hour: 0, Minute: 0,
+		Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, At: util.TimeOfDay{},
 	}
 
 	for bound, value := range map[learningBound]*float64{
@@ -165,12 +164,12 @@ func (l LearningSettings) Resolve(rawRetention time.Duration) (Learning, error) 
 		at = DefaultLearningAt
 	}
 
-	clock, err := time.Parse("15:04", at)
+	clock, err := util.ParseTimeOfDay(at)
 	if err != nil {
 		return Learning{}, fmt.Errorf("%w: %w", ErrInvalidSetting, errLearningAt)
 	}
 
-	resolved.Hour, resolved.Minute = clock.Hour(), clock.Minute()
+	resolved.At = clock
 	resolved.Window = min(resolved.Window, rawRetention)
 
 	return resolved, nil

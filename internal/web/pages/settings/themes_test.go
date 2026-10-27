@@ -222,7 +222,7 @@ func TestThemesFailures(t *testing.T) {
 		themes := mocks.NewMockThemes(t)
 		test.expect(themes)
 		New(Deps{
-			Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plan: Plan{},
+			Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plans: nil,
 			Notifications: nil, Themes: themes,
 		}).Register(page.Router())
 
@@ -359,7 +359,7 @@ func TestImportThemeFails(t *testing.T) {
 	themes := mocks.NewMockThemes(t)
 	themes.EXPECT().Add(mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("database gone"))
 	New(Deps{
-		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plan: Plan{},
+		Frame: page.Frame, Access: nil, Defaults: nil, Backups: nil, Live: page.Hub, Plans: nil,
 		Notifications: nil, Themes: themes,
 	}).Register(page.Router())
 

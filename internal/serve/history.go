@@ -11,13 +11,15 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
-// history keeps the samples and the audit log for the daemon's lifetime.
+// history keeps the database for the daemon's lifetime. That holds the
+// samples, the audit log, and the backup plan.
 type history struct {
 	// log records failures.
 	log control.Logger
@@ -30,6 +32,9 @@ type history struct {
 
 	// writer stores the samples.
 	writer *store.Writer
+
+	// plans keeps when the daily backup runs and how many backups stay.
+	plans *backup.Planner
 
 	// stop ends the writer.
 	stop context.CancelFunc
@@ -90,8 +95,9 @@ func openHistory(
 	)
 
 	return &history{
-		log: log, now: now, store: database, writer: writer, stop: func() {}, done: sync.WaitGroup{},
-		started: false,
+		log: log, now: now, store: database, writer: writer,
+		plans: backup.NewPlanner(backup.PlannerConfig{Store: database, Audit: database, Log: log, Now: now}),
+		stop:  func() {}, done: sync.WaitGroup{}, started: false,
 	}, nil
 }
 

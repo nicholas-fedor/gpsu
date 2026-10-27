@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // TestLearningSettings covers the learning settings. Left out, they take their
@@ -23,7 +25,7 @@ func TestLearningSettings(t *testing.T) {
 	defaults, err := LearningSettings{}.Resolve(retention)
 	require.NoError(t, err)
 	assert.Equal(t, Learning{
-		Target: 70, Margin: 3, Step: 2, Window: 7 * 24 * time.Hour, MinWindows: 3, Hour: 4, Minute: 0,
+		Target: 70, Margin: 3, Step: 2, Window: 7 * 24 * time.Hour, MinWindows: 3, At: util.TimeOfDay{Hour: 4, Minute: 0},
 	}, defaults)
 
 	set, err := LearningSettings{
@@ -32,7 +34,7 @@ func TestLearningSettings(t *testing.T) {
 	}.Resolve(retention)
 	require.NoError(t, err)
 	assert.Equal(t, Learning{
-		Target: 65, Margin: 5, Step: 1, Window: 48 * time.Hour, MinWindows: 6, Hour: 2, Minute: 30,
+		Target: 65, Margin: 5, Step: 1, Window: 48 * time.Hour, MinWindows: 6, At: util.TimeOfDay{Hour: 2, Minute: 30},
 	}, set)
 
 	short, err := LearningSettings{}.Resolve(3 * 24 * time.Hour)

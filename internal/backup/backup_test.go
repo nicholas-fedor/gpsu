@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // discard drops log messages.
@@ -80,9 +81,12 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	h := &fixture{store: database, cache: &cache{}, now: time.Date(2026, time.October, 21, 3, 0, 0, 0, time.UTC)}
+	plans := NewPlanner(PlannerConfig{Store: memorySettings(), Audit: discardAudit{}, Log: discard{}, Now: time.Now})
+	require.NoError(t, plans.Save(t.Context(), "nick", Plan{At: util.TimeOfDay{Hour: 3, Minute: 0}, Keep: 3, Daily: true}))
+
 	h.service = New(Config{
 		Store: database, Audit: database, Log: discard{}, Now: func() time.Time { return h.now },
-		Dir: filepath.Join(t.TempDir(), "backups"), Version: "v0.4.0", Caches: []Cache{h.cache}, Keep: 3,
+		Dir: filepath.Join(t.TempDir(), "backups"), Version: "v0.4.0", Plans: plans, Caches: []Cache{h.cache},
 	})
 
 	return h

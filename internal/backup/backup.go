@@ -94,11 +94,11 @@ type Config struct {
 	// Version is this gpsu's version.
 	Version string
 
+	// Plans says when the daily backup runs and how many backups stay.
+	Plans *Planner
+
 	// Caches are dropped after a restore.
 	Caches []Cache
-
-	// Keep is how many backups stay. Older ones are deleted.
-	Keep int
 }
 
 // Service keeps the backups and restores them.
@@ -216,9 +216,17 @@ func (s *Service) Create(ctx context.Context, kind Kind) (Backup, error) {
 		return Backup{}, fmt.Errorf("backup: verify %s: %w", id, err)
 	}
 
-	s.prune()
+	s.prune(ctx)
 
 	return made, nil
+}
+
+// Dir returns the directory the backups live in.
+//
+// Returns:
+//   - string: the directory.
+func (s *Service) Dir() string {
+	return s.cfg.Dir
 }
 
 // Download returns a backup's file and records who took it.
@@ -440,14 +448,25 @@ func (s *Service) path(id string) string {
 }
 
 // prune deletes the oldest backups past the number kept. A file it cannot
-// delete stays for the next time.
-func (s *Service) prune() {
-	backups, err := s.List()
-	if err != nil || s.cfg.Keep < 1 || len(backups) <= s.cfg.Keep {
+// delete stays for the next time. So do all of them when the plan cannot be
+// read.
+//
+// Parameters:
+//   - ctx: cancellation.
+func (s *Service) prune(ctx context.Context) {
+	plan, err := s.cfg.Plans.Plan(ctx)
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Reading the backup plan failed. No backup was deleted", keyError, err)
+
 		return
 	}
 
-	for _, old := range backups[s.cfg.Keep:] {
+	backups, err := s.List()
+	if err != nil || len(backups) <= plan.Keep {
+		return
+	}
+
+	for _, old := range backups[plan.Keep:] {
 		_ = os.Remove(s.path(old.ID))
 	}
 }

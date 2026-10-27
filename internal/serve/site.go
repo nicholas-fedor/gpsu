@@ -138,15 +138,13 @@ func (s *Service) openSite(
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: held.running,
 			Status: s.statusOf(cfg, past, held.tracker, held.running, signIn.Issuer),
-			Backups: s.backups(cfg, past.store,
-				[]backup.Cache{roles, choices, held.chosen, themes, held.stock, providers, parts.limits}, nil),
-			Themes:    themes,
-			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
+			Backups: s.backups(cfg, past.store, past.plans, []backup.Cache{
+				roles, choices, held.chosen, themes, held.stock, providers, parts.limits, past.plans,
+			}, nil),
+			BackupPlans: past.plans,
+			Themes:      themes,
+			PublicURL:   cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
 			Notifications: notifications, Inventory: held.stock, Provider: providers, Limits: parts.limits,
-			BackupPlan: pages.BackupPlan{
-				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
-				Scheduled: cfg.Backups.Scheduled,
-			},
 		}),
 		hub: hub, listener: listener, done: sync.WaitGroup{}, started: false,
 	}, nil

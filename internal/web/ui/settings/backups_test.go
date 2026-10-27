@@ -13,8 +13,8 @@ import (
 )
 
 // TestBackupsPage covers the Backups page with a backup listed. Each row
-// links to its download and its review. The plan shows its facts. Both
-// forms carry the CSRF token.
+// links to its download and its review. The plan's form shows the plan in
+// force. Every form carries the CSRF token.
 func TestBackupsPage(t *testing.T) {
 	t.Parallel()
 
@@ -25,13 +25,22 @@ func TestBackupsPage(t *testing.T) {
 			ID: "20261021T100000Z-scheduled", Time: "2026-10-21 03:00", Kind: "Scheduled", Contents: "2 users",
 			Size: "3 KB", Tone: ui.ToneNormal,
 		}},
-		Plan: []Fact{{Label: "Schedule", Value: "Daily at 03:00"}},
+		Dir: "/var/lib/gpsu/backups",
+		Plan: BackupPlan{
+			At: "03:00", Zone: "UTC", Daily: true,
+			Keep: Field{
+				Name: "keep", Label: "Backups kept", Tip: "", Value: "14",
+				Options: []Option{{Value: "7", Label: "7 backups"}, {Value: "14", Label: "14 backups"}},
+			},
+		},
 	}))
 
 	for _, part := range []string{
 		"Last backup 2026-10-21 03:00", "Backup made.", `href="/settings/backups/20261021T100000Z-scheduled/download"`,
-		`href="/settings/backups?restore=20261021T100000Z-scheduled"`, ">Scheduled<", "Daily at 03:00",
-		`enctype="multipart/form-data"`, `name="_csrf" value="token"`,
+		`href="/settings/backups?restore=20261021T100000Z-scheduled"`, ">Scheduled<", "/var/lib/gpsu/backups",
+		`enctype="multipart/form-data"`, `name="_csrf" value="token"`, `action="/settings/backups/plan"`,
+		`name="daily" value="on" checked`, `type="time" name="at" value="03:00"`, "In gpsu's time zone, UTC.",
+		`<option value="14" selected>14 backups</option>`,
 	} {
 		assert.Contains(t, html, part)
 	}
@@ -44,7 +53,8 @@ func TestBackupsPageEmpty(t *testing.T) {
 	t.Parallel()
 
 	html := uitest.Render(t, BackupsPage(Backups{
-		Review: nil, Last: "", Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Rows: nil, Plan: nil,
+		Review: nil, Last: "", Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Dir: "", Rows: nil,
+		Plan: BackupPlan{At: "", Zone: "", Keep: Field{Name: "", Label: "", Tip: "", Value: "", Options: nil}, Daily: false},
 	}))
 
 	assert.Contains(t, html, "No backups yet.")
@@ -64,7 +74,8 @@ func TestReview(t *testing.T) {
 			Users: "2 users. Logins are kept.", Settings: "No differences.", Dashboards: "1 dashboard.",
 			Tokens: "1 token.", Changes: []string{"Sam becomes a viewer"}, LocksOut: true,
 		},
-		Last: "", Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Rows: nil, Plan: nil,
+		Last: "", Notice: "", Error: "", CSRFToken: "token", Tabs: nil, Dir: "", Rows: nil,
+		Plan: BackupPlan{At: "", Zone: "", Keep: Field{Name: "", Label: "", Tip: "", Value: "", Options: nil}, Daily: false},
 	}))
 
 	for _, part := range []string{

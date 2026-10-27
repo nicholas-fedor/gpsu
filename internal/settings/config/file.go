@@ -139,11 +139,11 @@ type Server struct {
 
 // besideSettings are the resolved settings of what runs beside the controllers.
 type besideSettings struct {
-	// profiling is where pprof is served.
-	profiling Profiling
-
 	// backups are the backups.
 	backups Backups
+
+	// profiling is where pprof is served.
+	profiling Profiling
 
 	// learning is how learning proposes curves.
 	learning Learning
@@ -308,11 +308,6 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 //   - besideSettings: the settings.
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettings, error) {
-	backups, err := f.Backups.Resolve()
-	if err != nil {
-		return besideSettings{}, err
-	}
-
 	learning, err := f.Learning.Resolve(rawRetention)
 	if err != nil {
 		return besideSettings{}, err
@@ -323,7 +318,7 @@ func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettin
 		return besideSettings{}, err
 	}
 
-	return besideSettings{backups: backups, learning: learning, profiling: profiling}, nil
+	return besideSettings{backups: f.Backups.Resolve(), learning: learning, profiling: profiling}, nil
 }
 
 // resolveSecrets resolves the notifications and the seal keys.

@@ -87,6 +87,12 @@ type Themes interface {
 	assets.Themes
 }
 
+// BackupPlans keeps when the daily backup runs and how many backups stay.
+type BackupPlans interface {
+	rest.BackupPlans
+	pages.BackupPlans
+}
+
 // Deps are what the web server serves from.
 type Deps struct {
 	// Access shows and changes what each role may do.
@@ -159,11 +165,15 @@ type Deps struct {
 	// notifications block.
 	Notifications rest.Notifications
 
-	// Live is the servers' live state.
-	Live *live.Hub
-
 	// Configs holds each server's configuration by name.
 	Configs pages.Configs
+
+	// BackupPlans keeps when the daily backup runs and how many backups
+	// stay.
+	BackupPlans BackupPlans
+
+	// Live is the servers' live state.
+	Live *live.Hub
 
 	// PublicURL is the URL users reach gpsu at.
 	PublicURL *url.URL
@@ -171,9 +181,6 @@ type Deps struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client.
 	TrustedProxies []string
-
-	// BackupPlan is when backups are made and how many stay.
-	BackupPlan pages.BackupPlan
 
 	// Profiling serves pprof to admins under the API.
 	Profiling bool
@@ -365,12 +372,13 @@ func (s *App) routes() {
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
 		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
 		Inventory: s.deps.Inventory, Provider: s.deps.Provider, Limits: s.deps.Limits,
+		BackupPlans: s.deps.BackupPlans,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(&pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
 		History: s.deps.History, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
-		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
+		BackupPlans: s.deps.BackupPlans, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
 		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
 		Provider: s.deps.Provider, Limits: s.deps.Limits, Factors: s.deps.Factors,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)

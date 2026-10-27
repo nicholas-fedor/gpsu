@@ -35,6 +35,9 @@ type Serve struct {
 	// paths to secrets. It never holds a secret itself.
 	Source string
 
+	// Backups configures the backups.
+	Backups Backups
+
 	// Seal are the keys that seal secrets in the database with the current
 	// key first. It is nil without a key.
 	Seal []Secret
@@ -44,9 +47,6 @@ type Serve struct {
 
 	// Store is the database of samples and events.
 	Store Store
-
-	// Backups configures the backups.
-	Backups Backups
 
 	// Learning is how learning proposes curves.
 	Learning Learning

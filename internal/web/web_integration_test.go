@@ -292,6 +292,7 @@ func newSite(t *testing.T) *site {
 
 	tracker := status.NewTracker(time.Now)
 	tracker.Watch("r730xd", 10*time.Second)
+	plans := backup.NewPlanner(backup.PlannerConfig{Store: database, Audit: database, Log: discard{}, Now: time.Now})
 
 	app := web.New(&web.Deps{
 		Access: roles,
@@ -331,9 +332,10 @@ func newSite(t *testing.T) *site {
 		}},
 		Backups: backup.New(backup.Config{
 			Store: database, Audit: database, Log: discard{}, Now: time.Now, Dir: t.TempDir(), Version: "test",
-			Caches: []backup.Cache{roles, choices, chosen}, Keep: 5,
+			Plans: plans, Caches: []backup.Cache{roles, choices, chosen, plans},
 		}),
-		PublicURL: public, TrustedProxies: nil,
+		BackupPlans: plans,
+		PublicURL:   public, TrustedProxies: nil,
 	})
 
 	served := make(chan error, 1)

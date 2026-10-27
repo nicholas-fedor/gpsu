@@ -52,8 +52,8 @@ type Deps struct {
 	// them.
 	Limits Limits
 
-	// Plan is when backups are made and how many stay.
-	Plan Plan
+	// Plans keeps when the daily backup runs and how many backups stay.
+	Plans Plans
 }
 
 // Page serves the Settings pages.
@@ -117,6 +117,7 @@ func (s *Page) Register(router frame.Router) {
 	admins.Get("/settings/backups", s.showBackups)
 	admins.Post("/settings/backups", s.createBackup)
 	admins.Post("/settings/backups/upload", s.uploadBackup)
+	admins.Post("/settings/backups/plan", s.saveBackupPlan)
 	admins.Get("/settings/backups/:id/download", s.downloadBackup)
 	admins.Post("/settings/backups/:id/restore", s.restoreBackup)
 	admins.Get("/settings/notifications", s.showNotifications)

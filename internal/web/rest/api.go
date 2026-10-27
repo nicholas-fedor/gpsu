@@ -108,6 +108,10 @@ type Deps struct {
 	// manage it.
 	Provider Provider
 
+	// BackupPlans keeps when the daily backup runs and how many backups stay,
+	// or is nil for no routes that set them.
+	BackupPlans BackupPlans
+
 	// Limits keeps the limits on signing in, or is nil for no routes that
 	// manage them.
 	Limits Limits
@@ -174,6 +178,7 @@ func (s *API) Register(v1 fiber.Router) {
 	s.registerInventory(v1)
 	s.registerProvider(v1)
 	s.registerLimits(v1)
+	s.registerBackupPlan(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

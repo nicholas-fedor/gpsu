@@ -39,6 +39,7 @@ Paths are relative to `/api/v1`.
 | `/provider` | The identity provider | Admins |
 | `/settings/servers` | Each server's settings | Admins |
 | `/settings/dashboards` | Which built-in dashboards appear and the default start page | Admins |
+| `/settings/backups` | When the daily backup runs and how many backups stay | Admins |
 | `/settings/sign-in-limits` | How long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor | Admins |
 | `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
 | `/audit` | The audit log | Admins |
@@ -68,6 +69,20 @@ Only that user can read or change their preferences.
 | --- | --- |
 | `hidden` | Built-in dashboards to hide. The IDs are `default-1h`, `default-6h`, `default` (24 hours), and `default-7d`. At least one must stay visible. |
 | `start` | The default start page. Empty means the 24-hour built-in dashboard. It can also name a shared dashboard. A user's own start page takes precedence. |
+
+### Backup settings
+
+`GET /api/v1/settings/backups` reads when the daily backup runs and how many backups stay. `PUT` replaces them with a body like this:
+
+```json
+{"daily": true, "at": "03:00", "keep": 14}
+```
+
+| Field | Values |
+| --- | --- |
+| `daily` | `true` runs the daily backup |
+| `at` | The time of day such as `03:00`, in gpsu's local time zone |
+| `keep` | How many backups stay: 3, 7, 14, 30, 60, or 90 |
 
 ### Sign-in limits
 
