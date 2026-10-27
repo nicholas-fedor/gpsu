@@ -60,18 +60,17 @@ func newOwnerFixture(t *testing.T) (*fixture, string) {
 
 	log := &codeLog{mu: sync.Mutex{}, code: ""}
 
-	fix := newFixtureOwned(t, siteURL, false, func(database *store.Store) Local {
-		service, err := accounts.New(&accounts.Config{
-			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,
+	fix := newFixtureLocal(t, siteURL, false, func(database *store.Store) localParts {
+		local, err := accounts.New(&accounts.Config{
+			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database,
+			Factors: nil, Log: nil, Now: nil,
 		})
 		require.NoError(t, err)
 
-		return service
-	}, func(database *store.Store) Owner {
-		service := owner.New(owner.Config{Store: database, Log: log, Now: time.Now})
-		require.NoError(t, service.Start(t.Context()))
+		setup := owner.New(owner.Config{Store: database, Log: log, Now: time.Now})
+		require.NoError(t, setup.Start(t.Context()))
 
-		return service
+		return localParts{local: local, owner: setup, factors: nil}
 	})
 
 	return fix, log.code

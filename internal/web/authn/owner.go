@@ -59,7 +59,8 @@ var ownerRefusals = []struct {
 	{err: password.ErrTooLong, message: "Use at most " + strconv.Itoa(password.MaxLength) + " characters."},
 }
 
-// completeOwnerSetup makes gpsu's owner from the setup form and signs them in.
+// completeOwnerSetup makes gpsu's owner from the setup form. It then goes on
+// to adding their authenticator app or signs them in.
 // A setup after gpsu has an owner goes to the sign-in page.
 //
 // Parameters:
@@ -92,7 +93,7 @@ func (s *Authn) completeOwnerSetup(c fiber.Ctx) error {
 		return fmt.Errorf("set up the owner: %w", err)
 	}
 
-	return s.signIn(c, &identity, defaultNext)
+	return s.continueLocal(c, &identity, defaultNext)
 }
 
 // drawOwnerSetup writes the setup page.

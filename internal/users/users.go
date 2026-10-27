@@ -485,7 +485,7 @@ func sightingOf(identity *auth.Identity) store.Sighting {
 	}
 }
 
-// userOf converts a stored user. It decides their role.
+// userOf converts a stored user.
 //
 // Parameters:
 //   - stored: the stored user.
@@ -493,14 +493,9 @@ func sightingOf(identity *auth.Identity) store.Sighting {
 // Returns:
 //   - User: the user.
 func userOf(stored *store.User) User {
-	role := auth.Role(stored.GroupRole)
-	if stored.RoleOverride != "" {
-		role = auth.Role(stored.RoleOverride)
-	}
-
 	return User{
 		Created: stored.Created, LastSeen: stored.LastSeen, Subject: stored.Subject, Name: stored.Name,
-		Email: stored.Email, Role: role, GroupRole: auth.Role(stored.GroupRole),
+		Email: stored.Email, Role: auth.Role(stored.Role()), GroupRole: auth.Role(stored.GroupRole),
 		RoleOverride: auth.Role(stored.RoleOverride), Disabled: stored.Disabled, Owner: false,
 	}
 }

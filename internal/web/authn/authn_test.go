@@ -72,6 +72,18 @@ type reply struct {
 	StatusCode int
 }
 
+// localParts are the services that sign users in to local accounts.
+type localParts struct {
+	// local signs users in with a password.
+	local Local
+
+	// owner sets up gpsu's owner, or is nil.
+	owner Owner
+
+	// factors adds authenticator apps, or is nil.
+	factors Factors
+}
+
 // fixture is authentication on a bare server. It has the sign-in routes and a
 // page behind SignedIn. It also has an API route and a change behind
 // Authenticate.
@@ -146,23 +158,28 @@ func newFixtureAt(t *testing.T, site string) *fixture {
 func newFixtureWith(t *testing.T, site string, withProvider bool, local func(*store.Store) Local) *fixture {
 	t.Helper()
 
-	return newFixtureOwned(t, site, withProvider, local, nil)
+	if local == nil {
+		return newFixtureLocal(t, site, withProvider, nil)
+	}
+
+	return newFixtureLocal(t, site, withProvider, func(database *store.Store) localParts {
+		return localParts{local: local(database), owner: nil, factors: nil}
+	})
 }
 
-// newFixtureOwned returns the handlers like [newFixtureWith] with gpsu's
-// owner setup.
+// newFixtureLocal returns the handlers like [newFixtureWith] with every
+// service of local sign-in.
 //
 // Parameters:
 //   - t: the test.
 //   - site: the public URL.
 //   - withProvider: whether to sign in through the identity provider.
-//   - local: builds sign-in to local accounts over the store, or is nil.
-//   - owners: builds the owner setup over the store, or is nil.
+//   - build: builds local sign-in over the store, or is nil without it.
 //
 // Returns:
 //   - *fixture: the fixture.
-func newFixtureOwned(
-	t *testing.T, site string, withProvider bool, local func(*store.Store) Local, owners func(*store.Store) Owner,
+func newFixtureLocal(
+	t *testing.T, site string, withProvider bool, build func(*store.Store) localParts,
 ) *fixture {
 	t.Helper()
 
@@ -191,18 +208,14 @@ func newFixtureOwned(
 		authenticator = live
 	}
 
-	var accounts Local
-	if local != nil {
-		accounts = local(database)
-	}
-
-	var setup Owner
-	if owners != nil {
-		setup = owners(database)
+	var parts localParts
+	if build != nil {
+		parts = build(database)
 	}
 
 	signIn := New(Deps{
-		Auth: authenticator, Local: accounts, Owner: setup, Users: service, Audit: database,
+		Auth: authenticator, Local: parts.local, Owner: parts.owner, Factors: parts.factors, Users: service,
+		Audit:    database,
 		Sessions: store.NewSessions(database), Log: discard{}, PublicURL: public,
 	})
 

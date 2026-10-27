@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -187,6 +188,72 @@ func (_c *MockLocal_Known_Call) RunAndReturn(run func(ctx context.Context, usern
 	return _c
 }
 
+// NextStep provides a mock function for the type MockLocal
+func (_mock *MockLocal) NextStep(ctx context.Context, subject string) (accounts.Step, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NextStep")
+	}
+
+	var r0 accounts.Step
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (accounts.Step, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) accounts.Step); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Get(0).(accounts.Step)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLocal_NextStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NextStep'
+type MockLocal_NextStep_Call struct {
+	*mock.Call
+}
+
+// NextStep is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockLocal_Expecter) NextStep(ctx any, subject any) *MockLocal_NextStep_Call {
+	return &MockLocal_NextStep_Call{Call: _e.mock.On("NextStep", ctx, subject)}
+}
+
+func (_c *MockLocal_NextStep_Call) Run(run func(ctx context.Context, subject string)) *MockLocal_NextStep_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_NextStep_Call) Return(step accounts.Step, err error) *MockLocal_NextStep_Call {
+	_c.Call.Return(step, err)
+	return _c
+}
+
+func (_c *MockLocal_NextStep_Call) RunAndReturn(run func(ctx context.Context, subject string) (accounts.Step, error)) *MockLocal_NextStep_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Setup provides a mock function for the type MockLocal
 func (_mock *MockLocal) Setup(ctx context.Context, link secret.Secret) (accounts.Pending, error) {
 	ret := _mock.Called(ctx, link)
@@ -321,6 +388,78 @@ func (_c *MockLocal_SignIn_Call) Return(identity auth.Identity, err error) *Mock
 }
 
 func (_c *MockLocal_SignIn_Call) RunAndReturn(run func(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error)) *MockLocal_SignIn_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// VerifyCode provides a mock function for the type MockLocal
+func (_mock *MockLocal) VerifyCode(ctx context.Context, subject string, typed string) (factors.Used, error) {
+	ret := _mock.Called(ctx, subject, typed)
+
+	if len(ret) == 0 {
+		panic("no return value specified for VerifyCode")
+	}
+
+	var r0 factors.Used
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (factors.Used, error)); ok {
+		return returnFunc(ctx, subject, typed)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) factors.Used); ok {
+		r0 = returnFunc(ctx, subject, typed)
+	} else {
+		r0 = ret.Get(0).(factors.Used)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, subject, typed)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLocal_VerifyCode_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'VerifyCode'
+type MockLocal_VerifyCode_Call struct {
+	*mock.Call
+}
+
+// VerifyCode is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - typed string
+func (_e *MockLocal_Expecter) VerifyCode(ctx any, subject any, typed any) *MockLocal_VerifyCode_Call {
+	return &MockLocal_VerifyCode_Call{Call: _e.mock.On("VerifyCode", ctx, subject, typed)}
+}
+
+func (_c *MockLocal_VerifyCode_Call) Run(run func(ctx context.Context, subject string, typed string)) *MockLocal_VerifyCode_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLocal_VerifyCode_Call) Return(used factors.Used, err error) *MockLocal_VerifyCode_Call {
+	_c.Call.Return(used, err)
+	return _c
+}
+
+func (_c *MockLocal_VerifyCode_Call) RunAndReturn(run func(ctx context.Context, subject string, typed string) (factors.Used, error)) *MockLocal_VerifyCode_Call {
 	_c.Call.Return(run)
 	return _c
 }

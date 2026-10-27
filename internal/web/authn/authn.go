@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -164,6 +165,30 @@ type Local interface {
 	//   - error: [accounts.ErrLinkUsed], [accounts.ErrMismatch], an error
 	//     from [password.Check], or a failed statement.
 	CompleteSetup(ctx context.Context, link, typed, confirm secret.Secret) (auth.Identity, error)
+
+	// NextStep decides what a local sign-in needs after the password.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - accounts.Step: nothing more, a code, or a new authenticator app.
+	//   - error: a failed query.
+	NextStep(ctx context.Context, subject string) (accounts.Step, error)
+
+	// VerifyCode checks the second factor of a sign-in.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - typed: a code from the app or a recovery code.
+	//
+	// Returns:
+	//   - factors.Used: which factor the code was.
+	//   - error: [factors.ErrCode], an [*accounts.ThrottledError],
+	//     [factors.ErrNoKey], or a failed query or statement.
+	VerifyCode(ctx context.Context, subject, typed string) (factors.Used, error)
 }
 
 // Deps are what authentication needs.
@@ -178,6 +203,10 @@ type Deps struct {
 	// Owner sets up gpsu's owner with the setup code, or is nil without
 	// local accounts.
 	Owner Owner
+
+	// Factors adds an authenticator app before a sign-in finishes, or is nil
+	// without local accounts.
+	Factors Factors
 
 	// Users decides who gets in and records their logins.
 	Users Users
@@ -301,6 +330,11 @@ func (s *Authn) Register(router fiber.Router) {
 		router.Post("/login", limited, s.passwordSignIn)
 		router.Get("/setup/:secret", s.setupPage)
 		router.Post("/setup/:secret", limited, s.completeSetup)
+		router.Get("/verify", s.codePage)
+		router.Post("/verify", limited, s.verifyCode)
+		router.Get("/second-factor", s.addAppPage)
+		router.Post("/second-factor", limited, s.addApp)
+		router.Post("/second-factor/done", s.codesSaved)
 	}
 
 	if s.deps.Owner != nil {

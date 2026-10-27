@@ -106,6 +106,48 @@ Users with a local account sign in at `/auth/login` with a username and password
 
 gpsu stores only a SHA-256 hash of each link.
 
+### Second factors
+
+A local account can add an authenticator app. gpsu then asks for a code from the app after the password.
+
+| Account | Second factor |
+| --- | --- |
+| Admin | Required. An admin without an app adds one at their next sign-in. |
+| Viewer or operator | Optional. Required when an admin enables **Require for every local account** in the [sign-in limits](#sign-in-limits). |
+| Identity provider user | Never asked. The provider handles its own second factor. |
+
+{{% steps %}}
+
+#### Add the app
+
+Scan the QR code with an authenticator app such as Aegis or 1Password. You can type the key into the app instead.
+
+#### Confirm it
+
+Enter the app's current code. A wrong code keeps the same QR code for 10 minutes.
+
+#### Save the recovery codes
+
+gpsu shows ten recovery codes once. Keep them somewhere safe.
+
+{{% /steps %}}
+
+| Item | Detail |
+| --- | --- |
+| App | Any app that reads `otpauth://` QR codes. Codes have six digits and change every 30 seconds. |
+| Code | Each code works once. gpsu accepts the code before and after the current one to allow for clock drift. |
+| Recovery code | Signs in once in place of a code. Case, spaces, and the dash don't matter. |
+| App's key | Encrypted with the [seal key](/configuration/seal/) |
+| Recovery codes | Stored as SHA-256 hashes |
+| Time to finish | 10 minutes after the password. After that, sign in again. |
+
+- Wrong codes count with wrong passwords toward the [sign-in limits](#sign-in-limits). A right password doesn't clear the count while a code follows.
+- The audit log records each app added and each recovery code used.
+- Without a seal key, gpsu asks no one to add an app.
+
+> [!TIP]
+> An owner who lost their app and their recovery codes can [reset their access](#reset-a-lost-owner-password-or-app).
+
 ### Import accounts from the file
 
 gpsu imports the accounts under `api.local.users` once. It does this at the first start with a new database:
@@ -162,7 +204,7 @@ The owner transfers ownership from another admin's page under **Users**. The API
 - The new owner must be an enabled admin with a local password.
 - gpsu refuses to restore a backup whose owner isn't an enabled admin with a local password.
 
-### Reset a lost owner password
+### Reset a lost owner password or app
 
 Run this on gpsu's host:
 
@@ -178,6 +220,7 @@ docker compose exec gpsu /gpsu owner reset
 
 - It reads the same configuration file and database as `gpsu serve`. `gpsu serve` can keep running.
 - It enables the owner and gives them the admin role.
+- It removes the owner's authenticator app and recovery codes. The owner adds a new app at their next sign-in.
 - It prints a one-time link that sets a new password. The link works for 24 hours.
 - Using the link signs out the owner's other logins and tokens.
 - The audit log records the reset.
@@ -186,7 +229,7 @@ docker compose exec gpsu /gpsu owner reset
 
 ## Sign-in limits
 
-Admins set how long a browser stays signed in and how failed sign-ins slow down. They do it under **Settings › Sign-in** or at `/api/v1/settings/sign-in-limits`. A limit left blank uses its default.
+Admins set how long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor. They do it under **Settings › Sign-in** or at `/api/v1/settings/sign-in-limits`. A limit left blank uses its default.
 
 | Limit | Default | Range | Effect |
 | --- | --- | --- | --- |
@@ -195,6 +238,7 @@ Admins set how long a browser stays signed in and how failed sign-ins slow down.
 | Failures before a wait | `5` | `1` to `20` | Failed sign-ins in a row before a username waits |
 | First wait | `30s` | `1s` to `10m` | The first wait. It doubles with each later failure. |
 | Longest wait | `15m` | the first wait to `1h` | The longest a wait grows |
+| Require for every local account | Disabled | Enabled or Disabled | Every local account adds an authenticator app at its next sign-in. Admins always need one. |
 
 - A browser login ends at whichever comes first: the idle timeout after its last use, or the session length after it began.
 - A shorter limit signs out at once every browser past its new end.

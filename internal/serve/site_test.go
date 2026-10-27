@@ -54,17 +54,18 @@ func TestSignIns(t *testing.T) {
 
 	daemon := New(logger{})
 
-	none, err := daemon.signIns(t.Context(), nil, openStore(t))
+	none, err := daemon.signIns(t.Context(), nil, openStore(t), nil)
 	require.NoError(t, err)
 	assert.NotNil(t, none.local, "local sign-in is always on")
 	assert.NotNil(t, none.limits)
+	assert.NotNil(t, none.factors)
 	assert.True(t, none.owners.Pending(), "without an admin, gpsu waits for its owner's setup")
 
 	keep := openStore(t)
 
 	parts, err := daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-	}}, keep)
+	}}, keep, nil)
 	require.NoError(t, err)
 	require.NotNil(t, parts.local)
 	assert.True(t, parts.local.Known(t.Context(), "admin"))
@@ -81,12 +82,12 @@ func TestSignIns(t *testing.T) {
 
 	empty := openStore(t)
 
-	_, err = daemon.signIns(t.Context(), nil, empty)
+	_, err = daemon.signIns(t.Context(), nil, empty, nil)
 	require.NoError(t, err)
 
 	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "late", Role: auth.RoleAdmin, Hash: localHash},
-	}}, empty)
+	}}, empty, nil)
 	require.NoError(t, err)
 
 	_, found, err := empty.Account(t.Context(), "late")
@@ -95,7 +96,7 @@ func TestSignIns(t *testing.T) {
 
 	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
-	}}, openStore(t))
+	}}, openStore(t), nil)
 	require.ErrorIs(t, err, password.ErrMalformed)
 	assert.Contains(t, err.Error(), "admin")
 }

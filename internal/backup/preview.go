@@ -296,22 +296,6 @@ func countMissing[T any](current, restored []T, key func(T) string) int {
 	return missing
 }
 
-// roleOf returns a stored user's effective role.
-//
-// Parameters:
-//   - user: the user.
-//
-// Returns:
-//   - string: the role set in gpsu. Without one it is the role their groups
-//     give.
-func roleOf(user *store.User) string {
-	if user.RoleOverride != "" {
-		return user.RoleOverride
-	}
-
-	return user.GroupRole
-}
-
 // settingsChanged names the settings a restore would change. That includes
 // settings it would add or drop.
 //
@@ -406,7 +390,7 @@ func usersPreview(current, restored []store.User, actor string) UserChanges {
 			continue
 		}
 
-		if from, to := roleOf(user), roleOf(back); from != to {
+		if from, to := user.Role(), back.Role(); from != to {
 			changes.Changes = append(changes.Changes, fmt.Sprintf("%s's role goes from %s to %s", nameOf(back),
 				roleName(from), roleName(to)))
 		}
@@ -420,7 +404,7 @@ func usersPreview(current, restored []store.User, actor string) UserChanges {
 			changes.Changes = append(changes.Changes, nameOf(back)+" is "+state)
 		}
 
-		if back.Subject == actor && (back.Disabled || roleOf(back) != "admin") {
+		if back.Subject == actor && (back.Disabled || back.Role() != "admin") {
 			changes.LocksOut = true
 		}
 	}

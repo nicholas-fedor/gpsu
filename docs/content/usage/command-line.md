@@ -12,7 +12,7 @@ The `gpsu` binary is also the command-line client. The [CLI reference](/usage/cl
 | `login`, `logout`, `status`, `mode` | A running gpsu | Signed-in users |
 | `curve` | A running gpsu | Signed-in users. Changes need an admin. |
 | `server`, [`provider`](/configuration/sign-in/#identity-provider) | A running gpsu | Admins |
-| [`owner reset`](/configuration/sign-in/#reset-a-lost-owner-password) | gpsu's database | Anyone on gpsu's host |
+| [`owner reset`](/configuration/sign-in/#reset-a-lost-owner-password-or-app) | gpsu's database | Anyone on gpsu's host |
 | `password hash` | Nothing. It only prints a hash. | Anyone |
 
 ## Talk to an iDRAC

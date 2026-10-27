@@ -216,7 +216,17 @@ func signInLimitsCard(limits SignInLimits, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<h3 class=\"text-xs font-semibold text-text-muted\">Second factors</h3><div class=\"flex flex-col gap-1\"><div class=\"flex items-center justify-between gap-3\"><span class=\"font-semibold\">Require for every local account</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"requireSecondFactor\" value=\"on\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if limits.RequireSecondFactor {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, " checked")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " aria-label=\"Require for every local account\" class=\"peer sr-only\"> <span class=\"h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4\"></span></label></div><p class=\"text-xs text-text-muted\">Admins with a local password always need one. Others set one up at their next sign-in.</p></div><button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -247,22 +257,22 @@ func providerCard(view SignIn) templ.Component {
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"provider-title\"><div class=\"flex flex-wrap items-center justify-between gap-3\"><h2 id=\"provider-title\" class=\"text-base font-semibold\">Identity provider</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"provider-title\"><div class=\"flex flex-wrap items-center justify-between gap-3\"><h2 id=\"provider-title\" class=\"text-base font-semibold\">Identity provider</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if view.Enabled {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Enabled</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Enabled</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Disabled</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<span class=\"rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Disabled</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,33 +288,33 @@ func providerCard(view SignIn) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Client secret</span> <input type=\"password\" name=\"clientSecret\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Client secret</span> <input type=\"password\" name=\"clientSecret\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.ResolveAttributeValue(view.Secret)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 99, Col: 23}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 111, Col: 23}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" autocomplete=\"off\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" autocomplete=\"off\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(view.SecretHelp)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 103, Col: 58}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 115, Col: 58}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</span></label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</span></label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -312,20 +322,20 @@ func providerCard(view SignIn) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Redirect URL</span> <input type=\"text\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Redirect URL</span> <input type=\"text\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.ResolveAttributeValue(view.RedirectURL)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 108, Col: 46}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 120, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" readonly class=\"rounded-md border border-border-strong bg-surface-muted px-3 py-2\"> <span class=\"text-xs text-text-muted\">Allow this URL in the provider's web client. Select it to copy it.</span></label></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" readonly class=\"rounded-md border border-border-strong bg-surface-muted px-3 py-2\"> <span class=\"text-xs text-text-muted\">Allow this URL in the provider's web client. Select it to copy it.</span></label></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -355,7 +365,7 @@ func rolesCard(view SignIn) templ.Component {
 			templ_7745c5c3_Var11 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"roles-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"roles-title\" class=\"text-base font-semibold\">Roles from groups</h2><p class=\"text-text-muted\">A user gets the highest role their groups map to at their next sign-in. A role set on a user's page wins.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"roles-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"roles-title\" class=\"text-base font-semibold\">Roles from groups</h2><p class=\"text-text-muted\">A user gets the highest role their groups map to at their next sign-in. A role set on a user's page wins.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -371,7 +381,7 @@ func rolesCard(view SignIn) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -402,69 +412,69 @@ func cliCard(view SignIn) templ.Component {
 			templ_7745c5c3_Var12 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"cli-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"cli-title\" class=\"text-base font-semibold\">Command-line clients</h2><p class=\"text-text-muted\">Public clients that gpsu login signs in through.</p></div><div class=\"flex flex-col gap-3\"><div class=\"grid grid-cols-[1fr_14rem] gap-3 text-xs font-medium text-text-muted\" aria-hidden=\"true\"><span>Issuer URL</span> <span>Client ID</span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"cli-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"cli-title\" class=\"text-base font-semibold\">Command-line clients</h2><p class=\"text-text-muted\">Public clients that gpsu login signs in through.</p></div><div class=\"flex flex-col gap-3\"><div class=\"grid grid-cols-[1fr_14rem] gap-3 text-xs font-medium text-text-muted\" aria-hidden=\"true\"><span>Issuer URL</span> <span>Client ID</span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for i, client := range append(view.CLI, CLIClient{Issuer: "", ClientID: ""}) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<div class=\"grid grid-cols-[1fr_14rem] gap-3\"><input type=\"text\" name=\"cliIssuer\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"grid grid-cols-[1fr_14rem] gap-3\"><input type=\"text\" name=\"cliIssuer\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.ResolveAttributeValue(client.Issuer)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 142, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 154, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" placeholder=\"https://auth.example.com/application/o/gpsu-cli/\" aria-label=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" placeholder=\"https://auth.example.com/application/o/gpsu-cli/\" aria-label=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.ResolveAttributeValue("Issuer URL of client " + strconv.Itoa(i+1))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 142, Col: 184}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 154, Col: 184}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" autocomplete=\"off\" class=\"min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2\"> <input type=\"text\" name=\"cliClientID\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" autocomplete=\"off\" class=\"min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2\"> <input type=\"text\" name=\"cliClientID\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.ResolveAttributeValue(client.ClientID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 143, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 155, Col: 66}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" placeholder=\"gpsu-cli\" aria-label=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" placeholder=\"gpsu-cli\" aria-label=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.ResolveAttributeValue("Client ID of client " + strconv.Itoa(i+1))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 143, Col: 147}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 155, Col: 147}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" autocomplete=\"off\" class=\"min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" autocomplete=\"off\" class=\"min-w-0 rounded-md border border-border-strong bg-surface px-3 py-2\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</div><p class=\"text-xs text-text-muted\">Fill in the empty row to add a client. Clear a row to remove it.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div><p class=\"text-xs text-text-muted\">Fill in the empty row to add a client. Clear a row to remove it.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -495,7 +505,7 @@ func confirmIssuer() templ.Component {
 			templ_7745c5c3_Var17 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"issuer-title\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"issuer-title\" class=\"text-lg font-semibold\">Change the issuer?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>Every user of the provider is signed out. Their logins and tokens end.</dd><dt class=\"text-text-muted\">Why</dt><dd>Their accounts came from the old issuer. Someone at the new one could otherwise sign in as them.</dd><dt class=\"text-text-muted\">Kept</dt><dd>Local accounts stay signed in. Users stay listed with their roles.</dd></dl><div class=\"flex justify-end gap-3\"><a href=\"/settings/sign-in\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" name=\"confirmIssuer\" value=\"on\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Change issuer</button></div></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"issuer-title\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"issuer-title\" class=\"text-lg font-semibold\">Change the issuer?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>Every user of the provider is signed out. Their logins and tokens end.</dd><dt class=\"text-text-muted\">Why</dt><dd>Their accounts came from the old issuer. Someone at the new one could otherwise sign in as them.</dd><dt class=\"text-text-muted\">Kept</dt><dd>Local accounts stay signed in. Users stay listed with their roles.</dd></dl><div class=\"flex justify-end gap-3\"><a href=\"/settings/sign-in\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" name=\"confirmIssuer\" value=\"on\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Change issuer</button></div></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -525,33 +535,33 @@ func confirmRemove(csrf string) templ.Component {
 			templ_7745c5c3_Var18 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"remove-title\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"remove-title\" class=\"text-lg font-semibold\">Remove the identity provider?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>Every user of the provider is signed out. Their logins and tokens end.</dd><dt class=\"text-text-muted\">Afterwards</dt><dd>Only local accounts sign in. You can add a provider again at any time.</dd><dt class=\"text-text-muted\">Kept</dt><dd>Users stay listed with their roles.</dd></dl><form method=\"post\" action=\"/settings/sign-in/remove\" class=\"flex justify-end gap-3\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"remove-title\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"remove-title\" class=\"text-lg font-semibold\">Remove the identity provider?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>Every user of the provider is signed out. Their logins and tokens end.</dd><dt class=\"text-text-muted\">Afterwards</dt><dd>Only local accounts sign in. You can add a provider again at any time.</dd><dt class=\"text-text-muted\">Kept</dt><dd>Users stay listed with their roles.</dd></dl><form method=\"post\" action=\"/settings/sign-in/remove\" class=\"flex justify-end gap-3\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.ResolveAttributeValue(ui.CSRFField)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 197, Col: 44}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 209, Col: 44}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.ResolveAttributeValue(csrf)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 197, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/signin.templ`, Line: 209, Col: 59}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\"> <a href=\"/settings/sign-in\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Remove provider</button></form></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\"> <a href=\"/settings/sign-in\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Remove provider</button></form></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

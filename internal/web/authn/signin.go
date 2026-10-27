@@ -84,7 +84,7 @@ func (s *Authn) callback(c fiber.Ctx) error {
 
 // signIn records a verified sign-in and starts a fresh session for an
 // allowed user. It then sends the browser on. The provider's callback and a
-// local account's password both end here.
+// local account's sign-in both end here.
 //
 // Parameters:
 //   - c: the request.

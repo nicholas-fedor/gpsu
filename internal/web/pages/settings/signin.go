@@ -182,6 +182,7 @@ func (s *Page) saveSignInLimits(c fiber.Ctx) error {
 	text := signin.Text{
 		IdleTimeout: c.FormValue("idleTimeout"), SessionLength: c.FormValue("sessionLength"),
 		Failures: c.FormValue("failures"), FirstWait: c.FormValue("firstWait"), LongestWait: c.FormValue("longestWait"),
+		RequireSecondFactor: c.FormValue("requireSecondFactor") == "on",
 	}
 
 	set, err := text.Limits()
@@ -364,6 +365,7 @@ func limitsCardOf(text *signin.Text) *settingsUI.SignInLimits {
 			field("longestWait", "Longest wait", text.LongestWait,
 				"The wait never grows past this.", defaults.LongestWait),
 		},
+		RequireSecondFactor: text.RequireSecondFactor,
 	}
 }
 

@@ -165,7 +165,7 @@ func (s *Page) resetLink(c fiber.Ctx) error {
 	}
 
 	role, _ := roleOf(user.Role)
-	shown := s.linkOf(c, link, strings.TrimPrefix(subject, auth.LocalPrefix), nameOf(&user), role)
+	shown := s.linkOf(c, link, accounts.Username(subject), nameOf(&user), role)
 
 	shown.Done = Href(subject)
 
@@ -262,5 +262,5 @@ func accountOf(user *users.User, kind string) string {
 		return ""
 	}
 
-	return "Local account " + strings.TrimPrefix(user.Subject, auth.LocalPrefix)
+	return "Local account " + accounts.Username(user.Subject)
 }

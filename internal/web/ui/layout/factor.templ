@@ -1,0 +1,96 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// Code asks for a code from the authenticator app or a recovery code. It
+// finishes a sign-in after the password.
+templ Code(page *CodePage) {
+	@card("Enter your code") {
+		<h1 class="text-xl font-semibold">Enter your code</h1>
+		<p class="text-text-muted">Enter a code from your authenticator app to finish signing in as { page.Username }.</p>
+		if page.Error != "" {
+			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+		}
+		if page.Wait != "" {
+			<p role="alert" class="rounded-lg bg-warn-soft px-3 py-2.5 text-warn-text">
+				Too many failed sign-ins for this username. Try again in { page.Wait }.
+			</p>
+		}
+		<form method="post" action="/auth/verify" class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Code</span>
+				<input
+					type="text"
+					name="code"
+					required
+					maxlength="32"
+					placeholder="123456"
+					autocomplete="one-time-code"
+					autocapitalize="characters"
+					spellcheck="false"
+					autofocus
+					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+				/>
+			</label>
+			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Verify</button>
+		</form>
+		<p class="text-xs text-text-subtle">Lost your app? Enter a recovery code instead. Each one works once.</p>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
+	}
+}
+
+// AddApp adds an authenticator app before a sign-in finishes. It shows the
+// app's key as a QR code and as text.
+templ AddApp(page *AddAppPage) {
+	@card("Set up an authenticator app") {
+		<h1 class="text-xl font-semibold">Set up an authenticator app</h1>
+		<p class="text-text-muted">Your account needs a second factor. Scan this code with an authenticator app such as Aegis or 1Password.</p>
+		if page.Error != "" {
+			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+		}
+		<div class="flex justify-center">
+			@ui.QRCode(page.URI, "QR code of your authenticator app's key")
+		</div>
+		<p class="text-text-muted">Can't scan it? Type this key into the app:</p>
+		@ui.AppKey(page.Key)
+		<form method="post" action="/auth/second-factor" class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+			<label class="flex flex-col gap-1.5">
+				<span class="text-xs font-medium text-text-muted">Code from the app</span>
+				<input
+					type="text"
+					name="code"
+					required
+					maxlength="7"
+					inputmode="numeric"
+					placeholder="123456"
+					autocomplete="one-time-code"
+					autofocus
+					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+				/>
+			</label>
+			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Add app</button>
+		</form>
+		<p class="text-xs text-text-subtle">You'll get recovery codes next. Keep them somewhere safe.</p>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
+	}
+}
+
+// SaveCodes shows new recovery codes once. Continuing finishes the sign-in.
+templ SaveCodes(page *SaveCodesPage) {
+	@card("Save your recovery codes") {
+		<h1 class="text-xl font-semibold">Save your recovery codes</h1>
+		<p class="text-text-muted">Each code signs you in once if you lose your app. gpsu won't show them again.</p>
+		@ui.RecoveryCodes(page.Codes)
+		<form method="post" action="/auth/second-factor/done" class="flex flex-col">
+			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
+			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Continue</button>
+		</form>
+		<p class="text-xs text-text-subtle">Make new codes at any time on My account.</p>
+		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
+	}
+}

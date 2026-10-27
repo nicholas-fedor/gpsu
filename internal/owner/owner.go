@@ -65,7 +65,8 @@ type Store interface {
 	//   - error: [store.ErrOwned], [store.ErrTaken], or a failed statement.
 	CreateOwner(ctx context.Context, account *store.NewOwner) error
 
-	// RestoreOwner enables the owner and gives them the admin role.
+	// RestoreOwner enables the owner and gives them the admin role. It deletes
+	// their authenticator app and recovery codes.
 	//
 	// Parameters:
 	//   - ctx: cancellation.

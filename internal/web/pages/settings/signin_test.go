@@ -166,15 +166,18 @@ func TestSignInLimits(t *testing.T) {
 	reply := h.page.Get(t, "/settings/sign-in?done=limits")
 	for _, part := range []string{
 		"Sign-in limits saved.", `action="/settings/sign-in/limits"`, "Default: 12h.", "Default: 168h.", "Default: 5.",
+		`name="requireSecondFactor" value="on"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
 
-	h.limits.EXPECT().Save(mock.Anything, "admin", &signin.Limits{IdleTimeout: 2 * time.Hour, Failures: 3}).
-		Return(nil).Once()
+	h.limits.EXPECT().Save(mock.Anything, "admin", &signin.Limits{
+		IdleTimeout: 2 * time.Hour, Failures: 3, RequireSecondFactor: true,
+	}).Return(nil).Once()
 
 	reply = h.page.Post(t, "/settings/sign-in/limits", url.Values{
 		"idleTimeout": {" 2h "}, "sessionLength": {""}, "failures": {"3"}, "firstWait": {""}, "longestWait": {""},
+		"requireSecondFactor": {"on"},
 	})
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/sign-in?done=limits", reply.Header.Get("Location"))

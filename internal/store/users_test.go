@@ -33,6 +33,16 @@ func see(t *testing.T, store *Store, subject, groupRole string, now time.Time) U
 	return user
 }
 
+// TestUserRole covers a user's role. A role set in gpsu wins over the one
+// their groups give.
+func TestUserRole(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "viewer", (&User{GroupRole: "viewer", RoleOverride: ""}).Role())
+	assert.Equal(t, "admin", (&User{GroupRole: "viewer", RoleOverride: "admin"}).Role())
+	assert.Empty(t, (&User{GroupRole: "", RoleOverride: ""}).Role())
+}
+
 // TestSeeUser covers a user's first and later sign-ins. The user is created
 // once. Later sign-ins refresh the details and move last-seen at most once a
 // minute.

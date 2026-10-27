@@ -16,9 +16,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/password"
+	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -43,6 +45,9 @@ type signInParts struct {
 
 	// limits keeps the limits on signing in.
 	limits *signin.Service
+
+	// factors keeps the second factors of local accounts.
+	factors *factors.Service
 }
 
 // site is the API for the daemon's lifetime. A nil *site is no API. Every
@@ -90,7 +95,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	parts, err := s.signIns(ctx, cfg.API.Local, past.store)
+	parts, err := s.signIns(ctx, cfg.API.Local, past.store, held.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +127,7 @@ func (s *Service) openSite(
 		log: s.log,
 		app: web.New(&web.Deps{
 			Access: roles, Auth: signIn, Local: signInOf(parts.local), Accounts: accountsOf(parts.local),
-			Owner:  parts.owners,
+			Owner: parts.owners, Factors: parts.factors,
 			Charts: readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
 				Book: held.book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
@@ -246,19 +251,24 @@ func (s *Service) statusOf(
 	})
 }
 
-// signIns sets up signing in. It applies the sign-in limits. It sets up
-// local sign-in and makes sure gpsu has an owner. Local sign-in is always
+// signIns sets up signing in. It applies the sign-in limits. It encrypts
+// the authenticator apps' secrets again after the seal key changed. It sets
+// up local sign-in and makes sure gpsu has an owner. Local sign-in is always
 // on. The owner signs in with a local password.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - local: the configuration file's accounts, or nil for none.
 //   - keep: the store that keeps the accounts and the limits.
+//   - keys: encrypt the authenticator apps' secrets, or are nil without a
+//     seal key.
 //
 // Returns:
 //   - signInParts: the services that sign users in.
 //   - error: a failed import, or a failed query or statement.
-func (s *Service) signIns(ctx context.Context, local *config.Local, keep *store.Store) (signInParts, error) {
+func (s *Service) signIns(
+	ctx context.Context, local *config.Local, keep *store.Store, keys *seal.Keyring,
+) (signInParts, error) {
 	limits := signin.New(signin.Config{Store: keep, Log: s.log, Now: s.now})
 
 	err := limits.Start(ctx)
@@ -271,8 +281,15 @@ func (s *Service) signIns(ctx context.Context, local *config.Local, keep *store.
 		return signInParts{}, err
 	}
 
+	seconds := factors.New(factors.Config{Store: keep, Audit: keep, Keys: keys, Log: s.log, Now: s.now})
+
+	err = seconds.Start(ctx)
+	if err != nil {
+		return signInParts{}, fmt.Errorf("encrypt authenticator apps with the current seal key: %w", err)
+	}
+
 	passwords, err := accounts.New(&accounts.Config{
-		Limits: limits, Store: keep, Owners: keep, Log: s.log, Now: nil,
+		Limits: limits, Store: keep, Owners: keep, Factors: seconds, Log: s.log, Now: nil,
 	})
 	if err != nil {
 		return signInParts{}, fmt.Errorf("local accounts: %w", err)
@@ -285,7 +302,7 @@ func (s *Service) signIns(ctx context.Context, local *config.Local, keep *store.
 		return signInParts{}, fmt.Errorf("make sure gpsu has an owner: %w", err)
 	}
 
-	return signInParts{local: passwords, owners: owners, limits: limits}, nil
+	return signInParts{local: passwords, owners: owners, limits: limits, factors: seconds}, nil
 }
 
 // importAccounts keeps the configuration file's accounts in the store the

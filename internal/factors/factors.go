@@ -138,13 +138,45 @@ type Store interface {
 	UseTOTPStep(ctx context.Context, subject string, step uint64, at time.Time) (bool, error)
 }
 
+// Auditor records what happens to second factors. [store.Store] implements
+// it.
+type Auditor interface {
+	// Audit records an event.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	Audit(ctx context.Context, event store.Event) error
+}
+
+// Logger records what the service could not do.
+type Logger interface {
+	// Warn records a failure that gpsu works around.
+	//
+	// Parameters:
+	//   - ctx: the request's context.
+	//   - msg: the static message.
+	//   - args: key-value pairs.
+	Warn(ctx context.Context, msg string, args ...any)
+}
+
 // Config is what a [Service] needs.
 type Config struct {
 	// Store keeps the factors.
 	Store Store
 
+	// Audit records each app added, each recovery code used, and each
+	// removal.
+	Audit Auditor
+
 	// Keys encrypt the apps' secrets, or are nil without a seal key.
 	Keys *seal.Keyring
+
+	// Log records a failure to write the audit log.
+	Log Logger
 
 	// Now returns the current time.
 	Now func() time.Time
@@ -202,6 +234,27 @@ const (
 
 	// sealLabel binds an app's encrypted secret to its account.
 	sealLabel = "totp:"
+
+	// reuseFor is how long Begin returns the same secret that waits.
+	reuseFor = 10 * time.Minute
+)
+
+// Audit actions and log keys.
+const (
+	// actionAppAdded records a confirmed authenticator app.
+	actionAppAdded = "authenticator-app-added"
+
+	// actionCodesMade records new recovery codes.
+	actionCodesMade = "recovery-codes-made"
+
+	// actionCodeUsed records a recovery code used to sign in.
+	actionCodeUsed = "recovery-code-used"
+
+	// actionRemoved records an account's second factors removed.
+	actionRemoved = "second-factors-removed"
+
+	// keyError is the log key of an error.
+	keyError = "error"
 )
 
 // Errors.
@@ -240,8 +293,19 @@ func New(cfg Config) *Service {
 	return &Service{cfg: cfg}
 }
 
-// Begin makes a new app's secret. It replaces a secret that waits to be
-// confirmed.
+// Available reports whether accounts can add an authenticator app. An app's
+// secret needs the seal key.
+//
+// Returns:
+//   - bool: true with a seal key.
+func (s *Service) Available() bool {
+	return s.cfg.Keys != nil
+}
+
+// Begin returns the secret of an app to add. A secret made in the last 10
+// minutes that waits to be confirmed comes back. A reload or a mistyped code
+// then keeps the app the user already scanned. Otherwise it makes a new
+// secret in place of an older one.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -256,10 +320,20 @@ func (s *Service) Begin(ctx context.Context, subject, account string) (Enrollmen
 		return Enrollment{}, ErrNoKey
 	}
 
-	key := totp.NewSecret()
+	key, err := s.waiting(ctx, subject)
+	if err != nil {
+		return Enrollment{}, err
+	}
+
+	if key != "" {
+		return Enrollment{Secret: key, URI: secret.Secret(totp.URI(key, issuer, account))}, nil
+	}
+
+	key = totp.NewSecret()
+
 	sealed, keyID := s.cfg.Keys.Seal(key, sealLabel+subject)
 
-	err := s.cfg.Store.PutPendingTOTP(ctx, &store.TOTPFactor{
+	err = s.cfg.Store.PutPendingTOTP(ctx, &store.TOTPFactor{
 		Created: s.cfg.Now(), Confirmed: time.Time{}, LastUsed: time.Time{}, Subject: subject, KeyID: keyID,
 		SealedSecret: sealed, LastStep: 0,
 	})
@@ -311,6 +385,8 @@ func (s *Service) Confirm(ctx context.Context, subject, typed string) ([]secret.
 		return nil, wrap(err)
 	}
 
+	s.audit(ctx, subject, actionAppAdded, subject)
+
 	return codes, nil
 }
 
@@ -340,6 +416,8 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, subject string) ([]secre
 		return nil, wrap(err)
 	}
 
+	s.audit(ctx, subject, actionCodesMade, subject)
+
 	return codes, nil
 }
 
@@ -347,12 +425,20 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, subject string) ([]secre
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who removes them.
 //   - subject: the account's user.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Service) Remove(ctx context.Context, subject string) error {
-	return wrap(s.cfg.Store.DeleteSecondFactors(ctx, subject))
+func (s *Service) Remove(ctx context.Context, actor, subject string) error {
+	err := s.cfg.Store.DeleteSecondFactors(ctx, subject)
+	if err != nil {
+		return wrap(err)
+	}
+
+	s.audit(ctx, actor, actionRemoved, subject)
+
+	return nil
 }
 
 // Start encrypts each app's secret again under the current seal key. A key
@@ -450,6 +536,8 @@ func (s *Service) Verify(ctx context.Context, subject, typed string) (Used, erro
 			return "", ErrCode
 		}
 
+		s.audit(ctx, subject, actionCodeUsed, subject)
+
 		return UsedRecoveryCode, nil
 	}
 
@@ -477,6 +565,22 @@ func (s *Service) Verify(ctx context.Context, subject, typed string) (Used, erro
 	}
 
 	return UsedApp, nil
+}
+
+// audit records an event. It logs a failure.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: who acted.
+//   - action: what they did.
+//   - subject: the account it concerns.
+func (s *Service) audit(ctx context.Context, actor, action, subject string) {
+	err := s.cfg.Audit.Audit(ctx, store.Event{
+		Time: s.cfg.Now(), ID: 0, Actor: actor, Action: action, Server: "", Detail: subject,
+	})
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
+	}
 }
 
 // check matches a code against an app's secret. It refuses a step the app
@@ -509,6 +613,34 @@ func (s *Service) check(factor *store.TOTPFactor, typed string) (uint64, error) 
 	}
 
 	return step, nil
+}
+
+// waiting returns the secret of an app that waits to be confirmed. It
+// returns one made less than 10 minutes ago only.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the account's user.
+//
+// Returns:
+//   - secret.Secret: the secret, or "" for none.
+//   - error: a failed query, or a secret that does not decrypt.
+func (s *Service) waiting(ctx context.Context, subject string) (secret.Secret, error) {
+	factor, found, err := s.cfg.Store.TOTP(ctx, subject)
+	if err != nil {
+		return "", wrap(err)
+	}
+
+	if !found || !factor.Confirmed.IsZero() || s.cfg.Now().Sub(factor.Created) >= reuseFor {
+		return "", nil
+	}
+
+	key, err := s.cfg.Keys.Open(factor.KeyID, factor.SealedSecret, sealLabel+subject)
+	if err != nil {
+		return "", fmt.Errorf("factors: decrypt the authenticator app: %w", err)
+	}
+
+	return key, nil
 }
 
 // hashOf returns the SHA-256 of a recovery code. Case, spaces, and dashes are

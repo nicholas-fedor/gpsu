@@ -41,7 +41,7 @@ const defaultProvider = "single sign-on"
 const refusedMessage = "Wrong username or password."
 
 // passwordSignIn checks a local account's username and password. A match
-// signs in. A refusal draws the page again with the username kept.
+// goes on to the second factor or signs in. A refusal draws the page again with the username kept.
 //
 // Parameters:
 //   - c: the request, with its CSRF token.
@@ -61,7 +61,7 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 	case errors.As(err, &throttled):
 		s.deps.Log.Warn(c.Context(), "Sign-in throttled",
 			keyUser, s.loggedName(c.Context(), username), keyAddress, c.IP())
-		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(throttled.Wait.Seconds()))))
+		setRetryAfter(c, throttled.Wait)
 
 		return s.drawSignIn(c, fiber.StatusTooManyRequests, &layout.SignInPage{
 			Error: "", Wait: waitText(throttled.Wait), Username: username, Next: next, CSRFToken: "", Provider: "",
@@ -80,7 +80,7 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 	default:
 	}
 
-	return s.signIn(c, &identity, next)
+	return s.continueLocal(c, &identity, next)
 }
 
 // signInPage draws the sign-in page. A browser already signed in goes on.
@@ -154,6 +154,15 @@ func (s *Authn) loggedName(ctx context.Context, username string) string {
 	}
 
 	return username
+}
+
+// setRetryAfter tells a throttled client how many whole seconds to wait.
+//
+// Parameters:
+//   - c: the request.
+//   - wait: the wait.
+func setRetryAfter(c fiber.Ctx, wait time.Duration) {
+	c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(wait.Seconds()))))
 }
 
 // waitText says how long a throttled username waits. It counts in whole

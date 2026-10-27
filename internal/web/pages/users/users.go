@@ -16,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -356,7 +357,7 @@ func (s *Page) row(
 
 	email := user.Email
 	if kind != usersUI.KindProvider {
-		email = "local account · " + strings.TrimPrefix(user.Subject, auth.LocalPrefix)
+		email = "local account · " + accounts.Username(user.Subject)
 	}
 
 	lastSeen := seen(user.LastSeen, preferences)

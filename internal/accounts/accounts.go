@@ -189,6 +189,9 @@ type Config struct {
 	// Owners says who owns gpsu, or is nil without a store.
 	Owners Owners
 
+	// Factors checks second factors, or is nil without them.
+	Factors Factors
+
 	// Log records a failure to write the audit log, or is nil.
 	Log Logger
 
@@ -206,6 +209,9 @@ type Service struct {
 
 	// owners says who owns gpsu, or is nil.
 	owners Owners
+
+	// factors checks second factors, or is nil.
+	factors Factors
 
 	// log records a failure to write the audit log, or is nil.
 	log Logger
@@ -275,9 +281,10 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
-		hashing: make(chan struct{}, concurrentHashes),
-		now:     now, standIn: standIn,
+		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, factors: cfg.Factors, log: cfg.Log,
+		throttle: newThrottle(),
+		hashing:  make(chan struct{}, concurrentHashes),
+		now:      now, standIn: standIn,
 	}, nil
 }
 
@@ -305,6 +312,17 @@ func CheckUsername(username string) error {
 //   - string: the subject.
 func Subject(username string) string {
 	return auth.LocalPrefix + username
+}
+
+// Username returns a local account's username from its subject.
+//
+// Parameters:
+//   - subject: the account's subject.
+//
+// Returns:
+//   - string: the username.
+func Username(subject string) string {
+	return strings.TrimPrefix(subject, auth.LocalPrefix)
 }
 
 // Error describes the wait.
@@ -347,7 +365,8 @@ func (s *Service) Known(ctx context.Context, username string) bool {
 }
 
 // SignIn checks a username and password against the accounts that have a
-// password.
+// password. A right password clears the username's failures unless a code
+// follows. Retyping it then never resets the count of wrong codes.
 //
 // Parameters:
 //   - ctx: cancellation while waiting to compute the hash.
@@ -392,7 +411,14 @@ func (s *Service) SignIn(ctx context.Context, username string, typed secret.Secr
 		return auth.Identity{}, ErrRefused
 	}
 
-	s.throttle.forget(name)
+	next, err := s.NextStep(ctx, identity.Subject)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+
+	if next != StepCode {
+		s.throttle.forget(name)
+	}
 
 	identity.IssuedAt = s.now()
 

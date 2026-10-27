@@ -58,7 +58,7 @@ func TestLimitsRoutes(t *testing.T) {
 	t.Parallel()
 
 	h, limits := limitsHarness(t, auth.RoleAdmin)
-	set := signin.Limits{IdleTimeout: 2 * time.Hour, Failures: 3}
+	set := signin.Limits{IdleTimeout: 2 * time.Hour, Failures: 3, RequireSecondFactor: true}
 	limits.EXPECT().Set(mock.Anything).Return(set, nil)
 	limits.EXPECT().Limits(mock.Anything).Return(signin.Defaults(), nil)
 	limits.EXPECT().Save(mock.Anything, "admin", &set).Return(nil).Once()
@@ -68,10 +68,11 @@ func TestLimitsRoutes(t *testing.T) {
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/sign-in-limits", "")
 	assert.Equal(t, http.StatusOK, code)
-	assert.JSONEq(t, `{"set":{"idleTimeout":"2h","failures":3},"inForce":{"idleTimeout":"12h",
+	assert.JSONEq(t, `{"set":{"idleTimeout":"2h","failures":3,"requireSecondFactor":true},"inForce":{"idleTimeout":"12h",
 		"sessionLength":"168h","firstWait":"30s","longestWait":"15m","failures":5}}`, body)
 
-	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/sign-in-limits", `{"idleTimeout":"2h","failures":3}`)
+	code, _ = h.do(t, http.MethodPut, "/api/v1/settings/sign-in-limits",
+		`{"idleTimeout":"2h","failures":3,"requireSecondFactor":true}`)
 	assert.Equal(t, http.StatusOK, code)
 
 	code, body = h.do(t, http.MethodPut, "/api/v1/settings/sign-in-limits", `{"idleTimeout":"1m"}`)

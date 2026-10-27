@@ -70,6 +70,9 @@ type SignInLimits struct {
 
 	// Failures are the fields that slow failed sign-ins.
 	Failures []TextField
+
+	// RequireSecondFactor makes every local account set up a second factor.
+	RequireSecondFactor bool
 }
 
 // TextField is one labeled text input with its helper text.

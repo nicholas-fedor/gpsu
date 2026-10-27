@@ -48,6 +48,22 @@ func TestWait(t *testing.T) {
 	assert.Equal(t, 15*time.Minute, limits.Wait(1000), "a long run of failures stops at the longest wait")
 }
 
+// TestText covers limits as text and back. Unset limits stay unset. The
+// second-factor switch survives the round trip.
+func TestText(t *testing.T) {
+	t.Parallel()
+
+	set := Limits{IdleTimeout: 2 * time.Hour, Failures: 3, RequireSecondFactor: true}
+
+	text := set.Text()
+	assert.Equal(t, Text{IdleTimeout: "2h", Failures: "3", RequireSecondFactor: true}, text)
+
+	back, err := text.Limits()
+	require.NoError(t, err)
+	assert.Equal(t, set, back)
+	assert.False(t, Defaults().RequireSecondFactor, "a second factor is required of admins only by default")
+}
+
 // TestCheck covers the bounds. Unset limits take their defaults and pass.
 // A value outside its bounds is refused with what to fix. So is a session
 // shorter than the idle timeout and a longest wait shorter than the first.

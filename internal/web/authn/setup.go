@@ -35,7 +35,8 @@ var setupRefusals = []struct {
 	{err: password.ErrTooLong, message: "Use at most " + strconv.Itoa(password.MaxLength) + " characters."},
 }
 
-// completeSetup sets a password through a setup link and signs the user in.
+// completeSetup sets a password through a setup link. It then goes on to the
+// second factor or signs the user in.
 // A password the form refuses draws the page again with the reason.
 //
 // Parameters:
@@ -63,7 +64,7 @@ func (s *Authn) completeSetup(c fiber.Ctx) error {
 		return fmt.Errorf("set up an account: %w", err)
 	}
 
-	return s.signIn(c, &identity, defaultNext)
+	return s.continueLocal(c, &identity, defaultNext)
 }
 
 // setupPage draws the page a setup link opens. A link that no longer works

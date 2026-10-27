@@ -79,6 +79,9 @@ type SignInLimits struct {
 
 	// Failures are the failed sign-ins in a row before a wait.
 	Failures int `json:"failures,omitempty"`
+
+	// RequireSecondFactor makes every local account set up a second factor.
+	RequireSecondFactor bool `json:"requireSecondFactor,omitempty"`
 }
 
 // SignInLimitsView is what an admin set and what is in force.
@@ -185,7 +188,7 @@ func (s *API) resetLimits(c fiber.Ctx) error {
 func limitsFrom(body *SignInLimits) (signin.Limits, error) {
 	text := signin.Text{
 		IdleTimeout: body.IdleTimeout, SessionLength: body.SessionLength, Failures: "", FirstWait: body.FirstWait,
-		LongestWait: body.LongestWait,
+		LongestWait: body.LongestWait, RequireSecondFactor: body.RequireSecondFactor,
 	}
 
 	if body.Failures != 0 {
@@ -207,6 +210,6 @@ func limitsJSON(limits *signin.Limits) SignInLimits {
 
 	return SignInLimits{
 		IdleTimeout: text.IdleTimeout, SessionLength: text.SessionLength, FirstWait: text.FirstWait,
-		LongestWait: text.LongestWait, Failures: limits.Failures,
+		LongestWait: text.LongestWait, Failures: limits.Failures, RequireSecondFactor: limits.RequireSecondFactor,
 	}
 }

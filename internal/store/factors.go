@@ -54,6 +54,12 @@ const secondFactorsSchema = 2
 // totpColumns are a TOTP factor's columns in scanTOTP's order.
 const totpColumns = "subject, key_id, sealed_secret, last_step, created_ms, confirmed_ms, last_used_ms"
 
+// deleteSecondFactors are the statements that delete an account's
+// authenticator app and recovery codes. Each takes the account's subject.
+var deleteSecondFactors = []string{
+	"DELETE FROM totp_factors WHERE subject = $1", "DELETE FROM recovery_codes WHERE subject = $1",
+}
+
 // ErrConfirmed reports a new authenticator app for an account that has one.
 var ErrConfirmed = errors.New("store: the account already has an authenticator app")
 
@@ -100,9 +106,7 @@ func (s *Store) ConfirmTOTP(ctx context.Context, subject string, step uint64, at
 //   - error: a failed statement.
 func (s *Store) DeleteSecondFactors(ctx context.Context, subject string) error {
 	return s.inTx(ctx, "delete second factors", func(tx *sql.Tx) error {
-		for _, statement := range []string{
-			"DELETE FROM totp_factors WHERE subject = $1", "DELETE FROM recovery_codes WHERE subject = $1",
-		} {
+		for _, statement := range deleteSecondFactors {
 			err := s.exec(ctx, tx, statement, subject)
 			if err != nil {
 				return err

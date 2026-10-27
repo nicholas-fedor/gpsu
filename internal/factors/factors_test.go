@@ -4,6 +4,7 @@
 package factors
 
 import (
+	"context"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,12 @@ type fixture struct {
 	// now is the clock.
 	now time.Time
 }
+
+// quietLog drops what the service logs.
+type quietLog struct{}
+
+// Warn drops the message.
+func (quietLog) Warn(context.Context, string, ...any) {}
 
 // keyOf returns a seal key from a letter.
 //
@@ -87,7 +94,9 @@ func newFixture(t *testing.T) *fixture {
 // Returns:
 //   - *Service: the service.
 func (f *fixture) with(keys *seal.Keyring) *Service {
-	return New(Config{Store: f.store, Keys: keys, Now: func() time.Time { return f.now }})
+	return New(Config{
+		Store: f.store, Audit: f.store, Keys: keys, Log: quietLog{}, Now: func() time.Time { return f.now },
+	})
 }
 
 // codeNow returns the app's code at the fixture's time.
@@ -105,6 +114,29 @@ func (f *fixture) codeNow(t *testing.T, key secret.Secret) string {
 	require.NoError(t, err)
 
 	return code
+}
+
+// events returns the latest audit events, newest first, as "action actor
+// detail".
+//
+// Parameters:
+//   - t: the test.
+//   - limit: how many.
+//
+// Returns:
+//   - []string: the events.
+func (f *fixture) events(t *testing.T, limit int) []string {
+	t.Helper()
+
+	events, err := f.store.Events(t.Context(), limit)
+	require.NoError(t, err)
+
+	lines := make([]string, 0, len(events))
+	for _, event := range events {
+		lines = append(lines, event.Action+" "+event.Actor+" "+event.Detail)
+	}
+
+	return lines
 }
 
 // enroll adds an app and returns its secret and recovery codes.
@@ -170,10 +202,49 @@ func TestEnroll(t *testing.T) {
 	_, err = fix.service.Confirm(t.Context(), subject, fix.codeNow(t, enrollment.Secret))
 	require.ErrorIs(t, err, ErrNotPending)
 
-	require.NoError(t, fix.service.Remove(t.Context(), subject))
+	require.NoError(t, fix.service.Remove(t.Context(), "local:admin", subject))
 
 	_, err = fix.service.Begin(t.Context(), subject, "nick")
 	require.NoError(t, err, "a removed app can be added again")
+
+	assert.Equal(t, []string{
+		"second-factors-removed local:admin " + subject, "authenticator-app-added " + subject + " " + subject,
+	}, fix.events(t, 2))
+}
+
+// TestBeginReuses covers a secret that waits. Begin returns it for 10
+// minutes. A reload then keeps the app the user scanned. After that, Begin
+// makes a new one.
+func TestBeginReuses(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+
+	first, err := fix.service.Begin(t.Context(), subject, "nick")
+	require.NoError(t, err)
+
+	fix.now = fix.now.Add(9 * time.Minute)
+
+	again, err := fix.service.Begin(t.Context(), subject, "nick")
+	require.NoError(t, err)
+	assert.Equal(t, first.Secret, again.Secret)
+	assert.Equal(t, first.URI, again.URI)
+
+	fix.now = fix.now.Add(time.Minute)
+
+	fresh, err := fix.service.Begin(t.Context(), subject, "nick")
+	require.NoError(t, err)
+	assert.NotEqual(t, first.Secret, fresh.Secret)
+}
+
+// TestAvailable covers whether accounts can add an app. That needs a seal
+// key.
+func TestAvailable(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	assert.True(t, fix.service.Available())
+	assert.False(t, fix.with(nil).Available())
 }
 
 // TestVerify covers signing in with a second factor. A code from the app
@@ -208,6 +279,7 @@ func TestVerify(t *testing.T) {
 
 	_, err = fix.service.Verify(t.Context(), subject, codes[3].Reveal())
 	require.ErrorIs(t, err, ErrCode, "a recovery code works once")
+	assert.Equal(t, []string{"recovery-code-used " + subject + " " + subject}, fix.events(t, 1))
 
 	_, err = fix.service.Verify(t.Context(), subject, "123456")
 	require.ErrorIs(t, err, ErrCode)
@@ -233,6 +305,7 @@ func TestNewRecoveryCodes(t *testing.T) {
 	fresh, err := fix.service.NewRecoveryCodes(t.Context(), subject)
 	require.NoError(t, err)
 	assert.Len(t, fresh, 10)
+	assert.Equal(t, []string{"recovery-codes-made " + subject + " " + subject}, fix.events(t, 1))
 
 	_, err = fix.service.Verify(t.Context(), subject, old[0].Reveal())
 	require.ErrorIs(t, err, ErrCode)

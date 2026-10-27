@@ -398,7 +398,7 @@ func (s *Service) ResetLink(ctx context.Context, actor, subject string) (Link, e
 		return Link{}, wrap(err)
 	}
 
-	s.audit(ctx, actor, actionLinkMade, strings.TrimPrefix(subject, auth.LocalPrefix))
+	s.audit(ctx, actor, actionLinkMade, Username(subject))
 
 	return link, nil
 }

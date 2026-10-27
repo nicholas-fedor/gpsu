@@ -136,8 +136,8 @@ func TestOwnerStaysAdmin(t *testing.T) {
 }
 
 // TestRestoreOwner covers restoring the owner's access after a change made
-// outside gpsu. Only the owner is restored. An owner without a local account
-// is refused.
+// outside gpsu. Only the owner is restored. Their authenticator app and
+// recovery codes go. An owner without a local account is refused.
 func TestRestoreOwner(t *testing.T) {
 	t.Parallel()
 
@@ -154,6 +154,11 @@ func TestRestoreOwner(t *testing.T) {
 
 			require.NoError(t, store.exec(t.Context(), store.db,
 				"UPDATE users SET disabled = TRUE, role_override = 'viewer' WHERE subject = $1", "local:nick"))
+			require.NoError(t, store.PutPendingTOTP(t.Context(), &TOTPFactor{
+				Created: now, Confirmed: time.Time{}, LastUsed: time.Time{}, Subject: "local:nick", KeyID: "k",
+				SealedSecret: []byte("s"), LastStep: 0,
+			}))
+			require.NoError(t, store.ConfirmTOTP(t.Context(), "local:nick", 1, now, [][]byte{[]byte("a")}))
 
 			require.ErrorIs(t, store.RestoreOwner(t.Context(), "local:sam"), ErrNotOwner)
 			require.NoError(t, store.RestoreOwner(t.Context(), "local:nick"))
@@ -163,6 +168,14 @@ func TestRestoreOwner(t *testing.T) {
 			require.True(t, found)
 			assert.False(t, user.Disabled)
 			assert.Equal(t, "admin", user.RoleOverride)
+
+			_, found, err = store.TOTP(t.Context(), "local:nick")
+			require.NoError(t, err)
+			assert.False(t, found, "the owner adds a new app")
+
+			left, err := store.RecoveryCodesLeft(t.Context(), "local:nick")
+			require.NoError(t, err)
+			assert.Zero(t, left)
 
 			require.NoError(t, store.exec(t.Context(), store.db,
 				"DELETE FROM setup_links WHERE subject = $1", "local:nick"))

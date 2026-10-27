@@ -32,6 +32,10 @@ type Limits struct {
 	// Failures are how many failed sign-ins in a row a username may make
 	// before it waits.
 	Failures int
+
+	// RequireSecondFactor makes every local account set up a second factor.
+	// Admins with a local password need one either way.
+	RequireSecondFactor bool
 }
 
 // Text is the limits as typed and as the settings table keeps them. An
@@ -51,6 +55,9 @@ type Text struct {
 
 	// LongestWait is the longest wait.
 	LongestWait string `json:"longestWait,omitempty"`
+
+	// RequireSecondFactor makes every local account set up a second factor.
+	RequireSecondFactor bool `json:"requireSecondFactor,omitempty"`
 }
 
 // Default limits.
@@ -112,7 +119,7 @@ var ErrInvalid = errors.New("signin: invalid limits")
 func Defaults() Limits {
 	return Limits{
 		IdleTimeout: defaultIdleTimeout, SessionLength: defaultSessionLength, FirstWait: defaultFirstWait,
-		LongestWait: defaultLongestWait, Failures: defaultFailures,
+		LongestWait: defaultLongestWait, Failures: defaultFailures, RequireSecondFactor: false,
 	}
 }
 
@@ -155,6 +162,7 @@ func (l Limits) Text() Text {
 	return Text{
 		IdleTimeout: duration(l.IdleTimeout), SessionLength: duration(l.SessionLength), Failures: failures,
 		FirstWait: duration(l.FirstWait), LongestWait: duration(l.LongestWait),
+		RequireSecondFactor: l.RequireSecondFactor,
 	}
 }
 
@@ -248,7 +256,10 @@ func (l Limits) withDefaults() Limits {
 //   - Limits: the limits.
 //   - error: [ErrInvalid] naming the value that does not read.
 func (t Text) Limits() (Limits, error) {
-	limits := Limits{IdleTimeout: 0, SessionLength: 0, FirstWait: 0, LongestWait: 0, Failures: 0}
+	limits := Limits{
+		IdleTimeout: 0, SessionLength: 0, FirstWait: 0, LongestWait: 0, Failures: 0,
+		RequireSecondFactor: t.RequireSecondFactor,
+	}
 
 	for _, field := range []struct {
 		target *time.Duration

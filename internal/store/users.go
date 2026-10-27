@@ -88,6 +88,19 @@ var (
 	ErrLastAdmin = errors.New("store: the change would leave no enabled admin")
 )
 
+// Role returns the user's role. An admin's choice in gpsu wins over the
+// role their groups give.
+//
+// Returns:
+//   - string: the role, or "" for none.
+func (u *User) Role() string {
+	if u.RoleOverride != "" {
+		return u.RoleOverride
+	}
+
+	return u.GroupRole
+}
+
 // ChangeUser applies an admin's change to a user. It refuses a change that
 // would leave no enabled admin where there was one.
 //

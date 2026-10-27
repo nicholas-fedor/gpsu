@@ -30,14 +30,15 @@ func TestSignInPage(t *testing.T) {
 	assert.NotContains(t, html, "Sign-in limits", "without limits there is no card")
 
 	view.Limits = &SignInLimits{
-		Sessions: []TextField{{Key: "idleTimeout", Label: "Idle timeout", Value: "2h", Help: "Default: 12h."}},
-		Failures: []TextField{{Key: "failures", Label: "Failures before a wait", Value: "", Help: "Default: 5."}},
+		Sessions:            []TextField{{Key: "idleTimeout", Label: "Idle timeout", Value: "2h", Help: "Default: 12h."}},
+		Failures:            []TextField{{Key: "failures", Label: "Failures before a wait", Value: "", Help: "Default: 5."}},
+		RequireSecondFactor: true,
 	}
 
 	html = uitest.Render(t, SignInPage(view))
 	for _, part := range []string{
 		`action="/settings/sign-in/limits"`, `name="idleTimeout" value="2h"`, "Default: 12h.",
-		`name="failures" value="" placeholder=""`,
+		`name="failures" value="" placeholder=""`, `name="requireSecondFactor" value="on" checked`,
 	} {
 		assert.Contains(t, html, part)
 	}

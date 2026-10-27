@@ -99,6 +99,10 @@ type Deps struct {
 	// local accounts.
 	Owner authn.Owner
 
+	// Factors adds authenticator apps to local accounts, or is nil without
+	// them.
+	Factors authn.Factors
+
 	// Charts serves chartable series and their readings.
 	Charts rest.Charts
 
@@ -339,7 +343,8 @@ func (s *App) routes() {
 	)
 
 	signIn := authn.New(authn.Deps{
-		Auth: s.deps.Auth, Local: s.deps.Local, Owner: s.deps.Owner, Users: s.deps.Users, Audit: s.deps.History,
+		Auth: s.deps.Auth, Local: s.deps.Local, Owner: s.deps.Owner, Factors: s.deps.Factors, Users: s.deps.Users,
+		Audit:    s.deps.History,
 		Sessions: s.deps.Sessions, Log: s.deps.Log, PublicURL: s.deps.PublicURL,
 	})
 

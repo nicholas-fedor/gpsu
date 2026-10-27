@@ -186,8 +186,9 @@ func (s *Store) Owner(ctx context.Context) (string, error) {
 	return s.ownerIn(ctx, s.db)
 }
 
-// RestoreOwner enables the owner and gives them the admin role. It repairs
-// an owner who lost access through a change made outside gpsu.
+// RestoreOwner enables the owner and gives them the admin role. It deletes
+// their authenticator app and recovery codes. It repairs an owner who lost
+// access through a change made outside gpsu or a lost app.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -225,7 +226,18 @@ func (s *Store) RestoreOwner(ctx context.Context, subject string) error {
 			return ErrOwnerTarget
 		}
 
-		return s.exec(ctx, tx, "UPDATE users SET disabled = FALSE, role_override = 'admin' WHERE subject = $1", subject)
+		statements := append([]string{
+			"UPDATE users SET disabled = FALSE, role_override = 'admin' WHERE subject = $1",
+		}, deleteSecondFactors...)
+
+		for _, statement := range statements {
+			err = s.exec(ctx, tx, statement, subject)
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 }
 
