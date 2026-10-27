@@ -143,7 +143,7 @@ const ConfigSnippet = `seal:
 notifications:
   targets:
     - name: phone
-      urlFile: /run/secrets/gotify
+      urlFile: /run/secrets/notify-url
       minSeverity: warning`
 
 // Severities are the minimum severities a target can have.

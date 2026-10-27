@@ -16,11 +16,11 @@ import (
 // reach.
 type NotificationSettings struct {
 	// AllowPrivateNetworks lets targets reach private addresses such as a
-	// Gotify server on the local network. It defaults to true. Loopback and
+	// self-hosted service on the local network. It defaults to true. Loopback and
 	// link-local addresses are always refused.
 	AllowPrivateNetworks *bool `json:"allowPrivateNetworks,omitempty" yaml:"allowPrivateNetworks,omitempty"`
 
-	// Services are the shoutrrr services targets may use such as gotify. Empty
+	// Services are the shoutrrr services targets may use by URL scheme. Empty
 	// allows every service.
 	Services []string `json:"services,omitempty" yaml:"services,omitempty"`
 

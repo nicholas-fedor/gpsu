@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package notify tells people what gpsu's servers are doing through
-// shoutrrr. Gotify is the main target. Any service shoutrrr supports works.
+// shoutrrr. Any service shoutrrr supports works.
 //
 // A [Watch] reads each control tick's sample and turns changes into events.
 // It reports a handoff to the iDRAC and sensors that cannot be read. It also

@@ -24,10 +24,9 @@ profiling:
 #   openssl rand -base64 48 > testing/dev/secrets/seal-key
 seal:
   keyFile: /run/secrets/seal-key
-# Notifications are optional. Put the Gotify URL in secrets/gotify-url and
-# add it to compose.yaml's secrets. One example URL is
-# gotify://gotify.lan/<token>?useheader=yes.
+# Notifications are optional. Put a shoutrrr service URL in
+# secrets/notify-url and add it to compose.yaml's secrets.
 # notifications:
 #   targets:
 #     - name: phone
-#       urlFile: /run/secrets/gotify-url
+#       urlFile: /run/secrets/notify-url

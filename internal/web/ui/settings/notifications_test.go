@@ -47,7 +47,7 @@ func TestNotificationsPage(t *testing.T) {
 		">Config<", ">Enter URL again<", "Web UI · off", `href="/settings/notifications?edit=t1"`,
 		`action="/settings/notifications/config-phone/test"`, `href="/older"`, "phone sent · team failed",
 		`popovertarget="reasons-n1"`, "Edit target · team", `formaction="/settings/notifications/t1/test"`,
-		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`, "/run/secrets/gotify\n      minSeverity: warning",
+		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`, "/run/secrets/notify-url\n      minSeverity: warning",
 		"A scheduled backup fails", "Add target",
 	} {
 		assert.Contains(t, html, part)
@@ -72,7 +72,7 @@ func TestNotificationsPageStates(t *testing.T) {
 
 	html := uitest.Render(t, NotificationsPage(adding))
 	assert.Contains(t, html, `action="/settings/notifications"`)
-	assert.Contains(t, html, "gotify://host/token?useheader=yes")
+	assert.Contains(t, html, "The shoutrrr URL of the service to notify.")
 	assert.Contains(t, html, `role="alertdialog"`)
 	assert.Contains(t, html, `action="/settings/notifications/t1/delete"`)
 	assert.NotContains(t, html, "Send test")

@@ -224,11 +224,9 @@ templ editor(edit Editor, csrf string) {
 					name="url"
 					autocomplete="off"
 					required?={ !edit.HasURL }
-					if !edit.HasURL {
-						placeholder="gotify://host/token?useheader=yes"
-					}
 					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
 				/>
+				<span class="text-xs text-text-muted">The shoutrrr URL of the service to notify.</span>
 				if edit.HasURL {
 					<span class="text-xs text-text-muted">A URL is saved. Enter a new one to replace it.</span>
 				}
