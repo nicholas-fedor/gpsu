@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Run gpsu beside your current fan control and then let it take over
+description: Replace the iDRAC's automatic fan control with gpsu
 weight: 1
 type: docs
 cascade:

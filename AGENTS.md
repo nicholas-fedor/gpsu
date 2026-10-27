@@ -88,7 +88,18 @@ No Markdown file is hard-wrapped. Every paragraph and list item is one line. Cod
 
 `docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. Each top-level section is a navbar entry with its own sidebar. A section without a page of its own sets `layout: redirect` to send readers to its first page. Navbar entries and page titles use title case. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
 
-The pages hold what the README describes and more. A change to behavior or settings updates the matching page. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a configuration key or a `GPSU_` variable appears on no page.
+The site describes all of gpsu's behavior and settings. The README is a short landing page that links to it. Never add behavior or settings detail to the README. A change to behavior or settings updates the matching page.
+
+Pages are built to scan, never to read as prose. `docs/content/configuration/servers.md` is the model.
+
+- Open with one or two sentences. Then use headings.
+- Put settings, values, commands, and comparisons in tables.
+- Put procedures in Hextra's `{{% steps %}}` shortcode.
+- Put caveats in GitHub-style alerts such as `> [!WARNING]`.
+- Put rules and edge cases in short bullet lists.
+- Keep a paragraph to three sentences at most.
+
+`CONTRIBUTING.md` is the contributor guide for people. A change to the workflow it describes updates it too. That covers the tasks, the tools, the test tiers, and the development stack. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a configuration key or a `GPSU_` variable appears on no page.
 
 ## Dependencies
 

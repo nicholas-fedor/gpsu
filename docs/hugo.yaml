@@ -6,9 +6,6 @@ baseURL: https://gpsu.nickfedor.com/
 locale: en-us
 title: gpsu
 
-# https://gohugo.io/getting-started/configuration/#ignorelogs
-ignoreLogs: ["warning-goldmark-raw-html"]
-
 # The site has no tags or categories. Their empty listing pages are not built.
 # https://gohugo.io/configuration/all/#disablekinds
 disableKinds: ["taxonomy", "term"]
@@ -16,7 +13,14 @@ disableKinds: ["taxonomy", "term"]
 # Code blocks carry Chroma's classes instead of inline colors. The theme's
 # stylesheet then colors them from gpsu's tokens in both modes.
 # https://gohugo.io/configuration/markup/#highlight
+#
+# Hextra's shortcodes such as steps emit HTML into the Markdown they wrap.
+# Goldmark drops that HTML unless unsafe rendering is on. This is Hextra's own
+# default: https://imfing.github.io/hextra/docs/guide/markdown/#configuration
 markup:
+  goldmark:
+    renderer:
+      unsafe: true
   highlight:
     noClasses: false
 

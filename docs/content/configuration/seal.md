@@ -1,18 +1,77 @@
 ---
-title: Sealed Secrets
-description: The key that seals the secrets gpsu keeps in its database
+title: Seal Key
+description: The key that encrypts the secrets gpsu keeps in its database
 weight: 6
 ---
 
-gpsu keeps some secrets in its database. Each server's iDRAC password is one. Notification targets added in the web UI are others. gpsu seals each one with a key from the `seal` block. A copy of the database then holds no usable credential. Without a key, a server can only name its password in [Vault](/configuration/vault/).
+gpsu encrypts the secrets in its database with the key the `seal` block names. A copy of the database is useless without that key.
 
-```yaml
+| Encrypted secret | Set in |
+| --- | --- |
+| Each server's iDRAC password | [Servers](/configuration/servers/#passwords) |
+| Notification target URLs added in the web UI | [Notifications](/configuration/notifications/#targets-in-the-web-ui) |
+| The identity provider's client secret | [Sign-In and the API](/configuration/sign-in/#identity-provider) |
+
+Without a seal key:
+
+- server passwords must come from [Vault](/configuration/vault/)
+- the identity provider's client secret must come from Vault
+- admins can't add or change notification targets in the web UI
+
+## Set the key
+
+```yaml {filename="config.yaml"}
 seal:
   keyFile: /run/secrets/gpsu-seal-key
 ```
 
-`keyFile` names a file that holds the key. `keyVault` names a key in [Vault](/configuration/vault/) instead. The key needs at least 32 random characters. `openssl rand -base64 48` makes a suitable key.
+| Setting | Reads the key from |
+| --- | --- |
+| `keyFile` | A file that holds the key |
+| `keyVault` | A key in [Vault](/configuration/vault/) |
 
-To rotate the key, put the new one in `keyFile` and list the old one under `previousKeyFiles`. List an old key in Vault under `previousKeyVault` instead. gpsu seals each secret again under the new key when it starts. A secret whose key is gone cannot be opened. It must be entered again.
+The key needs at least 32 random characters. Make one with:
 
-Keep the key apart from the database and its backups. Anyone with both can open every sealed secret.
+```bash
+openssl rand -base64 48
+```
+
+> [!WARNING]
+> Keep the key apart from the database and its backups. Anyone with both can decrypt every secret.
+
+## Rotate the key
+
+{{% steps %}}
+
+### Add the new key
+
+Put the new key in `keyFile` or `keyVault`.
+
+### Keep the old key as a previous key
+
+Add the old key to `previousKeyFiles` or `previousKeyVault`. Both take a list:
+
+```yaml {filename="config.yaml"}
+seal:
+  keyFile: /run/secrets/gpsu-seal-key-2
+  previousKeyFiles:
+    - /run/secrets/gpsu-seal-key
+```
+
+### Restart gpsu
+
+At startup, gpsu encrypts each secret again with the new key.
+
+{{% /steps %}}
+
+After the restart, you can remove the previous key. Backups made before the rotation still need it to restore passwords.
+
+## Lost keys
+
+gpsu can't decrypt a secret whose key is gone. Enter that secret again where you first set it:
+
+| Secret | Enter it again with |
+| --- | --- |
+| A server's iDRAC password | `gpsu server edit r730xd --password` or **Settings › Servers** |
+| A notification target URL | **Settings › Notifications** |
+| The identity provider's client secret | **Settings › Sign-in** or `gpsu provider set` |

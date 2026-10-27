@@ -1,38 +1,86 @@
 ---
 title: How It Works
-description: The control loop and the safety rules around it
+description: How gpsu sets fan speeds and when it hands off to the iDRAC
 weight: 2
 ---
 
-gpsu runs one controller per server. Each controller keeps one IPMI session open to its iDRAC. Every tick it reads the sensors and decides a speed. It then sends that speed.
+gpsu runs fan control for each server separately. It keeps one IPMI session open to each iDRAC. At every reading it takes the three steps below.
 
-## Each tick
+## At each reading
 
-1. **Read.** gpsu reads the selected CPU temperatures, the inlet and exhaust temperatures, every fan's speed, and the DCMI power reading. The default interval of 5 seconds matches how often an iDRAC8 refreshes its CPU temperatures and fan speeds. An iDRAC now and then flags a reading unavailable for a moment. gpsu reads such a sensor once more half a second later before it gives up on it.
-2. **Decide.** The policy combines the CPU temperatures into one. A template's aggregate is the hottest CPU or the average. It adds an offset for a warm inlet. The result is the control temperature. The curve maps it to a fan speed. With hysteresis, the curve waits for the control temperature to move more than that many degrees.
-3. **Govern.** The hard limits keep the speed between the minimum and the maximum. A rise takes effect at once. A fall is limited per minute. gpsu sends the same command again every minute. An iDRAC that reset and took the fans back then gets them handed over again.
+{{% steps %}}
 
-## When gpsu hands control back
+### Read
 
-gpsu hands the fans to the iDRAC whenever it cannot trust what it reads:
+gpsu reads these sensors over IPMI:
 
-- The sensors fail to read.
-- No CPU temperature reads.
-- A policy that requires the inlet temperature cannot read it.
-- gpsu stops. It stops its controllers first. It then hands every server back and closes the sessions last.
+| Sensor | Used for |
+| --- | --- |
+| CPU temperatures | The control temperature (see the next step) |
+| Inlet temperature | A warm-air offset and a temperature limit |
+| Exhaust temperature | A temperature limit |
+| Fan speeds | Charts and metrics |
+| Power draw (DCMI) | Charts, metrics, and learning |
 
-A temperature past its limit is different. The iDRAC's own algorithm can run the fans slower than gpsu would. A temperature at its limit therefore runs the fans at the configured maximum at once. [Hard limits](/configuration/limits/) describes when that maximum hands off.
+gpsu takes a reading every 5 seconds by default. That matches how often an iDRAC8 refreshes its CPU temperatures and fan speeds.
 
-After a handoff or a maximum speed, the curve takes over again once the hold has passed and the control temperature is a margin below its limit.
+### Decide
+
+1. gpsu combines the CPU temperatures into one. The server's template chooses the hottest CPU or the average.
+2. It adds an offset when the inlet air is warm. The result is the **control temperature**.
+3. The curve maps the control temperature to a fan speed.
+
+Hysteresis steadies the fans. With a hysteresis of 1 degree, the curve follows the control temperature only after it moves more than 1 degree.
+
+### Limit
+
+gpsu applies the [hard limits](/configuration/limits/) before it sends the speed:
+
+- The speed stays between the minimum and the maximum.
+- The speed rises at once.
+- The speed falls by at most a set percentage each minute.
+
+gpsu also resends the current speed every minute. If an iDRAC resets and takes back the fans, gpsu takes them over again.
+
+{{% /steps %}}
+
+## When gpsu hands off to the iDRAC
+
+gpsu hands off the fans to the iDRAC in these cases:
+
+| Case | Detail |
+| --- | --- |
+| gpsu can't read the sensors | An iDRAC sometimes marks a sensor unavailable for a moment. gpsu retries once after half a second before it hands off. |
+| No CPU temperature can be read | gpsu has no control temperature to work from. |
+| The inlet temperature can't be read | This applies only to templates that use the inlet temperature. |
+| gpsu stops | gpsu stops fan control first. Then it hands off every server's fans. It closes the IPMI sessions last. |
+
+### At a temperature limit
+
+A temperature past its limit doesn't hand off at once. The iDRAC's own algorithm can run the fans slower than gpsu's maximum. gpsu therefore runs the fans at the configured maximum first.
+
+[Hard limits](/configuration/limits/#at-a-temperature-limit) explains when gpsu then hands off to the iDRAC.
+
+After a handoff or a run at the maximum speed, the curve takes over again once both of these are true:
+
+- The [hold time](/configuration/limits/) has passed.
+- The control temperature has fallen a set margin below its limit.
 
 ## Logins and sessions
 
-An iDRAC holds only a few sessions. gpsu keeps one per server. A failed login closes whatever it opened.
+| Rule | Why |
+| --- | --- |
+| One session per server | An iDRAC allows only a few open sessions. |
+| A failed login closes whatever it opened | A session left open takes one of those few slots. |
+| gpsu waits after a refused login | An iDRAC can block an address after a few failed logins. The wait starts at 1 minute and doubles up to 16 minutes. |
+| gpsu reads the password again at every login | A rotated password needs no restart. |
+| gpsu falls back to the last password the iDRAC accepted | The fans stay under gpsu's control after a session ends. gpsu must always be able to log in again to hand them off. |
 
-An iDRAC can block an address after a few failed logins. After a refused login, gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. gpsu reads the password again at every login. A rotated password therefore needs no restart. gpsu also keeps the last password the iDRAC accepted. Manual fan mode outlives a session. gpsu must always be able to log in again to hand control back.
-
-gpsu's logs never carry handshake material. They show each IPMI exchange by its command, completion code, length, and timing only.
+> [!NOTE]
+> gpsu never logs passwords, keys, or other login secrets. For each IPMI exchange it logs only the command, completion code, length, and timing.
 
 ## What gpsu keeps
 
-gpsu records every tick's readings and decisions in a database. The web UI charts them. Learning reads them to propose quieter curves. [Storage and backups](/configuration/storage/) covers retention.
+gpsu stores every reading and the speed it chose. The web UI charts them. [Learning](/configuration/learning/) uses them to tune each curve.
+
+[Storage and Backups](/configuration/storage/) explains how long gpsu keeps them.

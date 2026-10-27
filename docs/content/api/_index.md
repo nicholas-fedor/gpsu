@@ -7,72 +7,163 @@ cascade:
   type: docs
 ---
 
-The `api` block serves the JSON API under `/api/v1` beside the web UI. [Sign-in and the API](/configuration/sign-in/) shows how to turn it on.
+gpsu serves a JSON API under `/api/v1` at the same address as the web UI. The `api` block in the configuration file turns both on. [Sign-In and the API](/configuration/sign-in/) describes it.
 
 ## Authentication
 
-A request carries a browser session or a bearer token. The bearer token is an identity provider's access token from the [command line's sign-in](/usage/command-line/#signing-in) or a personal API token. A change made with a browser session also needs the session's CSRF token. Every request is checked against the caller's role and capabilities. The API therefore refuses whatever the web UI hides.
+| Credential | Source |
+| --- | --- |
+| Browser session | Browser sign-in |
+| Identity provider access token (bearer) | [`gpsu login`](/usage/command-line/#sign-in) |
+| Personal API token (bearer) | **My account** |
+
+- A browser session also needs its CSRF token to make changes.
+- A caller can do through the API only what their role and capabilities allow in the web UI.
 
 ## Routes
 
-The API serves these routes under `/api/v1`:
+Paths are relative to `/api/v1`.
+
+| Route | Serves | Who |
+| --- | --- | --- |
+| `/me` | The signed-in user and their role | Anyone signed in |
+| `/servers`, `/servers/{name}` | Each server's state | Anyone signed in |
+| `/servers/{name}/history` | A server's readings over a time range. The default range is the last hour. | Anyone signed in |
+| `/servers/{name}/series` | The series a server can chart | Anyone signed in |
+| `/readings?series=1,2&from=…&to=…&points=300` | Readings for the series you name | Anyone signed in |
+| `/events` | The live event stream | Anyone signed in |
+| `/dashboards` | The dashboards the caller may see | Anyone signed in |
+| `/users` | Every user | Admins |
+| `/users/{subject}` | One user. `me` stands for the caller. | That user and admins |
+| `/access` | Each role's capabilities | Admins |
+| `/provider` | The identity provider | Admins |
+| `/settings/servers` | Each server's settings | Admins |
+| `/settings/dashboards` | Which built-in dashboards appear and the default start page | Admins |
+| `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
+| `/audit` | The audit log | Admins |
+
+### User routes
+
+Each user has these routes under `/users/{subject}`:
 
 | Route | Serves |
-|---|---|
-| `/me` | The caller |
-| `/servers` and `/servers/{name}` | Each server's state |
-| `/servers/{name}/history` | A server's readings over a span that defaults to the last hour |
-| `/servers/{name}/series` | The series a server can chart |
-| `/readings?series=1,2&from=…&to=…&points=300` | Readings of chosen series |
-| `/events` | The live event stream |
-| `/dashboards` | The dashboards a user may see |
-| `/access` | Each role's capabilities for admins |
-| `/settings/servers` | Each server's settings for admins |
-| `/settings/dashboards` | Which built-in dashboards everyone sees and where they start for admins |
-| `/notifications` | The notification targets for admins when the notifications block is set |
-| `/audit` | The audit log for admins |
-| `/users` | Every user for admins |
-| `/users/{subject}` | One user where `me` stands for the caller |
+| --- | --- |
+| `logins` | The user's logins |
+| `sign-out` | Signs the user out everywhere |
+| `tokens` | The user's personal API tokens |
+| `preferences` | Themes, temperature unit, time zone, start page, default chart range, and live updates |
 
-Each user also has `logins`, `sign-out`, `preferences`, and `tokens` routes under `/users/{subject}`. Preferences hold the user's display choices such as the themes, the temperature unit, and the time zone. They also pick the start dashboard, the default chart range, and live updates. Only that user sees them.
+Only that user can read or change their preferences.
 
-`GET` and `PUT /api/v1/settings/dashboards` read and replace how the site offers dashboards, such as `{"hidden": ["default-7d"], "start": ""}`. `hidden` names the built-in dashboards no one sees: `default-1h`, `default-6h`, `default`, and `default-7d`. `start` names the dashboard everyone starts on. It is empty for the last 24 hours. It may also name a shared dashboard.
+### Dashboard settings
+
+`GET /api/v1/settings/dashboards` reads the dashboard settings. `PUT` replaces them with a body like this:
+
+```json
+{"hidden": ["default-7d"], "start": ""}
+```
+
+| Field | Values |
+| --- | --- |
+| `hidden` | Built-in dashboards to hide. The IDs are `default-1h`, `default-6h`, `default` (24 hours), and `default-7d`. At least one must stay visible. |
+| `start` | The default start page. Empty means the 24-hour built-in dashboard. It can also name a shared dashboard. A user's own start page takes precedence. |
 
 ## Overrides
 
-An operator can override a server with `PUT /api/v1/servers/{name}/override`. A fixed speed sends `{"kind": "fixed", "percent": 40, "duration": "2h"}`. Handing control to the iDRAC sends `{"kind": "auto", "duration": "30m"}`. `DELETE` ends an override early. An admin can also let viewers hand a server to the iDRAC. The Overview can hand every server to the iDRAC at once. That lasts an hour unless an admin picks another duration.
+Operators and admins can set overrides. Admins can also let viewers hand off to the iDRAC. [Overrides](/usage/overrides/) describes each kind.
 
-The API serves the override choices at `GET /api/v1/overrides`. `POST /api/v1/servers/hand-all` hands every server to the iDRAC.
+| Request | Body | Effect |
+| --- | --- | --- |
+| `PUT /api/v1/servers/{name}/override` | `{"kind": "fixed", "percent": 40, "duration": "2h"}` | Holds a fixed speed |
+| `PUT /api/v1/servers/{name}/override` | `{"kind": "auto", "duration": "30m"}` | Hands off the fans to the iDRAC |
+| `DELETE /api/v1/servers/{name}/override` | | Ends the override early |
+| `POST /api/v1/servers/hand-all` | | Hands off every server's fans to the iDRAC for the **Hand off all duration** |
+| `GET /api/v1/overrides` | | Lists the durations an override can use, its default, and its longest |
 
 ## Curves
 
-Each server's curve has a history of revisions. Its template's curve is where it starts.
+Anyone signed in can read a curve. Only admins can change one.
 
-| Request | Who | What it does |
-|---|---|---|
-| `GET /api/v1/servers/{name}/curve` | Anyone signed in | The curve the server runs, its template's curve, and its revisions |
-| `PUT /api/v1/servers/{name}/curve` | Admins | Saves `{"curve": [...], "reason": "..."}` as a new revision and runs it |
-| `POST /api/v1/servers/{name}/curve/rollback` | Admins | Runs `{"revision": 12}` or the template's curve for `0` |
-| `PUT` and `DELETE /api/v1/servers/{name}/curve/pin` | Admins | `PUT` pins the curve so learning leaves it alone and `DELETE` unpins it |
-| `PUT` and `DELETE /api/v1/servers/{name}/curve/learning` | Admins | Turns learning on or off for the server |
+| Request | Body | Effect |
+| --- | --- | --- |
+| `GET /api/v1/servers/{name}/curve` | | The running curve, the template curve, and the revisions |
+| `PUT /api/v1/servers/{name}/curve` | `{"curve": [...], "reason": "..."}` | Saves a new revision and runs it |
+| `POST /api/v1/servers/{name}/curve/rollback` | `{"revision": 12}` | Runs that revision. Revision `0` runs the template curve. |
+| `PUT /api/v1/servers/{name}/curve/pin` | | Pins the curve. Learning can't change a pinned curve. |
+| `DELETE /api/v1/servers/{name}/curve/pin` | | Unpins it |
+| `PUT /api/v1/servers/{name}/curve/learning` | | Turns learning on |
+| `DELETE /api/v1/servers/{name}/curve/learning` | | Turns learning off |
 
 ## Servers
 
-Admins manage the servers gpsu controls under `/api/v1/settings/servers`. Each change reaches the server's controller at once. A personal API token may make these changes. A read-only one may only list them.
+Admins manage servers under `/api/v1/settings/servers`. Each change reaches the server's fan control at once.
 
-| Request | What it does |
-|---|---|
-| `GET /api/v1/settings/servers` | Lists every server's settings with whether it runs and why it did not start |
-| `POST /api/v1/settings/servers` | Adds a server and starts its controller |
+A read-only API token can only read these routes.
+
+| Request | Effect |
+| --- | --- |
+| `GET /api/v1/settings/servers` | Lists each server's settings and whether its fan control is running. A server that didn't start includes the reason. |
+| `POST /api/v1/settings/servers` | Adds a server and starts fan control for it |
 | `GET /api/v1/settings/servers/{name}` | Shows one server's settings |
-| `PUT /api/v1/settings/servers/{name}` | Replaces a server's settings and restarts its controller |
-| `DELETE /api/v1/settings/servers/{name}` | Hands the server's fans back to the iDRAC and removes it |
-| `POST /api/v1/settings/servers/{name}/test` | Reads the server's BMC and marks the sensors gpsu reads |
+| `PUT /api/v1/settings/servers/{name}` | Replaces a server's settings and restarts its fan control |
+| `DELETE /api/v1/settings/servers/{name}` | Hands off the server's fans to the iDRAC and removes it |
+| `POST /api/v1/settings/servers/{name}/test` | Reads the server's sensors from its iDRAC and marks the ones gpsu uses |
 
-A change sends `{"settings": {...}, "password": "..."}`. The settings are those on the [Servers](/configuration/servers/) page. gpsu seals the password in its database. A server whose settings name `passwordVault` sends no password. A change without one keeps the sealed password. No answer holds a password. A server's name stays as it was added.
+`POST` and `PUT` take a body like this:
 
-A test runs over the server's own session with its BMC. It opens no second session. It logs in no more often than the controller may. A server that waits after a refused login answers `503` with the time it may try again. A server that does not run answers `409` with the reason.
+```json
+{"settings": {...}, "password": "..."}
+```
+
+- `settings` holds the fields the [Servers](/configuration/servers/) page describes.
+- gpsu stores `password` encrypted with the seal key.
+- Leave out `password` when `settings` names `passwordVault`.
+- A `PUT` without `password` keeps the stored password.
+- Responses never include a password.
+- A server's name can't change.
+
+### Test responses
+
+A test uses the iDRAC session that fan control already holds. It never opens a second session. It also respects the wait after a refused login.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The test ran. The body lists the sensors. |
+| `409` | Fan control isn't running for the server. The body gives the reason. |
+| `503` | The server is waiting after a refused login. The body says when gpsu will try again. |
 
 ## Notifications
 
-Admins list targets with `GET /api/v1/notifications` and add one with `POST`. One example body is `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one. An empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent. The newest comes first. Each shows what became of it at each target. The outcomes are sent, failed with the target's reason, held by the rate limit, and dropped. `?before=` pages back from a time. `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
+Admins manage notification targets under `/api/v1/notifications`. Each target is one Shoutrrr URL. Changes need a browser session.
+
+| Request | Effect |
+| --- | --- |
+| `GET /api/v1/notifications` | Lists targets |
+| `POST /api/v1/notifications` | Adds a target |
+| `PATCH /api/v1/notifications/{id}` | Changes a target. An empty `url` keeps the current one. |
+| `DELETE /api/v1/notifications/{id}` | Removes a target |
+| `POST /api/v1/notifications/{id}/test` | Sends a test notification. Each target allows one test every 10 seconds. |
+| `GET /api/v1/notifications/history` | Lists sent notifications, newest first |
+
+A target looks like this:
+
+```json
+{"name": "phone", "url": "<Shoutrrr URL>", "minSeverity": "warning", "enabled": true}
+```
+
+### History
+
+Each history entry has an `outcome` for every target:
+
+| `outcome` | Meaning |
+| --- | --- |
+| `pending` | The notification is queued for the target. |
+| `sent` | The target accepted it. |
+| `failed` | The target refused it or didn't answer. `reason` says why. |
+| `held` | The target's rate limit delayed it. |
+| `dropped` | The target's queue was full. |
+
+- `?before=` returns entries older than a time.
+- `?limit=` sets the page size.
+
+gpsu keeps history as long as it keeps five-minute reading summaries. [Storage and Backups](/configuration/storage/) sets that retention. History never stores a target's URL.

@@ -1,95 +1,201 @@
 ---
 title: Servers
-description: Each iDRAC gpsu controls and the template that picks its fan speed
+description: Add and change the servers gpsu runs fan control for
 weight: 1
 ---
 
-gpsu keeps the servers it controls in its database. The configuration file holds none. An admin adds, changes, and removes them in the [web UI](/usage/web-ui/#servers) under Settings › Servers. The `gpsu server` command and the [API](/api/#servers) do the same. Each change reaches the server's controller at once. gpsu needs no restart.
+Servers live in gpsu's database. Admins manage them from any of these:
 
-Managing servers needs the `api` block from [Sign-in and the API](/configuration/sign-in/). It also needs a place for each server's password. That is the `seal` block from [Sealed Secrets](/configuration/seal/) or the `vault` block from [Secrets in Vault](/configuration/vault/).
+| Interface | Where |
+| --- | --- |
+| Web UI | [**Settings › Servers**](/usage/web-ui/#servers) |
+| CLI | [`gpsu server`](/usage/cli-reference/server/) |
+| API | [`/api/v1/settings/servers`](/api/#servers) |
 
-## Adding a server
+Changes apply at once without a restart.
 
-Sign the command line in as an admin first. `gpsu login` signs in through the identity provider. A personal API token from My account in `$GPSU_TOKEN` works too. That suits local accounts.
+> [!NOTE]
+> Managing servers needs the `api` block from [Sign-In and the API](/configuration/sign-in/). It also needs one place to keep iDRAC passwords:
+>
+> - the `seal` block from [Seal Key](/configuration/seal/), or
+> - the `vault` block from [Secrets in Vault](/configuration/vault/).
+
+## Add a server
+
+{{% steps %}}
+
+### Sign in as an admin
+
+With an identity provider, run `gpsu login`. With a local account, use a personal API token from **My account**:
+
+```bash
+export GPSU_SERVER=https://gpsu.example.com GPSU_TOKEN=gpsu_...
+```
+
+### Add the server
 
 ```bash
 gpsu server add r730xd --host idrac.example --username gpsu --template balanced
 ```
 
-gpsu asks for the iDRAC password twice without showing it. Piped input is read instead. gpsu seals the password in its database. No flag takes a password. It would otherwise stay in the shell's history.
+Pick a template from [Templates](#templates). gpsu prompts for the iDRAC password twice. You can also pipe it in from a file:
 
 ```bash
 gpsu server add r730xd --host idrac.example --username gpsu --template balanced < idrac-password
 ```
 
-`gpsu server list` shows each server and whether its controller runs. A server that did not start says why. `gpsu server test r730xd` reads the iDRAC over the controller's own session. It shows the firmware and every sensor. The temperatures gpsu reads show their role.
+> [!TIP]
+> No flag takes a password as its value. That keeps passwords out of your shell history.
+
+### Check the server
+
+```bash
+gpsu server list         # each server and whether its fan control runs
+gpsu server test r730xd  # the firmware and every sensor
+```
+
+`list` says why fan control didn't start. `test` shows the role of each sensor gpsu reads.
+
+{{% /steps %}}
+
+## Change or remove a server
+
+| Command | Effect |
+| --- | --- |
+| `gpsu server show r730xd` | Lists every setting, its flag, and whether it's at its default |
+| `gpsu server edit r730xd --hysteresis 1` | Changes only the settings you name |
+| `gpsu server edit r730xd --min-percent default` | Returns a setting to its default |
+| `gpsu server remove r730xd` | Hands off the fans to the iDRAC and removes the server |
+
+- Saving an edit restarts fan control for that server. Its fans run in iDRAC auto for a moment.
+- An edit with an invalid value changes nothing.
+- A removed server's readings stay until [retention](/configuration/storage/#retention) removes them. Its curve revisions stay in the database.
 
 ## Settings
 
-| Setting | Flag | Purpose |
-|---|---|---|
-| `name` | The argument | The server's name in the web UI, the API, logs, and metrics. It has lowercase letters, digits, dots, dashes, and underscores. It stays as it was added. |
-| `host` | `--host` | The iDRAC's address with an optional port |
-| `username` | `--username` | The iDRAC user |
-| `template` | `--template` | A built-in policy |
-| `passwordVault` | `--password-vault PATH#KEY` | A key in Vault that holds the password in place of a sealed one |
-| `hysteresis` | `--hysteresis` | Degrees the control temperature must move before the curve follows it. It applies over the template's own. |
-| `privilege` | `--privilege` | The iDRAC privilege to log in with: `user`, `operator`, or the default `administrator` |
-| `observe` | `--observe` | Decide and record fan speeds without sending them |
-| `interval` | `--interval` | The time between control ticks with a default of `5s` |
-| `timeout` | `--timeout` | The longest one exchange with the iDRAC may take with a default of `2s` |
-| `cipherSuites` | `--cipher-suites` | The IPMI cipher suites to propose in order of preference with a default of `17,3` |
-| `pcieCooling` | `--pcie-cooling` | The iDRAC's cooling response to third-party PCIe cards: `enabled`, `disabled`, or left alone by default |
-| `limits` | `--min-percent` and others | Overrides of the [hard limits](/configuration/limits/) field by field |
-| `sensors` | `--cpu-sensor`, `--inlet-sensor`, `--exhaust-sensor` | The temperature sensors to read in place of the defaults |
-
-The first column names each setting in the [API](/api/#servers). `gpsu server show` lists every setting of a server with its flag. It says which ones are at their default. A setting with a default returns to it with the value `default`:
-
-```bash
-gpsu server show r730xd
-gpsu server edit r730xd --hysteresis 1 --min-percent 15
-gpsu server edit r730xd --min-percent default
-```
-
-`gpsu server edit` changes only what its flags name. The old controller hands the fans back to the iDRAC before the new one starts. Settings gpsu would refuse change nothing. `gpsu server remove` hands the fans back to the iDRAC and removes the server. Its readings and curves stay until they age out.
-
-## Passwords
-
-A server's password is sealed in gpsu's database or named in Vault. `--password-vault gpsu/r730xd#password` names the key `password` of the secret `gpsu/r730xd`. Its mount is `secret`. `--password-vault kv:gpsu/r730xd#password` names the mount `kv` instead.
-
-`gpsu server edit r730xd --password` asks for a new password and seals it. A password in Vault rotates in Vault. gpsu reads it again at every login. A rotation therefore reaches the next login without a restart.
-
-After the iDRAC refuses a login, gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. That keeps gpsu clear of the iDRAC's lockout after repeated failed logins. gpsu also keeps the last password the iDRAC accepted. It falls back to that password when Vault cannot be reached. It also tries it once when the iDRAC refuses a new password. A password can change before the iDRAC's does.
+| API field | Flag | Default | Description |
+| --- | --- | --- | --- |
+| `name` | First argument | | Lowercase letters, digits, `.`, `-`, and `_`. It can't change after you add the server. |
+| `host` | `--host` | | The iDRAC's address, with an optional port |
+| `username` | `--username` | | The iDRAC user |
+| `template` | `--template` | | The template the server's curve starts from. See [Templates](#templates). |
+| `passwordVault` | `--password-vault` | | A key in Vault that holds the password. See [Passwords](#passwords). |
+| `hysteresis` | `--hysteresis` | From the template | How many degrees the control temperature must change before the fan speed follows |
+| `privilege` | `--privilege` | `administrator` | The IPMI privilege gpsu logs in with: `user`, `operator`, or `administrator`. Below `administrator` needs observe mode. |
+| `observe` | `--observe` | Disabled | Records the fan speed gpsu would set without sending it. See [Observe mode](#observe-mode). |
+| `interval` | `--interval` | `5s` | How long gpsu waits between readings |
+| `timeout` | `--timeout` | `2s` | How long one exchange with the iDRAC may take |
+| `cipherSuites` | `--cipher-suites` | `17,3` | The IPMI cipher suites gpsu offers, in order of preference |
+| `pcieCooling` | `--pcie-cooling` | `unchanged` | What the iDRAC does for unrecognized PCIe cards. See [Third-party PCIe cooling](#third-party-pcie-cooling). |
+| `limits` | `--min-percent` and others | | The fan speed bounds. See [Hard Limits](/configuration/limits/). |
+| `sensors` | `--cpu-sensor` and others | | The sensors gpsu reads. See [Sensors](#sensors). |
 
 ## Templates
 
-| Template | CPU temperature | Fans at maximum from | Hysteresis | Suits |
-|---|---|---|---|---|
-| `quiet` | Hottest CPU | 85 °C, an inlet of 35 °C, or an exhaust of 70 °C | 1 °C | Silence with the CPUs running warm |
-| `balanced` | Hottest CPU | 85 °C, an inlet of 35 °C, or an exhaust of 70 °C | 1 °C | Noise and temperature traded evenly |
-| `performance` | Hottest CPU | 85 °C, an inlet of 35 °C, or an exhaust of 70 °C | 1 °C | Cool CPUs at the cost of noise |
-| `r730xd-legacy` | Whole-degree average | A control temperature of 75 °C, an inlet of 26 °C, or an exhaust of 65 °C | None | The fan control script many R730xd owners run |
+| Template | Control temperature | Temperature limits | Hysteresis | Best for |
+| --- | --- | --- | --- | --- |
+| `quiet` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | Quiet fans and warmer CPUs |
+| `balanced` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | A balance of noise and temperature |
+| `performance` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | Cool CPUs and louder fans |
+| `r730xd-legacy` | Average of the CPUs, in whole degrees | Control 75 °C, inlet 26 °C, exhaust 65 °C | None | Matching the widely shared R730xd fan script exactly |
 
-`quiet`, `balanced`, and `performance` hand control to the iDRAC when the inlet cannot be read. `r730xd-legacy` reproduces that script exactly. It adds 10 to 20 degrees to the control temperature for a warm inlet. Set `--hysteresis 1` on the server to steady it once you no longer need the exact match.
+- `quiet`, `balanced`, and `performance` differ only in their template curve. See [Curves](/usage/curves/).
+- These three hand off the fans to the iDRAC when the inlet temperature can't be read.
+- A server's curve starts as its template curve.
 
-A template's curve is where a server's curve starts. [Curves](/usage/curves/) shows how to change it.
+`r730xd-legacy` reproduces the script exactly:
+
+| Inlet temperature | Added to the control temperature |
+| --- | --- |
+| Up to 20 °C | Nothing |
+| Over 20 °C, up to 21 °C | 10 °C |
+| Over 21 °C, up to 24 °C | 15 °C |
+| Over 24 °C, up to 26 °C | 20 °C |
+
+When the CPUs differ by more than 15 °C, it uses the hotter CPU in place of the average.
+
+> [!TIP]
+> If you don't need to match the script exactly, set `--hysteresis 1` on an `r730xd-legacy` server. Its fan speed then changes less often.
+
+## Passwords
+
+| Stored as | Set with | Rotate with |
+| --- | --- | --- |
+| Encrypted with the seal key | The prompt on `gpsu server add`, or **Settings › Servers** | `gpsu server edit r730xd --password` |
+| A key in Vault | `--password-vault gpsu/r730xd#password` | A new value in Vault |
+
+gpsu reads a password from Vault at each login. A rotated password takes effect at the next login.
+
+`--password-vault` takes `[MOUNT:]PATH#KEY`. The mount defaults to `secret`. For example, `kv:gpsu/r730xd#password` reads the key `password` of `gpsu/r730xd` in the `kv` mount.
+
+### Refused logins
+
+An iDRAC can block an address after a few failed logins. gpsu backs off to avoid that:
+
+| Refusal | Wait before the next login |
+| --- | --- |
+| First | 1 minute |
+| Each after that | Double the last wait, up to 16 minutes |
+
+### Fallback password
+
+gpsu keeps the last password the iDRAC accepted. It falls back to that password:
+
+- when Vault can't be reached
+- for one login, when the iDRAC refuses a new password
 
 ## Sensors
 
-By default gpsu reads every processor temperature, "Inlet Temp", and "Exhaust Temp". That suits a 13th generation PowerEdge. The sensor flags select others. A selector matches by any of `number`, `name`, `entity`, and `instance`. Every field it sets must match. A CPU selector may match several sensors. `gpsu server test` and `gpsu probe` list each sensor with these fields.
+By default gpsu reads every CPU temperature, `Inlet Temp`, and `Exhaust Temp`. These names match 13th-generation PowerEdge servers. Other generations may need their own selectors.
+
+Change them with selectors:
 
 ```bash
+# Select sensors by field
 gpsu server edit r730xd --cpu-sensor entity=3 --inlet-sensor "name=Inlet Temp" --exhaust-sensor number=1
+# Read no exhaust sensor
 gpsu server edit r730xd --exhaust-sensor none
+# Return to the defaults
 gpsu server edit r730xd --default-sensors
 ```
 
-A selector lists its fields as `key=value` pairs joined by commas. A name comes last and may hold commas of its own. `--cpu-sensor` replaces every CPU selector. Repeat it for several. `none` reads no inlet or exhaust. `--default-sensors` returns every selector to its default. In the API, `sensors` holds `cpus`, `inlet`, and `exhaust`. Each selector there is an object of the same fields such as `{"entity": 3}`.
+| Item | Detail |
+| --- | --- |
+| Fields | `number`, `name`, `entity`, and `instance`, as `key=value` pairs joined by commas |
+| Matching | Every field you set must match. |
+| `name` | Put `name` last. Its value may contain commas. |
+| `--cpu-sensor` | Replaces every CPU selector. Repeat the flag for more than one selector. One selector may match more than one CPU. |
+| `none` | As the value of `--inlet-sensor` or `--exhaust-sensor`, reads no sensor for it |
+| `--default-sensors` | Resets every selector |
+| In the API | `sensors` holds `cpus`, `inlet`, and `exhaust`. Each selector is an object such as `{"entity": 3}`. |
+
+`gpsu server test` and `gpsu probe` list every sensor with these fields.
 
 ## Third-party PCIe cooling
 
-An iDRAC raises fan speeds while it controls the fans and sees a PCIe card it does not know. gpsu leaves that response as the iDRAC has it unless `pcieCooling` says otherwise. With `enabled` or `disabled`, the controller sets it once each time it starts. A server in observe mode never sets it. The iDRAC keeps the setting itself. It therefore still applies after gpsu hands the fans back and after gpsu stops. Turn it off only when every card stays cool with the iDRAC's own fan speeds. Each controller reads the iDRAC's setting as it starts. The server's page under Settings › Servers shows it beside the choice. So do `gpsu server show` and the API's `pcieCooling` beside `running`. A test on Settings › Servers and `gpsu probe` read it again.
+In iDRAC auto, the iDRAC speeds up the fans for any PCIe card it doesn't recognize. `--pcie-cooling` sets whether it does:
+
+| Value | Effect |
+| --- | --- |
+| `unchanged` | gpsu leaves the iDRAC's setting as it is. |
+| `enabled` | gpsu enables the response each time fan control starts. |
+| `disabled` | gpsu disables the response each time fan control starts. |
+
+> [!WARNING]
+> The iDRAC keeps this setting. It still applies after gpsu hands off the fans to the iDRAC or stops. Disable it only if every card stays cool at the iDRAC's own fan speeds.
+
+- A server in observe mode never changes it.
+- The current value shows in **Settings › Servers**, in `gpsu server show`, and in the API's `pcieCooling`.
+- **Test** in **Settings › Servers** and `gpsu probe` both read the current value from the iDRAC.
 
 ## Observe mode
 
-`--observe` on a server or `gpsu serve --observe` decides and records a speed every tick without sending any fan command. gpsu can then run beside another fan controller for comparison. A server in observe mode needs only the User privilege. Set `--privilege user` for it. Such a server also needs `--observe` in its own settings. gpsu refuses it otherwise. `gpsu serve --observe` alone is not enough. The server would not start once gpsu runs without the flag.
+In observe mode gpsu decides and records a fan speed at every reading. It sends no fan command. The iDRAC keeps running the fans.
+
+| Set with | Applies to |
+| --- | --- |
+| `--observe` on a server | That server |
+| `gpsu serve --observe` | Every server |
+
+> [!IMPORTANT]
+> A server whose `privilege` is `user` or `operator` can't send fan commands. Set `--observe` on that server itself. If it relies on `gpsu serve --observe`, it won't start once gpsu runs without that flag.

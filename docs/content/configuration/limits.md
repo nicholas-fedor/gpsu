@@ -1,30 +1,55 @@
 ---
 title: Hard Limits
-description: The limits around every fan speed and what happens at a temperature limit
+description: The bounds on every fan speed and what happens when a temperature reaches its limit
 weight: 2
 ---
 
-The hard limits come from each server's settings only. Learning never changes them. Neither does a curve or an override. Each server overrides them limit by limit with `gpsu server edit`. The value `default` returns a limit to its default:
+Hard limits bound every fan speed gpsu sets. Admins set them in each server's settings. Learning, curves, and overrides never change them.
+
+## Settings
+
+| Setting | Flag | Default | Description |
+| --- | --- | --- | --- |
+| `minPercent` | `--min-percent` | `10` | The slowest fan speed gpsu sets, in percent |
+| `maxPercent` | `--max-percent` | `100` | The fastest fan speed gpsu sets, in percent |
+| `maxFallPerMinute` | `--max-fall-per-minute` | `30` | The most the fan speed may drop in one minute, in percentage points. Rises are never limited. |
+| `reassertEvery` | `--reassert-every` | `1m` | How often gpsu sends the current fan speed again, even when it hasn't changed |
+| `handoffHold` | `--handoff-hold` | `2m` | The shortest time the fans stay at the maximum, or in iDRAC auto, after a temperature limit |
+| `handoffAfter` | `--handoff-after` | `1m` | How long the fans run at a `maxPercent` below 100 before gpsu hands off to the iDRAC if the temperature keeps rising. `0s` hands off at once. |
+| `returnMargin` | `--return-margin` | `3` | How far below its limit, in °C, the temperature must fall before the curve takes over again |
+
+Each limit has its own flag. `default` returns a limit to its default value:
 
 ```bash
 gpsu server edit r730xd --min-percent 15 --max-fall-per-minute 20
 gpsu server edit r730xd --min-percent default
 ```
 
-| Limit | Flag | Default | Purpose |
-|---|---|---|---|
-| `minPercent` | `--min-percent` | `10` | The slowest fan speed gpsu sets |
-| `maxPercent` | `--max-percent` | `100` | The fastest fan speed gpsu sets |
-| `maxFallPerMinute` | `--max-fall-per-minute` | `30` | The most the fan speed falls in a minute in percent. Rises are never limited. |
-| `reassertEvery` | `--reassert-every` | `1m` | How often gpsu sends the current command again |
-| `handoffHold` | `--handoff-hold` | `2m` | The least time control stays with the iDRAC or the fans stay at their maximum |
-| `handoffAfter` | `--handoff-after` | `1m` | How long the fans run below 100 % at their maximum before a temperature still rising goes to the iDRAC. `0s` hands off at once. |
-| `returnMargin` | `--return-margin` | `3` | How many degrees below its limit the control temperature must fall before the curve takes over again |
-
 ## At a temperature limit
 
-The policy sets limits for the control temperature, the inlet, and the exhaust. A temperature at its limit runs the fans at `maxPercent` at once. The fans stay at the maximum at least for `handoffHold`. The curve takes over again once the control temperature is `returnMargin` below its limit.
+Each server's template sets temperature limits for the control temperature, the inlet, and the exhaust. [Templates](/configuration/servers/#templates) lists them. Admins can't change them. When any one reaches its limit:
 
-The iDRAC's own algorithm can run the fans slower than gpsu's maximum. That is why gpsu tries the maximum first. With `maxPercent` at 100 a temperature never goes to the iDRAC. The iDRAC cannot run the fans faster. The CPUs still slow themselves down at their own limit. With a lower `maxPercent`, a temperature further past its limit after `handoffAfter` at the maximum goes to the iDRAC.
+{{% steps %}}
 
-A failed or missing reading still hands off at once.
+### The fans go to the maximum
+
+gpsu runs the fans at `maxPercent` at once. They stay there for at least `handoffHold`.
+
+### gpsu hands off to the iDRAC if the temperature keeps rising
+
+This happens only when `maxPercent` is below 100. If the temperature keeps rising after `handoffAfter` at the maximum, gpsu hands off the fans to the iDRAC.
+
+### The curve takes over again
+
+Once the temperature is `returnMargin` below its limit and `handoffHold` has passed, gpsu follows the curve again.
+
+{{% /steps %}}
+
+> [!NOTE]
+> gpsu runs the fans at its maximum first because the iDRAC's own algorithm can run them slower. With `maxPercent` at 100, gpsu never hands off for temperature. The iDRAC can't run the fans any faster.
+
+Past their own limit, the CPUs also slow themselves down.
+
+## When a reading fails
+
+A failed or missing reading is different. gpsu hands off the fans to the iDRAC at once.

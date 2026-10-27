@@ -1,55 +1,94 @@
 ---
 title: Quick Start
-description: Watch a server in observe mode and then let gpsu control its fans
+description: Replace the iDRAC's automatic fan control with gpsu
 weight: 1
 ---
 
-> [!WARNING]
-> gpsu is in early development. Run it in observe mode beside your existing fan control until you trust it.
+By default the iDRAC runs a PowerEdge server's fans. This guide sets up gpsu and hands it a server's fans.
 
-[Install gpsu](/installation/) and check that it reaches your iDRAC first.
+Before you start:
 
-Only one program may control a server's fans at a time. Start gpsu in observe mode beside your current fan control. It then decides and records a speed every tick but sends no fan command.
+- [Install gpsu](/installation/).
+- [Prepare the iDRAC](/installation/requirements/). Turn on IPMI over LAN and create an iDRAC user for gpsu with the Administrator privilege.
 
-## Write a configuration file
+## Set up gpsu
 
-`gpsu serve` reads `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another file. It turns on the web UI and the API. It also names a key that seals each server's iDRAC password in gpsu's database:
+{{% steps %}}
 
-```yaml
+### Write a configuration file
+
+`gpsu serve` reads `/etc/gpsu/config.yaml` by default. To use another file, pass `--config` or set `GPSU_CONFIG`.
+
+This minimal file turns on the web UI and sets the seal key that encrypts iDRAC passwords:
+
+```yaml {filename="config.yaml"}
 api:
   publicURL: http://127.0.0.1:8080
 seal:
   keyFile: /run/secrets/gpsu-seal-key
 ```
 
-`openssl rand -base64 48` makes a seal key. [Sign-in and the API](/configuration/sign-in/) shows how to sign in through an identity provider too.
+Create the seal key at the path in `keyFile`:
 
-## Add a server
+```bash
+openssl rand -base64 48 > /run/secrets/gpsu-seal-key
+```
 
-Start gpsu:
+> [!WARNING]
+> Back up the seal key. Without it, gpsu can't decrypt the stored iDRAC passwords. See [Seal Key](/configuration/seal/).
+
+To also sign in through an identity provider, see [Sign-In and the API](/configuration/sign-in/).
+
+### Start gpsu
 
 ```bash
 gpsu serve
 ```
 
-gpsu prints a setup code in its log at its first start. Open the web UI and choose Set up gpsu. Enter the code with a username and password for yourself. That makes you the admin who owns gpsu and signs you in. Make a personal API token on My account. Then add the server from a terminal. gpsu asks for its iDRAC password:
+On its first start, gpsu writes a setup code to its log. Each restart replaces the code until setup is done.
+
+### Set up the owner account
+
+1. Open `http://127.0.0.1:8080` and choose **Set up gpsu**.
+2. Enter the setup code. Then choose your username and password.
+3. On **My account**, create an API token. The next step uses it.
+
+Your account now owns gpsu and has the admin role.
+
+{{% /steps %}}
+
+## Add a server
+
+{{% steps %}}
+
+### Add it
 
 ```bash
 export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...
-gpsu server add r730xd --host idrac.example --username gpsu --template balanced --privilege user --observe
+gpsu server add r730xd --host idrac.example --username gpsu --template balanced
+```
+
+`gpsu server add` prompts for the iDRAC password. `--template` sets the starting curve. [Templates](/configuration/servers/#templates) lists the others.
+
+gpsu takes over the fans at its first reading. You don't need to restart gpsu.
+
+### Check it
+
+```bash
 gpsu server test r730xd
 ```
 
-`--template` picks a starting curve. [Servers](/configuration/servers/) lists the templates. `r730xd-legacy` reproduces the fan control script many R730xd owners run. `--observe` keeps the server in observe mode. `--privilege user` lets gpsu's iDRAC user be a User. `gpsu server test` shows the sensors gpsu reads.
+The test shows the iDRAC's firmware and every sensor. It marks the CPU, inlet, and exhaust sensors gpsu uses.
 
-## Observe
+Open the server's page. Its label reads **Curve**, and the charts show the temperatures and fan speeds at each reading.
 
-The web UI and the metrics show what gpsu would have done. Compare its speeds with what your current fan control sets. A handoff gpsu would have made shows as a warning.
+### Tune the curve
 
-## Take over
+If the fans run louder or hotter than you want, [edit the curve](/usage/curves/) or pick another template.
 
-1. Give gpsu's iDRAC user the Administrator privilege.
-2. Stop your current fan control.
-3. Run `gpsu server edit r730xd --privilege administrator --observe=false`.
+{{% /steps %}}
 
-The change restarts the server's controller. It takes the fans at its first tick. gpsu needs no restart. When gpsu stops, it hands the fans back to the iDRAC.
+> [!NOTE]
+> gpsu hands off the fans to the iDRAC whenever it can't read the sensors and whenever it stops. [How It Works](/getting-started/how-it-works/) explains each case.
+
+To give the fans back to the iDRAC for a while, set a **Hand off to iDRAC** [override](/usage/overrides/).

@@ -1,13 +1,53 @@
 ---
 title: Overrides
-description: Hold a fixed speed or hand a server to the iDRAC for a while
+description: Hold a fixed fan speed or hand off to the iDRAC for a set time
 weight: 2
 ---
 
-Operators override a server from its page. A fixed speed holds the fans at one speed. Handing off gives the fans to the iDRAC. Both last for a duration from the list. The admin's default applies when none is picked. An override ends early from the same panel.
+An override takes a server off its curve for a set time. Set one from the server's page, the [command line](/usage/command-line/#change-who-controls-the-fans), or the [API](/api/#overrides).
 
-An admin can also let viewers hand a server to the iDRAC. The Overview can hand every server to the iDRAC at once. That lasts an hour unless an admin picks another duration.
+| Override | Effect |
+| --- | --- |
+| **Fixed speed** | Holds the fans at one speed |
+| **Hand off to iDRAC** | The iDRAC runs the fans |
+| **Hand off all to iDRAC** | Hands off every server's fans to the iDRAC from the Overview |
 
-A fixed speed still stays within the server's hard limits. A temperature past a limit still runs the fans at their maximum. Overrides survive a restart until they expire. The audit log records every change. An override that expires sends a notification.
+- Operators and admins can set overrides.
+- Admins can let viewers hand off to the iDRAC under **Settings › Access**.
+- **Hand off all to iDRAC** lasts for the **Hand off all duration** under **Settings › Defaults**. It's an hour by default.
 
-[Sign-in and the API](/configuration/sign-in/#overrides) shows how to set the longest an override may last.
+## Set an override
+
+{{% steps %}}
+
+### Open the server's page
+
+The override panel is on the server's page.
+
+### Pick the kind
+
+Pick **Fixed speed** and enter a **Fan speed (%)**. Or pick **Hand off to iDRAC**.
+
+### Pick a duration
+
+Choose how long it lasts under **For**. The list starts on the default from **Settings › Defaults**.
+
+### Confirm
+
+Choose **Review override**. Then confirm with **Set override**.
+
+{{% /steps %}}
+
+To end an override early, choose **End override** on the server's page.
+
+## Safety still applies
+
+- A fixed speed stays within the server's [hard limits](/configuration/limits/).
+- If a temperature passes its limit, gpsu still runs the fans at the server's maximum speed.
+
+## Expiry and records
+
+- An override lasts through a gpsu restart. It ends when its duration runs out.
+- gpsu sends a notification when an override expires.
+- The audit log records who set or ended each override.
+- The `overrides` block sets the [longest an override may last](/configuration/sign-in/#overrides).

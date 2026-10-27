@@ -4,40 +4,91 @@ description: Prometheus metrics, health checks, logs, and pprof
 weight: 9
 ---
 
-The `metrics` block sets the listener's address. It defaults to `:9465`. It serves Prometheus metrics at `/metrics`. It also serves liveness at `/healthz` and readiness at `/readyz`. `$GPSU_LOG_LEVEL` sets the log level to `trace`, `debug`, `info`, or `warn`. `debug` adds each control tick. `trace` also adds each IPMI exchange. `$GPSU_LOG_FORMAT` picks `text` or `json` output. Text is colored on a terminal.
+gpsu serves Prometheus metrics and health checks on their own listener.
+
+## Metrics listener
+
+The `metrics` block's `listen` sets the address. It defaults to `:9465`:
+
+```yaml {filename="config.yaml"}
+metrics:
+  listen: ":9465"
+```
+
+| Path | Serves |
+| --- | --- |
+| `/metrics` | Prometheus metrics |
+| `/healthz` | The liveness check |
+| `/readyz` | The readiness check |
+
+`/readyz` fails while any server has gone three intervals, and at least 30 seconds, without a successful reading.
 
 ## Metrics
 
 Every metric carries a `server` label.
 
 | Metric | Labels | Meaning |
-|---|---|---|
-| `gpsu_temperature_celsius` | `role`, `sensor`, `number` | Temperature a selected sensor reads |
-| `gpsu_fan_rpm` | `fan` | Fan speed a fan sensor reads |
-| `gpsu_power_watts` | | System power the DCMI power reading reports |
-| `gpsu_control_temperature_celsius` | | Temperature the policy's curve is read at after aggregation and the inlet offset |
-| `gpsu_policy_percent` | | Fan speed the policy's curve gives before the hard limits |
-| `gpsu_fan_target_percent` | | Fan speed gpsu sets while it controls the fans |
-| `gpsu_mode` | `mode` | 1 for who controls the fans: `manual` for gpsu, `auto` for the iDRAC, or `unknown` |
+| --- | --- | --- |
+| `gpsu_temperature_celsius` | `role`, `sensor`, `number` | The temperature a sensor gpsu reads reports |
+| `gpsu_fan_rpm` | `fan` | The speed a fan sensor reports |
+| `gpsu_power_watts` | | The system power from the DCMI power reading |
+| `gpsu_control_temperature_celsius` | | The control temperature. This is the CPU temperature the template picks plus any inlet offset. |
+| `gpsu_policy_percent` | | The fan speed the curve gives, before the hard limits |
+| `gpsu_fan_target_percent` | | The fan speed gpsu sets while it runs fan control |
+| `gpsu_mode` | `mode` | Who controls the fans. The series whose `mode` matches is 1. `manual` means gpsu, `auto` means iDRAC auto, and `unknown` means gpsu can't tell. |
 | `gpsu_observe` | | 1 when the server is in observe mode |
-| `gpsu_read_errors_total` | | Control ticks whose sensors could not be read |
-| `gpsu_send_errors_total` | | Fan commands the iDRAC did not accept |
-| `gpsu_handoffs_total` | `reason` | Times fan control went to the iDRAC |
-| `gpsu_last_tick_timestamp_seconds` | | When the last control tick ran |
-| `gpsu_last_control_success_timestamp_seconds` | | When a control tick last read the sensors and sent any due command |
-| `gpsu_ipmi_request_duration_seconds` | `command` | Time an IPMI request took including retries and opening a session |
-| `gpsu_ipmi_errors_total` | `command`, `kind` | IPMI requests that got no response or a completion code other than success |
+| `gpsu_read_errors_total` | | Readings that failed because a sensor couldn't be read |
+| `gpsu_send_errors_total` | | Fan commands the iDRAC didn't accept |
+| `gpsu_handoffs_total` | `reason` | Handoffs to the iDRAC. See the reasons below. |
+| `gpsu_last_tick_timestamp_seconds` | | When gpsu last took a reading |
+| `gpsu_last_control_success_timestamp_seconds` | | When a reading last succeeded. A reading succeeds when gpsu reads the sensors and sends any fan command that's due. |
+| `gpsu_ipmi_request_duration_seconds` | `command` | How long an IPMI request took, including retries and opening a session |
+| `gpsu_ipmi_errors_total` | `command`, `kind` | IPMI requests that failed. `kind` is `transport` for no response or `completion` for a failing completion code. |
 
-A stale `gpsu_last_control_success_timestamp_seconds` is the alert worth having. When gpsu cannot reach the iDRAC, it cannot hand control back either. The fans then keep their last speed.
+`gpsu_handoffs_total` counts these `reason` values:
+
+| `reason` | Handoff because |
+| --- | --- |
+| `read_failed` | The sensors couldn't be read |
+| `no_cpu_reading` | No CPU temperature could be read |
+| `no_inlet_reading` | The inlet temperature couldn't be read |
+| `control_temperature` | The control temperature passed its limit |
+| `inlet_temperature` | The inlet temperature passed its limit |
+| `exhaust_temperature` | The exhaust temperature passed its limit |
+| `override` | Someone set a **Hand off to iDRAC** override |
+
+> [!IMPORTANT]
+> Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. One example is `time() - gpsu_last_control_success_timestamp_seconds > 60`. When gpsu can't reach the iDRAC, it can't hand off to the iDRAC either. The fans then keep their last speed.
+
+## Logs
+
+Logs are set by environment variables, not the configuration file:
+
+| Variable | Values | Default |
+| --- | --- | --- |
+| `GPSU_LOG_LEVEL` | `trace`, `debug`, `info`, `warn` | `info` |
+| `GPSU_LOG_FORMAT` | `text`, `json` | `text` |
+
+- `debug` adds each reading.
+- `trace` also adds each IPMI exchange.
+- Text output is colored on a terminal.
 
 ## Profiling
 
-Go's profiler pprof stays off unless the `profiling` block turns it on:
+Go's pprof profiler is disabled unless the `profiling` block enables it:
 
-```yaml
+```yaml {filename="config.yaml"}
 profiling:
   listen: 127.0.0.1:6060
   api: true
 ```
 
-`listen` serves pprof at `/debug/pprof/` on a listener of its own. It has no sign-in. Keep it on the loopback address. In a container, publish it only to the host's loopback with a mapping such as `127.0.0.1:6060:6060`. `api` serves pprof to admins at `/api/v1/debug/pprof/`. It needs the `api` block. pprof never shares the metrics listener.
+| Setting | Serves pprof at | Access |
+| --- | --- | --- |
+| `listen` | `/debug/pprof/` on its own listener | Anyone who can reach the address |
+| `api` | `/api/v1/debug/pprof/` | Admins only. Needs the `api` block. |
+
+The metrics port never exposes pprof.
+
+> [!WARNING]
+> Anyone who can reach the `listen` address can read profiles. On a host, set it to `127.0.0.1:6060`. In a container, set it to `:6060` and publish it only to the host's loopback with `-p 127.0.0.1:6060:6060`.

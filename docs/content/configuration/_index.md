@@ -1,39 +1,60 @@
 ---
 title: Configuration
-description: The configuration file and every block it holds
+description: Where gpsu's settings live and the blocks of its configuration file
 weight: 3
 type: docs
 cascade:
   type: docs
 ---
 
-`gpsu serve` reads one YAML file. It is `/etc/gpsu/config.yaml` unless `--config` or `$GPSU_CONFIG` names another. gpsu refuses unknown keys, duplicate keys, and values of the wrong type. The file says how gpsu starts. It holds the database, the listeners, sign-in, and where secrets come from. Every block has defaults. An empty file starts gpsu with no API.
+gpsu's settings live in two places:
 
-The servers gpsu controls live in its database instead. An admin manages them in the web UI under Settings › Servers. The `gpsu server` command and the API do the same. A typical file turns on the API and names a seal key for the servers' passwords:
+| Where | Holds | Changed with | Takes effect |
+| --- | --- | --- | --- |
+| The configuration file | Startup settings such as the database, listeners, sign-in, and secret sources | Editing the file | After a restart |
+| gpsu's database | Servers, curves, users, and the settings admins change in the web UI | The web UI, `gpsu` commands, or the API | At once |
 
-```yaml
+## The configuration file
+
+`gpsu serve` reads one YAML file. The flag wins over the variable. Both win over the default:
+
+| Set by | Value |
+| --- | --- |
+| Flag | `--config` |
+| Environment | `GPSU_CONFIG` |
+| Default | `/etc/gpsu/config.yaml` |
+
+- Every block has defaults. An empty file starts gpsu with the web UI and the API disabled. Add the `api` block to manage servers.
+- gpsu doesn't start if the file has an unknown key, a duplicate key, or a value of the wrong type.
+
+A typical file enables the web UI and the API. It also names the seal key:
+
+```yaml {filename="config.yaml"}
 api:
-  publicURL: https://gpsu.example
-  oidc:
-    issuer: https://id.example
-    clientID: gpsu
-    clientSecretFile: /run/secrets/oidc/secret
-  roles:
-    admins: [gpsu-admins]
+  publicURL: https://gpsu.example.com
 seal:
   keyFile: /run/secrets/gpsu-seal-key
 ```
 
+## Blocks
+
 | Block | Covers | Page |
-|---|---|---|
-| `api`, `overrides` | The web UI, the API, and sign-in | [Sign-in and the API](/configuration/sign-in/) |
-| `seal` | The key that seals secrets in the database | [Sealed Secrets](/configuration/seal/) |
-| `store`, `backups` | The database, retention, and backups | [Storage and backups](/configuration/storage/) |
+| --- | --- | --- |
+| `api`, `overrides` | The web UI, the API, sign-in, and override length | [Sign-In and the API](/configuration/sign-in/) |
+| `seal` | The key that encrypts secrets in the database | [Seal Key](/configuration/seal/) |
+| `store`, `backups` | The database, retention, and backups | [Storage and Backups](/configuration/storage/) |
 | `vault` | Secrets from HashiCorp Vault or OpenBao | [Secrets in Vault](/configuration/vault/) |
-| `notifications` | Alerts through shoutrrr | [Notifications](/configuration/notifications/) |
+| `notifications` | Alerts through Shoutrrr | [Notifications](/configuration/notifications/) |
 | `learning` | How curves learn from readings | [Learning](/configuration/learning/) |
-| `metrics`, `profiling` | Metrics, health checks, logs, and pprof | [Monitoring](/configuration/monitoring/) |
+| `metrics`, `profiling` | Metrics, health checks, and pprof | [Monitoring](/configuration/monitoring/) |
 
-Each server and its hard limits are set with `gpsu server`. [Servers](/configuration/servers/) and [Hard limits](/configuration/limits/) describe them.
+Servers and their hard limits live in the database. See [Servers](/configuration/servers/) and [Hard Limits](/configuration/limits/).
 
-Every secret in the file comes from a file or from Vault. A setting named `<name>File` reads a file such as a mounted Kubernetes secret. A setting named `<name>Vault` reads a key in Vault instead. The configuration file itself never holds a secret.
+## Secrets
+
+The configuration file never holds a secret. Each secret has two settings. Use one of them:
+
+| Setting | Reads the secret from |
+| --- | --- |
+| `<name>File` | A file, such as a mounted Kubernetes secret |
+| `<name>Vault` | A key in [Vault](/configuration/vault/) |

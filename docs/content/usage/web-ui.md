@@ -1,50 +1,103 @@
 ---
 title: Web UI
-description: What each page of the web UI shows and who may use it
+description: What each page of the web UI shows and who can open it
 weight: 1
 ---
 
-The web UI is at the API's public URL. [Sign-in and the API](/configuration/sign-in/) shows how to turn it on. Every page works with plain links and forms. Live pages update as each tick arrives. A signed-out browser is sent to sign in and then brought back.
+The web UI is served at gpsu's public URL. [Sign-In and the API](/configuration/sign-in/) explains how to turn it on and set that URL.
 
-| Page | Shows | Who |
-|---|---|---|
-| Overview | A dashboard of widgets that each user arranges | Everyone |
-| A server's page | Its readings, who controls its fans, its curve, its history, and its limits | Everyone |
-| Status | Each server's connection and the health of gpsu itself | Admins |
-| Audit log | Who changed what and when | Admins |
-| Users | Every user with their role, logins, and tokens | Admins |
-| Settings | Access, defaults, backups, notifications, themes, servers, and dashboards | Admins |
-| My account | Your preferences, logins, tokens, and password | Everyone |
+- Pages that show readings update as each new reading arrives.
+- If you aren't signed in, gpsu sends you to sign in. It then returns you to the page you asked for.
 
-- [Overrides](/usage/overrides/): hold a fixed speed or hand a server to the iDRAC for a while.
-- [Curves](/usage/curves/): each server's curve, its revisions, and learning.
-- [Themes](/usage/themes/): the bundled themes, your own, and imports from other apps.
+## Pages
 
-## Overview
+| Page | Shows | Who can open it |
+| --- | --- | --- |
+| Overview | Your start dashboard and any other dashboard you open | Everyone |
+| Server | Readings, fan control, overrides, the curve and its revisions, and limits | Everyone |
+| My account | Your preferences, logins, API tokens, and password | Everyone |
+| Status | Each server's connection and gpsu's own health | Admins |
+| Audit log | Who changed what, and when | Admins |
+| Users | Every user with their role, logins, and API tokens | Admins |
+| Settings | Access, sign-in, defaults, backups, notifications, themes, servers, and dashboards | Admins |
 
-A widget charts readings or shows a value. Others show who controls the fans or list recent events. Each user builds their own dashboards when their role allows it. A dashboard can be shared with everyone. Duplicate opens a copy of the shown dashboard in the editor. Nothing is saved until Save.
+These pages cover specific tasks:
 
-Hovering a chart shows a marker on each line at that time. A panel beside it lists the time and each series' value with its color.
-
-Four built-in dashboards draw the last hour, the last 6 hours, the last 24 hours, and the last 7 days. Each shows every server. They follow each user's own dashboards and the shared ones. A role sees only those within the longest range it may chart. No one can change them. A user who wants another layout duplicates one.
-
-## Dashboards
-
-Settings › Dashboards turns each built-in dashboard on or off for everyone. At least one stays on. A role that may chart none of those that are on sees every one it may chart. The page also picks the dashboard everyone starts on. That is the last 24 hours until an admin picks another built-in or shared one. A user's own start dashboard on My account comes first. Manage on a built-in dashboard leads admins there.
-
-## Servers
-
-Settings › Servers lists each server and whether its controller runs. A server that did not start says why. Test reads a running server's iDRAC over its controller's own session. It shows every sensor and the role of each one gpsu reads. Add server and Edit open a page with every setting. [Servers](/configuration/servers/) describes each one. Saving restarts the server's controller. Its fans go to the iDRAC for a moment. Read sensors lists the server's temperature sensors with a role to pick for each. A picked role names its sensor by number. Use defaults returns to every processor, Inlet Temp, and Exhaust Temp. Remove asks for the server's name before it hands the fans back to the iDRAC.
+- [Overrides](/usage/overrides/): fixed speeds and handoffs to the iDRAC for a set time
+- [Curves](/usage/curves/): each server's curve, its revisions, and learning
+- [Themes](/usage/themes/): bundled themes, added themes, and imports from other apps
 
 ## Who controls the fans
 
-Every page says who controls each server's fans:
+Every page shows who controls each server's fans with one of these labels:
 
 | Label | Meaning |
-|---|---|
-| Curve | gpsu follows the server's curve |
-| Maximum | A temperature reached its limit and the fans run at their maximum |
-| iDRAC auto | The iDRAC runs the fans after a handoff |
-| Override | A person holds a fixed speed or handed the fans off to the iDRAC |
-| Observe only | gpsu records fan speeds but doesn't change them |
-| No readings | The sensors failed to read and the iDRAC runs the fans |
+| --- | --- |
+| **Curve** | gpsu sets the fans from the server's curve. |
+| **Maximum** | A temperature passed its limit. gpsu runs the fans at the server's maximum speed. |
+| **iDRAC auto** | gpsu handed off the fans to the iDRAC for safety. The label's detail says why. |
+| **Override** | A user set an override. The label shows the fixed speed or **iDRAC auto**. |
+| **Observe only** | gpsu records fan speeds but doesn't change them. |
+| **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. |
+| **Waiting** | gpsu has no reading yet. |
+
+**Curve**, **Maximum**, and **Override** also show the fan speed.
+
+## Overview and dashboards
+
+A dashboard is a set of widgets. Each widget is one of these kinds:
+
+| Widget | Shows |
+| --- | --- |
+| Server | A server's summary card |
+| Chart | Readings over time |
+| Value | The latest value of one series |
+| Fan control | Who controls the fans |
+| Events | Recent handoffs, overrides, and other events |
+
+Hover over a chart to see each series' value at that time.
+
+### Built-in dashboards
+
+Each built-in dashboard shows every server over one range: the last hour, 6 hours, 24 hours, or 7 days.
+
+- In the dashboard list, they appear after each user's own dashboards and the shared ones.
+- Users see only the built-in dashboards whose range their role may chart.
+- No one can change them.
+- **Duplicate** opens a copy in the editor. The copy is kept only when you choose **Save dashboard**.
+
+### Your own dashboards
+
+Users whose role allows it can choose **New dashboard** on the Overview. The owner can share a dashboard with **Everyone**.
+
+### Dashboard settings
+
+Admins choose the built-in dashboards and the default start page under **Settings › Dashboards**:
+
+| Setting | Detail |
+| --- | --- |
+| **Built-in dashboards** | At least one stays enabled. If a role may chart none of the enabled ones, its users see every built-in dashboard the role may chart. |
+| **Default start page** | The 24-hour built-in dashboard, unless an admin picks another built-in or shared one. A user's **Start page** on **My account** takes precedence. |
+
+Admins can also reach these settings from **Manage** on a built-in dashboard.
+
+## Servers
+
+**Settings › Servers** lists each server and whether its fan control is running. If fan control didn't start, the list says why.
+
+On the list:
+
+| Action | Effect |
+| --- | --- |
+| **Add server** | Opens a form for a new server. [Servers](/configuration/servers/) describes each setting. |
+| **Edit** | Opens the server's form |
+| **Test** | Reads the server's sensors without opening a second iDRAC session. The result marks each sensor gpsu uses. |
+| **Remove** | Asks you to type the server's name. gpsu then hands off its fans to the iDRAC and removes the server. |
+
+On a server's form:
+
+| Action | Effect |
+| --- | --- |
+| **Read sensors** | Lists the server's temperature sensors so you can pick a role for each. gpsu finds each picked sensor by its number. |
+| **Use defaults** | Selects the default sensors again: every CPU sensor, `Inlet Temp`, and `Exhaust Temp`. |
+| **Save changes** | Restarts fan control for the server. The iDRAC runs its fans for a moment during the restart. |

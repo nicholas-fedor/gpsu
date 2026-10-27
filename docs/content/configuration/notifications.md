@@ -1,49 +1,102 @@
 ---
 title: Notifications
-description: Alerts through Gotify or any other shoutrrr service
+description: Alerts by chat, push, email, and other services
 weight: 7
 ---
 
-gpsu sends notifications through [shoutrrr](https://github.com/nicholas-fedor/shoutrrr). Any service it supports works. Gotify is the main target:
+gpsu sends alerts with the [Shoutrrr](https://github.com/nicholas-fedor/shoutrrr) notification library. It delivers to many services, including:
 
-```yaml
+| Kind | Services |
+| --- | --- |
+| Chat | Slack, Discord, Microsoft Teams, Telegram, Matrix |
+| Push | ntfy, Gotify, Pushover |
+| Incident management | PagerDuty, Opsgenie |
+| Email and SMS | Email (SMTP), Twilio |
+
+The [Shoutrrr services overview](https://shoutrrr.nickfedor.com/latest/services/overview/) lists every service and its URL format.
+
+Each target is one destination with its own Shoutrrr URL. Add targets in the `notifications` block:
+
+```yaml {filename="config.yaml"}
 notifications:
-  services: [gotify]
   targets:
     - name: phone
-      urlFile: /run/secrets/gotify-url
+      urlFile: /run/secrets/notify-url
       minSeverity: warning
 ```
 
 ## Events
 
 | Event | Severity |
-|---|---|
-| A server runs its fans at the maximum for temperature | Critical |
-| A server hands fan control to the iDRAC for temperature | Critical |
-| A server's control loop stops ticking for three intervals | Critical |
-| A server's sensors fail and its fans can't be handed back to the iDRAC | Critical |
-| A server's fans were not handed back when gpsu stopped | Critical |
-| A server's sensors fail to read twice in a row | Warning |
+| --- | --- |
+| A temperature limit runs a server's fans at the maximum | Critical |
+| gpsu hands off to the iDRAC at a temperature limit | Critical |
+| A server has no reading for three intervals in a row | Critical |
+| A server's sensors fail and gpsu can't hand off to the iDRAC | Critical |
+| gpsu stops without handing off a server's fans to the iDRAC | Critical |
+| A server's sensors fail twice in a row | Warning |
 | A scheduled backup fails | Warning |
-| A server recovers from any of the above | Info |
+| A critical or warning alert clears | Info |
 | An override expires | Info |
 | gpsu starts or stops | Info |
 
-In observe mode a handoff or a maximum speed is a warning that says gpsu would have done it. Each recovery names the alert and how long it lasted. A blip that clears before the second read is never sent.
+- In observe mode, handoff and maximum-speed alerts are warnings. They say what gpsu would have done.
+- When an alert clears, gpsu names the alert and says how long it lasted.
+- A single sensor failure that clears at the next reading sends nothing.
 
-## Targets
+## Settings
 
-A target's `url` is its shoutrrr URL such as `gotify://gotify.example/<token>?useheader=yes`. `useheader=yes` keeps the token out of proxy logs. The URL holds the target's credentials. It therefore comes from `urlFile` or from `urlVault` in Vault like every other secret. `minSeverity` is `info` by default. `services` limits the services targets may use. Every service is allowed when it is unset.
+| Setting | Default | Description |
+| --- | --- | --- |
+| `services` | All services | Limits targets to these services, named by URL scheme such as `ntfy` |
+| `allowPrivateNetworks` | `true` | Lets targets reach private addresses, such as a self-hosted service on your LAN |
+| `targets[].name` | | Names the target in the web UI and the audit log |
+| `targets[].urlFile` | | A file that holds the target's Shoutrrr URL |
+| `targets[].urlVault` | | A key in [Vault](/configuration/vault/) that holds the URL |
+| `targets[].minSeverity` | `info` | The least severe event the target receives: `info`, `warning`, or `critical` |
 
-A target may reach private addresses such as a Gotify server on the local network. `allowPrivateNetworks: false` refuses them. Loopback, link-local, multicast, and unspecified addresses are always refused. A target therefore cannot reach gpsu's host or a cloud metadata service. gpsu never follows a redirect for a target.
+A Shoutrrr URL holds the service's credentials. gpsu therefore reads it from a file or from Vault. See [Secrets](/configuration/#secrets).
+
+## Priority and links
+
+Gotify and ntfy accept a priority and a link to open. gpsu sets both:
+
+| Service | Info | Warning | Critical | Link |
+| --- | --- | --- | --- | --- |
+| Gotify | `2` | `5` | `8` | The server's page |
+| ntfy | `low` | `default` | `high` | The server's page |
+
+- Links need `api.publicURL`. Events that aren't about one server have no link.
+- Other services receive the title and message only.
+
+## Network safety
+
+| Destination | Allowed |
+| --- | --- |
+| Public addresses | Always |
+| Private addresses | Unless `allowPrivateNetworks` is `false` |
+| Loopback, link-local, multicast, and unspecified addresses | Never |
+
+gpsu never follows a redirect. These rules keep a target from reaching gpsu's own host or a cloud metadata service.
 
 ## Targets in the web UI
 
-Admins can also add targets in the web UI beside those from the configuration file. gpsu seals their URLs in the database with the [seal key](/configuration/seal/). Without a key, the web UI shows the targets but cannot change them. A target whose key is gone stays listed but receives nothing until its URL is entered again. The web UI never shows a URL once saved. The audit log records only each target's name and host.
+Admins can also add targets under **Settings › Notifications**. gpsu sends to them and to the targets in the configuration file.
 
-Admins list targets with `GET /api/v1/notifications` and add one with `POST`. One example body is `{"name": "phone", "url": "gotify://...", "minSeverity": "warning", "enabled": true}`. `PATCH /api/v1/notifications/{id}` changes one. An empty `url` keeps the URL it has. `DELETE` removes it. `POST /api/v1/notifications/{id}/test` sends it a test at most once every 10 seconds. Changes need a browser sign-in. `GET /api/v1/notifications/history` lists the notifications gpsu sent. The newest comes first. Each shows what became of it at each target. The outcomes are sent, failed with the target's reason, held by the rate limit, and dropped. `?before=` pages back from a time. `?limit=` sets the page size. The history is kept as long as the five-minute summaries and never holds a URL.
+- gpsu encrypts their URLs with the [seal key](/configuration/seal/). Without a seal key, the page lists targets but can't change them.
+- If the key that encrypted a URL is gone, the target receives nothing. Enter its URL again to fix it.
+- A saved URL is never shown again.
+- The audit log records only each target's name and host.
+
+The API manages the same targets. See [Notifications in the API](/api/#notifications).
 
 ## Delivery
 
-Each target has its own queue. A slow or broken target delays no other. A notification never slows fan control. A target takes a burst of 5 notifications. After that it takes at most one every 3 minutes. The next one sent says how many were held back. A failed send is tried once more after 5 seconds.
+| Rule | Behavior |
+| --- | --- |
+| Queue | Each target has its own queue. A slow or broken target delays no other. |
+| Burst | A target sends up to 5 notifications in quick succession. |
+| After a burst | A target sends at most one notification every 3 minutes. The rate limit drops the rest. The next one sent says how many it dropped. |
+| Retry | A failed send is tried once more after 5 seconds. |
+
+Notifications never slow fan control.

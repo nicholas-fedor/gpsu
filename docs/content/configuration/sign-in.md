@@ -1,15 +1,66 @@
 ---
 title: Sign-In and the API
-description: The web UI and API listener, identity providers, local accounts, roles, and tokens
+description: The web UI and API listener, the identity provider, local accounts, the owner, roles, and tokens
 weight: 4
 ---
 
-The `api` block turns on the web UI, the JSON API, and browser sign-in. `listen` is the address they share. `publicURL` is the address browsers use. Users sign in to local accounts. They can also sign in through an OpenID Connect provider:
+The `api` block enables the web UI, the JSON API, and browser sign-in.
 
-```yaml
+```yaml {filename="config.yaml"}
 api:
   listen: ":8080"
   publicURL: https://gpsu.example.com
+  trustedProxies: [10.0.0.0/8]
+```
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `listen` | `:8080` | The address and port the web UI and the API listen on |
+| `publicURL` | | The URL browsers use to reach gpsu |
+| `trustedProxies` | | Proxy addresses whose `X-Forwarded-For` header names the client |
+
+Users sign in two ways:
+
+| Method | Needs | Managed in |
+| --- | --- | --- |
+| [Local accounts](#local-accounts) | Nothing | **Users** |
+| [Identity provider](#identity-provider) | An OpenID Connect provider | **Settings › Sign-in** |
+
+## Identity provider
+
+gpsu keeps the identity provider in its database. Admins manage it from any of these:
+
+| Interface | Where |
+| --- | --- |
+| Web UI | **Settings › Sign-in** |
+| CLI | `gpsu provider` |
+| API | `/api/v1/provider` |
+
+Changes apply at once.
+
+Register gpsu at the provider with two clients:
+
+- a confidential web client with the redirect URI `<publicURL>/auth/callback`
+- a public command-line client with the device code flow enabled
+
+| Item | Detail |
+| --- | --- |
+| `name` | Labels the provider's button beside the local password form |
+| Client secret | Encrypted with the [seal key](/configuration/seal/), or kept in Vault with `--client-secret-vault`. gpsu never shows a saved secret. |
+| Validation | gpsu checks that each issuer responds before it saves a change. |
+| Roles from groups | **Settings › Sign-in** maps the provider's groups to roles. A user gets the highest role their groups map to at their next sign-in. |
+
+> [!WARNING]
+> Changing the issuer or removing the provider signs out the provider's users. It also revokes their tokens. A new provider could otherwise issue the same user ID to someone else. Local accounts stay signed in.
+>
+> The web UI asks you to confirm. `gpsu provider set` with a new issuer and `gpsu provider remove` both need `--yes`.
+
+### Import the provider from the file
+
+gpsu imports the `oidc` and `roles` blocks once. It does this at the first start with a database that has no provider:
+
+```yaml {filename="config.yaml"}
+api:
   oidc:
     issuer: https://auth.example.com/application/o/gpsu/
     name: Authentik
@@ -24,23 +75,42 @@ api:
     viewers: [gpsu-viewers]
 ```
 
-## Identity provider
-
-gpsu keeps the identity provider in its database. Browsers sign in through its confidential web client. Its redirect URI is `<publicURL>/auth/callback`. The provider's `name` labels its button on the sign-in page. That button sits beside the local password form. The owner always signs in with a local password.
-
-Admins set, change, or remove the provider under Settings › Sign-in. `gpsu provider` and `/api/v1/provider` do the same. A personal API token works for both. Each change reaches sign-in at once. gpsu checks that each issuer answers before it saves anything. The client secret is encrypted with the seal key. `--client-secret-vault` names it in Vault instead. gpsu never shows it again. A change to the groups mapped to a role takes effect at each user's next sign-in. A new issuer signs out every user of the provider and ends their tokens. So does removing the provider. Their subjects come from the old provider. Someone at a new provider could otherwise sign in as one of them. Local accounts keep their logins. The web UI asks to confirm a new issuer or a removal. `gpsu provider set` needs `--yes` for a new issuer. `gpsu provider remove` needs it too.
-
-The `oidc` and `roles` blocks are imported once. The first time gpsu starts with its database, it copies the provider into it. A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start. A client secret named in Vault stays named in Vault. gpsu reads it at each start. A provider the database already has stays as it is. gpsu ignores both blocks after that. It logs a warning at each start until they are removed.
+- A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start.
+- A client secret in Vault stays there. gpsu reads it at each start.
+- A provider the database already has stays as it is.
+- After the import, gpsu ignores both blocks. It logs a warning at each start until you remove them.
 
 ## Local accounts
 
-A local account signs in with a username and password at `/auth/login`. It needs no identity provider. Local sign-in is always on. Local accounts suit a homelab without a provider. They also keep an admin able to sign in while the provider is down. gpsu keeps them in its database. Admins add them on the Users page. A username has lowercase letters, digits, dots, dashes, and underscores. Its subject in gpsu is `local:<username>`. No identity provider may claim that subject. A local account's role is the one set on its page. A password has at least 15 characters.
+Users with a local account sign in at `/auth/login` with a username and password.
 
-Adding an account gives a one-time setup link. gpsu shows it once. It works for 24 hours. The new user opens it and sets a password. That signs them in. An admin can make a reset link on the user's page. The old password works until the link is used. Using it ends every other login and token of the user. A user changes their own password on My account. That ends their other logins. gpsu keeps only each link's SHA-256 and each password's Argon2id hash. Backups carry the accounts with their hashes. A restored account keeps its password.
+- Local sign-in is always enabled.
+- Local accounts suit a homelab without an identity provider.
+- Local accounts let an admin sign in while the provider is down.
 
-Accounts listed under `api.local.users` are imported once. The first time gpsu starts with its database, it copies each account into it. Each account keeps its username and password. Its role becomes the one set in gpsu. An account the database already has stays as it is. gpsu ignores the list after that. It logs a warning at each start until the list is removed. Manage the accounts on the Users page from then on. Changing a hash file or a hash in Vault no longer changes a password.
+| Item | Detail |
+| --- | --- |
+| Username | Lowercase letters, digits, `.`, `-`, and `_` |
+| User ID | `local:<username>`. No identity provider can claim it. |
+| Role | The one set on the account's page |
+| Password | At least 15 characters |
+| Stored as | An Argon2id hash. Restoring a backup keeps each account's password. |
 
-```yaml
+### Set and reset passwords
+
+| Action | Who | Result |
+| --- | --- | --- |
+| Add an account | An admin, on **Users** | A one-time setup link, shown once and valid for 24 hours. The user opens it and sets a password. |
+| Create a reset link | An admin, on the user's page | A one-time reset link, valid for 24 hours. The old password works until someone uses the link. Using it ends all of the user's other logins and tokens. |
+| Change your password | The user, on **My account** | The user's other logins end. |
+
+gpsu stores only a SHA-256 hash of each link.
+
+### Import accounts from the file
+
+gpsu imports the accounts under `api.local.users` once. It does this at the first start with a new database:
+
+```yaml {filename="config.yaml"}
 api:
   local:
     users:
@@ -49,51 +119,141 @@ api:
         passwordHashFile: /run/secrets/gpsu/breakglass-hash
 ```
 
-`passwordHashFile` names a file that holds an Argon2id hash of the password. The file never holds the password itself. `passwordHashVault` names a key in Vault instead. `gpsu password hash` makes the hash. At a terminal it asks for the password twice without showing it. Otherwise it reads the first line of standard input.
+| Setting | Holds |
+| --- | --- |
+| `passwordHashFile` | A file with an Argon2id hash of the password, never the password itself |
+| `passwordHashVault` | A key in Vault with the hash |
+
+Make the hash with `gpsu password hash`. At a terminal it asks for the password twice. Otherwise it reads the first line of standard input.
+
+- gpsu imports each account's username, role, and password hash. After that, admins change the role in gpsu.
+- An account the database already has stays as it is.
+- After the import, gpsu ignores the list. It logs a warning at each start until you remove it.
+- Manage the accounts on **Users** from then on. Changing a hash file or a hash in Vault doesn't change a password.
 
 ## The owner
 
-One admin owns gpsu. The owner signs in with a local password, so they can still get in when the identity provider is down. Other admins can't change the owner's role or disable them. They can't make the owner a reset link or revoke the owner's logins and tokens either. The owner keeps their own role and stays enabled until they hand ownership over.
+One admin owns gpsu. The owner always has a local password. That lets them sign in while the identity provider is down.
 
-When gpsu starts without an owner, its only enabled admin with a local password becomes the owner. With no such admin, or more than one, gpsu prints a setup code in its log. The sign-in page then offers Set up gpsu. That page takes the code and makes an admin account with a local password that owns gpsu. Each start prints a new code until setup is done. The code then stops working.
+Other admins can't do any of these to the owner:
 
-The owner hands it over on another admin's page under Users. The new owner must be an enabled admin with a local password. The API does the same with `POST /api/v1/users/{subject}/owner` from a signed-in browser. A backup whose owner isn't such an admin is not restored.
+- change their role
+- disable them
+- create a reset link for them
+- revoke their logins or tokens
 
-An owner who lost their password runs `gpsu owner reset` on gpsu's host. It reads the configuration file `gpsu serve` uses and changes the same database. `gpsu serve` can keep running. The command enables the owner and gives them the admin role. It then prints a one-time link that sets a new password. The link works for 24 hours. Using it signs out the owner's other logins and tokens. The audit log records the reset. The command never creates or upgrades a database. Without an owner, it points to the setup code in gpsu's log. In a container, run it in the container. The image keeps gpsu at `/gpsu`. An example is `docker compose exec gpsu /gpsu owner reset`.
+### First owner
+
+When gpsu starts without an owner:
+
+| Eligible admins | What happens |
+| --- | --- |
+| Exactly one enabled admin with a local password | That admin becomes the owner. |
+| None, or more than one | gpsu writes a setup code to its log. |
+
+Until setup is done, the sign-in page shows **Set up gpsu**. Enter the code there to create the owner's admin account.
+
+Each start writes a new code. The old code stops working.
+
+### Hand over ownership
+
+The owner transfers ownership from another admin's page under **Users**. The API does the same through `POST /api/v1/users/{subject}/owner`. That route needs a browser session.
+
+- The new owner must be an enabled admin with a local password.
+- gpsu refuses to restore a backup whose owner isn't an enabled admin with a local password.
+
+### Reset a lost owner password
+
+Run this on gpsu's host:
+
+```bash
+gpsu owner reset
+```
+
+In a container, run it there. The image keeps gpsu at `/gpsu`:
+
+```bash
+docker compose exec gpsu /gpsu owner reset
+```
+
+- It reads the same configuration file and database as `gpsu serve`. `gpsu serve` can keep running.
+- It enables the owner and gives them the admin role.
+- It prints a one-time link that sets a new password. The link works for 24 hours.
+- Using the link signs out the owner's other logins and tokens.
+- The audit log records the reset.
+- It never creates or upgrades a database.
+- If gpsu has no owner yet, it tells you to use the setup code from gpsu's log.
 
 ## Failed sign-ins
 
-After five failed sign-ins in a row, a username waits 30 seconds before its next attempt. After that the wait doubles after each failure up to 15 minutes. Unknown usernames wait the same way. They also take as long to refuse as known ones. Neither the wait nor the timing therefore reveals which usernames exist. The log names a refused username only when it names an account. A mistyped username may be a password. Behind a reverse proxy, `trustedProxies` lists the proxy addresses whose `X-Forwarded-For` header gpsu trusts to name the client.
+| Failures in a row | Wait before the next attempt |
+| --- | --- |
+| 1 to 4 | None |
+| 5 | 30 seconds |
+| Each after that | Double the last wait, up to 15 minutes |
+
+- Unknown usernames wait the same way and take just as long to refuse. That hides which usernames exist.
+- The log names a refused username only when it belongs to an account. People sometimes type a password into the username field.
 
 ## Roles
 
-gpsu records each user at their first browser sign-in. The `roles` block maps the identity provider's `groups` claim to the role a user starts with:
+gpsu records each user at their first browser sign-in. Their groups set their role. See [Roles from groups](#identity-provider).
 
-| Role | What it may do |
-|---|---|
+| Role | Can |
+| --- | --- |
 | Viewer | See status and history |
-| Operator | Everything a viewer may do plus overriding fans |
-| Admin | Everything an operator may do plus managing users and reading the audit log |
+| Operator | Everything a viewer can, plus set overrides |
+| Admin | Everything an operator can, plus manage servers, settings, and users |
 
-An admin can set a different role for a user in gpsu. That role wins over their groups. An admin can also disable a user. Every change applies to the user's next request. gpsu refuses any change that would leave no enabled admin.
+- An admin can set a different role for a user. That role takes precedence over their groups.
+- An admin can disable a user.
+- Every change applies to the user's next request.
+- gpsu refuses any change that would leave no enabled admin.
 
 ## Capabilities
 
-Each role also has capabilities such as building dashboards or creating API tokens. Viewers and operators start locked down. Viewers see shared dashboards and chart the last 24 hours. Operators also build their own dashboards and chart 30 days. Admins turn capabilities on or off for viewers and operators at `/api/v1/access`. Admins always have every capability. gpsu checks capabilities on every request. The API therefore refuses whatever the web UI hides.
+Each role also has capabilities. Two examples are building dashboards and creating API tokens. Admins change the capabilities of viewers and operators in **Settings › Access** or at `/api/v1/access`. Admins always have every capability.
+
+| Role | Starts with |
+| --- | --- |
+| Viewer | Shared dashboards. Charts reach back 24 hours. |
+| Operator | Everything a viewer has, plus their own dashboards. Charts reach back 30 days. |
+| Admin | Every capability |
+
+gpsu checks capabilities on every request. The API refuses whatever the web UI hides.
 
 ## Command line and API tokens
 
-Command-line tools sign in with the device flow through the public `cli` clients. They send their access tokens as bearer tokens. A user must have signed in with a browser at least once first. A local account's command-line tools use a personal API token in `GPSU_TOKEN` instead.
+| Who | Signs in the command line with |
+| --- | --- |
+| Identity provider users | `gpsu login` and the device code flow. They must sign in with a browser once first. |
+| Local account users | A personal API token in `GPSU_TOKEN` |
 
-Users whose role may create personal API tokens can make them for scripts. An operator's token only reads unless an admin lets it act with the operator role. An admin's tokens act with the admin role. A token's secret is shown once. A token expires within a year. It cannot create tokens or change users.
+Viewers and operators can create personal API tokens only when an admin grants the capability. A token acts this way:
 
-Users can see and end each of their logins. Signing out everywhere ends every login and token issued before it.
+| Token owner's role | Token can |
+| --- | --- |
+| Viewer or operator | Only read, unless an admin lets it act with the owner's role |
+| Admin | Act with the admin role |
+
+- gpsu shows the token once.
+- A token expires within a year.
+- A token can't create tokens or change users.
+
+**My account** lists each of your logins. You can end any of them. **Sign out everywhere** ends every login and token issued before you select it.
 
 ## Overrides
 
-An override lasts up to a day. The `overrides` block sets another limit from `1h` to `168h`. Admins may lower it on the Defaults tab of Settings but never raise it. The same tab picks the durations override forms offer. It also picks the lifetimes offered for API tokens and how early a token's end stands out.
+The `overrides` block sets the longest an override may last. It accepts `1h` to `168h` and defaults to `24h`:
 
-```yaml
+```yaml {filename="config.yaml"}
 overrides:
-  longest: 24h
+  longest: 72h
 ```
+
+**Settings › Defaults** sets:
+
+- a shorter longest override than the file's, never a longer one
+- the durations the override form offers
+- the lifetimes the token form offers
+- how close to expiry a token is highlighted

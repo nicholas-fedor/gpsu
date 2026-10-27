@@ -4,16 +4,53 @@ description: How gpsu learns a quieter curve from its own readings
 weight: 8
 ---
 
-Learning is off for every server until an admin turns it on. It learns only from readings taken while gpsu drove the fans. Observe mode teaches it nothing. Neither does a server without power readings.
+Learning tunes a server's curve toward the slowest fan speeds that keep its CPUs under a target temperature.
 
-Once a day, learning looks for stretches where the fan speed held and the readings settled. From them it estimates how far each fan speed keeps the hottest CPU above the inlet. It then moves each curve point one step toward the slowest speed that keeps the hottest CPU under the target minus the margin. A point without enough evidence stays where it is. A learned curve never leaves the hard limits. Each proposal is a revision by gpsu that says what it changed. The `learning` block sets the target and how far a proposal may go:
+> [!NOTE]
+> Learning is disabled for every server until an admin enables it. [Curves](/usage/curves/) shows how.
 
-```yaml
+## What it learns from
+
+| Readings | Used |
+| --- | --- |
+| Taken while gpsu ran fan control | Yes |
+| Taken in observe mode | No |
+| Taken in iDRAC auto | No |
+| Taken on a server without power readings | No |
+
+Learning needs power readings. It uses the power draw to find steady windows and to model how warm each fan speed keeps the CPUs.
+
+## How it works
+
+Once a day, learning:
+
+1. Finds windows where the fan speed and temperatures stayed steady.
+2. Uses those windows to estimate how far above the inlet temperature each fan speed keeps the hottest CPU.
+3. Moves each curve point by up to `step` toward the slowest speed that keeps the hottest CPU at least `margin` below `target`.
+4. Saves the result as a new curve revision. gpsu is its author. Its note lists what changed.
+
+- A point with fewer than `minWindows` steady windows stays where it is.
+- A learned curve never leaves the [hard limits](/configuration/limits/).
+
+## Settings
+
+The `learning` block applies to every server:
+
+```yaml {filename="config.yaml"}
 learning:
-  target: 70      # the hottest a CPU should run, in °C
-  margin: 3       # how far under the target a prediction must stay
-  step: 2         # the most a point moves in one day, in percent
-  window: 168h    # how far back the readings reach, at most the raw retention
-  minWindows: 3   # the fewest steady stretches a point needs to move
-  at: "04:00"     # when learning runs each day
+  target: 70
+  margin: 3
+  step: 2
+  window: 168h
+  minWindows: 3
+  at: "04:00"
 ```
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `target` | `70` | The hottest a CPU should run, in °C |
+| `margin` | `3` | How far below `target` the predicted CPU temperature must stay, in °C |
+| `step` | `2` | The most a point moves in one day, in percentage points |
+| `window` | `168h` | How far back learning looks. It can't exceed [`rawRetention`](/configuration/storage/#retention). |
+| `minWindows` | `3` | The fewest steady windows a point needs before it moves |
+| `at` | `04:00` | When learning runs each day, in gpsu's local time zone |

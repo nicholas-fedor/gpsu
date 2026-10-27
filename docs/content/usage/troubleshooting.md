@@ -1,39 +1,89 @@
 ---
 title: Troubleshooting
-description: Fixes for logins, sensors, fan commands, sign-in, and storage
+description: Fixes for iDRAC logins, sensors, fan commands, web forms, and storage
 weight: 6
 ---
 
-## The iDRAC refuses the privilege
+| Symptom | Section |
+| --- | --- |
+| `privilege level not granted` in the log | [The iDRAC refuses the privilege level](#the-idrac-refuses-the-privilege-level) |
+| gpsu can't log in to the iDRAC and waits longer between tries | [The iDRAC refuses the login](#the-idrac-refuses-the-login) |
+| The fans ignore gpsu's speed | [The fans ignore gpsu](#the-fans-ignore-gpsu) |
+| The server shows **No readings** | [gpsu can't read a CPU temperature](#gpsu-cant-read-a-cpu-temperature) |
+| The fans stay at one speed and the metrics stop updating | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) |
+| A web UI form fails its CSRF check | [A form fails the CSRF check](#a-form-fails-the-csrf-check) |
+| The SQLite database sits on NFS or another network file system | [The database is on a network file system](#the-database-is-on-a-network-file-system) |
+
+## The iDRAC refuses the privilege level
 
 ```text
 lanplus: privilege level not granted: administrator ... (0x81)
 ```
 
-The iDRAC user's privilege on the LAN channel is lower than gpsu asks for. Fan commands need Administrator. Raise the user's privilege in the iDRAC's user settings. A server in observe mode can log in with `privilege: user` instead. `gpsu probe` asks for Administrator. It shows whether the user has it.
+**Cause:** The iDRAC user's privilege on the LAN channel is lower than the level gpsu asks for. Fan commands need Administrator.
+
+**Fix:** Do one of these:
+
+- Raise the user's privilege in the iDRAC's user settings.
+- If the server runs in observe mode, set its privilege to User with `gpsu server edit NAME --privilege user`.
+
+Run `gpsu probe` to check. It asks for Administrator and reports whether the user has it.
 
 ## The iDRAC refuses the login
 
-A wrong password or username shows as a refused login. After a refusal gpsu waits a minute before it tries again. The wait doubles after each refusal up to 16 minutes. An iDRAC can block an address after a few failed logins. Check the password file or the Vault key with `gpsu probe` before you restart gpsu. A corrected password file takes effect at the next login.
+**Cause:** The username or password is wrong. After a refusal, gpsu waits 1 minute before it tries again. Each further refusal doubles the wait, up to 16 minutes.
 
-## The fans do not follow gpsu
+**Fix:**
 
-- **Observe mode is on.** `gpsu serve --observe` observes every server whatever the file says. The log line "Fan control changed" then shows `"observe": true`. A server's page says Observe only.
-- **Another controller runs.** Only one program may control a server's fans at a time. Stop any fan control script or timer before gpsu takes over. Each sends its own speed and they undo each other.
-- **The firmware rejects Dell's fan commands.** iDRAC9 firmware from 3.30.30.30 onward is reported to reject them. The send errors then show in `gpsu_send_errors_total`.
+1. Test the credentials once with `gpsu probe`.
+2. Correct the password. Do one of these:
+   - Save it with `gpsu server edit NAME --password` or on the server's **Edit** page.
+   - If the password is in Vault, correct it there. gpsu uses it at its next login attempt.
 
-## No CPU temperature
+> [!WARNING]
+> An iDRAC can block an address after a few failed logins. Test with `gpsu probe` once before you try other fixes.
 
-An iDRAC now and then flags a reading unavailable for a moment. gpsu reads it again half a second later. When no CPU temperature reads at all, gpsu hands the fans to the iDRAC. If that keeps happening, the selectors may match no sensor. `gpsu probe` lists each sensor with its number, name, and entity. Select the CPUs under the server's [`sensors`](/configuration/servers/#sensors).
+## The fans ignore gpsu
 
-## gpsu cannot reach the iDRAC
+| Cause | How to tell | Fix |
+| --- | --- | --- |
+| Observe mode is on | The server's page says **Observe only**. The log line "Fan control changed" shows `"observe": true`. | Turn off **Observe only** on the server's **Edit** page. If gpsu runs with `gpsu serve --observe`, remove that flag. It puts every server in observe mode. |
+| Another program controls the fans | The fan speed changes when gpsu didn't set it | Stop the other program. Only one program may control a server's fans. |
+| The firmware rejects Dell's fan commands | `gpsu_send_errors_total` rises | gpsu can't control this firmware. [Requirements](/installation/requirements/) lists the supported versions. |
 
-Handing control back needs gpsu to reach and log in to the iDRAC. While it cannot, the fans keep their last speed. Alert on a stale `gpsu_last_control_success_timestamp_seconds`. [Monitoring](/configuration/monitoring/) lists the metrics.
+## gpsu can't read a CPU temperature
+
+**Cause:** gpsu couldn't read any CPU temperature. It hands off the fans to the iDRAC until it can.
+
+An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more after half a second before it hands off. If handoffs keep happening, the server's CPU sensor settings may match no sensor on the iDRAC.
+
+**Fix:**
+
+1. List the iDRAC's sensors with `gpsu server test` or `gpsu probe`.
+2. Pick the CPU sensors with **Read sensors** on the server's **Edit** page. [Sensors](/configuration/servers/#sensors) explains the choices.
+
+## gpsu can't reach the iDRAC
+
+**Cause:** gpsu can't reach the iDRAC over the network. A handoff needs gpsu to log in to the iDRAC. Until it can, the fans stay at the last speed gpsu set.
+
+**Fix:** Restore the network path to the iDRAC on UDP port 623.
+
+> [!TIP]
+> Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. [Monitoring](/configuration/monitoring/) lists the metrics.
 
 ## A form fails the CSRF check
 
-Open the web UI at its `publicURL` exactly. A form posted from another host name such as `localhost` in place of `127.0.0.1` fails the check.
+**Cause:** The browser opened the web UI at an address other than `publicURL`. One example is `localhost` when `publicURL` names `127.0.0.1`.
 
-## The database on a network file system
+**Fix:** Open the web UI at the exact `publicURL`.
 
-SQLite's write-ahead log does not work on network file systems. Give the SQLite file local block storage such as a ReadWriteOnce volume. Use PostgreSQL to keep no state on gpsu's own volume. [Storage and backups](/configuration/storage/) covers both.
+## The database is on a network file system
+
+**Cause:** SQLite's write-ahead log doesn't work on network file systems.
+
+**Fix:** Do one of these:
+
+- Keep the SQLite file on local block storage. In Kubernetes, a ReadWriteOnce volume works.
+- Use PostgreSQL. gpsu then keeps no state on its own volume.
+
+[Storage and Backups](/configuration/storage/) covers both.

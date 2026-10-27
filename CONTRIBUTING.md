@@ -1,0 +1,282 @@
+# Contributing to gpsu
+
+Thank you for helping with gpsu. This guide explains how to report a problem. It also covers setting up a development environment and preparing a change for review.
+
+gpsu controls the fans of running servers. A bug can let a server overheat. The [safety rules](#safety-rules) apply to every change, including small ones.
+
+## Reporting a problem
+
+Open an issue on [GitHub](https://github.com/nicholas-fedor/gpsu/issues). A useful report includes:
+
+- The output of `gpsu version`.
+- The server model with its iDRAC generation and firmware version.
+- What you expected and what happened instead.
+- A debug log from around the time of the problem. Set `GPSU_LOG_LEVEL=debug` to get one.
+
+gpsu never logs passwords or keys. Its logs do name your hosts and users. Review a log before you share it.
+
+Reports from untested hardware are welcome too. Include the output of `gpsu probe` for that server.
+
+### Security issues
+
+Don't report a vulnerability in a public issue. Report it privately through [GitHub's security advisories](https://github.com/nicholas-fedor/gpsu/security/advisories/new) instead.
+
+## Before you start a change
+
+Open an issue before a large change, a new dependency, or a change to how gpsu talks to an iDRAC. Agreeing on the approach first saves rework on both sides. A typo fix or a small bug fix can go straight to a pull request.
+
+## Setting up
+
+### Prerequisites
+
+| Tool | Needed for |
+| --- | --- |
+| [Go](https://go.dev/dl/) 1.27.3 or later | Building and testing |
+| [Task](https://taskfile.dev/installation/) 3.x | Running the tasks |
+| [golangci-lint](https://golangci-lint.run/welcome/install/) v2 | Linting and formatting |
+| [betteralign](https://github.com/dkorunic/betteralign) | Struct alignment |
+| [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) | Vulnerability checks |
+| [mockery](https://vektra.github.io/mockery/) v3 | Regenerating mocks after an interface changes |
+| [Docker](https://docs.docker.com/get-started/get-docker/) | End-to-end tests and the development stack |
+| [Hugo](https://gohugo.io/installation/) extended 0.146.0 or later | Previewing the documentation site |
+| OpenSSL | Creating the development stack's seal key |
+
+You don't need Node. `task generate` downloads the pinned Tailwind CSS binary and checks its SHA-256. templ runs as a Go tool from `go.mod`.
+
+### First build
+
+```bash
+git clone https://github.com/nicholas-fedor/gpsu.git
+cd gpsu
+task check
+```
+
+`task check` runs everything a change must pass. A fresh clone passes it. If yours fails, compare your tool versions with the table above.
+
+## Making a change
+
+### Workflow
+
+1. Make your change.
+2. Run `task check` before every commit. It also regenerates the templ components and the stylesheet.
+3. Commit the generated files along with your change.
+
+`task check` runs these tasks in order:
+
+| Task | What it does |
+| --- | --- |
+| `task generate` | Generates the templ components and builds the stylesheet |
+| `task fmt` | Formats the code and aligns struct fields |
+| `task vet` | Runs `go vet` |
+| `task modernize` | Fails when `go fix` would change the code |
+| `task test` | Runs every test with the race detector and requires at least 80 % coverage |
+| `task lint` | Runs golangci-lint and the struct alignment check |
+| `task vuln` | Reports known vulnerabilities in the dependency graph |
+
+`task modernize FIX=true` applies the `go fix` changes. Run `task` alone to list every task.
+
+### Where code goes
+
+`main.go` is the entry point. All other application code lives under `internal/`.
+
+| Path | Holds |
+| --- | --- |
+| `internal/cmd` | Command definitions only |
+| `internal/app` | The composition root that wires dependencies together |
+| `internal/ipmi` | The IPMI 2.0 client, written here from the specifications |
+| `internal/web` | The HTTP server with the JSON API, the pages, and their components |
+| `internal/settings` | Settings with their defaults, environment variables, and validation |
+| Other `internal/` packages | One domain each, such as `fleet` or `notify` |
+| `docs/` | The documentation site |
+| `testing/` | The end-to-end tests and the development stack |
+
+A command binds its flags, calls one use case, and writes the result. Domain logic and the interfaces it depends on live in a domain package.
+
+[The layout section of AGENTS.md](AGENTS.md#layout) describes every package and its naming rules.
+
+### Safety rules
+
+gpsu must never leave a server's fans without safe control. These rules take priority over every other goal:
+
+- **When in doubt, gpsu hands off to the iDRAC.** A failed reading hands off the fans. So does shutdown.
+- **Hard limits come from a server's settings only.** Learning, curves, and overrides never move them.
+- **A nonzero IPMI completion code is always an error.**
+- **Tests never touch real hardware.** They use the in-process fake BMC in `internal/ipmi/fakebmc`.
+- **A failed login closes what it opened.** An iDRAC allows only a few open sessions.
+- **Logs never carry secrets.** For an IPMI exchange, log only its command, completion code, length, and timing. Never log a password, a key, or a raw packet.
+- **gpsu waits after a refused login.** An iDRAC can block an address after a few failed logins.
+
+### Dependencies
+
+gpsu prefers the standard library and a little code of its own over a new module. It has no IPMI library dependency.
+
+Propose a new module in an issue first. Say who maintains it and which modules it pulls in. `go mod graph` and `go mod why -m` show them.
+
+## Tests
+
+Put each test in the lowest tier that can prove the behavior.
+
+| Tier | Where | Run by |
+| --- | --- | --- |
+| Unit | `<file>_test.go` beside the code, in the same package | `task test` |
+| Integration | `<package>_integration_test.go`, in the `<package>_test` package | `task test` |
+| Fuzz | `<package>_fuzz_test.go`, with regression seeds under `testdata/fuzz/` | `task fuzz` |
+| End-to-end | `testing/e2e/<area>/`, behind the `e2e` build tag | `task test:e2e` |
+
+- Use [testify](https://github.com/stretchr/testify). Call `t.Parallel()` unless the test touches package globals or uses `t.Setenv`.
+- Test time-driven code with `testing/synctest`.
+- Give every decoder of bytes from the network a fuzz target. `task fuzz` runs each one for 30 seconds. `task fuzz FUZZTIME=5m` runs them longer.
+- The end-to-end tests run ipmitool against the fake BMC. ipmitool is an independent IPMI implementation. It catches mistakes the client and the fake BMC would share.
+- The end-to-end tests also test the database against PostgreSQL and the Vault client against Vault and OpenBao. They need Docker.
+
+`go test ./internal/cmd` runs one package's tests. Add `-run TestNewRoot` to run a single test.
+
+## Generated files
+
+Never edit a generated file by hand. Change its source and run the task the table names. Then commit what it writes.
+
+| Generated file | Source | Task |
+| --- | --- | --- |
+| `internal/web/ui/**/*_templ.go` | The `.templ` files beside them | `task generate` |
+| `internal/web/assets/static/app.css` | `internal/web/ui/styles/app.css` | `task generate` |
+| `**/mocks/*.go` | The interfaces they mock | `task mocks` |
+| `docs/content/usage/cli-reference/` | The command tree and its help text | `task docs` |
+
+Generated code is committed so that `go build` works from a fresh clone. `TestReferenceIsCurrent` fails when a command's help text changes and `task docs` hasn't run.
+
+Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility class name such as "block" in a comment adds a rule to the stylesheet.
+
+## Code style
+
+`task fmt` handles formatting. This section covers comments and prose.
+
+### Doc comments
+
+- Every package has a `doc.go`.
+- Every declaration has a doc comment. It opens with one short sentence that starts with the name and a verb.
+- A function's comment then lists `Parameters:` and `Returns:`. It omits an empty section.
+- A test's comment reads `TestFoo covers <the scenario>.`
+- Protocol code cites the specification by name, version, section, and table.
+- Every `//nolint` names the linter and gives the reason.
+
+```go
+// Value converts a reading of this sensor to its units.
+//
+// Parameters:
+//   - reading: the sensor's reading.
+//
+// Returns:
+//   - float64: the value in [FullSensor.Unit].
+//   - bool: false when the reading is not valid or cannot be converted.
+func (s FullSensor) Value(reading Reading) (float64, bool) {
+```
+
+Comments describe what the code does now and why. History belongs in commit messages.
+
+### Writing
+
+These rules apply to comments, documentation, help text, and the web UI:
+
+- Write short sentences that each say one thing.
+- Don't chain three or more clauses with commas. Split them or use a list.
+- Don't use em dashes. Don't join clauses with semicolons.
+
+Text in the web UI also follows common interface patterns. For example, labels are short noun phrases in sentence case. [The UI text section of AGENTS.md](AGENTS.md#ui-text) lists every pattern and the one word the UI uses for each concept.
+
+## Documentation
+
+The documentation site lives in `docs/`. It's a [Hugo](https://gohugo.io/) site with the [Hextra](https://imfing.github.io/hextra/) theme. Preview it with live reload at `http://localhost:1313`:
+
+```bash
+task docs:serve
+```
+
+When you change behavior or settings, update the matching page in the same pull request. Tests fail when a configuration key or a `GPSU_` environment variable isn't documented on any page.
+
+Follow these rules for documentation:
+
+- Keep the README to an introduction and links. Details belong on the site.
+- Never hard-wrap Markdown. Each paragraph and each list item is one line.
+- Use title case for navbar entries and page titles.
+- Build pages to scan. Use tables, steps, alerts, and short lists instead of long paragraphs.
+
+## Running gpsu locally
+
+The development stack runs gpsu in Docker in observe mode. Grafana, Prometheus, Loki, and Alloy run beside it.
+
+Alloy ships gpsu's logs to Loki. Prometheus scrapes its metrics. Grafana shows both.
+
+Set it up once:
+
+```bash
+cp testing/dev/gpsu.example.yaml testing/dev/gpsu.yaml
+mkdir -p testing/dev/secrets
+openssl rand -base64 48 > testing/dev/secrets/seal-key
+go run . password hash > testing/dev/secrets/admin-password-hash
+```
+
+The last command prompts for the local `admin` account's password. Git ignores your `gpsu.yaml`, the secrets, and the stack's data.
+
+Then start it:
+
+```bash
+task dev:up
+```
+
+The stack publishes every port on the loopback address only:
+
+| Service | Address |
+| --- | --- |
+| gpsu's web UI and API | `http://127.0.0.1:8080` |
+| gpsu's metrics | `http://127.0.0.1:9465/metrics` |
+| gpsu's profiler | `http://127.0.0.1:6060/debug/pprof/` |
+| Grafana | `http://127.0.0.1:3000` |
+| Prometheus | `http://127.0.0.1:9090` |
+
+Open the web UI at `127.0.0.1`, not `localhost`. A form sent from `localhost` fails the CSRF check.
+
+`task dev:logs` follows gpsu's logs. `task dev:down` stops the stack and keeps its data.
+
+The stack starts with no servers. To observe a real server, sign in as `admin` and create an API token on **My account**. Then add the server from a terminal:
+
+```bash
+export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...
+go run . server add r730xd \
+  --host idrac.example --username gpsu \
+  --template balanced --privilege user --observe
+```
+
+The stack sends no fan commands. `--observe` also saves observe mode in the server's own settings. The iDRAC keeps running the server's fans.
+
+## Commits and pull requests
+
+### Commit messages
+
+gpsu uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). [git-cliff](https://git-cliff.org/) builds the changelog from commit messages. A clear message therefore becomes a clear release note.
+
+```text
+fix(lanplus): close the session when RAKP Message 4 fails to verify
+
+- Send Close Session on every error after RAKP Message 4
+- Cover the failed verification against the fake BMC
+```
+
+- The type is one of `feat`, `fix`, `perf`, `refactor`, `style`, `docs`, `test`, `build`, `ci`, `chore`, or `revert`.
+- The optional scope names the area of the change. `lanplus` and `web` are examples.
+- The subject is imperative and lowercase with no trailing period.
+- The body is a short list of the changes. It leaves out what the diff already shows.
+
+### Pull requests
+
+Keep each pull request to one change. Before you open it, check that:
+
+- `task check` passes.
+- New behavior has tests in the lowest tier that proves it.
+- Generated files are regenerated and committed.
+- The documentation site describes any change to behavior or settings.
+
+In the description, say what problem the change solves and how. Link the issue it closes.
+
+## License
+
+gpsu is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE.md). Contributions are accepted under the same license.
