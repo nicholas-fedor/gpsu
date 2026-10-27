@@ -13,7 +13,7 @@ services:
   gpsu:
     build:
       # task dev:build lays out the binary and the Dockerfile here.
-      context: ../../../bin/docker
+      context: ../../bin/docker
     command: ["serve", "--config", "/etc/gpsu/config.yaml", "--observe"]
     user: "${GPSU_UID:-1000}:${GPSU_GID:-1000}"
     environment:

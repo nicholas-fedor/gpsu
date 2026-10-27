@@ -5,7 +5,7 @@ api:
   publicURL: http://127.0.0.1:8080
   # A local admin signs in with a password. It needs no identity provider.
   # Hash the password into secrets/admin-password-hash with:
-  #   go run . password hash > build/docker/dev/secrets/admin-password-hash
+  #   go run . password hash > testing/dev/secrets/admin-password-hash
   local:
     users:
       - username: admin
@@ -21,7 +21,7 @@ profiling:
   # compose.yaml publishes it on the host's loopback address only.
   listen: ":6060"
 # The key seals each server's iDRAC password in the database. Make it with:
-#   openssl rand -base64 48 > build/docker/dev/secrets/seal-key
+#   openssl rand -base64 48 > testing/dev/secrets/seal-key
 seal:
   keyFile: /run/secrets/seal-key
 # Notifications are optional. Put the Gotify URL in secrets/gotify-url and

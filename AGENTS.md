@@ -45,6 +45,8 @@ Keep a test in the lowest tier that can prove the thing.
 - **Fuzz:** `<package>_fuzz_test.go` with regression seeds under `testdata/fuzz/`. Every decoder of bytes from the network gets one.
 - **E2E:** `//go:build e2e` under `testing/e2e/<area>/`. Not in `go test ./...`. Needs Docker. It runs ipmitool against the fake BMC in `internal/ipmi/fakebmc`. ipmitool is an independent IPMI implementation. The lanplus client and the fake BMC share `internal/ipmi/rmcpplus`. They therefore cannot catch a mistake they share.
 
+`testing/dev` holds the development stack `task dev:up` runs. That is gpsu beside Alloy, Loki, Prometheus, and Grafana in Docker. It holds no tests.
+
 Anything driven by time uses `testing/synctest`. A cleanup that needs a context uses `context.WithoutCancel(t.Context())`. `t.Context()` ends before cleanups run.
 
 ## Doc comments

@@ -138,7 +138,7 @@ func TestLoadServeFileErrors(t *testing.T) {
 func TestDevExample(t *testing.T) {
 	t.Parallel()
 
-	example, err := os.ReadFile(filepath.Join("..", "..", "..", "build", "docker", "dev", "gpsu.example.yaml"))
+	example, err := os.ReadFile(filepath.Join("..", "..", "..", "testing", "dev", "gpsu.example.yaml"))
 	require.NoError(t, err)
 
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
