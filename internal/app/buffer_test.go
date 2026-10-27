@@ -8,14 +8,17 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// gate holds each write until the test lets it through.
+// gate holds each write until the test lets it through. It says when a
+// write reaches it.
 type gate struct {
+	// reached gets a value as each write reaches the gate.
+	reached chan struct{}
+
 	// open lets one write through for each value sent.
 	open chan struct{}
 
@@ -26,7 +29,7 @@ type gate struct {
 	mu sync.Mutex
 }
 
-// Write waits for the gate and then keeps the record.
+// Write says it reached the gate, waits for it, and then keeps the record.
 //
 // Parameters:
 //   - record: the record.
@@ -35,6 +38,8 @@ type gate struct {
 //   - int: the record's length.
 //   - error: always nil.
 func (g *gate) Write(record []byte) (int, error) {
+	g.reached <- struct{}{}
+
 	<-g.open
 
 	g.mu.Lock()
@@ -49,14 +54,13 @@ func (g *gate) Write(record []byte) (int, error) {
 func TestBufferDrops(t *testing.T) {
 	t.Parallel()
 
-	out := &gate{open: make(chan struct{}), out: bytes.Buffer{}, mu: sync.Mutex{}}
+	out := &gate{reached: make(chan struct{}, 3), open: make(chan struct{}), out: bytes.Buffer{}, mu: sync.Mutex{}}
 	held := newBuffer(out, 1)
 
 	_, err := held.Write([]byte("first\n"))
 	require.NoError(t, err)
 
-	require.Eventually(t, func() bool { return len(held.records) == 0 }, 5*time.Second, time.Millisecond,
-		"the writer takes the first record and waits at the gate")
+	<-out.reached // The writer took the first record and waits at the gate.
 
 	_, _ = held.Write([]byte("second\n"))
 	_, _ = held.Write([]byte("dropped\n"))
