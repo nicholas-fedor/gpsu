@@ -27,9 +27,6 @@ type Config struct {
 
 	// Log records defaults that could not be read.
 	Log control.Logger
-
-	// Longest caps the longest override. It comes from the configuration.
-	Longest time.Duration
 }
 
 // Service keeps the defaults and changes them.
@@ -59,14 +56,6 @@ var ErrInvalid = errors.New("defaults: invalid defaults")
 //   - *Service: the service.
 func New(cfg Config) *Service {
 	return &Service{defaults: atomic.Pointer[Defaults]{}, cfg: cfg}
-}
-
-// Choices returns what an admin may pick each default from.
-//
-// Returns:
-//   - Choices: the choices.
-func (s *Service) Choices() Choices {
-	return ChoicesUnder(s.cfg.Longest)
 }
 
 // Forget drops the cached defaults. The next read loads them again. A
@@ -123,7 +112,7 @@ func (s *Service) Reset(ctx context.Context, actor string) error {
 		return fmt.Errorf("defaults: %w", err)
 	}
 
-	builtin := Builtin(s.cfg.Longest)
+	builtin := Builtin()
 	s.defaults.Store(&builtin)
 	s.audit(ctx, actor, "defaults-reset", "")
 
@@ -144,7 +133,7 @@ func (s *Service) Save(ctx context.Context, actor string, defaults Defaults) err
 	defaults.Overrides.Presets = sorted(defaults.Overrides.Presets)
 	defaults.Tokens.Lifetimes = sorted(defaults.Tokens.Lifetimes)
 
-	err := defaults.validate(s.Choices())
+	err := defaults.validate(Offered())
 	if err != nil {
 		return err
 	}
@@ -214,7 +203,7 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 		return cached, nil
 	}
 
-	builtin := Builtin(s.cfg.Longest)
+	builtin := Builtin()
 	defaults := &builtin
 
 	value, err := s.cfg.Store.Setting(ctx, settingName)
@@ -230,9 +219,7 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 		if err == nil {
 			stored.fill(&builtin)
 
-			stored.Overrides.fit(s.cfg.Longest)
-
-			err = stored.validate(s.Choices())
+			err = stored.validate(Offered())
 		}
 
 		if err != nil {
@@ -284,24 +271,6 @@ func (d *Defaults) validate(choices Choices) error {
 	}
 
 	return d.Tokens.validate(choices)
-}
-
-// fit fits the override choices under a cap on the longest override. Presets
-// longer than the cap are dropped. The built-in presets stand in when none
-// is left. Handing all to the iDRAC lasts no longer than the cap.
-//
-// Parameters:
-//   - longest: the cap.
-func (o *Overrides) fit(longest time.Duration) {
-	o.Longest = min(o.Longest, longest)
-
-	o.Presets = upTo(o.Presets, o.Longest)
-	if len(o.Presets) == 0 {
-		o.Presets = upTo(builtinPresets, o.Longest)
-	}
-
-	o.Start = startOf(o.Presets, o.Start)
-	o.HandAll = startOf(upTo(presetChoices, o.Longest), o.HandAll)
 }
 
 // validate reports override choices an admin may not pick.

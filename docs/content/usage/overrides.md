@@ -50,4 +50,4 @@ To end an override early, choose **End override** on the server's page.
 - An override lasts through a gpsu restart. It ends when its duration runs out.
 - gpsu sends a notification when an override expires.
 - The audit log records who set or ended each override.
-- The `overrides` block sets the [longest an override may last](/configuration/sign-in/#overrides).
+- **Maximum duration** under **Settings › Defaults** sets the [longest an override may last](/configuration/sign-in/#overrides). It is 24 hours by default.

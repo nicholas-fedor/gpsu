@@ -44,9 +44,6 @@ type fixture struct {
 	curves *mocks.MockCurves
 }
 
-// longest is the longest an override may last in the tests.
-const longest = 24 * time.Hour
-
 // configuredView returns r730xd running its configured curve. It has no
 // revisions.
 //
@@ -101,7 +98,7 @@ func newFixtureWith(t *testing.T, role auth.Role, running revisions.View, err er
 	h.curves.EXPECT().Get(mock.Anything, pagetest.Server).Return(running, err).Maybe()
 
 	choices := mocks.NewMockDefaults(t)
-	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(longest).Overrides, nil).Maybe()
+	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin().Overrides, nil).Maybe()
 
 	New(Deps{
 		Frame: h.page.Frame, Overrides: overrides, Defaults: choices, Curves: h.curves, Live: h.page.Hub,

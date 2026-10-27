@@ -51,9 +51,6 @@ type Serve struct {
 	// Learning is how learning proposes curves.
 	Learning Learning
 
-	// LongestOverride is the longest an override may last.
-	LongestOverride time.Duration
-
 	// Observe observes every server whatever its own setting says. No fan
 	// command is sent.
 	Observe bool

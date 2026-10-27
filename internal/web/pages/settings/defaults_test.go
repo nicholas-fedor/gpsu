@@ -18,9 +18,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 )
 
-// ceiling is the configuration's cap on the longest override in the tests.
-const ceiling = 24 * time.Hour
-
 // defaultsForm returns a Defaults form that offers two override presets and
 // two token lifetimes.
 //
@@ -35,21 +32,19 @@ func defaultsForm() url.Values {
 
 // TestShowDefaults covers the Defaults page drawn from the built-in
 // defaults. Each offered choice is checked. Each field selects its current
-// choice. The longest override names the configuration's cap. A change just
-// made is confirmed.
+// choice. A change just made is confirmed.
 func TestShowDefaults(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
-	h.defaults.EXPECT().Get(mock.Anything).Return(defaults.Builtin(ceiling), nil)
-	h.defaults.EXPECT().Choices().Return(defaults.ChoicesUnder(ceiling))
+	h.defaults.EXPECT().Get(mock.Anything).Return(defaults.Builtin(), nil)
 
 	reply := h.page.Get(t, "/settings/defaults?done=saved")
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
 		"Defaults saved.", `name="presets" value="2h0m0s" checked`, `<option value="2h0m0s" selected>2 hours</option>`,
-		`name="lifetimes" value="2160h0m0s" checked`, "The configuration file caps this at 24 hours.",
+		`name="lifetimes" value="2160h0m0s" checked`, "No override lasts longer than this.",
 		`<option value="168h0m0s" selected>7 days</option>`, `aria-current="page">Defaults<`,
 		`id="field-handAll" name="handAll"`,
 	} {
@@ -77,8 +72,7 @@ func TestSaveDefaults(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
-	h.defaults.EXPECT().Get(mock.Anything).Return(defaults.Builtin(ceiling), nil).Maybe()
-	h.defaults.EXPECT().Choices().Return(defaults.ChoicesUnder(ceiling)).Maybe()
+	h.defaults.EXPECT().Get(mock.Anything).Return(defaults.Builtin(), nil).Maybe()
 	h.defaults.EXPECT().Save(mock.Anything, "admin", defaults.Defaults{
 		Overrides: defaults.Overrides{
 			Presets: []time.Duration{4 * time.Hour, time.Hour}, Start: time.Hour, Longest: 12 * time.Hour,

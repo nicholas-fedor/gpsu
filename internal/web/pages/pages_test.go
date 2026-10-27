@@ -81,7 +81,7 @@ func TestRegister(t *testing.T) {
 	overrides.EXPECT().Get(pagetest.Server).Return(nil)
 
 	choices := mocks.NewMockDefaults(t)
-	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil)
+	choices.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin().Overrides, nil)
 
 	running := mocks.NewMockCurves(t)
 	running.EXPECT().Get(mock.Anything, pagetest.Server).Return(revisions.View{

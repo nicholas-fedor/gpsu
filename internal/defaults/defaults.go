@@ -91,6 +91,13 @@ var (
 		12 * time.Hour, day, 2 * day, 3 * day, week,
 	}
 
+	// longestChoices are the longest overrides an admin may allow: 1 hour to
+	// 7 days. An override then never outlasts a week of neglect.
+	longestChoices = []time.Duration{
+		time.Hour, 2 * time.Hour, 4 * time.Hour, 8 * time.Hour, 12 * time.Hour, day,
+		2 * day, 3 * day, week,
+	}
+
 	// lifetimeChoices are the token lifetimes an admin may offer.
 	lifetimeChoices = []time.Duration{day, week, month, quarter, 2 * quarter, year}
 
@@ -107,6 +114,10 @@ var (
 	// builtinStart is the override preset a form starts with.
 	builtinStart = 2 * time.Hour
 
+	// builtinLongest is the longest an override may last unless an admin
+	// changes it.
+	builtinLongest = day
+
 	// builtinHandAll is how long handing every server to the iDRAC lasts.
 	builtinHandAll = time.Hour
 
@@ -114,20 +125,15 @@ var (
 	builtinTokens = Tokens{Lifetimes: []time.Duration{week, month, quarter, year}, Start: quarter, Warning: week}
 )
 
-// Builtin returns the built-in defaults under a cap on the longest override.
-//
-// Parameters:
-//   - longest: the longest an override may last. It comes from the
-//     configuration.
+// Builtin returns the built-in defaults.
 //
 // Returns:
 //   - Defaults: the defaults.
-func Builtin(longest time.Duration) Defaults {
-	presets := upTo(builtinPresets, longest)
-
+func Builtin() Defaults {
 	return Defaults{
 		Overrides: Overrides{
-			Presets: presets, Start: startOf(presets, builtinStart), Longest: longest, HandAll: builtinHandAll,
+			Presets: slices.Clone(builtinPresets), Start: builtinStart, Longest: builtinLongest,
+			HandAll: builtinHandAll,
 		},
 		Tokens: Tokens{
 			Lifetimes: slices.Clone(builtinTokens.Lifetimes), Start: builtinTokens.Start,
@@ -137,24 +143,14 @@ func Builtin(longest time.Duration) Defaults {
 	}
 }
 
-// ChoicesUnder returns what an admin may pick each default from under a cap
-// on the longest override.
-//
-// Parameters:
-//   - longest: the longest an override may last. It comes from the
-//     configuration.
+// Offered returns what an admin may pick each default from.
 //
 // Returns:
 //   - Choices: the choices.
-func ChoicesUnder(longest time.Duration) Choices {
-	limits := upTo(presetChoices, longest)
-	if !slices.Contains(limits, longest) {
-		limits = append(limits, longest)
-	}
-
+func Offered() Choices {
 	return Choices{
-		Presets: upTo(presetChoices, longest), Longest: limits, Lifetimes: slices.Clone(lifetimeChoices),
-		Warnings: slices.Clone(warningChoices),
+		Presets: slices.Clone(presetChoices), Longest: slices.Clone(longestChoices),
+		Lifetimes: slices.Clone(lifetimeChoices), Warnings: slices.Clone(warningChoices),
 	}
 }
 
@@ -179,50 +175,4 @@ func Label(duration time.Duration) string {
 	default:
 		return strconv.FormatFloat(duration.Hours(), 'f', -1, 64) + " hours"
 	}
-}
-
-// startOf returns the preset a form starts with. It is the wanted one when
-// offered. Otherwise it is the longest preset shorter than that. Failing
-// that, it is the shortest.
-//
-// Parameters:
-//   - presets: the presets in order from the shortest.
-//   - wanted: the preset wanted.
-//
-// Returns:
-//   - [time.Duration]: the preset, or 0 without any.
-func startOf(presets []time.Duration, wanted time.Duration) time.Duration {
-	if len(presets) == 0 {
-		return 0
-	}
-
-	start := presets[0]
-
-	for _, preset := range presets {
-		if preset <= wanted {
-			start = preset
-		}
-	}
-
-	return start
-}
-
-// upTo returns the durations no longer than a cap.
-//
-// Parameters:
-//   - durations: the durations in order from the shortest.
-//   - longest: the cap.
-//
-// Returns:
-//   - []time.Duration: the durations kept.
-func upTo(durations []time.Duration, longest time.Duration) []time.Duration {
-	kept := make([]time.Duration, 0, len(durations))
-
-	for _, duration := range durations {
-		if duration <= longest {
-			kept = append(kept, duration)
-		}
-	}
-
-	return kept
 }

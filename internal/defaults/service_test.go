@@ -35,18 +35,16 @@ func (l logger) Warn(_ context.Context, msg string, _ ...any) {
 	l.warnings <- msg
 }
 
-// newService returns a service over a new store. The service runs under a
-// cap on the longest override.
+// newService returns a service over a new store.
 //
 // Parameters:
 //   - t: the test.
-//   - longest: the cap.
 //
 // Returns:
 //   - *Service: the service.
 //   - *store.Store: its store.
 //   - logger: its logger.
-func newService(t *testing.T, longest time.Duration) (*Service, *store.Store, logger) {
+func newService(t *testing.T) (*Service, *store.Store, logger) {
 	t.Helper()
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
@@ -56,7 +54,7 @@ func newService(t *testing.T, longest time.Duration) (*Service, *store.Store, lo
 	log := logger{warnings: make(chan string, 4)}
 
 	return New(Config{
-		Store: database, Now: func() time.Time { return time.Unix(1000, 0) }, Log: log, Longest: longest,
+		Store: database, Now: func() time.Time { return time.Unix(1000, 0) }, Log: log,
 	}), database, log
 }
 
@@ -82,11 +80,11 @@ func changed() Defaults {
 func TestSaveAndReset(t *testing.T) {
 	t.Parallel()
 
-	service, database, _ := newService(t, day)
+	service, database, _ := newService(t)
 
 	got, err := service.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, Builtin(day), got)
+	assert.Equal(t, Builtin(), got)
 
 	require.NoError(t, service.Save(t.Context(), "admin", changed()))
 
@@ -114,7 +112,7 @@ func TestSaveAndReset(t *testing.T) {
 
 	got, err = service.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, Builtin(day), got)
+	assert.Equal(t, Builtin(), got)
 
 	events, err := database.Events(t.Context(), 10)
 	require.NoError(t, err)
@@ -129,10 +127,10 @@ func TestSaveAndReset(t *testing.T) {
 func TestSaveRefuses(t *testing.T) {
 	t.Parallel()
 
-	service, _, _ := newService(t, day)
+	service, _, _ := newService(t)
 
 	for name, change := range map[string]func(*Defaults){
-		"longest past the cap":  func(d *Defaults) { d.Overrides.Longest = 2 * day },
+		"longest past a week":   func(d *Defaults) { d.Overrides.Longest = 2 * week },
 		"longest not a choice":  func(d *Defaults) { d.Overrides.Longest = 5 * time.Hour },
 		"no presets":            func(d *Defaults) { d.Overrides.Presets = nil },
 		"preset not a choice":   func(d *Defaults) { d.Overrides.Presets = []time.Duration{5 * time.Hour} },
@@ -155,34 +153,13 @@ func TestSaveRefuses(t *testing.T) {
 	assert.False(t, got.Changed)
 }
 
-// TestLoadFitsLoweredCap covers stored defaults under a cap lowered since they
-// were saved. Presets past the new cap are dropped. The longest override and the
-// start fall within it.
-func TestLoadFitsLoweredCap(t *testing.T) {
-	t.Parallel()
-
-	service, database, _ := newService(t, day)
-	defaults := changed()
-	defaults.Overrides.Longest, defaults.Overrides.Start = day, 4*time.Hour
-	require.NoError(t, service.Save(t.Context(), "admin", defaults))
-
-	lowered := New(Config{Store: database, Now: time.Now, Log: logger{warnings: nil}, Longest: 3 * time.Hour})
-
-	overrides, err := lowered.Overrides(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, Overrides{
-		Presets: []time.Duration{15 * time.Minute, time.Hour}, Start: time.Hour, Longest: 3 * time.Hour,
-		HandAll: 2 * time.Hour,
-	}, overrides)
-}
-
 // TestLoadFillsMissing covers a row saved before handing all to the iDRAC had a
 // duration. The duration takes its built-in value. The row's other choices still
 // apply.
 func TestLoadFillsMissing(t *testing.T) {
 	t.Parallel()
 
-	service, database, _ := newService(t, day)
+	service, database, _ := newService(t)
 
 	require.NoError(t, database.PutSetting(t.Context(), settingName,
 		`{"overrides":{"presets":[3600000000000,14400000000000],"start":3600000000000,"longest":43200000000000},`+
@@ -201,13 +178,13 @@ func TestLoadFillsMissing(t *testing.T) {
 func TestLoadInvalid(t *testing.T) {
 	t.Parallel()
 
-	service, database, log := newService(t, day)
+	service, database, log := newService(t)
 
 	require.NoError(t, database.PutSetting(t.Context(), settingName, `{"tokens":{"warning":5}}`, time.Now(), "x"))
 
 	got, err := service.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, Builtin(day), got)
+	assert.Equal(t, Builtin(), got)
 	assert.Equal(t, "Stored defaults are invalid, so the built-in ones apply", <-log.warnings)
 }
 
@@ -215,7 +192,7 @@ func TestLoadInvalid(t *testing.T) {
 func TestFailures(t *testing.T) {
 	t.Parallel()
 
-	service, database, _ := newService(t, day)
+	service, database, _ := newService(t)
 	require.NoError(t, database.Close())
 
 	_, err := service.Get(t.Context())

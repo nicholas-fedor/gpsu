@@ -93,7 +93,7 @@ func TestOverrideChoices(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, auth.RoleViewer)
-	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil).Once()
+	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin().Overrides, nil).Once()
 	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errBroken).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/overrides", "")

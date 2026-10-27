@@ -32,8 +32,7 @@ func TestLoadServeMinimal(t *testing.T) {
 			Driver: store.DriverSQLite, Path: DefaultStorePath, URI: "",
 			RawRetention: DefaultRawRetention, RollupRetention: DefaultRollupRetention,
 		},
-		Backups:         Backups{Dir: DefaultBackupDir, Hour: 3, Minute: 0, Keep: DefaultBackupKeep, Scheduled: true},
-		LongestOverride: DefaultLongestOverride,
+		Backups: Backups{Dir: DefaultBackupDir, Hour: 3, Minute: 0, Keep: DefaultBackupKeep, Scheduled: true},
 		Learning: Learning{
 			Target: DefaultLearningTarget, Margin: DefaultLearningMargin, Step: DefaultLearningStep,
 			Window: DefaultLearningWindow, MinWindows: DefaultLearningMinWindows, Hour: 4, Minute: 0,

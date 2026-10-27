@@ -61,7 +61,7 @@ func choices(t *testing.T) *mocks.MockDefaults {
 	t.Helper()
 
 	choices := mocks.NewMockDefaults(t)
-	choices.EXPECT().Tokens(mock.Anything).Return(defaults.Builtin(24*time.Hour).Tokens, nil).Maybe()
+	choices.EXPECT().Tokens(mock.Anything).Return(defaults.Builtin().Tokens, nil).Maybe()
 
 	return choices
 }

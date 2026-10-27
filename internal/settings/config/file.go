@@ -25,9 +25,6 @@ type File struct {
 	// API configures the API and sign-in. Without it, gpsu serves no API.
 	API *APISettings `json:"api,omitempty" yaml:"api,omitempty"`
 
-	// Overrides configures the overrides users set.
-	Overrides OverrideSettings `json:"overrides" yaml:"overrides"`
-
 	// Vault says how to reach Vault or OpenBao for the secrets that name it.
 	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
 
@@ -150,9 +147,6 @@ type besideSettings struct {
 
 	// learning is how learning proposes curves.
 	learning Learning
-
-	// longest is the longest an override may last.
-	longest time.Duration
 }
 
 // LimitOverrides override the default hard limits field by field.
@@ -293,7 +287,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 	serve := Serve{
 		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Vault: secrets,
 		Notifications: notifications, Seal: keys,
-		Backups: beside.backups, LongestOverride: beside.longest, Learning: beside.learning, Source: "",
+		Backups: beside.backups, Learning: beside.learning, Source: "",
 		Profiling: beside.profiling, Observe: false,
 	}
 	if serve.MetricsListen == "" {
@@ -304,7 +298,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 }
 
 // resolveBeside resolves the settings of what runs beside the controllers.
-// That is the backups, the longest override, learning, and profiling.
+// That is the backups, learning, and profiling.
 //
 // Parameters:
 //   - rawRetention: how long every tick is kept.
@@ -319,11 +313,6 @@ func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettin
 		return besideSettings{}, err
 	}
 
-	longest, err := f.Overrides.Resolve()
-	if err != nil {
-		return besideSettings{}, err
-	}
-
 	learning, err := f.Learning.Resolve(rawRetention)
 	if err != nil {
 		return besideSettings{}, err
@@ -334,7 +323,7 @@ func (f *File) resolveBeside(rawRetention time.Duration, api *API) (besideSettin
 		return besideSettings{}, err
 	}
 
-	return besideSettings{backups: backups, longest: longest, learning: learning, profiling: profiling}, nil
+	return besideSettings{backups: backups, learning: learning, profiling: profiling}, nil
 }
 
 // resolveSecrets resolves the notifications and the seal keys.

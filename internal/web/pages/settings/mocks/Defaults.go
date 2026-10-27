@@ -50,50 +50,6 @@ func (_m *MockDefaults) EXPECT() *MockDefaults_Expecter {
 	return &MockDefaults_Expecter{mock: &_m.Mock}
 }
 
-// Choices provides a mock function for the type MockDefaults
-func (_mock *MockDefaults) Choices() defaults.Choices {
-	ret := _mock.Called()
-
-	if len(ret) == 0 {
-		panic("no return value specified for Choices")
-	}
-
-	var r0 defaults.Choices
-	if returnFunc, ok := ret.Get(0).(func() defaults.Choices); ok {
-		r0 = returnFunc()
-	} else {
-		r0 = ret.Get(0).(defaults.Choices)
-	}
-	return r0
-}
-
-// MockDefaults_Choices_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Choices'
-type MockDefaults_Choices_Call struct {
-	*mock.Call
-}
-
-// Choices is a helper method to define mock.On call
-func (_e *MockDefaults_Expecter) Choices() *MockDefaults_Choices_Call {
-	return &MockDefaults_Choices_Call{Call: _e.mock.On("Choices")}
-}
-
-func (_c *MockDefaults_Choices_Call) Run(run func()) *MockDefaults_Choices_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		run()
-	})
-	return _c
-}
-
-func (_c *MockDefaults_Choices_Call) Return(choices defaults.Choices) *MockDefaults_Choices_Call {
-	_c.Call.Return(choices)
-	return _c
-}
-
-func (_c *MockDefaults_Choices_Call) RunAndReturn(run func() defaults.Choices) *MockDefaults_Choices_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // Get provides a mock function for the type MockDefaults
 func (_mock *MockDefaults) Get(ctx context.Context) (defaults.Defaults, error) {
 	ret := _mock.Called(ctx)

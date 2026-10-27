@@ -281,7 +281,7 @@ func newSite(t *testing.T) *site {
 
 	provider := authtest.New(t)
 	roles := access.New(access.Config{Store: database, Now: time.Now, Log: discard{}})
-	choices := defaults.New(defaults.Config{Store: database, Now: time.Now, Log: discard{}, Longest: 24 * time.Hour})
+	choices := defaults.New(defaults.Config{Store: database, Now: time.Now, Log: discard{}})
 	hub := live.New([]live.Server{{Name: "r730xd", IntervalSeconds: 10, Observe: false}})
 	kept := &book{overrides: make(map[string]control.Override), mu: sync.Mutex{}}
 	runs := &running{curves: map[string]curve.Curve{}, mu: sync.Mutex{}}

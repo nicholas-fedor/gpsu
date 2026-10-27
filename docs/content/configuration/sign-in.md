@@ -346,16 +346,14 @@ Viewers and operators can create personal API tokens only when an admin grants t
 
 ## Overrides
 
-The `overrides` block sets the longest an override may last. It accepts `1h` to `168h` and defaults to `24h`:
-
-```yaml {filename="config.yaml"}
-overrides:
-  longest: 72h
-```
-
 **Settings › Defaults** sets:
 
-- a shorter longest override than the file's, never a longer one
+| Setting | Default | Accepts |
+| --- | --- | --- |
+| Maximum duration | 24 hours | 1 hour to 7 days |
+
+It also sets:
+
 - the durations the override form offers
 - the lifetimes the token form offers
 - how close to expiry a token is highlighted

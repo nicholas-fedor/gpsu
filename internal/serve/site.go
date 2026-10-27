@@ -113,7 +113,7 @@ func (s *Service) openSite(
 	hub := live.New(nil)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 	choices := defaults.New(defaults.Config{
-		Store: past.store, Now: s.now, Log: s.log, Longest: cfg.LongestOverride,
+		Store: past.store, Now: s.now, Log: s.log,
 	})
 	boards := dashboards.New(dashboards.Config{
 		Store: past.store, Access: roles, Now: s.now, Log: s.log, Servers: held.running.Names,

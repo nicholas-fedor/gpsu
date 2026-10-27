@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -94,7 +93,7 @@ func TestFleet(t *testing.T) {
 		h := newFixture(t, role)
 		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
 		h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
-		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil).Maybe()
+		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin().Overrides, nil).Maybe()
 
 		code, body := h.get(t, "/")
 		require.Equal(t, http.StatusOK, code)
@@ -173,7 +172,7 @@ func TestOverviewActions(t *testing.T) {
 		h := newFixture(t, role)
 		h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{mine, day}, nil)
 		h.boards.EXPECT().Get(mock.Anything, mock.Anything, mock.Anything).Return(day, nil)
-		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin(24*time.Hour).Overrides, nil)
+		h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Builtin().Overrides, nil)
 
 		code, body := h.get(t, "/dashboards/default")
 		require.Equal(t, http.StatusOK, code)

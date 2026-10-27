@@ -20,12 +20,6 @@ import (
 
 // Defaults reads and changes the choices forms offer and start with.
 type Defaults interface {
-	// Choices returns what an admin may pick each default from.
-	//
-	// Returns:
-	//   - defaults.Choices: the choices.
-	Choices() defaults.Choices
-
 	// Get returns the defaults that apply now.
 	//
 	// Parameters:
@@ -115,7 +109,7 @@ func (s *Page) drawDefaults(c fiber.Ctx, status int, notice, problem string) err
 
 	page := settingsUI.Defaults{
 		Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken, Tabs: tabsOf("defaults"),
-		Cards: cardsOf(&current, s.deps.Defaults.Choices()), Changed: current.Changed,
+		Cards: cardsOf(&current, defaults.Offered()), Changed: current.Changed,
 	}
 
 	c.Status(status)
@@ -185,8 +179,6 @@ func (s *Page) showDefaults(c fiber.Ctx) error {
 // Returns:
 //   - []settingsUI.Card: the cards.
 func cardsOf(current *defaults.Defaults, choices defaults.Choices) []settingsUI.Card {
-	ceiling := choices.Longest[len(choices.Longest)-1]
-
 	return []settingsUI.Card{
 		{
 			ID: "overrides", Title: "Overrides",
@@ -195,8 +187,7 @@ func cardsOf(current *defaults.Defaults, choices defaults.Choices) []settingsUI.
 			},
 			Fields: []settingsUI.Field{
 				fieldOf(fieldStart, "Default duration", "", choices.Presets, current.Overrides.Start),
-				fieldOf(fieldLongest, "Maximum duration",
-					"The configuration file caps this at "+defaults.Label(ceiling)+".", choices.Longest,
+				fieldOf(fieldLongest, "Maximum duration", "No override lasts longer than this.", choices.Longest,
 					current.Overrides.Longest),
 				fieldOf(fieldHandAll, "Hand off all duration", "Used by Hand off all to iDRAC on the Overview.",
 					choices.Presets, current.Overrides.HandAll),
