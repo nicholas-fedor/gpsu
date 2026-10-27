@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	gpsuUsers "github.com/nicholas-fedor/gpsu/internal/users"
@@ -48,14 +49,14 @@ func serve(t *testing.T, role auth.Role, report *status.Report) pagetest.Reply {
 
 // TestShow covers the Status page. Each server's BMC shows its address, its
 // session, and its read time. The services show their health. Retention
-// shows as kept. The configuration file shows as configured.
+// shows as kept. The startup settings show as gpsu started with them.
 func TestShow(t *testing.T) {
 	t.Parallel()
 
 	reply := serve(t, auth.RoleAdmin, &status.Report{
 		Info: status.Info{
 			Started: time.Now().Add(-(50*time.Hour + 30*time.Minute)), Version: "v0.4.0", Commit: "2f9c1e7",
-			MetricsListen: ":9465", Driver: "sqlite", Issuer: "https://auth.example.com", Config: "servers: []\n",
+			MetricsListen: ":9465", Driver: "sqlite", Issuer: "https://auth.example.com", Startup: []config.Setting{{Name: "GPSU_STORE_PATH", Value: "/data/gpsu.db"}},
 		},
 		Retention: store.Retention{Raw: 14 * 24 * time.Hour, Rollup: 400 * 24 * time.Hour},
 		Servers: []status.Server{{
@@ -69,7 +70,7 @@ func TestShow(t *testing.T) {
 	for _, part := range []string{
 		"gpsu v0.4.0 (2f9c1e7) · up 2 days 2 h", "192.0.2.120", ">Open<", "38 ms p95", "Curve · 12%",
 		"sqlite · answered in 2 ms", ">Healthy<", ">Ready<", ":9465 · /metrics", "https://auth.example.com",
-		"14 days", "400 days", "servers: []",
+		"14 days", "400 days", "Startup settings", "GPSU_STORE_PATH", "/data/gpsu.db",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

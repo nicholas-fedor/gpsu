@@ -4,20 +4,21 @@ description: The web UI and API listener, the identity provider, local accounts,
 weight: 4
 ---
 
-The `api` block enables the web UI, the JSON API, and browser sign-in.
+gpsu always serves the web UI, the JSON API, and browser sign-in.
 
-```yaml {filename="config.yaml"}
-api:
-  listen: ":8080"
-  publicURL: https://gpsu.example.com
-  trustedProxies: [10.0.0.0/8]
+## Web UI and API
+
+```bash
+GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_TRUSTED_PROXIES=10.0.0.0/8 gpsu serve
 ```
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `listen` | `:8080` | The address and port the web UI and the API listen on |
-| `publicURL` | | The URL browsers use to reach gpsu |
-| `trustedProxies` | | Proxy addresses whose `X-Forwarded-For` header names the client |
+| Variable | Flag | Default | Description |
+| --- | --- | --- | --- |
+| `GPSU_PUBLIC_URL` | `--public-url` | | The URL browsers use to reach gpsu. gpsu needs it. |
+| `GPSU_LISTEN` | `--listen` | `:8080` | The address and port the web UI and the API listen on |
+| `GPSU_TRUSTED_PROXIES` | `--trusted-proxies` | | Comma-separated proxy addresses whose `X-Forwarded-For` header names the client |
+
+## Ways to sign in
 
 Users sign in two ways:
 
@@ -40,7 +41,7 @@ Changes apply at once.
 
 Register gpsu at the provider with two clients:
 
-- a confidential web client with the redirect URI `<publicURL>/auth/callback`
+- a confidential web client with the redirect URI `<GPSU_PUBLIC_URL>/auth/callback`
 - a public command-line client with the device code flow enabled
 
 | Item | Detail |
@@ -158,7 +159,7 @@ A passkey signs in with a device's fingerprint, face, or PIN. **My account** lis
 | Script | Adding a passkey needs JavaScript. gpsu bundles the SimpleWebAuthn browser library for it. |
 
 > [!IMPORTANT]
-> Passkeys belong to the host of `publicURL`. That host must be a name, such as `gpsu.example.com`. An IP address can't have passkeys. A different host later can't use the passkeys made for the old one.
+> Passkeys belong to the host of `GPSU_PUBLIC_URL`. That host must be a name, such as `gpsu.example.com`. An IP address can't have passkeys. A different host later can't use the passkeys made for the old one.
 
 - Removing a passkey in gpsu doesn't remove it from the device. Remove it there too.
 - A passkey sign-in signs in only to an account that still has a password. A password reset doesn't remove the account's passkeys.
@@ -210,7 +211,7 @@ In a container, run it there. The image keeps gpsu at `/gpsu`:
 docker compose exec gpsu /gpsu owner reset
 ```
 
-- It reads the same configuration file and database as `gpsu serve`. `gpsu serve` can keep running.
+- It reads the same startup settings and database as `gpsu serve`. `gpsu serve` can keep running.
 - It enables the owner and gives them the admin role.
 - It removes the owner's authenticator app, passkeys, and recovery codes. The owner adds a new second factor at their next sign-in.
 - It prints a one-time link that sets a new password. The link works for 24 hours.

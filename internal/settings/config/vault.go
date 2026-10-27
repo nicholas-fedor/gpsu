@@ -15,57 +15,51 @@ import (
 // name it.
 type VaultSettings struct {
 	// Timeout bounds each request to Vault.
-	Timeout *time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
+	Timeout *time.Duration
 
 	// Auth says how gpsu logs in.
-	Auth VaultAuth `json:"auth" yaml:"auth"`
+	Auth VaultAuth
 
 	// Address is Vault's URL. One example is "https://vault.example:8200".
-	Address string `json:"address" yaml:"address"`
+	Address string
 
 	// CAFile is the PEM file of the CA Vault's certificate chains to. When
 	// it is set, gpsu trusts that CA and no other.
-	CAFile string `json:"caFile,omitempty" yaml:"caFile,omitempty"`
+	CAFile string
 
 	// ServerName overrides the name Vault's certificate must show.
-	ServerName string `json:"serverName,omitempty" yaml:"serverName,omitempty"`
+	ServerName string
 
 	// Namespace is the namespace to work in, or "" for the root.
-	Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
+	Namespace string
 
 	// AllowHTTP permits an http:// address such as a Vault Agent listener on
 	// the loopback address.
-	//
-	//nolint:tagliatelle // "HTTP" is an initialism.
-	AllowHTTP bool `json:"allowHTTP,omitempty" yaml:"allowHTTP,omitempty"`
+	AllowHTTP bool
 }
 
 // VaultAuth says how gpsu logs in to Vault.
 type VaultAuth struct {
 	// Method is "kubernetes", "jwt", "approle", or "token".
-	Method string `json:"method" yaml:"method"`
+	Method string
 
 	// Mount is where the auth method is mounted. It defaults to the method's
 	// name.
-	Mount string `json:"mount,omitempty" yaml:"mount,omitempty"`
+	Mount string
 
 	// Role is the role Kubernetes and JWT auth log in as.
-	Role string `json:"role,omitempty" yaml:"role,omitempty"`
+	Role string
 
 	// TokenFile holds the JWT for Kubernetes and JWT auth. One example is a
 	// projected service account token. For token auth it holds a Vault token.
 	// It is read at each login.
-	TokenFile string `json:"tokenFile,omitempty" yaml:"tokenFile,omitempty"`
+	TokenFile string
 
 	// RoleID is AppRole's role ID.
-	//
-	//nolint:tagliatelle // "ID" is an initialism.
-	RoleID string `json:"roleID,omitempty" yaml:"roleID,omitempty"`
+	RoleID string
 
 	// SecretIDFile holds AppRole's secret ID.
-	//
-	//nolint:tagliatelle // "ID" is an initialism.
-	SecretIDFile string `json:"secretIDFile,omitempty" yaml:"secretIDFile,omitempty"`
+	SecretIDFile string
 }
 
 // Resolve validates the settings and reads the CA file.
@@ -78,7 +72,7 @@ type VaultAuth struct {
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (s *VaultSettings) Resolve(readFile ReadFile) (*vault.Config, error) {
 	if s == nil {
-		return nil, nil //nolint:nilnil // No vault block is configured, and that is not a failure.
+		return nil, nil //nolint:nilnil // No Vault is configured, and that is not a failure.
 	}
 
 	cfg := vault.Config{
@@ -92,8 +86,8 @@ func (s *VaultSettings) Resolve(readFile ReadFile) (*vault.Config, error) {
 
 	if s.Timeout != nil {
 		if *s.Timeout <= 0 {
-			return nil, fmt.Errorf("%w: vault.timeout: %w: %s",
-				ErrInvalidSetting, util.ErrNotPositiveDuration, *s.Timeout)
+			return nil, fmt.Errorf("%w: %s: %w: %s",
+				ErrInvalidSetting, envVaultTimeout, util.ErrNotPositiveDuration, *s.Timeout)
 		}
 
 		cfg.Timeout = *s.Timeout
@@ -102,7 +96,7 @@ func (s *VaultSettings) Resolve(readFile ReadFile) (*vault.Config, error) {
 	if s.CAFile != "" {
 		ca, err := readFile(s.CAFile)
 		if err != nil {
-			return nil, fmt.Errorf("%w: vault.caFile: %w", ErrInvalidSetting, err)
+			return nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, envVaultCAFile, err)
 		}
 
 		cfg.CA = ca
@@ -110,7 +104,7 @@ func (s *VaultSettings) Resolve(readFile ReadFile) (*vault.Config, error) {
 
 	err := cfg.Validate()
 	if err != nil {
-		return nil, fmt.Errorf("%w: vault: %w", ErrInvalidSetting, err)
+		return nil, fmt.Errorf("%w: Vault: %w", ErrInvalidSetting, err)
 	}
 
 	return &cfg, nil

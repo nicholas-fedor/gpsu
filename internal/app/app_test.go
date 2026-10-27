@@ -307,7 +307,6 @@ func TestServeEndToEnd(t *testing.T) {
 	server := startBMC(t)
 	dir := t.TempDir()
 	keyFile := filepath.Join(dir, "seal-key")
-	configFile := filepath.Join(dir, "config.yaml")
 	database := filepath.Join(dir, "gpsu.db")
 	key := strings.Repeat("k", 48)
 	hourly := time.Hour
@@ -317,13 +316,11 @@ func TestServeEndToEnd(t *testing.T) {
 	})
 
 	require.NoError(t, os.WriteFile(keyFile, []byte(key+"\n"), 0o600))
-	require.NoError(t, os.WriteFile(configFile, []byte(`metrics:
-  listen: 127.0.0.1:0
-store:
-  path: `+database+`
-seal:
-  keyFile: `+keyFile+`
-`), 0o600))
+
+	args := []string{
+		"serve", "--metrics-listen", "127.0.0.1:0", "--listen", "127.0.0.1:0", "--public-url", "http://gpsu.example",
+		"--store-path", database, "--seal-key-file", keyFile,
+	}
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := make(chan int, 1)
@@ -331,7 +328,7 @@ seal:
 	var stdout, stderr bytes.Buffer
 
 	go func() {
-		result <- execute(ctx, []string{"serve", "--config", configFile}, Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
+		result <- execute(ctx, args, Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
 	}()
 
 	require.Eventually(t, func() bool { return server.Fans().Manual }, 10*time.Second, 5*time.Millisecond)
@@ -344,7 +341,7 @@ seal:
 }
 
 // TestServeExitCodes covers invalid settings exiting with code 2 before
-// anything runs: a log level and a missing configuration file.
+// anything runs. One is a log level. Another is a missing public URL.
 func TestServeExitCodes(t *testing.T) {
 	t.Parallel()
 
@@ -358,8 +355,7 @@ func TestServeExitCodes(t *testing.T) {
 	assert.Equal(t, exitInvalidSetting, code)
 	assert.Contains(t, stderr.String(), "GPSU_LOG_LEVEL")
 
-	code = execute(t.Context(), []string{"serve", "--config", filepath.Join(t.TempDir(), "missing.yaml")},
-		Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
+	code = execute(t.Context(), []string{"serve"}, Output{Stdout: &stdout, Stderr: &stderr}, noEnv)
 	assert.Equal(t, exitInvalidSetting, code)
-	assert.Contains(t, stderr.String(), "does not exist")
+	assert.Contains(t, stderr.String(), "GPSU_PUBLIC_URL")
 }

@@ -30,13 +30,10 @@ func TestResetOwner(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gpsu.db")
 	cfg := &config.Serve{Store: config.Store{Driver: store.DriverSQLite, Path: path}}
 
-	_, err := daemon.ResetOwner(t.Context(), cfg)
-	require.ErrorIs(t, err, errNoAPI)
-
 	public, err := url.Parse("https://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{PublicURL: public}
+	cfg.API = config.API{PublicURL: public}
 
 	_, err = daemon.ResetOwner(t.Context(), cfg)
 	require.ErrorIs(t, err, store.ErrNoDatabase)

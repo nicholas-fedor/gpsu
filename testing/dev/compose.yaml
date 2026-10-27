@@ -14,21 +14,25 @@ services:
     build:
       # task dev:build lays out the binary and the Dockerfile here.
       context: ../../bin/docker
-    command: ["serve", "--config", "/etc/gpsu/config.yaml", "--observe"]
+    command: ["serve", "--observe"]
     user: "${GPSU_UID:-1000}:${GPSU_GID:-1000}"
     environment:
       GPSU_LOG_FORMAT: json
       GPSU_LOG_LEVEL: ${GPSU_LOG_LEVEL:-debug}
+      # Open the web UI at this URL. Another host name fails the CSRF check.
+      GPSU_PUBLIC_URL: http://127.0.0.1:8080
+      # pprof has no sign-in. Its port is published on the loopback address
+      # only.
+      GPSU_PPROF_LISTEN: ":6060"
+      GPSU_SEAL_KEY_FILE: /run/secrets/seal-key
     volumes:
-      - ./gpsu.yaml:/etc/gpsu/config.yaml:ro
       - ./data:/var/lib/gpsu
     # The seal key seals each server's iDRAC password in the database.
     secrets:
       - seal-key
     networks: [bmc, telemetry]
     ports:
-      # The web UI and API. Open it at http://127.0.0.1:8080. That is the
-      # public URL in gpsu.yaml. Another host name fails the CSRF check.
+      # The web UI and API at the public URL above.
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9465:9465
       - 127.0.0.1:6060:6060

@@ -326,7 +326,9 @@ func newSite(t *testing.T) *site {
 		Status: status.New(status.Config{
 			Tracker: tracker, Database: database, Now: time.Now, Retention: retained,
 			Servers: func() []status.Server { return []status.Server{{Name: "r730xd", Address: "192.0.2.120"}} },
-			Info:    status.Info{Version: "test", Driver: "sqlite", Config: "servers:\n  - name: r730xd\n"},
+			Info: status.Info{
+				Version: "test", Driver: "sqlite", Startup: []config.Setting{{Name: "GPSU_LISTEN", Value: ":8080"}},
+			},
 		}),
 		Configs: control.Configs{"r730xd": {
 			Name: "r730xd", Limits: control.Limits{MinPercent: 10, MaxPercent: 100},
@@ -885,7 +887,7 @@ func TestIntegrationUsers(t *testing.T) {
 }
 
 // TestIntegrationStatus covers the Status page against the real services.
-// Admins see each BMC, the retention, and the configuration file. Others are
+// Admins see each BMC, the retention, and the startup settings. Others are
 // refused.
 func TestIntegrationStatus(t *testing.T) {
 	t.Parallel()
@@ -897,7 +899,7 @@ func TestIntegrationStatus(t *testing.T) {
 	response, body := admin.send(t, http.MethodGet, "/status", "", nil)
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Contains(t, body, "192.0.2.120")
-	assert.Contains(t, body, "- name: r730xd")
+	assert.Contains(t, body, "GPSU_LISTEN")
 	assert.Contains(t, body, ">Healthy<")
 	assert.Contains(t, body, "14 days", "the retention in force")
 

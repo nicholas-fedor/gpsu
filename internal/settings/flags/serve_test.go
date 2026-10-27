@@ -14,22 +14,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// serveConfig is a valid configuration file.
-const serveConfig = "metrics: {listen: ':9000'}\n"
-
 // resolveServe binds the serve flags to a fresh flag set and parses args. It
-// then resolves against env and a configuration file at configPath.
+// then resolves against env. No file can be read.
 //
 // Parameters:
 //   - t: the test.
 //   - args: the command-line flags.
 //   - env: the environment.
-//   - configPath: where the configuration file is readable, or "" for nowhere.
 //
 // Returns:
 //   - config.Serve: the resolved configuration.
 //   - error: the resolution error.
-func resolveServe(t *testing.T, args []string, env map[string]string, configPath string) (config.Serve, error) {
+func resolveServe(t *testing.T, args []string, env map[string]string) (config.Serve, error) {
 	t.Helper()
 
 	set := pflag.NewFlagSet("serve", pflag.ContinueOnError)
@@ -44,62 +40,56 @@ func resolveServe(t *testing.T, args []string, env map[string]string, configPath
 			return value, ok
 		},
 		func(name string) ([]byte, error) {
-			switch name {
-			case configPath:
-				return []byte(serveConfig), nil
-			default:
-				return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
-			}
+			return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 		},
 	)
 }
 
-// TestServeResolvePath covers where the configuration file comes from. The
-// flag wins over the environment. The environment wins over the default.
-func TestServeResolvePath(t *testing.T) {
+// TestServeResolve covers where each startup setting comes from. A flag wins
+// over the environment. The environment wins over the default. A switch
+// takes no value.
+func TestServeResolve(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		env  map[string]string
-		name string
-		want string
-		args []string
-	}{
-		{name: "default", env: nil, args: nil, want: config.DefaultConfigFile},
-		{name: "environment", env: map[string]string{config.EnvConfig: "env.yaml"}, args: nil, want: "env.yaml"},
-		{
-			name: "flag", env: map[string]string{config.EnvConfig: "env.yaml"},
-			args: []string{"--config", "flag.yaml"}, want: "flag.yaml",
-		},
-	}
+	env := map[string]string{"GPSU_PUBLIC_URL": "https://gpsu.example", "GPSU_METRICS_LISTEN": ":9100"}
 
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
+	serve, err := resolveServe(t, nil, env)
+	require.NoError(t, err)
+	assert.Equal(t, ":9100", serve.MetricsListen)
+	assert.Equal(t, config.DefaultAPIListen, serve.API.Listen)
+	assert.False(t, serve.Profiling.API)
+	assert.False(t, serve.Observe)
 
-			serve, err := resolveServe(t, test.args, test.env, test.want)
-			require.NoError(t, err)
-			assert.Equal(t, ":9000", serve.MetricsListen)
-			assert.False(t, serve.Observe)
-		})
-	}
+	serve, err = resolveServe(t, []string{
+		"--metrics-listen", ":9200", "--listen", ":8081", "--pprof-api", "--public-url", "https://other.example",
+	}, env)
+	require.NoError(t, err)
+	assert.Equal(t, ":9200", serve.MetricsListen)
+	assert.Equal(t, ":8081", serve.API.Listen)
+	assert.True(t, serve.Profiling.API)
+	assert.Equal(t, "https://other.example", serve.API.PublicURL.String())
 }
 
 // TestServeResolveObserve covers --observe for every server.
 func TestServeResolveObserve(t *testing.T) {
 	t.Parallel()
 
-	serve, err := resolveServe(t, []string{"--observe", "--config", "c.yaml"}, nil, "c.yaml")
+	serve, err := resolveServe(t, []string{"--observe"}, map[string]string{"GPSU_PUBLIC_URL": "https://gpsu.example"})
 	require.NoError(t, err)
 	assert.True(t, serve.Observe)
 }
 
-// TestServeResolveInvalid covers a missing file staying an invalid setting. It
-// also covers an unbound flag set falling back to the default file.
+// TestServeResolveInvalid covers a startup setting that does not resolve. It
+// is an invalid setting. So is one from an unbound flag set.
 func TestServeResolveInvalid(t *testing.T) {
 	t.Parallel()
 
-	_, err := resolveServe(t, nil, nil, "")
+	_, err := resolveServe(t, nil, nil)
+	require.ErrorIs(t, err, config.ErrInvalidSetting)
+
+	_, err = resolveServe(t, []string{"--seal-key-file", "missing"}, map[string]string{
+		"GPSU_PUBLIC_URL": "https://gpsu.example",
+	})
 	require.ErrorIs(t, err, config.ErrInvalidSetting)
 
 	_, err = (&Serve{}).Resolve(

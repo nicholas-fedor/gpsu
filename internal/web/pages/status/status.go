@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -102,7 +103,7 @@ func (s *Page) show(c fiber.Ctx) error {
 
 	report := s.deps.Status.Report(ctx)
 	page := statusUI.View{
-		Summary: summaryOf(&report.Info, s.now(), view.Preferences.Location()), Config: report.Info.Config,
+		Summary: summaryOf(&report.Info, s.now(), view.Preferences.Location()), Startup: startupOf(report.Info.Startup),
 		Connections: make([]statusUI.Connection, 0, len(report.Servers)), Services: servicesOf(&report),
 		Retention: retentionOf(report.Retention),
 	}
@@ -174,6 +175,23 @@ func retentionOf(kept store.Retention) []statusUI.Fact {
 		{Label: "Audit log", Value: "kept"},
 		{Label: "Expired logins and tokens", Value: "deleted"},
 	}
+}
+
+// startupOf lists the startup settings gpsu started with.
+//
+// Parameters:
+//   - settings: the settings.
+//
+// Returns:
+//   - []statusUI.Fact: the settings.
+func startupOf(settings []config.Setting) []statusUI.Fact {
+	facts := make([]statusUI.Fact, 0, len(settings))
+
+	for _, setting := range settings {
+		facts = append(facts, statusUI.Fact{Label: setting.Name, Value: setting.Value})
+	}
+
+	return facts
 }
 
 // servicesOf says how each service gpsu depends on is doing.

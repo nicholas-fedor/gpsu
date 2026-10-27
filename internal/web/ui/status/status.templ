@@ -46,12 +46,17 @@ templ Page(view View) {
 					</table>
 				</div>
 			</section>
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="config-title">
+			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="startup-title">
 				<header class="flex flex-col gap-0.5">
-					<h2 id="config-title" class="text-base font-semibold">Configuration</h2>
-					<p class="text-text-muted">The configuration file as gpsu loaded it. Secrets appear only as paths.</p>
+					<h2 id="startup-title" class="text-base font-semibold">Startup settings</h2>
+					<p class="text-text-muted">The environment and flags gpsu started with. Secrets show only as files or keys in Vault.</p>
 				</header>
-				<pre class="overflow-x-auto rounded-lg bg-nav-bg p-4 font-mono text-xs text-nav-text">{ view.Config }</pre>
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+					for _, setting := range view.Startup {
+						<dt class="font-mono text-xs text-text-muted">{ setting.Label }</dt>
+						<dd class="break-all text-right font-mono">{ setting.Value }</dd>
+					}
+				</dl>
 			</section>
 		</div>
 		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">

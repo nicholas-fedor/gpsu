@@ -19,7 +19,7 @@ layout: hextra-home
 {{< hextra/feature-grid cols="3" style="margin-top: 2.5rem" >}}
   {{< hextra/feature-card title="Getting Started" icon="play" link="/getting-started/" subtitle="Set up gpsu and hand it a server's fans" >}}
   {{< hextra/feature-card title="Installation" icon="download" link="/installation/" subtitle="Requirements, the container image, and building from source" >}}
-  {{< hextra/feature-card title="Configuration" icon="adjustments" link="/configuration/" subtitle="The configuration file and the settings admins change in gpsu" >}}
+  {{< hextra/feature-card title="Configuration" icon="adjustments" link="/configuration/" subtitle="The startup settings and the settings admins change in gpsu" >}}
   {{< hextra/feature-card title="Usage" icon="desktop-computer" link="/usage/" subtitle="The web UI, overrides, curves, the command line, and troubleshooting" >}}
   {{< hextra/feature-card title="API" icon="code" link="/api/" subtitle="The JSON API under /api/v1 and its live event stream" >}}
   {{< hextra/feature-card title="CLI Reference" icon="document-text" link="/usage/cli-reference/" subtitle="Every command and flag" >}}

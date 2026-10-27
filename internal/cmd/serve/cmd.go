@@ -20,7 +20,7 @@ import (
 //   - ctx: ends the daemon on a signal such as SIGTERM.
 //   - daemon: runs the controllers.
 //   - lookupEnv: reads the environment.
-//   - readFile: reads the configuration and password files.
+//   - readFile: reads the files that hold secrets.
 //
 // Returns:
 //   - *cobra.Command: the serve command.
@@ -41,14 +41,18 @@ limits. When it cannot read the sensors, it hands fan control back to the
 iDRAC. A temperature past a limit runs the fans at their maximum. On SIGINT
 or SIGTERM, every server is handed back to the iDRAC before gpsu exits.
 
-With --observe or observe: true on a server, gpsu decides and records fan
+Each startup setting comes from its flag, then its GPSU_ environment
+variable, then its default. Every other setting lives in gpsu's database.
+Admins change it in the web UI, the API, or the command line.
+
+With --observe or a server set to observe, gpsu decides and records fan
 speeds without sending any fan command. It can then run beside another fan
 controller for comparison.`,
-		Example: `# Run with /etc/gpsu/config.yaml.
-gpsu serve
+		Example: `# Run with the settings in the environment.
+GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_SEAL_KEY_FILE=/run/secrets/seal-key gpsu serve
 
-# Run another configuration without touching any fan.
-gpsu serve --config ./config.yaml --observe`,
+# Run beside another fan controller without touching any fan.
+gpsu serve --public-url http://127.0.0.1:8080 --observe`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			cfg, err := serveFlags.Resolve(lookupEnv, readFile)

@@ -7,7 +7,7 @@ cascade:
   type: docs
 ---
 
-gpsu serves a JSON API under `/api/v1` at the same address as the web UI. The `api` block in the configuration file turns both on. [Sign-In and the API](/configuration/sign-in/) describes it.
+gpsu serves a JSON API under `/api/v1` at the same address as the web UI. [Sign-In and the API](/configuration/sign-in/) describes both.
 
 ## Authentication
 

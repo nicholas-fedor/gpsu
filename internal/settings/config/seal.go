@@ -17,20 +17,20 @@ import (
 // such secrets. A copy of the database then holds no usable credential.
 type SealSettings struct {
 	// KeyVault names the key's key in Vault. It takes the place of KeyFile.
-	KeyVault *VaultSecret `json:"keyVault,omitempty" yaml:"keyVault,omitempty"`
+	KeyVault *VaultSecret
 
 	// KeyFile is a file holding the key. It needs at least 32 random
 	// characters.
-	KeyFile string `json:"keyFile,omitempty" yaml:"keyFile,omitempty"`
+	KeyFile string
 
 	// PreviousKeyFiles are files holding keys that sealed older secrets.
 	// gpsu seals each such secret again under the current key when it
 	// starts.
-	PreviousKeyFiles []string `json:"previousKeyFiles,omitempty" yaml:"previousKeyFiles,omitempty"`
+	PreviousKeyFiles []string
 
 	// PreviousKeyVault names previous keys in Vault. It adds to
 	// PreviousKeyFiles.
-	PreviousKeyVault []VaultSecret `json:"previousKeyVault,omitempty" yaml:"previousKeyVault,omitempty"`
+	PreviousKeyVault []VaultSecret
 }
 
 // Secret is a secret read from a file, or a reference to one in Vault that
@@ -50,10 +50,10 @@ var errNoKey = errors.New("previous keys need a key")
 //
 // Parameters:
 //   - readFile: reads the key files.
-//   - secrets: reaches Vault, or nil without a vault block.
+//   - secrets: reaches Vault, or nil without Vault.
 //
 // Returns:
-//   - []Secret: the keys, or nil without a seal block or a key.
+//   - []Secret: the keys, or nil without a key.
 //   - error: [ErrInvalidSetting] for a key that is missing or too short.
 func (s *SealSettings) Resolve(readFile ReadFile, secrets *vault.Config) ([]Secret, error) {
 	if s == nil {
@@ -97,16 +97,16 @@ func (s *SealSettings) Resolve(readFile ReadFile, secrets *vault.Config) ([]Secr
 func (s *SealSettings) keyRefs() []secretRef {
 	refs := make([]secretRef, 0, 1+len(s.PreviousKeyFiles)+len(s.PreviousKeyVault))
 
-	refs = append(refs, newSecretRef("seal.key", s.KeyFile, s.KeyVault))
+	refs = append(refs, newSecretRef("GPSU_SEAL_KEY", s.KeyFile, s.KeyVault))
 
 	for i, file := range s.PreviousKeyFiles {
-		setting := fmt.Sprintf("seal.previousKeyFiles[%d]", i)
+		setting := fmt.Sprintf("%s item %d", envSealPreviousKeyFiles, i+1)
 
 		refs = append(refs, secretRef{vault: nil, file: file, fileSetting: setting, vaultSetting: setting})
 	}
 
 	for i := range s.PreviousKeyVault {
-		setting := fmt.Sprintf("seal.previousKeyVault[%d]", i)
+		setting := fmt.Sprintf("%s item %d", envSealPreviousKeyVault, i+1)
 
 		refs = append(refs, secretRef{
 			vault: &s.PreviousKeyVault[i], file: "", fileSetting: setting, vaultSetting: setting,

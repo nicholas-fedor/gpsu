@@ -100,7 +100,7 @@ Pages are built to scan, never to read as prose. `docs/content/configuration/ser
 - Put rules and edge cases in short bullet lists.
 - Keep a paragraph to three sentences at most.
 
-`CONTRIBUTING.md` is the contributor guide for people. A change to the workflow it describes updates it too. That covers the tasks, the tools, the test tiers, and the development stack. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a configuration key or a `GPSU_` variable appears on no page.
+`CONTRIBUTING.md` is the contributor guide for people. A change to the workflow it describes updates it too. That covers the tasks, the tools, the test tiers, and the development stack. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a server setting's key or a `GPSU_` variable appears on no page.
 
 ## Dependencies
 
@@ -127,7 +127,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/util` holds small generic helpers that belong to no domain such as `ParsePositiveDuration`.
 - `internal/notify` turns control ticks into events and sends them through shoutrrr. `notify.Watch` is a `control.Recorder`. It only queues. It therefore never slows a tick.
 - `internal/fleet` runs a controller for each server while gpsu runs. Servers join, change, and leave without a restart. A server that leaves hands its fans back first. What holds per-server state observes the fleet. Everything else looks servers up through it when it needs them.
-- `internal/inventory` keeps the servers in the database. It is the only source of servers. The configuration file holds none. Admins add, change, and remove them. Each change reaches the fleet at once. A server's password is sealed in the database or named in Vault. It resolves again at each login.
+- `internal/inventory` keeps the servers in the database. It is the only source of servers. Admins add, change, and remove them. Each change reaches the fleet at once. A server's password is sealed in the database or named in Vault. It resolves again at each login.
 - `internal/owner` makes sure one admin owns gpsu. It makes the only eligible admin the owner at startup. Otherwise it logs a one-time setup code that sets up the owner's account.
 - `internal/provider` keeps the identity provider in the database. That covers its OpenID Connect clients and the groups mapped to each role. Each change reaches sign-in at once through `auth.Live`. A new issuer or a removed provider signs out the provider's users.
 - `internal/signin` keeps the limits on signing in. It decides when a browser login ends and how long a username waits after failed sign-ins. `users` and `accounts` apply them. The web server's session timeouts are only the highest values an admin may set.
@@ -138,7 +138,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.
 - `internal/linalg` holds the small dense linear algebra the thermal model fits with. Its vector kernels are plain loops. A vector backend can replace them without changing their callers.
 - `internal/theme` derives each theme's tokens from its palette and raises colors that fall short of contrast. It holds the bundled themes under `bundled/` and reads theme files from other apps. Its service keeps the themes admins add and the site's defaults. `app.css` holds gpsu Light and gpsu Dark as fallbacks in a cascade layer. A test keeps them equal to `bundled/gpsu-light.json` and `bundled/gpsu-dark.json`. A new bundled theme also needs its credit in `THIRD_PARTY_NOTICES.md`.
-- `internal/seal` encrypts secrets gpsu keeps in its database such as server passwords. It uses the key the `seal` block names.
+- `internal/seal` encrypts secrets gpsu keeps in its database such as server passwords. It uses the key `GPSU_SEAL_KEY_FILE` or `GPSU_SEAL_KEY_VAULT` names.
 - `internal/vault` reads secrets from HashiCorp Vault or OpenBao. It is a small client written here on the standard library. It uses no Vault module.
 - `internal/app` only wires dependencies and maps errors to exit codes. It also adapts zerolog to the domain packages' `Logger` interfaces. It holds no use-case logic. No other package imports zerolog. A secret reaches a log only as a `secret.Secret`. That type redacts itself in every format.
 

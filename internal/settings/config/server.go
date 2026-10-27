@@ -20,54 +20,24 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// File is the configuration file of the serve command.
-type File struct {
-	// API configures the API and sign-in. Without it, gpsu serves no API.
-	API *APISettings `json:"api,omitempty" yaml:"api,omitempty"`
-
-	// Vault says how to reach Vault or OpenBao for the secrets that name it.
-	Vault *VaultSettings `json:"vault,omitempty" yaml:"vault,omitempty"`
-
-	// Seal names the key that seals the secrets gpsu keeps in its database.
-	Seal *SealSettings `json:"seal,omitempty" yaml:"seal,omitempty"`
-
-	// Store configures the database of samples and events.
-	Store StoreSettings `json:"store" yaml:"store"`
-
-	// Backups configures the backups.
-	Backups BackupSettings `json:"backups" yaml:"backups"`
-
-	// Metrics configures the metrics and health listener.
-	Metrics Metrics `json:"metrics" yaml:"metrics"`
-
-	// Profiling serves the pprof profiler. It stays off unless set.
-	Profiling Profiling `json:"profiling" yaml:"profiling"`
-}
-
-// Metrics configures the metrics and health listener.
-type Metrics struct {
-	// Listen is the address to listen on. One example is ":9465".
-	Listen string `json:"listen" yaml:"listen"`
-}
-
-// StoreSettings configure the database of samples and events. Fields left out
-// take their defaults.
+// StoreSettings configure the database of samples and events. Fields left
+// empty take their defaults.
 type StoreSettings struct {
 	// URIVault names the PostgreSQL connection URI's key in Vault. It takes
 	// the place of URIFile.
-	URIVault *VaultSecret `json:"uriVault,omitempty" yaml:"uriVault,omitempty"`
+	URIVault *VaultSecret
 
 	// Driver is "sqlite" for a local database file or "postgres" for a remote
 	// database. The default is "sqlite".
-	Driver string `json:"driver,omitempty" yaml:"driver,omitempty"`
+	Driver string
 
 	// URIFile is a file holding the PostgreSQL connection URI. One example is
 	// the uri key of a CloudNativePG application secret.
-	URIFile string `json:"uriFile,omitempty" yaml:"uriFile,omitempty"`
+	URIFile string
 
 	// Path is the SQLite database file. It must be on local block storage.
 	// SQLite's write-ahead log does not work on network file systems.
-	Path string `json:"path,omitempty" yaml:"path,omitempty"`
+	Path string
 }
 
 // Server is one server's settings. gpsu keeps them in its database. Fields
@@ -123,15 +93,6 @@ type Server struct {
 
 	// Observe decides and records without sending any fan command.
 	Observe bool `json:"observe"`
-}
-
-// besideSettings are the resolved settings of what runs beside the controllers.
-type besideSettings struct {
-	// backups are the backups.
-	backups Backups
-
-	// profiling is where pprof is served.
-	profiling Profiling
 }
 
 // LimitOverrides override the default hard limits field by field.
@@ -230,83 +191,13 @@ func DefaultLimits() control.Limits {
 	}
 }
 
-// Resolve applies the defaults and validates every server. It also reads the
-// password files.
-//
-// Parameters:
-//   - readFile: reads the password files.
-//
-// Returns:
-//   - Serve: the resolved configuration.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func (f *File) Resolve(readFile ReadFile) (Serve, error) {
-	secrets, err := f.Vault.Resolve(readFile)
-	if err != nil {
-		return Serve{}, err
-	}
-
-	storeSettings, err := f.Store.Resolve(readFile, secrets)
-	if err != nil {
-		return Serve{}, err
-	}
-
-	var api *API
-
-	if f.API != nil {
-		api, err = f.API.Resolve()
-		if err != nil {
-			return Serve{}, err
-		}
-	}
-
-	beside, err := f.resolveBeside(api)
-	if err != nil {
-		return Serve{}, err
-	}
-
-	keys, err := f.Seal.Resolve(readFile, secrets)
-	if err != nil {
-		return Serve{}, err
-	}
-
-	serve := Serve{
-		MetricsListen: f.Metrics.Listen, Store: storeSettings, API: api, Vault: secrets,
-		Seal:    keys,
-		Backups: beside.backups, Source: "",
-		Profiling: beside.profiling, Observe: false,
-	}
-	if serve.MetricsListen == "" {
-		serve.MetricsListen = DefaultMetricsListen
-	}
-
-	return serve, nil
-}
-
-// resolveBeside resolves the settings of what runs beside the controllers.
-// That is the backups and profiling.
-//
-// Parameters:
-//   - api: the API, or nil when none is configured.
-//
-// Returns:
-//   - besideSettings: the settings.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func (f *File) resolveBeside(api *API) (besideSettings, error) {
-	profiling, err := f.Profiling.Resolve(api)
-	if err != nil {
-		return besideSettings{}, err
-	}
-
-	return besideSettings{backups: f.Backups.Resolve(), profiling: profiling}, nil
-}
-
 // Resolve applies the defaults to the store settings and validates them. It
 // also reads the PostgreSQL URI from its file. A URI in Vault is left for
 // gpsu to read when it starts.
 //
 // Parameters:
 //   - readFile: reads the URI file.
-//   - secrets: the vault block, or nil when there is none.
+//   - secrets: reaches Vault, or nil without Vault.
 //
 // Returns:
 //   - Store: the store settings.
@@ -325,7 +216,7 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 	case store.DriverPostgres:
 		resolved.URI, resolved.URIRef, err = postgresURI(s.Path, s.uri(), readFile, secrets)
 	default:
-		err = fmt.Errorf("store.driver: %w %q, want sqlite or postgres", errUnknownValue, s.Driver)
+		err = fmt.Errorf("%s: %w %q, want sqlite or postgres", envStoreDriver, errUnknownValue, s.Driver)
 	}
 
 	if err != nil {
@@ -560,7 +451,7 @@ func (s *Server) session(password lanplus.Credential) (lanplus.Config, error) {
 //   - path: the SQLite path. It must not be set.
 //   - uri: where the URI comes from.
 //   - readFile: reads the file.
-//   - secrets: the vault block, or nil when there is none.
+//   - secrets: reaches Vault, or nil without Vault.
 //
 // Returns:
 //   - secret.Secret: the URI, or "" when it is in Vault.
@@ -570,7 +461,7 @@ func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.C
 	secret.Secret, *vault.Ref, error,
 ) {
 	if path != "" {
-		return "", nil, fmt.Errorf("store.path: %w", errOtherDriver)
+		return "", nil, fmt.Errorf("%s: %w", envStorePath, errOtherDriver)
 	}
 
 	resolved, err := uri.read(readFile, secrets)
@@ -593,11 +484,11 @@ func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.C
 func sqlitePath(path string, uri secretRef) (string, error) {
 	switch {
 	case uri.set():
-		return "", fmt.Errorf("store.uriFile or store.uriVault: %w", errOtherDriver)
+		return "", fmt.Errorf("%s or %s: %w", envStoreURIFile, envStoreURIVault, errOtherDriver)
 	case path == "":
 		return DefaultStorePath, nil
 	case strings.ContainsRune(path, '?'):
-		return "", fmt.Errorf("store.path: %w: %q", errQueryInPath, path)
+		return "", fmt.Errorf("%s: %w: %q", envStorePath, errQueryInPath, path)
 	default:
 		return path, nil
 	}
@@ -608,5 +499,5 @@ func sqlitePath(path string, uri secretRef) (string, error) {
 // Returns:
 //   - secretRef: the URI's file or key in Vault.
 func (s StoreSettings) uri() secretRef {
-	return newSecretRef("store.uri", s.URIFile, s.URIVault)
+	return newSecretRef("GPSU_STORE_URI", s.URIFile, s.URIVault)
 }

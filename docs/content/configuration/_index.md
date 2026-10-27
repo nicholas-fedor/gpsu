@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Where gpsu's settings live and the blocks of its configuration file
+description: Where gpsu's settings live and the startup settings it reads
 weight: 3
 type: docs
 cascade:
@@ -11,55 +11,54 @@ gpsu's settings live in two places:
 
 | Where | Holds | Changed with | Takes effect |
 | --- | --- | --- | --- |
-| The configuration file | Startup settings such as the database, listeners, sign-in, and secret sources | Editing the file | After a restart |
-| gpsu's database | Servers, curves, users, and the settings admins change in the web UI | The web UI, `gpsu` commands, or the API | At once |
+| Startup settings | The database, listeners, the public URL, and secret sources | Environment variables or `gpsu serve` flags | After a restart |
+| gpsu's database | Everything else | The web UI, `gpsu` commands, or the API | At once |
 
-## The configuration file
+## Startup settings
 
-`gpsu serve` reads one YAML file. The flag wins over the variable. Both win over the default:
+`gpsu serve` reads each startup setting from its flag, then its environment variable, then its default. Only `GPSU_PUBLIC_URL` has no default.
 
-| Set by | Value |
-| --- | --- |
-| Flag | `--config` |
-| Environment | `GPSU_CONFIG` |
-| Default | `/etc/gpsu/config.yaml` |
-
-- Every block has defaults. An empty file starts gpsu with the web UI and the API disabled. Add the `api` block to manage servers.
-- gpsu doesn't start if the file has an unknown key, a duplicate key, or a value of the wrong type.
-
-A typical file enables the web UI and the API. It also names the seal key:
-
-```yaml {filename="config.yaml"}
-api:
-  publicURL: https://gpsu.example.com
-seal:
-  keyFile: /run/secrets/gpsu-seal-key
+```bash
+GPSU_PUBLIC_URL=https://gpsu.example.com \
+GPSU_SEAL_KEY_FILE=/run/secrets/gpsu-seal-key \
+gpsu serve
 ```
 
-## Blocks
+| Variable | Flag | Default | Page |
+| --- | --- | --- | --- |
+| `GPSU_PUBLIC_URL` | `--public-url` | | [Sign-In and the API](/configuration/sign-in/#web-ui-and-api) |
+| `GPSU_LISTEN` | `--listen` | `:8080` | [Sign-In and the API](/configuration/sign-in/#web-ui-and-api) |
+| `GPSU_TRUSTED_PROXIES` | `--trusted-proxies` | | [Sign-In and the API](/configuration/sign-in/#web-ui-and-api) |
+| `GPSU_SEAL_KEY_FILE`, `GPSU_SEAL_KEY_VAULT` | `--seal-key-file`, `--seal-key-vault` | | [Seal Key](/configuration/seal/) |
+| `GPSU_SEAL_PREVIOUS_KEY_FILES`, `GPSU_SEAL_PREVIOUS_KEY_VAULT` | `--seal-previous-key-files`, `--seal-previous-key-vault` | | [Seal Key](/configuration/seal/#rotate-the-key) |
+| `GPSU_STORE_DRIVER` | `--store-driver` | `sqlite` | [Storage and Backups](/configuration/storage/) |
+| `GPSU_STORE_PATH` | `--store-path` | `/var/lib/gpsu/gpsu.db` | [Storage and Backups](/configuration/storage/) |
+| `GPSU_STORE_URI_FILE`, `GPSU_STORE_URI_VAULT` | `--store-uri-file`, `--store-uri-vault` | | [Storage and Backups](/configuration/storage/) |
+| `GPSU_BACKUP_DIR` | `--backup-dir` | `/var/lib/gpsu/backups` | [Storage and Backups](/configuration/storage/#backups) |
+| `GPSU_VAULT_*` | `--vault-*` | | [Secrets in Vault](/configuration/vault/) |
+| `GPSU_METRICS_LISTEN` | `--metrics-listen` | `:9465` | [Monitoring](/configuration/monitoring/) |
+| `GPSU_PPROF_LISTEN`, `GPSU_PPROF_API` | `--pprof-listen`, `--pprof-api` | | [Monitoring](/configuration/monitoring/#profiling) |
 
-| Block | Covers | Page |
-| --- | --- | --- |
-| `api` | The web UI, the API, and sign-in | [Sign-In and the API](/configuration/sign-in/) |
-| `seal` | The key that encrypts secrets in the database | [Seal Key](/configuration/seal/) |
-| `store`, `backups` | The database and where backups live | [Storage and Backups](/configuration/storage/) |
-| `vault` | Secrets from HashiCorp Vault or OpenBao | [Secrets in Vault](/configuration/vault/) |
-| `metrics`, `profiling` | Metrics, health checks, and pprof | [Monitoring](/configuration/monitoring/) |
+- gpsu doesn't start if a setting doesn't read. It exits with code 2 and names the setting.
+- Lists such as `GPSU_TRUSTED_PROXIES` separate their items with commas.
+- A switch such as `GPSU_PPROF_API` takes `true` or `false`. Its flag takes no value.
+- The **Status** page lists the startup settings gpsu started with.
 
-These live in the database instead:
+## In the database
 
 | Settings | Page |
 | --- | --- |
 | Servers and their hard limits | [Servers](/configuration/servers/), [Hard Limits](/configuration/limits/) |
+| The identity provider and sign-in limits | [Sign-In and the API](/configuration/sign-in/) |
 | Notification targets and delivery rules | [Notifications](/configuration/notifications/) |
 | How curves learn | [Learning](/configuration/learning/) |
 | Backups and history retention | [Storage and Backups](/configuration/storage/) |
 
 ## Secrets
 
-The configuration file never holds a secret. Each secret has two settings. Use one of them:
+No startup setting holds a secret. Each secret has two settings. Use one of them:
 
 | Setting | Reads the secret from |
 | --- | --- |
-| `<name>File` | A file, such as a mounted Kubernetes secret |
-| `<name>Vault` | A key in [Vault](/configuration/vault/) |
+| `<NAME>_FILE` | A file, such as a mounted Kubernetes secret |
+| `<NAME>_VAULT` | A key in [Vault](/configuration/vault/) written as `[MOUNT:]PATH#KEY` |

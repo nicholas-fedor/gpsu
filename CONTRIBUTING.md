@@ -193,7 +193,7 @@ The documentation site lives in `docs/`. It's a [Hugo](https://gohugo.io/) site 
 task docs:serve
 ```
 
-When you change behavior or settings, update the matching page in the same pull request. Tests fail when a configuration key or a `GPSU_` environment variable isn't documented on any page.
+When you change behavior or settings, update the matching page in the same pull request. Tests fail when a server setting's key or a `GPSU_` environment variable isn't documented on any page.
 
 Follow these rules for documentation:
 
@@ -211,12 +211,11 @@ Alloy ships gpsu's logs to Loki. Prometheus scrapes its metrics. Grafana shows b
 Set it up once:
 
 ```bash
-cp testing/dev/gpsu.example.yaml testing/dev/gpsu.yaml
 mkdir -p testing/dev/secrets
 openssl rand -base64 48 > testing/dev/secrets/seal-key
 ```
 
-Git ignores your `gpsu.yaml`, the secrets, and the stack's data. On the first start, gpsu logs a setup code. Open the web UI and enter it to set up the owner's account.
+Git ignores the secrets and the stack's data. `testing/dev/compose.yaml` sets gpsu's startup settings. On the first start, gpsu logs a setup code. Open the web UI and enter it to set up the owner's account.
 
 Then start it:
 
@@ -238,7 +237,7 @@ Open the web UI at `127.0.0.1`, not `localhost`. A form sent from `localhost` fa
 
 `task dev:logs` follows gpsu's logs. `task dev:down` stops the stack and keeps its data.
 
-The stack starts with no servers. To observe a real server, sign in as `admin` and create an API token on **My account**. Then add the server from a terminal:
+The stack starts with no servers. To observe a real server, sign in as the owner and create an API token on **My account**. Then add the server from a terminal:
 
 ```bash
 export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...

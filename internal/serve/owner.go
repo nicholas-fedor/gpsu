@@ -13,10 +13,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// errNoAPI reports a reset without the api block. Its publicURL makes the
-// reset link.
-var errNoAPI = errors.New("the configuration has no api block. The reset link needs its publicURL")
-
 // ResetOwner opens the database gpsu serve uses and gives the owner back
 // their access. It never creates or upgrades a database. gpsu serve can keep
 // running meanwhile. It reads each request's user from the database.
@@ -28,14 +24,10 @@ var errNoAPI = errors.New("the configuration has no api block. The reset link ne
 //
 // Returns:
 //   - owner.Reset: the owner and their reset link.
-//   - error: a missing api block, a secret that cannot be read, a database
+//   - error: a secret that cannot be read, a database
 //     that cannot be opened, [owner.ErrNoOwner], [owner.ErrNoAccount], or a
 //     failed query or statement.
 func (s *Service) ResetOwner(ctx context.Context, cfg *config.Serve) (owner.Reset, error) {
-	if cfg.API == nil {
-		return owner.Reset{}, errNoAPI
-	}
-
 	_, closeSecrets, err := s.openSecrets(ctx, cfg)
 	if err != nil {
 		return owner.Reset{}, err

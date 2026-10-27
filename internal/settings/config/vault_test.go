@@ -4,6 +4,7 @@
 package config
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -13,28 +14,19 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// TestLoadServeVault covers secrets kept in Vault. The vault block resolves to
-// the client's settings. Each secret in Vault is left empty with its key
+// TestVault covers secrets kept in Vault. The Vault settings resolve to the
+// client's settings. Each secret in Vault is left empty with its key
 // recorded. gpsu reads it when it starts.
-func TestLoadServeVault(t *testing.T) {
+func TestVault(t *testing.T) {
 	t.Parallel()
 
-	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
-		"config.yaml": `vault:
-  address: https://vault.example:8200
-  caFile: ca.pem
-  namespace: lab
-  timeout: 3s
-  auth:
-    method: kubernetes
-    role: gpsu
-    tokenFile: /var/run/secrets/vault/token
-store:
-  driver: postgres
-  uriVault: {path: gpsu/database, key: uri}
-`,
-		"ca.pem": testCA,
-	}))
+	serve, err := resolve(map[string]string{
+		"GPSU_PUBLIC_URL": publicURL, "GPSU_VAULT_ADDRESS": "https://vault.example:8200",
+		"GPSU_VAULT_CA_FILE": "ca.pem", "GPSU_VAULT_NAMESPACE": "lab", "GPSU_VAULT_TIMEOUT": "3s",
+		"GPSU_VAULT_AUTH_METHOD": "kubernetes", "GPSU_VAULT_AUTH_ROLE": "gpsu",
+		"GPSU_VAULT_TOKEN_FILE": "/var/run/secrets/vault/token", "GPSU_STORE_DRIVER": "postgres",
+		"GPSU_STORE_URI_VAULT": "gpsu/database#uri",
+	}, map[string]string{"ca.pem": testCA})
 	require.NoError(t, err)
 
 	require.NotNil(t, serve.Vault)
@@ -48,31 +40,48 @@ store:
 	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/database", Key: "uri"}, serve.Store.URIRef)
 }
 
-// TestLoadServeVaultRejects covers each invalid use of Vault.
-func TestLoadServeVaultRejects(t *testing.T) {
+// TestVaultRejects covers each invalid use of Vault.
+func TestVaultRejects(t *testing.T) {
 	t.Parallel()
 
-	const vaultBlock = "vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}\n"
-
-	tests := map[string]string{
-		"no vault block": "store: {driver: postgres, uriVault: {path: p, key: k}}\n",
-		"both sources":   vaultBlock + "store: {driver: postgres, uriFile: password, uriVault: {path: p, key: k}}\n",
-		"no key":         vaultBlock + "store: {driver: postgres, uriVault: {path: p}}\n",
-		"unsafe path":    vaultBlock + "store: {driver: postgres, uriVault: {path: ../p, key: k}}\n",
-		"plain http":     "vault: {address: http://vault.example, auth: {method: token, tokenFile: /t}}\n",
-		"unknown method": "vault: {address: https://vault.example, auth: {method: ldap}}\n",
-		"no role":        "vault: {address: https://vault.example, auth: {method: jwt, tokenFile: /t}}\n",
-		"missing CA":     "vault: {address: https://vault.example, caFile: missing, auth: {method: token, tokenFile: /t}}\n",
-		"zero timeout":   "vault: {address: https://vault.example, timeout: 0s, auth: {method: token, tokenFile: /t}}\n",
+	token := map[string]string{
+		"GPSU_VAULT_ADDRESS": "https://vault.example", "GPSU_VAULT_AUTH_METHOD": "token", "GPSU_VAULT_TOKEN_FILE": "/t",
 	}
 
-	for name, config := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	for name, env := range map[string]map[string]string{
+		"no address": {"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_URI_VAULT": "p#k"},
+		"both sources": {
+			"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_URI_FILE": "password", "GPSU_STORE_URI_VAULT": "p#k",
+		},
+		"no key":           {"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_URI_VAULT": "p"},
+		"unsafe path":      {"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_URI_VAULT": "../p#k"},
+		"plain http":       {"GPSU_VAULT_ADDRESS": "http://vault.example"},
+		"http switch":      {"GPSU_VAULT_ALLOW_HTTP": "maybe"},
+		"unknown method":   {"GPSU_VAULT_AUTH_METHOD": "ldap"},
+		"no role":          {"GPSU_VAULT_AUTH_METHOD": "jwt"},
+		"missing CA":       {"GPSU_VAULT_CA_FILE": "missing"},
+		"zero timeout":     {"GPSU_VAULT_TIMEOUT": "0s"},
+		"unread timeout":   {"GPSU_VAULT_TIMEOUT": "soon"},
+		"unknown pprof":    {"GPSU_PPROF_API": "maybe"},
+		"unknown driver":   {"GPSU_STORE_DRIVER": "mysql"},
+		"query in path":    {"GPSU_STORE_PATH": "gpsu.db?mode=ro"},
+		"sqlite with URI":  {"GPSU_STORE_URI_FILE": "password"},
+		"postgres, no URI": {"GPSU_STORE_DRIVER": "postgres"},
+		"postgres, path": {
+			"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_PATH": "x", "GPSU_STORE_URI_FILE": "password",
+		},
+		"empty URI file": {"GPSU_STORE_DRIVER": "postgres", "GPSU_STORE_URI_FILE": "empty"},
+	} {
+		merged := map[string]string{"GPSU_PUBLIC_URL": publicURL}
 
-			_, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": config, "password": "p"}))
-			require.ErrorIs(t, err, ErrInvalidSetting)
-		})
+		if name != "no address" {
+			maps.Copy(merged, token)
+		}
+
+		maps.Copy(merged, env)
+
+		_, err := resolve(merged, map[string]string{"password": "p", "empty": "\n"})
+		require.ErrorIs(t, err, ErrInvalidSetting, name)
 	}
 }
 

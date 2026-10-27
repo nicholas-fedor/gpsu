@@ -15,20 +15,9 @@ Before you start:
 
 {{% steps %}}
 
-### Write a configuration file
+### Make the seal key
 
-`gpsu serve` reads `/etc/gpsu/config.yaml` by default. To use another file, pass `--config` or set `GPSU_CONFIG`.
-
-This minimal file turns on the web UI and sets the seal key that encrypts iDRAC passwords:
-
-```yaml {filename="config.yaml"}
-api:
-  publicURL: http://127.0.0.1:8080
-seal:
-  keyFile: /run/secrets/gpsu-seal-key
-```
-
-Create the seal key at the path in `keyFile`:
+The seal key encrypts the iDRAC passwords gpsu keeps:
 
 ```bash
 openssl rand -base64 48 > /run/secrets/gpsu-seal-key
@@ -41,8 +30,10 @@ To also sign in through an identity provider, see [Sign-In and the API](/configu
 
 ### Start gpsu
 
+Set the URL you open gpsu at and the seal key's file. The [startup settings](/configuration/#startup-settings) list the others.
+
 ```bash
-gpsu serve
+GPSU_PUBLIC_URL=http://127.0.0.1:8080 GPSU_SEAL_KEY_FILE=/run/secrets/gpsu-seal-key gpsu serve
 ```
 
 On its first start, gpsu writes a setup code to its log. Each restart replaces the code until setup is done.

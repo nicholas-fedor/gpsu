@@ -7,7 +7,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,10 +101,6 @@ func TestServeLocalAPI(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	public, err := url.Parse("http://gpsu.example")
-	require.NoError(t, err)
-
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil}
 
 	keep, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)

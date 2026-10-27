@@ -174,7 +174,7 @@ func (s *Service) lifecycle(title, message string) notify.Event {
 // Returns:
 //   - func(string) string: the page of a server, or "" without pages.
 func linkTo(cfg *config.Serve) func(server string) string {
-	if cfg.API == nil || cfg.API.PublicURL == nil {
+	if cfg.API.PublicURL == nil {
 		return func(string) string { return "" }
 	}
 

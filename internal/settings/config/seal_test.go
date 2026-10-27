@@ -14,24 +14,19 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
-// TestLoadServeSealKeys covers the key that seals the secrets gpsu keeps in
-// its database. A key from a file is read. A key in Vault is left for gpsu to read
+// TestSealKeys covers the key that seals the secrets gpsu keeps in its
+// database. A key from a file is read. A key in Vault is left for gpsu to read
 // when it starts. A short key is refused. So are previous keys without a key.
-func TestLoadServeSealKeys(t *testing.T) {
+func TestSealKeys(t *testing.T) {
 	t.Parallel()
 
-	files := map[string]string{
-		"key": strings.Repeat("k", 32) + "\n", "old": strings.Repeat("o", 32), "short": "too short", "password": "p",
-	}
+	files := map[string]string{"key": strings.Repeat("k", 32) + "\n", "old": strings.Repeat("o", 32), "short": "too"}
 
-	files["config.yaml"] = `vault: {address: https://vault.example, auth: {method: token, tokenFile: /t}}
-seal:
-  keyFile: key
-  previousKeyFiles: [old]
-  previousKeyVault: [{path: gpsu/old-key, key: key}]
-`
-
-	serve, err := LoadServe("config.yaml", filesOf(files))
+	serve, err := resolve(map[string]string{
+		"GPSU_PUBLIC_URL": publicURL, "GPSU_VAULT_ADDRESS": "https://vault.example",
+		"GPSU_VAULT_AUTH_METHOD": "token", "GPSU_VAULT_TOKEN_FILE": "/t", "GPSU_SEAL_KEY_FILE": "key",
+		"GPSU_SEAL_PREVIOUS_KEY_FILES": "old", "GPSU_SEAL_PREVIOUS_KEY_VAULT": "gpsu/old-key#key",
+	}, files)
 	require.NoError(t, err)
 	assert.Equal(t, []Secret{
 		{Ref: nil, Value: secret.Secret(strings.Repeat("k", 32))},
@@ -39,14 +34,15 @@ seal:
 		{Ref: &vault.Ref{Mount: "secret", Path: "gpsu/old-key", Key: "key"}, Value: ""},
 	}, serve.Seal)
 
-	for name, config := range map[string]string{
-		"short key":        "seal: {keyFile: short}\n",
-		"previous, no key": "seal: {previousKeyFiles: [old]}\n",
-		"missing key file": "seal: {keyFile: missing}\n",
+	for name, env := range map[string]map[string]string{
+		"short key":        {"GPSU_SEAL_KEY_FILE": "short"},
+		"previous, no key": {"GPSU_SEAL_PREVIOUS_KEY_FILES": "old"},
+		"missing key file": {"GPSU_SEAL_KEY_FILE": "missing"},
+		"unreadable vault": {"GPSU_SEAL_PREVIOUS_KEY_VAULT": "gpsu/old-key"},
 	} {
-		files["config.yaml"] = config
+		env["GPSU_PUBLIC_URL"] = publicURL
 
-		_, err = LoadServe("config.yaml", filesOf(files))
+		_, err = resolve(env, files)
 		require.ErrorIs(t, err, ErrInvalidSetting, name)
 	}
 }

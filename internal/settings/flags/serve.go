@@ -5,80 +5,95 @@ package flags
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/spf13/pflag"
 
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// Serve binds the serve command's flags.
+// Serve binds the serve command's flags. Each startup setting has a flag. It
+// overrides the setting's environment variable.
 type Serve struct {
 	// set is the flag set the flags are bound to.
 	set *pflag.FlagSet
 
-	// Config is the --config value.
-	Config string
+	// text holds each startup flag's value by environment variable.
+	text map[string]*string
+
+	// switches holds each startup switch's value by environment variable.
+	switches map[string]*bool
 
 	// Observe is the --observe value.
 	Observe bool
 }
 
-// Flag names of the serve command.
-const (
-	// FlagConfig names the configuration file.
-	FlagConfig = "config"
-
-	// FlagObserve runs every server in observe mode.
-	FlagObserve = "observe"
-)
+// FlagObserve runs every server in observe mode.
+const FlagObserve = "observe"
 
 // Bind defines the flags on a flag set.
 //
 // Parameters:
 //   - set: the command's flag set.
 func (s *Serve) Bind(set *pflag.FlagSet) {
-	s.BindConfig(set)
+	s.BindStartup(set)
 
 	set.BoolVar(&s.Observe, FlagObserve, false,
 		"decide and record fan speeds for every server without sending any fan command")
 }
 
-// BindConfig defines only --config on a flag set. A command that reads gpsu
-// serve's configuration without serving uses it.
+// BindStartup defines only the startup settings' flags on a flag set. A
+// command that reads gpsu serve's settings without serving uses it.
 //
 // Parameters:
 //   - set: the command's flag set.
-func (s *Serve) BindConfig(set *pflag.FlagSet) {
-	s.set = set
+func (s *Serve) BindStartup(set *pflag.FlagSet) {
+	s.set, s.text, s.switches = set, map[string]*string{}, map[string]*bool{}
 
-	set.StringVar(&s.Config, FlagConfig, config.DefaultConfigFile, "configuration file ($"+config.EnvConfig+")")
+	for _, variable := range config.Variables() {
+		usage := variable.Usage + " ($" + variable.Env + ")"
+
+		if variable.Switch {
+			s.switches[variable.Env] = set.Bool(variable.Flag, false, usage)
+
+			continue
+		}
+
+		s.text[variable.Env] = set.String(variable.Flag, variable.Default, usage)
+	}
 }
 
-// Resolve finds the configuration file and loads it. The flag wins over the
-// environment. The environment wins over the default. --observe puts every
-// server in observe mode.
+// Resolve reads the startup settings and validates them. A flag wins over
+// the environment. The environment wins over the default. --observe puts
+// every server in observe mode.
 //
 // Parameters:
 //   - lookupEnv: reads the environment.
-//   - readFile: reads the configuration and password files.
+//   - readFile: reads the files that hold secrets.
 //
 // Returns:
 //   - config.Serve: the resolved configuration.
 //   - error: [config.ErrInvalidSetting] describing the first problem.
 func (s *Serve) Resolve(lookupEnv config.LookupEnv, readFile config.ReadFile) (config.Serve, error) {
-	path := config.DefaultConfigFile
+	startup := config.LoadStartup(lookupEnv)
 
-	if value, ok := lookupEnv(config.EnvConfig); ok {
-		path = value
+	for _, variable := range config.Variables() {
+		if s.set == nil || !s.set.Changed(variable.Flag) {
+			continue
+		}
+
+		if variable.Switch {
+			startup[variable.Env] = strconv.FormatBool(*s.switches[variable.Env])
+
+			continue
+		}
+
+		startup[variable.Env] = *s.text[variable.Env]
 	}
 
-	if s.set != nil && s.set.Changed(FlagConfig) {
-		path = s.Config
-	}
-
-	serve, err := config.LoadServe(path, readFile)
+	serve, err := startup.Resolve(readFile)
 	if err != nil {
-		return config.Serve{}, fmt.Errorf("load configuration: %w", err)
+		return config.Serve{}, fmt.Errorf("startup settings: %w", err)
 	}
 
 	serve.Observe = s.Observe

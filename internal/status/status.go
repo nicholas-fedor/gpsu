@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -43,8 +44,9 @@ type Info struct {
 	// reads it from [Config.Issuer] at the time.
 	Issuer string
 
-	// Config is the configuration file as gpsu read it. It is YAML.
-	Config string
+	// Startup are the startup settings gpsu started with. Secrets show only
+	// as files or keys in Vault.
+	Startup []config.Setting
 }
 
 // Server is a server gpsu controls and how its BMC answers.

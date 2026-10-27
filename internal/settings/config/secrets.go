@@ -15,20 +15,20 @@ import (
 // VaultSecret names one key of a KV version 2 secret.
 type VaultSecret struct {
 	// Mount is where the KV engine is mounted. It defaults to "secret".
-	Mount string `json:"mount,omitempty" yaml:"mount,omitempty"`
+	Mount string `json:"mount,omitempty"`
 
 	// Path is the secret's path within the mount.
-	Path string `json:"path" yaml:"path"`
+	Path string `json:"path"`
 
 	// Key is the key within the secret.
-	Key string `json:"key" yaml:"key"`
+	Key string `json:"key"`
 }
 
 // secretRef names where a secret comes from. That is a file or a key in Vault.
 // Exactly one is set.
 type secretRef struct {
 	// vault names a key of a KV version 2 secret in Vault or OpenBao. It
-	// needs the vault block.
+	// needs Vault's address.
 	vault *VaultSecret
 
 	// file is a file holding the secret. One example is a mounted Docker or
@@ -63,8 +63,8 @@ var (
 	// errSecretSources reports a reference with both or neither source.
 	errSecretSources = errors.New("set exactly one")
 
-	// errNoVault reports a reference to Vault without the vault block.
-	errNoVault = errors.New("needs the vault block")
+	// errNoVault reports a reference to Vault without Vault's address.
+	errNoVault = errors.New("needs GPSU_VAULT_ADDRESS")
 )
 
 // Ref returns the key in Vault. The mount defaults to "secret".
@@ -118,18 +118,18 @@ func (v *VaultSecret) String() string {
 	return text
 }
 
-// newSecretRef names a secret set by a pair of settings such as passwordFile
-// and passwordVault.
+// newSecretRef names a secret set by a pair of settings such as
+// GPSU_SEAL_KEY_FILE and GPSU_SEAL_KEY_VAULT.
 //
 // Parameters:
-//   - setting: the settings' name without the File or Vault suffix.
+//   - setting: the settings' name without the _FILE or _VAULT suffix.
 //   - file: the file, or "".
 //   - inVault: the key in Vault, or nil.
 //
 // Returns:
 //   - secretRef: the reference.
 func newSecretRef(setting, file string, inVault *VaultSecret) secretRef {
-	return secretRef{vault: inVault, file: file, fileSetting: setting + "File", vaultSetting: setting + "Vault"}
+	return secretRef{vault: inVault, file: file, fileSetting: setting + "_FILE", vaultSetting: setting + "_VAULT"}
 }
 
 // both reports whether the setting names both sources.
@@ -145,7 +145,7 @@ func (r secretRef) both() bool {
 //
 // Parameters:
 //   - readFile: reads the file.
-//   - secrets: the vault block, or nil when there is none.
+//   - secrets: reaches Vault, or nil without Vault.
 //
 // Returns:
 //   - resolvedSecret: the value or the key in Vault.
@@ -196,12 +196,12 @@ func (r secretRef) setting() string {
 // source checks a reference and names its source. It does not read the secret.
 //
 // Parameters:
-//   - secrets: the vault block, or nil when there is none.
+//   - secrets: reaches Vault, or nil without Vault.
 //
 // Returns:
 //   - resolvedSecret: the file or the key in Vault.
 //   - error: [ErrInvalidSetting] for both or neither source, a reference to
-//     Vault without the vault block, or an unsafe path.
+//     Vault without Vault, or an unsafe path.
 func (r secretRef) source(secrets *vault.Config) (resolvedSecret, error) {
 	switch {
 	case r.set() == r.both():

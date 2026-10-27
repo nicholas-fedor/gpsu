@@ -22,7 +22,7 @@ import (
 //   - stdout: where the reset link goes.
 //   - resetter: resets the owner.
 //   - lookupEnv: reads the environment.
-//   - readFile: reads the configuration file.
+//   - readFile: reads the files that hold secrets.
 //
 // Returns:
 //   - *cobra.Command: the command.
@@ -47,12 +47,12 @@ recovery codes. The owner adds a new second factor at their next sign-in. It
 prints a one-time link that sets a new password. The link works for 24 hours. Using it signs
 out the owner's other logins and tokens.
 
-Run it on gpsu's host with the configuration gpsu serve uses. gpsu serve can
+Run it on gpsu's host with the startup settings gpsu serve uses. gpsu serve can
 keep running. The command changes only a database gpsu serve set up. It
 never creates or upgrades one.
 
 Without an owner, set one up with the setup code in gpsu's log.`,
-		Example: `  gpsu owner reset --config /etc/gpsu/config.yaml`,
+		Example: `  GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_SEAL_KEY_FILE=/run/secrets/seal-key gpsu owner reset`,
 		Args:    cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			cfg, err := serveFlags.Resolve(lookupEnv, readFile)
@@ -68,7 +68,7 @@ Without an owner, set one up with the setup code in gpsu's log.`,
 			return owner.WriteReset(stdout, &result)
 		},
 	}
-	serveFlags.BindConfig(reset.Flags())
+	serveFlags.BindStartup(reset.Flags())
 
 	command.AddCommand(reset)
 

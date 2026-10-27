@@ -39,7 +39,6 @@ Each release is tagged `latest`, by major version such as `1`, by minor version 
 
 | Path | Contents |
 | --- | --- |
-| `/etc/gpsu/config.yaml` | The [configuration file](/configuration/), mounted read-only |
 | `/var/lib/gpsu` | The SQLite database and its backups, on a local volume |
 | `/run/secrets/` | Secret files such as the seal key |
 
@@ -51,7 +50,7 @@ Each release is tagged `latest`, by major version such as `1`, by minor version 
 | Port | Serves |
 | --- | --- |
 | `9465` | Metrics at `/metrics` and health checks at `/healthz` and `/readyz` |
-| `8080` | The web UI and the API, at the `api.listen` address in the [configuration file](/configuration/sign-in/) |
+| `8080` | The web UI and the API, at the [`GPSU_LISTEN`](/configuration/sign-in/#web-ui-and-api) address |
 
 ## Run it
 
@@ -59,14 +58,15 @@ Each release is tagged `latest`, by major version such as `1`, by minor version 
 docker run -d --name gpsu \
   --read-only \
   --stop-timeout 30 \
-  -v /srv/gpsu/config.yaml:/etc/gpsu/config.yaml:ro \
+  -e GPSU_PUBLIC_URL=https://gpsu.example.com \
+  -e GPSU_SEAL_KEY_FILE=/run/secrets/seal-key \
   -v /srv/gpsu/secrets:/run/secrets:ro \
   -v gpsu-data:/var/lib/gpsu \
   -p 9465:9465 -p 8080:8080 \
   ghcr.io/nicholas-fedor/gpsu
 ```
 
-Read the setup code from the log with `docker logs gpsu`. Then follow the [Quick Start](/getting-started/quick-start/#set-up-the-owner-account).
+The [startup settings](/configuration/#startup-settings) come from the environment. Read the setup code from the log with `docker logs gpsu`. Then follow the [Quick Start](/getting-started/quick-start/#set-up-the-owner-account).
 
 > [!NOTE]
 > `docker stop` sends `SIGTERM`. gpsu then hands off every server's fans to the iDRAC before it exits. `--stop-timeout 30` gives it time to finish.

@@ -15,10 +15,10 @@ Servers live in gpsu's database. Admins manage them from any of these:
 Changes apply at once without a restart.
 
 > [!NOTE]
-> Managing servers needs the `api` block from [Sign-In and the API](/configuration/sign-in/). It also needs one place to keep iDRAC passwords:
+> Managing servers needs one place to keep iDRAC passwords:
 >
-> - the `seal` block from [Seal Key](/configuration/seal/), or
-> - the `vault` block from [Secrets in Vault](/configuration/vault/).
+> - the [seal key](/configuration/seal/), or
+> - [Vault](/configuration/vault/).
 
 ## Add a server
 

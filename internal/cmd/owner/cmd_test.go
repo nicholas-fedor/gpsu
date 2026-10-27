@@ -27,31 +27,24 @@ func noEnv(string) (string, bool) {
 	return "", false
 }
 
-// files holds a configuration file at config.yaml.
-//
-// Parameters:
-//   - name: the file.
+// files holds no file.
 //
 // Returns:
-//   - []byte: its contents.
-//   - error: [fs.ErrNotExist] for any other file.
-func files(name string) ([]byte, error) {
-	if name == "config.yaml" {
-		return []byte("api: {publicURL: 'https://gpsu.example'}\n"), nil
-	}
-
+//   - []byte: nil.
+//   - error: [fs.ErrNotExist].
+func files(string) ([]byte, error) {
 	return nil, fs.ErrNotExist
 }
 
-// TestResetCommand covers owner reset. It loads the named configuration
-// and prints the owner's link. Without an owner it fails. A configuration
-// that does not load fails before any reset.
+// TestResetCommand covers owner reset. It reads the startup settings and
+// prints the owner's link. Without an owner it fails. Settings that do not
+// resolve fail before any reset.
 func TestResetCommand(t *testing.T) {
 	t.Parallel()
 
 	resetter := mocks.NewMockResetter(t)
 	resetter.EXPECT().ResetOwner(mock.Anything, mock.MatchedBy(func(cfg *config.Serve) bool {
-		return cfg.API != nil && cfg.API.PublicURL.Host == "gpsu.example"
+		return cfg.API.PublicURL != nil && cfg.API.PublicURL.Host == "gpsu.example"
 	})).Return(owner.Reset{
 		Expires: time.Date(2026, time.October, 25, 7, 0, 0, 0, time.UTC), Username: "nick",
 		URL: "https://gpsu.example/auth/setup/SECRET",
@@ -68,10 +61,11 @@ func TestResetCommand(t *testing.T) {
 		return command.ExecuteContext(t.Context())
 	}
 
-	require.NoError(t, run("reset", "--config", "config.yaml"))
+	require.NoError(t, run("reset", "--public-url", "https://gpsu.example"))
 	assert.Contains(t, out.String(), "gpsu's owner is nick.")
 	assert.Contains(t, out.String(), "https://gpsu.example/auth/setup/SECRET\n")
 
-	require.ErrorIs(t, run("reset", "--config", "config.yaml"), owner.ErrNoOwner)
-	require.ErrorIs(t, run("reset", "--config", "missing.yaml"), config.ErrInvalidSetting)
+	require.ErrorIs(t, run("reset", "--public-url", "https://gpsu.example"), owner.ErrNoOwner)
+	require.ErrorIs(t, run("reset", "--public-url", "https://gpsu.example", "--seal-key-file", "missing"),
+		config.ErrInvalidSetting)
 }

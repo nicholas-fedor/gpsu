@@ -5,22 +5,19 @@ package config
 
 import (
 	"errors"
-	"fmt"
-	"io/fs"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
 // Serve is the resolved configuration of the serve command.
 type Serve struct {
-	// API is the API's configuration, or nil for no API.
-	API *API
+	// API is the API's and the web UI's configuration.
+	API API
 
 	// Vault is how to reach Vault, or nil when no secret is kept there.
 	Vault *vault.Config
@@ -31,9 +28,9 @@ type Serve struct {
 	// MetricsListen is the metrics and health listener's address.
 	MetricsListen string
 
-	// Source is the configuration file's text as read. The file holds only
-	// paths to secrets. It never holds a secret itself.
-	Source string
+	// Startup are the startup settings gpsu started with. Secrets show only
+	// as files or keys in Vault.
+	Startup []Setting
 
 	// Backups configures the backups.
 	Backups Backups
@@ -75,17 +72,8 @@ type Target struct {
 	Control control.Config
 }
 
-// Environment variables of the serve command.
-const (
-	// EnvConfig names the configuration file.
-	EnvConfig = "GPSU_CONFIG"
-)
-
 // Defaults of the serve command.
 const (
-	// DefaultConfigFile is the configuration file read when none is named.
-	DefaultConfigFile = "/etc/gpsu/config.yaml"
-
 	// DefaultMetricsListen is the metrics and health listener's address.
 	DefaultMetricsListen = ":9465"
 
@@ -101,39 +89,3 @@ const (
 // errObservePrivilege reports a server whose session cannot send fan
 // commands but is not in observe mode.
 var errObservePrivilege = errors.New("a privilege below administrator needs observe mode")
-
-// LoadServe loads a configuration file and resolves its settings.
-//
-// Parameters:
-//   - path: the configuration file.
-//   - readFile: reads the configuration and password files.
-//
-// Returns:
-//   - Serve: the resolved configuration.
-//   - error: [ErrInvalidSetting] describing the first problem.
-func LoadServe(path string, readFile ReadFile) (Serve, error) {
-	data, err := readFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return Serve{}, fmt.Errorf("%w: configuration file %s does not exist", ErrInvalidSetting, path)
-	}
-
-	if err != nil {
-		return Serve{}, fmt.Errorf("%w: read configuration file: %w", ErrInvalidSetting, err)
-	}
-
-	var file File
-
-	err = util.DecodeYAML(data, &file)
-	if err != nil {
-		return Serve{}, fmt.Errorf("%w: configuration file %s: %w", ErrInvalidSetting, path, err)
-	}
-
-	serve, err := file.Resolve(readFile)
-	if err != nil {
-		return Serve{}, fmt.Errorf("configuration file %s: %w", path, err)
-	}
-
-	serve.Source = string(data)
-
-	return serve, nil
-}

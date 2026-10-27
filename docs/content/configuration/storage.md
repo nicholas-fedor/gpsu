@@ -8,15 +8,18 @@ gpsu keeps its data in SQLite or PostgreSQL. It backs up what admins set up ever
 
 ## Database
 
-The `store` block chooses SQLite or PostgreSQL:
+`GPSU_STORE_DRIVER` chooses SQLite or PostgreSQL:
 
 {{< tabs >}}
 {{< tab name="SQLite (default)" >}}
 
-```yaml {filename="config.yaml"}
-store:
-  path: /var/lib/gpsu/gpsu.db
+```bash
+GPSU_STORE_PATH=/var/lib/gpsu/gpsu.db
 ```
+
+| Variable | Flag | Default |
+| --- | --- | --- |
+| `GPSU_STORE_PATH` | `--store-path` | `/var/lib/gpsu/gpsu.db` |
 
 The file needs local block storage, such as a ReadWriteOnce volume.
 
@@ -26,14 +29,13 @@ The file needs local block storage, such as a ReadWriteOnce volume.
 {{< /tab >}}
 {{< tab name="PostgreSQL" >}}
 
-```yaml {filename="config.yaml"}
-store:
-  driver: postgres
-  uriFile: /run/secrets/gpsu-db/uri
+```bash
+GPSU_STORE_DRIVER=postgres
+GPSU_STORE_URI_FILE=/run/secrets/gpsu-db/uri
 ```
 
-- gpsu reads the connection URI from `uriFile`, or from `uriVault` in [Vault](/configuration/vault/).
-- `uriFile` can point at the mounted `uri` key of a CloudNativePG application secret.
+- gpsu reads the connection URI from `GPSU_STORE_URI_FILE`, or from `GPSU_STORE_URI_VAULT` in [Vault](/configuration/vault/).
+- `GPSU_STORE_URI_FILE` can point at the mounted `uri` key of a CloudNativePG application secret.
 - With PostgreSQL, gpsu needs a volume only for backups.
 
 {{< /tab >}}
@@ -73,12 +75,7 @@ gpsu backs up everything admins have set up once a day. Admins set when and how 
 - A new time applies at once. The next backup runs at the new time.
 - Older backups past the number kept are deleted after the next backup.
 
-The `backups` block sets where backups live:
-
-```yaml {filename="config.yaml"}
-backups:
-  dir: /var/lib/gpsu/backups
-```
+`GPSU_BACKUP_DIR` sets where backups live. It defaults to `/var/lib/gpsu/backups`. Its flag is `--backup-dir`.
 
 A backup includes:
 

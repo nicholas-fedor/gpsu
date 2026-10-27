@@ -5,7 +5,6 @@ package config
 
 import (
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,16 +19,14 @@ import (
 // docsContent is the documentation site's content relative to this package.
 var docsContent = filepath.Join("..", "..", "..", "docs", "content")
 
-// TestDocsNameEveryKey covers the documentation site against the
-// configuration file and a server's settings in the API. Every key either
-// accepts must appear on some page.
+// TestDocsNameEveryKey covers the documentation site against a server's
+// settings in the API. Every key it accepts must appear on some page.
 func TestDocsNameEveryKey(t *testing.T) {
 	t.Parallel()
 
 	docs := readDocs(t)
-	keys := tagKeys(reflect.TypeFor[File](), "yaml", map[reflect.Type]bool{})
-	maps.Copy(keys, tagKeys(reflect.TypeFor[Server](), "json", map[reflect.Type]bool{}))
-	require.Greater(t, len(keys), 40, "the walk misses the nested settings")
+	keys := tagKeys(reflect.TypeFor[Server](), "json", map[reflect.Type]bool{})
+	require.Greater(t, len(keys), 20, "the walk misses the nested settings")
 
 	for key := range keys {
 		assert.Regexp(t, `\b`+regexp.QuoteMeta(key)+`\b`, docs, "no documentation page names the key %q", key)

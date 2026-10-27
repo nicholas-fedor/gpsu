@@ -30,25 +30,33 @@ func noEnv(string) (string, bool) {
 	return "", false
 }
 
-// files serves a valid configuration file.
-//
-// Parameters:
-//   - name: the file name.
+// files holds no file.
 //
 // Returns:
-//   - []byte: the contents.
-//   - error: [fs.ErrNotExist] for any other file.
-func files(name string) ([]byte, error) {
-	switch name {
-	case "config.yaml":
-		return []byte("metrics: {listen: ':9000'}\n"), nil
-	default:
-		return nil, fs.ErrNotExist
-	}
+//   - []byte: nil.
+//   - error: [fs.ErrNotExist].
+func files(string) ([]byte, error) {
+	return nil, fs.ErrNotExist
 }
 
-// TestServeCommand covers the resolved configuration reaching the daemon with
-// --observe applied.
+// env sets only the public URL.
+//
+// Parameters:
+//   - key: the variable.
+//
+// Returns:
+//   - string: the public URL for GPSU_PUBLIC_URL.
+//   - bool: true for GPSU_PUBLIC_URL.
+func env(key string) (string, bool) {
+	if key == "GPSU_PUBLIC_URL" {
+		return "https://gpsu.example", true
+	}
+
+	return "", false
+}
+
+// TestServeCommand covers the resolved startup settings reaching the daemon
+// with --observe applied. A flag overrides the environment.
 func TestServeCommand(t *testing.T) {
 	t.Parallel()
 
@@ -59,8 +67,8 @@ func TestServeCommand(t *testing.T) {
 		})).
 		Return(nil)
 
-	command := NewCommand(t.Context(), daemon, noEnv, files)
-	command.SetArgs([]string{"--config", "config.yaml", "--observe"})
+	command := NewCommand(t.Context(), daemon, env, files)
+	command.SetArgs([]string{"--metrics-listen", ":9000", "--observe"})
 
 	require.NoError(t, command.ExecuteContext(t.Context()))
 }
@@ -71,15 +79,15 @@ func TestServeCommandErrors(t *testing.T) {
 	t.Parallel()
 
 	command := NewCommand(t.Context(), mocks.NewMockDaemon(t), noEnv, files)
-	command.SetArgs([]string{"--config", "missing.yaml"})
+	command.SetArgs(nil)
 	command.SilenceErrors, command.SilenceUsage = true, true
 	require.ErrorIs(t, command.ExecuteContext(t.Context()), config.ErrInvalidSetting)
 
 	daemon := mocks.NewMockDaemon(t)
 	daemon.EXPECT().Serve(mock.Anything, mock.Anything).Return(errPanicked)
 
-	command = NewCommand(t.Context(), daemon, noEnv, files)
-	command.SetArgs([]string{"--config", "config.yaml"})
+	command = NewCommand(t.Context(), daemon, env, files)
+	command.SetArgs(nil)
 	command.SilenceErrors, command.SilenceUsage = true, true
 	require.ErrorIs(t, command.ExecuteContext(t.Context()), errPanicked)
 }

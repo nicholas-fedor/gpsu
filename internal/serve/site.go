@@ -90,11 +90,7 @@ type site struct {
 func (s *Service) openSite(
 	ctx context.Context, cfg *config.Serve, past *history, notifications *notify.Manager, held *serverState,
 ) (*site, error) {
-	if cfg.API == nil {
-		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
-	}
-
-	parts, err := s.signIns(ctx, cfg.API, past.store, held.keys)
+	parts, err := s.signIns(ctx, &cfg.API, past.store, held.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -158,10 +154,6 @@ func (s *Service) openSite(
 // Parameters:
 //   - ctx: the daemon's context for logging.
 func (w *site) close(ctx context.Context) {
-	if w == nil {
-		return
-	}
-
 	if !w.started {
 		err := w.listener.Close()
 		if err != nil {
@@ -182,12 +174,8 @@ func (w *site) close(ctx context.Context) {
 // live returns the API's live state.
 //
 // Returns:
-//   - *live.Hub: the live state, or nil without an API.
+//   - *live.Hub: the live state.
 func (w *site) live() *live.Hub {
-	if w == nil {
-		return nil
-	}
-
 	return w.hub
 }
 
@@ -197,13 +185,8 @@ func (w *site) live() *live.Hub {
 //   - record: the other recorders.
 //
 // Returns:
-//   - recorders: the recorders. They include the live state when there is
-//     an API.
+//   - recorders: the recorders with the live state.
 func (w *site) recorders(record recorders) recorders {
-	if w == nil {
-		return record
-	}
-
 	return append(record, w.hub)
 }
 
@@ -212,10 +195,6 @@ func (w *site) recorders(record recorders) recorders {
 // Parameters:
 //   - stop: stops the daemon with a cause.
 func (w *site) start(stop context.CancelCauseFunc) {
-	if w == nil {
-		return
-	}
-
 	w.started = true
 
 	w.done.Go(func() {
@@ -244,7 +223,7 @@ func (s *Service) statusOf(
 		Retention: past.kept,
 		Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
-			Driver: string(cfg.Store.Driver), Issuer: "", Config: cfg.Source,
+			Driver: string(cfg.Store.Driver), Issuer: "", Startup: cfg.Startup,
 		},
 	})
 }

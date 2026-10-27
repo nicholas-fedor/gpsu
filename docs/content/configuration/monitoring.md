@@ -8,12 +8,7 @@ gpsu serves Prometheus metrics and health checks on their own listener.
 
 ## Metrics listener
 
-The `metrics` block's `listen` sets the address. It defaults to `:9465`:
-
-```yaml {filename="config.yaml"}
-metrics:
-  listen: ":9465"
-```
+`GPSU_METRICS_LISTEN` or `--metrics-listen` sets the address. It defaults to `:9465`.
 
 | Path | Serves |
 | --- | --- |
@@ -62,7 +57,7 @@ Every metric carries a `server` label.
 
 ## Logs
 
-Logs are set by environment variables, not the configuration file:
+Logs are set by environment variables only:
 
 | Variable | Values | Default |
 | --- | --- | --- |
@@ -75,20 +70,18 @@ Logs are set by environment variables, not the configuration file:
 
 ## Profiling
 
-Go's pprof profiler is disabled unless the `profiling` block enables it:
+Go's pprof profiler is disabled unless a setting enables it:
 
-```yaml {filename="config.yaml"}
-profiling:
-  listen: 127.0.0.1:6060
-  api: true
+```bash
+GPSU_PPROF_LISTEN=127.0.0.1:6060 GPSU_PPROF_API=true gpsu serve
 ```
 
-| Setting | Serves pprof at | Access |
-| --- | --- | --- |
-| `listen` | `/debug/pprof/` on its own listener | Anyone who can reach the address |
-| `api` | `/api/v1/debug/pprof/` | Admins only. Needs the `api` block. |
+| Variable | Flag | Serves pprof at | Access |
+| --- | --- | --- | --- |
+| `GPSU_PPROF_LISTEN` | `--pprof-listen` | `/debug/pprof/` on its own listener | Anyone who can reach the address |
+| `GPSU_PPROF_API` | `--pprof-api` | `/api/v1/debug/pprof/` | Admins only |
 
 The metrics port never exposes pprof.
 
 > [!WARNING]
-> Anyone who can reach the `listen` address can read profiles. On a host, set it to `127.0.0.1:6060`. In a container, set it to `:6060` and publish it only to the host's loopback with `-p 127.0.0.1:6060:6060`.
+> Anyone who can reach the `GPSU_PPROF_LISTEN` address can read profiles. On a host, set it to `127.0.0.1:6060`. In a container, set it to `:6060` and publish it only to the host's loopback with `-p 127.0.0.1:6060:6060`.

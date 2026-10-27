@@ -22,6 +22,8 @@ func TestServeProfiling(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
+	<-fix.address
+
 	metricsAddress, profilingAddress := <-fix.address, <-fix.address
 
 	code, body := get(t, profilingAddress, pathProfiling)

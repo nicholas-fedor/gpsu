@@ -4,7 +4,7 @@ description: The key that encrypts the secrets gpsu keeps in its database
 weight: 6
 ---
 
-gpsu encrypts the secrets in its database with the key the `seal` block names. A copy of the database is useless without that key.
+gpsu encrypts the secrets in its database with the seal key. A copy of the database is useless without that key.
 
 | Encrypted secret | Set in |
 | --- | --- |
@@ -25,15 +25,14 @@ Without a seal key:
 
 ## Set the key
 
-```yaml {filename="config.yaml"}
-seal:
-  keyFile: /run/secrets/gpsu-seal-key
+```bash
+GPSU_SEAL_KEY_FILE=/run/secrets/gpsu-seal-key gpsu serve
 ```
 
-| Setting | Reads the key from |
-| --- | --- |
-| `keyFile` | A file that holds the key |
-| `keyVault` | A key in [Vault](/configuration/vault/) |
+| Variable | Flag | Reads the key from |
+| --- | --- | --- |
+| `GPSU_SEAL_KEY_FILE` | `--seal-key-file` | A file that holds the key |
+| `GPSU_SEAL_KEY_VAULT` | `--seal-key-vault` | A key in [Vault](/configuration/vault/), such as `gpsu/seal#key` |
 
 The key needs at least 32 random characters. Make one with:
 
@@ -50,17 +49,15 @@ openssl rand -base64 48
 
 ### Add the new key
 
-Put the new key in `keyFile` or `keyVault`.
+Point `GPSU_SEAL_KEY_FILE` or `GPSU_SEAL_KEY_VAULT` at the new key.
 
 ### Keep the old key as a previous key
 
-Add the old key to `previousKeyFiles` or `previousKeyVault`. Both take a list:
+Add the old key to `GPSU_SEAL_PREVIOUS_KEY_FILES` or `GPSU_SEAL_PREVIOUS_KEY_VAULT`. Both take a comma-separated list:
 
-```yaml {filename="config.yaml"}
-seal:
-  keyFile: /run/secrets/gpsu-seal-key-2
-  previousKeyFiles:
-    - /run/secrets/gpsu-seal-key
+```bash
+GPSU_SEAL_KEY_FILE=/run/secrets/gpsu-seal-key-2
+GPSU_SEAL_PREVIOUS_KEY_FILES=/run/secrets/gpsu-seal-key
 ```
 
 ### Restart gpsu

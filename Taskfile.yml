@@ -275,8 +275,6 @@ tasks:
     desc: "Run gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana in Docker"
     dir: testing/dev
     preconditions:
-      - sh: test -f gpsu.yaml
-        msg: "Copy testing/dev/gpsu.example.yaml to gpsu.yaml first"
       - sh: test -f secrets/seal-key
         msg: "Make the seal key first: openssl rand -base64 48 > testing/dev/secrets/seal-key"
     cmds:

@@ -12,20 +12,19 @@ import (
 	"strings"
 )
 
-// APISettings configure the API and the web UI. Without them, gpsu serves no
-// API. Sign-in is managed in gpsu.
+// APISettings configure the API and the web UI. Sign-in is managed in gpsu.
 type APISettings struct {
 	// Listen is the address to listen on. One example is ":8080".
-	Listen string `json:"listen,omitempty" yaml:"listen,omitempty"`
+	Listen string
 
 	// PublicURL is the URL users reach gpsu at. One example is
 	// "https://gpsu.example.com". It sets the sign-in callback and whether
 	// cookies are sent over HTTPS only.
-	PublicURL string `json:"publicURL" yaml:"publicURL"` //nolint:tagliatelle // "URL" is an initialism.
+	PublicURL string
 
 	// TrustedProxies are the addresses or CIDR ranges of reverse proxies whose
 	// X-Forwarded-For header names the client.
-	TrustedProxies []string `json:"trustedProxies,omitempty" yaml:"trustedProxies,omitempty"`
+	TrustedProxies []string
 }
 
 // API is the resolved configuration of the API.
@@ -60,17 +59,17 @@ var (
 // Resolve validates the API settings.
 //
 // Returns:
-//   - *API: the API configuration.
+//   - API: the API configuration.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *APISettings) Resolve() (*API, error) {
+func (s *APISettings) Resolve() (API, error) {
 	publicURL, err := parsePublicURL(s.PublicURL)
 	if err != nil {
-		return nil, err
+		return API{}, err
 	}
 
 	err = checkProxies(s.TrustedProxies)
 	if err != nil {
-		return nil, err
+		return API{}, err
 	}
 
 	listen := s.Listen
@@ -78,7 +77,7 @@ func (s *APISettings) Resolve() (*API, error) {
 		listen = DefaultAPIListen
 	}
 
-	return &API{PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies}, nil
+	return API{PublicURL: publicURL, Listen: listen, TrustedProxies: s.TrustedProxies}, nil
 }
 
 // checkProxies checks that every trusted proxy is an address or range.
@@ -92,7 +91,7 @@ func checkProxies(proxies []string) error {
 	for i, proxy := range proxies {
 		_, prefixErr := netip.ParsePrefix(proxy)
 		if prefixErr != nil && net.ParseIP(proxy) == nil {
-			return fmt.Errorf("%w: api.trustedProxies[%d]: %w: %q", ErrInvalidSetting, i, errProxy, proxy)
+			return fmt.Errorf("%w: %s item %d: %w: %q", ErrInvalidSetting, envTrustedProxies, i+1, errProxy, proxy)
 		}
 	}
 
@@ -114,7 +113,7 @@ func parsePublicURL(raw string) (*url.URL, error) {
 	valid := err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" &&
 		strings.Trim(parsed.Path, "/") == "" && parsed.RawQuery == "" && parsed.Fragment == "" && parsed.User == nil
 	if !valid {
-		return nil, fmt.Errorf("%w: api.publicURL: %w: %q", ErrInvalidSetting, errPublicURL, raw)
+		return nil, fmt.Errorf("%w: %s: %w: %q", ErrInvalidSetting, envPublicURL, errPublicURL, raw)
 	}
 
 	parsed.Path = ""

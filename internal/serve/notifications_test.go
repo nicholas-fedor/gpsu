@@ -109,6 +109,7 @@ func TestServeNotifies(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
 	<-fix.address
+	<-fix.address
 
 	require.Eventually(t, func() bool { return len(titles()) == 1 }, 5*time.Second, time.Millisecond)
 
@@ -128,6 +129,7 @@ func TestServeNotifiesHandbackFailure(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
+	<-fix.address
 	<-fix.address
 
 	require.Eventually(t, func() bool { return fix.manual("a") }, 5*time.Second, time.Millisecond)
@@ -182,7 +184,7 @@ func TestLinkTo(t *testing.T) {
 	public, err := url.Parse("https://gpsu.example")
 	require.NoError(t, err)
 
-	link := linkTo(&config.Serve{API: &config.API{PublicURL: public}})
+	link := linkTo(&config.Serve{API: config.API{PublicURL: public}})
 	assert.Equal(t, "https://gpsu.example/servers/r730%20xd", link("r730 xd"))
 }
 

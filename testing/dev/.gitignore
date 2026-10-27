@@ -1,4 +1,3 @@
-# Local settings and secrets for the development stack
-gpsu.yaml
+# Local secrets and data of the development stack
 secrets/
 data/

@@ -221,8 +221,12 @@ type fixture struct {
 func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 	t.Helper()
 
-	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 2)}
+	public, err := url.Parse("http://gpsu.example")
+	require.NoError(t, err)
+
+	fix := &fixture{sessions: make(map[string]*session), service: New(logger{}), address: make(chan string, 3)}
 	cfg := config.Serve{
+		API:           config.API{PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil},
 		MetricsListen: "127.0.0.1:0",
 		Store: config.Store{
 			Driver: store.DriverSQLite, Path: filepath.Join(t.TempDir(), "gpsu.db"), URI: "",
@@ -373,6 +377,7 @@ func TestServeControlsAndReleases(t *testing.T) {
 	fix, cfg := newFixture(t, "a", "b")
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
+	<-fix.address
 	address := <-fix.address
 
 	require.Eventually(t, func() bool { return fix.manual("a") && fix.manual("b") }, 5*time.Second, time.Millisecond)
@@ -507,6 +512,7 @@ func TestServeSkipsBrokenServer(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)
 	<-fix.address
+	<-fix.address
 
 	require.Eventually(t, func() bool { return fix.manual("a") }, 5*time.Second, time.Millisecond)
 
@@ -535,10 +541,7 @@ func TestServeAPI(t *testing.T) {
 
 	fix, cfg := newFixture(t, "a")
 	issuer := authtest.New(t)
-	public, err := url.Parse("http://gpsu.example")
-	require.NoError(t, err)
-
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil}
+	public := cfg.API.PublicURL
 
 	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
 	require.NoError(t, err)
@@ -605,7 +608,7 @@ func TestServeAPIListenFails(t *testing.T) {
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil}
+	cfg.API = config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil}
 
 	err = fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)
