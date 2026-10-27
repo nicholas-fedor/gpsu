@@ -55,31 +55,6 @@ Register gpsu at the provider with two clients:
 >
 > The web UI asks you to confirm. `gpsu provider set` with a new issuer and `gpsu provider remove` both need `--yes`.
 
-### Import the provider from the file
-
-gpsu imports the `oidc` and `roles` blocks once. It does this at the first start with a database that has no provider:
-
-```yaml {filename="config.yaml"}
-api:
-  oidc:
-    issuer: https://auth.example.com/application/o/gpsu/
-    name: Authentik
-    clientID: gpsu-web
-    clientSecretFile: /run/secrets/oidc/client-secret
-    cli:
-      - issuer: https://auth.example.com/application/o/gpsu-cli/
-        clientID: gpsu-cli
-  roles:
-    admins: [gpsu-admins]
-    operators: [gpsu-operators]
-    viewers: [gpsu-viewers]
-```
-
-- A client secret from a file is encrypted with the seal key. Without a seal key, gpsu doesn't start.
-- A client secret in Vault stays there. gpsu reads it at each start.
-- A provider the database already has stays as it is.
-- After the import, gpsu ignores both blocks. It logs a warning at each start until you remove them.
-
 ## Local accounts
 
 Users with a local account sign in at `/auth/login` with a username and password.
@@ -188,31 +163,6 @@ A passkey signs in with a device's fingerprint, face, or PIN. **My account** lis
 - Removing a passkey in gpsu doesn't remove it from the device. Remove it there too.
 - A passkey sign-in signs in only to an account that still has a password. A password reset doesn't remove the account's passkeys.
 - The audit log records each passkey added and removed.
-
-### Import accounts from the file
-
-gpsu imports the accounts under `api.local.users` once. It does this at the first start with a new database:
-
-```yaml {filename="config.yaml"}
-api:
-  local:
-    users:
-      - username: breakglass
-        role: admin
-        passwordHashFile: /run/secrets/gpsu/breakglass-hash
-```
-
-| Setting | Holds |
-| --- | --- |
-| `passwordHashFile` | A file with an Argon2id hash of the password, never the password itself |
-| `passwordHashVault` | A key in Vault with the hash |
-
-Make the hash with `gpsu password hash`. At a terminal it asks for the password twice. Otherwise it reads the first line of standard input.
-
-- gpsu imports each account's username, role, and password hash. After that, admins change the role in gpsu.
-- An account the database already has stays as it is.
-- After the import, gpsu ignores the list. It logs a warning at each start until you remove it.
-- Manage the accounts on **Users** from then on. Changing a hash file or a hash in Vault doesn't change a password.
 
 ## The owner
 

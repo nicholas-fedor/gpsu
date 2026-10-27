@@ -15,7 +15,6 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
-	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -32,6 +31,29 @@ const adminHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5t
 // tokenField finds the CSRF token in a page's form.
 var tokenField = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
 
+// addAdmin adds the local account admin with a password hash and the admin
+// role.
+//
+// Parameters:
+//   - t: the test.
+//   - database: the store.
+//   - hash: the password hash.
+func addAdmin(t *testing.T, database *store.Store, hash string) {
+	t.Helper()
+
+	now := time.Now()
+
+	require.NoError(t, database.CreateAccount(t.Context(), &store.NewAccount{
+		Account: store.Account{
+			Created: now, Changed: time.Time{}, Subject: "local:admin", Username: "admin", CreatedBy: "setup",
+			PasswordHash: "",
+		},
+		Name: "", Role: "admin",
+		Link: store.SetupLink{Created: now, Expires: now.Add(time.Hour), Subject: "local:admin", SecretHash: []byte("x")},
+	}))
+	require.NoError(t, database.ChangePassword(t.Context(), "local:admin", hash, now, ""))
+}
+
 // newLocalFixture returns a fixture with one local admin named "admin".
 //
 // Parameters:
@@ -43,13 +65,8 @@ var tokenField = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
 func newLocalFixture(t *testing.T, withProvider bool) *fixture {
 	t.Helper()
 
-	hash, err := password.Parse(adminHash)
-	require.NoError(t, err)
-
 	return newFixtureWith(t, siteURL, withProvider, func(database *store.Store) Local {
-		_, err := accounts.Import(t.Context(), database,
-			[]accounts.FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}}, time.Now())
-		require.NoError(t, err)
+		addAdmin(t, database, adminHash)
 
 		local, err := accounts.New(&accounts.Config{
 			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,

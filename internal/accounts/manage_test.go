@@ -23,6 +23,29 @@ const (
 	secondPassword = "second long enough passphrase"
 )
 
+// addAdmin adds the local account admin with a password hash and the admin
+// role.
+//
+// Parameters:
+//   - t: the test.
+//   - database: the store.
+//   - hash: the password hash.
+func addAdmin(t *testing.T, database *store.Store, hash string) {
+	t.Helper()
+
+	now := time.Now()
+
+	require.NoError(t, database.CreateAccount(t.Context(), &store.NewAccount{
+		Account: store.Account{
+			Created: now, Changed: time.Time{}, Subject: "local:admin", Username: "admin", CreatedBy: "setup",
+			PasswordHash: "",
+		},
+		Name: "", Role: "admin",
+		Link: store.SetupLink{Created: now, Expires: now.Add(time.Hour), Subject: "local:admin", SecretHash: []byte("x")},
+	}))
+	require.NoError(t, database.ChangePassword(t.Context(), "local:admin", hash, now, ""))
+}
+
 // newManaged returns a service over a fresh store. The store holds the admin
 // account "admin" imported from the configuration file.
 //
@@ -39,12 +62,7 @@ func newManaged(t *testing.T) (*Service, *store.Store) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
-	hash, err := password.Parse(referenceHash)
-	require.NoError(t, err)
-
-	_, err = Import(t.Context(), database, []FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}},
-		time.Now())
-	require.NoError(t, err)
+	addAdmin(t, database, referenceHash)
 
 	service, err := New(&Config{Limits: defaultLimits(t), Store: database, Owners: database, Log: nil, Now: time.Now})
 	require.NoError(t, err)

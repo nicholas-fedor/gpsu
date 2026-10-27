@@ -279,8 +279,6 @@ tasks:
         msg: "Copy testing/dev/gpsu.example.yaml to gpsu.yaml first"
       - sh: test -f secrets/seal-key
         msg: "Make the seal key first: openssl rand -base64 48 > testing/dev/secrets/seal-key"
-      - sh: test -f secrets/admin-password-hash
-        msg: "Hash the web UI's admin password first: go run . password hash > testing/dev/secrets/admin-password-hash"
     cmds:
       - task: dev:build
       - mkdir -p data

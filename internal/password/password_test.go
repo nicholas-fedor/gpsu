@@ -38,7 +38,7 @@ func TestParseVerifyReference(t *testing.T) {
 	assert.Equal(t, referenceHash, hash.String(), "a parsed hash encodes back unchanged")
 
 	composed, err := Parse(composedHash + "\n")
-	require.NoError(t, err, "a hash file's trailing newline is ignored")
+	require.NoError(t, err, "a trailing newline is ignored")
 	assert.True(t, composed.Verify("Ångström température"))
 	assert.True(t, composed.Verify("Ångström température"), "NFD input is normalized")
 }

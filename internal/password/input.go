@@ -16,17 +16,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// Hasher hashes a password the user enters. The password hash command uses it.
-type Hasher interface {
-	// Hash reads a password and hashes it.
-	//
-	// Returns:
-	//   - Hash: the hash.
-	//   - error: a failed read, passwords that differ, or a password
-	//     [Check] refuses.
-	Hash() (Hash, error)
-}
-
 // Terminal reads a password typed at a terminal.
 type Terminal interface {
 	// Interactive reports whether input comes from a terminal.
@@ -46,7 +35,7 @@ type Terminal interface {
 	ReadSecret(prompt string) (secret.Secret, error)
 }
 
-// Input hashes a password typed at a terminal or piped in.
+// Input reads a password typed at a terminal or piped in.
 type Input struct {
 	// piped is read when input is not a terminal.
 	piped io.Reader
@@ -76,13 +65,10 @@ var (
 	ErrEmpty = errors.New("password: no password on standard input")
 )
 
-// Compile-time checks.
-var (
-	_ Hasher   = (*Input)(nil)
-	_ Terminal = (*Console)(nil)
-)
+// Compile-time check.
+var _ Terminal = (*Console)(nil)
 
-// NewInput returns a hasher of what the user enters.
+// NewInput returns a reader of the passwords the user enters.
 //
 // Parameters:
 //   - piped: read when input is not a terminal. Its first line is the
@@ -105,22 +91,6 @@ func NewInput(piped io.Reader, terminal Terminal) *Input {
 //   - *Console: the terminal.
 func NewConsole(in *os.File, prompts io.Writer) *Console {
 	return &Console{in: in, prompts: prompts}
-}
-
-// Hash reads a password and hashes it. At a terminal, it asks twice and
-// compares. Piped input is read once. Its line ending is dropped.
-//
-// Returns:
-//   - Hash: the hash.
-//   - error: a failed read, [ErrMismatch], [ErrEmpty], or a password
-//     [Check] refuses.
-func (i *Input) Hash() (Hash, error) {
-	typed, err := i.Read()
-	if err != nil {
-		return Hash{}, err
-	}
-
-	return New(typed)
 }
 
 // Read reads a password without hashing it. At a terminal, it asks twice and
@@ -211,21 +181,4 @@ func (c *Console) ReadSecret(prompt string) (secret.Secret, error) {
 	}
 
 	return secret.Secret(line), nil
-}
-
-// WriteHash writes a hash on its own line. That is how a hash file holds it.
-//
-// Parameters:
-//   - w: where it goes.
-//   - hash: the hash.
-//
-// Returns:
-//   - error: a failed write.
-func WriteHash(w io.Writer, hash Hash) error {
-	_, err := fmt.Fprintln(w, hash.String())
-	if err != nil {
-		return fmt.Errorf("write hash: %w", err)
-	}
-
-	return nil
 }

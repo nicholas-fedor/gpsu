@@ -13,9 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
-	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
@@ -64,32 +62,19 @@ func kvServer(t *testing.T, secrets map[string]string) *vault.Config {
 }
 
 // TestOpenSecrets covers reading the secrets a configuration keeps in Vault.
-// The URI, the client secret, and a local account's hash are filled in. The
-// client stays open for the servers' passwords.
+// The URI is filled in. The client stays open for the servers' passwords.
 func TestOpenSecrets(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	cfg.Vault = kvServer(t, map[string]string{
-		"uri": "postgres://db", "oidc": "client-secret", "bmc": "calvin", "hash": "$argon2id$v=19$m=19456,t=2,p=1$x$y",
-	})
+	cfg.Vault = kvServer(t, map[string]string{"uri": "postgres://db", "bmc": "calvin"})
 	cfg.Store.URIRef = &vault.Ref{Mount: "secret", Path: "uri", Key: "value"}
-	cfg.API = &config.API{
-		PublicURL: nil, Listen: "", TrustedProxies: nil, ClientSecretRef: &vault.Ref{Mount: "secret", Path: "oidc", Key: "value"},
-		Auth:         &auth.Config{Web: auth.Client{Issuer: "", ID: "", Secret: ""}, RedirectURL: "", CLI: nil, Roles: auth.Roles{}},
-		ProviderName: "",
-		Local: &config.Local{Users: []config.LocalUser{
-			{HashRef: &vault.Ref{Mount: "secret", Path: "hash", Key: "value"}, Username: "admin", Role: "admin", Hash: ""},
-		}},
-	}
 
 	client, closeSecrets, err := fix.service.openSecrets(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(closeSecrets)
 
 	assert.Equal(t, secret.Secret("postgres://db"), cfg.Store.URI)
-	assert.Equal(t, secret.Secret("client-secret"), cfg.API.Auth.Web.Secret)
-	assert.Equal(t, secret.Secret("$argon2id$v=19$m=19456,t=2,p=1$x$y"), cfg.API.Local.Users[0].Hash)
 
 	password, err := client.Secret(vault.Ref{Mount: "secret", Path: "bmc", Key: "value"}).Resolve(t.Context())
 	require.NoError(t, err)

@@ -29,7 +29,7 @@ func TestDocsNameEveryKey(t *testing.T) {
 	docs := readDocs(t)
 	keys := tagKeys(reflect.TypeFor[File](), "yaml", map[reflect.Type]bool{})
 	maps.Copy(keys, tagKeys(reflect.TypeFor[Server](), "json", map[reflect.Type]bool{}))
-	require.Greater(t, len(keys), 60, "the walk misses the nested settings")
+	require.Greater(t, len(keys), 40, "the walk misses the nested settings")
 
 	for key := range keys {
 		assert.Regexp(t, `\b`+regexp.QuoteMeta(key)+`\b`, docs, "no documentation page names the key %q", key)

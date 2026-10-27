@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// FuzzParse covers parsing hash files. The seeds are a reference hash, one
+// FuzzParse covers parsing stored hashes. The seeds are a reference hash, one
 // with parameters out of bounds, and a truncated one. Parse never panics. It
 // fails only with [ErrMalformed] or [ErrParameters]. A hash it accepts
 // encodes to a string that parses to the same hash.

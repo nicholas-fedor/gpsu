@@ -45,9 +45,6 @@ type Info struct {
 
 	// Config is the configuration file as gpsu read it. It is YAML.
 	Config string
-
-	// Local reports that local accounts sign in with a password.
-	Local bool
 }
 
 // Server is a server gpsu controls and how its BMC answers.
@@ -68,6 +65,9 @@ type Server struct {
 
 // Report is how gpsu is doing now.
 type Report struct {
+	// Info is what gpsu knows about itself.
+	Info Info
+
 	// DatabaseError says why the database does not answer, or is "".
 	DatabaseError string
 
@@ -76,9 +76,6 @@ type Report struct {
 
 	// Stale are the servers too long without a successful tick.
 	Stale []string
-
-	// Info is what gpsu knows about itself.
-	Info Info
 
 	// Retention is how long the history stays, or zero when it cannot be
 	// read.

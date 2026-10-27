@@ -30,6 +30,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/provider"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -533,24 +534,29 @@ func TestServeAPI(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	provider := authtest.New(t)
+	issuer := authtest.New(t)
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{
-		PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil, Local: nil, ProviderName: "",
-		Auth: &auth.Config{
-			Web:         auth.Client{Issuer: provider.Issuer(), ID: "web", Secret: "secret"},
-			RedirectURL: "http://gpsu.example/auth/callback",
-			CLI:         []auth.Client{{Issuer: provider.Issuer(), ID: "cli", Secret: ""}},
-			Roles:       auth.Roles{Admins: nil, Operators: nil, Viewers: []string{"viewers"}},
-		},
-	}
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil}
+
+	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+
+	keys, err := keyringOf(cfg.Seal)
+	require.NoError(t, err)
+
+	require.NoError(t, provider.New(provider.Config{
+		Store: past, Live: auth.NewLive(), Secrets: nil, Log: logger{}, Keys: keys, Now: time.Now, Check: nil,
+		PublicURL: public.String(),
+	}).Save(t.Context(), "admin", &provider.Change{
+		SecretVault: nil, Secret: "secret", Name: "", Issuer: issuer.Issuer(), ClientID: "web",
+		CLI:   []provider.Client{{Issuer: issuer.Issuer(), ClientID: "cli"}},
+		Roles: provider.Roles{Admins: nil, Operators: nil, Viewers: []string{"viewers"}}, ConfirmIssuer: false,
+	}))
 
 	// The user signed in with a browser before. Command-line tokens require
 	// that.
-	past, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
-	require.NoError(t, err)
 
 	_, _, err = past.SeeUser(t.Context(), store.Sighting{Subject: "u", Name: "", Email: "", GroupRole: ""}, time.Now())
 	require.NoError(t, err)
@@ -561,7 +567,7 @@ func TestServeAPI(t *testing.T) {
 	apiAddress := <-fix.address
 	<-fix.address
 
-	token := provider.Sign(t, map[string]any{"sub": "u", "aud": "cli", "groups": []string{"viewers"}})
+	token := issuer.Sign(t, map[string]any{"sub": "u", "aud": "cli", "groups": []string{"viewers"}})
 
 	require.Eventually(t, func() bool {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
@@ -599,7 +605,7 @@ func TestServeAPIListenFails(t *testing.T) {
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil, Auth: nil}
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:-1", TrustedProxies: nil}
 
 	err = fix.service.Serve(t.Context(), &cfg)
 	require.Error(t, err)

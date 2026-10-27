@@ -109,25 +109,6 @@ func secretsIn(cfg *config.Serve) []pendingSecret {
 		})
 	}
 
-	if cfg.API != nil && cfg.API.ClientSecretRef != nil {
-		pending = append(pending, pendingSecret{
-			ref: cfg.API.ClientSecretRef, setting: "api.oidc.clientSecretVault",
-			fill: func(value secret.Secret) { cfg.API.Auth.Web.Secret = value },
-		})
-	}
-
-	if cfg.API != nil && cfg.API.Local != nil {
-		for i := range cfg.API.Local.Users {
-			user := &cfg.API.Local.Users[i]
-			if user.HashRef != nil {
-				pending = append(pending, pendingSecret{
-					ref: user.HashRef, setting: "api.local.users " + user.Username + " passwordHashVault",
-					fill: func(value secret.Secret) { user.Hash = value },
-				})
-			}
-		}
-	}
-
 	pending = append(pending, sealSecrets(cfg.Seal)...)
 
 	return pending

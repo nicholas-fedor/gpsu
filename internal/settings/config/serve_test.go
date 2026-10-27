@@ -122,8 +122,8 @@ func TestLoadServeFileErrors(t *testing.T) {
 }
 
 // TestDevExample covers the development stack's example configuration. It
-// loads. The stack then starts from it. Its web UI signs in to a local admin.
-// Its seal key keeps the servers' passwords.
+// loads. The stack then starts from it with its web UI. Its seal key keeps
+// the servers' passwords.
 func TestDevExample(t *testing.T) {
 	t.Parallel()
 
@@ -132,13 +132,9 @@ func TestDevExample(t *testing.T) {
 
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
 		"config.yaml": string(example), "/run/secrets/seal-key": strings.Repeat("k", 48),
-		"/run/secrets/admin-password-hash": adminHash,
 	}))
 	require.NoError(t, err)
 	require.NotNil(t, serve.API)
-	assert.Nil(t, serve.API.Auth, "the stack signs in to a local account only")
-	require.NotNil(t, serve.API.Local)
-	assert.Equal(t, "admin", serve.API.Local.Users[0].Username)
 	assert.Len(t, serve.Seal, 1)
 	assert.Equal(t, ":6060", serve.Profiling.Listen)
 }

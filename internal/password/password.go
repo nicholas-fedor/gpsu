@@ -161,7 +161,7 @@ func Check(password secret.Secret) (string, error) {
 // Parse reads a PHC string.
 //
 // Parameters:
-//   - encoded: the hash. It may come from a hash file.
+//   - encoded: the hash. Space around it is ignored.
 //
 // Returns:
 //   - Hash: the hash.

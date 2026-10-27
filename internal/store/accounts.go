@@ -26,7 +26,7 @@ type Account struct {
 	Username string
 
 	// CreatedBy is the subject of the admin who added it. It is "setup" for
-	// the owner's setup or "configuration file" for an imported account.
+	// the owner's setup.
 	CreatedBy string
 
 	// PasswordHash is its Argon2id hash, or "" before setup.
@@ -192,67 +192,6 @@ func (s *Store) CreateAccount(ctx context.Context, account *NewAccount) error {
 	}
 
 	return nil
-}
-
-// ImportAccount keeps a local account from the configuration file in the
-// store. Its user keeps their subject. Their role becomes the role set in
-// gpsu unless one is set already. A username the store already has is left
-// as it is.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - account: the account with its password hash.
-//   - role: the role the file gives it.
-//
-// Returns:
-//   - bool: true when the account was added.
-//   - error: a failed statement.
-func (s *Store) ImportAccount(ctx context.Context, account *Account, role string) (bool, error) {
-	added := false
-
-	err := s.inTx(ctx, "import account", func(tx *sql.Tx) error {
-		err := s.lock(ctx, tx, usersLockKey)
-		if err != nil {
-			return err
-		}
-
-		var taken bool
-
-		err = tx.QueryRowContext(ctx, s.dialect.rebind(`SELECT EXISTS (SELECT 1 FROM local_accounts
-			WHERE username = $1 OR subject = $2)`), account.Username, account.Subject).Scan(&taken)
-		if err != nil {
-			return fmt.Errorf("check username: %w", err)
-		}
-
-		if taken {
-			return nil
-		}
-
-		createdMs := account.Created.UnixMilli()
-
-		err = s.exec(ctx, tx, `INSERT INTO users (`+userColumns+`) VALUES ($1, $2, '', '', $3, FALSE, 0, $4, $4)
-			ON CONFLICT (subject) DO UPDATE SET role_override = CASE WHEN users.role_override = ''
-			THEN excluded.role_override ELSE users.role_override END`,
-			account.Subject, account.Username, role, createdMs)
-		if err != nil {
-			return err
-		}
-
-		err = s.exec(ctx, tx, `INSERT INTO local_accounts (`+accountColumns+`) VALUES ($1, $2, $3, $4, $5, $5)`,
-			account.Subject, account.Username, account.CreatedBy, account.PasswordHash, createdMs)
-		if err != nil {
-			return err
-		}
-
-		added = true
-
-		return nil
-	})
-	if err != nil {
-		return false, err
-	}
-
-	return added, nil
 }
 
 // SaveSetupLink stores a local account's setup link. It replaces the

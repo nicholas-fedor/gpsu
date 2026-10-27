@@ -53,20 +53,17 @@ func (t *terminal) ReadSecret(prompt string) (secret.Secret, error) {
 	return secret.Secret(line), nil
 }
 
-// TestInputPiped covers a password piped in. Its first line is hashed without
+// TestInputPiped covers a password piped in. Its first line is read without
 // the line ending. Spaces inside it are kept. Empty input is refused.
 func TestInputPiped(t *testing.T) {
 	t.Parallel()
 
-	hash, err := NewInput(strings.NewReader("  spaced pass phrase  \r\nignored\n"), &terminal{}).Hash()
+	read, err := NewInput(strings.NewReader("  spaced pass phrase  \r\nignored\n"), &terminal{}).Read()
 	require.NoError(t, err)
-	assert.True(t, hash.Verify("  spaced pass phrase  "))
+	assert.Equal(t, secret.Secret("  spaced pass phrase  "), read)
 
-	_, err = NewInput(strings.NewReader("\n"), &terminal{}).Hash()
+	_, err = NewInput(strings.NewReader("\n"), &terminal{}).Read()
 	require.ErrorIs(t, err, ErrEmpty)
-
-	_, err = NewInput(strings.NewReader("short"), &terminal{}).Hash()
-	require.ErrorIs(t, err, ErrTooShort)
 }
 
 // TestInputReadAs covers a secret that is not a password. The terminal's
@@ -89,17 +86,17 @@ func TestInputTerminal(t *testing.T) {
 
 	typed := &terminal{interactive: true, lines: []string{"a long enough passphrase", "a long enough passphrase"}}
 
-	hash, err := NewInput(strings.NewReader(""), typed).Hash()
+	read, err := NewInput(strings.NewReader(""), typed).Read()
 	require.NoError(t, err)
-	assert.True(t, hash.Verify("a long enough passphrase"))
+	assert.Equal(t, secret.Secret("a long enough passphrase"), read)
 	assert.Equal(t, []string{"Password: ", "Again: "}, typed.prompts)
 
 	_, err = NewInput(strings.NewReader(""), &terminal{
 		interactive: true, lines: []string{"a long enough passphrase", "a long enough passphrasE"},
-	}).Hash()
+	}).Read()
 	require.ErrorIs(t, err, ErrMismatch)
 
-	_, err = NewInput(strings.NewReader(""), &terminal{interactive: true, err: errTyping}).Hash()
+	_, err = NewInput(strings.NewReader(""), &terminal{interactive: true, err: errTyping}).Read()
 	require.ErrorIs(t, err, errTyping)
 }
 
@@ -120,16 +117,4 @@ func TestConsole(t *testing.T) {
 	_, err = console.ReadSecret("Password: ")
 	require.Error(t, err)
 	assert.Equal(t, "Password: \n", prompts.String())
-}
-
-// TestWriteHash covers writing a hash on its own line.
-func TestWriteHash(t *testing.T) {
-	t.Parallel()
-
-	hash, err := Parse(referenceHash)
-	require.NoError(t, err)
-
-	var out bytes.Buffer
-	require.NoError(t, WriteHash(&out, hash))
-	assert.Equal(t, referenceHash+"\n", out.String())
 }

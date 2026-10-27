@@ -15,9 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
-	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
-	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
@@ -44,9 +42,6 @@ var recoveryCode = regexp.MustCompile(`<li>([A-Z2-7]{5}-[A-Z2-7]{5})</li>`)
 func newFactorFixture(t *testing.T) *fixture {
 	t.Helper()
 
-	hash, err := password.Parse(adminHash)
-	require.NoError(t, err)
-
 	key, err := seal.NewKey(secret.Secret(strings.Repeat("k", 32)))
 	require.NoError(t, err)
 
@@ -54,9 +49,7 @@ func newFactorFixture(t *testing.T) *fixture {
 	require.NoError(t, err)
 
 	return newFixtureLocal(t, siteURL, false, func(database *store.Store) localParts {
-		_, err := accounts.Import(t.Context(), database,
-			[]accounts.FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}}, time.Now())
-		require.NoError(t, err)
+		addAdmin(t, database, adminHash)
 
 		seconds := factors.New(factors.Config{
 			Store: database, Codes: database, Passkeys: database, Audit: database, Keys: seal.NewKeyring(key),

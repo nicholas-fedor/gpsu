@@ -13,7 +13,6 @@ The `gpsu` binary is also the command-line client. The [CLI reference](/usage/cl
 | `curve` | A running gpsu | Signed-in users. Changes need an admin. |
 | `server`, [`provider`](/configuration/sign-in/#identity-provider) | A running gpsu | Admins |
 | [`owner reset`](/configuration/sign-in/#reset-a-lost-owner-password-or-app) | gpsu's database | Anyone on gpsu's host |
-| `password hash` | Nothing. It only prints a hash. | Anyone |
 
 ## Talk to an iDRAC
 
@@ -119,10 +118,3 @@ At a terminal, `add` and `edit --password` ask for the iDRAC password twice. Oth
 | `gpsu curve unpin` | Lets learning change it again |
 | `gpsu curve learn` | Turns learning on |
 | `gpsu curve unlearn` | Turns learning off |
-
-## Hash a password
-
-`gpsu password hash` prints an Argon2id hash for [importing local accounts](/configuration/sign-in/#import-accounts-from-the-file).
-
-- At a terminal it asks for the password twice.
-- Otherwise it reads the first line of standard input.

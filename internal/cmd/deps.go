@@ -15,7 +15,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/client/status"
 	"github.com/nicholas-fedor/gpsu/internal/handoff"
 	"github.com/nicholas-fedor/gpsu/internal/owner"
-	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/serve"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -66,9 +65,6 @@ type Dependencies struct {
 
 	// Servers manages the servers for the server command.
 	Servers serverClient.Servers
-
-	// Hasher hashes a password for the password hash command.
-	Hasher password.Hasher
 
 	// LookupEnv reads environment variables.
 	LookupEnv config.LookupEnv

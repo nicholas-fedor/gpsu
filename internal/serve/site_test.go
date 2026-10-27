@@ -16,8 +16,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicholas-fedor/gpsu/internal/auth"
-	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -43,18 +41,36 @@ func openStore(t *testing.T) *store.Store {
 	return database
 }
 
-// TestSignIns covers setting up sign-in at startup. Local sign-in is on
-// even without the configuration file's accounts. Then gpsu waits for its
-// owner's setup. The file's only admin is imported and owns gpsu. The first
-// start records the import even without accounts. An account added to the
-// file later is ignored. A hash that does not parse stops gpsu. One example
-// is a plain password put in Vault by mistake.
+// addAdmin adds the local account admin with a password and the admin role.
+//
+// Parameters:
+//   - t: the test.
+//   - keep: the store.
+func addAdmin(t *testing.T, keep *store.Store) {
+	t.Helper()
+
+	now := time.Now()
+
+	require.NoError(t, keep.CreateAccount(t.Context(), &store.NewAccount{
+		Account: store.Account{
+			Created: now, Changed: time.Time{}, Subject: "local:admin", Username: "admin", CreatedBy: "setup",
+			PasswordHash: "",
+		},
+		Name: "", Role: "admin",
+		Link: store.SetupLink{Created: now, Expires: now.Add(time.Hour), Subject: "local:admin", SecretHash: []byte("x")},
+	}))
+	require.NoError(t, keep.ChangePassword(t.Context(), "local:admin", localHash, now, ""))
+}
+
+// TestSignIns covers setting up sign-in at startup. Local sign-in is always
+// on. Without an admin, gpsu waits for its owner's setup. The only admin
+// owns gpsu.
 func TestSignIns(t *testing.T) {
 	t.Parallel()
 
 	daemon := New(logger{})
 
-	none, err := daemon.signIns(t.Context(), &config.API{Local: nil}, openStore(t), nil)
+	none, err := daemon.signIns(t.Context(), &config.API{}, openStore(t), nil)
 	require.NoError(t, err)
 	assert.NotNil(t, none.local, "local sign-in is always on")
 	assert.NotNil(t, none.limits)
@@ -62,10 +78,9 @@ func TestSignIns(t *testing.T) {
 	assert.True(t, none.owners.Pending(), "without an admin, gpsu waits for its owner's setup")
 
 	keep := openStore(t)
+	addAdmin(t, keep)
 
-	parts, err := daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
-		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-	}}}, keep, nil)
+	parts, err := daemon.signIns(t.Context(), &config.API{}, keep, nil)
 	require.NoError(t, err)
 	require.NotNil(t, parts.local)
 	assert.True(t, parts.local.Known(t.Context(), "admin"))
@@ -79,29 +94,9 @@ func TestSignIns(t *testing.T) {
 	assert.NotNil(t, accountsOf(parts.local))
 	assert.Nil(t, signInOf(nil), "no local accounts is a nil interface")
 	assert.Nil(t, accountsOf(nil))
-
-	empty := openStore(t)
-
-	_, err = daemon.signIns(t.Context(), &config.API{Local: nil}, empty, nil)
-	require.NoError(t, err)
-
-	_, err = daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
-		{HashRef: nil, Username: "late", Role: auth.RoleAdmin, Hash: localHash},
-	}}}, empty, nil)
-	require.NoError(t, err)
-
-	_, found, err := empty.Account(t.Context(), "late")
-	require.NoError(t, err)
-	assert.False(t, found, "the first start recorded the import without accounts")
-
-	_, err = daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
-		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
-	}}}, openStore(t), nil)
-	require.ErrorIs(t, err, password.ErrMalformed)
-	assert.Contains(t, err.Error(), "admin")
 }
 
-// TestServeLocalAPI covers an API with local accounts and no identity
+// TestServeLocalAPI covers an API with a local account and no identity
 // provider. Its sign-in page offers the password form.
 func TestServeLocalAPI(t *testing.T) {
 	t.Parallel()
@@ -110,13 +105,12 @@ func TestServeLocalAPI(t *testing.T) {
 	public, err := url.Parse("http://gpsu.example")
 	require.NoError(t, err)
 
-	cfg.API = &config.API{
-		PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil, ClientSecretRef: nil, Auth: nil,
-		ProviderName: "",
-		Local: &config.Local{Users: []config.LocalUser{
-			{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-		}},
-	}
+	cfg.API = &config.API{PublicURL: public, Listen: "127.0.0.1:0", TrustedProxies: nil}
+
+	keep, err := store.Open(t.Context(), store.DriverSQLite, cfg.Store.Path)
+	require.NoError(t, err)
+	addAdmin(t, keep)
+	require.NoError(t, keep.Close())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := fix.start(ctx, cfg)

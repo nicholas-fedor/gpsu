@@ -20,7 +20,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/owner"
-	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
@@ -246,7 +245,6 @@ func (s *Service) statusOf(
 		Info: status.Info{
 			Started: s.now(), Version: version.Version, Commit: version.CommitSHA, MetricsListen: cfg.MetricsListen,
 			Driver: string(cfg.Store.Driver), Issuer: "", Config: cfg.Source,
-			Local: cfg.API != nil && cfg.API.Local != nil,
 		},
 	})
 }
@@ -258,8 +256,7 @@ func (s *Service) statusOf(
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - api: the API's settings: the configuration file's accounts and the URL
-//     passkeys belong to.
+//   - api: the API's settings with the URL passkeys belong to.
 //   - keep: the store that keeps the accounts and the limits.
 //   - keys: encrypt the second factors' secrets, or are nil without a seal
 //     key.
@@ -275,11 +272,6 @@ func (s *Service) signIns(
 	err := limits.Start(ctx)
 	if err != nil {
 		return signInParts{}, fmt.Errorf("apply the sign-in limits: %w", err)
-	}
-
-	err = s.importAccounts(ctx, api.Local, keep)
-	if err != nil {
-		return signInParts{}, err
 	}
 
 	seconds := factors.New(factors.Config{
@@ -307,51 +299,6 @@ func (s *Service) signIns(
 	}
 
 	return signInParts{local: passwords, owners: owners, limits: limits, factors: seconds}, nil
-}
-
-// importAccounts keeps the configuration file's accounts in the store the
-// first time gpsu starts with this store. It records the import even when
-// the file names no account. Hashes from files or from Vault were read by
-// now. gpsu warns at every start while the file still names accounts. It
-// ignores them after the import.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - local: the configuration file's accounts, or nil for none.
-//   - keep: the store.
-//
-// Returns:
-//   - error: a hash that does not parse, or a failed import.
-func (s *Service) importAccounts(ctx context.Context, local *config.Local, keep accounts.Importer) error {
-	if local == nil {
-		local = &config.Local{Users: nil}
-	}
-
-	file := make([]accounts.FileAccount, 0, len(local.Users))
-
-	for _, user := range local.Users {
-		hash, err := password.Parse(user.Hash.Reveal())
-		if err != nil {
-			return fmt.Errorf("api.local.users %s: %w", user.Username, err)
-		}
-
-		file = append(file, accounts.FileAccount{Username: user.Username, Role: user.Role, Hash: hash})
-	}
-
-	added, err := accounts.Import(ctx, keep, file, s.now())
-	if err != nil {
-		return fmt.Errorf("import local accounts: %w", err)
-	}
-
-	if len(added) > 0 {
-		s.log.Info(ctx, "Imported local accounts from the configuration file", keyAccounts, added)
-	}
-
-	if len(file) > 0 {
-		s.log.Warn(ctx, "gpsu ignores api.local.users. Manage local accounts in the web UI and remove the key")
-	}
-
-	return nil
 }
 
 // signInOf returns sign-in to the local accounts for authentication.

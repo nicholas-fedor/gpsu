@@ -68,7 +68,7 @@ func TestDocument(t *testing.T) {
 	out := t.TempDir()
 	require.NoError(t, generate(document(), out))
 
-	for _, dir := range []string{"", "completion/bash", "curve/show", "mode", "password/hash", "probe", "serve"} {
+	for _, dir := range []string{"", "completion/bash", "curve/show", "mode", "owner/reset", "probe", "serve"} {
 		assert.FileExists(t, filepath.Join(out, filepath.FromSlash(dir), indexFile))
 	}
 

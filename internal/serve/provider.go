@@ -44,24 +44,9 @@ func (s *Service) identityProvider(
 		PublicURL: cfg.API.PublicURL.String(),
 	})
 
-	imported, err := providers.Import(ctx, cfg.API)
-	if err != nil {
-		return nil, nil, fmt.Errorf("import the identity provider: %w", err)
-	}
-
-	err = providers.Start(ctx)
+	err := providers.Start(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the identity provider: %w", err)
-	}
-
-	if imported {
-		s.log.Info(ctx, "Imported the identity provider from the configuration file", keyIssuer, live.Issuer())
-	}
-
-	if cfg.API.Auth != nil {
-		s.log.Warn(ctx,
-			"gpsu ignores api.oidc and api.roles. Manage the identity provider under Settings › Sign-in. "+
-				"Then remove the keys")
 	}
 
 	return live, providers, nil

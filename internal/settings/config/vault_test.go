@@ -32,13 +32,6 @@ func TestLoadServeVault(t *testing.T) {
 store:
   driver: postgres
   uriVault: {path: gpsu/database, key: uri}
-api:
-  publicURL: https://gpsu.example
-  oidc:
-    issuer: https://id.example
-    clientID: gpsu
-    clientSecretVault: {mount: kv, path: gpsu/oidc, key: secret}
-  roles: {admins: [admins]}
 `,
 		"ca.pem": testCA,
 	}))
@@ -53,8 +46,6 @@ api:
 
 	assert.Empty(t, serve.Store.URI)
 	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/database", Key: "uri"}, serve.Store.URIRef)
-	assert.Empty(t, serve.API.Auth.Web.Secret)
-	assert.Equal(t, &vault.Ref{Mount: "kv", Path: "gpsu/oidc", Key: "secret"}, serve.API.ClientSecretRef)
 }
 
 // TestLoadServeVaultRejects covers each invalid use of Vault.

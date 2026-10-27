@@ -25,7 +25,6 @@ services:
     # The seal key seals each server's iDRAC password in the database.
     secrets:
       - seal-key
-      - admin-password-hash
     networks: [bmc, telemetry]
     ports:
       # The web UI and API. Open it at http://127.0.0.1:8080. That is the
@@ -98,8 +97,6 @@ networks:
 secrets:
   seal-key:
     file: ./secrets/seal-key
-  admin-password-hash:
-    file: ./secrets/admin-password-hash
 
 volumes:
   alloy:

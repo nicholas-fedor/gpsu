@@ -8,58 +8,29 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/nicholas-fedor/gpsu/internal/auth"
-	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
-// TestLoadServeAPI covers an API block. The web client's secret is read. The
-// command-line clients and roles are carried over. The callback is built on the
-// public URL.
+// TestLoadServeAPI covers an API block. The public URL loses its trailing
+// slash. The listener takes its default. The trusted proxies are carried
+// over.
 func TestLoadServeAPI(t *testing.T) {
 	t.Parallel()
 
 	serve, err := LoadServe("config.yaml", filesOf(map[string]string{
-		"config.yaml": `api:
-  publicURL: https://gpsu.example/
-  trustedProxies: [10.0.0.0/8, 192.0.2.1]
-  oidc:
-    issuer: https://auth.example/application/o/gpsu/
-    clientID: web
-    clientSecretFile: /run/secrets/oidc
-    cli:
-      - {issuer: https://auth.example/application/o/gpsu-cli/, clientID: cli}
-  roles:
-    admins: [gpsu-admins]
-    operators: [gpsu-operators]
-    viewers: [gpsu-viewers]
-`,
-		"/run/secrets/oidc": "s3cret\n",
-		"password":          "p",
+		"config.yaml": "api:\n  publicURL: https://gpsu.example/\n  trustedProxies: [10.0.0.0/8, 192.0.2.1]\n",
 	}))
 	require.NoError(t, err)
 	require.NotNil(t, serve.API)
-
 	assert.Equal(t, "https://gpsu.example", serve.API.PublicURL.String())
 	assert.Equal(t, DefaultAPIListen, serve.API.Listen)
 	assert.Equal(t, []string{"10.0.0.0/8", "192.0.2.1"}, serve.API.TrustedProxies)
-	assert.Equal(t, &auth.Config{
-		Web: auth.Client{
-			Issuer: "https://auth.example/application/o/gpsu/", ID: "web", Secret: secret.Secret("s3cret"),
-		},
-		RedirectURL: "https://gpsu.example/auth/callback",
-		CLI:         []auth.Client{{Issuer: "https://auth.example/application/o/gpsu-cli/", ID: "cli", Secret: ""}},
-		Roles: auth.Roles{
-			Admins: []string{"gpsu-admins"}, Operators: []string{"gpsu-operators"}, Viewers: []string{"gpsu-viewers"},
-		},
-	}, serve.API.Auth)
 }
 
 // TestLoadServeNoAPI covers a file without an API block. It yields no API.
 func TestLoadServeNoAPI(t *testing.T) {
 	t.Parallel()
 
-	serve, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": "{}\n", "password": "p"}))
+	serve, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": "{}\n"}))
 	require.NoError(t, err)
 	assert.Nil(t, serve.API)
 }
@@ -68,54 +39,16 @@ func TestLoadServeNoAPI(t *testing.T) {
 func TestLoadServeAPIRejects(t *testing.T) {
 	t.Parallel()
 
-	const oidc = `
-  oidc: {issuer: https://auth.example/, clientID: web, clientSecretFile: secret}
-  roles: {admins: [a]}
-`
-
-	tests := []struct {
-		name string
-		api  string
-	}{
-		{name: "no public URL", api: "api:" + oidc},
-		{name: "relative public URL", api: "api:\n  publicURL: gpsu.example" + oidc},
-		{name: "public URL with a path", api: "api:\n  publicURL: https://gpsu.example/fans" + oidc},
-		{name: "public URL with credentials", api: "api:\n  publicURL: https://u:p@gpsu.example" + oidc},
-		{name: "ftp public URL", api: "api:\n  publicURL: ftp://gpsu.example" + oidc},
-		{name: "bad proxy", api: "api:\n  publicURL: https://gpsu.example\n  trustedProxies: [gateway]" + oidc},
-		{
-			name: "no issuer",
-			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {clientID: w, clientSecretFile: secret}\n  roles: {admins: [a]}",
-		},
-		{
-			name: "missing secret file",
-			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: missing}\n  roles: {admins: [a]}",
-		},
-		{
-			name: "empty secret file",
-			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: empty}\n  roles: {admins: [a]}",
-		},
-		{
-			name: "CLI client without an ID",
-			api: "api:\n  publicURL: https://gpsu.example\n" +
-				"  oidc: {issuer: i, clientID: w, clientSecretFile: secret, cli: [{issuer: i}]}\n  roles: {admins: [a]}",
-		},
-		{
-			name: "no roles",
-			api:  "api:\n  publicURL: https://gpsu.example\n  oidc: {issuer: i, clientID: w, clientSecretFile: secret}",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			_, err := LoadServe("config.yaml", filesOf(map[string]string{
-				"config.yaml": test.api, "password": "p", "secret": "s", "empty": " \n",
-			}))
-			require.ErrorIs(t, err, ErrInvalidSetting)
-		})
+	for name, api := range map[string]string{
+		"no public URL":               "api: {listen: ':8080'}",
+		"relative public URL":         "api:\n  publicURL: gpsu.example",
+		"public URL with a path":      "api:\n  publicURL: https://gpsu.example/fans",
+		"public URL with credentials": "api:\n  publicURL: https://u:p@gpsu.example",
+		"ftp public URL":              "api:\n  publicURL: ftp://gpsu.example",
+		"bad proxy":                   "api:\n  publicURL: https://gpsu.example\n  trustedProxies: [gateway]",
+		"identity provider":           "api:\n  publicURL: https://gpsu.example\n  oidc: {issuer: i}",
+	} {
+		_, err := LoadServe("config.yaml", filesOf(map[string]string{"config.yaml": api}))
+		require.ErrorIs(t, err, ErrInvalidSetting, name)
 	}
 }

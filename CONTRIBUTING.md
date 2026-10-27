@@ -214,10 +214,9 @@ Set it up once:
 cp testing/dev/gpsu.example.yaml testing/dev/gpsu.yaml
 mkdir -p testing/dev/secrets
 openssl rand -base64 48 > testing/dev/secrets/seal-key
-go run . password hash > testing/dev/secrets/admin-password-hash
 ```
 
-The last command prompts for the local `admin` account's password. Git ignores your `gpsu.yaml`, the secrets, and the stack's data.
+Git ignores your `gpsu.yaml`, the secrets, and the stack's data. On the first start, gpsu logs a setup code. Open the web UI and enter it to set up the owner's account.
 
 Then start it:
 

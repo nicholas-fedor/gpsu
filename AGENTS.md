@@ -133,7 +133,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/signin` keeps the limits on signing in. It decides when a browser login ends and how long a username waits after failed sign-ins. `users` and `accounts` apply them. The web server's session timeouts are only the highest values an admin may set.
 - `internal/totp` makes and checks TOTP codes to RFC 6238 on the standard library.
 - `internal/factors` keeps the second factors of local accounts. That is an authenticator app, passkeys, and one-time recovery codes. The app's secret and each passkey's credential are encrypted with the seal key. It runs the passkeys' WebAuthn ceremonies through go-webauthn.
-- `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
+- `internal/password` hashes and verifies passwords with Argon2id. It also reads a secret typed at a terminal or piped in.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It decides when a sign-in needs a second factor and checks its code. It slows usernames that keep failing passwords or codes.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.
 - `internal/linalg` holds the small dense linear algebra the thermal model fits with. Its vector kernels are plain loops. A vector backend can replace them without changing their callers.

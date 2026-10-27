@@ -253,7 +253,7 @@ func (f *File) Resolve(readFile ReadFile) (Serve, error) {
 	var api *API
 
 	if f.API != nil {
-		api, err = f.API.Resolve(readFile, secrets)
+		api, err = f.API.Resolve()
 		if err != nil {
 			return Serve{}, err
 		}

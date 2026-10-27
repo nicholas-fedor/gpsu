@@ -88,7 +88,7 @@ func TestShowTrouble(t *testing.T) {
 
 	for _, part := range []string{
 		"postgres · connection refused", ">Unreachable<", "Not reporting: " + pagetest.Server, ">Not ready<",
-		"No recent success", "Sign-in is off.",
+		"No recent success", "Local accounts sign in without one.",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -135,13 +135,12 @@ func TestHelpers(t *testing.T) {
 	assert.Equal(t, "5 min", uptime(5*time.Minute))
 }
 
-// TestShowLocalSignIn covers a gpsu without an identity provider whose
-// local accounts sign in. The page says so instead of calling sign-in off.
+// TestShowLocalSignIn covers a gpsu without an identity provider. Local
+// accounts sign in without one, and the page says so.
 func TestShowLocalSignIn(t *testing.T) {
 	t.Parallel()
 
-	reply := serve(t, auth.RoleAdmin, &status.Report{Info: status.Info{Driver: "sqlite", Local: true}})
+	reply := serve(t, auth.RoleAdmin, &status.Report{Info: status.Info{Driver: "sqlite"}})
 	require.Equal(t, http.StatusOK, reply.Status)
 	assert.Contains(t, reply.Body, "Local accounts sign in without one.")
-	assert.NotContains(t, reply.Body, "Sign-in is off.")
 }
