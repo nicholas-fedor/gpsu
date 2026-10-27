@@ -39,6 +39,7 @@ Paths are relative to `/api/v1`.
 | `/provider` | The identity provider | Admins |
 | `/settings/servers` | Each server's settings | Admins |
 | `/settings/dashboards` | Which built-in dashboards appear and the default start page | Admins |
+| `/settings/sign-in-limits` | How long a browser stays signed in and how failed sign-ins slow down | Admins |
 | `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
 | `/audit` | The audit log | Admins |
 
@@ -67,6 +68,21 @@ Only that user can read or change their preferences.
 | --- | --- |
 | `hidden` | Built-in dashboards to hide. The IDs are `default-1h`, `default-6h`, `default` (24 hours), and `default-7d`. At least one must stay visible. |
 | `start` | The default start page. Empty means the 24-hour built-in dashboard. It can also name a shared dashboard. A user's own start page takes precedence. |
+
+### Sign-in limits
+
+`GET /api/v1/settings/sign-in-limits` reads the limits. `set` holds what an admin set. `inForce` holds every limit with its defaults filled in. `PUT` replaces what is set with a body like this. `DELETE` returns every limit to its default.
+
+```json
+{"idleTimeout": "2h", "failures": 3}
+```
+
+| Field | Values |
+| --- | --- |
+| `idleTimeout`, `sessionLength`, `firstWait`, `longestWait` | Durations such as `12h`. Leave one out to use its default. |
+| `failures` | Failed sign-ins in a row before a wait. Leave it out to use its default. |
+
+[Sign-in limits](/configuration/sign-in/#sign-in-limits) lists each default and range.
 
 ## Overrides
 

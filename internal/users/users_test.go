@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -56,7 +57,7 @@ func newFixture(t *testing.T) *fixture {
 	now := func() time.Time { return fix.now }
 	fix.service = New(Config{
 		Access: access.New(access.Config{Store: database, Now: now, Log: discard{}}),
-		Store:  database, Now: now, Log: discard{}, SessionLifetime: time.Hour,
+		Store:  database, Now: now, Log: discard{}, Limits: signin.New(signin.Config{Store: database, Log: discard{}, Now: now}),
 	})
 
 	return fix
@@ -99,7 +100,8 @@ func (f *fixture) signIn(t *testing.T, subject string, groupRole auth.Role) Call
 
 // TestSignInAndBrowser covers a browser sign-in. The user is created once and
 // starts with their group role. Their session works until it is revoked or
-// expires.
+// expires. A session in use outlives the 12-hour idle timeout. One unused
+// that long expires.
 func TestSignInAndBrowser(t *testing.T) {
 	t.Parallel()
 
@@ -130,7 +132,15 @@ func TestSignInAndBrowser(t *testing.T) {
 	require.ErrorIs(t, err, ErrSignedOut)
 
 	other := fix.signIn(t, "u", auth.RoleOperator)
-	fix.now = fix.now.Add(time.Hour)
+
+	for range 2 {
+		fix.now = fix.now.Add(12*time.Hour - time.Hour)
+
+		_, err = fix.service.Browser(t.Context(), other.LoginID)
+		require.NoError(t, err, "each use moves the idle timeout")
+	}
+
+	fix.now = fix.now.Add(12 * time.Hour)
 
 	_, err = fix.service.Browser(t.Context(), other.LoginID)
 	require.ErrorIs(t, err, ErrSignedOut, "expired")

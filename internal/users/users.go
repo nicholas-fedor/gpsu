@@ -195,7 +195,14 @@ func (s *Service) Browser(ctx context.Context, loginID string) (Caller, error) {
 		return Caller{}, err
 	}
 
-	err = s.cfg.Store.TouchLogin(ctx, loginID, s.cfg.Now())
+	limits, err := s.cfg.Limits.Limits(ctx)
+	if err != nil {
+		return Caller{}, fmt.Errorf("users: %w", err)
+	}
+
+	now := s.cfg.Now()
+
+	err = s.cfg.Store.TouchLogin(ctx, loginID, now, limits.Expiry(login.Created, now))
 	if err != nil {
 		return Caller{}, fmt.Errorf("users: %w", err)
 	}
@@ -357,8 +364,13 @@ func (s *Service) SignIn(ctx context.Context, identity *auth.Identity, client Cl
 		return Caller{}, ErrNoAccess
 	}
 
+	limits, err := s.cfg.Limits.Limits(ctx)
+	if err != nil {
+		return Caller{}, fmt.Errorf("users: %w", err)
+	}
+
 	login := store.Login{
-		Created: now, LastSeen: now, Expires: now.Add(s.cfg.SessionLifetime), ID: newID(),
+		Created: now, LastSeen: now, Expires: limits.Expiry(now, now), ID: newID(),
 		Subject: identity.Subject, Kind: store.LoginBrowser, Issuer: identity.Issuer, LoginKey: identity.LoginKey,
 		UserAgent: client.UserAgent, Address: client.Address, Revoked: false,
 	}

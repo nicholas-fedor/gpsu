@@ -59,7 +59,7 @@ func TestImport(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"admin", "ops"}, added)
 
-	service, err := New(&Config{Store: database, Owners: database, Log: nil, Now: nil})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: database, Owners: database, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	identity, err := service.SignIn(t.Context(), "admin", rightPassword)

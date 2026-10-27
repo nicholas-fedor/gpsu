@@ -9,34 +9,36 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 )
 
-// TestThrottleWait covers the wait's growth. It doubles from 30 seconds and
-// stops at 15 minutes. Failures are forgotten a day after the latest.
+// TestThrottleWait covers the wait of a username after failures. Within
+// the free failures it may try at once. After them the wait the limits give
+// runs down from its latest failure. Failures are forgotten a day after the
+// latest.
 func TestThrottleWait(t *testing.T) {
 	t.Parallel()
 
 	start := time.Date(2026, time.October, 22, 12, 0, 0, 0, time.UTC)
-	limits := newThrottle()
+	limits := signin.Defaults()
+	throttled := newThrottle()
 
-	for range freeFailures - 1 {
-		limits.fail("a", start)
+	assert.Zero(t, throttled.wait("a", start, &limits), "a username that never failed may try")
+
+	for range limits.Failures - 1 {
+		throttled.fail("a", start)
 	}
 
-	assert.Zero(t, limits.wait("a", start))
+	assert.Zero(t, throttled.wait("a", start, &limits))
 
-	want := []time.Duration{
-		30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, maxWait, maxWait,
-	}
-	for _, wait := range want {
-		limits.fail("a", start)
-		assert.Equal(t, wait, limits.wait("a", start))
-	}
+	throttled.fail("a", start)
+	throttled.fail("a", start)
+	assert.Equal(t, time.Minute, throttled.wait("a", start, &limits))
+	assert.Equal(t, 30*time.Second, throttled.wait("a", start.Add(30*time.Second), &limits), "the wait runs down")
 
-	assert.Equal(t, maxWait-time.Minute, limits.wait("a", start.Add(time.Minute)), "the wait runs down")
-
-	limits.fail("a", start.Add(forgetAfter))
-	assert.Zero(t, limits.wait("a", start.Add(forgetAfter)), "a day later, the count starts over")
+	throttled.fail("a", start.Add(forgetAfter))
+	assert.Zero(t, throttled.wait("a", start.Add(forgetAfter), &limits), "a day later, the count starts over")
 }
 
 // TestThrottleMakeRoom covers a full throttle. Forgotten usernames go first.

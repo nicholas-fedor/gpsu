@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
@@ -36,7 +37,9 @@ func newSetupFixture(t *testing.T) (*fixture, string) {
 	fix := newFixtureWith(t, siteURL, false, func(database *store.Store) Local {
 		var err error
 
-		service, err = accounts.New(&accounts.Config{Store: database, Owners: database, Log: nil, Now: nil})
+		service, err = accounts.New(&accounts.Config{
+			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,
+		})
 		require.NoError(t, err)
 
 		return service

@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -50,7 +51,9 @@ func newLocalFixture(t *testing.T, withProvider bool) *fixture {
 			[]accounts.FileAccount{{Username: "admin", Role: auth.RoleAdmin, Hash: hash}}, time.Now())
 		require.NoError(t, err)
 
-		local, err := accounts.New(&accounts.Config{Store: database, Owners: database, Log: nil, Now: nil})
+		local, err := accounts.New(&accounts.Config{
+			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,
+		})
 		require.NoError(t, err)
 
 		return local

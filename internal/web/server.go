@@ -141,6 +141,9 @@ type Deps struct {
 	// Provider keeps the identity provider, or is nil.
 	Provider rest.Provider
 
+	// Limits keeps the limits on signing in, or is nil.
+	Limits rest.Limits
+
 	// Notifications keeps the notification targets, or is nil without a
 	// notifications block.
 	Notifications rest.Notifications
@@ -349,7 +352,7 @@ func (s *App) routes() {
 		Access: s.deps.Access, Charts: s.deps.Charts, Dashboards: s.deps.Dashboards, History: s.deps.History,
 		Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves, Users: s.deps.Users,
 		Log: s.deps.Log, Live: s.deps.Live, Profiling: s.deps.Profiling, Notifications: s.deps.Notifications,
-		Inventory: s.deps.Inventory, Provider: s.deps.Provider,
+		Inventory: s.deps.Inventory, Provider: s.deps.Provider, Limits: s.deps.Limits,
 	}).Register(s.app.Group(rest.Prefix, signIn.Sessions(), signIn.Forgery(), signIn.Authenticate))
 	pages.New(&pages.Deps{
 		Users: s.deps.Users, Access: s.deps.Access, Dashboards: s.deps.Dashboards, Charts: s.deps.Charts,
@@ -357,7 +360,7 @@ func (s *App) routes() {
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
 		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
 		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
-		Provider: s.deps.Provider,
+		Provider: s.deps.Provider, Limits: s.deps.Limits,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }
 

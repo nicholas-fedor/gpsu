@@ -128,6 +128,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/inventory` keeps the servers in the database. It is the only source of servers. The configuration file holds none. Admins add, change, and remove them. Each change reaches the fleet at once. A server's password is sealed in the database or named in Vault. It resolves again at each login.
 - `internal/owner` makes sure one admin owns gpsu. It makes the only eligible admin the owner at startup. Otherwise it logs a one-time setup code that sets up the owner's account.
 - `internal/provider` keeps the identity provider in the database. That covers its OpenID Connect clients and the groups mapped to each role. Each change reaches sign-in at once through `auth.Live`. A new issuer or a removed provider signs out the provider's users.
+- `internal/signin` keeps the limits on signing in. It decides when a browser login ends and how long a username waits after failed sign-ins. `users` and `accounts` apply them. The web server's session timeouts are only the highest values an admin may set.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It slows usernames that keep failing.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.

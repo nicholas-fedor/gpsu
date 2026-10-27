@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -42,7 +43,9 @@ func TestReset(t *testing.T) {
 	linkSecret, found := strings.CutPrefix(reset.URL, "https://gpsu.example/auth/setup/")
 	require.True(t, found, reset.URL)
 
-	local, err := accounts.New(&accounts.Config{Store: database, Owners: database, Log: nil, Now: nil})
+	local, err := accounts.New(&accounts.Config{
+		Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,
+	})
 	require.NoError(t, err)
 
 	const newPassword = secret.Secret("a brand new long passphrase")

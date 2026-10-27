@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/accounts/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -26,6 +27,22 @@ const rightPassword = "correct horse battery staple"
 // referenceHash is a cheap hash of [rightPassword] from the reference argon2
 // command. It keeps tests fast under the race detector.
 const referenceHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
+
+// defaultLimits returns limits that are always the defaults.
+//
+// Parameters:
+//   - t: the test.
+//
+// Returns:
+//   - *mocks.MockLimits: the limits.
+func defaultLimits(t *testing.T) *mocks.MockLimits {
+	t.Helper()
+
+	limits := mocks.NewMockLimits(t)
+	limits.EXPECT().Limits(mock.Anything).Return(signin.Defaults(), nil).Maybe()
+
+	return limits
+}
 
 // newService returns a service whose store holds one account named "admin".
 // A mock store keeps it usable inside a synctest bubble.
@@ -48,7 +65,7 @@ func newService(t *testing.T) *Service {
 	keep.EXPECT().Account(mock.Anything, mock.Anything).Return(store.Account{}, false, nil).Maybe()
 	keep.EXPECT().User(mock.Anything, "local:admin").Return(store.User{Name: "Admin User"}, true, nil).Maybe()
 
-	service, err := New(&Config{Store: keep, Owners: nil, Log: nil, Now: nil})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: keep, Owners: nil, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	// The stand-in costs what the account's hash costs. That matches its
@@ -97,7 +114,7 @@ func TestSignInThrottle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		service := newService(t)
 
-		for range freeFailures {
+		for range 5 {
 			_, err := service.SignIn(t.Context(), "admin", "wrong")
 			require.ErrorIs(t, err, ErrRefused)
 		}
@@ -107,19 +124,19 @@ func TestSignInThrottle(t *testing.T) {
 		var throttled *ThrottledError
 		require.ErrorAs(t, err, &throttled)
 		require.ErrorIs(t, err, ErrThrottled)
-		assert.Equal(t, firstWait, throttled.Wait)
+		assert.Equal(t, 30*time.Second, throttled.Wait)
 		assert.Contains(t, err.Error(), "wait 30s")
 
-		time.Sleep(firstWait)
+		time.Sleep(30 * time.Second)
 
 		_, err = service.SignIn(t.Context(), "admin", "wrong")
 		require.ErrorIs(t, err, ErrRefused)
 
 		_, err = service.SignIn(t.Context(), "admin", rightPassword)
 		require.ErrorAs(t, err, &throttled)
-		assert.Equal(t, 2*firstWait, throttled.Wait, "the wait doubles")
+		assert.Equal(t, time.Minute, throttled.Wait, "the wait doubles")
 
-		time.Sleep(2 * firstWait)
+		time.Sleep(time.Minute)
 
 		_, err = service.SignIn(t.Context(), "admin", rightPassword)
 		require.NoError(t, err)
@@ -127,7 +144,7 @@ func TestSignInThrottle(t *testing.T) {
 		_, err = service.SignIn(t.Context(), "admin", "wrong")
 		require.ErrorIs(t, err, ErrRefused, "a sign-in cleared the failures")
 
-		for range freeFailures {
+		for range 5 {
 			_, err = service.SignIn(t.Context(), "nobody", "wrong")
 			require.ErrorIs(t, err, ErrRefused)
 		}

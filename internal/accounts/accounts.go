@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -162,8 +163,25 @@ type Owners interface {
 	Owner(ctx context.Context) (string, error)
 }
 
+// Limits say how failed sign-ins slow a username down. [signin.Service]
+// implements it.
+type Limits interface {
+	// Limits returns the limits in force.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - signin.Limits: the limits.
+	//   - error: a failed query.
+	Limits(ctx context.Context) (signin.Limits, error)
+}
+
 // Config configures the service.
 type Config struct {
+	// Limits say how failed sign-ins slow a username down.
+	Limits Limits
+
 	// Store keeps the accounts and their users. Without it, no account signs
 	// in.
 	Store Store
@@ -180,6 +198,9 @@ type Config struct {
 
 // Service signs users in to local accounts and manages them.
 type Service struct {
+	// limits say how failed sign-ins slow a username down.
+	limits Limits
+
 	// store keeps the accounts, or is nil.
 	store Store
 
@@ -254,7 +275,7 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
+		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, log: cfg.Log, throttle: newThrottle(),
 		hashing: make(chan struct{}, concurrentHashes),
 		now:     now, standIn: standIn,
 	}, nil
@@ -341,7 +362,12 @@ func (s *Service) Known(ctx context.Context, username string) bool {
 func (s *Service) SignIn(ctx context.Context, username string, typed secret.Secret) (auth.Identity, error) {
 	name := normalize(username)
 
-	wait := s.throttle.wait(name, s.now())
+	limits, err := s.limits.Limits(ctx)
+	if err != nil {
+		return auth.Identity{}, wrap(err)
+	}
+
+	wait := s.throttle.wait(name, s.now(), &limits)
 	if wait > 0 {
 		return auth.Identity{}, &ThrottledError{Wait: wait}
 	}

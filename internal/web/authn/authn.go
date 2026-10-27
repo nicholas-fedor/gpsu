@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -218,12 +219,6 @@ const (
 
 // Lifetimes and limits.
 const (
-	// sessionIdle ends a session unused this long.
-	sessionIdle = 12 * time.Hour
-
-	// SessionLifetime ends a session this long after it began.
-	SessionLifetime = 7 * 24 * time.Hour
-
 	// signInLimit is how many sign-in requests one client may make per
 	// signInWindow.
 	signInLimit = 30
@@ -246,6 +241,9 @@ const keyError = "error"
 func New(deps Deps) *Authn {
 	secure := deps.PublicURL.Scheme == "https"
 
+	// The session middleware's timeouts are the longest an admin may set.
+	// The users' service ends each browser login at its own limits. It
+	// reads them at each request.
 	sessions, sessionStore := session.NewWithStore(session.Config{
 		Storage:         deps.Sessions,
 		Next:            hasAuthorization,
@@ -254,8 +252,8 @@ func New(deps Deps) *Authn {
 		CookieHTTPOnly:  true,
 		CookieSameSite:  fiber.CookieSameSiteLaxMode,
 		CookiePath:      "/",
-		IdleTimeout:     sessionIdle,
-		AbsoluteTimeout: SessionLifetime,
+		IdleTimeout:     signin.MaxIdleTimeout,
+		AbsoluteTimeout: signin.MaxSessionLength,
 	})
 
 	forgery := csrf.New(csrf.Config{
@@ -266,7 +264,7 @@ func New(deps Deps) *Authn {
 		CookieHTTPOnly: true,
 		CookieSameSite: fiber.CookieSameSiteLaxMode,
 		TrustedOrigins: []string{deps.PublicURL.Scheme + "://" + deps.PublicURL.Host},
-		IdleTimeout:    sessionIdle,
+		IdleTimeout:    signin.MaxIdleTimeout,
 	})
 
 	return &Authn{sessions: sessions, forgery: forgery, deps: deps}

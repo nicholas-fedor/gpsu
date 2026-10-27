@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 )
 
 // throttle makes usernames that keep failing wait longer before each
@@ -31,17 +33,6 @@ type failures struct {
 
 // Throttle settings.
 const (
-	// freeFailures are how many failures in a row a username may make before
-	// it waits.
-	freeFailures = 5
-
-	// firstWait is the wait after the free failures. It doubles with each
-	// failure after that.
-	firstWait = 30 * time.Second
-
-	// maxWait is the longest wait.
-	maxWait = 15 * time.Minute
-
 	// forgetAfter forgets a username's failures this long after its latest.
 	forgetAfter = 24 * time.Hour
 
@@ -122,19 +113,18 @@ func (t *throttle) makeRoom(now time.Time) {
 // Parameters:
 //   - name: the username.
 //   - now: the time.
+//   - limits: how failures slow a username down.
 //
 // Returns:
 //   - [time.Duration]: the wait, or 0 when it may try now.
-func (t *throttle) wait(name string, now time.Time) time.Duration {
+func (t *throttle) wait(name string, now time.Time, limits *signin.Limits) time.Duration {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	entry := t.failures[name]
-	if entry == nil || entry.count < freeFailures {
+	if entry == nil {
 		return 0
 	}
 
-	wait := firstWait << min(entry.count-freeFailures, 5) //nolint:mnd // 30s doubled 5 times passes maxWait.
-
-	return max(entry.last.Add(min(wait, maxWait)).Sub(now), 0)
+	return max(entry.last.Add(limits.Wait(entry.count)).Sub(now), 0)
 }

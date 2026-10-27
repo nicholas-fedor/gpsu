@@ -184,7 +184,23 @@ docker compose exec gpsu /gpsu owner reset
 - It never creates or upgrades a database.
 - If gpsu has no owner yet, it tells you to use the setup code from gpsu's log.
 
-## Failed sign-ins
+## Sign-in limits
+
+Admins set how long a browser stays signed in and how failed sign-ins slow down. They do it under **Settings › Sign-in** or at `/api/v1/settings/sign-in-limits`. A limit left blank uses its default.
+
+| Limit | Default | Range | Effect |
+| --- | --- | --- | --- |
+| Idle timeout | `12h` | `5m` to `720h` | Signs out a browser unused this long |
+| Session length | `168h` | the idle timeout to `2160h` | Signs out a browser this long after it signs in |
+| Failures before a wait | `5` | `1` to `20` | Failed sign-ins in a row before a username waits |
+| First wait | `30s` | `1s` to `10m` | The first wait. It doubles with each later failure. |
+| Longest wait | `15m` | the first wait to `1h` | The longest a wait grows |
+
+- A browser login ends at whichever comes first: the idle timeout after its last use, or the session length after it began.
+- A shorter limit signs out at once every browser past its new end.
+- Command-line logins and API tokens keep their own expiry.
+
+With the defaults, failed sign-ins slow down like this:
 
 | Failures in a row | Wait before the next attempt |
 | --- | --- |

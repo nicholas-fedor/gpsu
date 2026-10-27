@@ -50,13 +50,14 @@ func TestLogins(t *testing.T) {
 			assert.Equal(t, "new", logins[0].ID)
 			assert.Equal(t, "Firefox", logins[0].UserAgent)
 
-			require.NoError(t, store.TouchLogin(t.Context(), "old", now.Add(30*time.Second)))
-			require.NoError(t, store.TouchLogin(t.Context(), "old", now.Add(2*time.Minute)))
+			require.NoError(t, store.TouchLogin(t.Context(), "old", now.Add(30*time.Second), now.Add(time.Hour)))
+			require.NoError(t, store.TouchLogin(t.Context(), "old", now.Add(2*time.Minute), now.Add(3*time.Hour)))
 
 			login, found, err := store.Login(t.Context(), "old")
 			require.NoError(t, err)
 			require.True(t, found)
 			assert.Equal(t, now.Add(2*time.Minute), login.LastSeen)
+			assert.Equal(t, now.Add(3*time.Hour), login.Expires, "a use moves the end")
 
 			require.NoError(t, store.RevokeLogin(t.Context(), "old"))
 			require.ErrorIs(t, store.RevokeLogin(t.Context(), "nobody"), ErrNotFound)
@@ -204,7 +205,7 @@ func TestUsersClosed(t *testing.T) {
 
 			_, err = store.Logins(t.Context(), "u", now)
 			require.Error(t, err)
-			require.Error(t, store.TouchLogin(t.Context(), "l", now))
+			require.Error(t, store.TouchLogin(t.Context(), "l", now, now))
 			require.Error(t, store.CreateToken(t.Context(), &Token{}))
 
 			_, _, err = store.Token(t.Context(), "t")
@@ -214,6 +215,45 @@ func TestUsersClosed(t *testing.T) {
 			require.Error(t, err)
 			require.Error(t, store.TouchToken(t.Context(), "t", now))
 			require.Error(t, store.DeleteToken(t.Context(), "t"))
+		})
+	}
+}
+
+// TestExpireBrowserLogins covers setting each browser login's end. The end
+// comes from when the login began and when it was last used. A revoked login
+// and a command-line login keep theirs.
+func TestExpireBrowserLogins(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(1_000_000)
+			see(t, store, "u", "viewer", now)
+
+			for _, id := range []string{"web", "revoked"} {
+				require.NoError(t, store.CreateLogin(t.Context(), browserLogin(id, "u", now)))
+			}
+
+			cli := browserLogin("cli", "u", now)
+			cli.Kind = LoginCLI
+			require.NoError(t, store.CreateLogin(t.Context(), cli))
+			require.NoError(t, store.RevokeLogin(t.Context(), "revoked"))
+
+			require.NoError(t, store.ExpireBrowserLogins(t.Context(), func(created, lastSeen time.Time) time.Time {
+				return created.Add(time.Minute).Add(lastSeen.Sub(created))
+			}))
+
+			for id, want := range map[string]time.Time{
+				"web": now.Add(time.Minute), "revoked": now.Add(24 * time.Hour), "cli": now.Add(24 * time.Hour),
+			} {
+				login, found, err := store.Login(t.Context(), id)
+				require.NoError(t, err)
+				require.True(t, found, id)
+				assert.Equal(t, want, login.Expires, id)
+			}
 		})
 	}
 }

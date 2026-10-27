@@ -108,6 +108,10 @@ type Deps struct {
 	// manage it.
 	Provider Provider
 
+	// Limits keeps the limits on signing in, or is nil for no routes that
+	// manage them.
+	Limits Limits
+
 	// Profiling serves pprof to admins under /api/v1/debug/pprof.
 	Profiling bool
 }
@@ -169,6 +173,7 @@ func (s *API) Register(v1 fiber.Router) {
 	s.registerNotifications(v1)
 	s.registerInventory(v1)
 	s.registerProvider(v1)
+	s.registerLimits(v1)
 
 	if s.deps.Profiling {
 		v1.Use("/debug/pprof", authz.RequireRole(auth.RoleAdmin), pprof.New(pprof.Config{Next: nil, Prefix: Prefix}))

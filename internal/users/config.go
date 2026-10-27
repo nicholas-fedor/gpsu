@@ -8,6 +8,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -25,8 +26,8 @@ type Config struct {
 	// Log records failures to write the audit log.
 	Log control.Logger
 
-	// SessionLifetime is how long a browser session lasts.
-	SessionLifetime time.Duration
+	// Limits say when a browser login ends.
+	Limits *signin.Service
 }
 
 // Client is what a request says about its client.

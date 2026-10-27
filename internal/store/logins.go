@@ -208,24 +208,101 @@ func (s *Store) RevokeLogin(ctx context.Context, id string) error {
 	return nil
 }
 
-// TouchLogin records that a login was used. It writes at most once per
-// minute.
+// TouchLogin records that a login was used and when it now ends. It writes
+// at most once per minute.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - id: the login's ID.
 //   - now: the current time.
+//   - expires: when the login ends after this use.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) TouchLogin(ctx context.Context, id string, now time.Time) error {
-	err := s.exec(ctx, s.db, "UPDATE logins SET last_seen_ms = $2 WHERE id = $1 AND last_seen_ms < $3",
-		id, now.UnixMilli(), now.Add(-seenEvery).UnixMilli())
+func (s *Store) TouchLogin(ctx context.Context, id string, now, expires time.Time) error {
+	err := s.exec(ctx, s.db,
+		"UPDATE logins SET last_seen_ms = $2, expires_ms = $4 WHERE id = $1 AND last_seen_ms < $3",
+		id, now.UnixMilli(), now.Add(-seenEvery).UnixMilli(), expires.UnixMilli())
 	if err != nil {
 		return fmt.Errorf("store: touch login: %w", err)
 	}
 
 	return nil
+}
+
+// ExpireBrowserLogins sets when each browser login that has not ended ends.
+// It runs after the session limits change. A shorter limit then ends a login
+// at once.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - expiry: when a login ends from when it began and when it was last used.
+//
+// Returns:
+//   - error: a failed query or statement.
+func (s *Store) ExpireBrowserLogins(ctx context.Context, expiry func(created, lastSeen time.Time) time.Time) error {
+	return s.inTx(ctx, "expire browser logins", func(tx *sql.Tx) error {
+		ends, err := s.browserLoginEnds(ctx, tx, expiry)
+		if err != nil {
+			return err
+		}
+
+		for id, end := range ends {
+			err = s.exec(ctx, tx, "UPDATE logins SET expires_ms = $2 WHERE id = $1", id, end)
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// browserLoginEnds works out when each browser login that has not ended
+// ends. Its rows close before the transaction changes them.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - expiry: when a login ends from when it began and when it was last used.
+//
+// Returns:
+//   - map[string]int64: each login's end in Unix milliseconds by its ID.
+//   - error: a failed query.
+func (s *Store) browserLoginEnds(
+	ctx context.Context, tx *sql.Tx, expiry func(created, lastSeen time.Time) time.Time,
+) (map[string]int64, error) {
+	rows, err := tx.QueryContext(ctx, s.dialect.rebind(
+		"SELECT id, created_ms, last_seen_ms FROM logins WHERE kind = $1 AND NOT revoked",
+	), LoginBrowser)
+	if err != nil {
+		return nil, fmt.Errorf("list browser logins: %w", err)
+	}
+
+	defer rows.Close()
+
+	ends := map[string]int64{}
+
+	for rows.Next() {
+		var (
+			id                    string
+			createdMS, lastSeenMS int64
+		)
+
+		err = rows.Scan(&id, &createdMS, &lastSeenMS)
+		if err != nil {
+			return nil, fmt.Errorf("read browser login: %w", err)
+		}
+
+		ends[id] = expiry(time.UnixMilli(createdMS), time.UnixMilli(lastSeenMS)).UnixMilli()
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("list browser logins: %w", err)
+	}
+
+	return ends, nil
 }
 
 // scanLogin reads a login's columns.

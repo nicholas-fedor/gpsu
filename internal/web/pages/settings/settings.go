@@ -48,6 +48,10 @@ type Deps struct {
 	// Provider keeps the identity provider, or is nil for no Sign-in page.
 	Provider Provider
 
+	// Limits keeps the limits on signing in, or is nil for no card that sets
+	// them.
+	Limits Limits
+
 	// Plan is when backups are made and how many stay.
 	Plan Plan
 }
@@ -166,6 +170,10 @@ func (s *Page) registerSignIn(admins frame.Router) {
 	admins.Get("/settings/sign-in", s.showSignIn)
 	admins.Post("/settings/sign-in", s.saveSignIn)
 	admins.Post("/settings/sign-in/remove", s.removeSignIn)
+
+	if s.deps.Limits != nil {
+		admins.Post("/settings/sign-in/limits", s.saveSignInLimits)
+	}
 }
 
 // tabsOf returns the tabs with one shown.

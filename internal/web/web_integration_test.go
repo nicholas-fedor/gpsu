@@ -45,12 +45,12 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web"
-	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
@@ -315,7 +315,8 @@ func newSite(t *testing.T) *site {
 		}),
 		Defaults: choices, Curves: chosen,
 		Users: users.New(users.Config{
-			Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: authn.SessionLifetime,
+			Access: roles, Store: database, Now: time.Now, Log: discard{},
+			Limits: signin.New(signin.Config{Store: database, Log: discard{}, Now: nil}),
 		}),
 		Sessions: store.NewSessions(database), Log: discard{}, Live: hub,
 		Themes: theme.New(theme.Config{Store: database, Log: discard{}, Now: time.Now}),

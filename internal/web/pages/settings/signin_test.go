@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -15,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/provider"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 )
 
 // authentik is a provider as the service returns it.
@@ -149,4 +151,47 @@ func TestRemoveSignIn(t *testing.T) {
 
 	h.provider.EXPECT().Current(mock.Anything).Return(provider.Settings{}, nil).Once()
 	assert.Contains(t, h.page.Get(t, "/settings/sign-in?done=removed").Body, "Identity provider removed.")
+}
+
+// TestSignInLimits covers the sign-in limits card. It shows what an admin set
+// and names each default. Saving sends the typed limits and confirms them. A
+// value that does not read or falls outside its bounds is refused. The page
+// then keeps what was typed.
+func TestSignInLimits(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.provider.EXPECT().Current(mock.Anything).Return(authentik, nil)
+
+	reply := h.page.Get(t, "/settings/sign-in?done=limits")
+	for _, part := range []string{
+		"Sign-in limits saved.", `action="/settings/sign-in/limits"`, "Default: 12h.", "Default: 168h.", "Default: 5.",
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	h.limits.EXPECT().Save(mock.Anything, "admin", &signin.Limits{IdleTimeout: 2 * time.Hour, Failures: 3}).
+		Return(nil).Once()
+
+	reply = h.page.Post(t, "/settings/sign-in/limits", url.Values{
+		"idleTimeout": {" 2h "}, "sessionLength": {""}, "failures": {"3"}, "firstWait": {""}, "longestWait": {""},
+	})
+	assert.Equal(t, http.StatusSeeOther, reply.Status)
+	assert.Equal(t, "/settings/sign-in?done=limits", reply.Header.Get("Location"))
+
+	reply = h.page.Post(t, "/settings/sign-in/limits", url.Values{"firstWait": {"soon"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. Enter the first wait as a duration such as 12h.")
+	assert.Contains(t, reply.Body, `value="soon"`)
+
+	h.limits.EXPECT().Save(mock.Anything, "admin", mock.Anything).
+		Return(fmt.Errorf("%w: the idle timeout must be from 5m to 720h", signin.ErrInvalid)).Once()
+
+	reply = h.page.Post(t, "/settings/sign-in/limits", url.Values{"idleTimeout": {"1m"}})
+	assert.Equal(t, http.StatusBadRequest, reply.Status)
+	assert.Contains(t, reply.Body, "Nothing was saved. The idle timeout must be from 5m to 720h.")
+
+	h.limits.EXPECT().Save(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
+	assert.Equal(t, http.StatusInternalServerError,
+		h.page.Post(t, "/settings/sign-in/limits", url.Values{"idleTimeout": {"1h"}}).Status)
 }

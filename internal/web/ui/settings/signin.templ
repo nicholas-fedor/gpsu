@@ -15,9 +15,9 @@ import (
 templ SignInPage(view SignIn) {
 	@header(view.Tabs)
 	@banners(view.Error, view.Notice)
-	<form method="post" action="/settings/sign-in" class="grid grid-cols-12 gap-6">
-		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+	<div class="grid grid-cols-12 gap-6">
+		<form method="post" action="/settings/sign-in" class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
+			<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
 			@providerCard(view)
 			@rolesCard(view)
 			@cliCard(view)
@@ -31,9 +31,12 @@ templ SignInPage(view SignIn) {
 					}
 				</button>
 			</div>
-		</div>
-		if view.Enabled {
-			<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			if view.Confirm == ConfirmIssuer {
+				@confirmIssuer()
+			}
+		</form>
+		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
+			if view.Enabled {
 				<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="remove-provider-title">
 					<div class="flex flex-col gap-0.5">
 						<h2 id="remove-provider-title" class="text-base font-semibold">Remove provider</h2>
@@ -41,15 +44,36 @@ templ SignInPage(view SignIn) {
 					</div>
 					<a href="/settings/sign-in?confirm=remove" class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove provider</a>
 				</section>
-			</div>
-		}
-		if view.Confirm == ConfirmIssuer {
-			@confirmIssuer()
-		}
-	</form>
+			}
+			if view.Limits != nil {
+				@signInLimitsCard(*view.Limits, view.CSRFToken)
+			}
+		</div>
+	</div>
 	if view.Confirm == ConfirmRemove {
 		@confirmRemove(view.CSRFToken)
 	}
+}
+
+// signInLimitsCard sets how long a browser stays signed in and how failed sign-ins
+// slow down. It is its own form.
+templ signInLimitsCard(limits SignInLimits, csrf string) {
+	<form method="post" action="/settings/sign-in/limits" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
+		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+		<div class="flex flex-col gap-0.5">
+			<h2 id="limits-title" class="text-base font-semibold">Sign-in limits</h2>
+			<p class="text-text-muted">Leave a field blank to use its default.</p>
+		</div>
+		<h3 class="text-xs font-semibold text-text-muted">Sessions</h3>
+		for _, field := range limits.Sessions {
+			@textField(field.Key, field.Label, field.Value, "", field.Help, false)
+		}
+		<h3 class="text-xs font-semibold text-text-muted">Failed sign-ins</h3>
+		for _, field := range limits.Failures {
+			@textField(field.Key, field.Label, field.Value, "", field.Help, false)
+		}
+		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+	</form>
 }
 
 // providerCard draws the web client. The secret is write-only. A saved

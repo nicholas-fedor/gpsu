@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/provider"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -54,10 +55,40 @@ type Provider interface {
 	Save(ctx context.Context, actor string, change *provider.Change) error
 }
 
+// Limits keeps the limits on signing in. [signin.Service] implements it.
+type Limits interface {
+	// Save replaces the limits an admin set.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin's subject.
+	//   - set: the limits. A zero limit keeps its default.
+	//
+	// Returns:
+	//   - error: [signin.ErrInvalid], or a failed statement.
+	Save(ctx context.Context, actor string, set *signin.Limits) error
+
+	// Set returns the limits an admin set.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - signin.Limits: the limits set. An unset limit is zero.
+	//   - error: a failed query.
+	Set(ctx context.Context) (signin.Limits, error)
+}
+
 // Notices of the Sign-in page.
 const (
 	// noticeSaved confirms a saved provider.
 	noticeSaved = "Identity provider saved."
+
+	// noticeLimits confirms saved sign-in limits.
+	noticeLimits = "Sign-in limits saved."
+
+	// doneLimits is the ?done= value after the sign-in limits are saved.
+	doneLimits = "limits"
 
 	// noticeRemoved confirms a removed provider.
 	noticeRemoved = "Identity provider removed. Its users are signed out."
@@ -139,6 +170,47 @@ func (s *Page) saveSignIn(c fiber.Ctx) error {
 	return s.drawSignIn(c, &view)
 }
 
+// saveSignInLimits replaces the limits on signing in from their card. A
+// refusal draws the page again with the values as typed.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a failed query or statement, or a failure to redirect or write.
+func (s *Page) saveSignInLimits(c fiber.Ctx) error {
+	text := signin.Text{
+		IdleTimeout: c.FormValue("idleTimeout"), SessionLength: c.FormValue("sessionLength"),
+		Failures: c.FormValue("failures"), FirstWait: c.FormValue("firstWait"), LongestWait: c.FormValue("longestWait"),
+	}
+
+	set, err := text.Limits()
+	if err == nil {
+		err = s.deps.Limits.Save(c.Context(), authz.CallerOf(c).User.Subject, &set)
+	}
+
+	if err == nil {
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/sign-in?done=" + doneLimits)
+	}
+
+	if !errors.Is(err, signin.ErrInvalid) {
+		return fmt.Errorf("save the sign-in limits: %w", err)
+	}
+
+	current, readErr := s.deps.Provider.Current(c.Context())
+	if readErr != nil {
+		return fmt.Errorf("read the identity provider: %w", readErr)
+	}
+
+	c.Status(fiber.StatusBadRequest)
+
+	view := viewOf(&current)
+
+	view.Error, view.Limits = "Nothing was saved. "+sentence(err, signin.ErrInvalid), limitsCardOf(&text)
+
+	return s.drawSignIn(c, &view)
+}
+
 // showSignIn draws the Sign-in page. ?done= confirms a change. ?confirm=remove
 // asks to confirm removing the provider.
 //
@@ -160,6 +232,8 @@ func (s *Page) showSignIn(c fiber.Ctx) error {
 		view.Notice = noticeSaved
 	case "removed":
 		view.Notice = noticeRemoved
+	case doneLimits:
+		view.Notice = noticeLimits
 	default:
 	}
 
@@ -185,6 +259,17 @@ func (s *Page) drawSignIn(c fiber.Ctx, view *settingsUI.SignIn) error {
 	}
 
 	view.Tabs, view.CSRFToken = tabsOf("sign-in"), shell.Shell.CSRFToken
+
+	if s.deps.Limits != nil && view.Limits == nil {
+		set, err := s.deps.Limits.Set(c.Context())
+		if err != nil {
+			return fmt.Errorf("read the sign-in limits: %w", err)
+		}
+
+		text := set.Text()
+
+		view.Limits = limitsCardOf(&text)
+	}
 
 	return frame.Render(c, shell.Shell, settingsUI.SignInPage(*view))
 }
@@ -249,6 +334,39 @@ func formOf(change *provider.Change, current *provider.Settings) settingsUI.Sign
 	return view
 }
 
+// limitsCardOf builds the sign-in limits card. Each field's helper text
+// names its default.
+//
+// Parameters:
+//   - text: the values to show.
+//
+// Returns:
+//   - *settingsUI.SignInLimits: the card.
+func limitsCardOf(text *signin.Text) *settingsUI.SignInLimits {
+	defaults := signin.Defaults().Text()
+
+	field := func(key, label, value, help, fallback string) settingsUI.TextField {
+		return settingsUI.TextField{Key: key, Label: label, Value: value, Help: help + " Default: " + fallback + "."}
+	}
+
+	return &settingsUI.SignInLimits{
+		Sessions: []settingsUI.TextField{
+			field("idleTimeout", "Idle timeout", text.IdleTimeout,
+				"Signs out a browser after this long unused.", defaults.IdleTimeout),
+			field("sessionLength", "Session length", text.SessionLength,
+				"Signs out a browser this long after it signs in.", defaults.SessionLength),
+		},
+		Failures: []settingsUI.TextField{
+			field("failures", "Failures before a wait", text.Failures,
+				"Failed sign-ins in a row before a username waits.", defaults.Failures),
+			field("firstWait", "First wait", text.FirstWait,
+				"Doubles with each later failure.", defaults.FirstWait),
+			field("longestWait", "Longest wait", text.LongestWait,
+				"The wait never grows past this.", defaults.LongestWait),
+		},
+	}
+}
+
 // splitGroups reads groups separated by commas.
 //
 // Parameters:
@@ -304,7 +422,7 @@ func viewOf(current *provider.Settings) settingsUI.SignIn {
 		ClientID: current.ClientID, Secret: "", SecretVault: "", SecretHelp: "",
 		RedirectURL: current.RedirectURL, Admins: strings.Join(current.Roles.Admins, ", "),
 		Operators: strings.Join(current.Roles.Operators, ", "), Viewers: strings.Join(current.Roles.Viewers, ", "),
-		Confirm: "", Tabs: nil, CLI: nil, Enabled: current.Enabled,
+		Confirm: "", Tabs: nil, CLI: nil, Limits: nil, Enabled: current.Enabled,
 	}
 
 	switch {

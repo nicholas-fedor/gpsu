@@ -46,7 +46,7 @@ func newManaged(t *testing.T) (*Service, *store.Store) {
 		time.Now())
 	require.NoError(t, err)
 
-	service, err := New(&Config{Store: database, Owners: database, Log: nil, Now: time.Now})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: database, Owners: database, Log: nil, Now: time.Now})
 	require.NoError(t, err)
 
 	return service, database
@@ -235,7 +235,7 @@ func TestChangePassword(t *testing.T) {
 func TestWithoutStore(t *testing.T) {
 	t.Parallel()
 
-	service, err := New(&Config{Store: nil, Owners: nil, Log: nil, Now: nil})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: nil, Owners: nil, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	_, err = service.Add(t.Context(), "local:admin", NewAccount{Username: "riley", Name: "", Role: "viewer"})

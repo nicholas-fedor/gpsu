@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
@@ -31,6 +32,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 )
+
+// signInParts are the services that sign users in.
+type signInParts struct {
+	// local signs users in to local accounts.
+	local *accounts.Service
+
+	// owners sets up gpsu's owner.
+	owners *owner.Service
+
+	// limits keeps the limits on signing in.
+	limits *signin.Service
+}
 
 // site is the API for the daemon's lifetime. A nil *site is no API. Every
 // method on it does nothing.
@@ -77,7 +90,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	local, owners, err := s.signIns(ctx, cfg.API.Local, past.store)
+	parts, err := s.signIns(ctx, cfg.API.Local, past.store)
 	if err != nil {
 		return nil, err
 	}
@@ -108,23 +121,23 @@ func (s *Service) openSite(
 	return &site{
 		log: s.log,
 		app: web.New(&web.Deps{
-			Access: roles, Auth: signIn, Local: signInOf(local), Accounts: accountsOf(local),
-			Owner:  owners,
+			Access: roles, Auth: signIn, Local: signInOf(parts.local), Accounts: accountsOf(parts.local),
+			Owner:  parts.owners,
 			Charts: readings, Dashboards: boards, History: past.store,
 			Overrides: overrides.New(overrides.Config{
 				Book: held.book, Bounds: choices, Audit: past.store, Log: s.log, Now: s.now,
 			}),
 			Defaults: choices, Curves: held.chosen,
 			Users: users.New(users.Config{
-				Access: roles, Store: past.store, Now: s.now, Log: s.log, SessionLifetime: authn.SessionLifetime,
+				Access: roles, Store: past.store, Now: s.now, Log: s.log, Limits: parts.limits,
 			}),
 			Sessions: store.NewSessions(past.store), Log: s.log, Live: hub, Configs: held.running,
 			Status: s.statusOf(cfg, past, held.tracker, held.running, signIn.Issuer),
 			Backups: s.backups(cfg, past.store,
-				[]backup.Cache{roles, choices, held.chosen, themes, held.stock, providers}, nil),
+				[]backup.Cache{roles, choices, held.chosen, themes, held.stock, providers, parts.limits}, nil),
 			Themes:    themes,
 			PublicURL: cfg.API.PublicURL, TrustedProxies: cfg.API.TrustedProxies, Profiling: cfg.Profiling.API,
-			Notifications: notifications, Inventory: held.stock, Provider: providers,
+			Notifications: notifications, Inventory: held.stock, Provider: providers, Limits: parts.limits,
 			BackupPlan: pages.BackupPlan{
 				Dir: cfg.Backups.Dir, Hour: cfg.Backups.Hour, Minute: cfg.Backups.Minute, Keep: cfg.Backups.Keep,
 				Scheduled: cfg.Backups.Scheduled,
@@ -233,39 +246,46 @@ func (s *Service) statusOf(
 	})
 }
 
-// signIns sets up local sign-in and makes sure gpsu has an owner. Local
-// sign-in is always on. The owner signs in with a local password.
+// signIns sets up signing in. It applies the sign-in limits. It sets up
+// local sign-in and makes sure gpsu has an owner. Local sign-in is always
+// on. The owner signs in with a local password.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - local: the configuration file's accounts, or nil for none.
-//   - keep: the store that keeps the accounts.
+//   - keep: the store that keeps the accounts and the limits.
 //
 // Returns:
-//   - *accounts.Service: the accounts.
-//   - *owner.Service: the owner's setup.
+//   - signInParts: the services that sign users in.
 //   - error: a failed import, or a failed query or statement.
-func (s *Service) signIns(
-	ctx context.Context, local *config.Local, keep *store.Store,
-) (*accounts.Service, *owner.Service, error) {
-	err := s.importAccounts(ctx, local, keep)
+func (s *Service) signIns(ctx context.Context, local *config.Local, keep *store.Store) (signInParts, error) {
+	limits := signin.New(signin.Config{Store: keep, Log: s.log, Now: s.now})
+
+	err := limits.Start(ctx)
 	if err != nil {
-		return nil, nil, err
+		return signInParts{}, fmt.Errorf("apply the sign-in limits: %w", err)
 	}
 
-	accountsService, err := accounts.New(&accounts.Config{Store: keep, Owners: keep, Log: s.log, Now: nil})
+	err = s.importAccounts(ctx, local, keep)
 	if err != nil {
-		return nil, nil, fmt.Errorf("local accounts: %w", err)
+		return signInParts{}, err
+	}
+
+	passwords, err := accounts.New(&accounts.Config{
+		Limits: limits, Store: keep, Owners: keep, Log: s.log, Now: nil,
+	})
+	if err != nil {
+		return signInParts{}, fmt.Errorf("local accounts: %w", err)
 	}
 
 	owners := owner.New(owner.Config{Store: keep, Log: s.log, Now: s.now})
 
 	err = owners.Start(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("make sure gpsu has an owner: %w", err)
+		return signInParts{}, fmt.Errorf("make sure gpsu has an owner: %w", err)
 	}
 
-	return accountsService, owners, nil
+	return signInParts{local: passwords, owners: owners, limits: limits}, nil
 }
 
 // importAccounts keeps the configuration file's accounts in the store the

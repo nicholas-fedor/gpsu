@@ -12,8 +12,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestSignInPage covers the Sign-in page. Each client is a row followed by an
-// empty one. The redirect URL is read-only. A new issuer's dialog sits inside
+// TestSignInPage covers the Sign-in page. The sign-in limits card is its own
+// form. Its blank fields show no placeholder. Each client is a row followed
+// by an empty one. The redirect URL is read-only. A new issuer's dialog sits inside
 // the form. A removal's dialog posts on its own.
 func TestSignInPage(t *testing.T) {
 	t.Parallel()
@@ -26,6 +27,21 @@ func TestSignInPage(t *testing.T) {
 	}
 
 	html := uitest.Render(t, SignInPage(view))
+	assert.NotContains(t, html, "Sign-in limits", "without limits there is no card")
+
+	view.Limits = &SignInLimits{
+		Sessions: []TextField{{Key: "idleTimeout", Label: "Idle timeout", Value: "2h", Help: "Default: 12h."}},
+		Failures: []TextField{{Key: "failures", Label: "Failures before a wait", Value: "", Help: "Default: 5."}},
+	}
+
+	html = uitest.Render(t, SignInPage(view))
+	for _, part := range []string{
+		`action="/settings/sign-in/limits"`, `name="idleTimeout" value="2h"`, "Default: 12h.",
+		`name="failures" value="" placeholder=""`,
+	} {
+		assert.Contains(t, html, part)
+	}
+
 	for _, part := range []string{
 		`action="/settings/sign-in"`, `value="https://gpsu.example/auth/callback" readonly`, "Current: Enabled",
 		`aria-label="Issuer URL of client 2"`, `href="/settings/sign-in?confirm=remove"`,

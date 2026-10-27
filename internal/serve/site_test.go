@@ -54,36 +54,37 @@ func TestSignIns(t *testing.T) {
 
 	daemon := New(logger{})
 
-	none, owners, err := daemon.signIns(t.Context(), nil, openStore(t))
+	none, err := daemon.signIns(t.Context(), nil, openStore(t))
 	require.NoError(t, err)
-	assert.NotNil(t, none, "local sign-in is always on")
-	assert.True(t, owners.Pending(), "without an admin, gpsu waits for its owner's setup")
+	assert.NotNil(t, none.local, "local sign-in is always on")
+	assert.NotNil(t, none.limits)
+	assert.True(t, none.owners.Pending(), "without an admin, gpsu waits for its owner's setup")
 
 	keep := openStore(t)
 
-	local, owners, err := daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	parts, err := daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
 	}}, keep)
 	require.NoError(t, err)
-	require.NotNil(t, local)
-	assert.True(t, local.Known(t.Context(), "admin"))
-	assert.False(t, owners.Pending())
+	require.NotNil(t, parts.local)
+	assert.True(t, parts.local.Known(t.Context(), "admin"))
+	assert.False(t, parts.owners.Pending())
 
 	owner, err := keep.Owner(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "local:admin", owner)
 
-	assert.NotNil(t, signInOf(local))
-	assert.NotNil(t, accountsOf(local))
+	assert.NotNil(t, signInOf(parts.local))
+	assert.NotNil(t, accountsOf(parts.local))
 	assert.Nil(t, signInOf(nil), "no local accounts is a nil interface")
 	assert.Nil(t, accountsOf(nil))
 
 	empty := openStore(t)
 
-	_, _, err = daemon.signIns(t.Context(), nil, empty)
+	_, err = daemon.signIns(t.Context(), nil, empty)
 	require.NoError(t, err)
 
-	_, _, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "late", Role: auth.RoleAdmin, Hash: localHash},
 	}}, empty)
 	require.NoError(t, err)
@@ -92,7 +93,7 @@ func TestSignIns(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found, "the first start recorded the import without accounts")
 
-	_, _, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
 	}}, openStore(t))
 	require.ErrorIs(t, err, password.ErrMalformed)

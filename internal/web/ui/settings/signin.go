@@ -5,6 +5,9 @@ package settings
 
 // SignIn is the Sign-in settings page. It sets the identity provider.
 type SignIn struct {
+	// Limits is the sign-in limits card, or nil without it.
+	Limits *SignInLimits
+
 	// Notice confirms a change, or is "".
 	Notice string
 
@@ -57,6 +60,31 @@ type SignIn struct {
 
 	// Enabled reports that a provider is set.
 	Enabled bool
+}
+
+// SignInLimits is the card that sets the limits on signing in. An empty
+// field keeps its default.
+type SignInLimits struct {
+	// Sessions are the fields that limit how long a browser stays signed in.
+	Sessions []TextField
+
+	// Failures are the fields that slow failed sign-ins.
+	Failures []TextField
+}
+
+// TextField is one labeled text input with its helper text.
+type TextField struct {
+	// Key names its form field.
+	Key string
+
+	// Label names it.
+	Label string
+
+	// Value is its value as typed, or "".
+	Value string
+
+	// Help is the sentence under it.
+	Help string
 }
 
 // CLIClient is one command-line client in the form.

@@ -24,6 +24,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/auth/authtest"
+	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -175,7 +176,8 @@ func newFixtureOwned(
 	provider := authtest.New(t)
 	roles := access.New(access.Config{Store: database, Now: time.Now, Log: discard{}})
 	service := users.New(users.Config{
-		Access: roles, Store: database, Now: time.Now, Log: discard{}, SessionLifetime: SessionLifetime,
+		Access: roles, Store: database, Now: time.Now, Log: discard{},
+		Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}),
 	})
 
 	var (
