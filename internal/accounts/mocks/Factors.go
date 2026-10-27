@@ -11,6 +11,7 @@ import (
 	"context"
 
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -90,6 +91,211 @@ func (_c *MockFactors_Available_Call) Return(b bool) *MockFactors_Available_Call
 }
 
 func (_c *MockFactors_Available_Call) RunAndReturn(run func() bool) *MockFactors_Available_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Confirm provides a mock function for the type MockFactors
+func (_mock *MockFactors) Confirm(ctx context.Context, subject string, typed string) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject, typed)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Confirm")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject, typed)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject, typed)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, subject, typed)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFactors_Confirm_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Confirm'
+type MockFactors_Confirm_Call struct {
+	*mock.Call
+}
+
+// Confirm is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - typed string
+func (_e *MockFactors_Expecter) Confirm(ctx any, subject any, typed any) *MockFactors_Confirm_Call {
+	return &MockFactors_Confirm_Call{Call: _e.mock.On("Confirm", ctx, subject, typed)}
+}
+
+func (_c *MockFactors_Confirm_Call) Run(run func(ctx context.Context, subject string, typed string)) *MockFactors_Confirm_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_Confirm_Call) Return(secrets []secret.Secret, err error) *MockFactors_Confirm_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockFactors_Confirm_Call) RunAndReturn(run func(ctx context.Context, subject string, typed string) ([]secret.Secret, error)) *MockFactors_Confirm_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewRecoveryCodes provides a mock function for the type MockFactors
+func (_mock *MockFactors) NewRecoveryCodes(ctx context.Context, subject string) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NewRecoveryCodes")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFactors_NewRecoveryCodes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewRecoveryCodes'
+type MockFactors_NewRecoveryCodes_Call struct {
+	*mock.Call
+}
+
+// NewRecoveryCodes is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockFactors_Expecter) NewRecoveryCodes(ctx any, subject any) *MockFactors_NewRecoveryCodes_Call {
+	return &MockFactors_NewRecoveryCodes_Call{Call: _e.mock.On("NewRecoveryCodes", ctx, subject)}
+}
+
+func (_c *MockFactors_NewRecoveryCodes_Call) Run(run func(ctx context.Context, subject string)) *MockFactors_NewRecoveryCodes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_NewRecoveryCodes_Call) Return(secrets []secret.Secret, err error) *MockFactors_NewRecoveryCodes_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockFactors_NewRecoveryCodes_Call) RunAndReturn(run func(ctx context.Context, subject string) ([]secret.Secret, error)) *MockFactors_NewRecoveryCodes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Remove provides a mock function for the type MockFactors
+func (_mock *MockFactors) Remove(ctx context.Context, actor string, subject string) error {
+	ret := _mock.Called(ctx, actor, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Remove")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFactors_Remove_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Remove'
+type MockFactors_Remove_Call struct {
+	*mock.Call
+}
+
+// Remove is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - subject string
+func (_e *MockFactors_Expecter) Remove(ctx any, actor any, subject any) *MockFactors_Remove_Call {
+	return &MockFactors_Remove_Call{Call: _e.mock.On("Remove", ctx, actor, subject)}
+}
+
+func (_c *MockFactors_Remove_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockFactors_Remove_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_Remove_Call) Return(err error) *MockFactors_Remove_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFactors_Remove_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockFactors_Remove_Call {
 	_c.Call.Return(run)
 	return _c
 }

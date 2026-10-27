@@ -85,7 +85,7 @@ const (
 	wrongCode = "That code is wrong or was already used. Enter the newest code from your app."
 
 	// noSealKey explains a code gpsu cannot check.
-	noSealKey = "gpsu can't check codes without its seal key. Restore the seal key and try again."
+	noSealKey = "gpsu can't check codes without its seal key. Restore the key and try again."
 )
 
 // pendingKeys are every session key of a sign-in that waits.

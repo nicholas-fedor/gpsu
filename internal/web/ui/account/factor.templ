@@ -1,0 +1,148 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package account
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// secondFactorCard shows a local account's second factor with what changes
+// it.
+templ secondFactorCard(card SecondFactor) {
+	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="factor-title">
+		<header class="flex items-start justify-between gap-3">
+			<div class="flex flex-col gap-0.5">
+				<h2 id="factor-title" class="text-base font-semibold">Second factor</h2>
+				switch {
+					case card.App:
+						<p class="text-text-muted">Asked for after your password.</p>
+					case card.Available:
+						<p class="text-text-muted">Add an authenticator app to be asked for a code after your password.</p>
+					default:
+						<p class="text-text-muted">An authenticator app needs gpsu's seal key.</p>
+				}
+			</div>
+			if card.App {
+				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
+			} else {
+				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
+			}
+		</header>
+		if card.App {
+			<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
+				<dt class="text-text-muted">Authenticator app</dt>
+				<dd class="text-right font-medium">added { card.Added }</dd>
+				<dt class="text-text-muted">Last used</dt>
+				<dd class="text-right font-medium">{ card.LastUsed }</dd>
+				<dt class="text-text-muted">Recovery codes</dt>
+				<dd class="text-right font-medium">{ card.RecoveryCodes } left</dd>
+			</dl>
+			<div class="flex flex-wrap gap-2">
+				<a href={ templ.SafeURL("/account?dialog=" + DialogNewCodes) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New recovery codes</a>
+				<a href={ templ.SafeURL("/account?dialog=" + DialogRemoveApp) } class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove app</a>
+			</div>
+		} else if card.Available {
+			<a href={ templ.SafeURL("/account?dialog=" + DialogAddApp) } class="self-start rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Add authenticator app</a>
+		}
+	</section>
+}
+
+// factorDialog draws the dialog that changes the second factor.
+templ factorDialog(dialog FactorDialog, csrf string) {
+	<div class="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-24">
+		switch dialog.Kind {
+			case DialogAddApp:
+				@addAppDialog(dialog, csrf)
+			case DialogCodes:
+				@codesDialog(dialog)
+			case DialogNewCodes:
+				@confirmDialog(dialog, csrf, "Make new recovery codes", "/account/second-factor/codes", "Make new codes") {
+					<p id="factor-dialog-text" class="text-text-muted">Your current recovery codes stop working.</p>
+				}
+			case DialogRemoveApp:
+				@confirmDialog(dialog, csrf, "Remove your authenticator app", "/account/second-factor/remove", "Remove app") {
+					<p id="factor-dialog-text" class="text-text-muted">
+						gpsu stops asking you for a code. Your recovery codes stop working too.
+						if dialog.Required {
+							You'll add a new app at your next sign-in.
+						}
+					</p>
+				}
+		}
+	</div>
+}
+
+// addAppDialog adds an authenticator app. It asks for the current password
+// and the app's first code.
+templ addAppDialog(dialog FactorDialog, csrf string) {
+	<section role="dialog" aria-modal="true" aria-labelledby="factor-dialog-title" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
+		<h2 id="factor-dialog-title" class="text-lg font-semibold">Set up an authenticator app</h2>
+		<p class="text-text-muted">Scan this code with an authenticator app such as Aegis or 1Password.</p>
+		@dialogError(dialog.Error)
+		<div class="flex justify-center">
+			@ui.QRCode(dialog.URI, "QR code of your authenticator app's key")
+		</div>
+		<p class="text-text-muted">Can't scan it? Type this key into the app:</p>
+		@ui.AppKey(dialog.Key)
+		<form method="post" action="/account/second-factor" class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+			@passwordField("Current password", "current", "current-password")
+			@codeField("Code from the app", "numeric", "7")
+			<p class="text-xs text-text-subtle">You'll get recovery codes next. Keep them somewhere safe.</p>
+			@dialogActions("Add app", false)
+		</form>
+	</section>
+}
+
+// codesDialog shows new recovery codes. It is the only time gpsu shows them.
+templ codesDialog(dialog FactorDialog) {
+	<section role="alertdialog" aria-modal="true" aria-labelledby="factor-dialog-title" aria-describedby="factor-dialog-text" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
+		<h2 id="factor-dialog-title" class="text-lg font-semibold">Save your recovery codes</h2>
+		<p id="factor-dialog-text" class="text-text-muted">Each code signs you in once if you lose your app. gpsu won't show them again.</p>
+		@ui.RecoveryCodes(dialog.Codes)
+		<a href="/account" class="self-end rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Done</a>
+	</section>
+}
+
+// confirmDialog asks for a code from the app or a recovery code before a
+// change. Its children say what the change does.
+templ confirmDialog(dialog FactorDialog, csrf, title, action, label string) {
+	<section role="dialog" aria-modal="true" aria-labelledby="factor-dialog-title" aria-describedby="factor-dialog-text" class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl">
+		<h2 id="factor-dialog-title" class="text-lg font-semibold">{ title }</h2>
+		{ children... }
+		@dialogError(dialog.Error)
+		<form method="post" action={ templ.SafeURL(action) } class="flex flex-col gap-4">
+			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
+			@codeField("Code", "text", "32")
+			<p class="text-xs text-text-subtle">Enter a code from your app or a recovery code.</p>
+			@dialogActions(label, dialog.Kind == DialogRemoveApp)
+		</form>
+	</section>
+}
+
+// codeField is the code input of a dialog.
+templ codeField(label, mode, length string) {
+	<label class="flex flex-col gap-1.5">
+		<span class="text-xs font-medium text-text-muted">{ label }</span>
+		<input type="text" name="code" required maxlength={ length } inputmode={ mode } placeholder="123456" autocomplete="one-time-code" spellcheck="false" autofocus class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"/>
+	</label>
+}
+
+// dialogError explains a refused form, or draws nothing.
+templ dialogError(message string) {
+	if message != "" {
+		<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ message }</p>
+	}
+}
+
+// dialogActions are a dialog's Cancel link and its submit button. A change
+// that removes something gets the critical button.
+templ dialogActions(label string, critical bool) {
+	<div class="flex justify-end gap-2">
+		<a href="/account" class="rounded-md border border-border-strong px-3 py-2 font-semibold hover:bg-surface-muted">Cancel</a>
+		if critical {
+			<button type="submit" class="rounded-md border border-critical px-3 py-2 font-semibold text-critical-text hover:bg-critical-soft">{ label }</button>
+		} else {
+			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">{ label }</button>
+		}
+	</div>
+}

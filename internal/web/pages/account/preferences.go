@@ -98,7 +98,7 @@ func (s *Page) savePreferences(c fiber.Ctx) error {
 	err := s.deps.Users.SavePreferences(c.Context(), subjectOf(c), sent)
 	if errors.Is(err, users.ErrInvalid) {
 		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: &sent, created: nil, notice: "", err: "The preferences were not saved. " + reasonOf(err),
+			form: &sent, created: nil, dialog: nil, notice: "", err: "The preferences were not saved. " + reasonOf(err),
 		})
 	}
 

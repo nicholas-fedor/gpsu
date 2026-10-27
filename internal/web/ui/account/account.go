@@ -14,6 +14,13 @@ type View struct {
 	// Created is a token just created, or nil. Its secret shows only once.
 	Created *Created
 
+	// SecondFactor is the second factor's card, or nil for an account
+	// without a local password.
+	SecondFactor *SecondFactor
+
+	// Dialog changes the second factor over the page, or is nil.
+	Dialog *FactorDialog
+
 	// Name is the user's name.
 	Name string
 

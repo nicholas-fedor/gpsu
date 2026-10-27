@@ -45,7 +45,7 @@ func (s *Page) createToken(c fiber.Ctx) error {
 	token, secret, err := s.deps.Users.CreateToken(c.Context(), caller.User.Subject, c.FormValue("name"), lifetime)
 	if errors.Is(err, users.ErrInvalid) {
 		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: nil, created: nil, notice: "", err: "The token was not created. " + reasonOf(err),
+			form: nil, created: nil, dialog: nil, notice: "", err: "The token was not created. " + reasonOf(err),
 		})
 	}
 
@@ -56,7 +56,7 @@ func (s *Page) createToken(c fiber.Ctx) error {
 	return s.draw(c, fiber.StatusOK, &outcome{form: nil, created: &accountUI.Created{
 		Name: token.Name, Access: accessLabel(caller.Access), Expires: token.Expires.Format(credentials.DateLayout),
 		Secret: secret,
-	}, notice: "", err: ""})
+	}, dialog: nil, notice: "", err: ""})
 }
 
 // revokeToken deletes one of the user's tokens.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
 // Factors checks the second factors of local accounts. [factors.Service]
@@ -19,6 +20,41 @@ type Factors interface {
 	// Returns:
 	//   - bool: true with a seal key.
 	Available() bool
+
+	// Confirm adds the app that waits with a code from it.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//   - typed: a code from the app.
+	//
+	// Returns:
+	//   - []secret.Secret: the account's new recovery codes.
+	//   - error: [factors.ErrCode], [factors.ErrNotPending], or a failed
+	//     statement.
+	Confirm(ctx context.Context, subject, typed string) ([]secret.Secret, error)
+
+	// NewRecoveryCodes replaces an account's recovery codes.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - []secret.Secret: the new codes.
+	//   - error: [factors.ErrNoApp], or a failed query or statement.
+	NewRecoveryCodes(ctx context.Context, subject string) ([]secret.Secret, error)
+
+	// Remove deletes an account's app and recovery codes.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who removes them.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	Remove(ctx context.Context, actor, subject string) error
 
 	// Status returns what second factors an account has.
 	//
@@ -60,11 +96,74 @@ const (
 	StepSetup Step = "setup"
 )
 
+// AddApp adds the authenticator app that waits on a user's own account. It
+// checks the current password first, like a password change. A session
+// left open therefore cannot add someone else's app.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - current: the current password.
+//   - code: a code from the new app.
+//
+// Returns:
+//   - []secret.Secret: the account's new recovery codes.
+//   - error: [ErrNotManaged], [ErrCurrent], an [*ThrottledError],
+//     [factors.ErrCode], [factors.ErrNotPending], or a failed query or
+//     statement.
+func (s *Service) AddApp(ctx context.Context, subject string, current secret.Secret, code string) (
+	[]secret.Secret, error,
+) {
+	if s.factors == nil {
+		return nil, ErrNotManaged
+	}
+
+	_, err := s.SignIn(ctx, Username(subject), current)
+	if errors.Is(err, ErrRefused) {
+		return nil, ErrCurrent
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	codes, err := s.factors.Confirm(ctx, subject, code)
+	if err != nil {
+		return nil, wrap(err)
+	}
+
+	return codes, nil
+}
+
+// NewRecoveryCodes replaces a user's own recovery codes. It checks a code
+// from the app or a recovery code first.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - code: a code from the app or a recovery code.
+//
+// Returns:
+//   - []secret.Secret: the new codes.
+//   - error: [ErrNotManaged], what [Service.VerifyCode] returns, or a failed
+//     query or statement.
+func (s *Service) NewRecoveryCodes(ctx context.Context, subject, code string) ([]secret.Secret, error) {
+	_, err := s.VerifyCode(ctx, subject, code)
+	if err != nil {
+		return nil, err
+	}
+
+	codes, err := s.factors.NewRecoveryCodes(ctx, subject)
+	if err != nil {
+		return nil, wrap(err)
+	}
+
+	return codes, nil
+}
+
 // NextStep decides what a local sign-in needs after the password. An
-// account with an app needs a code. An admin without one adds one first.
-// Every account does when the sign-in limits require a second factor.
-// Without a seal key, no account can add an app. Its sign-in then needs no
-// second factor.
+// account with an app needs a code. An account that must have one and has
+// none adds one first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -83,29 +182,69 @@ func (s *Service) NextStep(ctx context.Context, subject string) (Step, error) {
 		return "", wrap(err)
 	}
 
-	switch {
-	case status.App:
+	if status.App {
 		return StepCode, nil
-	case !s.factors.Available():
-		return StepDone, nil
-	default:
 	}
 
-	user, _, err := s.store.User(ctx, subject)
+	required, err := s.RequiresApp(ctx, subject)
 	if err != nil {
-		return "", wrap(err)
+		return "", err
 	}
 
-	limits, err := s.limits.Limits(ctx)
-	if err != nil {
-		return "", wrap(err)
-	}
-
-	if user.Role() == string(auth.RoleAdmin) || limits.RequireSecondFactor {
+	if required {
 		return StepSetup, nil
 	}
 
 	return StepDone, nil
+}
+
+// RemoveApp removes a user's own authenticator app and recovery codes. It
+// checks a code from the app or a recovery code first.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the user.
+//   - code: a code from the app or a recovery code.
+//
+// Returns:
+//   - error: [ErrNotManaged], what [Service.VerifyCode] returns, or a failed
+//     statement.
+func (s *Service) RemoveApp(ctx context.Context, subject, code string) error {
+	_, err := s.VerifyCode(ctx, subject, code)
+	if err != nil {
+		return err
+	}
+
+	return wrap(s.factors.Remove(ctx, subject, subject))
+}
+
+// RequiresApp reports whether an account must have an authenticator app.
+// Admins must. Every account must when the sign-in limits say so. Without a
+// seal key, no account must. None could add one.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - subject: the account's user.
+//
+// Returns:
+//   - bool: true when it must.
+//   - error: a failed query.
+func (s *Service) RequiresApp(ctx context.Context, subject string) (bool, error) {
+	if s.factors == nil || !s.factors.Available() {
+		return false, nil
+	}
+
+	user, _, err := s.store.User(ctx, subject)
+	if err != nil {
+		return false, wrap(err)
+	}
+
+	limits, err := s.limits.Limits(ctx)
+	if err != nil {
+		return false, wrap(err)
+	}
+
+	return user.Role() == string(auth.RoleAdmin) || limits.RequireSecondFactor, nil
 }
 
 // VerifyCode checks the second factor of a sign-in. Wrong codes slow the
@@ -118,9 +257,13 @@ func (s *Service) NextStep(ctx context.Context, subject string) (Step, error) {
 //
 // Returns:
 //   - factors.Used: which factor the code was.
-//   - error: [factors.ErrCode], a [*ThrottledError], [factors.ErrNoKey], or
-//     a failed query or statement.
+//   - error: [ErrNotManaged] without second factors, [factors.ErrCode], a
+//     [*ThrottledError], [factors.ErrNoKey], or a failed query or statement.
 func (s *Service) VerifyCode(ctx context.Context, subject, typed string) (factors.Used, error) {
+	if s.factors == nil {
+		return "", ErrNotManaged
+	}
+
 	name := Username(subject)
 
 	limits, err := s.limits.Limits(ctx)

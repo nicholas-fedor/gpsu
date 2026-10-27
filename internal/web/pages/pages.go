@@ -85,6 +85,12 @@ type Accounts interface {
 	account.Accounts
 }
 
+// Factors reads local accounts' second factors and makes the keys of new
+// apps.
+type Factors interface {
+	account.Factors
+}
+
 // Dashboards keeps the dashboards and how the site offers them.
 type Dashboards interface {
 	overview.Dashboards
@@ -161,6 +167,10 @@ type Deps struct {
 	// Accounts adds local accounts, or is nil without them.
 	Accounts Accounts
 
+	// Factors reads local accounts' second factors, or is nil without
+	// local accounts.
+	Factors Factors
+
 	// Themes picks and lists the themes.
 	Themes Themes
 
@@ -230,7 +240,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	}).Register(routes)
 	account.New(account.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Themes: s.deps.Themes,
-		Defaults: s.deps.Defaults, Live: s.deps.Live, Accounts: s.deps.Accounts,
+		Defaults: s.deps.Defaults, Live: s.deps.Live, Accounts: s.deps.Accounts, Factors: s.deps.Factors,
 	}).Register(routes)
 	users.New(users.Deps{
 		Frame: shared, Users: s.deps.Users, Access: s.deps.Access, Defaults: s.deps.Defaults, Live: s.deps.Live,

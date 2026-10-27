@@ -17,9 +17,61 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
 
-// Accounts changes the passwords of local accounts.
+// Accounts changes local accounts' passwords and second factors.
 // [accounts.Service] implements it.
 type Accounts interface {
+	// AddApp adds the authenticator app that waits on a user's own account.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - current: the current password.
+	//   - code: a code from the new app.
+	//
+	// Returns:
+	//   - []secret.Secret: the account's new recovery codes.
+	//   - error: [accounts.ErrCurrent], an [*accounts.ThrottledError],
+	//     [factors.ErrCode], [factors.ErrNotPending], or a failed query or
+	//     statement.
+	AddApp(ctx context.Context, subject string, current secret.Secret, code string) ([]secret.Secret, error)
+
+	// NewRecoveryCodes replaces a user's own recovery codes after a code.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - code: a code from the app or a recovery code.
+	//
+	// Returns:
+	//   - []secret.Secret: the new codes.
+	//   - error: [factors.ErrCode], an [*accounts.ThrottledError], or a
+	//     failed query or statement.
+	NewRecoveryCodes(ctx context.Context, subject, code string) ([]secret.Secret, error)
+
+	// RemoveApp removes a user's own authenticator app after a code.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the user.
+	//   - code: a code from the app or a recovery code.
+	//
+	// Returns:
+	//   - error: [factors.ErrCode], an [*accounts.ThrottledError], or a
+	//     failed statement.
+	RemoveApp(ctx context.Context, subject, code string) error
+
+	// RequiresApp reports whether an account must have an authenticator
+	// app.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - bool: true when it must.
+	//   - error: a failed query.
+	RequiresApp(ctx context.Context, subject string) (bool, error)
+
 	// Kind says where a user's sign-in comes from.
 	//
 	// Parameters:
@@ -81,7 +133,7 @@ func (s *Page) changePassword(c fiber.Ctx) error {
 	for _, refusal := range passwordRefusals {
 		if errors.Is(err, refusal.err) {
 			return s.draw(c, fiber.StatusBadRequest, &outcome{
-				form: nil, created: nil, notice: "", err: refusal.message,
+				form: nil, created: nil, dialog: nil, notice: "", err: refusal.message,
 			})
 		}
 	}

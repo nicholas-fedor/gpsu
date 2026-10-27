@@ -11,6 +11,7 @@ import (
 	"context"
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -48,6 +49,86 @@ type MockAccounts_Expecter struct {
 
 func (_m *MockAccounts) EXPECT() *MockAccounts_Expecter {
 	return &MockAccounts_Expecter{mock: &_m.Mock}
+}
+
+// AddApp provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) AddApp(ctx context.Context, subject string, current secret.Secret, code string) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject, current, code)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddApp")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, secret.Secret, string) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject, current, code)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, secret.Secret, string) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject, current, code)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, secret.Secret, string) error); ok {
+		r1 = returnFunc(ctx, subject, current, code)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccounts_AddApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddApp'
+type MockAccounts_AddApp_Call struct {
+	*mock.Call
+}
+
+// AddApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - current secret.Secret
+//   - code string
+func (_e *MockAccounts_Expecter) AddApp(ctx any, subject any, current any, code any) *MockAccounts_AddApp_Call {
+	return &MockAccounts_AddApp_Call{Call: _e.mock.On("AddApp", ctx, subject, current, code)}
+}
+
+func (_c *MockAccounts_AddApp_Call) Run(run func(ctx context.Context, subject string, current secret.Secret, code string)) *MockAccounts_AddApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 secret.Secret
+		if args[2] != nil {
+			arg2 = args[2].(secret.Secret)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_AddApp_Call) Return(secrets []secret.Secret, err error) *MockAccounts_AddApp_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockAccounts_AddApp_Call) RunAndReturn(run func(ctx context.Context, subject string, current secret.Secret, code string) ([]secret.Secret, error)) *MockAccounts_AddApp_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // ChangePassword provides a mock function for the type MockAccounts
@@ -181,6 +262,209 @@ func (_c *MockAccounts_Kind_Call) Return(kind accounts.Kind, err error) *MockAcc
 }
 
 func (_c *MockAccounts_Kind_Call) RunAndReturn(run func(ctx context.Context, subject string) (accounts.Kind, error)) *MockAccounts_Kind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewRecoveryCodes provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) NewRecoveryCodes(ctx context.Context, subject string, code string) ([]secret.Secret, error) {
+	ret := _mock.Called(ctx, subject, code)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NewRecoveryCodes")
+	}
+
+	var r0 []secret.Secret
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]secret.Secret, error)); ok {
+		return returnFunc(ctx, subject, code)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []secret.Secret); ok {
+		r0 = returnFunc(ctx, subject, code)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]secret.Secret)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, subject, code)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccounts_NewRecoveryCodes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewRecoveryCodes'
+type MockAccounts_NewRecoveryCodes_Call struct {
+	*mock.Call
+}
+
+// NewRecoveryCodes is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - code string
+func (_e *MockAccounts_Expecter) NewRecoveryCodes(ctx any, subject any, code any) *MockAccounts_NewRecoveryCodes_Call {
+	return &MockAccounts_NewRecoveryCodes_Call{Call: _e.mock.On("NewRecoveryCodes", ctx, subject, code)}
+}
+
+func (_c *MockAccounts_NewRecoveryCodes_Call) Run(run func(ctx context.Context, subject string, code string)) *MockAccounts_NewRecoveryCodes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_NewRecoveryCodes_Call) Return(secrets []secret.Secret, err error) *MockAccounts_NewRecoveryCodes_Call {
+	_c.Call.Return(secrets, err)
+	return _c
+}
+
+func (_c *MockAccounts_NewRecoveryCodes_Call) RunAndReturn(run func(ctx context.Context, subject string, code string) ([]secret.Secret, error)) *MockAccounts_NewRecoveryCodes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveApp provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RemoveApp(ctx context.Context, subject string, code string) error {
+	ret := _mock.Called(ctx, subject, code)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveApp")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, subject, code)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAccounts_RemoveApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveApp'
+type MockAccounts_RemoveApp_Call struct {
+	*mock.Call
+}
+
+// RemoveApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+//   - code string
+func (_e *MockAccounts_Expecter) RemoveApp(ctx any, subject any, code any) *MockAccounts_RemoveApp_Call {
+	return &MockAccounts_RemoveApp_Call{Call: _e.mock.On("RemoveApp", ctx, subject, code)}
+}
+
+func (_c *MockAccounts_RemoveApp_Call) Run(run func(ctx context.Context, subject string, code string)) *MockAccounts_RemoveApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_RemoveApp_Call) Return(err error) *MockAccounts_RemoveApp_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAccounts_RemoveApp_Call) RunAndReturn(run func(ctx context.Context, subject string, code string) error) *MockAccounts_RemoveApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RequiresApp provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RequiresApp(ctx context.Context, subject string) (bool, error) {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RequiresApp")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
+		return returnFunc(ctx, subject)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, subject)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccounts_RequiresApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RequiresApp'
+type MockAccounts_RequiresApp_Call struct {
+	*mock.Call
+}
+
+// RequiresApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockAccounts_Expecter) RequiresApp(ctx any, subject any) *MockAccounts_RequiresApp_Call {
+	return &MockAccounts_RequiresApp_Call{Call: _e.mock.On("RequiresApp", ctx, subject)}
+}
+
+func (_c *MockAccounts_RequiresApp_Call) Run(run func(ctx context.Context, subject string)) *MockAccounts_RequiresApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_RequiresApp_Call) Return(b bool, err error) *MockAccounts_RequiresApp_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockAccounts_RequiresApp_Call) RunAndReturn(run func(ctx context.Context, subject string) (bool, error)) *MockAccounts_RequiresApp_Call {
 	_c.Call.Return(run)
 	return _c
 }

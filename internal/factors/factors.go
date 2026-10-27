@@ -199,6 +199,9 @@ type Enrollment struct {
 
 // Status is what second factors an account has.
 type Status struct {
+	// Added is when the app was added, or zero without one.
+	Added time.Time
+
 	// LastUsed is when the app's code was last used, or zero.
 	LastUsed time.Time
 
@@ -497,12 +500,14 @@ func (s *Service) Status(ctx context.Context, subject string) (Status, error) {
 		return Status{}, wrap(err)
 	}
 
-	status := Status{LastUsed: time.Time{}, RecoveryCodes: 0, App: found && !factor.Confirmed.IsZero()}
+	status := Status{
+		Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: found && !factor.Confirmed.IsZero(),
+	}
 	if !status.App {
 		return status, nil
 	}
 
-	status.LastUsed = factor.LastUsed
+	status.Added, status.LastUsed = factor.Confirmed, factor.LastUsed
 
 	status.RecoveryCodes, err = s.cfg.Store.RecoveryCodesLeft(ctx, subject)
 	if err != nil {

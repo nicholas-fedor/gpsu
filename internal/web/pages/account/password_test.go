@@ -32,7 +32,7 @@ func newLocalFixture(t *testing.T, kind accounts.Kind) (*fixture, *mocks.MockAcc
 	local := mocks.NewMockAccounts(t)
 	local.EXPECT().Kind(mock.Anything, mock.Anything).Return(kind, nil).Maybe()
 
-	return newFixtureWith(t, auth.RoleOperator, local), local
+	return newFixtureWith(t, auth.RoleOperator, local, nil), local
 }
 
 // TestPasswordCard covers the password card. A local account with a

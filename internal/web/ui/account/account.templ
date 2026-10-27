@@ -37,6 +37,9 @@ templ Page(view View) {
 	if view.Created != nil {
 		@createdDialog(*view.Created)
 	}
+	if view.Dialog != nil {
+		@factorDialog(*view.Dialog, view.CSRFToken)
+	}
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
 			@preferencesCard(view.Preferences, view.CSRFToken)
@@ -49,6 +52,9 @@ templ Page(view View) {
 			@abilitiesCard(view)
 			if view.ChangesPassword {
 				@passwordCard(view.CSRFToken)
+			}
+			if view.SecondFactor != nil {
+				@secondFactorCard(*view.SecondFactor)
 			}
 		</aside>
 	</div>

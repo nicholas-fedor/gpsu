@@ -195,6 +195,7 @@ func TestEnroll(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, status.App)
 	assert.Equal(t, 10, status.RecoveryCodes)
+	assert.Equal(t, fix.now, status.Added)
 
 	_, err = fix.service.Begin(t.Context(), subject, "nick")
 	require.ErrorIs(t, err, ErrEnrolled)

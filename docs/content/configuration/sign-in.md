@@ -120,11 +120,11 @@ A local account can add an authenticator app. gpsu then asks for a code from the
 
 #### Add the app
 
-Scan the QR code with an authenticator app such as Aegis or 1Password. You can type the key into the app instead.
+Select **Add authenticator app** on **My account**, or follow the prompt at sign-in. Scan the QR code with an authenticator app such as Aegis or 1Password. You can type the key into the app instead.
 
 #### Confirm it
 
-Enter the app's current code. A wrong code keeps the same QR code for 10 minutes.
+Enter the app's current code. On **My account**, enter your current password too. A wrong code keeps the same QR code for 10 minutes.
 
 #### Save the recovery codes
 
@@ -141,8 +141,15 @@ gpsu shows ten recovery codes once. Keep them somewhere safe.
 | Recovery codes | Stored as SHA-256 hashes |
 | Time to finish | 10 minutes after the password. After that, sign in again. |
 
+**My account** shows the app and how many recovery codes are left. Each change asks for a code from the app or a recovery code:
+
+| Action | Effect |
+| --- | --- |
+| New recovery codes | Shows ten new codes once. The old codes stop working. |
+| Remove app | gpsu stops asking for a code. The recovery codes stop working. An account that must have an app adds a new one at its next sign-in. |
+
 - Wrong codes count with wrong passwords toward the [sign-in limits](#sign-in-limits). A right password doesn't clear the count while a code follows.
-- The audit log records each app added and each recovery code used.
+- The audit log records each app added, each set of new recovery codes, each recovery code used, and each removal.
 - Without a seal key, gpsu asks no one to add an app.
 
 > [!TIP]

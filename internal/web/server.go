@@ -35,6 +35,13 @@ type Access interface {
 	pages.Access
 }
 
+// Factors keeps local accounts' second factors for sign-in and My account.
+// [factors.Service] implements it.
+type Factors interface {
+	authn.Factors
+	pages.Factors
+}
+
 // Overrides reads and changes overrides for the API and the pages.
 type Overrides interface {
 	rest.Overrides
@@ -99,9 +106,9 @@ type Deps struct {
 	// local accounts.
 	Owner authn.Owner
 
-	// Factors adds authenticator apps to local accounts, or is nil without
+	// Factors keeps local accounts' second factors, or is nil without
 	// them.
-	Factors authn.Factors
+	Factors Factors
 
 	// Charts serves chartable series and their readings.
 	Charts rest.Charts
@@ -365,7 +372,7 @@ func (s *App) routes() {
 		Live: s.deps.Live, Status: s.deps.Status, Backups: s.deps.Backups, Configs: s.deps.Configs,
 		BackupPlan: s.deps.BackupPlan, Notifications: s.deps.Notifications, Accounts: s.deps.Accounts,
 		Themes: s.deps.Themes, PublicURL: s.deps.PublicURL.String(), Inventory: s.deps.Inventory,
-		Provider: s.deps.Provider, Limits: s.deps.Limits,
+		Provider: s.deps.Provider, Limits: s.deps.Limits, Factors: s.deps.Factors,
 	}).Register(s.app, signIn.Sessions(), signIn.Forgery(), signIn.SignedIn)
 }
 

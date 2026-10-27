@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -54,7 +55,7 @@ func TestNextStep(t *testing.T) {
 
 			seconds := mocks.NewMockFactors(t)
 			seconds.EXPECT().Status(mock.Anything, "local:nick").
-				Return(factors.Status{LastUsed: time.Time{}, RecoveryCodes: 0, App: tc.app}, nil)
+				Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: tc.app}, nil)
 			seconds.EXPECT().Available().Return(tc.available).Maybe()
 
 			service, err := New(&Config{
@@ -85,7 +86,7 @@ func TestVerifyCode(t *testing.T) {
 
 		seconds := mocks.NewMockFactors(t)
 		seconds.EXPECT().Status(mock.Anything, "local:admin").
-			Return(factors.Status{LastUsed: time.Time{}, RecoveryCodes: 10, App: true}, nil).Maybe()
+			Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 10, App: true}, nil).Maybe()
 		seconds.EXPECT().Verify(mock.Anything, "local:admin", "000000").Return("", factors.ErrCode).Maybe()
 		seconds.EXPECT().Verify(mock.Anything, "local:admin", "123456").Return(factors.UsedApp, nil).Maybe()
 
@@ -116,4 +117,59 @@ func TestVerifyCode(t *testing.T) {
 			require.ErrorIs(t, err, factors.ErrCode, "a right code cleared the failures")
 		}
 	})
+}
+
+// TestAddApp covers adding an app from My account. A wrong current password
+// is refused before the code is checked. The right one confirms the app and
+// returns its recovery codes.
+func TestAddApp(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+
+	seconds := mocks.NewMockFactors(t)
+	seconds.EXPECT().Status(mock.Anything, "local:admin").
+		Return(factors.Status{Added: time.Time{}, LastUsed: time.Time{}, RecoveryCodes: 0, App: false}, nil).Maybe()
+	seconds.EXPECT().Available().Return(false).Maybe()
+	seconds.EXPECT().Confirm(mock.Anything, "local:admin", "123456").Return([]secret.Secret{"K7QF2-MXR9W"}, nil).Once()
+
+	service.factors = seconds
+
+	_, err := service.AddApp(t.Context(), "local:admin", "wrong", "123456")
+	require.ErrorIs(t, err, ErrCurrent)
+
+	codes, err := service.AddApp(t.Context(), "local:admin", rightPassword, "123456")
+	require.NoError(t, err)
+	assert.Equal(t, []secret.Secret{"K7QF2-MXR9W"}, codes)
+
+	_, err = newService(t).AddApp(t.Context(), "local:admin", rightPassword, "123456")
+	require.ErrorIs(t, err, ErrNotManaged, "without second factors there is no app to add")
+}
+
+// TestCodeGuardedChanges covers new recovery codes and removing the app.
+// Each needs a right code first. A wrong code changes nothing.
+func TestCodeGuardedChanges(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+
+	seconds := mocks.NewMockFactors(t)
+	seconds.EXPECT().Verify(mock.Anything, "local:admin", "000000").Return("", factors.ErrCode)
+	seconds.EXPECT().Verify(mock.Anything, "local:admin", "123456").Return(factors.UsedApp, nil)
+	seconds.EXPECT().NewRecoveryCodes(mock.Anything, "local:admin").Return([]secret.Secret{"A2Z6M-HJ7KD"}, nil).Once()
+	seconds.EXPECT().Remove(mock.Anything, "local:admin", "local:admin").Return(nil).Once()
+
+	service.factors = seconds
+
+	_, err := service.NewRecoveryCodes(t.Context(), "local:admin", "000000")
+	require.ErrorIs(t, err, factors.ErrCode)
+
+	codes, err := service.NewRecoveryCodes(t.Context(), "local:admin", "123456")
+	require.NoError(t, err)
+	assert.Equal(t, []secret.Secret{"A2Z6M-HJ7KD"}, codes)
+
+	require.ErrorIs(t, service.RemoveApp(t.Context(), "local:admin", "000000"), factors.ErrCode)
+	require.NoError(t, service.RemoveApp(t.Context(), "local:admin", "123456"))
+
+	require.ErrorIs(t, newService(t).RemoveApp(t.Context(), "local:admin", "123456"), ErrNotManaged)
 }

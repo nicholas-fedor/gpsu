@@ -95,20 +95,21 @@ func choices(t *testing.T) *mocks.MockDefaults {
 func newFixture(t *testing.T, role auth.Role) *fixture {
 	t.Helper()
 
-	return newFixtureWith(t, role, nil)
+	return newFixtureWith(t, role, nil, nil)
 }
 
 // newFixtureWith returns the page for a caller of a role, with local
-// accounts.
+// accounts and their second factors.
 //
 // Parameters:
 //   - t: the test.
 //   - role: the caller's role.
 //   - local: the local accounts, or nil without them.
+//   - seconds: the second factors, or nil without them.
 //
 // Returns:
 //   - *fixture: the fixture.
-func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
+func newFixtureWith(t *testing.T, role auth.Role, local Accounts, seconds Factors) *fixture {
 	t.Helper()
 
 	h := &fixture{
@@ -131,7 +132,7 @@ func newFixtureWith(t *testing.T, role auth.Role, local Accounts) *fixture {
 
 	New(Deps{
 		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Themes: h.themes, Defaults: choices(t),
-		Live: h.page.Hub, Accounts: local,
+		Live: h.page.Hub, Accounts: local, Factors: seconds,
 	}).Register(h.page.Router())
 
 	return h

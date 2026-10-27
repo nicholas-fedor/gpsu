@@ -197,6 +197,10 @@ type Deps struct {
 
 	// Accounts changes local accounts' passwords, or is nil without them.
 	Accounts Accounts
+
+	// Factors reads local accounts' second factors, or is nil without
+	// local accounts.
+	Factors Factors
 }
 
 // Page serves the My account page and its forms.
@@ -213,6 +217,9 @@ type outcome struct {
 	// created is a token just created, or nil.
 	created *accountUI.Created
 
+	// dialog changes the second factor over the page, or is nil.
+	dialog *accountUI.FactorDialog
+
 	// notice confirms a change, or is "".
 	notice string
 
@@ -226,6 +233,7 @@ var notices = map[string]string{
 	"login":       "Login revoked.",
 	"token":       "Token revoked.",
 	"password":    "Password changed. Your other logins were signed out.",
+	"app-removed": "Authenticator app removed.",
 }
 
 // New returns the My account page.
@@ -253,6 +261,12 @@ func (s *Page) Register(router frame.Router) {
 
 	if s.deps.Accounts != nil {
 		router.Post("/account/password", s.changePassword)
+	}
+
+	if s.deps.Accounts != nil && s.deps.Factors != nil {
+		router.Post("/account/second-factor", s.addApp)
+		router.Post("/account/second-factor/codes", s.newCodes)
+		router.Post("/account/second-factor/remove", s.removeApp)
 	}
 }
 
@@ -303,8 +317,19 @@ func (s *Page) draw(c fiber.Ctx, status int, result *outcome) error {
 		return err
 	}
 
+	card, err := s.secondFactor(c.Context(), subject, &view.Preferences)
+	if err != nil {
+		return err
+	}
+
+	dialog, err := s.openDialog(c, subject, card, result.dialog)
+	if err != nil {
+		return err
+	}
+
 	page := accountUI.View{
-		Tokens: tokens, Created: result.created, ChangesPassword: changes, Name: user.Name, Email: user.Email,
+		Tokens: tokens, Created: result.created, SecondFactor: card, Dialog: dialog, ChangesPassword: changes,
+		Name: user.Name, Email: user.Email,
 		Role: roleName(user.Role), RoleFrom: roleFrom(&user), Notice: result.notice, Error: result.err,
 		CSRFToken:   view.Shell.CSRFToken,
 		Preferences: preferences, Abilities: abilitiesOf(view.Caller.Access),
@@ -325,7 +350,8 @@ func (*Page) now() time.Time {
 	return time.Now()
 }
 
-// show draws the page. ?done= names a change just made. The page confirms it.
+// show draws the page. ?done= names a change just made. The page confirms
+// it. ?dialog= opens a dialog of the second factor over the page.
 //
 // Parameters:
 //   - c: the request.
@@ -333,7 +359,19 @@ func (*Page) now() time.Time {
 // Returns:
 //   - error: a failed query, or a failure to write.
 func (s *Page) show(c fiber.Ctx) error {
-	return s.draw(c, fiber.StatusOK, &outcome{form: nil, created: nil, notice: notices[c.Query("done")], err: ""})
+	var dialog *accountUI.FactorDialog
+
+	if kind := c.Query("dialog"); kind != "" && kind != accountUI.DialogCodes {
+		dialog = dialogOf(kind, "")
+	}
+
+	if dialog != nil {
+		c.Set(fiber.HeaderCacheControl, "no-store")
+	}
+
+	return s.draw(c, fiber.StatusOK, &outcome{
+		form: nil, created: nil, dialog: dialog, notice: notices[c.Query("done")], err: "",
+	})
 }
 
 // abilitiesOf lists what a role may and may not do.
