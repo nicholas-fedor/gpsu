@@ -62,48 +62,48 @@ func TestSecondFactorCard(t *testing.T) {
 	h, _ := newFactorFixture(t)
 
 	body := h.page.Get(t, Href("jordan")).Body
-	for _, part := range []string{"Current: Enabled", "8 left", `href="/users/jordan?confirm=remove-app"`} {
+	for _, part := range []string{"Current: Enabled", "8 left", `href="/users/jordan?confirm=remove-factors"`} {
 		assert.Contains(t, body, part)
 	}
 
 	assert.NotContains(t, body, "alertdialog")
 
 	body = h.page.Get(t, Href("taylor")).Body
-	assert.Contains(t, body, "Taylor Diaz adds an authenticator app at their next sign-in.")
-	assert.NotContains(t, body, "Remove app")
+	assert.Contains(t, body, "Taylor Diaz adds an authenticator app or a passkey at their next sign-in.")
+	assert.NotContains(t, body, "Remove second factors")
 
 	assert.NotContains(t, h.page.Get(t, Href("nick")).Body, "factor-title")
 }
 
-// TestRemoveUserApp covers removing a user's app. The page confirms first
+// TestRemoveUserFactors covers removing a user's app. The page confirms first
 // and says what changes. Removal goes back to the page with a notice. The
 // admin's own app and the owner's are refused with the reason.
-func TestRemoveUserApp(t *testing.T) {
+func TestRemoveUserFactors(t *testing.T) {
 	t.Parallel()
 
 	h, local := newFactorFixture(t)
 
-	body := h.page.Get(t, Href("jordan")+"?confirm=remove-app").Body
-	assert.Contains(t, body, "Remove Jordan Lee's authenticator app?")
+	body := h.page.Get(t, Href("jordan")+"?confirm=remove-factors").Body
+	assert.Contains(t, body, "Remove Jordan Lee's second factors?")
 	assert.Contains(t, body, "Jordan Lee signs in with a password alone.")
 	assert.Contains(t, body, `action="/users/jordan/second-factor/remove"`)
 
-	local.EXPECT().RemoveUserApp(mock.Anything, "admin", "jordan").Return(nil).Once()
+	local.EXPECT().RemoveUserFactors(mock.Anything, "admin", "jordan").Return(nil).Once()
 
 	reply := h.page.Post(t, Href("jordan")+"/second-factor/remove", url.Values{})
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
-	assert.Equal(t, Href("jordan")+"?done=app", reply.Header.Get("Location"))
-	assert.Contains(t, h.page.Get(t, Href("jordan")+"?done=app").Body, "Authenticator app removed.")
+	assert.Equal(t, Href("jordan")+"?done=factors", reply.Header.Get("Location"))
+	assert.Contains(t, h.page.Get(t, Href("jordan")+"?done=factors").Body, "Second factors removed.")
 
-	local.EXPECT().RemoveUserApp(mock.Anything, "admin", "jordan").Return(accounts.ErrOwnerProtected).Once()
+	local.EXPECT().RemoveUserFactors(mock.Anything, "admin", "jordan").Return(accounts.ErrOwnerProtected).Once()
 
 	reply = h.page.Post(t, Href("jordan")+"/second-factor/remove", url.Values{})
 	assert.Equal(t, http.StatusForbidden, reply.Status)
 	assert.Contains(t, reply.Body, "Only the owner can change the owner&#39;s account.")
 
-	local.EXPECT().RemoveUserApp(mock.Anything, "admin", "jordan").Return(accounts.ErrOwnApp).Once()
+	local.EXPECT().RemoveUserFactors(mock.Anything, "admin", "jordan").Return(accounts.ErrOwnFactors).Once()
 
 	reply = h.page.Post(t, Href("jordan")+"/second-factor/remove", url.Values{})
 	assert.Equal(t, http.StatusConflict, reply.Status)
-	assert.Contains(t, reply.Body, "Remove your own app on My account.")
+	assert.Contains(t, reply.Body, "Remove your own second factors on My account.")
 }

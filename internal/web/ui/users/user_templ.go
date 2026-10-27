@@ -277,8 +277,8 @@ func UserPage(user User) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		if user.ConfirmRemoveApp != nil {
-			templ_7745c5c3_Err = removeAppDialog(user).Render(ctx, templ_7745c5c3_Buffer)
+		if user.ConfirmRemoveFactors != nil {
+			templ_7745c5c3_Err = removeFactorsDialog(user).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1142,9 +1142,9 @@ func disableDialog(user User) templ.Component {
 	})
 }
 
-// secondFactorCard shows a local account's second factor. Another admin can
-// remove the app of a user who lost it. The owner's app and an admin's own
-// stay with their owner.
+// secondFactorCard shows a local account's second factors. Another admin can
+// remove them for a user who lost their devices. The owner's and an admin's
+// own stay with their owner.
 func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -1171,7 +1171,7 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		switch {
-		case factor.App:
+		case factor.Enabled:
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<p class=\"text-text-muted\">Asked for after the password.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1190,7 +1190,7 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, " adds an authenticator app at their next sign-in.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, " adds an authenticator app or a passkey at their next sign-in.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1208,7 +1208,7 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, " can add an authenticator app on My account.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, " can add an authenticator app or a passkey on My account.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1217,7 +1217,7 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if factor.App {
+		if factor.Enabled {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "<span class=\"shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Enabled</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1232,7 +1232,7 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if factor.App {
+		if factor.Enabled {
 			templ_7745c5c3_Err = ui.SecondFactorDetails(factor).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1248,15 +1248,15 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var61 templ.SafeURL
-				templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(user.Base + "?confirm=remove-app"))
+				templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(user.Base + "?confirm=remove-factors"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 323, Col: 62}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 323, Col: 66}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "\" class=\"self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Remove app</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "\" class=\"self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Remove second factors</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1270,8 +1270,8 @@ func secondFactorCard(user User, factor ui.SecondFactor) templ.Component {
 	})
 }
 
-// removeAppDialog asks to confirm removing the user's authenticator app.
-func removeAppDialog(user User) templ.Component {
+// removeFactorsDialog asks to confirm removing the user's second factors.
+func removeFactorsDialog(user User) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1292,20 +1292,20 @@ func removeAppDialog(user User) templ.Component {
 			templ_7745c5c3_Var62 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 px-4 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"remove-app-title\" aria-describedby=\"remove-app-detail\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"remove-app-title\" class=\"text-lg font-semibold\">Remove ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 px-4 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"remove-factors-title\" aria-describedby=\"remove-factors-detail\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"remove-factors-title\" class=\"text-lg font-semibold\">Remove ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var63 string
 		templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.JoinStringErrs(user.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 339, Col: 77}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 339, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var63))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "'s authenticator app?</h2><dl id=\"remove-app-detail\" class=\"grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "'s second factors?</h2><dl id=\"remove-factors-detail\" class=\"grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1319,7 +1319,7 @@ func removeAppDialog(user User) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, " adds a new app at their next sign-in. ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, " adds a new app or passkey at their next sign-in. ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1338,14 +1338,14 @@ func removeAppDialog(user User) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "Their recovery codes stop working.</dd><dt class=\"text-text-muted\">Kept</dt><dd>The user's password, logins, and tokens. They can add a new app on My account.</dd><dt class=\"text-text-muted\">Recorded</dt><dd>In the audit log as ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "Their app, passkeys, and recovery codes stop working.</dd><dt class=\"text-text-muted\">Kept</dt><dd>The user's password, logins, and tokens. They can add new second factors on My account.</dd><dt class=\"text-text-muted\">Recorded</dt><dd>In the audit log as ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var66 string
-		templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(user.ConfirmRemoveApp.Actor)
+		templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(user.ConfirmRemoveFactors.Actor)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 353, Col: 57}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `users/user.templ`, Line: 353, Col: 61}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var66))
 		if templ_7745c5c3_Err != nil {
@@ -1403,7 +1403,7 @@ func removeAppDialog(user User) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Remove app</button></form></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Remove second factors</button></form></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

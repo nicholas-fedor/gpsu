@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
@@ -19,7 +20,10 @@ func TestSecondFactorCard(t *testing.T) {
 
 	view := testView()
 	view.SecondFactor = &SecondFactor{
-		Added: "10-21 08:40", LastUsed: "10-27 09:12", RecoveryCodes: "8", App: true, Enabled: true, Available: true,
+		Summary: ui.SecondFactor{
+			Added: "10-21 08:40", LastUsed: "10-27 09:12", RecoveryCodes: "8", App: true, Enabled: true,
+		},
+		Available: true,
 	}
 
 	html := uitest.Render(t, Page(view))
@@ -30,7 +34,10 @@ func TestSecondFactorCard(t *testing.T) {
 		assert.Contains(t, html, part)
 	}
 
-	view.SecondFactor = &SecondFactor{Added: "", LastUsed: "never", RecoveryCodes: "0", App: false, Available: true}
+	view.SecondFactor = &SecondFactor{
+		Summary:   ui.SecondFactor{Added: "", LastUsed: "never", RecoveryCodes: "0", App: false},
+		Available: true,
+	}
 	html = uitest.Render(t, Page(view))
 	assert.Contains(t, html, "Current: Disabled")
 	assert.Contains(t, html, "Add authenticator app")
@@ -94,7 +101,7 @@ func TestPasskeysCard(t *testing.T) {
 			{ID: "YQ", Name: "Laptop", Added: "10-21 08:40", LastUsed: "10-27 10:41"},
 			{ID: "Yg", Name: "Phone", Added: "10-24 09:00", LastUsed: ""},
 		},
-		Enabled: true, Available: true, PasskeysAvailable: true,
+		Summary: ui.SecondFactor{Enabled: true}, Available: true, PasskeysAvailable: true,
 	}
 
 	html := uitest.Render(t, Page(view))

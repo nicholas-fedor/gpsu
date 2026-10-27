@@ -7,11 +7,11 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // SecondFactor is the cards of a local account's second factors.
 type SecondFactor struct {
-	// SecondFactor is the account's app and recovery codes.
-	ui.SecondFactor
-
 	// Passkeys are the account's passkeys, oldest first.
 	Passkeys []PasskeyRow
+
+	// Summary is the account's app and recovery codes.
+	Summary ui.SecondFactor
 
 	// Available reports that the account can add a second factor. That
 	// needs gpsu's seal key.

@@ -103,7 +103,7 @@ func (s *Page) passkeyDialog(
 		return dialog, nil
 	}
 
-	dialog.KeepsCodes = card.App || len(card.Passkeys) > 1
+	dialog.KeepsCodes = card.Summary.App || len(card.Passkeys) > 1
 
 	return s.withRequired(ctx, subject, dialog)
 }

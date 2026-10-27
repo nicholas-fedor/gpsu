@@ -69,7 +69,7 @@ type Accounts interface {
 	//   - error: a failed query.
 	Kinds(ctx context.Context) (map[string]accounts.Kind, error)
 
-	// RemoveUserApp removes another user's authenticator app and recovery
+	// RemoveUserFactors removes another user's app, passkeys, and recovery
 	// codes.
 	//
 	// Parameters:
@@ -78,9 +78,9 @@ type Accounts interface {
 	//   - subject: the account's user.
 	//
 	// Returns:
-	//   - error: [accounts.ErrOwnApp], [accounts.ErrOwnerProtected], or a
+	//   - error: [accounts.ErrOwnFactors], [accounts.ErrOwnerProtected], or a
 	//     failed query or statement.
-	RemoveUserApp(ctx context.Context, actor, subject string) error
+	RemoveUserFactors(ctx context.Context, actor, subject string) error
 
 	// RequiresSecondFactor reports whether an account must have a second
 	// factor.

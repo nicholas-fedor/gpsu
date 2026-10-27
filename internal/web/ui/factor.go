@@ -17,6 +17,9 @@ type SecondFactor struct {
 	// RecoveryCodes counts the unused recovery codes, such as "8".
 	RecoveryCodes string
 
+	// Passkeys counts the passkeys.
+	Passkeys int
+
 	// App reports an authenticator app.
 	App bool
 

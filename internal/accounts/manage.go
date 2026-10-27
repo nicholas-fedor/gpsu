@@ -122,9 +122,9 @@ var (
 	// someone else.
 	ErrOwnerProtected = errors.New("accounts: only the owner can change the owner's account")
 
-	// ErrOwnApp reports an admin removing their own authenticator app
+	// ErrOwnFactors reports an admin removing their own second factors
 	// without a code. My account asks for one.
-	ErrOwnApp = errors.New("accounts: remove your own authenticator app on My account")
+	ErrOwnFactors = errors.New("accounts: remove your own second factors on My account")
 
 	// ErrNoStore reports a service without a store to keep accounts in.
 	ErrNoStore = errors.New("accounts: no store keeps web UI accounts")

@@ -16,7 +16,7 @@ import (
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
-// removeApp removes a user's authenticator app and recovery codes. The
+// removeFactors removes a user's app, passkeys, and recovery codes. The
 // owner's account and the admin's own are refused with the reason.
 //
 // Parameters:
@@ -25,34 +25,34 @@ import (
 // Returns:
 //   - error: a 404 for an unknown user, a failed statement, or a failure to
 //     draw the page.
-func (s *Page) removeApp(c fiber.Ctx) error {
+func (s *Page) removeFactors(c fiber.Ctx) error {
 	subject, err := subjectParam(c)
 	if err != nil {
 		return err
 	}
 
-	err = s.deps.Accounts.RemoveUserApp(c.Context(), authz.CallerOf(c).User.Subject, subject)
+	err = s.deps.Accounts.RemoveUserFactors(c.Context(), authz.CallerOf(c).User.Subject, subject)
 
 	refused, drawErr := s.refuseForOwner(c, subject, err)
 	if refused {
 		return drawErr
 	}
 
-	if errors.Is(err, accounts.ErrOwnApp) {
+	if errors.Is(err, accounts.ErrOwnFactors) {
 		return s.draw(c, subject, fiber.StatusConflict, &outcome{
-			notice: "", err: "Not removed. Remove your own app on My account.", confirm: "", link: nil,
+			notice: "", err: "Not removed. Remove your own second factors on My account.", confirm: "", link: nil,
 		})
 	}
 
 	if err != nil {
-		return fmt.Errorf("remove the authenticator app: %w", err)
+		return fmt.Errorf("remove the second factors: %w", err)
 	}
 
-	return changed(c, subject, "app")
+	return changed(c, subject, "factors")
 }
 
-// withSecondFactor adds a local account's second factor to its page. It
-// asks to confirm removing the app when the page asked and the admin may.
+// withSecondFactor adds a local account's second factors to its page. It
+// asks to confirm removing them when the page asked and the admin may.
 //
 // Parameters:
 //   - c: the request.
@@ -81,8 +81,8 @@ func (s *Page) withSecondFactor(c fiber.Ctx, page *usersUI.User, view *frame.Pag
 		return fmt.Errorf("read the second factor: %w", err)
 	}
 
-	if confirm == confirmRemoveApp && status.App && !page.Self && !page.Protected {
-		page.ConfirmRemoveApp = &usersUI.Confirm{Effect: "", Actor: view.Caller.User.Name}
+	if confirm == confirmRemoveFactors && status.Enabled() && !page.Self && !page.Protected {
+		page.ConfirmRemoveFactors = &usersUI.Confirm{Effect: "", Actor: view.Caller.User.Name}
 	}
 
 	return nil

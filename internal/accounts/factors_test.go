@@ -178,9 +178,9 @@ func TestCodeGuardedChanges(t *testing.T) {
 	require.ErrorIs(t, newService(t).RemoveApp(t.Context(), "local:admin", "123456"), ErrNotManaged)
 }
 
-// TestRemoveUserApp covers an admin removing another user's app. The
+// TestRemoveUserFactors covers an admin removing another user's app. The
 // owner's app is protected. An admin's own app needs My account's code.
-func TestRemoveUserApp(t *testing.T) {
+func TestRemoveUserFactors(t *testing.T) {
 	t.Parallel()
 
 	service := newService(t)
@@ -193,10 +193,10 @@ func TestRemoveUserApp(t *testing.T) {
 
 	service.owners, service.factors = owners, seconds
 
-	require.NoError(t, service.RemoveUserApp(t.Context(), "local:admin", "local:sam"))
-	require.ErrorIs(t, service.RemoveUserApp(t.Context(), "local:admin", "local:owner"), ErrOwnerProtected)
-	require.ErrorIs(t, service.RemoveUserApp(t.Context(), "local:admin", "local:admin"), ErrOwnApp)
-	require.ErrorIs(t, newService(t).RemoveUserApp(t.Context(), "local:admin", "local:sam"), ErrNotManaged)
+	require.NoError(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:sam"))
+	require.ErrorIs(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:owner"), ErrOwnerProtected)
+	require.ErrorIs(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:admin"), ErrOwnFactors)
+	require.ErrorIs(t, newService(t).RemoveUserFactors(t.Context(), "local:admin", "local:sam"), ErrNotManaged)
 }
 
 // TestPasskeyChanges covers adding and removing a passkey from My account.

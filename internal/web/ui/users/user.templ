@@ -63,8 +63,8 @@ templ UserPage(user User) {
 	if user.Confirm != nil {
 		@disableDialog(user)
 	}
-	if user.ConfirmRemoveApp != nil {
-		@removeAppDialog(user)
+	if user.ConfirmRemoveFactors != nil {
+		@removeFactorsDialog(user)
 	}
 	if user.Link != nil {
 		@SetupLinkDialog(*user.Link)
@@ -292,70 +292,70 @@ templ disableDialog(user User) {
 	</div>
 }
 
-// secondFactorCard shows a local account's second factor. Another admin can
-// remove the app of a user who lost it. The owner's app and an admin's own
-// stay with their owner.
+// secondFactorCard shows a local account's second factors. Another admin can
+// remove them for a user who lost their devices. The owner's and an admin's
+// own stay with their owner.
 templ secondFactorCard(user User, factor ui.SecondFactor) {
 	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="factor-title">
 		<header class="flex items-start justify-between gap-3">
 			<div class="flex flex-col gap-0.5">
 				<h2 id="factor-title" class="text-base font-semibold">Second factor</h2>
 				switch {
-					case factor.App:
+					case factor.Enabled:
 						<p class="text-text-muted">Asked for after the password.</p>
 					case user.RequiresSecondFactor:
-						<p class="text-text-muted">{ user.Name } adds an authenticator app at their next sign-in.</p>
+						<p class="text-text-muted">{ user.Name } adds an authenticator app or a passkey at their next sign-in.</p>
 					default:
-						<p class="text-text-muted">{ user.Name } can add an authenticator app on My account.</p>
+						<p class="text-text-muted">{ user.Name } can add an authenticator app or a passkey on My account.</p>
 				}
 			</div>
-			if factor.App {
+			if factor.Enabled {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
 			} else {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
 			}
 		</header>
-		if factor.App {
+		if factor.Enabled {
 			@ui.SecondFactorDetails(factor)
 			if user.Self {
 				<a href="/account" class="self-start text-accent-text hover:underline">Change yours on My account</a>
 			} else if !user.Protected {
-				<a href={ templ.SafeURL(user.Base + "?confirm=remove-app") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove app</a>
+				<a href={ templ.SafeURL(user.Base + "?confirm=remove-factors") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove second factors</a>
 			}
 		}
 	</section>
 }
 
-// removeAppDialog asks to confirm removing the user's authenticator app.
-templ removeAppDialog(user User) {
+// removeFactorsDialog asks to confirm removing the user's second factors.
+templ removeFactorsDialog(user User) {
 	<div class="fixed inset-0 z-10 flex items-start justify-center bg-black/50 px-4 pt-32">
 		<section
 			role="alertdialog"
 			aria-modal="true"
-			aria-labelledby="remove-app-title"
-			aria-describedby="remove-app-detail"
+			aria-labelledby="remove-factors-title"
+			aria-describedby="remove-factors-detail"
 			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
 		>
-			<h2 id="remove-app-title" class="text-lg font-semibold">Remove { user.Name }'s authenticator app?</h2>
-			<dl id="remove-app-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
+			<h2 id="remove-factors-title" class="text-lg font-semibold">Remove { user.Name }'s second factors?</h2>
+			<dl id="remove-factors-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
 				<dt class="text-text-muted">At once</dt>
 				<dd>
 					if user.RequiresSecondFactor {
-						{ user.Name } adds a new app at their next sign-in.
+						{ user.Name } adds a new app or passkey at their next sign-in.
 					} else {
 						{ user.Name } signs in with a password alone.
 					}
-					Their recovery codes stop working.
+					Their app, passkeys, and recovery codes stop working.
 				</dd>
 				<dt class="text-text-muted">Kept</dt>
-				<dd>The user's password, logins, and tokens. They can add a new app on My account.</dd>
+				<dd>The user's password, logins, and tokens. They can add new second factors on My account.</dd>
 				<dt class="text-text-muted">Recorded</dt>
-				<dd>In the audit log as { user.ConfirmRemoveApp.Actor }.</dd>
+				<dd>In the audit log as { user.ConfirmRemoveFactors.Actor }.</dd>
 			</dl>
 			<form method="post" action={ templ.SafeURL(user.Base + "/second-factor/remove") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 				<a href={ templ.SafeURL(user.Base) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Remove app</button>
+				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Remove second factors</button>
 			</form>
 		</section>
 	</div>

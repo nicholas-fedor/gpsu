@@ -263,7 +263,7 @@ func (s *Page) Register(router frame.Router) {
 	}
 
 	if s.deps.Accounts != nil && s.deps.Factors != nil {
-		admins.Post("/users/:subject/second-factor/remove", s.removeApp)
+		admins.Post("/users/:subject/second-factor/remove", s.removeFactors)
 	}
 }
 

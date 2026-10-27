@@ -3,6 +3,8 @@
 
 package ui
 
+import "strconv"
+
 // AppKey draws an authenticator app's key in groups of four characters. The
 // groups make it easier to type into the app.
 templ AppKey(key string) {
@@ -18,6 +20,10 @@ templ SecondFactorDetails(factor SecondFactor) {
 			<dd class="text-right font-medium">added { factor.Added }</dd>
 			<dt class="text-text-muted">Last used</dt>
 			<dd class="text-right font-medium">{ factor.LastUsed }</dd>
+		}
+		if factor.Passkeys > 0 {
+			<dt class="text-text-muted">Passkeys</dt>
+			<dd class="text-right font-medium">{ strconv.Itoa(factor.Passkeys) }</dd>
 		}
 		<dt class="text-text-muted">Recovery codes</dt>
 		<dd class="text-right font-medium">{ factor.RecoveryCodes } left</dd>

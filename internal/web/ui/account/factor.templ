@@ -13,7 +13,7 @@ templ secondFactorCard(card SecondFactor) {
 			<div class="flex flex-col gap-0.5">
 				<h2 id="factor-title" class="text-base font-semibold">Second factor</h2>
 				switch {
-					case card.Enabled:
+					case card.Summary.Enabled:
 						<p class="text-text-muted">Asked for after your password.</p>
 					case card.Available:
 						<p class="text-text-muted">Add an authenticator app or a passkey to be asked for one after your password.</p>
@@ -21,20 +21,20 @@ templ secondFactorCard(card SecondFactor) {
 						<p class="text-text-muted">An authenticator app needs gpsu's seal key.</p>
 				}
 			</div>
-			if card.Enabled {
+			if card.Summary.Enabled {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
 			} else {
 				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
 			}
 		</header>
-		if card.Enabled {
-			@ui.SecondFactorDetails(card.SecondFactor)
+		if card.Summary.Enabled {
+			@ui.SecondFactorDetails(card.Summary)
 		}
 		<div class="flex flex-wrap gap-2">
-			if card.Enabled {
+			if card.Summary.Enabled {
 				<a href={ templ.SafeURL("/account?dialog=" + DialogNewCodes) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New recovery codes</a>
 			}
-			if card.App {
+			if card.Summary.App {
 				<a href={ templ.SafeURL("/account?dialog=" + DialogRemoveApp) } class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove app</a>
 			} else if card.Available {
 				<a href={ templ.SafeURL("/account?dialog=" + DialogAddApp) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Add authenticator app</a>

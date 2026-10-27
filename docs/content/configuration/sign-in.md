@@ -148,12 +148,12 @@ gpsu shows ten recovery codes once. Keep them somewhere safe.
 | New recovery codes | Shows ten new codes once. The old codes stop working. |
 | Remove app | gpsu stops asking for a code. The recovery codes stop working unless a passkey remains. An account that must have a second factor adds a new one at its next sign-in. |
 
-An admin can remove the app of a user who lost it and their recovery codes. They do it from the user's page under **Users**.
+An admin can remove the second factors of a user who lost their devices and their recovery codes. They do it with **Remove second factors** on the user's page under **Users**. It removes the user's app, passkeys, and recovery codes.
 
 - It needs no code. The admin confirms first.
 - The user keeps their password, logins, and tokens.
-- An admin removes their own app on **My account**, which asks for a code.
-- Only the owner can remove the owner's app. An owner who lost theirs can [reset their access](#reset-a-lost-owner-password-or-app).
+- An admin removes their own second factors on **My account**, which asks for a code.
+- Only the owner can remove the owner's second factors. An owner who lost theirs can [reset their access](#reset-a-lost-owner-password-or-app).
 
 - Wrong codes count with wrong passwords toward the [sign-in limits](#sign-in-limits). A right password doesn't clear the count while a code follows.
 - The audit log records each app added, each set of new recovery codes, each recovery code used, and each removal.
@@ -262,7 +262,7 @@ docker compose exec gpsu /gpsu owner reset
 
 - It reads the same configuration file and database as `gpsu serve`. `gpsu serve` can keep running.
 - It enables the owner and gives them the admin role.
-- It removes the owner's authenticator app and recovery codes. The owner adds a new app at their next sign-in.
+- It removes the owner's authenticator app, passkeys, and recovery codes. The owner adds a new second factor at their next sign-in.
 - It prints a one-time link that sets a new password. The link works for 24 hours.
 - Using the link signs out the owner's other logins and tokens.
 - The audit log records the reset.

@@ -187,8 +187,9 @@ func (s *Store) Owner(ctx context.Context) (string, error) {
 }
 
 // RestoreOwner enables the owner and gives them the admin role. It deletes
-// their authenticator app and recovery codes. It repairs an owner who lost
-// access through a change made outside gpsu or a lost app.
+// their second factors: their app, passkeys, and recovery codes. It repairs
+// an owner who lost access through a change made outside gpsu or lost
+// devices.
 //
 // Parameters:
 //   - ctx: cancellation.

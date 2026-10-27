@@ -250,12 +250,12 @@ func (_c *MockAccounts_Kinds_Call) RunAndReturn(run func(ctx context.Context) (m
 	return _c
 }
 
-// RemoveUserApp provides a mock function for the type MockAccounts
-func (_mock *MockAccounts) RemoveUserApp(ctx context.Context, actor string, subject string) error {
+// RemoveUserFactors provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) RemoveUserFactors(ctx context.Context, actor string, subject string) error {
 	ret := _mock.Called(ctx, actor, subject)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RemoveUserApp")
+		panic("no return value specified for RemoveUserFactors")
 	}
 
 	var r0 error
@@ -267,20 +267,20 @@ func (_mock *MockAccounts) RemoveUserApp(ctx context.Context, actor string, subj
 	return r0
 }
 
-// MockAccounts_RemoveUserApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveUserApp'
-type MockAccounts_RemoveUserApp_Call struct {
+// MockAccounts_RemoveUserFactors_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveUserFactors'
+type MockAccounts_RemoveUserFactors_Call struct {
 	*mock.Call
 }
 
-// RemoveUserApp is a helper method to define mock.On call
+// RemoveUserFactors is a helper method to define mock.On call
 //   - ctx context.Context
 //   - actor string
 //   - subject string
-func (_e *MockAccounts_Expecter) RemoveUserApp(ctx any, actor any, subject any) *MockAccounts_RemoveUserApp_Call {
-	return &MockAccounts_RemoveUserApp_Call{Call: _e.mock.On("RemoveUserApp", ctx, actor, subject)}
+func (_e *MockAccounts_Expecter) RemoveUserFactors(ctx any, actor any, subject any) *MockAccounts_RemoveUserFactors_Call {
+	return &MockAccounts_RemoveUserFactors_Call{Call: _e.mock.On("RemoveUserFactors", ctx, actor, subject)}
 }
 
-func (_c *MockAccounts_RemoveUserApp_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockAccounts_RemoveUserApp_Call {
+func (_c *MockAccounts_RemoveUserFactors_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockAccounts_RemoveUserFactors_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -303,12 +303,12 @@ func (_c *MockAccounts_RemoveUserApp_Call) Run(run func(ctx context.Context, act
 	return _c
 }
 
-func (_c *MockAccounts_RemoveUserApp_Call) Return(err error) *MockAccounts_RemoveUserApp_Call {
+func (_c *MockAccounts_RemoveUserFactors_Call) Return(err error) *MockAccounts_RemoveUserFactors_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockAccounts_RemoveUserApp_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockAccounts_RemoveUserApp_Call {
+func (_c *MockAccounts_RemoveUserFactors_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockAccounts_RemoveUserFactors_Call {
 	_c.Call.Return(run)
 	return _c
 }

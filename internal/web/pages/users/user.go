@@ -44,8 +44,8 @@ const (
 	// confirmDisable confirms disabling the user.
 	confirmDisable = "disable"
 
-	// confirmRemoveApp confirms removing the user's authenticator app.
-	confirmRemoveApp = "remove-app"
+	// confirmRemoveFactors confirms removing the user's second factors.
+	confirmRemoveFactors = "remove-factors"
 )
 
 // errBadRole refuses a role the form cannot set.
@@ -60,7 +60,7 @@ var notices = map[string]string{
 	"login":    "Login revoked.",
 	"token":    "Token revoked.",
 	"owner":    "Ownership transferred.",
-	"app":      "Authenticator app removed.",
+	"factors":  "Second factors removed.",
 }
 
 // ownerRefusals explain each refusal that protects the owner.
@@ -184,7 +184,7 @@ func (s *Page) draw(c fiber.Ctx, subject string, status int, result *outcome) er
 
 	page := usersUI.User{
 		Confirm: disableConfirm(result.confirm, &user, len(logins), len(tokens), view.Caller.User.Name),
-		Link:    result.link, SecondFactor: nil, ConfirmRemoveApp: nil, Kind: kind,
+		Link:    result.link, SecondFactor: nil, ConfirmRemoveFactors: nil, Kind: kind,
 		Account: accountOf(&user, kind), Base: Href(subject), Name: nameOf(&user), Email: user.Email,
 		Subject: user.Subject, Role: role, Status: userStatus, GroupRole: group, Override: string(user.RoleOverride),
 		FirstSeen: user.Created.In(view.Preferences.Location()).Format(time.DateOnly),
@@ -353,7 +353,7 @@ func (s *Page) setRole(c fiber.Ctx) error {
 }
 
 // show draws a user's page. ?confirm= reviews disabling them or removing
-// their authenticator app. ?done= names a change just made.
+// their second factors. ?done= names a change just made.
 //
 // Parameters:
 //   - c: the request.

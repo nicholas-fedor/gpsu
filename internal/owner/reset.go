@@ -60,9 +60,9 @@ var (
 )
 
 // Reset gives the owner back their access. It enables them and gives them
-// the admin role. It removes their authenticator app and recovery codes. It
-// makes a one-time link that sets a new password. Using
-// the link ends the owner's other logins and tokens. The audit log records
+// the admin role. It removes their second factors. It makes a one-time link
+// that sets a new password. Using the link ends the owner's other logins and
+// tokens. The audit log records
 // the reset.
 //
 // Parameters:

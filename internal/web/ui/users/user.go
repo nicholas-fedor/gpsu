@@ -17,9 +17,9 @@ type User struct {
 	// a user without a local password.
 	SecondFactor *ui.SecondFactor
 
-	// ConfirmRemoveApp asks to confirm removing the user's authenticator
-	// app, or is nil. Its effect follows from [User.RequiresSecondFactor].
-	ConfirmRemoveApp *Confirm
+	// ConfirmRemoveFactors asks to confirm removing the user's second
+	// factors, or is nil. Its effect follows from [User.RequiresSecondFactor].
+	ConfirmRemoveFactors *Confirm
 
 	// Kind says where the user's sign-in comes from: [KindProvider],
 	// [KindNone], [KindPending], or [KindPassword].

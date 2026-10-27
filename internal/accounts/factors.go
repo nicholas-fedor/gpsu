@@ -367,10 +367,11 @@ func (s *Service) RemovePasskey(ctx context.Context, subject string, id []byte, 
 	return wrap(s.passkeys.RemovePasskey(ctx, subject, subject, id))
 }
 
-// RemoveUserApp removes another user's authenticator app and recovery
-// codes. An admin does it for a user who lost their app. Only the owner can
-// change the owner's account. A user removes their own app with
-// [Service.RemoveApp], which asks for a code.
+// RemoveUserFactors removes another user's second factors: their app,
+// passkeys, and recovery codes. An admin does it for a user who lost their
+// devices. Only the owner can change the owner's account. A user removes
+// their own with [Service.RemoveApp] and [Service.RemovePasskey], which ask
+// for a code.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -378,15 +379,15 @@ func (s *Service) RemovePasskey(ctx context.Context, subject string, id []byte, 
 //   - subject: the account's user.
 //
 // Returns:
-//   - error: [ErrNotManaged], [ErrOwnApp], [ErrOwnerProtected], or a failed
+//   - error: [ErrNotManaged], [ErrOwnFactors], [ErrOwnerProtected], or a failed
 //     query or statement.
-func (s *Service) RemoveUserApp(ctx context.Context, actor, subject string) error {
+func (s *Service) RemoveUserFactors(ctx context.Context, actor, subject string) error {
 	if s.factors == nil {
 		return ErrNotManaged
 	}
 
 	if actor == subject {
-		return ErrOwnApp
+		return ErrOwnFactors
 	}
 
 	err := s.guardOwner(ctx, actor, subject)

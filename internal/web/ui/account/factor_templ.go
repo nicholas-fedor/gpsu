@@ -42,7 +42,7 @@ func secondFactorCard(card SecondFactor) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		switch {
-		case card.Enabled:
+		case card.Summary.Enabled:
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-text-muted\">Asked for after your password.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -62,7 +62,7 @@ func secondFactorCard(card SecondFactor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if card.Enabled {
+		if card.Summary.Enabled {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<span class=\"shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold\">Current: Enabled</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -77,8 +77,8 @@ func secondFactorCard(card SecondFactor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if card.Enabled {
-			templ_7745c5c3_Err = ui.SecondFactorDetails(card.SecondFactor).Render(ctx, templ_7745c5c3_Buffer)
+		if card.Summary.Enabled {
+			templ_7745c5c3_Err = ui.SecondFactorDetails(card.Summary).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -87,7 +87,7 @@ func secondFactorCard(card SecondFactor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if card.Enabled {
+		if card.Summary.Enabled {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -106,7 +106,7 @@ func secondFactorCard(card SecondFactor) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		if card.App {
+		if card.Summary.App {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

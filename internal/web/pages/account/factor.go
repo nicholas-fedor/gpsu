@@ -223,7 +223,7 @@ func (s *Page) openDialog(
 	switch dialog.Kind {
 	case accountUI.DialogCodes:
 	case accountUI.DialogNewCodes:
-		if !card.Enabled {
+		if !card.Summary.Enabled {
 			return nil, nil //nolint:nilnil // New codes need an app or a passkey.
 		}
 	case accountUI.DialogAddApp, accountUI.DialogRemoveApp:
@@ -275,7 +275,7 @@ func (s *Page) secondFactor(
 	}
 
 	return &accountUI.SecondFactor{
-		SecondFactor: credentials.SecondFactor(&status, preferences), Passkeys: passkeyRows(passkeys, preferences),
+		Summary: credentials.SecondFactor(&status, preferences), Passkeys: passkeyRows(passkeys, preferences),
 		Available: s.deps.Factors.Available(), PasskeysAvailable: s.deps.Factors.PasskeysAvailable(),
 	}, nil
 }
@@ -299,7 +299,7 @@ func (s *Page) appDialog(
 		return s.withKey(ctx, subject, dialog, card)
 	}
 
-	if !card.App {
+	if !card.Summary.App {
 		return nil, nil //nolint:nilnil // There is no app to remove.
 	}
 
@@ -370,7 +370,7 @@ func (s *Page) withRequired(
 func (s *Page) withKey(
 	ctx context.Context, subject string, dialog *accountUI.FactorDialog, card *accountUI.SecondFactor,
 ) (*accountUI.FactorDialog, error) {
-	if card.App || !card.Available {
+	if card.Summary.App || !card.Available {
 		return nil, nil //nolint:nilnil // No dialog is not an error.
 	}
 
