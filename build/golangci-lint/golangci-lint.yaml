@@ -307,6 +307,8 @@ linters:
         # left out. A literal sets only what differs.
         - '.*/gofiber/fiber/v3(/middleware/\w+)?\.(Config|ListenConfig|CrossOriginConfig|TestConfig)$'
         - 'syscall\.SysProcAttr$'
+        # go-webauthn's Config documents a default for every setting left out.
+        - '.*/go-webauthn/webauthn/webauthn\.Config$'
       # Zero-value returns are idiomatic. Partial literals of ignored types stay legal.
       allow-empty: true
       # List of regular expressions to match type names that should be allowed to be empty.

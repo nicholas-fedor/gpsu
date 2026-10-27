@@ -55,9 +55,11 @@ const secondFactorsSchema = 2
 const totpColumns = "subject, key_id, sealed_secret, last_step, created_ms, confirmed_ms, last_used_ms"
 
 // deleteSecondFactors are the statements that delete an account's
-// authenticator app and recovery codes. Each takes the account's subject.
+// authenticator app, passkeys, and recovery codes. Each takes the account's
+// subject.
 var deleteSecondFactors = []string{
-	"DELETE FROM totp_factors WHERE subject = $1", "DELETE FROM recovery_codes WHERE subject = $1",
+	"DELETE FROM totp_factors WHERE subject = $1", "DELETE FROM passkeys WHERE subject = $1",
+	"DELETE FROM passkey_handles WHERE subject = $1", "DELETE FROM recovery_codes WHERE subject = $1",
 }
 
 // ErrConfirmed reports a new authenticator app for an account that has one.
@@ -95,8 +97,8 @@ func (s *Store) ConfirmTOTP(ctx context.Context, subject string, step uint64, at
 	})
 }
 
-// DeleteSecondFactors deletes an account's authenticator app and recovery
-// codes.
+// DeleteSecondFactors deletes an account's authenticator app, passkeys, and
+// recovery codes.
 //
 // Parameters:
 //   - ctx: cancellation.

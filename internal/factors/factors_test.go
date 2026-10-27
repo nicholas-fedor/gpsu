@@ -95,7 +95,8 @@ func newFixture(t *testing.T) *fixture {
 //   - *Service: the service.
 func (f *fixture) with(keys *seal.Keyring) *Service {
 	return New(Config{
-		Store: f.store, Audit: f.store, Keys: keys, Log: quietLog{}, Now: func() time.Time { return f.now },
+		Store: f.store, Codes: f.store, Passkeys: f.store, Audit: f.store, Keys: keys, Site: nil, Log: quietLog{},
+		Now: func() time.Time { return f.now },
 	})
 }
 
@@ -299,7 +300,7 @@ func TestNewRecoveryCodes(t *testing.T) {
 	fix := newFixture(t)
 
 	_, err := fix.service.NewRecoveryCodes(t.Context(), subject)
-	require.ErrorIs(t, err, ErrNoApp)
+	require.ErrorIs(t, err, ErrNoFactor)
 
 	_, old := fix.enroll(t)
 
@@ -338,4 +339,24 @@ func TestSealKeys(t *testing.T) {
 
 	require.Error(t, fix.with(seal.NewKeyring(keyOf(t, "c"))).Start(t.Context()),
 		"a secret no key opens stops the start")
+}
+
+// TestRemoveApp covers removing only the app. Its codes go with it when no
+// passkey stays.
+func TestRemoveApp(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	fix.enroll(t)
+
+	require.NoError(t, fix.service.RemoveApp(t.Context(), subject, subject))
+
+	status, err := fix.service.Status(t.Context(), subject)
+	require.NoError(t, err)
+	assert.False(t, status.Enabled())
+	assert.Zero(t, status.RecoveryCodes)
+	assert.Equal(t, []string{"authenticator-app-removed " + subject + " " + subject}, fix.events(t, 1))
+
+	_, err = fix.service.NewRecoveryCodes(t.Context(), subject)
+	require.ErrorIs(t, err, ErrNoFactor)
 }

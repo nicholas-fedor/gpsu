@@ -183,6 +183,63 @@ func (_c *MockStore_DeleteSecondFactors_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// DeleteTOTP provides a mock function for the type MockStore
+func (_mock *MockStore) DeleteTOTP(ctx context.Context, subject string) error {
+	ret := _mock.Called(ctx, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteTOTP")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_DeleteTOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteTOTP'
+type MockStore_DeleteTOTP_Call struct {
+	*mock.Call
+}
+
+// DeleteTOTP is a helper method to define mock.On call
+//   - ctx context.Context
+//   - subject string
+func (_e *MockStore_Expecter) DeleteTOTP(ctx any, subject any) *MockStore_DeleteTOTP_Call {
+	return &MockStore_DeleteTOTP_Call{Call: _e.mock.On("DeleteTOTP", ctx, subject)}
+}
+
+func (_c *MockStore_DeleteTOTP_Call) Run(run func(ctx context.Context, subject string)) *MockStore_DeleteTOTP_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_DeleteTOTP_Call) Return(err error) *MockStore_DeleteTOTP_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_DeleteTOTP_Call) RunAndReturn(run func(ctx context.Context, subject string) error) *MockStore_DeleteTOTP_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PutPendingTOTP provides a mock function for the type MockStore
 func (_mock *MockStore) PutPendingTOTP(ctx context.Context, factor *store.TOTPFactor) error {
 	ret := _mock.Called(ctx, factor)
@@ -236,141 +293,6 @@ func (_c *MockStore_PutPendingTOTP_Call) Return(err error) *MockStore_PutPending
 }
 
 func (_c *MockStore_PutPendingTOTP_Call) RunAndReturn(run func(ctx context.Context, factor *store.TOTPFactor) error) *MockStore_PutPendingTOTP_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// RecoveryCodesLeft provides a mock function for the type MockStore
-func (_mock *MockStore) RecoveryCodesLeft(ctx context.Context, subject string) (int, error) {
-	ret := _mock.Called(ctx, subject)
-
-	if len(ret) == 0 {
-		panic("no return value specified for RecoveryCodesLeft")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int, error)); ok {
-		return returnFunc(ctx, subject)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int); ok {
-		r0 = returnFunc(ctx, subject)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, subject)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockStore_RecoveryCodesLeft_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecoveryCodesLeft'
-type MockStore_RecoveryCodesLeft_Call struct {
-	*mock.Call
-}
-
-// RecoveryCodesLeft is a helper method to define mock.On call
-//   - ctx context.Context
-//   - subject string
-func (_e *MockStore_Expecter) RecoveryCodesLeft(ctx any, subject any) *MockStore_RecoveryCodesLeft_Call {
-	return &MockStore_RecoveryCodesLeft_Call{Call: _e.mock.On("RecoveryCodesLeft", ctx, subject)}
-}
-
-func (_c *MockStore_RecoveryCodesLeft_Call) Run(run func(ctx context.Context, subject string)) *MockStore_RecoveryCodesLeft_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockStore_RecoveryCodesLeft_Call) Return(n int, err error) *MockStore_RecoveryCodesLeft_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *MockStore_RecoveryCodesLeft_Call) RunAndReturn(run func(ctx context.Context, subject string) (int, error)) *MockStore_RecoveryCodesLeft_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReplaceRecoveryCodes provides a mock function for the type MockStore
-func (_mock *MockStore) ReplaceRecoveryCodes(ctx context.Context, subject string, at time.Time, codes [][]byte) error {
-	ret := _mock.Called(ctx, subject, at, codes)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReplaceRecoveryCodes")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, [][]byte) error); ok {
-		r0 = returnFunc(ctx, subject, at, codes)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockStore_ReplaceRecoveryCodes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceRecoveryCodes'
-type MockStore_ReplaceRecoveryCodes_Call struct {
-	*mock.Call
-}
-
-// ReplaceRecoveryCodes is a helper method to define mock.On call
-//   - ctx context.Context
-//   - subject string
-//   - at time.Time
-//   - codes [][]byte
-func (_e *MockStore_Expecter) ReplaceRecoveryCodes(ctx any, subject any, at any, codes any) *MockStore_ReplaceRecoveryCodes_Call {
-	return &MockStore_ReplaceRecoveryCodes_Call{Call: _e.mock.On("ReplaceRecoveryCodes", ctx, subject, at, codes)}
-}
-
-func (_c *MockStore_ReplaceRecoveryCodes_Call) Run(run func(ctx context.Context, subject string, at time.Time, codes [][]byte)) *MockStore_ReplaceRecoveryCodes_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 time.Time
-		if args[2] != nil {
-			arg2 = args[2].(time.Time)
-		}
-		var arg3 [][]byte
-		if args[3] != nil {
-			arg3 = args[3].([][]byte)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockStore_ReplaceRecoveryCodes_Call) Return(err error) *MockStore_ReplaceRecoveryCodes_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockStore_ReplaceRecoveryCodes_Call) RunAndReturn(run func(ctx context.Context, subject string, at time.Time, codes [][]byte) error) *MockStore_ReplaceRecoveryCodes_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -574,78 +496,6 @@ func (_c *MockStore_TOTPFactors_Call) Return(tOTPFactors []store.TOTPFactor, err
 }
 
 func (_c *MockStore_TOTPFactors_Call) RunAndReturn(run func(ctx context.Context) ([]store.TOTPFactor, error)) *MockStore_TOTPFactors_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UseRecoveryCode provides a mock function for the type MockStore
-func (_mock *MockStore) UseRecoveryCode(ctx context.Context, subject string, hash []byte) (bool, error) {
-	ret := _mock.Called(ctx, subject, hash)
-
-	if len(ret) == 0 {
-		panic("no return value specified for UseRecoveryCode")
-	}
-
-	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte) (bool, error)); ok {
-		return returnFunc(ctx, subject, hash)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte) bool); ok {
-		r0 = returnFunc(ctx, subject, hash)
-	} else {
-		r0 = ret.Get(0).(bool)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []byte) error); ok {
-		r1 = returnFunc(ctx, subject, hash)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockStore_UseRecoveryCode_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UseRecoveryCode'
-type MockStore_UseRecoveryCode_Call struct {
-	*mock.Call
-}
-
-// UseRecoveryCode is a helper method to define mock.On call
-//   - ctx context.Context
-//   - subject string
-//   - hash []byte
-func (_e *MockStore_Expecter) UseRecoveryCode(ctx any, subject any, hash any) *MockStore_UseRecoveryCode_Call {
-	return &MockStore_UseRecoveryCode_Call{Call: _e.mock.On("UseRecoveryCode", ctx, subject, hash)}
-}
-
-func (_c *MockStore_UseRecoveryCode_Call) Run(run func(ctx context.Context, subject string, hash []byte)) *MockStore_UseRecoveryCode_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 []byte
-		if args[2] != nil {
-			arg2 = args[2].([]byte)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockStore_UseRecoveryCode_Call) Return(b bool, err error) *MockStore_UseRecoveryCode_Call {
-	_c.Call.Return(b, err)
-	return _c
-}
-
-func (_c *MockStore_UseRecoveryCode_Call) RunAndReturn(run func(ctx context.Context, subject string, hash []byte) (bool, error)) *MockStore_UseRecoveryCode_Call {
 	_c.Call.Return(run)
 	return _c
 }

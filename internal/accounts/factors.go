@@ -42,10 +42,10 @@ type Factors interface {
 	//
 	// Returns:
 	//   - []secret.Secret: the new codes.
-	//   - error: [factors.ErrNoApp], or a failed query or statement.
+	//   - error: [factors.ErrNoFactor], or a failed query or statement.
 	NewRecoveryCodes(ctx context.Context, subject string) ([]secret.Secret, error)
 
-	// Remove deletes an account's app and recovery codes.
+	// Remove deletes an account's app, passkeys, and recovery codes.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -55,6 +55,18 @@ type Factors interface {
 	// Returns:
 	//   - error: a failed statement.
 	Remove(ctx context.Context, actor, subject string) error
+
+	// RemoveApp deletes an account's app. The recovery codes go too once the
+	// account has no passkey.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: who removes it.
+	//   - subject: the account's user.
+	//
+	// Returns:
+	//   - error: a failed statement.
+	RemoveApp(ctx context.Context, actor, subject string) error
 
 	// Status returns what second factors an account has.
 	//
@@ -198,8 +210,9 @@ func (s *Service) NextStep(ctx context.Context, subject string) (Step, error) {
 	return StepDone, nil
 }
 
-// RemoveApp removes a user's own authenticator app and recovery codes. It
-// checks a code from the app or a recovery code first.
+// RemoveApp removes a user's own authenticator app. Their recovery codes go
+// too once they have no passkey. It checks a code from the app or a recovery
+// code first.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -215,7 +228,7 @@ func (s *Service) RemoveApp(ctx context.Context, subject, code string) error {
 		return err
 	}
 
-	return wrap(s.factors.Remove(ctx, subject, subject))
+	return wrap(s.factors.RemoveApp(ctx, subject, subject))
 }
 
 // RemoveUserApp removes another user's authenticator app and recovery

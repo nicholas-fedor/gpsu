@@ -37,6 +37,13 @@ type Snapshot struct {
 	// RecoveryCodes are every unused recovery code's hash.
 	RecoveryCodes []RecoveryCode
 
+	// Passkeys are every local account's passkeys with their encrypted
+	// credentials.
+	Passkeys []Passkey
+
+	// PasskeyHandles are every local account's WebAuthn user handle.
+	PasskeyHandles []PasskeyHandle
+
 	// Preferences are each user's preferences.
 	Preferences []Preference
 
@@ -119,8 +126,8 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	snapshot := Snapshot{
-		Users: nil, Accounts: nil, TOTPFactors: nil, RecoveryCodes: nil, Preferences: nil, Settings: nil, Themes: nil,
-		Dashboards: nil, Tokens: nil, Curves: nil, Inventory: nil,
+		Users: nil, Accounts: nil, TOTPFactors: nil, RecoveryCodes: nil, Passkeys: nil, PasskeyHandles: nil,
+		Preferences: nil, Settings: nil, Themes: nil, Dashboards: nil, Tokens: nil, Curves: nil, Inventory: nil,
 	}
 	reads := []func(context.Context, *sql.Tx, *Snapshot) error{
 		readUsers, readAccounts, readPreferences, readSettings, readThemes, readDashboards, readTokens, readCurves,
@@ -131,6 +138,10 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	// migration adds are not there yet.
 	if s.schema >= secondFactorsSchema {
 		reads = append(reads, readSecondFactors)
+	}
+
+	if s.schema >= passkeysSchema {
+		reads = append(reads, readPasskeys)
 	}
 
 	for _, read := range reads {
@@ -493,6 +504,11 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 		return err
 	}
 
+	err = s.restorePasskeys(ctx, tx, snapshot)
+	if err != nil {
+		return err
+	}
+
 	for _, preference := range snapshot.Preferences {
 		err := s.exec(ctx, tx, `INSERT INTO preferences (subject, value, updated_ms)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
@@ -578,6 +594,84 @@ func (s *Store) restoreSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *
 	}
 
 	return nil
+}
+
+// restorePasskeys puts back each account's WebAuthn user handle and
+// passkeys. An account the store lacks gets none.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the state to restore.
+//
+// Returns:
+//   - error: a failed statement.
+func (s *Store) restorePasskeys(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	for _, handle := range snapshot.PasskeyHandles {
+		err := s.exec(ctx, tx, `INSERT INTO passkey_handles (subject, handle)
+			SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
+			ON CONFLICT (subject) DO UPDATE SET handle = excluded.handle`, handle.Subject, handle.Handle)
+		if err != nil {
+			return err
+		}
+	}
+
+	for i := range snapshot.Passkeys {
+		passkey := &snapshot.Passkeys[i]
+
+		err := s.exec(ctx, tx, `INSERT INTO passkeys (`+passkeyColumns+`)
+			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $2)
+			ON CONFLICT (id) DO UPDATE SET subject = excluded.subject, name = excluded.name,
+				key_id = excluded.key_id, sealed_credential = excluded.sealed_credential,
+				created_ms = excluded.created_ms, last_used_ms = excluded.last_used_ms`,
+			passkey.ID, passkey.Subject, passkey.Name, passkey.KeyID, passkey.SealedCredential,
+			passkey.Created.UnixMilli(), unixMilliOrZero(passkey.LastUsed))
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// readPasskeys reads every WebAuthn user handle and passkey into a
+// snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - snapshot: the snapshot.
+//
+// Returns:
+//   - error: a failed query.
+func readPasskeys(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := readRows(ctx, tx, "SELECT subject, handle FROM passkey_handles ORDER BY subject", func(row *sql.Rows) error {
+		var handle PasskeyHandle
+
+		err := row.Scan(&handle.Subject, &handle.Handle)
+		if err != nil {
+			return fmt.Errorf("passkey handle: %w", err)
+		}
+
+		snapshot.PasskeyHandles = append(snapshot.PasskeyHandles, handle)
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	return readRows(ctx, tx, "SELECT "+passkeyColumns+" FROM passkeys ORDER BY subject, created_ms, id",
+		func(row *sql.Rows) error {
+			passkey, err := scanPasskey(row)
+			if err != nil {
+				return fmt.Errorf("passkey: %w", err)
+			}
+
+			snapshot.Passkeys = append(snapshot.Passkeys, passkey)
+
+			return nil
+		})
 }
 
 // readSecondFactors reads every authenticator app and recovery code into a
@@ -753,16 +847,17 @@ func readPreferences(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error 
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the database or a transaction.
-//   - query: a query that takes no arguments.
+//   - query: the query, already in the dialect's placeholders.
 //   - read: reads one row.
+//   - args: the query's arguments.
 //
 // Returns:
 //   - error: a failed query or read.
 func readRows(ctx context.Context, tx interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, query string, read func(*sql.Rows) error,
+}, query string, read func(*sql.Rows) error, args ...any,
 ) error {
-	rows, err := tx.QueryContext(ctx, query)
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("query: %w", err)
 	}

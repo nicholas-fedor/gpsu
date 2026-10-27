@@ -55,7 +55,8 @@ func newFactorFixture(t *testing.T) *fixture {
 		require.NoError(t, err)
 
 		seconds := factors.New(factors.Config{
-			Store: database, Audit: database, Keys: seal.NewKeyring(key), Log: discard{}, Now: time.Now,
+			Store: database, Codes: database, Passkeys: database, Audit: database, Keys: seal.NewKeyring(key),
+			Site: nil, Log: discard{}, Now: time.Now,
 		})
 
 		local, err := accounts.New(&accounts.Config{

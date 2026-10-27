@@ -37,8 +37,12 @@ func testFile() File {
 				Created: at, Confirmed: at, Subject: "local:riley", KeyID: "k1", SealedSecret: []byte{3}, LastStep: 9,
 			}},
 			RecoveryCodes: []store.RecoveryCode{{Created: at, Subject: "local:riley", Hash: []byte{4}}},
-			Preferences:   []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
-			Settings:      []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
+			Passkeys: []store.Passkey{{
+				Created: at, Subject: "local:riley", Name: "Laptop", KeyID: "k1", ID: []byte{5}, SealedCredential: []byte{6},
+			}},
+			PasskeyHandles: []store.PasskeyHandle{{Subject: "local:riley", Handle: []byte{7}}},
+			Preferences:    []store.Preference{{Updated: at, Subject: "nick", Value: `{"theme":"dark"}`}},
+			Settings:       []store.Setting{{Updated: at, Name: "access", Value: "{}", UpdatedBy: "nick"}},
 			Themes: []store.Theme{{
 				Created: at, Updated: at, ID: "ops-night", Name: "Ops Night", Source: "added", Document: "{}",
 				CreatedBy: "nick", UpdatedBy: "nick",

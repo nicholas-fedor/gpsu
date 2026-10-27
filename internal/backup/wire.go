@@ -28,6 +28,14 @@ type wire struct {
 	// before gpsu kept them has none.
 	RecoveryCodes []wireRecoveryCode `json:"recoveryCodes,omitempty"`
 
+	// Passkeys are every local account's passkeys with their encrypted
+	// credentials. A backup made before gpsu kept them has none.
+	Passkeys []wirePasskey `json:"passkeys,omitempty"`
+
+	// PasskeyHandles are every local account's WebAuthn user handle. A
+	// backup made before gpsu kept them has none.
+	PasskeyHandles []wirePasskeyHandle `json:"passkeyHandles,omitempty"`
+
 	// Preferences are each user's preferences.
 	Preferences []wirePreference `json:"preferences"`
 
@@ -267,6 +275,39 @@ type wireTOTP struct {
 	LastStep uint64 `json:"lastStep"`
 }
 
+// wirePasskey is one passkey in a backup file.
+type wirePasskey struct {
+	// Created is when it was added.
+	Created time.Time `json:"created"`
+
+	// LastUsed is when it last signed in, or the zero time.
+	LastUsed time.Time `json:"lastUsed"`
+
+	// Subject is the account's user.
+	Subject string `json:"subject"`
+
+	// Name is what the user calls it.
+	Name string `json:"name"`
+
+	// KeyID names the seal key that encrypted the credential.
+	KeyID string `json:"keyID"` //nolint:tagliatelle // "ID" is an initialism.
+
+	// ID is the credential ID.
+	ID []byte `json:"id"`
+
+	// SealedCredential is the encrypted credential record.
+	SealedCredential []byte `json:"sealedCredential"`
+}
+
+// wirePasskeyHandle is one account's WebAuthn user handle in a backup file.
+type wirePasskeyHandle struct {
+	// Subject is the account's user.
+	Subject string `json:"subject"`
+
+	// Handle is the user handle.
+	Handle []byte `json:"handle"`
+}
+
 // wireRecoveryCode is one unused recovery code's hash in a backup file.
 type wireRecoveryCode struct {
 	// Created is when it was made.
@@ -347,6 +388,9 @@ func wireOf(file *File) wire {
 		TOTPFactors: convert(state.TOTPFactors, func(factor store.TOTPFactor) wireTOTP { return wireTOTP(factor) }),
 		RecoveryCodes: convert(state.RecoveryCodes,
 			func(code store.RecoveryCode) wireRecoveryCode { return wireRecoveryCode(code) }),
+		Passkeys: convert(state.Passkeys, func(passkey store.Passkey) wirePasskey { return wirePasskey(passkey) }),
+		PasskeyHandles: convert(state.PasskeyHandles,
+			func(handle store.PasskeyHandle) wirePasskeyHandle { return wirePasskeyHandle(handle) }),
 		Preferences: convert(state.Preferences, func(p store.Preference) wirePreference { return wirePreference(p) }),
 		Settings:    convert(state.Settings, func(setting store.Setting) wireSetting { return wireSetting(setting) }),
 		Themes:      convert(state.Themes, func(theme store.Theme) wireTheme { return wireTheme(theme) }),
@@ -391,6 +435,9 @@ func (w *wire) snapshot() store.Snapshot {
 		TOTPFactors: convert(w.TOTPFactors, func(factor wireTOTP) store.TOTPFactor { return store.TOTPFactor(factor) }),
 		RecoveryCodes: convert(w.RecoveryCodes,
 			func(code wireRecoveryCode) store.RecoveryCode { return store.RecoveryCode(code) }),
+		Passkeys: convert(w.Passkeys, func(passkey wirePasskey) store.Passkey { return store.Passkey(passkey) }),
+		PasskeyHandles: convert(w.PasskeyHandles,
+			func(handle wirePasskeyHandle) store.PasskeyHandle { return store.PasskeyHandle(handle) }),
 		Preferences: convert(w.Preferences, func(p wirePreference) store.Preference { return store.Preference(p) }),
 		Settings:    convert(w.Settings, func(setting wireSetting) store.Setting { return store.Setting(setting) }),
 		Themes:      convert(w.Themes, func(theme wireTheme) store.Theme { return store.Theme(theme) }),

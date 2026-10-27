@@ -54,7 +54,7 @@ func TestSignIns(t *testing.T) {
 
 	daemon := New(logger{})
 
-	none, err := daemon.signIns(t.Context(), nil, openStore(t), nil)
+	none, err := daemon.signIns(t.Context(), &config.API{Local: nil}, openStore(t), nil)
 	require.NoError(t, err)
 	assert.NotNil(t, none.local, "local sign-in is always on")
 	assert.NotNil(t, none.limits)
@@ -63,9 +63,9 @@ func TestSignIns(t *testing.T) {
 
 	keep := openStore(t)
 
-	parts, err := daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	parts, err := daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: localHash},
-	}}, keep, nil)
+	}}}, keep, nil)
 	require.NoError(t, err)
 	require.NotNil(t, parts.local)
 	assert.True(t, parts.local.Known(t.Context(), "admin"))
@@ -82,21 +82,21 @@ func TestSignIns(t *testing.T) {
 
 	empty := openStore(t)
 
-	_, err = daemon.signIns(t.Context(), nil, empty, nil)
+	_, err = daemon.signIns(t.Context(), &config.API{Local: nil}, empty, nil)
 	require.NoError(t, err)
 
-	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	_, err = daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "late", Role: auth.RoleAdmin, Hash: localHash},
-	}}, empty, nil)
+	}}}, empty, nil)
 	require.NoError(t, err)
 
 	_, found, err := empty.Account(t.Context(), "late")
 	require.NoError(t, err)
 	assert.False(t, found, "the first start recorded the import without accounts")
 
-	_, err = daemon.signIns(t.Context(), &config.Local{Users: []config.LocalUser{
+	_, err = daemon.signIns(t.Context(), &config.API{Local: &config.Local{Users: []config.LocalUser{
 		{HashRef: nil, Username: "admin", Role: auth.RoleAdmin, Hash: "calvin"},
-	}}, openStore(t), nil)
+	}}}, openStore(t), nil)
 	require.ErrorIs(t, err, password.ErrMalformed)
 	assert.Contains(t, err.Error(), "admin")
 }

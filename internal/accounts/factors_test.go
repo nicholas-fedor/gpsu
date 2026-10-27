@@ -157,7 +157,7 @@ func TestCodeGuardedChanges(t *testing.T) {
 	seconds.EXPECT().Verify(mock.Anything, "local:admin", "000000").Return("", factors.ErrCode)
 	seconds.EXPECT().Verify(mock.Anything, "local:admin", "123456").Return(factors.UsedApp, nil)
 	seconds.EXPECT().NewRecoveryCodes(mock.Anything, "local:admin").Return([]secret.Secret{"A2Z6M-HJ7KD"}, nil).Once()
-	seconds.EXPECT().Remove(mock.Anything, "local:admin", "local:admin").Return(nil).Once()
+	seconds.EXPECT().RemoveApp(mock.Anything, "local:admin", "local:admin").Return(nil).Once()
 
 	service.factors = seconds
 

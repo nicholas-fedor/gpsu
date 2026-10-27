@@ -95,7 +95,7 @@ func (s *Service) openSite(
 		return nil, nil //nolint:nilnil // No API is configured, and that is not a failure.
 	}
 
-	parts, err := s.signIns(ctx, cfg.API.Local, past.store, held.keys)
+	parts, err := s.signIns(ctx, cfg.API, past.store, held.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -252,22 +252,23 @@ func (s *Service) statusOf(
 }
 
 // signIns sets up signing in. It applies the sign-in limits. It encrypts
-// the authenticator apps' secrets again after the seal key changed. It sets
-// up local sign-in and makes sure gpsu has an owner. Local sign-in is always
+// the second factors' secrets again after the seal key changed. It sets up
+// local sign-in and makes sure gpsu has an owner. Local sign-in is always
 // on. The owner signs in with a local password.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - local: the configuration file's accounts, or nil for none.
+//   - api: the API's settings: the configuration file's accounts and the URL
+//     passkeys belong to.
 //   - keep: the store that keeps the accounts and the limits.
-//   - keys: encrypt the authenticator apps' secrets, or are nil without a
-//     seal key.
+//   - keys: encrypt the second factors' secrets, or are nil without a seal
+//     key.
 //
 // Returns:
 //   - signInParts: the services that sign users in.
 //   - error: a failed import, or a failed query or statement.
 func (s *Service) signIns(
-	ctx context.Context, local *config.Local, keep *store.Store, keys *seal.Keyring,
+	ctx context.Context, api *config.API, keep *store.Store, keys *seal.Keyring,
 ) (signInParts, error) {
 	limits := signin.New(signin.Config{Store: keep, Log: s.log, Now: s.now})
 
@@ -276,16 +277,19 @@ func (s *Service) signIns(
 		return signInParts{}, fmt.Errorf("apply the sign-in limits: %w", err)
 	}
 
-	err = s.importAccounts(ctx, local, keep)
+	err = s.importAccounts(ctx, api.Local, keep)
 	if err != nil {
 		return signInParts{}, err
 	}
 
-	seconds := factors.New(factors.Config{Store: keep, Audit: keep, Keys: keys, Log: s.log, Now: s.now})
+	seconds := factors.New(factors.Config{
+		Store: keep, Codes: keep, Passkeys: keep, Audit: keep, Keys: keys, Site: api.PublicURL, Log: s.log,
+		Now: s.now,
+	})
 
 	err = seconds.Start(ctx)
 	if err != nil {
-		return signInParts{}, fmt.Errorf("encrypt authenticator apps with the current seal key: %w", err)
+		return signInParts{}, fmt.Errorf("encrypt second factors with the current seal key: %w", err)
 	}
 
 	passwords, err := accounts.New(&accounts.Config{

@@ -300,6 +300,69 @@ func (_c *MockFactors_Remove_Call) RunAndReturn(run func(ctx context.Context, ac
 	return _c
 }
 
+// RemoveApp provides a mock function for the type MockFactors
+func (_mock *MockFactors) RemoveApp(ctx context.Context, actor string, subject string) error {
+	ret := _mock.Called(ctx, actor, subject)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveApp")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, subject)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFactors_RemoveApp_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveApp'
+type MockFactors_RemoveApp_Call struct {
+	*mock.Call
+}
+
+// RemoveApp is a helper method to define mock.On call
+//   - ctx context.Context
+//   - actor string
+//   - subject string
+func (_e *MockFactors_Expecter) RemoveApp(ctx any, actor any, subject any) *MockFactors_RemoveApp_Call {
+	return &MockFactors_RemoveApp_Call{Call: _e.mock.On("RemoveApp", ctx, actor, subject)}
+}
+
+func (_c *MockFactors_RemoveApp_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockFactors_RemoveApp_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFactors_RemoveApp_Call) Return(err error) *MockFactors_RemoveApp_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFactors_RemoveApp_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockFactors_RemoveApp_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Status provides a mock function for the type MockFactors
 func (_mock *MockFactors) Status(ctx context.Context, subject string) (factors.Status, error) {
 	ret := _mock.Called(ctx, subject)

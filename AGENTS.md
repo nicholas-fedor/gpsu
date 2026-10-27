@@ -130,7 +130,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/provider` keeps the identity provider in the database. That covers its OpenID Connect clients and the groups mapped to each role. Each change reaches sign-in at once through `auth.Live`. A new issuer or a removed provider signs out the provider's users.
 - `internal/signin` keeps the limits on signing in. It decides when a browser login ends and how long a username waits after failed sign-ins. `users` and `accounts` apply them. The web server's session timeouts are only the highest values an admin may set.
 - `internal/totp` makes and checks TOTP codes to RFC 6238 on the standard library.
-- `internal/factors` keeps the second factors of local accounts. That is an authenticator app and its one-time recovery codes. The app's secret is encrypted with the seal key.
+- `internal/factors` keeps the second factors of local accounts. That is an authenticator app, passkeys, and one-time recovery codes. The app's secret and each passkey's credential are encrypted with the seal key. It runs the passkeys' WebAuthn ceremonies through go-webauthn.
 - `internal/password` hashes and verifies passwords with Argon2id. It also reads a password for `gpsu password hash`.
 - `internal/accounts` signs users in to local accounts with a password. It needs no identity provider. It decides when a sign-in needs a second factor and checks its code. It slows usernames that keep failing passwords or codes.
 - `internal/color` holds sRGB colors. It measures WCAG 2.2 contrast. It mixes colors and changes their lightness in OKLab.
