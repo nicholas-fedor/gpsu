@@ -58,7 +58,7 @@ func TestServeResolve(t *testing.T) {
 	assert.Equal(t, ":9100", serve.MetricsListen)
 	assert.Equal(t, config.DefaultAPIListen, serve.API.Listen)
 	assert.False(t, serve.Profiling.API)
-	assert.False(t, serve.Observe)
+	assert.False(t, serve.Passive)
 
 	serve, err = resolveServe(t, []string{
 		"--metrics-listen", ":9200", "--listen", ":8081", "--pprof-api", "--public-url", "https://other.example",
@@ -70,13 +70,13 @@ func TestServeResolve(t *testing.T) {
 	assert.Equal(t, "https://other.example", serve.API.PublicURL.String())
 }
 
-// TestServeResolveObserve covers --observe for every server.
-func TestServeResolveObserve(t *testing.T) {
+// TestServeResolvePassive covers --passive for every server.
+func TestServeResolvePassive(t *testing.T) {
 	t.Parallel()
 
-	serve, err := resolveServe(t, []string{"--observe"}, map[string]string{"GPSU_PUBLIC_URL": "https://gpsu.example"})
+	serve, err := resolveServe(t, []string{"--passive"}, map[string]string{"GPSU_PUBLIC_URL": "https://gpsu.example"})
 	require.NoError(t, err)
-	assert.True(t, serve.Observe)
+	assert.True(t, serve.Passive)
 }
 
 // TestServeResolveInvalid covers a startup setting that does not resolve. It

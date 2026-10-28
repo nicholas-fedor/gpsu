@@ -23,7 +23,7 @@ task docs           # regenerate the CLI reference under docs/content/usage/cli-
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
 task changelog      # regenerate CHANGELOG.md with git-cliff
-task dev:up         # gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana
+task dev:up         # gpsu in passive mode beside Alloy, Loki, Prometheus, and Grafana
 task dev:down       # stop that stack and keep its data
 ```
 
@@ -79,6 +79,8 @@ Use one word for each concept:
 | The iDRAC running the fans | iDRAC auto | the iDRAC has the fans |
 | Giving the fans to the iDRAC | Hand off to iDRAC, handoff | hand-off, handback, hand to iDRAC |
 | What runs a server's fans in gpsu | fan control | controller, control loop |
+| Fan control that sends fan commands | active mode, Active | Controls, controlling |
+| Fan control that reads and records but sends no fan command | passive mode, Passive | observe, Observes, observe only |
 | One read of a server | reading | tick |
 | A password gpsu stores | encrypted with the seal key | sealed |
 | The template's curve | template curve | configured curve |

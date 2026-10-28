@@ -94,7 +94,7 @@ func controlled(t *testing.T) (*control.Controller, *fakebmc.Server, *titles) {
 			ReassertEvery: time.Minute, HandoffHold: 2 * time.Minute, MinPercent: 10, MaxPercent: 100,
 			MaxFallPerMinute: 30, ReturnMargin: 3,
 		},
-		Observe: false,
+		Passive: false,
 	}, session{Server: bmc}, discard{}, notify.NewWatch(sent, func(string) string { return "" }))
 	require.NoError(t, err)
 

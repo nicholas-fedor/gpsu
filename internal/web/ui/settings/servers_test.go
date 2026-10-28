@@ -35,7 +35,7 @@ func TestServersPage(t *testing.T) {
 				State: "Stopped", Problem: "no password", Tone: ui.ToneWarn,
 			},
 			{
-				Name: "r730xd", Host: "idrac.example", Template: "quiet", Password: "Seal key", State: "Controls",
+				Name: "r730xd", Host: "idrac.example", Template: "quiet", Password: "Seal key", State: "Active",
 				Tone: ui.ToneNormal, Running: true,
 			},
 		},
@@ -85,6 +85,7 @@ func TestServerPage(t *testing.T) {
 	for _, part := range []string{
 		`action="/settings/servers"`, `name="name"`, "Choose a template", "Minimum fan speed",
 		`value="administrator" checked`, "Encrypted with the seal key.", `name="sensors" value="keep"`,
+		`name="mode" value="active" checked`, "Fan control mode",
 		"Add server",
 	} {
 		assert.Contains(t, added, part)

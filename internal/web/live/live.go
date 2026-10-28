@@ -39,8 +39,8 @@ type Server struct {
 	// IntervalSeconds is the time between control ticks.
 	IntervalSeconds float64 `json:"intervalSeconds"`
 
-	// Observe reports a server whose fans gpsu never commands.
-	Observe bool `json:"observe"`
+	// Passive reports a server whose fans gpsu never commands.
+	Passive bool `json:"passive"`
 }
 
 // subscriberBuffer is how many samples wait for a slow event stream before

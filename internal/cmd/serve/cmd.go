@@ -45,14 +45,14 @@ Each startup setting comes from its flag, then its GPSU_ environment
 variable, then its default. Every other setting lives in gpsu's database.
 Admins change it in the web UI, the API, or the command line.
 
-With --observe or a server set to observe, gpsu decides and records fan
+With --passive or a server set to passive, gpsu decides and records fan
 speeds without sending any fan command. It can then run beside another fan
 controller for comparison.`,
 		Example: `# Run with the settings in the environment.
 GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_SEAL_KEY_FILE=/run/secrets/seal-key gpsu serve
 
 # Run beside another fan controller without touching any fan.
-gpsu serve --public-url http://127.0.0.1:8080 --observe`,
+gpsu serve --public-url http://127.0.0.1:8080 --passive`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			cfg, err := serveFlags.Resolve(lookupEnv, readFile)

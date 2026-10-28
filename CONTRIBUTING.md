@@ -204,7 +204,7 @@ Follow these rules for documentation:
 
 ## Running gpsu locally
 
-The development stack runs gpsu in Docker in observe mode. Grafana, Prometheus, Loki, and Alloy run beside it.
+The development stack runs gpsu in Docker in passive mode. Grafana, Prometheus, Loki, and Alloy run beside it.
 
 Alloy ships gpsu's logs to Loki. Prometheus scrapes its metrics. Grafana shows both.
 
@@ -237,16 +237,16 @@ Open the web UI at `127.0.0.1`, not `localhost`. A form sent from `localhost` fa
 
 `task dev:logs` follows gpsu's logs. `task dev:down` stops the stack and keeps its data.
 
-The stack starts with no servers. To observe a real server, sign in as the owner and create an API token on **My account**. Then add the server from a terminal:
+The stack starts with no servers. To watch a real server in passive mode, sign in as the owner and create an API token on **My account**. Then add the server from a terminal:
 
 ```bash
 export GPSU_SERVER=http://127.0.0.1:8080 GPSU_TOKEN=gpsu_...
 go run . server add r730xd \
   --host idrac.example --username gpsu \
-  --template balanced --privilege user --observe
+  --template balanced --privilege user --passive
 ```
 
-The stack sends no fan commands. `--observe` also saves observe mode in the server's own settings. The iDRAC keeps running the server's fans.
+The stack sends no fan commands. `--passive` also saves passive mode in the server's own settings. The iDRAC keeps running the server's fans.
 
 ## Commits and pull requests
 

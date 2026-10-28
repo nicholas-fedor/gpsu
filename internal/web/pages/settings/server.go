@@ -286,7 +286,7 @@ func blankForm() settingsUI.ServerForm {
 		CipherSuites: "", Timeout: "", Template: "", Hysteresis: "",
 		Interval: "", SensorText: defaultSensorText, Defaults: settingsUI.ServerDefaults{},
 		Tabs: nil, Templates: nil, Privileges: nil, Limits: hardLimitsOf(&config.LimitOverrides{}), Sensors: nil,
-		New: false, Sealed: false, Observe: false, Running: false, ResetSensors: false,
+		New: false, Sealed: false, Passive: false, Running: false, ResetSensors: false,
 	}
 }
 
@@ -322,7 +322,7 @@ func postedForm(c fiber.Ctx, form *settingsUI.ServerForm) {
 	form.PasswordVault, form.Privilege = c.FormValue("passwordVault"), c.FormValue("privilege")
 	form.CipherSuites, form.Timeout = c.FormValue("cipherSuites"), c.FormValue("timeout")
 	form.Template, form.Hysteresis = c.FormValue("template"), c.FormValue("hysteresis")
-	form.Interval, form.Observe = c.FormValue("interval"), c.FormValue("observe") == "on"
+	form.Interval, form.Passive = c.FormValue("interval"), c.FormValue("mode") == "passive"
 	form.PCIeCooling = c.FormValue("pcieCooling")
 
 	for i := range form.Limits {
@@ -394,7 +394,7 @@ func storedForm(server *inventory.Server) settingsUI.ServerForm {
 	form := savedForm(settings.Name)
 
 	form.Host, form.Username, form.Template = settings.Host, settings.Username, settings.Template
-	form.Privilege, form.Observe = strings.ToLower(settings.Privilege), settings.Observe
+	form.Privilege, form.Passive = strings.ToLower(settings.Privilege), settings.Passive
 	form.PCIeCooling = settings.PCIeCooling
 
 	if server.PCIeCooling != nil {

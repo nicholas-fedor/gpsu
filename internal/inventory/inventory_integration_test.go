@@ -273,7 +273,7 @@ func reopen(database *store.Store, keys *seal.Keyring) *harness {
 	return &harness{
 		database: database, fleet: running,
 		stock: inventory.New(inventory.Config{
-			Store: database, Fleet: running, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Observe: false,
+			Store: database, Fleet: running, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Passive: false,
 		}),
 	}
 }
@@ -289,7 +289,7 @@ func settings(name string) config.Server {
 	return config.Server{
 		Limits: config.LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil,
 		PasswordVault: nil, Name: name, Host: name + ".example", Username: "gpsu", Template: control.TemplateQuiet,
-		Privilege: "", CipherSuites: nil, Observe: false,
+		Privilege: "", CipherSuites: nil, Passive: false,
 	}
 }
 
@@ -348,12 +348,12 @@ func TestInventoryLifecycle(t *testing.T) {
 	assert.NotContains(t, row.Settings, "calvin")
 
 	changed := settings("r730xd")
-	changed.Hysteresis, changed.Observe = new(1.0), true
+	changed.Hysteresis, changed.Passive = new(1.0), true
 
 	updated, err := h.stock.Update(t.Context(), admin, "r730xd", &inventory.Change{Password: "", Settings: changed})
 	require.NoError(t, err)
 	assert.Equal(t, "r730xd", updated.Settings.Name)
-	assert.True(t, h.fleet.spec("r730xd").Control.Observe)
+	assert.True(t, h.fleet.spec("r730xd").Control.Passive)
 	assert.InDelta(t, 1, h.fleet.spec("r730xd").Control.Policy.Hysteresis, 0)
 	assert.Equal(t, secret.Secret("calvin"), password(t, h.fleet.spec("r730xd")), "the sealed password stays")
 
@@ -387,7 +387,7 @@ func TestInventoryLifecycle(t *testing.T) {
 
 	assert.Equal(t, []string{
 		"server-add: Added at r730xd.example on the quiet template",
-		"server-change: Changed hysteresis, observe",
+		"server-change: Changed hysteresis, passive",
 		"server-change: Changed password",
 		"server-remove: Removed",
 	}, details)
@@ -510,34 +510,34 @@ func TestInventoryRefuses(t *testing.T) {
 	}
 }
 
-// TestInventoryObservesAll covers gpsu run with --observe. Every server
-// runs in observe mode. A server stored then must still hold without it. A
-// session below administrator therefore needs observe mode in its own
+// TestInventoryAllPassive covers gpsu run with --passive. Every server
+// runs in passive mode. A server stored then must still hold without it. A
+// session below administrator therefore needs passive mode in its own
 // settings.
-func TestInventoryObservesAll(t *testing.T) {
+func TestInventoryAllPassive(t *testing.T) {
 	t.Parallel()
 
-	observing := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
-	observing.stock = inventory.New(inventory.Config{
-		Store: observing.database, Fleet: observing.fleet, Keys: seal.NewKeyring(keyOf(t, "a")), Secrets: nil,
-		Log: logger{}, Now: time.Now, Observe: true,
+	passive := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	passive.stock = inventory.New(inventory.Config{
+		Store: passive.database, Fleet: passive.fleet, Keys: seal.NewKeyring(keyOf(t, "a")), Secrets: nil,
+		Log: logger{}, Now: time.Now, Passive: true,
 	})
 
 	reader := settings("r730xd")
 	reader.Privilege = "user"
 
-	_, err := observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
+	_, err := passive.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
 	require.ErrorIs(t, err, inventory.ErrInvalid)
 
-	reader.Observe = true
+	reader.Passive = true
 
-	_, err = observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
+	_, err = passive.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: reader})
 	require.NoError(t, err)
 
 	added := settings("r720")
-	_, err = observing.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: added})
+	_, err = passive.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: added})
 	require.NoError(t, err)
-	assert.True(t, observing.fleet.spec("r720").Control.Observe, "--observe reaches every server")
+	assert.True(t, passive.fleet.spec("r720").Control.Passive, "--passive reaches every server")
 }
 
 // TestInventoryWithoutKey covers gpsu without a seal key. A typed password
@@ -600,7 +600,7 @@ func TestInventorySync(t *testing.T) {
 	r740, err := h.database.Server(t.Context(), "r740")
 	require.NoError(t, err)
 
-	r740.Settings, r740.Updated = strings.Replace(r740.Settings, `"observe":false`, `"observe":true`, 1),
+	r740.Settings, r740.Updated = strings.Replace(r740.Settings, `"passive":false`, `"passive":true`, 1),
 		r740.Updated.Add(time.Minute)
 	require.NoError(t, h.database.UpdateServer(t.Context(), &r740))
 
@@ -609,7 +609,7 @@ func TestInventorySync(t *testing.T) {
 
 	assert.Equal(t, []string{"r730xd", "r740", "r750"}, h.fleet.Names())
 	assert.Equal(t, []string{"remove r720", "replace r740", "add r750"}, h.fleet.calls)
-	assert.True(t, h.fleet.spec("r740").Control.Observe)
+	assert.True(t, h.fleet.spec("r740").Control.Passive)
 
 	h.fleet.calls = nil
 	h.stock.Forget()

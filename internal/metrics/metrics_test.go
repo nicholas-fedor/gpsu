@@ -44,7 +44,7 @@ func manualSample() control.Sample {
 		Readings: control.Readings{},
 		Mode:     control.ModeManual,
 		Sent:     true,
-		Observe:  false,
+		Passive:  false,
 	}
 }
 
@@ -100,7 +100,7 @@ func TestRecordHandoff(t *testing.T) {
 		Time: time.Unix(1010, 0), ReadErr: errRead, SendErr: nil, Power: nil, Fans: nil, Temperatures: nil,
 		Command:  control.Command{Reason: control.ReasonReadFailed, Mode: control.ModeAuto, Percent: 0, Send: true},
 		Decision: control.Decision{}, Readings: control.Readings{}, Mode: control.ModeAuto, Sent: true,
-		Observe: false,
+		Passive: false,
 	}
 	recorder.Record("r730xd", &failed)
 	recorder.Record("r730xd", &failed)
@@ -132,14 +132,14 @@ func TestRecordDropsMissing(t *testing.T) {
 
 	sample := manualSample()
 	sample.Temperatures, sample.Fans, sample.Power = sample.Temperatures[:1], nil, nil
-	sample.SendErr, sample.Sent, sample.Observe = errRead, false, true
+	sample.SendErr, sample.Sent, sample.Passive = errRead, false, true
 	recorder.Record("r730xd", &sample)
 
 	assert.Equal(t, 1, testutil.CollectAndCount(recorder.temperature))
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.fanRPM))
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.powerWatts))
 	assert.InDelta(t, 1, testutil.ToFloat64(recorder.sendErrors.WithLabelValues("r730xd")), 0)
-	assert.InDelta(t, 1, testutil.ToFloat64(recorder.observe.WithLabelValues("r730xd")), 0)
+	assert.InDelta(t, 1, testutil.ToFloat64(recorder.passive.WithLabelValues("r730xd")), 0)
 }
 
 // TestHandler covers serving the registry in the text format.

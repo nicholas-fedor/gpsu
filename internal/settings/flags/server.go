@@ -30,8 +30,8 @@ type Server struct {
 	// CPUSensors are the --cpu-sensor values.
 	CPUSensors []string
 
-	// Observe is the --observe value.
-	Observe bool
+	// Passive is the --passive value.
+	Passive bool
 
 	// DefaultSensors is the --default-sensors value.
 	DefaultSensors bool
@@ -40,7 +40,7 @@ type Server struct {
 	NewPassword bool
 }
 
-// Server flag names. The host, username, timeout, cipher-suites, and observe
+// Server flag names. The host, username, timeout, cipher-suites, and passive
 // flags share their names with the probe and serve commands' flags.
 const (
 	// FlagTemplate is the policy the server starts from.
@@ -147,7 +147,7 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 
 	set.StringArrayVar(&s.CPUSensors, FlagCPUSensor, nil,
 		"a CPU sensor selector such as entity=3. Repeat it for several. They replace the CPU selectors")
-	set.BoolVar(&s.Observe, FlagObserve, false, "decide and record fan speeds without sending any fan command")
+	set.BoolVar(&s.Passive, FlagPassive, false, "decide and record fan speeds without sending any fan command")
 	set.BoolVar(&s.DefaultSensors, FlagDefaultSensors, false, "return every sensor selector to its default first")
 }
 
@@ -227,8 +227,8 @@ func (s *Server) edits() (serverClient.Edits, error) {
 		}
 	}
 
-	if s.changed(FlagObserve) {
-		edits.Observe = &s.Observe
+	if s.changed(FlagPassive) {
+		edits.Passive = &s.Passive
 	}
 
 	if s.changed(FlagPCIeCooling) {

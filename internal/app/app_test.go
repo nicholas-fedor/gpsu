@@ -277,7 +277,7 @@ func storeServer(t *testing.T, path string, keyMaterial secret.Secret, settings 
 
 	stock := inventory.New(inventory.Config{
 		Store: database, Fleet: idleFleet{}, Keys: seal.NewKeyring(key), Secrets: nil, Log: discard{}, Now: time.Now,
-		Observe: false,
+		Passive: false,
 	})
 
 	_, err = stock.Create(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin},

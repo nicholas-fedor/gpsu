@@ -120,17 +120,17 @@ type serverState struct {
 
 // The states a server's fan control can be in.
 var (
-	// stateControls is a server whose fans gpsu runs.
-	stateControls = serverState{key: "controls", label: "Controls", tone: ui.ToneNormal}
+	// stateActive is a server whose fans gpsu runs.
+	stateActive = serverState{key: "active", label: "Active", tone: ui.ToneNormal}
 
-	// stateObserves is a server gpsu reads without sending fan commands.
-	stateObserves = serverState{key: "observes", label: "Observes", tone: ui.ToneWarn}
+	// statePassive is a server gpsu reads without sending fan commands.
+	statePassive = serverState{key: "passive", label: "Passive", tone: ui.ToneWarn}
 
 	// stateStopped is a server whose fan control did not start.
 	stateStopped = serverState{key: "stopped", label: "Stopped", tone: ui.ToneWarn}
 
 	// serverStates are the states in the order the list's tabs show them.
-	serverStates = []serverState{stateControls, stateObserves, stateStopped}
+	serverStates = []serverState{stateActive, statePassive, stateStopped}
 )
 
 // serverNotices confirm each change after the page is drawn again.
@@ -474,9 +474,9 @@ func stateOf(server *inventory.Server) serverState {
 	switch {
 	case !server.Running:
 		return stateStopped
-	case server.Settings.Observe:
-		return stateObserves
+	case server.Settings.Passive:
+		return statePassive
 	default:
-		return stateControls
+		return stateActive
 	}
 }

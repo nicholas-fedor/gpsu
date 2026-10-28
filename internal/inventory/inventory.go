@@ -174,8 +174,8 @@ type Config struct {
 	// Now returns the current time.
 	Now func() time.Time
 
-	// Observe observes every server whatever its own setting says.
-	Observe bool
+	// Passive puts every server in passive mode whatever its own setting says.
+	Passive bool
 }
 
 // Service keeps the servers gpsu controls.
@@ -436,7 +436,7 @@ func (s *Service) spec(row *store.Server) (*fleet.Spec, error) {
 		return nil, err
 	}
 
-	target, err := server.Settings.Resolve(credential, s.cfg.Observe)
+	target, err := server.Settings.Resolve(credential, s.cfg.Passive)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

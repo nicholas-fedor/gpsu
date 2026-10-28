@@ -61,8 +61,8 @@ type Server struct {
 	// fills it in.
 	Connection Connection
 
-	// Observe reports a server whose fans gpsu only watches.
-	Observe bool
+	// Passive reports a server whose fans gpsu only watches.
+	Passive bool
 }
 
 // Report is how gpsu is doing now.

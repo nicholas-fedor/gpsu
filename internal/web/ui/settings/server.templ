@@ -213,17 +213,18 @@ templ controlCard(form ServerForm) {
 		</label>
 		@textField("hysteresis", "Hysteresis in °C", form.Hysteresis, "", "Default: the template's value.", false)
 		@textField("interval", "Reading interval", form.Interval, "", "Default: "+form.Defaults.Interval, false)
-		<div class="flex flex-col gap-1">
-			<div class="flex items-center justify-between gap-3">
-				<span class="font-semibold">Observe only</span>
-				<label class="relative inline-flex cursor-pointer items-center">
-					<input type="checkbox" role="switch" name="observe" value="on" checked?={ form.Observe } aria-label="Observe only" class="peer sr-only"/>
-					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
-				</label>
+		<fieldset class="flex flex-col gap-1.5">
+			<legend class="mb-1.5 text-xs font-medium text-text-muted">Fan control mode</legend>
+			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+				for _, mode := range modes {
+					<label class="cursor-pointer">
+						<input type="radio" name="mode" value={ mode.Value } checked?={ (mode.Value == "passive") == form.Passive } class="peer sr-only"/>
+						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ mode.Label }</span>
+					</label>
+				}
 			</div>
-			<p class="text-xs text-text-muted">gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p>
-		</div>
+			<p class="text-xs text-text-muted">In passive mode, gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p>
+		</fieldset>
 		<fieldset class="flex flex-col gap-1.5">
 			<legend class="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-text-muted">
 				Third-party PCIe cooling response

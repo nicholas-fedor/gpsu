@@ -594,8 +594,8 @@ func sensorTile(
 //   - []serverUI.Limit: the rows.
 func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []serverUI.Limit {
 	mode, cpus := "Controlling", "Hottest CPU"
-	if config.Observe {
-		mode = "Observe only"
+	if config.Passive {
+		mode = "Passive"
 	}
 
 	if config.Policy.Aggregate == control.AggregateAverage {

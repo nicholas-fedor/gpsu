@@ -402,7 +402,7 @@ func (s *Service) serversOf(
 		running: running,
 		stock: inventory.New(inventory.Config{
 			Store: past.store, Fleet: running, Keys: keys, Secrets: secrets, Log: s.log, Now: s.now,
-			Observe: cfg.Observe,
+			Passive: cfg.Passive,
 		}),
 		book:    &overrideBook{store: past.store, now: s.now, servers: running},
 		chosen:  chosen,

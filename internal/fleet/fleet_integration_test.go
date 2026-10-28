@@ -291,9 +291,9 @@ func TestFleetReplace(t *testing.T) {
 		require.ErrorIs(t, h.fleet.Replace(broken), control.ErrConfig)
 		assert.Same(t, first, h.session("r730xd"), "the old controller keeps running")
 
-		observing := spec(t, "r730xd")
-		observing.Control.Observe = true
-		require.NoError(t, h.fleet.Replace(observing))
+		passive := spec(t, "r730xd")
+		passive.Control.Passive = true
+		require.NoError(t, h.fleet.Replace(passive))
 
 		time.Sleep(interval)
 		synctest.Wait()
@@ -304,7 +304,7 @@ func TestFleetReplace(t *testing.T) {
 
 		replaced, ok := h.fleet.Spec("r730xd")
 		require.True(t, ok)
-		assert.True(t, replaced.Control.Observe)
+		assert.True(t, replaced.Control.Passive)
 		assert.Len(t, h.fleet.Specs(), 1)
 		assert.Equal(t, []string{"+r730xd", "-r730xd", "+r730xd"}, h.heard.events())
 	})

@@ -53,7 +53,7 @@ type ServerRow struct {
 	// Changed is when its settings last changed.
 	Changed string
 
-	// State says whether it controls its fans, observes them, or stopped.
+	// State says whether its fan control is active, passive, or stopped.
 	State string
 
 	// Problem says why it did not start, or is "".

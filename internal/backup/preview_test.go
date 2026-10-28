@@ -90,12 +90,12 @@ func TestServersPreview(t *testing.T) {
 
 	backedUp := &store.Inventory{Servers: []store.Server{
 		{Name: "r720", Settings: "{}"},
-		{Name: "r730xd", Settings: `{"observe":true}`},
+		{Name: "r730xd", Settings: `{"passive":true}`},
 		{Name: "same", Settings: "{}"},
 		{Name: "sealed", Settings: "{}", SealedPassword: []byte{1}},
 	}}
 	now := &store.Inventory{Servers: []store.Server{
-		{Name: "r730xd", Settings: `{"observe":false}`},
+		{Name: "r730xd", Settings: `{"passive":false}`},
 		{Name: "r740", Settings: "{}"},
 		{Name: "same", Settings: "{}"},
 		{Name: "sealed", Settings: "{}", SealedPassword: []byte{2}},

@@ -1,6 +1,6 @@
 -- Every control tick, one row per server and tick. Temperatures, power, and
 -- the decision are NULL when the sensors could not be read. command_percent is
--- NULL unless the mode is manual. In observe mode, the command never reached
+-- NULL unless the mode is manual. In passive mode, the command never reached
 -- the fans, so command_percent says nothing about the measured temperatures.
 CREATE TABLE samples (
     server          TEXT             NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE samples (
     read_ok         BOOLEAN          NOT NULL,
     send_ok         BOOLEAN          NOT NULL,
     sent            BOOLEAN          NOT NULL,
-    observe         BOOLEAN          NOT NULL,
+    passive         BOOLEAN          NOT NULL,
     PRIMARY KEY (server, time_ms)
 );
 

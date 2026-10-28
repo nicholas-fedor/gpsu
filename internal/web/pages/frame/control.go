@@ -47,9 +47,9 @@ func (f *Frame) Control(server string) Control {
 			Short: "no data", Label: "No readings", Detail: "The iDRAC runs the fans until readings return.",
 			Tone: ui.ToneCritical,
 		}
-	case live.ControllerObserve:
+	case live.ControllerPassive:
 		return Control{
-			Short: "observe", Label: "Observe only", Detail: "gpsu records fan speeds but doesn't change them.",
+			Short: "passive", Label: "Passive", Detail: "gpsu records fan speeds but doesn't change them.",
 			Tone: ui.ToneWarn,
 		}
 	case live.ControllerOverride:

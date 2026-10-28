@@ -119,7 +119,7 @@ func Config() control.Config {
 			ReturnMargin: 0,
 		},
 		Interval: intervalSeconds * time.Second,
-		Observe:  false,
+		Passive:  false,
 	}
 }
 
@@ -157,7 +157,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 
 	harness := &Harness{
 		App: fiber.New(), Users: mocks.NewMockUsers(t), cookies: map[string]string{}, mu: sync.Mutex{},
-		Hub:   live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Observe: false}}),
+		Hub:   live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Passive: false}}),
 		Frame: nil, Configs: control.Configs{Server: Config()},
 		Caller: users.Caller{
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
@@ -175,7 +175,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		Fans:    nil, Temperatures: nil, Misses: nil,
 		Decision:     control.Decision{Reason: "", ControlTemp: 0, Excess: 0, Percent: 0, Handoff: false},
 		Readings:     control.Readings{CPUs: nil, Inlet: 0, Exhaust: 0, HasInlet: false, HasExhaust: false},
-		ReadDuration: 0, Sent: false, Observe: false,
+		ReadDuration: 0, Sent: false, Passive: false,
 	})
 	harness.App.Use(session.New(session.Config{Extractor: extractors.FromCookie(sessionCookie)}))
 

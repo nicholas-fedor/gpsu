@@ -77,7 +77,7 @@ type Server struct {
 
 	// Privilege is the session privilege level. It is "user", "operator", or
 	// "administrator". The default is "administrator". Fan commands need
-	// administrator. A lower level suits only a server in observe mode.
+	// administrator. A lower level suits only a server in passive mode.
 	Privilege string `json:"privilege,omitempty"`
 
 	// PCIeCooling is what the controller does with the iDRAC's cooling
@@ -91,8 +91,8 @@ type Server struct {
 	// first.
 	CipherSuites []uint8 `json:"cipherSuites,omitempty"`
 
-	// Observe decides and records without sending any fan command.
-	Observe bool `json:"observe"`
+	// Passive decides and records without sending any fan command.
+	Passive bool `json:"passive"`
 }
 
 // LimitOverrides override the default hard limits field by field.
@@ -230,12 +230,12 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 //
 // Parameters:
 //   - password: resolves the BMC password at each login.
-//   - observe: observes the server whatever its own setting says.
+//   - passive: puts the server in passive mode whatever its own setting says.
 //
 // Returns:
 //   - Target: the server to control.
 //   - error: [ErrInvalidSetting] describing the first problem.
-func (s *Server) Resolve(password lanplus.Credential, observe bool) (Target, error) {
+func (s *Server) Resolve(password lanplus.Credential, passive bool) (Target, error) {
 	if !serverName.MatchString(s.Name) {
 		return Target{}, fmt.Errorf("%w: name: %w: %q", ErrInvalidSetting, errServerName, s.Name)
 	}
@@ -255,10 +255,10 @@ func (s *Server) Resolve(password lanplus.Credential, observe bool) (Target, err
 		return Target{}, err
 	}
 
-	cfg.Observe = cfg.Observe || observe
+	cfg.Passive = cfg.Passive || passive
 
-	if session.Privilege < ipmi.PrivilegeAdministrator && !cfg.Observe {
-		return Target{}, fmt.Errorf("%w: privilege: %w", ErrInvalidSetting, errObservePrivilege)
+	if session.Privilege < ipmi.PrivilegeAdministrator && !cfg.Passive {
+		return Target{}, fmt.Errorf("%w: privilege: %w", ErrInvalidSetting, errPassivePrivilege)
 	}
 
 	return Target{Session: session, Control: cfg}, nil
@@ -327,7 +327,7 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 
 	cfg := control.Config{
 		Name: s.Name, Sensors: sensors, Policy: policy, Limits: s.Limits.Apply(DefaultLimits()),
-		Interval: interval, Observe: s.Observe, PCIeCooling: control.PCIeCooling(s.PCIeCooling),
+		Interval: interval, Passive: s.Passive, PCIeCooling: control.PCIeCooling(s.PCIeCooling),
 	}
 
 	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate(), cfg.PCIeCooling.Validate())

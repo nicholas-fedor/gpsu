@@ -41,14 +41,14 @@ func TestUpdateRestartFails(t *testing.T) {
 	f.fleet.EXPECT().Replace(mock.Anything).Return(errBroken)
 
 	changed := settings("r730xd")
-	changed.Observe = true
+	changed.Passive = true
 
 	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
 	require.ErrorIs(t, err, errBroken)
 
 	kept, err := f.service.Get(t.Context(), "r730xd")
 	require.NoError(t, err)
-	assert.False(t, kept.Settings.Observe)
+	assert.False(t, kept.Settings.Passive)
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not
@@ -115,7 +115,7 @@ func TestAuditFails(t *testing.T) {
 
 	log := &warnings{}
 	service := New(Config{
-		Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now, Observe: false,
+		Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now, Passive: false,
 	})
 
 	_, err := service.Create(t.Context(), admin, &Change{Password: "calvin", Settings: settings("r730xd")})

@@ -93,8 +93,8 @@ type ServerForm struct {
 	// Sealed reports a password sealed in the database.
 	Sealed bool
 
-	// Observe sets observe mode.
-	Observe bool
+	// Passive sets passive mode.
+	Passive bool
 
 	// Running reports a server whose controller runs. Only such a server
 	// can read its sensors.
@@ -152,10 +152,16 @@ type SensorChoice struct {
 	Role string
 }
 
-// Roles are the roles a temperature sensor can have.
-var Roles = []Option{
-	{Value: "", Label: "Not read"},
-	{Value: "cpu", Label: "CPU"},
-	{Value: "inlet", Label: "Inlet"},
-	{Value: "exhaust", Label: "Exhaust"},
-}
+// Lists the server form chooses from.
+var (
+	// Roles are the roles a temperature sensor can have.
+	Roles = []Option{
+		{Value: "", Label: "Not read"},
+		{Value: "cpu", Label: "CPU"},
+		{Value: "inlet", Label: "Inlet"},
+		{Value: "exhaust", Label: "Exhaust"},
+	}
+
+	// modes are the fan control modes. The form sends the value as mode.
+	modes = []Option{{Value: "active", Label: "Active"}, {Value: "passive", Label: "Passive"}}
+)

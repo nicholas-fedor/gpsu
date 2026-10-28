@@ -93,9 +93,9 @@ func TestWatchHandoff(t *testing.T) {
 	assert.Contains(t, (*sent)[1].Message, "After 3m 10s under the iDRAC")
 }
 
-// TestWatchObserve covers a server in observe mode. A handoff gpsu would
+// TestWatchPassive covers a server in passive mode. A handoff gpsu would
 // have made is a warning that says so.
-func TestWatchObserve(t *testing.T) {
+func TestWatchPassive(t *testing.T) {
 	t.Parallel()
 
 	watch, sent := watchOf()
@@ -104,14 +104,14 @@ func TestWatchObserve(t *testing.T) {
 	for _, sample := range []*control.Sample{
 		clock.next(control.ModeAuto, control.ReasonInlet, nil), clock.next(control.ModeManual, "", nil),
 	} {
-		sample.Observe = true
+		sample.Passive = true
 		watch.Record("r730xd", sample)
 	}
 
 	require.Len(t, *sent, 2)
 	assert.Equal(t, SeverityWarning, (*sent)[0].Severity)
 	assert.Equal(t, "r730xd would hand fan control to the iDRAC", (*sent)[0].Title)
-	assert.Contains(t, (*sent)[0].Message, "Observe mode sent no command.")
+	assert.Contains(t, (*sent)[0].Message, "Passive mode sent no command.")
 	assert.Equal(t, "r730xd would be back on its curve", (*sent)[1].Title)
 }
 
@@ -141,7 +141,7 @@ func TestWatchMaximum(t *testing.T) {
 }
 
 // TestWatchMaximumHandsOff covers a temperature that keeps rising at the
-// maximum. The handoff is reported after the maximum. In observe mode the
+// maximum. The handoff is reported after the maximum. In passive mode the
 // maximum is a warning.
 func TestWatchMaximumHandsOff(t *testing.T) {
 	t.Parallel()
@@ -155,14 +155,14 @@ func TestWatchMaximumHandsOff(t *testing.T) {
 		clock.next(control.ModeAuto, control.ReasonExhaust, nil),
 		clock.next(control.ModeManual, "", nil),
 	} {
-		sample.Observe = true
+		sample.Passive = true
 		watch.Record("r730xd", sample)
 	}
 
 	require.Len(t, *sent, 3)
 	assert.Equal(t, SeverityWarning, (*sent)[0].Severity)
 	assert.Equal(t, "r730xd would run its fans at the maximum speed", (*sent)[0].Title)
-	assert.Contains(t, (*sent)[0].Message, "Observe mode sent no command.")
+	assert.Contains(t, (*sent)[0].Message, "Passive mode sent no command.")
 	assert.Equal(t, "r730xd would hand fan control to the iDRAC", (*sent)[1].Title)
 	assert.Contains(t, (*sent)[2].Message, "After 20s under the iDRAC")
 }

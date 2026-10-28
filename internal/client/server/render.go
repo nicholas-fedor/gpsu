@@ -117,8 +117,8 @@ func WriteList(out io.Writer, servers []rest.ServerSettings) error {
 		server := &servers[i]
 
 		mode, password := "control", "sealed"
-		if server.Settings.Observe {
-			mode = "observe"
+		if server.Settings.Passive {
+			mode = "passive"
 		}
 
 		if !server.Sealed {
@@ -157,8 +157,8 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 	settings := &server.Settings
 	mode := "control"
 
-	if settings.Observe {
-		mode = "observe"
+	if settings.Passive {
+		mode = "passive"
 	}
 
 	password := "sealed"

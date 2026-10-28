@@ -278,7 +278,7 @@ func seed(t *testing.T, cfg *config.Serve, names ...string) {
 	require.NoError(t, err)
 
 	stock := inventory.New(inventory.Config{
-		Store: database, Fleet: idleFleet{}, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Observe: false,
+		Store: database, Fleet: idleFleet{}, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Passive: false,
 	})
 	hourly := time.Hour
 
@@ -310,7 +310,7 @@ func controlOf(t *testing.T, name string) control.Config {
 
 	return control.Config{
 		Name: name, Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
-		Interval: time.Hour, Observe: false,
+		Interval: time.Hour, Passive: false,
 	}
 }
 

@@ -38,8 +38,8 @@ type Recorder struct {
 	// mode is gpsu_mode.
 	mode *prometheus.GaugeVec
 
-	// observe is gpsu_observe.
-	observe *prometheus.GaugeVec
+	// passive is gpsu_passive.
+	passive *prometheus.GaugeVec
 
 	// readErrors is gpsu_read_errors_total.
 	readErrors *prometheus.CounterVec
@@ -120,7 +120,7 @@ func New(registerer prometheus.Registerer) *Recorder {
 			"Fan speed gpsu sets while it controls the fans.", labelServer),
 		mode: factory("mode", "1 for who controls the fans: gpsu (manual), the iDRAC (auto), or unknown.",
 			labelServer, labelMode),
-		observe: factory("observe", "1 when the server is in observe mode and no fan command is sent.",
+		passive: factory("passive", "1 when the server is in passive mode and no fan command is sent.",
 			labelServer),
 		readErrors: counter("read_errors_total", "Control ticks whose sensors could not be read.", labelServer),
 		sendErrors: counter("send_errors_total", "Fan commands the BMC did not accept.", labelServer),
@@ -158,7 +158,7 @@ func (r *Recorder) Forget(server string) {
 
 	for _, gauge := range []*prometheus.GaugeVec{
 		r.temperature, r.fanRPM, r.powerWatts, r.controlTemp, r.policyPercent, r.targetPercent, r.mode,
-		r.observe, r.lastTick, r.lastSuccess,
+		r.passive, r.lastTick, r.lastSuccess,
 	} {
 		gauge.DeletePartialMatch(labels)
 	}
@@ -184,7 +184,7 @@ func (r *Recorder) Record(server string, sample *control.Sample) {
 	timestamp := float64(sample.Time.UnixNano()) / float64(time.Second)
 
 	r.lastTick.With(labels).Set(timestamp)
-	r.observe.With(labels).Set(boolValue(sample.Observe))
+	r.passive.With(labels).Set(boolValue(sample.Passive))
 
 	if sample.ReadErr != nil {
 		r.readErrors.With(labels).Inc()

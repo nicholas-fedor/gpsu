@@ -12,7 +12,7 @@ import (
 )
 
 // TestControlTicks covers the ticks learning reads. A tick counts while
-// gpsu set the fans. A failed read does not count. Observe mode and a tick
+// gpsu set the fans. A failed read does not count. Passive mode and a tick
 // without power do not count either. Another server's tick never shows.
 func TestControlTicks(t *testing.T) {
 	t.Parallel()
@@ -21,13 +21,13 @@ func TestControlTicks(t *testing.T) {
 		t.Run(string(database.driver), func(t *testing.T) {
 			t.Parallel()
 
-			observed, unpowered := manualSample(3*minute), manualSample(4*minute)
-			observed.Observe, unpowered.Power = true, nil
+			passive, unpowered := manualSample(3*minute), manualSample(4*minute)
+			passive.Passive, unpowered.Power = true, nil
 
 			store := storeOf(t, database)
 			insert(t, store,
 				rowOf("r730xd", manualSample(1*minute)), rowOf("r730xd", failedSample(2*minute)),
-				rowOf("r730xd", observed), rowOf("r730xd", unpowered), rowOf("r720", manualSample(1*minute)),
+				rowOf("r730xd", passive), rowOf("r730xd", unpowered), rowOf("r720", manualSample(1*minute)),
 				rowOf("r730xd", manualSample(9*minute)),
 			)
 

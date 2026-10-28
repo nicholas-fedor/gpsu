@@ -92,8 +92,8 @@ type Config struct {
 	// Interval is the time between ticks.
 	Interval time.Duration
 
-	// Observe decides and records without sending any fan command.
-	Observe bool
+	// Passive decides and records without sending any fan command.
+	Passive bool
 }
 
 // Sample is what one tick saw and did.
@@ -113,7 +113,7 @@ type Sample struct {
 	// Override is the override applied, or nil.
 	Override *Override
 
-	// Mode is the mode in effect after the tick. In observe mode, it is the
+	// Mode is the mode in effect after the tick. In passive mode, it is the
 	// mode gpsu would have set.
 	Mode Mode
 
@@ -141,8 +141,8 @@ type Sample struct {
 	// Sent reports that the command reached the BMC.
 	Sent bool
 
-	// Observe reports a tick that sent nothing by design.
-	Observe bool
+	// Passive reports a tick that sent nothing by design.
+	Passive bool
 }
 
 // Controller runs one server's control loop.
@@ -196,7 +196,7 @@ const (
 	keyReason  = "reason"
 	keyControl = "control_temp"
 	keyError   = "error"
-	keyObserve = "observe"
+	keyPassive = "passive"
 	keyActor   = "actor"
 	keyTemps   = "temps"
 	keyFans    = "fans"
@@ -417,7 +417,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil,
-		Sent: false, Observe: c.cfg.Observe,
+		Sent: false, Passive: c.cfg.Passive,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
@@ -454,7 +454,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	return sample
 }
 
-// act sends a due command. In observe mode it only records it.
+// act sends a due command. In passive mode it only records it.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -467,7 +467,7 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 
 	changed := command.Mode != c.governor.Mode()
 
-	if !c.cfg.Observe {
+	if !c.cfg.Passive {
 		sample.SendErr = c.send(ctx, command)
 	}
 
@@ -480,12 +480,12 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 
 	c.governor.Sent(command, sample.Time)
 
-	sample.Sent = !c.cfg.Observe
+	sample.Sent = !c.cfg.Passive
 
 	if changed {
 		c.log.Info(ctx, "Fan control changed", keyServer, c.cfg.Name, keyMode, string(command.Mode),
 			keyPercent, command.Percent, keyReason, string(command.Reason), keyControl, sample.Decision.ControlTemp,
-			keyObserve, c.cfg.Observe)
+			keyPassive, c.cfg.Passive)
 	}
 }
 
@@ -539,7 +539,7 @@ func (c *Controller) debugTick(ctx context.Context, sample *Sample) {
 		keyControl, sample.Decision.ControlTemp, keyPolicy, sample.Decision.Percent,
 		keyHandoff, sample.Decision.Handoff, keyPercent, sample.Command.Percent, keyMode, string(sample.Command.Mode),
 		keyReason, string(sample.Command.Reason), keySend, sample.Command.Send, keySent, sample.Sent,
-		keyObserve, sample.Observe, keyRead, sample.ReadDuration.Milliseconds(),
+		keyPassive, sample.Passive, keyRead, sample.ReadDuration.Milliseconds(),
 	}
 
 	if sample.Power != nil {
@@ -617,7 +617,7 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 	return nil
 }
 
-// release gives fan control back to the iDRAC unless observing. It then
+// release gives fan control back to the iDRAC unless in passive mode. It then
 // closes the session. It runs with its own deadline. By then ctx has usually
 // ended.
 //
@@ -627,7 +627,7 @@ func (c *Controller) release(ctx context.Context) {
 	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 
-	if !c.cfg.Observe {
+	if !c.cfg.Passive {
 		err := dell.SetAuto(releaseCtx, c.session)
 		if err != nil {
 			c.released = err

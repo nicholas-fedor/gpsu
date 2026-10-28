@@ -40,8 +40,8 @@ const (
 	// has its fans.
 	ControllerUnreadable Controller = "unreadable"
 
-	// ControllerObserve is gpsu only watching a server.
-	ControllerObserve Controller = "observe"
+	// ControllerPassive is gpsu only watching a server.
+	ControllerPassive Controller = "passive"
 
 	// ControllerOverride is a person's override.
 	ControllerOverride Controller = "override"
@@ -60,7 +60,7 @@ const (
 // ControlOf derives who controls a server's fans. Nobody is known before the
 // first tick. After a failed read or a hand-off, the iDRAC has them. Otherwise
 // a person's override or gpsu has them. gpsu follows its curve or holds the
-// maximum for a temperature at its limit. In observe mode, gpsu only watches.
+// maximum for a temperature at its limit. In passive mode, gpsu only watches.
 //
 // Parameters:
 //   - latest: the server's latest sample.
@@ -76,8 +76,8 @@ func ControlOf(latest *Sample, ok bool, override *control.Override) Control {
 	case !ok:
 	case latest.ReadError != "":
 		state.Controller = ControllerUnreadable
-	case latest.Observe:
-		state.Controller = ControllerObserve
+	case latest.Passive:
+		state.Controller = ControllerPassive
 	case override != nil:
 		state.Controller, state.Expires, state.Override = ControllerOverride, override.Expires, override.Kind
 		state.Percent = override.Percent

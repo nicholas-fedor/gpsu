@@ -56,19 +56,19 @@ func env(key string) (string, bool) {
 }
 
 // TestServeCommand covers the resolved startup settings reaching the daemon
-// with --observe applied. A flag overrides the environment.
+// with --passive applied. A flag overrides the environment.
 func TestServeCommand(t *testing.T) {
 	t.Parallel()
 
 	daemon := mocks.NewMockDaemon(t)
 	daemon.EXPECT().
 		Serve(mock.Anything, mock.MatchedBy(func(cfg *config.Serve) bool {
-			return cfg.MetricsListen == ":9000" && cfg.Observe
+			return cfg.MetricsListen == ":9000" && cfg.Passive
 		})).
 		Return(nil)
 
 	command := NewCommand(t.Context(), daemon, env, files)
-	command.SetArgs([]string{"--metrics-listen", ":9000", "--observe"})
+	command.SetArgs([]string{"--metrics-listen", ":9000", "--passive"})
 
 	require.NoError(t, command.ExecuteContext(t.Context()))
 }

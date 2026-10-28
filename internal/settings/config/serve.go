@@ -42,9 +42,9 @@ type Serve struct {
 	// Profiling is where pprof is served. It is empty when pprof is off.
 	Profiling Profiling
 
-	// Observe observes every server whatever its own setting says. No fan
+	// Passive puts every server in passive mode whatever its own setting says. No fan
 	// command is sent.
-	Observe bool
+	Passive bool
 }
 
 // Store is the resolved configuration of the database of samples and events.
@@ -86,6 +86,6 @@ const (
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
 )
 
-// errObservePrivilege reports a server whose session cannot send fan
-// commands but is not in observe mode.
-var errObservePrivilege = errors.New("a privilege below administrator needs observe mode")
+// errPassivePrivilege reports a server whose session cannot send fan
+// commands but is not in passive mode.
+var errPassivePrivilege = errors.New("a privilege below administrator needs passive mode")

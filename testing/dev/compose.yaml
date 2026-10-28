@@ -1,4 +1,4 @@
-# A development stack: gpsu in observe mode beside a self-hosted collection
+# A development stack: gpsu in passive mode beside a self-hosted collection
 # point for its logs and metrics. Every port is published on the loopback
 # address only. Start it with `task dev:up`.
 #
@@ -14,7 +14,7 @@ services:
     build:
       # task dev:build lays out the binary and the Dockerfile here.
       context: ../../bin/docker
-    command: ["serve", "--observe"]
+    command: ["serve", "--passive"]
     user: "${GPSU_UID:-1000}:${GPSU_GID:-1000}"
     environment:
       GPSU_LOG_FORMAT: json

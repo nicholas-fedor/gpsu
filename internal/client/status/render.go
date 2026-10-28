@@ -80,8 +80,8 @@ func controlOf(server *rest.ServerStatus) string {
 	switch state.Controller {
 	case live.ControllerUnreadable:
 		return "no readings, iDRAC"
-	case live.ControllerObserve:
-		return "observe"
+	case live.ControllerPassive:
+		return "passive"
 	case live.ControllerOverride:
 		if state.Override == control.OverrideAuto {
 			return "override iDRAC" + until

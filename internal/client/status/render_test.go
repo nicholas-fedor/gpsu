@@ -34,7 +34,7 @@ func sampled(name string, mode control.Mode) rest.ServerStatus {
 	percent, watts := uint8(12), uint16(210)
 
 	return rest.ServerStatus{
-		Server: live.Server{Name: name, IntervalSeconds: 10, Observe: false},
+		Server: live.Server{Name: name, IntervalSeconds: 10, Passive: false},
 		Latest: &live.Sample{
 			Time: now.Add(-4 * time.Second), Server: name, Mode: mode, CommandPercent: &percent, PowerWatts: &watts,
 			Temperatures: []live.Temperature{
@@ -101,14 +101,14 @@ func TestControlOf(t *testing.T) {
 	unread := sampled("d", control.ModeAuto)
 	unread.Latest.ReadError = "timeout"
 	watched := sampled("e", control.ModeManual)
-	watched.Latest.Observe = true
+	watched.Latest.Passive = true
 	idrac := sampled("f", control.ModeAuto)
 	maximum := sampled("g", control.ModeManual)
 	maximum.Latest.Reason = control.ReasonControlTemp
 
 	for want, server := range map[string]rest.ServerStatus{
 		"override iDRAC until 13:00": auto, "override 40% until 13:00": fixed, "iDRAC, inlet too hot": handed,
-		"no readings, iDRAC": unread, "observe": watched, "iDRAC": idrac,
+		"no readings, iDRAC": unread, "passive": watched, "iDRAC": idrac,
 		"maximum 12%, control_temperature": maximum,
 	} {
 		assert.Equal(t, want, controlOf(&server), want)

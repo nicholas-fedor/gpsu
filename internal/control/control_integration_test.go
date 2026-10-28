@@ -120,16 +120,16 @@ var testLimits = control.Limits{
 //   - t: the test.
 //   - bmc: the fake BMC's settings. Sensors and Power default to the
 //     R730xd profile.
-//   - observe: whether to run in observe mode.
+//   - passive: whether to run in passive mode.
 //
 // Returns:
 //   - *control.Controller: the controller.
 //   - *session: its session.
 //   - *recorder: its recorder.
-func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Controller, *session, *recorder) {
+func newController(t *testing.T, bmc fakebmc.Config, passive bool) (*control.Controller, *session, *recorder) {
 	t.Helper()
 
-	return newLimited(t, bmc, observe, testLimits)
+	return newLimited(t, bmc, passive, testLimits)
 }
 
 // newLimited builds a controller like [newController] with its own limits.
@@ -137,7 +137,7 @@ func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Con
 // Parameters:
 //   - t: the test.
 //   - bmc: the fake BMC's settings.
-//   - observe: whether to run in observe mode.
+//   - passive: whether to run in passive mode.
 //   - limits: the hard limits.
 //
 // Returns:
@@ -145,7 +145,7 @@ func newController(t *testing.T, bmc fakebmc.Config, observe bool) (*control.Con
 //   - *session: its session.
 //   - *recorder: its recorder.
 func newLimited(
-	t *testing.T, bmc fakebmc.Config, observe bool, limits control.Limits,
+	t *testing.T, bmc fakebmc.Config, passive bool, limits control.Limits,
 ) (*control.Controller, *session, *recorder) {
 	t.Helper()
 
@@ -165,7 +165,7 @@ func newLimited(
 
 	controller, err := control.New(&control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: limits,
-		Interval: 10 * time.Second, Observe: observe,
+		Interval: 10 * time.Second, Passive: passive,
 	}, link, logger{}, samples)
 	require.NoError(t, err)
 
@@ -241,9 +241,9 @@ func TestTickMaximum(t *testing.T) {
 	assert.Equal(t, fakebmc.FanState{Speed: 100, Manual: true, PCIeCooling: true}, link.Fans())
 }
 
-// TestObserve covers observe mode. Decisions are made and recorded. The fans
+// TestPassive covers passive mode. Decisions are made and recorded. The fans
 // are never touched. Stopping leaves them alone too.
-func TestObserve(t *testing.T) {
+func TestPassive(t *testing.T) {
 	t.Parallel()
 
 	controller, link, samples := newController(t, fakebmc.Config{}, true)
@@ -251,7 +251,7 @@ func TestObserve(t *testing.T) {
 	sample := controller.Tick(t.Context())
 	assert.Equal(t, uint8(11), sample.Command.Percent)
 	assert.False(t, sample.Sent)
-	assert.True(t, sample.Observe)
+	assert.True(t, sample.Passive)
 	assert.False(t, link.Fans().Manual)
 	assert.Equal(t, 1, samples.count())
 
@@ -381,7 +381,7 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 
 	valid := control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
-		Interval: time.Second, Observe: false,
+		Interval: time.Second, Passive: false,
 	}
 
 	for name, change := range map[string]func(*control.Config){
@@ -572,7 +572,7 @@ func TestTickDebug(t *testing.T) {
 
 	controller, err := control.New(&control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
-		Interval: 10 * time.Second, Observe: true,
+		Interval: 10 * time.Second, Passive: true,
 	}, link, log, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
 	require.NoError(t, err)
 
@@ -598,7 +598,7 @@ func TestTickDebug(t *testing.T) {
 	assert.InDelta(t, 40, temps["Temp #"+strconv.Itoa(int(fakebmc.R730xdCPU1))], 0)
 	assert.InDelta(t, 42, temps["Temp #"+strconv.Itoa(int(fakebmc.R730xdCPU2))], 0)
 	assert.Equal(t, "r730xd", fields["server"])
-	assert.Equal(t, true, fields["observe"])
+	assert.Equal(t, true, fields["passive"])
 	assert.Equal(t, false, fields["sent"])
 	assert.Equal(t, uint8(11), fields["percent"])
 	assert.Equal(t, uint16(112), fields["watts"])
@@ -675,7 +675,7 @@ func (l *levelLog) Warn(_ context.Context, msg string, _ ...any) {
 	l.warnings = append(l.warnings, msg)
 }
 
-// newLoggedController builds an observing controller for an R730xd-like
+// newLoggedController builds a passive controller for an R730xd-like
 // fake BMC that logs to a [levelLog].
 //
 // Parameters:
@@ -697,7 +697,7 @@ func newLoggedController(t *testing.T) (*control.Controller, *session, *levelLog
 
 	controller, err := control.New(&control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
-		Interval: 10 * time.Second, Observe: true,
+		Interval: 10 * time.Second, Passive: true,
 	}, link, log, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
 	require.NoError(t, err)
 
@@ -811,14 +811,14 @@ func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
 //   - t: the test.
 //   - bmc: the fake BMC's settings.
 //   - cooling: what to do with the PCIe cooling response.
-//   - observe: whether to run in observe mode.
+//   - passive: whether to run in passive mode.
 //
 // Returns:
 //   - *control.Controller: the controller.
 //   - *session: its session.
 //   - *warnings: its warnings.
 func newCooling(
-	t *testing.T, bmc fakebmc.Config, cooling control.PCIeCooling, observe bool,
+	t *testing.T, bmc fakebmc.Config, cooling control.PCIeCooling, passive bool,
 ) (*control.Controller, *session, *warnings) {
 	t.Helper()
 
@@ -832,7 +832,7 @@ func newCooling(
 
 	controller, err := control.New(&control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
-		Interval: 10 * time.Second, Observe: observe, PCIeCooling: cooling,
+		Interval: 10 * time.Second, Passive: passive, PCIeCooling: cooling,
 	}, link, logged, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
 	require.NoError(t, err)
 
@@ -840,7 +840,7 @@ func newCooling(
 }
 
 // TestPCIeCooling covers the PCIe cooling response. A controller sets it as
-// configured on its first tick. Leaving it alone or observing never touches
+// configured on its first tick. Leaving it alone or passive mode never touches
 // it. A refusal is logged once and tried again on each tick.
 func TestPCIeCooling(t *testing.T) {
 	t.Parallel()
@@ -852,13 +852,13 @@ func TestPCIeCooling(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		cooling control.PCIeCooling
-		observe bool
+		passive bool
 	}{
-		{name: "unchanged", cooling: control.PCIeUnchanged, observe: false},
-		{name: "observing", cooling: control.PCIeDisabled, observe: true},
-		{name: "already on", cooling: control.PCIeEnabled, observe: false},
+		{name: "unchanged", cooling: control.PCIeUnchanged, passive: false},
+		{name: "passive", cooling: control.PCIeDisabled, passive: true},
+		{name: "already on", cooling: control.PCIeEnabled, passive: false},
 	} {
-		controller, link, _ = newCooling(t, fakebmc.Config{}, test.cooling, test.observe)
+		controller, link, _ = newCooling(t, fakebmc.Config{}, test.cooling, test.passive)
 		controller.Tick(t.Context())
 		assert.True(t, link.Fans().PCIeCooling, test.name)
 	}

@@ -81,8 +81,8 @@ gpsu server test r730xd  # the firmware and every sensor
 | `template` | `--template` | | The template the server's curve starts from. See [Templates](#templates). |
 | `passwordVault` | `--password-vault` | | A key in Vault that holds the password. See [Passwords](#passwords). |
 | `hysteresis` | `--hysteresis` | From the template | How many degrees the control temperature must change before the fan speed follows |
-| `privilege` | `--privilege` | `administrator` | The IPMI privilege gpsu logs in with: `user`, `operator`, or `administrator`. Below `administrator` needs observe mode. |
-| `observe` | `--observe` | Disabled | Records the fan speed gpsu would set without sending it. See [Observe mode](#observe-mode). |
+| `privilege` | `--privilege` | `administrator` | The IPMI privilege gpsu logs in with: `user`, `operator`, or `administrator`. Below `administrator` needs passive mode. |
+| `passive` | `--passive` | Disabled | Records the fan speed gpsu would set without sending it. See [Passive mode](#passive-mode). |
 | `interval` | `--interval` | `5s` | How long gpsu waits between readings |
 | `timeout` | `--timeout` | `2s` | How long one exchange with the iDRAC may take |
 | `cipherSuites` | `--cipher-suites` | `17,3` | The IPMI cipher suites gpsu offers, in order of preference |
@@ -184,18 +184,18 @@ In iDRAC auto, the iDRAC speeds up the fans for any PCIe card it doesn't recogni
 > [!WARNING]
 > The iDRAC keeps this setting. It still applies after gpsu hands off the fans to the iDRAC or stops. Disable it only if every card stays cool at the iDRAC's own fan speeds.
 
-- A server in observe mode never changes it.
+- A server in passive mode never changes it.
 - The current value shows in **Settings › Servers**, in `gpsu server show`, and in the API's `pcieCooling`.
 - **Test** in **Settings › Servers** and `gpsu probe` both read the current value from the iDRAC.
 
-## Observe mode
+## Passive mode
 
-In observe mode gpsu decides and records a fan speed at every reading. It sends no fan command. The iDRAC keeps running the fans.
+In passive mode gpsu decides and records a fan speed at every reading. It sends no fan command. The iDRAC keeps running the fans.
 
 | Set with | Applies to |
 | --- | --- |
-| `--observe` on a server | That server |
-| `gpsu serve --observe` | Every server |
+| `--passive` on a server | That server |
+| `gpsu serve --passive` | Every server |
 
 > [!IMPORTANT]
-> A server whose `privilege` is `user` or `operator` can't send fan commands. Set `--observe` on that server itself. If it relies on `gpsu serve --observe`, it won't start once gpsu runs without that flag.
+> A server whose `privilege` is `user` or `operator` can't send fan commands. Set `--passive` on that server itself. If it relies on `gpsu serve --passive`, it won't start once gpsu runs without that flag.

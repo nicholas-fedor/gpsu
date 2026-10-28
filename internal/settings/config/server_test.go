@@ -53,7 +53,7 @@ func minimalServer() Server {
 	return Server{
 		Limits: LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil, PasswordVault: nil,
 		Name: "r730xd", Host: "idrac.example", Username: "gpsu", Template: control.TemplateLegacy, Privilege: "",
-		CipherSuites: nil, Observe: false,
+		CipherSuites: nil, Passive: false,
 	}
 }
 
@@ -82,7 +82,7 @@ func TestServerResolveMinimal(t *testing.T) {
 		},
 		Control: control.Config{
 			Name: "r730xd", Sensors: control.DefaultSensors(), Policy: legacy, Limits: DefaultLimits(),
-			Interval: DefaultInterval, Observe: false,
+			Interval: DefaultInterval, Passive: false,
 		},
 	}, target)
 }
@@ -96,7 +96,7 @@ func TestServerResolveFull(t *testing.T) {
 	number := uint8(14)
 	server := Server{
 		Name: "lab", Host: "192.0.2.10:6230", Username: "admin", CipherSuites: []uint8{3}, Privilege: "User",
-		Timeout: new(5 * time.Second), Interval: new(30 * time.Second), Hysteresis: new(2.0), Observe: true,
+		Timeout: new(5 * time.Second), Interval: new(30 * time.Second), Hysteresis: new(2.0), Passive: true,
 		Template: "balanced", PasswordVault: &VaultSecret{Mount: "", Path: "gpsu/lab", Key: "password"},
 		Sensors: &control.Sensors{
 			CPUs: []control.Selector{{Number: &number}}, Inlet: control.Selector{Name: "Ambient"},
@@ -112,10 +112,10 @@ func TestServerResolveFull(t *testing.T) {
 	limits.MinPercent, limits.HandoffHold, limits.HandoffAfter = 20, 5*time.Minute, 0
 
 	assert.Equal(t, []uint8{3}, target.Session.CipherSuites)
-	assert.Equal(t, ipmi.PrivilegeUser, target.Session.Privilege, "a user-level session suits observe mode")
+	assert.Equal(t, ipmi.PrivilegeUser, target.Session.Privilege, "a user-level session suits passive mode")
 	assert.Equal(t, 5*time.Second, target.Session.Timeout)
 	assert.Equal(t, 30*time.Second, target.Control.Interval)
-	assert.True(t, target.Control.Observe)
+	assert.True(t, target.Control.Passive)
 	assert.Equal(t, limits, target.Control.Limits)
 	assert.InDelta(t, 2, target.Control.Policy.Hysteresis, 0)
 	assert.Equal(t, control.Sensors{
@@ -125,9 +125,9 @@ func TestServerResolveFull(t *testing.T) {
 	}, target.Control.Sensors)
 }
 
-// TestServerResolveObserve covers observe mode forced for every server. A
+// TestServerResolvePassive covers passive mode forced for every server. A
 // session below administrator then needs nothing more.
-func TestServerResolveObserve(t *testing.T) {
+func TestServerResolvePassive(t *testing.T) {
 	t.Parallel()
 
 	server := minimalServer()
@@ -138,7 +138,7 @@ func TestServerResolveObserve(t *testing.T) {
 
 	target, err := server.Resolve(fixedPassword("p"), true)
 	require.NoError(t, err)
-	assert.True(t, target.Control.Observe)
+	assert.True(t, target.Control.Passive)
 }
 
 // TestServerResolveRejects covers each invalid server. Every one is an

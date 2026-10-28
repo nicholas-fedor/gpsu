@@ -24,10 +24,10 @@ func TestEditsApply(t *testing.T) {
 		Interval: new(time.Minute), CipherSuites: []uint8{3},
 		Limits: config.LimitOverrides{MinPercent: new(20.0), HandoffHold: new(time.Hour)},
 	}
-	privilege, observe := "user", true
+	privilege, passive := "user", true
 
 	edits := Edits{
-		Privilege: &privilege, Observe: &observe, Hysteresis: &Value[float64]{Set: nil},
+		Privilege: &privilege, Passive: &passive, Hysteresis: &Value[float64]{Set: nil},
 		Interval: &Value[time.Duration]{Set: new(30 * time.Second)}, Timeout: &Value[time.Duration]{Set: new(time.Second)},
 		CipherSuites: &Value[[]uint8]{Set: nil},
 		Limits: LimitEdits{
@@ -38,7 +38,7 @@ func TestEditsApply(t *testing.T) {
 	edits.apply(&settings, "r730xd")
 
 	assert.Equal(t, config.Server{
-		Name: "r730xd", Host: "h", Username: "u", Template: "quiet", Privilege: "user", Observe: true,
+		Name: "r730xd", Host: "h", Username: "u", Template: "quiet", Privilege: "user", Passive: true,
 		Interval: new(30 * time.Second), Timeout: new(time.Second),
 		Limits: config.LimitOverrides{HandoffHold: new(time.Hour), MaxPercent: new(90.0), ReturnMargin: new(5.0)},
 	}, settings)

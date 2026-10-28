@@ -193,7 +193,7 @@ func (r *roster) statuses() []status.Server {
 	for i := range specs {
 		servers = append(servers, status.Server{
 			Connection: status.Connection{}, Name: specs[i].Control.Name, Address: specs[i].Session.Address,
-			Observe: specs[i].Control.Observe,
+			Passive: specs[i].Control.Passive,
 		})
 	}
 
@@ -229,7 +229,7 @@ func (m *members) Joined(spec *fleet.Spec) {
 	}
 
 	if m.hub != nil {
-		m.hub.Join(live.Server{Name: name, IntervalSeconds: interval.Seconds(), Observe: spec.Control.Observe})
+		m.hub.Join(live.Server{Name: name, IntervalSeconds: interval.Seconds(), Passive: spec.Control.Passive})
 	}
 
 	m.chosen.ApplyTo(m.ctx, name)

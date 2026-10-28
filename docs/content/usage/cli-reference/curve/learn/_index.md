@@ -8,7 +8,7 @@ type: docs
 Let gpsu propose revisions of a server's curve from its readings
 
 Let gpsu propose revisions of a server's curve from its readings. Learning
-needs readings from while gpsu drove the fans. Observe mode therefore teaches
+needs readings from while gpsu drove the fans. Passive mode therefore teaches
 it nothing. A pinned curve stays as it is.
 
 ## Usage

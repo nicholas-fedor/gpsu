@@ -279,7 +279,7 @@ func (s Startup) Resolve(readFile ReadFile) (Serve, error) {
 	return Serve{
 		API: api, Vault: secrets, Store: storeSettings, MetricsListen: s[envMetricsListen], Seal: keys,
 		Backups: Backups{Dir: s[envBackupDir]}, Profiling: Profiling{Listen: s[envPprofListen], API: pprofAPI},
-		Startup: s.Settings(), Observe: false,
+		Startup: s.Settings(), Passive: false,
 	}, nil
 }
 

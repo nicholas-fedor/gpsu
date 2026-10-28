@@ -272,7 +272,7 @@ tasks:
       - cp build/docker/Dockerfile LICENSE.md THIRD_PARTY_NOTICES.md bin/docker/
 
   dev:up:
-    desc: "Run gpsu in observe mode beside Alloy, Loki, Prometheus, and Grafana in Docker"
+    desc: "Run gpsu in passive mode beside Alloy, Loki, Prometheus, and Grafana in Docker"
     dir: testing/dev
     preconditions:
       - sh: test -f secrets/seal-key

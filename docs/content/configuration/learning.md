@@ -14,7 +14,7 @@ Learning tunes a server's curve toward the slowest fan speeds that keep its CPUs
 | Readings | Used |
 | --- | --- |
 | Taken while gpsu ran fan control | Yes |
-| Taken in observe mode | No |
+| Taken in passive mode | No |
 | Taken in iDRAC auto | No |
 | Taken on a server without power readings | No |
 

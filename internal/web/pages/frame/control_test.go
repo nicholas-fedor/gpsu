@@ -32,7 +32,7 @@ func TestControl(t *testing.T) {
 	}{
 		"waiting":    {nil, nil, "…", ui.ToneNormal},
 		"unreadable": {&control.Sample{ReadErr: errors.New("timeout")}, nil, "no data", ui.ToneCritical},
-		"observe":    {&control.Sample{Observe: true}, nil, "observe", ui.ToneWarn},
+		"passive":    {&control.Sample{Passive: true}, nil, "passive", ui.ToneWarn},
 		"idrac":      {&control.Sample{Mode: control.ModeAuto, Command: control.Command{Reason: "inlet"}}, nil, "iDRAC", ui.ToneWarn},
 		"curve": {
 			&control.Sample{Mode: control.ModeManual, Command: control.Command{Mode: control.ModeManual, Percent: percent}},

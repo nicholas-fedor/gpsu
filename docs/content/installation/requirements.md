@@ -29,15 +29,15 @@ You don't need ipmitool or other IPMI tools. gpsu has its own IPMI client. It ru
 
 ## iDRAC user
 
-Create an iDRAC user for gpsu alone. Its privilege depends on whether gpsu controls the server's fans or only observes them:
+Create an iDRAC user for gpsu alone. Its privilege depends on whether gpsu runs the server in active or passive mode:
 
 | Mode | IPMI LAN privilege | `--privilege` |
 | --- | --- | --- |
-| Fan control | Administrator | `administrator` |
-| Observe mode | User | `user` |
+| Active | Administrator | `administrator` |
+| Passive | User | `user` |
 
-- gpsu refuses a privilege below Administrator for a server it controls.
-- If sensor reads fail with an insufficient privilege in observe mode, give the user the Operator privilege and set `--privilege operator`.
+- gpsu refuses a privilege below Administrator for a server in active mode.
+- If sensor reads fail with an insufficient privilege in passive mode, give the user the Operator privilege and set `--privilege operator`.
 
 ## Check the connection
 
@@ -51,6 +51,6 @@ gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idr
 - It logs in with the Administrator privilege. A user without it gets `privilege level not granted`.
 
 > [!TIP]
-> For an observe-mode user with a lower privilege, check the connection after you add the server instead. `gpsu server test` logs in with the server's own privilege.
+> For a passive-mode user with a lower privilege, check the connection after you add the server instead. `gpsu server test` logs in with the server's own privilege.
 
 [Troubleshooting](/usage/troubleshooting/) covers other errors.

@@ -160,19 +160,19 @@ func TestServiceAdd(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, added.Sealed)
 
-	observe, other := true, "192.0.2.10"
+	passive, other := true, "192.0.2.10"
 	_, err = service.Add(t.Context(), cfg, "r720", &Edits{
-		Host: &other, Template: &template, Observe: &observe,
+		Host: &other, Template: &template, Passive: &passive,
 		PasswordVault: &config.VaultSecret{Mount: "", Path: "gpsu/r720", Key: "password"},
 	})
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{
 		`POST /api/v1/settings/servers {"password":"calvin","settings":{"limits":{},"name":"r730xd",` +
-			`"host":"idrac.example","username":"gpsu","template":"quiet","observe":false}}`,
+			`"host":"idrac.example","username":"gpsu","template":"quiet","passive":false}}`,
 		`POST /api/v1/settings/servers {"settings":{"limits":{},"passwordVault":{"path":"gpsu/r720",` +
 			`"key":"password"},"name":"r720","host":"192.0.2.10","username":"","template":"quiet",` +
-			`"observe":true}}`,
+			`"passive":true}}`,
 	}, api.requests())
 	assert.Equal(t, 1, passwords.reads, "a password in Vault needs none")
 }
@@ -186,10 +186,10 @@ func TestServiceEdit(t *testing.T) {
 	api, passwords := &fakeAPI{}, &typed{err: nil, passwords: []secret.Secret{"hunter2"}, reads: 0}
 	service, cfg := serve(t, api, passwords)
 
-	observe := true
-	changed, err := service.Edit(t.Context(), cfg, "r730xd", &Edits{Observe: &observe})
+	passive := true
+	changed, err := service.Edit(t.Context(), cfg, "r730xd", &Edits{Passive: &passive})
 	require.NoError(t, err)
-	assert.True(t, changed.Settings.Observe)
+	assert.True(t, changed.Settings.Passive)
 	assert.Equal(t, "idrac.example", changed.Settings.Host, "what the edits leave stays")
 
 	_, err = service.Edit(t.Context(), cfg, "r730xd", &Edits{Hysteresis: &Value[float64]{Set: nil}, NewPassword: true})

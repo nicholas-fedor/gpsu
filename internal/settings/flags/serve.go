@@ -24,12 +24,12 @@ type Serve struct {
 	// switches holds each startup switch's value by environment variable.
 	switches map[string]*bool
 
-	// Observe is the --observe value.
-	Observe bool
+	// Passive is the --passive value.
+	Passive bool
 }
 
-// FlagObserve runs every server in observe mode.
-const FlagObserve = "observe"
+// FlagPassive runs every server in passive mode.
+const FlagPassive = "passive"
 
 // Bind defines the flags on a flag set.
 //
@@ -38,7 +38,7 @@ const FlagObserve = "observe"
 func (s *Serve) Bind(set *pflag.FlagSet) {
 	s.BindStartup(set)
 
-	set.BoolVar(&s.Observe, FlagObserve, false,
+	set.BoolVar(&s.Passive, FlagPassive, false,
 		"decide and record fan speeds for every server without sending any fan command")
 }
 
@@ -64,8 +64,8 @@ func (s *Serve) BindStartup(set *pflag.FlagSet) {
 }
 
 // Resolve reads the startup settings and validates them. A flag wins over
-// the environment. The environment wins over the default. --observe puts
-// every server in observe mode.
+// the environment. The environment wins over the default. --passive puts
+// every server in passive mode.
 //
 // Parameters:
 //   - lookupEnv: reads the environment.
@@ -96,7 +96,7 @@ func (s *Serve) Resolve(lookupEnv config.LookupEnv, readFile config.ReadFile) (c
 		return config.Serve{}, fmt.Errorf("startup settings: %w", err)
 	}
 
-	serve.Observe = s.Observe
+	serve.Passive = s.Passive
 
 	return serve, nil
 }

@@ -19,7 +19,7 @@ import (
 func TestLive(t *testing.T) {
 	t.Parallel()
 
-	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Observe: true}})
+	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Passive: true}})
 
 	_, ok := live.Latest("r730xd")
 	assert.False(t, ok)
@@ -86,9 +86,9 @@ func TestLiveSubscribeCatchesUp(t *testing.T) {
 	t.Parallel()
 
 	live := New([]Server{
-		{Name: "r730xd", IntervalSeconds: 10, Observe: false},
-		{Name: "r720", IntervalSeconds: 10, Observe: false},
-		{Name: "idle", IntervalSeconds: 10, Observe: false},
+		{Name: "r730xd", IntervalSeconds: 10, Passive: false},
+		{Name: "r720", IntervalSeconds: 10, Passive: false},
+		{Name: "idle", IntervalSeconds: 10, Passive: false},
 	})
 
 	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
@@ -116,12 +116,12 @@ func TestLiveJoinLeave(t *testing.T) {
 	t.Parallel()
 
 	live := New(nil)
-	live.Join(Server{Name: "r730xd", IntervalSeconds: 5, Observe: false})
-	live.Join(Server{Name: "r720", IntervalSeconds: 5, Observe: false})
-	live.Join(Server{Name: "r730xd", IntervalSeconds: 10, Observe: true})
+	live.Join(Server{Name: "r730xd", IntervalSeconds: 5, Passive: false})
+	live.Join(Server{Name: "r720", IntervalSeconds: 5, Passive: false})
+	live.Join(Server{Name: "r730xd", IntervalSeconds: 10, Passive: true})
 
 	assert.Equal(t, []Server{
-		{Name: "r720", IntervalSeconds: 5, Observe: false}, {Name: "r730xd", IntervalSeconds: 10, Observe: true},
+		{Name: "r720", IntervalSeconds: 5, Passive: false}, {Name: "r730xd", IntervalSeconds: 10, Passive: true},
 	}, live.Servers())
 
 	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})

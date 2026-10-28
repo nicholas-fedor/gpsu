@@ -20,7 +20,7 @@ Each startup setting comes from its flag, then its GPSU_ environment
 variable, then its default. Every other setting lives in gpsu's database.
 Admins change it in the web UI, the API, or the command line.
 
-With --observe or a server set to observe, gpsu decides and records fan
+With --passive or a server set to passive, gpsu decides and records fan
 speeds without sending any fan command. It can then run beside another fan
 controller for comparison.
 
@@ -37,7 +37,7 @@ gpsu serve [flags]
 GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_SEAL_KEY_FILE=/run/secrets/seal-key gpsu serve
 
 # Run beside another fan controller without touching any fan.
-gpsu serve --public-url http://127.0.0.1:8080 --observe
+gpsu serve --public-url http://127.0.0.1:8080 --passive
 ```
 
 ## Flags
@@ -47,7 +47,7 @@ gpsu serve --public-url http://127.0.0.1:8080 --observe
 | `--backup-dir` | string | `/var/lib/gpsu/backups` | directory the backups live in ($GPSU_BACKUP_DIR) |
 | `--listen` | string | `:8080` | address of the web UI and the API ($GPSU_LISTEN) |
 | `--metrics-listen` | string | `:9465` | address of /metrics and the health checks ($GPSU_METRICS_LISTEN) |
-| `--observe` | bool | | decide and record fan speeds for every server without sending any fan command |
+| `--passive` | bool | | decide and record fan speeds for every server without sending any fan command |
 | `--pprof-api` | bool | | serve pprof to admins under the API ($GPSU_PPROF_API) |
 | `--pprof-listen` | string | | address of pprof without sign-in, or none ($GPSU_PPROF_LISTEN) |
 | `--public-url` | string | | URL users reach gpsu at, such as https://gpsu.example.com ($GPSU_PUBLIC_URL) |

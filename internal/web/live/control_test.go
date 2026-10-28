@@ -13,7 +13,7 @@ import (
 )
 
 // TestControlOf covers who controls the fans in each state. The failed read
-// and observe mode win over an override.
+// and passive mode win over an override.
 func TestControlOf(t *testing.T) {
 	t.Parallel()
 
@@ -29,7 +29,7 @@ func TestControlOf(t *testing.T) {
 	}{
 		"waiting":    {Sample{}, nil, Control{Controller: ControllerWaiting}, false},
 		"unreadable": {Sample{ReadError: "timeout"}, override, Control{Controller: ControllerUnreadable}, true},
-		"observe":    {Sample{Observe: true}, override, Control{Controller: ControllerObserve}, true},
+		"passive":    {Sample{Passive: true}, override, Control{Controller: ControllerPassive}, true},
 		"override": {curve, override, Control{
 			Expires: time.Unix(60, 0), Controller: ControllerOverride, Override: control.OverrideFixed, Percent: 40,
 		}, true},

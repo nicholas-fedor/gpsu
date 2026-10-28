@@ -51,8 +51,8 @@ type Sample struct {
 	// Sent reports that a command reached the BMC in this tick.
 	Sent bool `json:"sent"`
 
-	// Observe reports a tick that sent nothing by design.
-	Observe bool `json:"observe"`
+	// Passive reports a tick that sent nothing by design.
+	Passive bool `json:"passive"`
 }
 
 // Temperature is one temperature reading.
@@ -92,7 +92,7 @@ func sampleOf(server string, sample *control.Sample) Sample {
 		Time: sample.Time, ControlTemp: nil, PolicyPercent: nil, CommandPercent: nil, PowerWatts: nil,
 		Server: server, Mode: sample.Mode, Reason: sample.Command.Reason, ReadError: "", SendError: "",
 		Temperatures: make([]Temperature, 0, len(sample.Temperatures)), Fans: make([]Fan, 0, len(sample.Fans)),
-		Sent: sample.Sent, Observe: sample.Observe,
+		Sent: sample.Sent, Passive: sample.Passive,
 	}
 
 	if sample.ReadErr != nil {

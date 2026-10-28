@@ -25,7 +25,7 @@ lanplus: privilege level not granted: administrator ... (0x81)
 **Fix:** Do one of these:
 
 - Raise the user's privilege in the iDRAC's user settings.
-- If the server runs in observe mode, set its privilege to User with `gpsu server edit NAME --privilege user`.
+- If the server runs in passive mode, set its privilege to User with `gpsu server edit NAME --privilege user`.
 
 Run `gpsu probe` to check. It asks for Administrator and reports whether the user has it.
 
@@ -47,7 +47,7 @@ Run `gpsu probe` to check. It asks for Administrator and reports whether the use
 
 | Cause | How to tell | Fix |
 | --- | --- | --- |
-| Observe mode is on | The server's page says **Observe only**. The log line "Fan control changed" shows `"observe": true`. | Turn off **Observe only** on the server's **Edit** page. If gpsu runs with `gpsu serve --observe`, remove that flag. It puts every server in observe mode. |
+| Passive mode is on | The server's page says **Passive**. The log line "Fan control changed" shows `"passive": true`. | Turn off **Passive** on the server's **Edit** page. If gpsu runs with `gpsu serve --passive`, remove that flag. It puts every server in passive mode. |
 | Another program controls the fans | The fan speed changes when gpsu didn't set it | Stop the other program. Only one program may control a server's fans. |
 | The firmware rejects Dell's fan commands | `gpsu_send_errors_total` rises | gpsu can't control this firmware. [Requirements](/installation/requirements/) lists the supported versions. |
 

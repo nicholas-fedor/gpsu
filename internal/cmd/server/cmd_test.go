@@ -69,13 +69,13 @@ func commandOver(t *testing.T, out *bytes.Buffer, servers server.Servers) *cobra
 func TestServerCommands(t *testing.T) {
 	t.Parallel()
 
-	host, template, observe := "idrac.example", "quiet", true
+	host, template, passive := "idrac.example", "quiet", true
 	servers := mocks.NewMockServers(t)
 	servers.EXPECT().List(mock.Anything, mock.Anything).Return([]rest.ServerSettings{r730xd}, nil).Once()
 	servers.EXPECT().Show(mock.Anything, mock.Anything, "r730xd").Return(r730xd, nil).Once()
 	servers.EXPECT().Add(mock.Anything, mock.Anything, "r730xd", &server.Edits{Host: &host, Template: &template}).
 		Return(r730xd, nil).Once()
-	servers.EXPECT().Edit(mock.Anything, mock.Anything, "r730xd", &server.Edits{Observe: &observe, NewPassword: true}).
+	servers.EXPECT().Edit(mock.Anything, mock.Anything, "r730xd", &server.Edits{Passive: &passive, NewPassword: true}).
 		Return(r730xd, nil).Once()
 	servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
 		Return(rest.ServerCheck{Address: "idrac.example"}, nil).Once()
@@ -88,7 +88,7 @@ func TestServerCommands(t *testing.T) {
 		{args: []string{"list"}, want: "r730xd  idrac.example"},
 		{args: []string{"show", "r730xd"}, want: "idrac.example"},
 		{args: []string{"add", "r730xd", "--host", host, "--template", template}, want: "Added r730xd."},
-		{args: []string{"edit", "r730xd", "--observe", "--password"}, want: "Changed r730xd."},
+		{args: []string{"edit", "r730xd", "--passive", "--password"}, want: "Changed r730xd."},
 		{args: []string{"test", "r730xd"}, want: "Firmware"},
 		{args: []string{"remove", "r730xd"}, want: "Removed r730xd."},
 	} {

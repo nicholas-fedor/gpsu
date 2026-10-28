@@ -102,7 +102,7 @@ func manualSample(timeMS int64) *control.Sample {
 		},
 		Mode:    control.ModeManual,
 		Sent:    true,
-		Observe: false,
+		Passive: false,
 	}
 }
 
@@ -118,7 +118,7 @@ func failedSample(timeMS int64) *control.Sample {
 		Time: time.UnixMilli(timeMS), ReadErr: errRead, SendErr: nil, Power: nil, Fans: nil, Temperatures: nil,
 		Command:  control.Command{Reason: control.ReasonReadFailed, Mode: control.ModeAuto, Percent: 0, Send: true},
 		Decision: control.Decision{}, Readings: control.Readings{}, Mode: control.ModeAuto, Sent: true,
-		Observe: false,
+		Passive: false,
 	}
 }
 

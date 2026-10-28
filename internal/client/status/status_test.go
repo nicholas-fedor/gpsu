@@ -21,7 +21,7 @@ import (
 func TestReport(t *testing.T) {
 	t.Parallel()
 
-	answer := `[{"server":{"name":"r730xd","intervalSeconds":10,"observe":false},"latest":null,"override":null}]`
+	answer := `[{"server":{"name":"r730xd","intervalSeconds":10,"passive":false},"latest":null,"override":null}]`
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("Authorization") != "Bearer gpsu_good" {
 			writer.WriteHeader(http.StatusUnauthorized)

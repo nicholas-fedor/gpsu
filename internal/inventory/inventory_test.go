@@ -106,7 +106,7 @@ func newFixture(t *testing.T) *fixture {
 		database: database, fleet: running, log: log,
 		service: New(Config{
 			Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now,
-			Observe: false,
+			Passive: false,
 		}),
 	}
 }
@@ -153,7 +153,7 @@ func settings(name string) config.Server {
 	return config.Server{
 		Limits: config.LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil,
 		PasswordVault: nil, Name: name, Host: name + ".example", Username: "gpsu", Template: control.TemplateQuiet,
-		Privilege: "", CipherSuites: nil, Observe: false,
+		Privilege: "", CipherSuites: nil, Passive: false,
 	}
 }
 
@@ -201,7 +201,7 @@ func TestReadsFail(t *testing.T) {
 	log := &warnings{}
 	service := New(Config{
 		Store: database, Fleet: mocks.NewMockFleet(t), Keys: nil, Secrets: nil, Log: log, Now: time.Now,
-		Observe: false,
+		Passive: false,
 	})
 
 	_, err := service.Get(t.Context(), "r730xd")

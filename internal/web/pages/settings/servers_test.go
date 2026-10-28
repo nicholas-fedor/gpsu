@@ -29,10 +29,9 @@ var r730xd = inventory.Server{
 	Sealed:   true, Running: true,
 }
 
-// fleetOf is a fleet of three servers. One controls its fans. One observes
-// them. One did not start.
+// fleetOf is a fleet of three servers. One is active. One is passive. One did not start.
 var fleetOf = []inventory.Server{
-	{Settings: config.Server{Name: "r630-lab", Host: "192.0.2.14", Template: "quiet", Observe: true}, Running: true},
+	{Settings: config.Server{Name: "r630-lab", Host: "192.0.2.14", Template: "quiet", Passive: true}, Running: true},
 	{Settings: config.Server{Name: "r640-nas", Host: "192.0.2.13", Template: "balanced"}, Problem: "no password"},
 	r730xd,
 }
@@ -70,9 +69,9 @@ func TestShowServers(t *testing.T) {
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Server added. Fan control started.", "Observes", "Stopped", "no password", "Controls", ">Seal key<",
+		"Server added. Fan control started.", "Passive", "Stopped", "no password", "Active", ">Seal key<",
 		">Vault<", "Remove r730xd?", `action="/settings/servers/r730xd/remove"`, `action="/settings/servers/r730xd/test"`,
-		`aria-current="page">All 3`, ">Controls 1<", ">Observes 1<", ">Stopped 1<",
+		`aria-current="page">All 3`, ">Active 1<", ">Passive 1<", ">Stopped 1<",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -83,7 +82,7 @@ func TestShowServers(t *testing.T) {
 	assert.Contains(t, reply.Body, "r630-lab")
 	assert.NotContains(t, reply.Body, `href="/settings/servers/r730xd"`)
 	assert.Contains(t, reply.Body, `aria-current="page">All 2`, "tabs count only the servers the search matches")
-	assert.Contains(t, reply.Body, ">Controls 0<")
+	assert.Contains(t, reply.Body, ">Active 0<")
 
 	reply = h.page.Get(t, "/settings/servers?q=LEGACY")
 	assert.Contains(t, reply.Body, `href="/settings/servers/r730xd"`, "a template matches regardless of case")

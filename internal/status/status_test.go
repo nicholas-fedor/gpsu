@@ -60,7 +60,7 @@ func TestReport(t *testing.T) {
 	tracker.Record("r730xd", &control.Sample{ReadDuration: time.Millisecond})
 
 	info := Info{Version: "v0.4.0", Driver: "sqlite"}
-	servers := []Server{{Name: "r720", Address: "192.0.2.121"}, {Name: "r730xd", Address: "192.0.2.120", Observe: true}}
+	servers := []Server{{Name: "r720", Address: "192.0.2.121"}, {Name: "r730xd", Address: "192.0.2.120", Passive: true}}
 
 	report := New(Config{
 		Tracker: tracker, Database: database{}, Now: now.now, Servers: func() []Server { return servers },

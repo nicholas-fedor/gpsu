@@ -209,7 +209,7 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 //
 // Returns:
 // atMaximum describes the fans going to their maximum for a temperature at
-// its limit. In observe mode it is a warning that gpsu would have done it.
+// its limit. In passive mode it is a warning that gpsu would have done it.
 //
 // Parameters:
 //   - server: the server's name.
@@ -222,10 +222,10 @@ func (w *Watch) atMaximum(server string, sample *control.Sample) Event {
 		fmt.Sprintf("Reason: %s. Control temperature %s °C.",
 			reasonText(sample.Decision.Reason), strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
 
-	if sample.Observe {
+	if sample.Passive {
 		event.Severity, event.Title = SeverityWarning, server+" would run its fans at the maximum speed"
 
-		event.Message += " Observe mode sent no command."
+		event.Message += " Passive mode sent no command."
 	}
 
 	return event
@@ -279,7 +279,7 @@ func (w *Watch) expired(server string, state *serverState, sample *control.Sampl
 		what+" set by "+ended.Actor+" ended. The curve is back in control."))
 }
 
-// handedOff describes a handoff. In observe mode it is a warning that gpsu
+// handedOff describes a handoff. In passive mode it is a warning that gpsu
 // would have handed off.
 //
 // Parameters:
@@ -293,10 +293,10 @@ func (w *Watch) handedOff(server string, sample *control.Sample) Event {
 		fmt.Sprintf("Reason: %s. Control temperature %s °C.", reasonText(sample.Decision.Reason),
 			strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
 
-	if sample.Observe {
+	if sample.Passive {
 		event.Severity, event.Title = SeverityWarning, server+" would hand fan control to the iDRAC"
 
-		event.Message += " Observe mode sent no command."
+		event.Message += " Passive mode sent no command."
 	}
 
 	return event
@@ -381,7 +381,7 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 //   - Event: the event.
 func (w *Watch) returned(server string, state *serverState, sample *control.Sample) Event {
 	title := server + " is back on its curve"
-	if sample.Observe {
+	if sample.Passive {
 		title = server + " would be back on its curve"
 	}
 
@@ -427,7 +427,7 @@ func (w *Watch) ticked(server string, state *serverState, sample *control.Sample
 //   - Event: the event.
 func (w *Watch) unreadable(server string, state *serverState, sample *control.Sample) Event {
 	switch {
-	case sample.Observe:
+	case sample.Passive:
 		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read", sample.ReadErr.Error()+".")
 	case sample.SendErr != nil:
 		speed := "their last speed"

@@ -41,12 +41,12 @@ func TestWriteList(t *testing.T) {
 	var out bytes.Buffer
 
 	require.NoError(t, WriteList(&out, []rest.ServerSettings{
-		{Settings: config.Server{Name: "r720", Host: "192.0.2.11", Template: "quiet", Observe: true}, Problem: "boom"},
+		{Settings: config.Server{Name: "r720", Host: "192.0.2.11", Template: "quiet", Passive: true}, Problem: "boom"},
 		{Settings: current, Sealed: true, Running: true},
 		{Settings: config.Server{Name: "r740", Host: "192.0.2.12", Template: "balanced"}, Sealed: true},
 	}))
 	assert.Equal(t, `NAME    HOST           TEMPLATE  MODE     PASSWORD  STATE
-r720    192.0.2.11     quiet     observe  vault     stopped: boom
+r720    192.0.2.11     quiet     passive  vault     stopped: boom
 r730xd  idrac.example  quiet     control  sealed    running
 r740    192.0.2.12     balanced  control  sealed    stopped
 `, out.String())
@@ -94,7 +94,7 @@ exhaust-sensor       name=Exhaust Temp (default)
 
 	number, entity := uint8(14), uint8(3)
 	own := config.Server{
-		Name: "lab", Host: "192.0.2.10", Username: "root", Template: "balanced", Privilege: "user", Observe: true,
+		Name: "lab", Host: "192.0.2.10", Username: "root", Template: "balanced", Privilege: "user", Passive: true,
 		PasswordVault: &config.VaultSecret{Mount: "kv", Path: "gpsu/lab", Key: "password"},
 		Interval:      new(90 * time.Second), Timeout: new(5 * time.Second), CipherSuites: []uint8{3},
 		Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(time.Hour)},
@@ -109,7 +109,7 @@ exhaust-sensor       name=Exhaust Temp (default)
 
 	for _, row := range []string{
 		"state                stopped: refused\n", "password             Vault kv/gpsu/lab#password\n",
-		"mode                 observe\n", "privilege            user\n", "hysteresis           the template's\n",
+		"mode                 passive\n", "privilege            user\n", "hysteresis           the template's\n",
 		"interval             1m30s\n", "timeout              5s\n", "cipher-suites        3\n",
 		"min-percent          15%\n", "handoff-hold         1h\n", "max-percent          100% (default)\n",
 		"cpu-sensor           number=14 · entity=3,instance=2\n", "inlet-sensor         name=Ambient\n",

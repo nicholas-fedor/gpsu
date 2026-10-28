@@ -25,7 +25,7 @@ import (
 var addForm = url.Values{
 	"name": {"r740"}, "host": {"192.0.2.15"}, "username": {"gpsu"}, "password": {"calvin"}, "privilege": {"user"},
 	"cipherSuites": {"3"}, "timeout": {"5s"}, "template": {"balanced"}, "hysteresis": {"2"}, "interval": {"10s"},
-	"observe": {"on"}, "minPercent": {"15 %"}, "handoffHold": {"5m"}, "sensors": {"keep"},
+	"mode": {"passive"}, "minPercent": {"15 %"}, "handoffHold": {"5m"}, "sensors": {"keep"},
 	"pcieCooling": {"disabled"},
 }
 
@@ -65,7 +65,7 @@ func TestAddServer(t *testing.T) {
 		Settings: config.Server{
 			Name: "r740", Host: "192.0.2.15", Username: "gpsu", Privilege: "user", CipherSuites: []uint8{3},
 			Timeout: new(5 * time.Second), Template: "balanced", Hysteresis: new(2.0), Interval: new(10 * time.Second),
-			Observe: true, Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(5 * time.Minute)},
+			Passive: true, Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(5 * time.Minute)},
 			PCIeCooling: "disabled",
 		},
 	}, sent)

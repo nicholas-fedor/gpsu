@@ -116,7 +116,7 @@ func serverSettingsOf(c fiber.Ctx, name string, current *control.Sensors) (confi
 		Limits: config.LimitOverrides{}, Timeout: nil, Sensors: current, Interval: nil, Hysteresis: nil,
 		PasswordVault: nil, Name: name, Host: strings.TrimSpace(c.FormValue("host")),
 		Username: strings.TrimSpace(c.FormValue("username")), Template: c.FormValue("template"),
-		Privilege: c.FormValue("privilege"), CipherSuites: nil, Observe: c.FormValue("observe") == "on",
+		Privilege: c.FormValue("privilege"), CipherSuites: nil, Passive: c.FormValue("mode") == "passive",
 		PCIeCooling: c.FormValue("pcieCooling"),
 	}
 

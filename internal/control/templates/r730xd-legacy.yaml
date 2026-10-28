@@ -11,7 +11,7 @@ handoffControlTemp: 75
 handoffInlet: 26
 handoffExhaust: 65
 # The script follows every change of the control temperature. A server's
-# hysteresis setting turns on gpsu's once observe mode has checked the match.
+# hysteresis setting turns on gpsu's once passive mode has checked the match.
 hysteresis: 0
 inletOffsets:
   - {upTo: 20, add: 0}

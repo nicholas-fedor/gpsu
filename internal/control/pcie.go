@@ -64,7 +64,7 @@ func (c *Controller) PCIeCooling() *bool {
 
 // syncPCIeCooling reads the iDRAC's cooling response to third-party PCIe
 // cards once. It then sets it as configured. It writes only when the iDRAC
-// holds another setting. It never writes in observe mode. A read that fails
+// holds another setting. It never writes in passive mode. A read that fails
 // with nothing to set is not tried again. A failure to set is logged once
 // and tried again on the next tick.
 //
@@ -75,7 +75,7 @@ func (c *Controller) syncPCIeCooling(ctx context.Context) {
 		return
 	}
 
-	setting := c.cfg.PCIeCooling != PCIeUnchanged && !c.cfg.Observe
+	setting := c.cfg.PCIeCooling != PCIeUnchanged && !c.cfg.Passive
 
 	enabled, err := dell.PCIeCooling(ctx, c.session)
 	if err == nil {

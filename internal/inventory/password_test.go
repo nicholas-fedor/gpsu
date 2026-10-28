@@ -27,7 +27,7 @@ func TestCredentialInVault(t *testing.T) {
 	secrets.EXPECT().Secret(vault.Ref{Mount: "secret", Path: "gpsu/r730xd", Key: "password"}).Return(vault.Secret{})
 
 	service := New(Config{
-		Store: nil, Fleet: nil, Keys: nil, Secrets: secrets, Log: &warnings{}, Now: time.Now, Observe: false,
+		Store: nil, Fleet: nil, Keys: nil, Secrets: secrets, Log: &warnings{}, Now: time.Now, Passive: false,
 	})
 
 	server := settings("r730xd")
@@ -49,7 +49,7 @@ func TestCredentialUnreachable(t *testing.T) {
 	t.Parallel()
 
 	service := New(Config{
-		Store: nil, Fleet: nil, Keys: nil, Secrets: nil, Log: &warnings{}, Now: time.Now, Observe: false,
+		Store: nil, Fleet: nil, Keys: nil, Secrets: nil, Log: &warnings{}, Now: time.Now, Passive: false,
 	})
 
 	server := settings("r730xd")
@@ -112,7 +112,7 @@ func TestResealFails(t *testing.T) {
 
 	service := New(Config{
 		Store: database, Fleet: nil, Keys: seal.NewKeyring(key(t, "b"), key(t, "a")), Secrets: nil, Log: &warnings{},
-		Now: time.Now, Observe: false,
+		Now: time.Now, Passive: false,
 	})
 
 	require.ErrorIs(t, service.reseal(t.Context(), &row), errBroken)

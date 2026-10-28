@@ -29,8 +29,8 @@ type Edits struct {
 	// or nil. "" leaves it alone.
 	PCIeCooling *string
 
-	// Observe sets observe mode, or is nil.
-	Observe *bool
+	// Passive sets passive mode, or is nil.
+	Passive *bool
 
 	// PasswordVault names the password's key in Vault, or is nil.
 	PasswordVault *config.VaultSecret
@@ -129,8 +129,8 @@ func (e *Edits) apply(settings *config.Server, name string) {
 		}
 	}
 
-	if e.Observe != nil {
-		settings.Observe = *e.Observe
+	if e.Passive != nil {
+		settings.Passive = *e.Passive
 	}
 
 	if e.PasswordVault != nil {

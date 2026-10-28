@@ -37,7 +37,7 @@ Every page shows who controls each server's fans with one of these labels:
 | **Maximum** | A temperature passed its limit. gpsu runs the fans at the server's maximum speed. |
 | **iDRAC auto** | gpsu handed off the fans to the iDRAC for safety. The label's detail says why. |
 | **Override** | A user set an override. The label shows the fixed speed or **iDRAC auto**. |
-| **Observe only** | gpsu records fan speeds but doesn't change them. |
+| **Passive** | gpsu records fan speeds but doesn't change them. |
 | **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. |
 | **Waiting** | gpsu has no reading yet. |
 
@@ -87,7 +87,7 @@ Admins can also reach these settings from **Manage** on a built-in dashboard.
 
 | Column | Shows |
 | --- | --- |
-| **State** | **Controls**, **Observes**, or **Stopped** |
+| **State** | **Active**, **Passive**, or **Stopped** |
 | **Password** | Where the password is kept: **Seal key** or **Vault** |
 | **Changed** | When the server's settings last changed. The **Audit log** records who changed them. |
 

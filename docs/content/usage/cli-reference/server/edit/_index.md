@@ -43,7 +43,7 @@ gpsu server edit NAME [flags]
 | `--max-fall-per-minute` | string | | most the fan speed falls in a minute in percent |
 | `--max-percent` | string | | fastest fan speed gpsu sets in percent |
 | `--min-percent` | string | | slowest fan speed gpsu sets in percent |
-| `--observe` | bool | | decide and record fan speeds without sending any fan command |
+| `--passive` | bool | | decide and record fan speeds without sending any fan command |
 | `--password` | bool | | ask for a new BMC password and seal it |
 | `--password-vault` | string | | read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a sealed one |
 | `--pcie-cooling` | string | | the iDRAC's cooling response to third-party PCIe cards: enabled, disabled, or unchanged |

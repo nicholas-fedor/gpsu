@@ -95,7 +95,7 @@ func scriptDecision(cpu1, cpu2, inlet, exhaust int) int {
 
 // TestLegacyMatchesScript covers the r730xd-legacy template against the
 // script's own lookup. It checks every integer reading the script sees in
-// practice. Observe mode beside the old timer then shows no false
+// practice. Passive mode beside the old timer then shows no false
 // differences.
 func TestLegacyMatchesScript(t *testing.T) {
 	t.Parallel()

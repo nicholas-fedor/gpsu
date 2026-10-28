@@ -34,7 +34,7 @@ type Tick struct {
 
 // ControlTicks returns a server's ticks in which gpsu set the fans. They come
 // oldest first. A tick counts when its sensors read and its command sent
-// without error. Its mode must be manual. Observe mode must be off. It also
+// without error. Its mode must be manual. Passive mode must be off. It also
 // needs every reading it carries.
 //
 // Parameters:
@@ -47,7 +47,7 @@ type Tick struct {
 func (s *Store) ControlTicks(ctx context.Context, span Span) ([]Tick, error) {
 	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(`SELECT time_ms, cpu_max, inlet, power_watts,
 		control_temp, command_percent FROM samples
-		WHERE server = $1 AND time_ms >= $2 AND time_ms < $3 AND read_ok AND send_ok AND NOT observe
+		WHERE server = $1 AND time_ms >= $2 AND time_ms < $3 AND read_ok AND send_ok AND NOT passive
 			AND mode = $4 AND cpu_max IS NOT NULL AND inlet IS NOT NULL AND power_watts IS NOT NULL
 			AND control_temp IS NOT NULL AND command_percent IS NOT NULL
 		ORDER BY time_ms`), span.Server, span.From.UnixMilli(), span.To.UnixMilli(), string(control.ModeManual))

@@ -31,7 +31,7 @@ func TestCurveTargets(t *testing.T) {
 
 	servers := rosterOf(t, control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
-		Interval: 10 * time.Second, Observe: true,
+		Interval: 10 * time.Second, Passive: true,
 	})
 	controller, ok := servers.Controller("r730xd")
 	require.True(t, ok)
@@ -58,7 +58,7 @@ func TestRoster(t *testing.T) {
 	policy.Curve = quiet
 	servers := rosterOf(t, control.Config{
 		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: config.DefaultLimits(),
-		Interval: 10 * time.Second, Observe: true,
+		Interval: 10 * time.Second, Passive: true,
 	})
 
 	assert.Equal(t, []string{"r730xd"}, servers.Names())
@@ -69,13 +69,13 @@ func TestRoster(t *testing.T) {
 
 	found, ok := servers.Config("r730xd")
 	require.True(t, ok)
-	assert.True(t, found.Observe)
+	assert.True(t, found.Passive)
 
 	learning, ok := servers.Server("r730xd")
 	require.True(t, ok)
 	assert.Equal(t, 10*time.Second, learning.Interval)
 
-	assert.Equal(t, []status.Server{{Name: "r730xd", Address: "r730xd.example", Observe: true}}, servers.statuses())
+	assert.Equal(t, []status.Server{{Name: "r730xd", Address: "r730xd.example", Passive: true}}, servers.statuses())
 
 	_, ok = servers.Configured("r720")
 	assert.False(t, ok)

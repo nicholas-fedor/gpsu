@@ -68,7 +68,7 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 | An override expires | Info |
 | gpsu starts or stops | Info |
 
-- In observe mode, handoff and maximum-speed alerts are warnings. They say what gpsu would have done.
+- In passive mode, handoff and maximum-speed alerts are warnings. They say what gpsu would have done.
 - When an alert clears, gpsu names the alert and says how long it lasted.
 - A single sensor failure that clears at the next reading sends nothing.
 
