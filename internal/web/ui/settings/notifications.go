@@ -3,7 +3,11 @@
 
 package settings
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+import (
+	"github.com/a-h/templ"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
 
 // Notifications is the Notifications settings page.
 type Notifications struct {
@@ -21,12 +25,6 @@ type Notifications struct {
 
 	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
-
-	// KeyLine says whether targets can be added here and under which key.
-	KeyLine string
-
-	// Counts says how many targets there are and how many are enabled.
-	Counts string
 
 	// Older links to older notifications, or is "" on the last page.
 	Older string
@@ -131,6 +129,15 @@ type Editor struct {
 	// Enabled lets it receive events.
 	Enabled bool
 }
+
+// Shoutrrr's documentation, which the editor links beside the URL field.
+const (
+	// shoutrrrServices lists every service and its URL format.
+	shoutrrrServices templ.SafeURL = "https://shoutrrr.nickfedor.com/latest/services/overview/"
+
+	// shoutrrrPlayground builds and checks a URL in the browser.
+	shoutrrrPlayground templ.SafeURL = "https://shoutrrr.nickfedor.com/latest/playground/"
+)
 
 // Severities are the minimum severities a target can have.
 var Severities = []Option{

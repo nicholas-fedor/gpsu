@@ -17,7 +17,7 @@ import (
 func notificationsView() Notifications {
 	return Notifications{
 		Editor:   &Editor{ID: "t1", Name: "team", Minimum: "critical", HasURL: true, Enabled: true},
-		Deleting: nil, Notice: "", Error: "", CSRFToken: "token", KeyLine: "Sealed", Counts: "1 · 3", Older: "/older",
+		Deleting: nil, Notice: "", Error: "", CSRFToken: "token", Older: "/older",
 		Tabs: []Tab{{Label: "Notifications", Href: "/settings/notifications", Active: true}},
 		Targets: []TargetRow{
 			{ID: "t0", Name: "phone", Minimum: "Warning", SendsTo: "gotify://gotify.lan", MinimumTone: ui.ToneWarn},
@@ -40,7 +40,8 @@ func notificationsView() Notifications {
 
 // TestNotificationsPage covers the page with a key. Each target shows its
 // state and the actions it allows. One whose URL is gone cannot be tested.
-// The editor never holds a URL. The delivery rules show the policy.
+// The editor never holds a saved URL. It shows a typed one as typed and links
+// Shoutrrr's services list and Playground. The delivery rules show the policy.
 func TestNotificationsPage(t *testing.T) {
 	t.Parallel()
 
@@ -53,7 +54,10 @@ func TestNotificationsPage(t *testing.T) {
 		`formaction="/settings/notifications/test"`, `hx-post="/settings/notifications/test"`,
 		`hx-target="#test-result"`, `<div id="test-result" aria-live="polite"></div>`,
 		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`,
-		"A scheduled backup fails", "Add target", `action="/settings/notifications/policy"`,
+		"A scheduled backup fails", `action="/settings/notifications/policy"`,
+		`type="text" id="target-url" name="url"`, `spellcheck="false"`, "A URL is saved. Enter a new one to replace it.",
+		`href="https://shoutrrr.nickfedor.com/latest/services/overview/" target="_blank" rel="noopener noreferrer"`,
+		`href="https://shoutrrr.nickfedor.com/latest/playground/" target="_blank" rel="noopener noreferrer"`,
 		`name="private" value="on" checked`, `name="services" value="gotify" checked`,
 		`name="services" value="slack" class`,
 	} {
@@ -61,7 +65,8 @@ func TestNotificationsPage(t *testing.T) {
 	}
 
 	for _, missing := range []string{
-		`action="/settings/notifications/t3/test"`, "alertdialog", "configuration file",
+		`action="/settings/notifications/t3/test"`, "alertdialog", "configuration file", "Add target",
+		`type="password"`, "Seal key needed",
 	} {
 		assert.NotContains(t, html, missing)
 	}
@@ -76,9 +81,9 @@ func TestTestResult(t *testing.T) {
 	assert.Contains(t, uitest.Render(t, TestResult(false, "Failed.")), `class="text-xs text-critical-text"`)
 }
 
-// TestNotificationsPageStates covers a new target in the editor, the
-// confirmation of a delete, a page that cannot change targets, and a page
-// without targets.
+// TestNotificationsPageStates covers a new target in the editor and the
+// confirmation of a delete. It also covers a page that cannot change targets
+// and a page without targets.
 func TestNotificationsPageStates(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +93,8 @@ func TestNotificationsPageStates(t *testing.T) {
 
 	html := uitest.Render(t, NotificationsPage(adding))
 	assert.Contains(t, html, `action="/settings/notifications"`)
-	assert.Contains(t, html, "The shoutrrr URL of the service to notify.")
+	assert.Contains(t, html, "gpsu encrypts it with the seal key. It's never shown again once saved.")
+	assert.Contains(t, html, `placeholder="ntfy://ntfy.sh/gpsu" required`)
 	assert.Contains(t, html, `role="alertdialog"`)
 	assert.Contains(t, html, `action="/settings/notifications/t1/delete"`)
 	assert.Contains(t, html, "Send test", "a typed URL can be tested before it is saved")
@@ -100,6 +106,8 @@ func TestNotificationsPageStates(t *testing.T) {
 	html = uitest.Render(t, NotificationsPage(readOnly))
 	assert.NotContains(t, html, "editor-title")
 	assert.NotContains(t, html, "?edit=t1")
+	assert.Contains(t, html, "Seal key needed")
+	assert.Contains(t, html, "Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu.")
 
 	empty := Notifications{Tabs: nil, Editable: false}
 

@@ -74,7 +74,7 @@ func TestShowNotifications(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Target added.", "encrypted with the seal key", "2 targets · 1 enabled",
+		"Target added.", "gpsu encrypts it with the seal key.",
 		"gotify://gotify.lan", "Disabled", "ntfy://ntfy.sh", `href="/settings/notifications?edit=t1"`,
 		`href="/settings/notifications?edit=t0"`,
 		"r730xd handed fan control to the iDRAC", "phone sent · team failed", "team: server responded with 401",
@@ -99,7 +99,7 @@ func TestShowNotifications(t *testing.T) {
 }
 
 // TestShowNotificationsReadOnly covers the page without a key. Targets show
-// but cannot change.
+// but cannot change. A card names the settings that add the key.
 func TestShowNotificationsReadOnly(t *testing.T) {
 	t.Parallel()
 
@@ -108,7 +108,7 @@ func TestShowNotificationsReadOnly(t *testing.T) {
 
 	reply := h.page.Get(t, "/settings/notifications?edit=t1&delete=t1")
 	require.Equal(t, http.StatusOK, reply.Status)
-	assert.Contains(t, reply.Body, "Adding targets needs gpsu&#39;s seal key.")
+	assert.Contains(t, reply.Body, "Seal key needed")
 	assert.NotContains(t, reply.Body, "Add target")
 	assert.NotContains(t, reply.Body, "editor-title")
 	assert.NotContains(t, reply.Body, "alertdialog")

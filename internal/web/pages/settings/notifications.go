@@ -9,11 +9,8 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/nicholas-fedor/gpsu/internal/util"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -230,19 +227,14 @@ func (s *Page) drawNotifications(
 	}
 
 	page := settingsUI.Notifications{
-		Editor: nil, Deleting: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken, KeyLine: "",
-		Counts: "", Older: "", Tabs: tabsOf("notifications"), Targets: nil, History: nil, Events: events,
+		Editor: nil, Deleting: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken, Older: "",
+		Tabs: tabsOf("notifications"), Targets: nil, History: nil, Events: events,
 		Rules: rulesOf(s.deps.Notifications.Policy()), Editable: s.deps.Notifications.Editable(),
 	}
 
 	targets := s.deps.Notifications.List()
 
-	page.Targets, page.Counts = rowsOf(targets), countsOf(targets)
-
-	page.KeyLine = "Adding targets needs gpsu's seal key."
-	if page.Editable {
-		page.KeyLine = "Target URLs are encrypted with the seal key."
-	}
+	page.Targets = rowsOf(targets)
 
 	page.History, page.Older, err = s.history(c, &view.Preferences)
 	if err != nil {
@@ -447,26 +439,6 @@ func (s *Page) updateTarget(c fiber.Ctx) error {
 	return s.drawNotifications(c, fiber.StatusBadRequest, "", problem, editorOf(id, &draft, true))
 }
 
-// countsOf says how many targets there are and how many are enabled, such
-// as "4 targets · 3 enabled".
-//
-// Parameters:
-//   - targets: the targets.
-//
-// Returns:
-//   - string: the counts.
-func countsOf(targets []notify.View) string {
-	enabled := 0
-
-	for _, target := range targets {
-		if target.Enabled && !target.NeedsURL {
-			enabled++
-		}
-	}
-
-	return util.Counted(len(targets), "target") + " · " + strconv.Itoa(enabled) + " enabled"
-}
-
 // deliveryOf says what became of a notification at each target.
 //
 // Parameters:
@@ -540,8 +512,8 @@ func draftOf(c fiber.Ctx) (notify.Draft, string) {
 	return draft, ""
 }
 
-// editorFor opens the editor the query asks for. That is a target by its ID or
-// "new". Without either, the editor adds a target.
+// editorFor opens the editor the query asks for. That is a target by its ID.
+// Without one, the editor adds a target.
 //
 // Parameters:
 //   - edit: the ?edit= value.

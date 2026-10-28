@@ -13,7 +13,7 @@ gpsu sends alerts with the [Shoutrrr](https://github.com/nicholas-fedor/shoutrrr
 | Incident management | PagerDuty, Opsgenie |
 | Email and SMS | Email (SMTP), Twilio |
 
-The [Shoutrrr services overview](https://shoutrrr.nickfedor.com/latest/services/overview/) lists every service and its URL format.
+The [Shoutrrr services overview](https://shoutrrr.nickfedor.com/latest/services/overview/) lists every service and its URL format. The [Shoutrrr Playground](https://shoutrrr.nickfedor.com/latest/playground/) builds a URL in the browser. The editor links both.
 
 Each target is one destination with its own Shoutrrr URL. Admins add targets under **Settings › Notifications** or through the [API](/api/#notifications).
 
@@ -21,7 +21,7 @@ Each target is one destination with its own Shoutrrr URL. Admins add targets und
 
 ### Add a target
 
-Select **Add target**. Enter a name and the target's Shoutrrr URL.
+Fill in **Add target** beside the target list. Enter a name and the target's Shoutrrr URL. The URL shows as you type it.
 
 ### Choose a minimum severity
 
@@ -51,7 +51,7 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 - The history lists each test. The audit log records who sent it, the target's name, and its host.
 
 > [!IMPORTANT]
-> Adding targets needs the [seal key](/configuration/seal/). gpsu encrypts each target's URL with it.
+> Adding targets needs the [seal key](/configuration/seal/). gpsu encrypts each target's URL with it. A saved URL is never shown again. Without the key, the page shows **Seal key needed** in place of the editor.
 
 ## Events
 
