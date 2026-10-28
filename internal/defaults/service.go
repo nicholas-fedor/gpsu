@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -283,14 +284,14 @@ func (d *Defaults) validate(choices Choices) error {
 func (o *Overrides) validate(choices Choices) error {
 	switch {
 	case !slices.Contains(choices.Longest, o.Longest):
-		return fmt.Errorf("%w: the longest override must be one of %s", ErrInvalid, labels(choices.Longest))
+		return refusal.Newf(ErrInvalid, "the longest override must be one of %s", labels(choices.Longest))
 	case !within(o.Presets, choices.Presets) || o.Presets[len(o.Presets)-1] > o.Longest:
-		return fmt.Errorf("%w: offer at least one override preset, none longer than %s", ErrInvalid,
+		return refusal.Newf(ErrInvalid, "offer at least one override preset, none longer than %s",
 			Label(o.Longest))
 	case !slices.Contains(o.Presets, o.Start):
-		return fmt.Errorf("%w: an override form must start on an offered preset", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "an override form must start on an offered preset")
 	case !slices.Contains(choices.Presets, o.HandAll) || o.HandAll > o.Longest:
-		return fmt.Errorf("%w: handing all to the iDRAC may last up to %s", ErrInvalid, Label(o.Longest))
+		return refusal.Newf(ErrInvalid, "handing all to the iDRAC may last up to %s", Label(o.Longest))
 	default:
 		return nil
 	}
@@ -306,11 +307,11 @@ func (o *Overrides) validate(choices Choices) error {
 func (t *Tokens) validate(choices Choices) error {
 	switch {
 	case !within(t.Lifetimes, choices.Lifetimes):
-		return fmt.Errorf("%w: offer at least one token lifetime", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "offer at least one token lifetime")
 	case !slices.Contains(t.Lifetimes, t.Start):
-		return fmt.Errorf("%w: a token form must start on an offered lifetime", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "a token form must start on an offered lifetime")
 	case !slices.Contains(choices.Warnings, t.Warning):
-		return fmt.Errorf("%w: the expiry warning must be one of %s", ErrInvalid, labels(choices.Warnings))
+		return refusal.Newf(ErrInvalid, "the expiry warning must be one of %s", labels(choices.Warnings))
 	default:
 		return nil
 	}

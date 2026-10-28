@@ -5,7 +5,6 @@ package server
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
@@ -144,7 +144,7 @@ func TestSetOverridePage(t *testing.T) {
 	}).Return(control.Override{}, nil).Once()
 
 	for _, err := range []error{
-		fmt.Errorf("%w: too slow", overrides.ErrInvalid), overrides.ErrForbidden, errors.New("database gone"),
+		refusal.Newf(overrides.ErrInvalid, "too slow"), overrides.ErrForbidden, errors.New("database gone"),
 	} {
 		h.overrides.EXPECT().Set(mock.Anything, actor, "r730xd", mock.Anything).Return(control.Override{}, err).Once()
 	}
@@ -157,7 +157,7 @@ func TestSetOverridePage(t *testing.T) {
 
 	code, _, body := post(t, h, "/servers/r730xd/override", form)
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, body, "The override was not set: too slow")
+	assert.Contains(t, body, "The override was not set. Too slow.")
 
 	for _, want := range []int{http.StatusForbidden, http.StatusInternalServerError} {
 		code, _, _ = post(t, h, "/servers/r730xd/override", form)

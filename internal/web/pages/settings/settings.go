@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -234,16 +235,21 @@ func tabsOf(active string) []settingsUI.Tab {
 	return shown
 }
 
-// sentence turns a service's refusal into a sentence for the page.
+// sentence turns a service's refusal into a sentence for the page. A
+// service that doesn't refuse with [refusal.Newf] yet has its sentinel's
+// text left out instead.
 //
 // Parameters:
 //   - err: the refusal.
-//   - sentinel: the service's error for a refusal, which the sentence leaves
-//     out.
+//   - sentinel: the service's error for a refusal.
 //
 // Returns:
 //   - string: the reason.
 func sentence(err, sentinel error) string {
+	if reason := refusal.Sentence(err); reason != "" {
+		return reason
+	}
+
 	reason := strings.TrimPrefix(err.Error(), sentinel.Error()+": ")
 
 	return strings.ToUpper(reason[:1]) + reason[1:] + "."

@@ -4,7 +4,6 @@
 package rest
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // TestSetOverride covers setting an override. The request reaches the
@@ -35,7 +35,7 @@ func TestSetOverride(t *testing.T) {
 	}).Return(control.Override{Kind: control.OverrideFixed}, nil).Once()
 
 	for _, err := range []error{
-		fmt.Errorf("%w: too long", overrides.ErrInvalid), overrides.ErrForbidden, errBroken,
+		refusal.Newf(overrides.ErrInvalid, "too long"), overrides.ErrForbidden, errBroken,
 	} {
 		h.overrides.EXPECT().Set(mock.Anything, actor, "r730xd", mock.Anything).Return(control.Override{}, err).Once()
 	}

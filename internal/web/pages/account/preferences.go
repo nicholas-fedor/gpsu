@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -98,7 +99,8 @@ func (s *Page) savePreferences(c fiber.Ctx) error {
 	err := s.deps.Users.SavePreferences(c.Context(), subjectOf(c), sent)
 	if errors.Is(err, users.ErrInvalid) {
 		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: &sent, created: nil, dialog: nil, notice: "", err: "The preferences were not saved. " + reasonOf(err),
+			form: &sent, created: nil, dialog: nil, notice: "",
+			err: "The preferences were not saved. " + refusal.Sentence(err),
 		})
 	}
 

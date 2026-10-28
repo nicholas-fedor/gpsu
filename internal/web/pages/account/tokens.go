@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
@@ -45,7 +46,8 @@ func (s *Page) createToken(c fiber.Ctx) error {
 	token, secret, err := s.deps.Users.CreateToken(c.Context(), caller.User.Subject, c.FormValue("name"), lifetime)
 	if errors.Is(err, users.ErrInvalid) {
 		return s.draw(c, fiber.StatusBadRequest, &outcome{
-			form: nil, created: nil, dialog: nil, notice: "", err: "The token was not created. " + reasonOf(err),
+			form: nil, created: nil, dialog: nil, notice: "",
+			err: "The token was not created. " + refusal.Sentence(err),
 		})
 	}
 

@@ -4,7 +4,6 @@
 package rest
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
@@ -63,7 +63,7 @@ func TestLimitsRoutes(t *testing.T) {
 	limits.EXPECT().Limits(mock.Anything).Return(signin.Defaults(), nil)
 	limits.EXPECT().Save(mock.Anything, "admin", &set).Return(nil).Once()
 	limits.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: the idle timeout must be from 5m to 720h", signin.ErrInvalid)).Once()
+		Return(refusal.Newf(signin.ErrInvalid, "the idle timeout must be from 5m to 720h")).Once()
 	limits.EXPECT().Reset(mock.Anything, "admin").Return(nil).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/sign-in-limits", "")

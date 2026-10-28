@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -70,11 +71,11 @@ func (s *Service) CreateToken(
 ) (Token, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > maxTokenName {
-		return Token{}, "", fmt.Errorf("%w: name must be 1 to %d characters", ErrInvalid, maxTokenName)
+		return Token{}, "", refusal.Newf(ErrInvalid, "name must be 1 to %d characters", maxTokenName)
 	}
 
 	if lifetime <= 0 || lifetime > MaxTokenLifetime {
-		return Token{}, "", fmt.Errorf("%w: lifetime must be positive and at most %s", ErrInvalid, MaxTokenLifetime)
+		return Token{}, "", refusal.Newf(ErrInvalid, "lifetime must be positive and at most %s", MaxTokenLifetime)
 	}
 
 	now := s.cfg.Now()

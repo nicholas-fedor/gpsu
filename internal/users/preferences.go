@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 )
@@ -239,9 +240,9 @@ func (p *Preferences) choiceError() error {
 	case themes.Validate() != nil:
 		return fmt.Errorf("%w: %w", ErrInvalid, themes.Validate())
 	case p.Temperature != Celsius && p.Temperature != Fahrenheit:
-		return fmt.Errorf("%w: the temperature must be celsius or fahrenheit", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the temperature must be celsius or fahrenheit")
 	case p.Clock != Clock24 && p.Clock != Clock12:
-		return fmt.Errorf("%w: the clock must be 24h or 12h", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the clock must be 24h or 12h")
 	default:
 		return nil
 	}
@@ -259,15 +260,15 @@ func (p *Preferences) validate() error {
 
 	switch {
 	case !p.DefaultRange.Valid():
-		return fmt.Errorf("%w: unknown range %q", ErrInvalid, p.DefaultRange)
+		return refusal.Newf(ErrInvalid, "unknown range %q", p.DefaultRange)
 	case utf8.RuneCountInString(p.StartDashboard) > maxStartDashboard:
-		return fmt.Errorf("%w: the start dashboard is too long", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the start dashboard is too long")
 	}
 
 	if p.TimeZone != "" {
 		_, err = time.LoadLocation(p.TimeZone)
 		if err != nil {
-			return fmt.Errorf("%w: unknown time zone %q", ErrInvalid, p.TimeZone)
+			return refusal.Newf(ErrInvalid, "unknown time zone %q", p.TimeZone)
 		}
 	}
 

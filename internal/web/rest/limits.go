@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -151,7 +150,7 @@ func (s *API) putLimits(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, signin.ErrInvalid) {
-		return fiber.NewError(fiber.StatusBadRequest, strings.TrimPrefix(err.Error(), signin.ErrInvalid.Error()+": "))
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	}
 
 	if err != nil {

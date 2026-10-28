@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -244,9 +243,7 @@ func actorOf(c fiber.Ctx) overrides.Actor {
 func overrideError(err error) error {
 	switch {
 	case errors.Is(err, overrides.ErrInvalid):
-		reason := strings.TrimPrefix(err.Error(), overrides.ErrInvalid.Error()+": ")
-
-		return fiber.NewError(fiber.StatusBadRequest, reason)
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	case errors.Is(err, overrides.ErrForbidden):
 		return authz.ErrForbidden
 	default:

@@ -219,9 +219,7 @@ func (s *Page) removeServer(c fiber.Ctx) error {
 	case errors.Is(err, inventory.ErrUnknown):
 		return fiber.ErrNotFound
 	case errors.Is(err, inventory.ErrNotHandedBack):
-		sentence, _ := refusal.Sentence(err)
-
-		return s.drawServers(c, fiber.StatusOK, "", "Removed "+name+". "+sentence, nil)
+		return s.drawServers(c, fiber.StatusOK, "", "Removed "+name+". "+refusal.Sentence(err), nil)
 	default:
 		return fmt.Errorf("remove server: %w", err)
 	}
@@ -266,13 +264,9 @@ func (s *Page) testServer(c fiber.Ctx) error {
 	case errors.Is(err, inventory.ErrUnknown):
 		return fiber.ErrNotFound
 	case errors.Is(err, lanplus.ErrLoginBackoff):
-		sentence, _ := refusal.Sentence(err)
-
-		return s.drawServers(c, fiber.StatusServiceUnavailable, "", sentence, nil)
+		return s.drawServers(c, fiber.StatusServiceUnavailable, "", refusal.Sentence(err), nil)
 	case errors.Is(err, inventory.ErrNotRunning), errors.Is(err, inventory.ErrTest):
-		sentence, _ := refusal.Sentence(err)
-
-		return s.drawServers(c, fiber.StatusBadGateway, "", sentence, nil)
+		return s.drawServers(c, fiber.StatusBadGateway, "", refusal.Sentence(err), nil)
 	default:
 		return fmt.Errorf("test server: %w", err)
 	}

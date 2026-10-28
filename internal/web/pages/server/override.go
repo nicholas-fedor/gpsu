@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -17,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -153,7 +153,7 @@ func (s *Page) serverError(c fiber.Ctx, cause error) error {
 		return err
 	}
 
-	server.Error = "The override was not set: " + strings.TrimPrefix(cause.Error(), overrides.ErrInvalid.Error()+": ")
+	server.Error = "The override was not set. " + refusal.Sentence(cause)
 
 	c.Status(fiber.StatusBadRequest)
 

@@ -67,16 +67,13 @@ func TestReason(t *testing.T) {
 		require.True(t, ok, name)
 		assert.Equal(t, "template: missing", reason, name)
 
-		sentence, ok := Sentence(err)
-		require.True(t, ok, name)
-		assert.Equal(t, "Template: missing.", sentence, name)
+		assert.Equal(t, "Template: missing.", Sentence(err), name)
 	}
 
 	_, ok := Reason(fmt.Errorf("%w: plain", errInvalid))
 	assert.False(t, ok, "an error made without Newf holds no refusal")
 
-	_, ok = Sentence(errMissing)
-	assert.False(t, ok)
+	assert.Empty(t, Sentence(errMissing))
 }
 
 // TestSentenceEndsOnce covers a reason that already ends with a period. The
@@ -84,10 +81,6 @@ func TestReason(t *testing.T) {
 func TestSentenceEndsOnce(t *testing.T) {
 	t.Parallel()
 
-	sentence, ok := Sentence(Newf(errInvalid, "Its template doesn't exist."))
-	require.True(t, ok)
-	assert.Equal(t, "Its template doesn't exist.", sentence)
-
-	_, ok = Sentence(Newf(errInvalid, ""))
-	assert.False(t, ok, "an empty reason makes no sentence")
+	assert.Equal(t, "Its template doesn't exist.", Sentence(Newf(errInvalid, "Its template doesn't exist.")))
+	assert.Empty(t, Sentence(Newf(errInvalid, "")), "an empty reason makes no sentence")
 }

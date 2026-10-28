@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -31,7 +32,7 @@ func (s *Service) Change(ctx context.Context, actor, subject string, change Chan
 
 	if change.Role != nil {
 		if *change.Role != "" && !change.Role.Valid() {
-			return User{}, fmt.Errorf("%w: role %q", ErrInvalid, *change.Role)
+			return User{}, refusal.Newf(ErrInvalid, "role %q", *change.Role)
 		}
 
 		role := string(*change.Role)

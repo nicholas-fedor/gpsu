@@ -5,7 +5,6 @@ package account
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -275,8 +274,8 @@ func TestAbilitiesOf(t *testing.T) {
 	}
 }
 
-// TestHelpers covers role names and where a role comes from. Refusals read
-// as sentences. A missing login or token is not found.
+// TestHelpers covers role names and where a role comes from. A missing login
+// or token is not found.
 func TestHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -284,10 +283,6 @@ func TestHelpers(t *testing.T) {
 	assert.Empty(t, roleName(""))
 	assert.Equal(t, "Set in gpsu", roleFrom(&users.User{RoleOverride: auth.RoleAdmin}))
 	assert.Equal(t, "From your groups", roleFrom(&users.User{}))
-
-	assert.Equal(t, "The clock must be 24h or 12h.",
-		reasonOf(fmt.Errorf("%w: the clock must be 24h or 12h", users.ErrInvalid)))
-	assert.Empty(t, reasonOf(errors.New("")))
 
 	require.ErrorIs(t, notFound(users.ErrNotFound, "revoke"), fiber.ErrNotFound)
 	require.ErrorContains(t, notFound(errors.New("gone"), "revoke"), "revoke: gone")

@@ -77,12 +77,12 @@ func Reason(err error) (string, bool) {
 //   - err: the error.
 //
 // Returns:
-//   - string: the sentence such as "Template: missing.".
-//   - bool: false when the error holds no refusal.
-func Sentence(err error) (string, bool) {
+//   - string: the sentence such as "Template: missing.", or "" when the
+//     error holds no refusal.
+func Sentence(err error) string {
 	reason, ok := Reason(err)
 	if !ok || reason == "" {
-		return "", false
+		return ""
 	}
 
 	reason = strings.ToUpper(reason[:1]) + reason[1:]
@@ -90,7 +90,7 @@ func Sentence(err error) (string, bool) {
 		reason += "."
 	}
 
-	return reason, true
+	return reason
 }
 
 // Error returns the kind's text and the reason. A failure behind the

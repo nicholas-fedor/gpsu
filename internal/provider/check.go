@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // maxName is the longest provider name, in characters.
@@ -111,7 +113,7 @@ func groupsOf(groups []string) []string {
 // Returns:
 //   - error: the error.
 func invalid(reason string) error {
-	return fmt.Errorf("%w: %s", ErrInvalid, reason)
+	return refusal.Newf(ErrInvalid, "%s", reason)
 }
 
 // isIssuer reports whether text is an absolute http or https URL of a host.

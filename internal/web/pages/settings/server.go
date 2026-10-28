@@ -242,7 +242,7 @@ func changeProblem(err error) (string, error) {
 	for _, kind := range []error{
 		inventory.ErrInvalid, inventory.ErrPassword, inventory.ErrExists, inventory.ErrNotRunning, inventory.ErrTest,
 	} {
-		if sentence, ok := refusal.Sentence(err); ok && errors.Is(err, kind) {
+		if sentence := refusal.Sentence(err); sentence != "" && errors.Is(err, kind) {
 			return sentence, nil
 		}
 	}

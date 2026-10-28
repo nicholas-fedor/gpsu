@@ -437,23 +437,6 @@ func notFound(err error, action string) error {
 	return fmt.Errorf("%s: %w", action, err)
 }
 
-// reasonOf turns a refusal from the users service into a sentence for the
-// page.
-//
-// Parameters:
-//   - err: the refusal, which wraps [users.ErrInvalid].
-//
-// Returns:
-//   - string: the reason, such as "The clock must be 24h or 12h."
-func reasonOf(err error) string {
-	reason := strings.TrimPrefix(err.Error(), users.ErrInvalid.Error()+": ")
-	if reason == "" {
-		return ""
-	}
-
-	return strings.ToUpper(reason[:1]) + reason[1:] + "."
-}
-
 // roleFrom says where a user's role comes from.
 //
 // Parameters:

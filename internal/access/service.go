@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -305,8 +306,8 @@ func (s *Settings) validate() error {
 	}
 
 	if limits := s.Limits; limits != nil && !limits.valid() {
-		return fmt.Errorf("%w: limits must be from 1 to %d dashboards, %d widgets, and %d series",
-			ErrInvalid, maxDashboards, maxWidgets, maxSeries)
+		return refusal.Newf(ErrInvalid, "limits must be from 1 to %d dashboards, %d widgets, and %d series",
+			maxDashboards, maxWidgets, maxSeries)
 	}
 
 	return nil
@@ -321,7 +322,7 @@ func (s *Settings) validate() error {
 //   - error: [ErrInvalid] describing the first problem.
 func (o *Override) validate(role auth.Role) error {
 	if role != auth.RoleViewer && role != auth.RoleOperator {
-		return fmt.Errorf("%w: only viewers and operators can change, not %q", ErrInvalid, role)
+		return refusal.Newf(ErrInvalid, "only viewers and operators can change, not %q", role)
 	}
 
 	err := o.validateGrants(role)
@@ -330,11 +331,11 @@ func (o *Override) validate(role auth.Role) error {
 	}
 
 	if o.LongestRange != "" && !o.LongestRange.Valid() {
-		return fmt.Errorf("%w: unknown range %q", ErrInvalid, o.LongestRange)
+		return refusal.Newf(ErrInvalid, "unknown range %q", o.LongestRange)
 	}
 
 	if o.TokenAccess != "" && (!o.TokenAccess.Valid() || role != auth.RoleOperator) {
-		return fmt.Errorf("%w: token access %q cannot apply to %s", ErrInvalid, o.TokenAccess, role)
+		return refusal.Newf(ErrInvalid, "token access %q cannot apply to %s", o.TokenAccess, role)
 	}
 
 	return nil
@@ -350,11 +351,11 @@ func (o *Override) validate(role auth.Role) error {
 func (o *Override) validateGrants(role auth.Role) error {
 	for capability := range o.Grants {
 		if !slices.Contains(capabilities, capability) {
-			return fmt.Errorf("%w: unknown capability %q", ErrInvalid, capability)
+			return refusal.Newf(ErrInvalid, "unknown capability %q", capability)
 		}
 
 		if !Configurable(role, capability) {
-			return fmt.Errorf("%w: %s comes with the %s role", ErrInvalid, capability, role)
+			return refusal.Newf(ErrInvalid, "%s comes with the %s role", capability, role)
 		}
 	}
 

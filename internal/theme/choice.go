@@ -3,7 +3,7 @@
 
 package theme
 
-import "fmt"
+import "github.com/nicholas-fedor/gpsu/internal/refusal"
 
 // Mode is whether pages are light, dark, or follow the device.
 type Mode string
@@ -74,9 +74,9 @@ func (m Mode) Valid() bool {
 func (c *Choice) Validate() error {
 	switch {
 	case !c.Mode.Valid():
-		return fmt.Errorf("%w: the mode must be system, light, or dark", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the mode must be system, light, or dark")
 	case len(c.Light) > maxID || len(c.Dark) > maxID:
-		return fmt.Errorf("%w: a theme ID is too long", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "a theme ID is too long")
 	default:
 		return nil
 	}

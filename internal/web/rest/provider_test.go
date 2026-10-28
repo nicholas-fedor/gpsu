@@ -4,7 +4,6 @@
 package rest
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/provider"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -82,7 +82,7 @@ func TestProviderRoutes(t *testing.T) {
 	assert.NotContains(t, body, "s3cret")
 
 	for err, want := range map[error]int{
-		fmt.Errorf("%w: enter the client ID", provider.ErrInvalid): http.StatusBadRequest,
+		refusal.Newf(provider.ErrInvalid, "enter the client ID"): http.StatusBadRequest,
 		provider.ErrConfirm: http.StatusConflict,
 		provider.ErrCheck:   http.StatusUnprocessableEntity,
 		errBroken:           http.StatusInternalServerError,

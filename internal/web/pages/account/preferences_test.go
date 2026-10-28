@@ -5,7 +5,6 @@ package account
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 )
@@ -34,7 +34,7 @@ func TestSavePreferences(t *testing.T) {
 	}
 	h.users.EXPECT().SavePreferences(mock.Anything, "viewer", want).Return(nil).Once()
 	h.users.EXPECT().SavePreferences(mock.Anything, "viewer", mock.Anything).
-		Return(fmt.Errorf("%w: the clock must be 24h or 12h", users.ErrInvalid)).Once()
+		Return(refusal.Newf(users.ErrInvalid, "the clock must be 24h or 12h")).Once()
 	h.users.EXPECT().SavePreferences(mock.Anything, "viewer", mock.Anything).Return(errors.New("gone")).Once()
 
 	form := url.Values{

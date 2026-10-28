@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -200,7 +199,7 @@ func (s *API) putProvider(c fiber.Ctx) error {
 
 	switch {
 	case errors.Is(err, provider.ErrInvalid):
-		return fiber.NewError(fiber.StatusBadRequest, reasonOf(err))
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	case errors.Is(err, provider.ErrConfirm):
 		return fiber.NewError(fiber.StatusConflict,
 			"a new issuer signs out every user of the provider. Confirm it with confirmIssuer")
@@ -242,15 +241,4 @@ func providerSettingsOf(current *provider.Settings) ProviderSettings {
 	}
 
 	return shown
-}
-
-// reasonOf returns what an [provider.ErrInvalid] says to fix.
-//
-// Parameters:
-//   - err: the error.
-//
-// Returns:
-//   - string: the reason.
-func reasonOf(err error) string {
-	return strings.TrimPrefix(err.Error(), provider.ErrInvalid.Error()+": ")
 }

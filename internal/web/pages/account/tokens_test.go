@@ -5,7 +5,6 @@ package account
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -36,7 +36,7 @@ func TestCreateToken(t *testing.T) {
 	created := users.Token{ID: "ABC", Name: "cron", Expires: time.Date(2027, time.January, 19, 0, 0, 0, 0, time.UTC)}
 	h.users.EXPECT().CreateToken(mock.Anything, "admin", "cron", 90*24*time.Hour).Return(created, "gpsu_ABC_secret", nil).Once()
 	h.users.EXPECT().CreateToken(mock.Anything, "admin", "", time.Duration(0)).
-		Return(users.Token{}, "", fmt.Errorf("%w: name must be 1 to 100 characters", users.ErrInvalid)).Once()
+		Return(users.Token{}, "", refusal.Newf(users.ErrInvalid, "name must be 1 to 100 characters")).Once()
 	h.users.EXPECT().CreateToken(mock.Anything, "admin", "cron", mock.Anything).
 		Return(users.Token{}, "", errors.New("gone")).Once()
 

@@ -5,11 +5,11 @@ package signin
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -197,7 +197,7 @@ func (l Limits) Wait(failures int) time.Duration {
 //   - error: [ErrInvalid] saying what to fix.
 func (l Limits) check() error {
 	if l.IdleTimeout < 0 || l.SessionLength < 0 || l.FirstWait < 0 || l.LongestWait < 0 || l.Failures < 0 {
-		return fmt.Errorf("%w: a limit can't be negative", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "a limit can't be negative")
 	}
 
 	inForce := l.withDefaults()
@@ -212,13 +212,13 @@ func (l Limits) check() error {
 		{"longest wait", inForce.LongestWait, inForce.FirstWait, maxLongestWait},
 	} {
 		if bound.value < bound.lo || bound.value > bound.hi {
-			return fmt.Errorf("%w: the %s must be from %s to %s", ErrInvalid, bound.name,
+			return refusal.Newf(ErrInvalid, "the %s must be from %s to %s", bound.name,
 				util.FormatDuration(bound.lo), util.FormatDuration(bound.hi))
 		}
 	}
 
 	if inForce.Failures > maxFailures {
-		return fmt.Errorf("%w: failures before a wait must be from 1 to %d", ErrInvalid, maxFailures)
+		return refusal.Newf(ErrInvalid, "failures before a wait must be from 1 to %d", maxFailures)
 	}
 
 	return nil
@@ -278,7 +278,7 @@ func (t Text) Limits() (Limits, error) {
 
 		value, err := util.ParsePositiveDuration(text)
 		if err != nil {
-			return Limits{}, fmt.Errorf("%w: enter the %s as a duration such as 12h", ErrInvalid, field.name)
+			return Limits{}, refusal.Newf(ErrInvalid, "enter the %s as a duration such as 12h", field.name)
 		}
 
 		*field.target = value
@@ -288,7 +288,7 @@ func (t Text) Limits() (Limits, error) {
 	if text != "" {
 		failures, err := strconv.Atoi(text)
 		if err != nil || failures <= 0 {
-			return Limits{}, fmt.Errorf("%w: enter failures before a wait as a whole number", ErrInvalid)
+			return Limits{}, refusal.Newf(ErrInvalid, "enter failures before a wait as a whole number")
 		}
 
 		limits.Failures = failures
