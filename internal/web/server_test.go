@@ -193,3 +193,27 @@ func TestUnexpectedError(t *testing.T) {
 func (r reply) Cookies() []*http.Cookie {
 	return r.cookies
 }
+
+// TestValuesOutliveRequest covers a value read from one request and kept
+// after it. Services keep names from forms such as a new server's. A later
+// request must not change them.
+func TestValuesOutliveRequest(t *testing.T) {
+	t.Parallel()
+
+	app, _ := newApp(t)
+
+	var kept []string
+
+	app.app.Get("/keep/:name", func(c fiber.Ctx) error {
+		kept = append(kept, c.Params("name"), c.Query("tag"))
+
+		return c.SendStatus(http.StatusNoContent)
+	})
+
+	for _, target := range []string{"/keep/r630-lab?tag=lab", "/keep/r730xd?tag=prod"} {
+		response, _ := get(t, app, "http://gpsu.example"+target)
+		require.Equal(t, http.StatusNoContent, response.StatusCode)
+	}
+
+	assert.Equal(t, []string{"r630-lab", "lab", "r730xd", "prod"}, kept)
+}

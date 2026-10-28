@@ -262,7 +262,12 @@ var errInternal = errors.New("internal error")
 func New(deps *Deps) *App {
 	server := &App{app: nil, deps: *deps}
 
+	// Immutable copies every value a handler reads from a request. Without
+	// it, a value points into a buffer that the next request overwrites.
+	// Services keep values such as a new server's name long after the
+	// request ends.
 	server.app = fiber.New(fiber.Config{
+		Immutable:    true,
 		ErrorHandler: server.handleError,
 		ReadTimeout:  readTimeout,
 		IdleTimeout:  idleTimeout,
