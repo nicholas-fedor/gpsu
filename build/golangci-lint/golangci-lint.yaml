@@ -3793,8 +3793,11 @@ linters:
       # A handler returns Fiber's own errors as they are. They come from
       # responses, middleware chaining, and session changes. The error handler
       # logs and answers them. ceremony.Send is such a response. It wraps the
-      # errors it does not answer.
+      # errors it does not answer. refusal.Newf and refusal.Wrap build a
+      # package's own refusal the way fmt.Errorf builds its other errors.
       extra-ignore-sigs:
+        - refusal.Newf(
+        - refusal.Wrap(
         - ceremony.Send(
         - .NewError(
         - .JSON(

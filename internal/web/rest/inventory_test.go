@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -133,7 +134,8 @@ func TestInventoryRoutesFail(t *testing.T) {
 	servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
 		Return(inventory.Server{}, fmt.Errorf("%w: r730xd", inventory.ErrExists)).Once()
 	servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(inventory.Server{}, fmt.Errorf("%w: template: missing", inventory.ErrInvalid)).Once()
+		Return(inventory.Server{}, fmt.Errorf("%w: %w", inventory.ErrInvalid,
+			refusal.Newf(config.ErrInvalidSetting, "template: missing"))).Once()
 	servers.EXPECT().Get(mock.Anything, "gone").Return(inventory.Server{}, inventory.ErrUnknown).Once()
 	servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
 		Return(inventory.Server{}, inventory.ErrPassword).Once()
@@ -166,6 +168,21 @@ func TestInventoryRoutesFail(t *testing.T) {
 		code, _ := h.do(t, test.method, test.path, test.body)
 		assert.Equal(t, test.want, code, "%s %s %s", test.method, test.path, test.body)
 	}
+}
+
+// TestInventoryRefusalMessage covers a refused change's answer. It says the
+// refusal's reason without the packages' error text around it.
+func TestInventoryRefusalMessage(t *testing.T) {
+	t.Parallel()
+
+	h, servers := inventoryHarness(t, auth.RoleAdmin)
+	servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
+		Return(inventory.Server{}, fmt.Errorf("%w: %w", inventory.ErrInvalid,
+			refusal.Newf(config.ErrInvalidSetting, "template: missing"))).Once()
+
+	code, body := h.do(t, http.MethodPost, "/api/v1/settings/servers", `{"settings":{"name":"r730xd"}}`)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Equal(t, "template: missing", body)
 }
 
 // TestInventoryRoutesRefused covers callers who may not manage servers. It

@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -350,7 +351,7 @@ func New(cfg Config) *Service {
 func (s *Service) Get(ctx context.Context, name string) (Server, error) {
 	row, err := s.cfg.Store.Server(ctx, name)
 	if errors.Is(err, store.ErrNotFound) {
-		return Server{}, fmt.Errorf("%w: %s", ErrUnknown, name)
+		return Server{}, refusal.Newf(ErrUnknown, "no server is named %s", name)
 	}
 
 	if err != nil {

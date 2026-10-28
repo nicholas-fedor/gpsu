@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -59,7 +60,7 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 
 	err = s.cfg.Store.CreateServer(ctx, row)
 	if errors.Is(err, store.ErrServerExists) {
-		return Server{}, fmt.Errorf("%w: %s", ErrExists, row.Name)
+		return Server{}, refusal.Newf(ErrExists, "a server named %s exists. Choose another name", row.Name)
 	}
 
 	if err != nil {
@@ -118,7 +119,8 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	s.audit(ctx, actor, ActionRemove, name, "Removed")
 
 	if released != nil {
-		return fmt.Errorf("%w: %w", ErrNotHandedBack, released)
+		return refusal.Wrap(ErrNotHandedBack,
+			"the iDRAC didn't take its fans back. Run gpsu handoff against its iDRAC", released)
 	}
 
 	return nil
@@ -201,12 +203,12 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 	defer s.mu.Unlock()
 
 	if change.Settings.Name != "" && change.Settings.Name != name {
-		return Server{}, fmt.Errorf("%w: a server's name stays as it was added", ErrInvalid)
+		return Server{}, refusal.Newf(ErrInvalid, "a server's name stays as it was added")
 	}
 
 	existing, err := s.cfg.Store.Server(ctx, name)
 	if errors.Is(err, store.ErrNotFound) {
-		return Server{}, fmt.Errorf("%w: %s", ErrUnknown, name)
+		return Server{}, refusal.Newf(ErrUnknown, "no server is named %s", name)
 	}
 
 	if err != nil {

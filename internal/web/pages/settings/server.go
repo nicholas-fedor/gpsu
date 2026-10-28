@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -238,11 +239,11 @@ func (s *Page) showServer(c fiber.Ctx) error {
 //   - string: the reason for a change gpsu refused.
 //   - error: err for any other failure.
 func changeProblem(err error) (string, error) {
-	for _, refusal := range []error{
+	for _, kind := range []error{
 		inventory.ErrInvalid, inventory.ErrPassword, inventory.ErrExists, inventory.ErrNotRunning, inventory.ErrTest,
 	} {
-		if errors.Is(err, refusal) {
-			return reasonOf(err), nil
+		if sentence, ok := refusal.Sentence(err); ok && errors.Is(err, kind) {
+			return sentence, nil
 		}
 	}
 

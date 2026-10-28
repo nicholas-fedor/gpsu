@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
@@ -80,7 +81,7 @@ func TestAddServerRefused(t *testing.T) {
 	h := newFixture(t, auth.RoleAdmin)
 	h.servers.EXPECT().SealKey().Return("")
 	h.servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(inventory.Server{}, fmt.Errorf("%w: invalid setting: template: missing", inventory.ErrInvalid)).Once()
+		Return(inventory.Server{}, fmt.Errorf("%w: %w", inventory.ErrInvalid, refusal.Newf(config.ErrInvalidSetting, "template: missing"))).Once()
 	h.servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).Return(inventory.Server{}, errBroken).Once()
 
 	bad := url.Values{
@@ -209,13 +210,13 @@ func TestSaveServerRefused(t *testing.T) {
 	h.servers.EXPECT().Get(mock.Anything, "r730xd").Return(r730xd, nil)
 	h.servers.EXPECT().Get(mock.Anything, "r740").Return(inventory.Server{}, errBroken)
 	h.servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
-		Return(inventory.Server{}, fmt.Errorf("%w: a password or a key in Vault is needed", inventory.ErrPassword)).Once()
+		Return(inventory.Server{}, refusal.Newf(inventory.ErrPassword, "enter a password or name its key in Vault")).Once()
 	h.servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
 		Return(inventory.Server{}, errBroken).Once()
 
 	reply := h.page.Post(t, "/settings/servers/r730xd", url.Values{"sensors": {"keep"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "A password or a key in Vault is needed.")
+	assert.Contains(t, reply.Body, "Enter a password or name its key in Vault.")
 
 	assert.Equal(t, http.StatusInternalServerError,
 		h.page.Post(t, "/settings/servers/r730xd", url.Values{"sensors": {"keep"}}).Status)
@@ -234,7 +235,7 @@ func TestReadSensors(t *testing.T) {
 	h.servers.EXPECT().Get(mock.Anything, "r740").Return(inventory.Server{}, errBroken)
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(check, nil).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
-		Return(inventory.Check{}, fmt.Errorf("%w: r730xd: timeout", inventory.ErrTest)).Once()
+		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "the test couldn't read the BMC. The log has the cause", errBroken)).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(inventory.Check{}, errBroken).Once()
 
 	reply := h.page.Post(t, "/settings/servers/r730xd/sensors", url.Values{"use": {"read"}, "host": {"typed.example"}})
@@ -256,7 +257,8 @@ func TestReadSensors(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/sensors", url.Values{"use": {"read"}})
 	assert.Equal(t, http.StatusBadGateway, reply.Status)
-	assert.Contains(t, reply.Body, "R730xd: timeout.")
+	assert.Contains(t, reply.Body, "The test couldn&#39;t read the BMC. The log has the cause.")
+	assert.NotContains(t, reply.Body, errBroken.Error(), "the page leaves the BMC's failure to the log")
 
 	assert.Equal(t, http.StatusInternalServerError,
 		h.page.Post(t, "/settings/servers/r730xd/sensors", url.Values{"use": {"read"}}).Status)

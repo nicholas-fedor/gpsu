@@ -12,6 +12,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -217,4 +218,20 @@ func (s *API) registerUsers(v1 fiber.Router) {
 	v1.Get("/access", admin, s.getAccess)
 	v1.Put("/access", admin, interactive, s.putAccess)
 	v1.Delete("/access", admin, interactive, s.resetAccess)
+}
+
+// messageOf returns what an error response says. A refusal says its reason.
+// Any other error says its text.
+//
+// Parameters:
+//   - err: the error.
+//
+// Returns:
+//   - string: the message such as "template: missing".
+func messageOf(err error) string {
+	if reason, ok := refusal.Reason(err); ok {
+		return reason
+	}
+
+	return err.Error()
 }

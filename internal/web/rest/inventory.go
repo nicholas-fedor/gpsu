@@ -413,15 +413,15 @@ func inventoryError(err error) error {
 	case errors.Is(err, inventory.ErrForbidden):
 		return authz.ErrForbidden
 	case errors.Is(err, inventory.ErrUnknown):
-		return fiber.NewError(fiber.StatusNotFound, err.Error())
+		return fiber.NewError(fiber.StatusNotFound, messageOf(err))
 	case errors.Is(err, inventory.ErrExists), errors.Is(err, inventory.ErrNotRunning):
-		return fiber.NewError(fiber.StatusConflict, err.Error())
+		return fiber.NewError(fiber.StatusConflict, messageOf(err))
 	case errors.Is(err, inventory.ErrInvalid), errors.Is(err, inventory.ErrPassword):
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	case errors.Is(err, lanplus.ErrLoginBackoff):
-		return fiber.NewError(fiber.StatusServiceUnavailable, err.Error())
+		return fiber.NewError(fiber.StatusServiceUnavailable, messageOf(err))
 	case errors.Is(err, inventory.ErrNotHandedBack), errors.Is(err, inventory.ErrTest):
-		return fiber.NewError(fiber.StatusBadGateway, err.Error())
+		return fiber.NewError(fiber.StatusBadGateway, messageOf(err))
 	default:
 		return fmt.Errorf("servers: %w", err)
 	}

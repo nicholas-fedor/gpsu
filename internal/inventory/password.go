@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -70,14 +71,14 @@ func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
 func (s *Service) credential(settings *config.Server, name string) (lanplus.Credential, error) {
 	if settings.PasswordVault != nil {
 		if s.cfg.Secrets == nil {
-			return nil, fmt.Errorf("%w: %w", ErrPassword, errNoVault)
+			return nil, refusal.Newf(ErrPassword, "%w", errNoVault)
 		}
 
 		return s.cfg.Secrets.Secret(settings.PasswordVault.Ref()), nil
 	}
 
 	if s.cfg.Keys == nil {
-		return nil, fmt.Errorf("%w: %w", ErrPassword, errNoSealKey)
+		return nil, refusal.Newf(ErrPassword, "%w", errNoSealKey)
 	}
 
 	return sealedPassword{store: s.cfg.Store, keys: s.cfg.Keys, name: name}, nil
@@ -105,7 +106,8 @@ func (s *Service) passwordOf(
 
 	switch {
 	case password != "" && s.cfg.Keys == nil:
-		return "", nil, fmt.Errorf("%w: gpsu has no seal key to keep the password with", ErrPassword)
+		return "", nil, refusal.Newf(ErrPassword,
+			"gpsu has no seal key to encrypt the password with. Name its key in Vault instead")
 	case password != "":
 		sealed, keyID := s.cfg.Keys.Seal(password, sealPrefix+settings.Name)
 
@@ -113,7 +115,7 @@ func (s *Service) passwordOf(
 	case existing != nil && existing.SealedPassword != nil:
 		return existing.KeyID, existing.SealedPassword, nil
 	default:
-		return "", nil, fmt.Errorf("%w: a password or a key in Vault is needed", ErrPassword)
+		return "", nil, refusal.Newf(ErrPassword, "enter a password or name its key in Vault")
 	}
 }
 
@@ -128,9 +130,9 @@ func (s *Service) passwordOf(
 func (s *Service) inVault(password secret.Secret) error {
 	switch {
 	case password != "":
-		return fmt.Errorf("%w: give a password or a key in Vault, not both", ErrPassword)
+		return refusal.Newf(ErrPassword, "enter a password or name its key in Vault, not both")
 	case s.cfg.Secrets == nil:
-		return fmt.Errorf("%w: %w", ErrPassword, errNoVault)
+		return refusal.Newf(ErrPassword, "%w", errNoVault)
 	default:
 		return nil
 	}

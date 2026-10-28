@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
@@ -140,12 +141,6 @@ var serverNotices = map[string]string{
 	"removed": "Server removed. The iDRAC now controls its fans.",
 }
 
-// reasonPrefixes are the error prefixes a reason for the page leaves out.
-var reasonPrefixes = []string{
-	"inventory: invalid server: ", "inventory: invalid password: ", "inventory: the test could not read the BMC: ",
-	"inventory: ", "invalid setting: ",
-}
-
 // drawServers writes the Servers page. ?q= searches names, hosts, and
 // templates. ?filter= shows one state. ?remove= asks to confirm removing a
 // server.
@@ -224,8 +219,9 @@ func (s *Page) removeServer(c fiber.Ctx) error {
 	case errors.Is(err, inventory.ErrUnknown):
 		return fiber.ErrNotFound
 	case errors.Is(err, inventory.ErrNotHandedBack):
-		return s.drawServers(c, fiber.StatusOK, "", "Removed "+name+". The iDRAC did not take its fans back. "+
-			reasonOf(err), nil)
+		sentence, _ := refusal.Sentence(err)
+
+		return s.drawServers(c, fiber.StatusOK, "", "Removed "+name+". "+sentence, nil)
 	default:
 		return fmt.Errorf("remove server: %w", err)
 	}
@@ -270,10 +266,13 @@ func (s *Page) testServer(c fiber.Ctx) error {
 	case errors.Is(err, inventory.ErrUnknown):
 		return fiber.ErrNotFound
 	case errors.Is(err, lanplus.ErrLoginBackoff):
-		return s.drawServers(c, fiber.StatusServiceUnavailable, "", "The iDRAC refused gpsu's last login. "+
-			reasonOf(err), nil)
+		sentence, _ := refusal.Sentence(err)
+
+		return s.drawServers(c, fiber.StatusServiceUnavailable, "", sentence, nil)
 	case errors.Is(err, inventory.ErrNotRunning), errors.Is(err, inventory.ErrTest):
-		return s.drawServers(c, fiber.StatusBadGateway, "", reasonOf(err), nil)
+		sentence, _ := refusal.Sentence(err)
+
+		return s.drawServers(c, fiber.StatusBadGateway, "", sentence, nil)
 	default:
 		return fmt.Errorf("test server: %w", err)
 	}
@@ -351,29 +350,6 @@ func readingOf(sensor *probe.Sensor) string {
 	}
 
 	return strconv.FormatFloat(sensor.Value, 'f', -1, 64) + " " + unit
-}
-
-// reasonOf turns a server change's failure into a sentence for the page. It
-// ends with one period.
-//
-// Parameters:
-//   - err: the failure.
-//
-// Returns:
-//   - string: the reason.
-func reasonOf(err error) string {
-	reason := err.Error()
-
-	for _, prefix := range reasonPrefixes {
-		reason = strings.TrimPrefix(reason, prefix)
-	}
-
-	reason = strings.ToUpper(reason[:1]) + reason[1:]
-	if !strings.HasSuffix(reason, ".") {
-		reason += "."
-	}
-
-	return reason
 }
 
 // roleLabel names a sensor's role for the page.

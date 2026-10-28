@@ -22,6 +22,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -538,6 +539,61 @@ func TestInventoryAllPassive(t *testing.T) {
 	_, err = passive.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: added})
 	require.NoError(t, err)
 	assert.True(t, passive.fleet.spec("r720").Control.Passive, "--passive reaches every server")
+}
+
+// TestInventoryRefusalReasons covers what a refused change says. Each reason
+// reads without the packages' error text. A setting's reason comes through
+// from the settings it names.
+func TestInventoryRefusalReasons(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	add(t, h, "r730xd")
+
+	noTemplate := settings("r740")
+	noTemplate.Template = ""
+
+	for name, test := range map[string]struct {
+		change func() error
+		want   string
+	}{
+		"taken name": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "p", Settings: settings("r730xd")})
+
+				return err
+			},
+			want: "a server named r730xd exists. Choose another name",
+		},
+		"no password": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "", Settings: settings("r720")})
+
+				return err
+			},
+			want: "enter a password or name its key in Vault",
+		},
+		"no template": {
+			change: func() error {
+				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "p", Settings: noTemplate})
+
+				return err
+			},
+			want: "template: missing",
+		},
+		"unknown": {
+			change: func() error {
+				_, err := h.stock.Get(t.Context(), "r999")
+
+				return err
+			},
+			want: "no server is named r999",
+		},
+	} {
+		reason, ok := refusal.Reason(test.change())
+		require.True(t, ok, name)
+		assert.Equal(t, test.want, reason, name)
+	}
 }
 
 // TestInventoryWithoutKey covers gpsu without a seal key. A typed password

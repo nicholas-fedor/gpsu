@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -220,7 +221,7 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 	}
 
 	if err != nil {
-		return Store{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
+		return Store{}, refusal.Newf(ErrInvalidSetting, "%w", err)
 	}
 
 	return resolved, nil
@@ -237,7 +238,7 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (s *Server) Resolve(password lanplus.Credential, passive bool) (Target, error) {
 	if !serverName.MatchString(s.Name) {
-		return Target{}, fmt.Errorf("%w: name: %w: %q", ErrInvalidSetting, errServerName, s.Name)
+		return Target{}, refusal.Newf(ErrInvalidSetting, "name: %w: %q", errServerName, s.Name)
 	}
 
 	session, err := s.session(password)
@@ -258,7 +259,7 @@ func (s *Server) Resolve(password lanplus.Credential, passive bool) (Target, err
 	cfg.Passive = cfg.Passive || passive
 
 	if session.Privilege < ipmi.PrivilegeAdministrator && !cfg.Passive {
-		return Target{}, fmt.Errorf("%w: privilege: %w", ErrInvalidSetting, errPassivePrivilege)
+		return Target{}, refusal.Newf(ErrInvalidSetting, "privilege: %w", errPassivePrivilege)
 	}
 
 	return Target{Session: session, Control: cfg}, nil
@@ -317,7 +318,7 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 	}
 
 	if policy.RequireInlet && sensors.Inlet.IsZero() {
-		return control.Config{}, fmt.Errorf("%w: sensors: %w", ErrInvalidSetting, errNoInletSensor)
+		return control.Config{}, refusal.Newf(ErrInvalidSetting, "sensors: %w", errNoInletSensor)
 	}
 
 	interval := DefaultInterval
@@ -336,7 +337,7 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 	}
 
 	if err != nil {
-		return control.Config{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
+		return control.Config{}, refusal.Newf(ErrInvalidSetting, "%w", err)
 	}
 
 	return cfg, nil
@@ -357,7 +358,7 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 
 	for _, suite := range suites {
 		if !slices.Contains(supportedSuites, suite) {
-			return nil, 0, fmt.Errorf("%w: cipherSuites: %w: %d", ErrInvalidSetting, errUnsupportedSuite, suite)
+			return nil, 0, refusal.Newf(ErrInvalidSetting, "cipherSuites: %w: %d", errUnsupportedSuite, suite)
 		}
 	}
 
@@ -367,7 +368,7 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 	}
 
 	if timeout <= 0 {
-		return nil, 0, fmt.Errorf("%w: timeout: %w: %s", ErrInvalidSetting, util.ErrNotPositiveDuration, timeout)
+		return nil, 0, refusal.Newf(ErrInvalidSetting, "timeout: %w: %s", util.ErrNotPositiveDuration, timeout)
 	}
 
 	return suites, timeout, nil
@@ -380,12 +381,12 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 //   - error: [ErrInvalidSetting] describing the first problem.
 func (s *Server) policy() (control.Policy, error) {
 	if s.Template == "" {
-		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, errMissing)
+		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "template: %w", errMissing)
 	}
 
 	policy, err := control.Template(s.Template)
 	if err != nil {
-		return control.Policy{}, fmt.Errorf("%w: template: %w", ErrInvalidSetting, err)
+		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "template: %w", err)
 	}
 
 	if s.Hysteresis != nil {
@@ -394,7 +395,7 @@ func (s *Server) policy() (control.Policy, error) {
 
 	err = policy.Validate()
 	if err != nil {
-		return control.Policy{}, fmt.Errorf("%w: policy: %w", ErrInvalidSetting, err)
+		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "policy: %w", err)
 	}
 
 	return policy, nil
@@ -422,14 +423,14 @@ func (s *Server) session(password lanplus.Credential) (lanplus.Config, error) {
 		{key: "username", value: s.Username},
 	} {
 		if required.value == "" {
-			return lanplus.Config{}, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, required.key, errMissing)
+			return lanplus.Config{}, refusal.Newf(ErrInvalidSetting, "%s: %w", required.key, errMissing)
 		}
 	}
 
 	if s.PasswordVault != nil {
 		err = s.PasswordVault.Ref().Validate()
 		if err != nil {
-			return lanplus.Config{}, fmt.Errorf("%w: passwordVault: %w", ErrInvalidSetting, err)
+			return lanplus.Config{}, refusal.Newf(ErrInvalidSetting, "passwordVault: %w", err)
 		}
 	}
 

@@ -5,12 +5,14 @@ package inventory
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Check is what a test of a server read from its BMC.
@@ -48,15 +50,22 @@ func (s *Service) Test(ctx context.Context, actor Actor, name string) (Check, er
 	session, ok := s.cfg.Fleet.Session(name)
 	if !ok {
 		if server.Problem != "" {
-			return Check{}, fmt.Errorf("%w: %s", ErrNotRunning, server.Problem)
+			return Check{}, refusal.Newf(ErrNotRunning, "fan control isn't running. %s", server.Problem)
 		}
 
-		return Check{}, fmt.Errorf("%w: %s", ErrNotRunning, name)
+		return Check{}, refusal.Newf(ErrNotRunning, "fan control isn't running for %s yet", name)
 	}
 
 	report, err := probe.Describe(ctx, session)
 	if err != nil {
-		return Check{}, fmt.Errorf("%w: %s: %w", ErrTest, name, err)
+		s.cfg.Log.Warn(ctx, "A test failed", keyServer, name, keyError, err)
+
+		if errors.Is(err, lanplus.ErrLoginBackoff) {
+			return Check{}, refusal.Wrap(ErrTest,
+				"the iDRAC refused gpsu's last login. gpsu waits before it logs in again", err)
+		}
+
+		return Check{}, refusal.Wrap(ErrTest, "the test couldn't read the BMC. The log has the cause", err)
 	}
 
 	report.Address = server.Settings.Host

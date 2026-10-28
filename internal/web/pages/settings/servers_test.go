@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
@@ -125,9 +126,10 @@ func TestTestServer(t *testing.T) {
 	h.servers.EXPECT().List(mock.Anything).Return(fleetOf, nil)
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(check, nil).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r640-nas").
-		Return(inventory.Check{}, fmt.Errorf("%w: no password", inventory.ErrNotRunning)).Once()
+		Return(inventory.Check{}, refusal.Newf(inventory.ErrNotRunning, "fan control isn't running. %s", "Its template doesn't exist.")).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
-		Return(inventory.Check{}, fmt.Errorf("%w: r730xd: %w until 18:00", inventory.ErrTest, lanplus.ErrLoginBackoff)).Once()
+		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "the iDRAC refused gpsu's last login. gpsu waits before it logs in again",
+			fmt.Errorf("r730xd: %w until 18:00", lanplus.ErrLoginBackoff))).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r720").Return(inventory.Check{}, inventory.ErrUnknown).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r740").Return(inventory.Check{}, errBroken).Once()
 
@@ -142,10 +144,7 @@ func TestTestServer(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r640-nas/test", url.Values{})
 	assert.Equal(t, http.StatusBadGateway, reply.Status)
-	assert.Contains(t, reply.Body, "The server is not running: no password.")
-
-	assert.Equal(t, "The server is not running: Its template doesn't exist.",
-		reasonOf(fmt.Errorf("%w: Its template doesn't exist.", inventory.ErrNotRunning)), "one period at the end")
+	assert.Contains(t, reply.Body, "Fan control isn&#39;t running. Its template doesn&#39;t exist.")
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/test", url.Values{})
 	assert.Equal(t, http.StatusServiceUnavailable, reply.Status)
@@ -166,7 +165,8 @@ func TestRemoveServer(t *testing.T) {
 	h.servers.EXPECT().Delete(mock.Anything, inventory.Actor{Subject: "admin", Role: auth.RoleAdmin}, "r730xd").
 		Return(nil).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r730xd").
-		Return(fmt.Errorf("%w: the BMC did not answer", inventory.ErrNotHandedBack)).Once()
+		Return(refusal.Wrap(inventory.ErrNotHandedBack, "the iDRAC didn't take its fans back. Run gpsu handoff against its iDRAC",
+			errBroken)).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r720").Return(inventory.ErrUnknown).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r740").Return(errBroken).Once()
 
@@ -181,7 +181,7 @@ func TestRemoveServer(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/remove", url.Values{"confirm": {"r730xd"}})
 	assert.Equal(t, http.StatusOK, reply.Status)
-	assert.Contains(t, reply.Body, "The iDRAC did not take its fans back.")
+	assert.Contains(t, reply.Body, "Removed r730xd. The iDRAC didn&#39;t take its fans back. Run gpsu handoff against its iDRAC.")
 
 	assert.Equal(t, http.StatusNotFound,
 		h.page.Post(t, "/settings/servers/r720/remove", url.Values{"confirm": {"r720"}}).Status)
