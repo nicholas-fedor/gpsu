@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
 // r730xd is a server that controls its fans.
@@ -71,9 +72,14 @@ func TestShowServers(t *testing.T) {
 	for _, part := range []string{
 		"Server added. Fan control started.", "Passive", "Stopped", "no password", "Active", ">Seal key<",
 		">Vault<", "Remove r730xd?", `action="/settings/servers/r730xd/remove"`, `action="/settings/servers/r730xd/test"`,
-		`aria-current="page">All 3`, ">Active 1<", ">Passive 1<", ">Stopped 1<",
 	} {
 		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.Regexp(t, uitest.ShownTab("All", 3), reply.Body)
+
+	for _, label := range []string{"Active", "Passive", "Stopped"} {
+		assert.Regexp(t, uitest.Tab(label, 1), reply.Body)
 	}
 
 	assert.NotContains(t, reply.Body, `action="/settings/servers/r640-nas/test"`, "a stopped server cannot be tested")
@@ -81,8 +87,8 @@ func TestShowServers(t *testing.T) {
 	reply = h.page.Get(t, "/settings/servers?q=192.0.2")
 	assert.Contains(t, reply.Body, "r630-lab")
 	assert.NotContains(t, reply.Body, `href="/settings/servers/r730xd"`)
-	assert.Contains(t, reply.Body, `aria-current="page">All 2`, "tabs count only the servers the search matches")
-	assert.Contains(t, reply.Body, ">Active 0<")
+	assert.Regexp(t, uitest.ShownTab("All", 2), reply.Body, "tabs count only the servers the search matches")
+	assert.Regexp(t, uitest.Tab("Active", 0), reply.Body)
 
 	reply = h.page.Get(t, "/settings/servers?q=LEGACY")
 	assert.Contains(t, reply.Body, `href="/settings/servers/r730xd"`, "a template matches regardless of case")
@@ -90,7 +96,7 @@ func TestShowServers(t *testing.T) {
 	reply = h.page.Get(t, "/settings/servers?filter=stopped")
 	assert.Contains(t, reply.Body, `href="/settings/servers/r640-nas"`)
 	assert.NotContains(t, reply.Body, `href="/settings/servers/r630-lab"`)
-	assert.Contains(t, reply.Body, `aria-current="page">Stopped 1`)
+	assert.Regexp(t, uitest.ShownTab("Stopped", 1), reply.Body)
 
 	assert.Contains(t, h.page.Get(t, "/settings/servers?q=r9").Body, "No servers match.")
 }

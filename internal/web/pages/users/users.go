@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -604,7 +603,7 @@ func filtersOf(everyone []users.User, query string) []ui.Filter {
 			}
 		}
 
-		tabs = append(tabs, ui.Filter{Key: tab.key, Label: tab.label + " " + strconv.Itoa(count)})
+		tabs = append(tabs, ui.Filter{Key: tab.key, Label: tab.label, Count: count})
 	}
 
 	return tabs

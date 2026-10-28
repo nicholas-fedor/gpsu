@@ -31,7 +31,7 @@ templ ListPage(list List) {
 		@SetupLinkDialog(*list.Link)
 	}
 	@ui.ListToolbar(list.Controls)
-	<section class="rounded-xl border border-border bg-surface" aria-label="Users">
+	<section class="overflow-hidden rounded-xl border border-border bg-surface" aria-label="Users">
 		if len(list.Rows) == 0 {
 			<p class="px-5 py-8 text-center text-text-muted">No users match.</p>
 		} else {

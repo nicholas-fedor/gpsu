@@ -3,6 +3,8 @@
 
 package ui
 
+import "strconv"
+
 // ListToolbar draws the search box and the filter tabs above a list. A
 // search keeps the filter shown, and each tab keeps the search.
 templ ListToolbar(controls ListControls) {
@@ -11,18 +13,24 @@ templ ListToolbar(controls ListControls) {
 			if controls.Chosen != "" {
 				<input type="hidden" name="filter" value={ controls.Chosen }/>
 			}
-			<input type="search" name="q" value={ controls.Query } placeholder={ controls.Placeholder } aria-label={ controls.Search } class="w-full rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			<input type="search" name="q" value={ controls.Query } placeholder={ controls.Placeholder } aria-label={ controls.Search } class="h-9 w-full rounded-md border border-border-strong bg-surface px-3"/>
 		</form>
-		<nav class="flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1" aria-label={ controls.Narrow }>
+		<nav class="flex flex-wrap items-center gap-2" aria-label={ controls.Narrow }>
 			for _, filter := range controls.Filters {
 				<a
 					href={ templ.SafeURL(controls.Href(filter.Key)) }
-					class={ "rounded-md px-2.5 py-1", templ.KV("bg-surface font-semibold text-text shadow-sm", filter.Key == controls.Chosen),
-						templ.KV("text-text-muted hover:text-text", filter.Key != controls.Chosen) }
+					class={ "inline-flex h-9 items-center gap-2 rounded-md border px-3",
+						templ.KV("border-accent bg-accent-soft font-semibold text-accent-text", filter.Key == controls.Chosen),
+						templ.KV("border-border text-text-muted hover:border-border-strong hover:text-text", filter.Key != controls.Chosen) }
 					if filter.Key == controls.Chosen {
 						aria-current="page"
 					}
-				>{ filter.Label }</a>
+				>
+					{ filter.Label }
+					<span class={ "min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums",
+						templ.KV("bg-surface text-accent-text", filter.Key == controls.Chosen),
+						templ.KV("bg-surface-muted text-text-muted", filter.Key != controls.Chosen) }>{ strconv.Itoa(filter.Count) }</span>
+				</a>
 			}
 		</nav>
 	</div>

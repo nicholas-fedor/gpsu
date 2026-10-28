@@ -34,7 +34,7 @@ func TestListToolbar(t *testing.T) {
 
 	controls := ListControls{
 		Path: "/servers", Query: "lab", Chosen: "stopped", Search: "Search servers", Placeholder: "Search by name",
-		Narrow: "Filter servers", Filters: []Filter{{Key: "", Label: "All 3"}, {Key: "stopped", Label: "Stopped 1"}},
+		Narrow: "Filter servers", Filters: []Filter{{Key: "", Label: "All", Count: 3}, {Key: "stopped", Label: "Stopped", Count: 1}},
 	}
 
 	html := uitest.Render(t, ListToolbar(controls))
@@ -42,10 +42,13 @@ func TestListToolbar(t *testing.T) {
 	for _, part := range []string{
 		`action="/servers"`, `name="filter" value="stopped"`, `name="q" value="lab"`, `placeholder="Search by name"`,
 		`aria-label="Search servers"`, `aria-label="Filter servers"`, `href="/servers?q=lab"`,
-		`href="/servers?filter=stopped&amp;q=lab"`, `aria-current="page">Stopped 1`,
+		`href="/servers?filter=stopped&amp;q=lab"`,
 	} {
 		assert.Contains(t, html, part)
 	}
+
+	assert.Regexp(t, uitest.ShownTab("Stopped", 1), html)
+	assert.Regexp(t, uitest.Tab("All", 3), html)
 
 	controls.Chosen = ""
 	assert.NotContains(t, uitest.Render(t, ListToolbar(controls)), `name="filter"`)

@@ -27,7 +27,7 @@ func TestServersPage(t *testing.T) {
 		},
 		CSRFToken: "token", Tabs: []Tab{{Label: "Servers", Href: "/settings/servers", Active: true}},
 		Controls: ui.ListControls{
-			Path: "/settings/servers", Search: "Search servers", Filters: []ui.Filter{{Key: "", Label: "All 2"}},
+			Path: "/settings/servers", Search: "Search servers", Filters: []ui.Filter{{Key: "", Label: "All", Count: 2}},
 		},
 		Rows: []ServerRow{
 			{
@@ -43,7 +43,7 @@ func TestServersPage(t *testing.T) {
 	}))
 
 	for _, part := range []string{
-		`aria-label="Search servers"`, `aria-current="page">All 2`, ">Vault<", ">Seal key<", ">10-26 09:41<",
+		`aria-label="Search servers"`, ">Vault<", ">Seal key<", ">10-26 09:41<",
 		`href="/settings/servers?new"`, "no password",
 		`action="/settings/servers/r730xd/test"`, `href="/settings/servers/r640-nas"`, "Test · r730xd", "Firmware 2.86",
 		"Inlet Temp", "21 °C", "gpsu server add",
@@ -51,6 +51,7 @@ func TestServersPage(t *testing.T) {
 		assert.Contains(t, html, part)
 	}
 
+	assert.Regexp(t, uitest.ShownTab("All", 2), html)
 	assert.NotContains(t, html, `action="/settings/servers/r640-nas/test"`)
 	assert.NotContains(t, html, "alertdialog")
 	assert.NotContains(t, html, "seal key", "the page has no key line")

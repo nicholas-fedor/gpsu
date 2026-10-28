@@ -23,59 +23,57 @@ templ ServersPage(view Servers) {
 		@ui.ListToolbar(view.Controls)
 	}
 	@serverList(view)
-	<div class="mt-6 grid grid-cols-12 gap-6">
-		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="cli-title">
-				<h2 id="cli-title" class="flex items-center gap-1.5 text-base font-semibold">
-					From the command line
-					@ui.InfoTip("cli-tip", "Run gpsu login first. A personal API token in GPSU_TOKEN also works.")
-				</h2>
-				<p class="text-text-muted">Every setting here has a flag.</p>
-				<pre class="overflow-x-auto rounded-lg bg-surface-muted p-3 font-mono text-xs">{ CLISnippet }</pre>
-				<p class="text-xs text-text-subtle">Type or pipe the password when asked. No flag accepts it. Use the value default to reset a setting.</p>
-			</section>
+	<section class="mt-6 grid gap-4 rounded-xl border border-border bg-surface p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-6" aria-labelledby="cli-title">
+		<div class="flex flex-col gap-2">
+			<h2 id="cli-title" class="flex items-center gap-1.5 text-base font-semibold">
+				From the command line
+				@ui.InfoTip("cli-tip", "Run gpsu login first. A personal API token in GPSU_TOKEN also works.")
+			</h2>
+			<p class="text-text-muted">Every setting here has a flag.</p>
+			<p class="text-xs text-text-muted">Type or pipe the password when asked. No flag accepts it. Use the value default to reset a setting.</p>
 		</div>
-	</div>
+		<pre class="min-w-0 overflow-x-auto rounded-lg bg-surface-muted p-3 font-mono text-xs">{ CLISnippet }</pre>
+	</section>
 }
 
 // serverList draws the servers the search and the tab show and what each may
 // do.
 templ serverList(view Servers) {
-	<section class="min-w-0 rounded-xl border border-border bg-surface p-5" aria-label="Servers">
+	<section class="min-w-0 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Servers">
 		switch {
 			case !view.HasServers:
-				<p class="py-3 text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
+				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
 			case len(view.Rows) == 0:
-				<p class="py-3 text-center text-text-muted">No servers match.</p>
+				<p class="px-5 py-8 text-center text-text-muted">No servers match.</p>
 			default:
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
 					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
 						<tr>
-							<th class="px-3 py-2">Name</th>
-							<th class="px-3 py-2">State</th>
-							<th class="px-3 py-2">Host</th>
-							<th class="px-3 py-2">Template</th>
-							<th class="px-3 py-2">Password</th>
-							<th class="px-3 py-2">Changed</th>
-							<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
+							<th class="px-4 py-2">Name</th>
+							<th class="px-4 py-2">State</th>
+							<th class="px-4 py-2">Host</th>
+							<th class="px-4 py-2">Template</th>
+							<th class="px-4 py-2">Password</th>
+							<th class="px-4 py-2">Changed</th>
+							<th class="px-4 py-2"><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
 					<tbody>
 						for _, row := range view.Rows {
-							<tr class="border-t border-border align-top">
-								<td class="px-3 py-2">
-									<span class="whitespace-nowrap">{ row.Name }</span>
+							<tr class="border-t border-border">
+								<td class="px-4 py-2.5">
+									<span class="whitespace-nowrap font-semibold">{ row.Name }</span>
 									if row.Problem != "" {
 										<span class="block max-w-xs text-xs text-warn-text">{ row.Problem }</span>
 									}
 								</td>
-								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.State }</span></td>
-								<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Host }</td>
-								<td class="whitespace-nowrap px-3 py-2">{ row.Template }</td>
-								<td class="whitespace-nowrap px-3 py-2">{ row.Password }</td>
-								<td class="whitespace-nowrap px-3 py-2 font-mono text-xs text-text-muted">{ row.Changed }</td>
-								<td class="px-3 py-2">
+								<td class="px-4 py-2.5"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.State }</span></td>
+								<td class="whitespace-nowrap px-4 py-2.5 font-mono">{ row.Host }</td>
+								<td class="whitespace-nowrap px-4 py-2.5">{ row.Template }</td>
+								<td class="whitespace-nowrap px-4 py-2.5">{ row.Password }</td>
+								<td class="whitespace-nowrap px-4 py-2.5 font-mono text-text-muted">{ row.Changed }</td>
+								<td class="px-4 py-2.5">
 									<span class="flex justify-end gap-2">
 										if row.Running {
 											<form method="post" action={ templ.SafeURL("/settings/servers/" + row.Name + "/test") }>

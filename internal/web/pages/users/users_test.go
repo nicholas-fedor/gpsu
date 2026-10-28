@@ -22,6 +22,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
@@ -133,22 +134,27 @@ func TestList(t *testing.T) {
 
 	for _, part := range []string{
 		"<title>Users · gpsu</title>", "Nick Fedor", "set in gpsu. Their groups say viewer", "No role", "no mapped group",
-		"No access", "Disabled", ">All 4<", ">Admins 1<", ">Operators 1<", ">No access 1<", ">Disabled 1<",
-		`href="/users/jordan"`, ">JL<",
+		"No access", "Disabled", `href="/users/jordan"`, ">JL<",
 	} {
 		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.Regexp(t, uitest.ShownTab("All", 4), reply.Body)
+
+	for _, label := range []string{"Admins", "Operators", "No access", "Disabled"} {
+		assert.Regexp(t, uitest.Tab(label, 1), reply.Body)
 	}
 
 	reply = h.page.Get(t, "/users?q=jordan")
 	assert.Contains(t, reply.Body, "Jordan Lee")
 	assert.NotContains(t, reply.Body, "Taylor Diaz")
 	assert.Contains(t, reply.Body, `href="/users?filter=admin&amp;q=jordan"`, "tabs keep the search")
-	assert.Contains(t, reply.Body, ">All 1<", "tabs count only the users the search matches")
+	assert.Regexp(t, uitest.ShownTab("All", 1), reply.Body, "tabs count only the users the search matches")
 
 	reply = h.page.Get(t, "/users?filter=disabled")
 	assert.Contains(t, reply.Body, "Morgan Chen")
 	assert.NotContains(t, reply.Body, "Nick Fedor</span>")
-	assert.Contains(t, reply.Body, `aria-current="page">Disabled 1`)
+	assert.Regexp(t, uitest.ShownTab("Disabled", 1), reply.Body)
 	assert.Contains(t, reply.Body, `name="filter" value="disabled"`, "a search keeps the tab")
 
 	assert.Contains(t, h.page.Get(t, "/users?q=nobody").Body, "No users match.")

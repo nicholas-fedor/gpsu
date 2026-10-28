@@ -410,10 +410,10 @@ func serverFiltersOf(servers []inventory.Server, query string) []ui.Filter {
 
 	tabs := make([]ui.Filter, 0, 1+len(serverStates))
 
-	tabs = append(tabs, ui.Filter{Key: "", Label: "All " + strconv.Itoa(matched)})
+	tabs = append(tabs, ui.Filter{Key: "", Label: "All", Count: matched})
 
 	for _, state := range serverStates {
-		tabs = append(tabs, ui.Filter{Key: state.key, Label: state.label + " " + strconv.Itoa(counts[state.key])})
+		tabs = append(tabs, ui.Filter{Key: state.key, Label: state.label, Count: counts[state.key]})
 	}
 
 	return tabs

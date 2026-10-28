@@ -35,8 +35,11 @@ type Filter struct {
 	// Key is what the tab sends as ?filter=, or "" for every item.
 	Key string
 
-	// Label names it with how many items it shows. An example is "Admins 1".
+	// Label names it such as "Admins".
 	Label string
+
+	// Count is how many items it shows.
+	Count int
 }
 
 // Href returns the list's path with its search and a filter.
