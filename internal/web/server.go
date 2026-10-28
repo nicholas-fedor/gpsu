@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -209,8 +210,17 @@ type App struct {
 	// app serves the routes.
 	app *fiber.App
 
+	// listener is the listener Serve was given, or nil before Serve.
+	listener net.Listener
+
 	// deps are what the routes serve from.
 	deps Deps
+
+	// mu guards listener and stopped.
+	mu sync.Mutex
+
+	// stopped reports that Shutdown ran.
+	stopped bool
 }
 
 // errorBody is a JSON error response.
@@ -260,7 +270,7 @@ var errInternal = errors.New("internal error")
 // Returns:
 //   - *App: the server, not yet listening.
 func New(deps *Deps) *App {
-	server := &App{app: nil, deps: *deps}
+	server := &App{app: nil, listener: nil, deps: *deps, mu: sync.Mutex{}, stopped: false}
 
 	// Immutable copies every value a handler reads from a request. Without
 	// it, a value points into a buffer that the next request overwrites.
@@ -283,7 +293,8 @@ func New(deps *Deps) *App {
 	return server
 }
 
-// Serve serves on a listener until Shutdown.
+// Serve serves on a listener until Shutdown. After Shutdown, it closes the
+// listener and returns at once.
 //
 // Parameters:
 //   - listener: the listener, already bound.
@@ -291,7 +302,32 @@ func New(deps *Deps) *App {
 // Returns:
 //   - error: a failure to serve.
 func (s *App) Serve(listener net.Listener) error {
+	s.mu.Lock()
+
+	stopped := s.stopped
+	if !stopped {
+		s.listener = listener
+	}
+
+	s.mu.Unlock()
+
+	if stopped {
+		_ = listener.Close()
+
+		return nil
+	}
+
 	err := s.app.Listener(listener, fiber.ListenConfig{DisableStartupMessage: true})
+
+	s.mu.Lock()
+
+	stopped = s.stopped
+	s.mu.Unlock()
+
+	if stopped && errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+
 	if err != nil {
 		return fmt.Errorf("api: serve: %w", err)
 	}
@@ -300,15 +336,28 @@ func (s *App) Serve(listener net.Listener) error {
 }
 
 // Shutdown ends the event streams. It then closes the server. It waits at most
-// a few seconds for open requests.
+// a few seconds for open requests. A Serve that has not begun yet returns at
+// once.
 //
 // Returns:
 //   - error: a failure to close.
 func (s *App) Shutdown() error {
 	s.deps.Live.Close()
 
+	// Fiber's own shutdown does nothing to a server that hasn't begun to
+	// accept yet. Closing the listener stops one that begins afterwards.
+	s.mu.Lock()
+
+	s.stopped = true
+
+	if s.listener != nil {
+		_ = s.listener.Close()
+	}
+
+	s.mu.Unlock()
+
 	err := s.app.ShutdownWithTimeout(shutdownTimeout)
-	if err != nil {
+	if err != nil && !errors.Is(err, net.ErrClosed) {
 		return fmt.Errorf("api: shut down: %w", err)
 	}
 

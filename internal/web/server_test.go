@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -216,4 +217,51 @@ func TestValuesOutliveRequest(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"r630-lab", "lab", "r730xd", "prod"}, kept)
+}
+
+// TestShutdownBeforeServe covers a shutdown that comes before the server
+// begins to accept. Serve then returns at once instead of serving forever.
+// It also covers a shutdown while Serve accepts.
+func TestShutdownBeforeServe(t *testing.T) {
+	t.Parallel()
+
+	app, _ := newApp(t)
+	require.NoError(t, app.Shutdown())
+
+	var config net.ListenConfig
+
+	listener, err := config.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	served := make(chan error, 1)
+
+	go func() { served <- app.Serve(listener) }()
+
+	select {
+	case result := <-served:
+		require.NoError(t, result)
+	case <-time.After(5 * time.Second):
+		t.Fatal("Serve kept serving after Shutdown")
+	}
+
+	running, _ := newApp(t)
+
+	listener, err = config.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	go func() { served <- running.Serve(listener) }()
+
+	require.Eventually(t, func() bool {
+		var dialer net.Dialer
+
+		conn, dialErr := dialer.DialContext(t.Context(), "tcp", listener.Addr().String())
+		if dialErr == nil {
+			_ = conn.Close()
+		}
+
+		return dialErr == nil
+	}, 5*time.Second, 10*time.Millisecond)
+
+	require.NoError(t, running.Shutdown())
+	require.NoError(t, <-served)
 }
