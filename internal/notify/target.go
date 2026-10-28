@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/shoutrrr/pkg/router"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
@@ -142,11 +143,11 @@ func Validate(target Target, policy Policy) error {
 func newSender(target Target, policy Policy) (*sender, error) {
 	service, err := serviceOf(target.URL)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrTarget, target.Name, err)
+		return nil, refusal.Newf(ErrTarget, "%w", err)
 	}
 
 	if len(policy.Services) > 0 && !slices.Contains(policy.Services, service) {
-		return nil, fmt.Errorf("%w: %s: service %q is not allowed", ErrTarget, target.Name, service)
+		return nil, refusal.Newf(ErrTarget, "the %s service isn't allowed. Allow it under Delivery rules", service)
 	}
 
 	options := types.SenderOptions{
@@ -156,7 +157,7 @@ func newSender(target Target, policy Policy) (*sender, error) {
 
 	serviceRouter, err := router.NewWithOptions(nil, options, target.URL.Reveal())
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrTarget, target.Name, err)
+		return nil, refusal.Wrap(ErrTarget, "Shoutrrr can't use the URL: "+innermost(err).Error(), err)
 	}
 
 	return &sender{router: serviceRouter, service: service, target: target, policy: policy}, nil
@@ -321,7 +322,7 @@ func checkAddress(address string, policy Policy) error {
 func (p *Policy) check() error {
 	for _, service := range p.Services {
 		if !router.SupportsSchema(service) {
-			return fmt.Errorf("%w: %q is not a service", ErrInvalid, service)
+			return refusal.Newf(ErrInvalid, "%q is not a service", service)
 		}
 	}
 

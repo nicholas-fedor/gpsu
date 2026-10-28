@@ -5,12 +5,13 @@ package theme
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Kind is whether a theme is light or dark.
@@ -237,7 +238,7 @@ func (t *Theme) Validate() error {
 	}
 
 	if t.Kind != Light && t.Kind != Dark {
-		return fmt.Errorf("%w: the kind must be light or dark", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the kind must be light or dark")
 	}
 
 	err = t.Palette.validate()
@@ -247,7 +248,7 @@ func (t *Theme) Validate() error {
 
 	for token := range t.Overrides {
 		if !token.Known() {
-			return fmt.Errorf("%w: unknown token %q", ErrInvalid, token)
+			return refusal.Newf(ErrInvalid, "unknown token %q", token)
 		}
 	}
 
@@ -279,14 +280,14 @@ func (t *Theme) colorsOf(palette Palette) Colors {
 func (c *Credit) validate() error {
 	for _, field := range []string{c.Author, c.License, c.Copyright, c.URL} {
 		if utf8.RuneCountInString(field) > maxCredit || !printable(field) {
-			return fmt.Errorf("%w: a credit field is too long or holds control characters", ErrInvalid)
+			return refusal.Newf(ErrInvalid, "a credit field is too long or holds control characters")
 		}
 	}
 
 	if c.URL != "" {
 		link, err := url.Parse(c.URL)
 		if err != nil || link.Scheme != "https" || link.Host == "" {
-			return fmt.Errorf("%w: the credit's link must be an https URL", ErrInvalid)
+			return refusal.Newf(ErrInvalid, "the credit's link must be an https URL")
 		}
 	}
 
@@ -303,11 +304,11 @@ func (c *Credit) validate() error {
 func validateName(name string) error {
 	switch {
 	case strings.TrimSpace(name) != name || name == "":
-		return fmt.Errorf("%w: the name is empty or has spaces around it", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the name is empty or has spaces around it")
 	case utf8.RuneCountInString(name) > MaxName:
-		return fmt.Errorf("%w: the name is longer than %d characters", ErrInvalid, MaxName)
+		return refusal.Newf(ErrInvalid, "the name is longer than %d characters", MaxName)
 	case !printable(name):
-		return fmt.Errorf("%w: the name holds control characters", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the name holds control characters")
 	default:
 		return nil
 	}

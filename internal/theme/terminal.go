@@ -8,11 +8,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
-	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/nicholas-fedor/gpsu/internal/color"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // scheme is a terminal's color scheme: a background, a foreground, and the
@@ -126,7 +126,7 @@ func readWindowsTerminal(fields map[string]json.RawMessage) (scheme, error) {
 
 		err := json.Unmarshal(raw, &schemes)
 		if err != nil || len(schemes) == 0 {
-			return scheme{}, fmt.Errorf("%w: the settings file holds no color scheme", ErrInvalid)
+			return scheme{}, refusal.Newf(ErrInvalid, "the settings file holds no color scheme")
 		}
 
 		fields = schemes[0]
@@ -202,7 +202,7 @@ func readITerm2(data []byte) (scheme, error) {
 
 	err := xml.Unmarshal(data, &root) //nolint:musttag // XMLName needs no tag. The rest have theirs.
 	if err != nil || root.XMLName.Local != "plist" || len(root.Nodes) != 1 || root.Nodes[0].XMLName.Local != "dict" {
-		return scheme{}, fmt.Errorf("%w: not an iTerm2 color file", ErrInvalid)
+		return scheme{}, refusal.Newf(ErrInvalid, "not an iTerm2 color file")
 	}
 
 	read := newScheme()
@@ -309,7 +309,7 @@ func plistColor(node plistNode) (color.RGB, bool) {
 //     foreground.
 func (s *scheme) check() error {
 	if !s.hasBackground || !s.hasForeground {
-		return fmt.Errorf("%w: the file sets no background or no foreground color", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the file sets no background or no foreground color")
 	}
 
 	return nil

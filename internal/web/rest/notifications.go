@@ -487,7 +487,7 @@ func notificationError(err error) error {
 	case errors.Is(err, notify.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, err.Error())
 	case errors.Is(err, notify.ErrInvalid):
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	case errors.Is(err, notify.ErrTooSoon):
 		return fiber.NewError(fiber.StatusTooManyRequests, err.Error())
 	default:

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
@@ -169,7 +170,8 @@ func TestSendFails(t *testing.T) {
 
 // TestValidate covers targets that cannot be used. One URL names no service.
 // Others name an unknown service or one the policy refuses. The last has a
-// token Gotify would not accept.
+// token Gotify would not accept. Each reason says what is wrong in words an
+// admin reads. None shows the URL's secret.
 func TestValidate(t *testing.T) {
 	t.Parallel()
 
@@ -179,16 +181,25 @@ func TestValidate(t *testing.T) {
 	for name, test := range map[string]struct {
 		url    string
 		policy Policy
+		reason string
 	}{
-		"no service":      {url: "//host/x", policy: testPolicy},
-		"unknown service": {url: "nosuch://host/x", policy: testPolicy},
-		"refused service": {url: string(target.URL), policy: Policy{Services: []string{"ntfy"}, AllowPrivate: true}},
-		"bad token":       {url: "gotify://gotify.example/short", policy: testPolicy},
-		"no parse":        {url: "gotify://[::1", policy: testPolicy},
+		"no service":      {url: "//host/x", policy: testPolicy, reason: "the URL names no service"},
+		"unknown service": {url: "nosuch://host/x", policy: testPolicy, reason: "Shoutrrr can't use the URL: "},
+		"refused service": {
+			url: string(target.URL), policy: Policy{Services: []string{"ntfy"}, AllowPrivate: true},
+			reason: "the gotify service isn't allowed. Allow it under Delivery rules",
+		},
+		"bad token": {url: "gotify://gotify.example/short", policy: testPolicy, reason: "Shoutrrr can't use the URL: "},
+		"no parse":  {url: "gotify://[::1", policy: testPolicy, reason: "the URL does not parse"},
 	} {
 		err := Validate(Target{URL: secret.Secret(test.url), Name: "phone", MinSeverity: SeverityInfo}, test.policy)
 		require.ErrorIs(t, err, ErrTarget, name)
 		assert.NotContains(t, err.Error(), "short", name)
+
+		reason, ok := refusal.Reason(err)
+		require.True(t, ok, name)
+		assert.True(t, strings.HasPrefix(reason, test.reason), "%s: %q", name, reason)
+		assert.NotContains(t, reason, "short", name)
 	}
 }
 

@@ -4,7 +4,6 @@
 package settings
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // starts are the dashboards everyone may start on.
@@ -68,7 +68,7 @@ func TestSaveDashboards(t *testing.T) {
 		dashboards.Site{Hidden: []string{"default-6h", "default-7d"}, Start: ""}).Return(nil).Once()
 	h.dashboards.EXPECT().SaveSite(mock.Anything, "admin", dashboards.Site{
 		Hidden: []string{"default-1h", "default-6h", "default", "default-7d"}, Start: "d1",
-	}).Return(fmt.Errorf("%w: enable at least one built-in dashboard", dashboards.ErrInvalidSite)).Once()
+	}).Return(refusal.Newf(dashboards.ErrInvalidSite, "enable at least one built-in dashboard")).Once()
 	h.dashboards.EXPECT().SaveSite(mock.Anything, mock.Anything, mock.Anything).Return(errBroken).Once()
 	h.dashboards.EXPECT().StartChoices(mock.Anything).Return(starts, nil)
 

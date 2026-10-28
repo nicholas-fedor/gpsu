@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/provider"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
@@ -156,7 +157,7 @@ func (s *Page) saveSignIn(c fiber.Ctx) error {
 	case errors.Is(err, provider.ErrInvalid):
 		c.Status(fiber.StatusBadRequest)
 
-		view.Error = "Nothing was saved. " + sentence(err, provider.ErrInvalid)
+		view.Error = "Nothing was saved. " + refusal.Sentence(err)
 	case errors.Is(err, provider.ErrConfirm):
 		view.Confirm, view.Secret = settingsUI.ConfirmIssuer, change.Secret.Reveal()
 	case errors.Is(err, provider.ErrCheck):
@@ -207,7 +208,7 @@ func (s *Page) saveSignInLimits(c fiber.Ctx) error {
 
 	view := viewOf(&current)
 
-	view.Error, view.Limits = "Nothing was saved. "+sentence(err, signin.ErrInvalid), limitsCardOf(&text)
+	view.Error, view.Limits = "Nothing was saved. "+refusal.Sentence(err), limitsCardOf(&text)
 
 	return s.drawSignIn(c, &view)
 }

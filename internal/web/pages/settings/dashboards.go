@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -126,7 +127,7 @@ func (s *Page) saveDashboards(c fiber.Ctx) error {
 	if errors.Is(err, dashboards.ErrInvalidSite) {
 		c.Status(fiber.StatusBadRequest)
 
-		return s.drawDashboards(c, &site, "", "Nothing was saved. "+sentence(err, dashboards.ErrInvalidSite))
+		return s.drawDashboards(c, &site, "", "Nothing was saved. "+refusal.Sentence(err))
 	}
 
 	if err != nil {

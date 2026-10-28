@@ -6,11 +6,12 @@ package theme
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"path"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Format is a theme file's format.
@@ -119,11 +120,11 @@ func Import(fileName string, data []byte) (File, error) {
 //   - error: [ErrInvalid] for a file that is too large, not text, or empty.
 func contentOf(data []byte) ([]byte, error) {
 	if len(data) > MaxImport {
-		return nil, fmt.Errorf("%w: the file is larger than 1 MiB", ErrInvalid)
+		return nil, refusal.Newf(ErrInvalid, "the file is larger than 1 MiB")
 	}
 
 	if !utf8.Valid(data) {
-		return nil, fmt.Errorf("%w: the file is not text", ErrInvalid)
+		return nil, refusal.Newf(ErrInvalid, "the file is not text")
 	}
 
 	content := bytes.TrimSpace(bytes.TrimPrefix(data, byteOrderMark))
@@ -132,7 +133,7 @@ func contentOf(data []byte) ([]byte, error) {
 	}
 
 	if len(content) == 0 {
-		return nil, fmt.Errorf("%w: the file is empty", ErrInvalid)
+		return nil, refusal.Newf(ErrInvalid, "the file is empty")
 	}
 
 	return content, nil
@@ -154,7 +155,7 @@ func importJSON(content []byte) (File, error) {
 
 	err := json.Unmarshal(plain, &fields)
 	if err != nil {
-		return File{}, fmt.Errorf("%w: the file is not valid JSON", ErrInvalid)
+		return File{}, refusal.Newf(ErrInvalid, "the file is not valid JSON")
 	}
 
 	switch {
@@ -174,7 +175,7 @@ func importJSON(content []byte) (File, error) {
 			return readWindowsTerminal(fields)
 		})(content)
 	default:
-		return File{}, fmt.Errorf("%w: the file is JSON but not a theme gpsu knows", ErrInvalid)
+		return File{}, refusal.Newf(ErrInvalid, "the file is JSON but not a theme gpsu knows")
 	}
 }
 

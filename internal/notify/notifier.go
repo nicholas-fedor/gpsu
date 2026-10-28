@@ -278,7 +278,7 @@ func (n *Notifier) Set(targets []Target, policy Policy) error {
 	for _, target := range targets {
 		sender, err := newSender(target, policy)
 		if err != nil {
-			return err
+			return fmt.Errorf("target %s: %w", target.Name, err)
 		}
 
 		senders = append(senders, sender)

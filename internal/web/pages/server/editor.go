@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -306,7 +307,7 @@ func (s *Page) saveCurve(c fiber.Ctx, current *draft) error {
 	case errors.Is(err, revisions.ErrUnknownServer):
 		return fiber.ErrNotFound
 	case errors.Is(err, revisions.ErrInvalid):
-		current.refusal = "Curve not saved. " + curveReason(err)
+		current.refusal = "Curve not saved. " + refusal.Sentence(err)
 
 		c.Status(fiber.StatusBadRequest)
 

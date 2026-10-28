@@ -5,7 +5,6 @@ package settings
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // table returns the defaults as the access service reports them.
@@ -88,7 +88,7 @@ func TestSaveAccess(t *testing.T) {
 			*settings.Limits == access.Limits{DashboardsPerUser: 5, WidgetsPerDashboard: 12, SeriesPerChart: 8}
 	})).Return(nil).Once()
 	h.access.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: unknown range %q", access.ErrInvalid, "2w")).Once()
+		Return(refusal.Newf(access.ErrInvalid, "unknown range %q", "2w")).Once()
 	h.access.EXPECT().Save(mock.Anything, "admin", mock.Anything).Return(errors.New("gone")).Once()
 
 	reply := h.page.Post(t, "/settings/access", form())

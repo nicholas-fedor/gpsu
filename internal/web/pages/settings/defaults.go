@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -151,7 +152,7 @@ func (s *Page) saveDefaults(c fiber.Ctx) error {
 	case errors.Is(err, errBadDefaults):
 		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Changes not saved. Check the values and try again.")
 	case errors.Is(err, defaults.ErrInvalid):
-		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, defaults.ErrInvalid))
+		return s.drawDefaults(c, fiber.StatusBadRequest, "", "Nothing was saved. "+refusal.Sentence(err))
 	case err != nil:
 		return fmt.Errorf("save defaults: %w", err)
 	default:

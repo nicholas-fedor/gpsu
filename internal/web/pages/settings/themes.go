@@ -14,6 +14,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/color"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -370,7 +371,7 @@ func (s *Page) importTheme(c fiber.Ctx) error {
 	case errors.Is(err, theme.ErrNameTaken):
 		problem = "Nothing was imported. Another theme has that name."
 	case errors.Is(err, theme.ErrInvalid):
-		problem = "Nothing was imported. " + sentence(err, theme.ErrInvalid)
+		problem = "Nothing was imported. " + refusal.Sentence(err)
 	default:
 		return fmt.Errorf("import theme: %w", err)
 	}
@@ -435,7 +436,7 @@ func (s *Page) readThemeFile(c fiber.Ctx) error {
 
 	read, err := theme.Import(header.Filename, data)
 	if err != nil {
-		return refuse("That file cannot be read. " + sentence(err, theme.ErrInvalid))
+		return refuse("That file cannot be read. " + refusal.Sentence(err))
 	}
 
 	dialog := importDialogOf(read.Theme, read.Format)
@@ -470,7 +471,7 @@ func (s *Page) saveTheme(c fiber.Ctx) error {
 		return s.drawEditor(c, fiber.StatusBadRequest, &sent, "", "Nothing was saved. Another theme has that name.")
 	case errors.Is(err, theme.ErrInvalid):
 		return s.drawEditor(c, fiber.StatusBadRequest, &sent, "",
-			"Nothing was saved. "+sentence(err, theme.ErrInvalid))
+			"Nothing was saved. "+refusal.Sentence(err))
 	default:
 		return fmt.Errorf("save theme: %w", err)
 	}
@@ -492,7 +493,7 @@ func (s *Page) saveThemeDefaults(c fiber.Ctx) error {
 
 	switch {
 	case errors.Is(err, theme.ErrInvalid):
-		return s.drawThemes(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, theme.ErrInvalid))
+		return s.drawThemes(c, fiber.StatusBadRequest, "", "Nothing was saved. "+refusal.Sentence(err))
 	case err != nil:
 		return fmt.Errorf("save default themes: %w", err)
 	default:

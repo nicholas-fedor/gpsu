@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -269,7 +270,7 @@ func (m *Manager) Create(ctx context.Context, actor string, draft *Draft) (View,
 	defer m.mu.Unlock()
 
 	if draft.URL == "" {
-		return View{}, fmt.Errorf("%w: a URL is required", ErrInvalid)
+		return View{}, refusal.Newf(ErrInvalid, "a URL is required")
 	}
 
 	added := stored{
@@ -463,7 +464,7 @@ func (m *Manager) SavePolicy(ctx context.Context, actor string, policy Policy) e
 
 		err = Validate(Target{URL: target.url, Name: target.row.Name, MinSeverity: SeverityInfo}, policy)
 		if err != nil {
-			return fmt.Errorf("%w: change or delete %s first, since its service would not be allowed", ErrInvalid,
+			return refusal.Newf(ErrInvalid, "change or delete %s first, since its service would not be allowed",
 				target.row.Name)
 		}
 	}
@@ -599,9 +600,9 @@ func (m *Manager) check(target *stored, draft *Draft, address secret.Secret) err
 
 	switch {
 	case address == "" && draft.Enabled:
-		return fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "enter the URL again, since no key opens it")
 	case draft.MinSeverity < SeverityInfo || draft.MinSeverity > SeverityCritical:
-		return fmt.Errorf("%w: %w", ErrInvalid, ErrSeverity)
+		return refusal.Wrap(ErrInvalid, "choose the minimum severity from the list", ErrSeverity)
 	case address == "":
 		return nil
 	default:
@@ -626,11 +627,11 @@ func (m *Manager) check(target *stored, draft *Draft, address secret.Secret) err
 func (m *Manager) checkName(target *stored, name string) error {
 	switch {
 	case name == "":
-		return fmt.Errorf("%w: a name is required", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "a name is required")
 	case slices.ContainsFunc(m.stored, func(other stored) bool {
 		return other.row.Name == name && other.row.ID != target.row.ID
 	}):
-		return fmt.Errorf("%w: a target named %q exists", ErrInvalid, name)
+		return refusal.Newf(ErrInvalid, "a target named %q exists", name)
 	default:
 		return nil
 	}
@@ -815,9 +816,9 @@ func (m *Manager) testTarget(actor, id string, draft *Draft) (Target, error) {
 
 	switch {
 	case target.URL == "" && id != "":
-		return Target{}, fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
+		return Target{}, refusal.Newf(ErrInvalid, "enter the URL again, since no key opens it")
 	case target.URL == "":
-		return Target{}, fmt.Errorf("%w: enter a URL to test", ErrInvalid)
+		return Target{}, refusal.Newf(ErrInvalid, "enter a URL to test")
 	case target.Name == "":
 		target.Name = "unsaved target"
 	default:

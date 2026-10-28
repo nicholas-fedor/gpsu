@@ -4,7 +4,6 @@
 package settings
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/provider"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 )
@@ -94,7 +94,7 @@ func TestSaveSignIn(t *testing.T) {
 		status int
 	}{
 		provider.ErrConfirm: {want: "Change the issuer?", status: http.StatusOK},
-		fmt.Errorf("%w: enter the client ID", provider.ErrInvalid): {
+		refusal.Newf(provider.ErrInvalid, "enter the client ID"): {
 			want: "Nothing was saved. Enter the client ID.", status: http.StatusBadRequest,
 		},
 		provider.ErrCheck: {want: "The issuer didn&#39;t answer.", status: http.StatusUnprocessableEntity},
@@ -188,7 +188,7 @@ func TestSignInLimits(t *testing.T) {
 	assert.Contains(t, reply.Body, `value="soon"`)
 
 	h.limits.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: the idle timeout must be from 5m to 720h", signin.ErrInvalid)).Once()
+		Return(refusal.Newf(signin.ErrInvalid, "the idle timeout must be from 5m to 720h")).Once()
 
 	reply = h.page.Post(t, "/settings/sign-in/limits", url.Values{"idleTimeout": {"1m"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)

@@ -8,13 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -25,12 +25,6 @@ import (
 
 // curveDate formats a revision's date.
 const curveDate = "2006-01-02 15:04"
-
-// curvePrefixes are the prefixes a refused curve's error carries. The page
-// leaves them out. Longer ones come first.
-var curvePrefixes = []string{
-	"revisions: invalid curve: ", "control: invalid curve: ", "curve: invalid: ", "curve: ", "control: ",
-}
 
 // curveCard builds the curve a server runs and its revisions.
 //
@@ -193,7 +187,7 @@ func (s *Page) curveError(c fiber.Ctx, cause error) error {
 		return err
 	}
 
-	server.Error = "Curve not changed. " + curveReason(cause)
+	server.Error = "Curve not changed. " + refusal.Sentence(cause)
 
 	c.Status(fiber.StatusBadRequest)
 
@@ -248,27 +242,4 @@ func points(source curve.Curve, convert func(float64) float64) []chart.CurvePoin
 	}
 
 	return converted
-}
-
-// curveReason says why a curve was refused in a sentence for the page.
-//
-// Parameters:
-//   - err: the refusal.
-//
-// Returns:
-//   - string: the reason without its package prefixes.
-func curveReason(err error) string {
-	reason := err.Error()
-
-	for trimmed := true; trimmed; {
-		trimmed = false
-
-		for _, prefix := range curvePrefixes {
-			if rest, cut := strings.CutPrefix(reason, prefix); cut {
-				reason, trimmed = rest, true
-			}
-		}
-	}
-
-	return strings.ToUpper(reason[:1]) + reason[1:] + "."
 }

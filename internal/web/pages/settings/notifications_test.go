@@ -5,7 +5,6 @@ package settings
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 )
 
@@ -149,8 +149,8 @@ func TestSavePolicy(t *testing.T) {
 
 	h.notifications.EXPECT().SavePolicy(mock.Anything, "admin",
 		notify.Policy{Services: []string{"gotify", "ntfy"}, AllowPrivate: false, AllowLoopback: false}).
-		Return(fmt.Errorf("%w: change or delete team first, since its service would not be allowed",
-			notify.ErrInvalid)).Once()
+		Return(refusal.Newf(notify.ErrInvalid,
+			"change or delete team first, since its service would not be allowed")).Once()
 
 	reply = h.page.Post(t, "/settings/notifications/policy", url.Values{"services": {"ntfy", "gotify"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
@@ -203,7 +203,7 @@ func TestCreateTarget(t *testing.T) {
 		URL: "gotify://gotify.lan/Aabcdefghijklmn", Name: "team", MinSeverity: notify.SeverityCritical, Enabled: true,
 	}).Return(targetViews[1], nil).Once()
 	h.notifications.EXPECT().Create(mock.Anything, "admin", mock.Anything).
-		Return(notify.View{}, fmt.Errorf("%w: a target named %q exists", notify.ErrInvalid, "team")).Once()
+		Return(notify.View{}, refusal.Newf(notify.ErrInvalid, "a target named %q exists", "team")).Once()
 	h.notifications.EXPECT().Create(mock.Anything, "admin", mock.Anything).Return(notify.View{}, errBroken).Once()
 
 	form := url.Values{
@@ -296,7 +296,7 @@ func TestTestTarget(t *testing.T) {
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "gone", saved).Return("", notify.ErrNotFound).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).Return("", notify.ErrTooSoon).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
-		Return("", fmt.Errorf("%w: enter the URL again, since no key opens it", notify.ErrInvalid)).Once()
+		Return("", refusal.Newf(notify.ErrInvalid, "enter the URL again, since no key opens it")).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
 		Return("", errors.New("the service replied: server responded with 401")).Once()
 

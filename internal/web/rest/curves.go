@@ -337,7 +337,7 @@ func curveError(err error) error {
 	case errors.Is(err, revisions.ErrForbidden):
 		return authz.ErrForbidden
 	case errors.Is(err, revisions.ErrInvalid):
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	default:
 		return fmt.Errorf("curve: %w", err)
 	}

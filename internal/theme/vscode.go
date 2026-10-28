@@ -5,9 +5,9 @@ package theme
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/nicholas-fedor/gpsu/internal/color"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // editorTheme is the part of a VS Code color theme gpsu reads.
@@ -68,7 +68,7 @@ func readEditor(data []byte) (string, Palette, error) {
 
 	err := json.Unmarshal(data, &file)
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return "", nil, refusal.Wrap(ErrInvalid, "the file is not a VS Code theme", err)
 	}
 
 	raw := file.Colors
@@ -101,16 +101,16 @@ func readEditor(data []byte) (string, Palette, error) {
 func editorPalette(colors map[string]string, include string) (Palette, error) {
 	surface, ok := first(colors, []string{"editor.background", "terminal.background"}, color.RGB{})
 	if !ok && include != "" {
-		return nil, fmt.Errorf("%w: the theme builds on %s, so import the theme it includes", ErrInvalid, include)
+		return nil, refusal.Newf(ErrInvalid, "the theme builds on %s, so import the theme it includes", include)
 	}
 
 	if !ok {
-		return nil, fmt.Errorf("%w: the theme sets no editor background", ErrInvalid)
+		return nil, refusal.Newf(ErrInvalid, "the theme sets no editor background")
 	}
 
 	text, ok := first(colors, []string{"editor.foreground", "foreground", "terminal.foreground"}, surface)
 	if !ok {
-		return nil, fmt.Errorf("%w: the theme sets no text color", ErrInvalid)
+		return nil, refusal.Newf(ErrInvalid, "the theme sets no text color")
 	}
 
 	palette := make(Palette, len(editorRoles)+2) //nolint:mnd // The cards and the text.

@@ -5,7 +5,8 @@ package curve
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Point is one point of a curve.
@@ -86,12 +87,12 @@ func (c Curve) Percent(temp float64) float64 {
 //   - error: [ErrInvalid] describing the first problem.
 func (c Curve) Validate() error {
 	if len(c) < minPoints {
-		return fmt.Errorf("%w: %d points, need at least %d", ErrInvalid, len(c), minPoints)
+		return refusal.Newf(ErrInvalid, "%d points, need at least %d", len(c), minPoints)
 	}
 
 	for i, point := range c {
 		if point.Percent < MinPercent || point.Percent > MaxPercent {
-			return fmt.Errorf("%w: point %d is %g percent, outside 0 to 100", ErrInvalid, i+1, point.Percent)
+			return refusal.Newf(ErrInvalid, "point %d is %g percent, outside 0 to 100", i+1, point.Percent)
 		}
 
 		if i == 0 {
@@ -100,13 +101,13 @@ func (c Curve) Validate() error {
 
 		previous := c[i-1]
 		if point.Temp <= previous.Temp {
-			return fmt.Errorf("%w: point %d at %g degrees does not follow %g degrees",
-				ErrInvalid, i+1, point.Temp, previous.Temp)
+			return refusal.Newf(ErrInvalid,
+				"point %d at %g degrees does not follow %g degrees", i+1, point.Temp, previous.Temp)
 		}
 
 		if point.Percent < previous.Percent {
-			return fmt.Errorf("%w: point %d lowers the speed from %g to %g percent",
-				ErrInvalid, i+1, previous.Percent, point.Percent)
+			return refusal.Newf(ErrInvalid,
+				"point %d lowers the speed from %g to %g percent", i+1, previous.Percent, point.Percent)
 		}
 	}
 
@@ -143,7 +144,7 @@ func (s Steps) Offset(value float64) float64 {
 func (s Steps) Validate() error {
 	for i := 1; i < len(s); i++ {
 		if s[i].UpTo <= s[i-1].UpTo {
-			return fmt.Errorf("%w: step %d at %g does not follow %g", ErrInvalid, i, s[i].UpTo, s[i-1].UpTo)
+			return refusal.Newf(ErrInvalid, "step %d at %g does not follow %g", i, s[i].UpTo, s[i-1].UpTo)
 		}
 	}
 

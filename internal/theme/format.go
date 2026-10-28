@@ -7,10 +7,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // document is a theme as a gpsu theme file holds it.
@@ -112,15 +113,15 @@ func Decode(data []byte) (Theme, error) {
 
 	err := decoder.Decode(&doc)
 	if err != nil {
-		return Theme{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return Theme{}, refusal.Wrap(ErrInvalid, "the file is not a gpsu theme file", err)
 	}
 
 	if !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
-		return Theme{}, fmt.Errorf("%w: the file holds more than one theme", ErrInvalid)
+		return Theme{}, refusal.Newf(ErrInvalid, "the file holds more than one theme")
 	}
 
 	if doc.Format != formatName || doc.Version != formatVersion {
-		return Theme{}, fmt.Errorf("%w: not a gpsu theme file of version %d", ErrInvalid, formatVersion)
+		return Theme{}, refusal.Newf(ErrInvalid, "not a gpsu theme file of version %d", formatVersion)
 	}
 
 	decoded := Theme{

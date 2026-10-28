@@ -4,7 +4,6 @@
 package settings
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // defaultsForm returns a Defaults form that offers two override presets and
@@ -85,7 +85,7 @@ func TestSaveDefaults(t *testing.T) {
 		Changed: true,
 	}).Return(nil).Once()
 	h.defaults.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: offer at least one token lifetime", defaults.ErrInvalid)).Once()
+		Return(refusal.Newf(defaults.ErrInvalid, "offer at least one token lifetime")).Once()
 	h.defaults.EXPECT().Save(mock.Anything, "admin", mock.Anything).Return(errBroken).Once()
 
 	reply := h.page.Post(t, "/settings/defaults", defaultsForm())

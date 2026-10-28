@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/learn"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -116,7 +117,7 @@ func (s *Page) saveLearning(c fiber.Ctx) error {
 	err = s.deps.Learning.SaveSettings(c.Context(), authz.CallerOf(c).User.Subject, settings)
 	if errors.Is(err, learn.ErrInvalidSettings) {
 		return s.drawLearning(c, fiber.StatusBadRequest, "",
-			"Nothing was saved. "+sentence(err, learn.ErrInvalidSettings), &typed)
+			"Nothing was saved. "+refusal.Sentence(err), &typed)
 	}
 
 	if err != nil {

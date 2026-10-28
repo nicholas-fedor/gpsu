@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -456,7 +457,7 @@ func (s *Page) saveBackupPlan(c fiber.Ctx) error {
 	err = s.deps.Plans.Save(c.Context(), authz.CallerOf(c).User.Subject, plan)
 	if errors.Is(err, backup.ErrInvalidPlan) {
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
-			"Nothing was saved. "+sentence(err, backup.ErrInvalidPlan), &plan)
+			"Nothing was saved. "+refusal.Sentence(err), &plan)
 	}
 
 	if err != nil {
@@ -483,7 +484,7 @@ func (s *Page) saveHistory(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, retention.ErrInvalid) {
-		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, retention.ErrInvalid),
+		return s.drawBackups(c, fiber.StatusBadRequest, "", "Nothing was saved. "+refusal.Sentence(err),
 			nil)
 	}
 

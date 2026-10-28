@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/notify"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -328,7 +329,7 @@ func (s *Page) savePolicy(c fiber.Ctx) error {
 
 	err := s.deps.Notifications.SavePolicy(c.Context(), authz.CallerOf(c).User.Subject, policy)
 	if errors.Is(err, notify.ErrInvalid) {
-		problem := "Nothing was saved. " + sentence(err, notify.ErrInvalid)
+		problem := "Nothing was saved. " + refusal.Sentence(err)
 
 		return s.drawNotifications(c, fiber.StatusBadRequest, "", problem, nil)
 	}
@@ -625,7 +626,7 @@ func rulesOf(policy notify.Policy) settingsUI.Rules {
 func targetProblem(err error) (string, error) {
 	switch {
 	case errors.Is(err, notify.ErrInvalid):
-		return sentence(err, notify.ErrInvalid), nil
+		return refusal.Sentence(err), nil
 	case errors.Is(err, notify.ErrReadOnly):
 		return "Targets can't change without gpsu's seal key.", nil
 	default:
@@ -649,7 +650,7 @@ func testOutcome(shown string, err error) (int, string) {
 	case errors.Is(err, notify.ErrTooSoon):
 		return fiber.StatusTooManyRequests, "Wait a few seconds before testing it again."
 	case errors.Is(err, notify.ErrInvalid):
-		return fiber.StatusBadRequest, sentence(err, notify.ErrInvalid)
+		return fiber.StatusBadRequest, refusal.Sentence(err)
 	default:
 		return fiber.StatusBadGateway, "Test notification failed. " + titled(err.Error()) + "."
 	}

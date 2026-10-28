@@ -4,7 +4,6 @@
 package settings
 
 import (
-	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -79,7 +79,7 @@ func TestSaveLearning(t *testing.T) {
 	}
 
 	h.learning.EXPECT().SaveSettings(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: the target must be from 40 °C to 95 °C", learn.ErrInvalidSettings)).Once()
+		Return(refusal.Newf(learn.ErrInvalidSettings, "the target must be from 40 °C to 95 °C")).Once()
 
 	reply = h.page.Post(t, "/settings/learning", learningForm)
 	assert.Equal(t, http.StatusBadRequest, reply.Status)

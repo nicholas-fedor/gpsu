@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -106,7 +107,7 @@ var accessNotices = map[string]string{
 var configured = []auth.Role{auth.RoleViewer, auth.RoleOperator}
 
 // errBadAccess refuses a form that cannot be read.
-var errBadAccess = errors.New("a limit is not a whole number")
+var errBadAccess = refusal.Newf(access.ErrInvalid, "a limit is not a whole number")
 
 // drawAccess writes the Access page.
 //
@@ -175,7 +176,7 @@ func (s *Page) saveAccess(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, errBadAccess) || errors.Is(err, access.ErrInvalid) {
-		return s.drawAccess(c, fiber.StatusBadRequest, "", "Nothing was saved. "+sentence(err, access.ErrInvalid))
+		return s.drawAccess(c, fiber.StatusBadRequest, "", "Nothing was saved. "+refusal.Sentence(err))
 	}
 
 	if err != nil {

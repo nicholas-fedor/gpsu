@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
-	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +21,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -343,7 +343,7 @@ func TestSaveHistory(t *testing.T) {
 	assert.Contains(t, reply.Body, "History settings saved. Older history is deleted within the hour.")
 
 	h.retention.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: choose how long each reading stays from the list", retention.ErrInvalid)).Once()
+		Return(refusal.Newf(retention.ErrInvalid, "choose how long each reading stays from the list")).Once()
 
 	reply = h.page.Post(t, "/settings/backups/history", url.Values{"raw": {"5h"}, "rollup": {"9600h"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
@@ -394,7 +394,7 @@ func TestSaveBackupPlan(t *testing.T) {
 
 	refused := backup.Plan{At: util.TimeOfDay{Hour: 4, Minute: 0}, Keep: 5, Daily: true}
 	h.plans.EXPECT().Save(mock.Anything, "admin", refused).
-		Return(fmt.Errorf("%w: choose how many backups to keep from the list", backup.ErrInvalidPlan)).Once()
+		Return(refusal.Newf(backup.ErrInvalidPlan, "choose how many backups to keep from the list")).Once()
 
 	reply = h.page.Post(t, "/settings/backups/plan", url.Values{"at": {"04:00"}, "keep": {"5"}, "daily": {"on"}})
 	assert.Equal(t, http.StatusBadRequest, reply.Status)

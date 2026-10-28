@@ -4,10 +4,10 @@
 package theme
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/nicholas-fedor/gpsu/internal/color"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Role is one color of a palette.
@@ -133,14 +133,14 @@ func (r Role) Required() bool {
 func (p Palette) validate() error {
 	for role := range p {
 		if !role.Known() {
-			return fmt.Errorf("%w: unknown palette color %q", ErrInvalid, role)
+			return refusal.Newf(ErrInvalid, "unknown palette color %q", role)
 		}
 	}
 
 	for _, group := range groups {
 		for _, role := range group.Roles {
 			if _, found := p[role]; role.Required() && !found {
-				return fmt.Errorf("%w: the palette needs %s", ErrInvalid, role)
+				return refusal.Newf(ErrInvalid, "the palette needs %s", role)
 			}
 		}
 	}

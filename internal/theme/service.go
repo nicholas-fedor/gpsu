@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -519,11 +520,11 @@ func (s *Service) SaveDefaults(ctx context.Context, actor string, defaults Choic
 
 	switch {
 	case defaults.Mode == "":
-		return fmt.Errorf("%w: pick a mode", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "pick a mode")
 	case light == nil:
-		return fmt.Errorf("%w: pick a light theme", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "pick a light theme")
 	case dark == nil:
-		return fmt.Errorf("%w: pick a dark theme", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "pick a dark theme")
 	default:
 	}
 
