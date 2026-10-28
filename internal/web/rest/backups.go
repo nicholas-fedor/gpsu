@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -117,8 +116,7 @@ func (s *API) putBackupPlan(c fiber.Ctx) error {
 
 	err = s.deps.BackupPlans.Save(c.Context(), authz.CallerOf(c).User.Subject, plan)
 	if errors.Is(err, backup.ErrInvalidPlan) {
-		return fiber.NewError(fiber.StatusBadRequest,
-			strings.TrimPrefix(err.Error(), backup.ErrInvalidPlan.Error()+": "))
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	}
 
 	if err != nil {
@@ -180,8 +178,7 @@ func (s *API) putRetention(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, retention.ErrInvalid) {
-		return fiber.NewError(fiber.StatusBadRequest,
-			strings.TrimPrefix(err.Error(), retention.ErrInvalid.Error()+": "))
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	}
 
 	if err != nil {

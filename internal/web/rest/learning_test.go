@@ -4,7 +4,6 @@
 package rest
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest/mocks"
@@ -63,7 +63,7 @@ func TestLearningRoutes(t *testing.T) {
 	learning.EXPECT().Settings(mock.Anything).Return(learn.DefaultSettings(), nil)
 	learning.EXPECT().SaveSettings(mock.Anything, "admin", saved).Return(nil).Once()
 	learning.EXPECT().SaveSettings(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: the target must be from 40 °C to 95 °C", learn.ErrInvalidSettings)).Once()
+		Return(refusal.Newf(learn.ErrInvalidSettings, "the target must be from 40 °C to 95 °C")).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/learning", "")
 	assert.Equal(t, http.StatusOK, code)

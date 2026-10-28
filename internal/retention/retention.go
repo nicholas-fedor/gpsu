@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -272,7 +273,7 @@ func (t Text) Retention() (store.Retention, error) {
 	rollup, rollupErr := time.ParseDuration(t.Rollup)
 
 	if rawErr != nil || rollupErr != nil {
-		return store.Retention{}, fmt.Errorf("%w: enter each retention as a duration such as 336h", ErrInvalid)
+		return store.Retention{}, refusal.Newf(ErrInvalid, "enter each retention as a duration such as 336h")
 	}
 
 	return store.Retention{Raw: raw, Rollup: rollup}, nil
@@ -287,11 +288,11 @@ func (t Text) Retention() (store.Retention, error) {
 //   - error: [ErrInvalid] saying what to fix.
 func check(kept store.Retention) error {
 	if !slices.Contains(rawChoices, kept.Raw) {
-		return fmt.Errorf("%w: choose how long each reading stays from the list", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "choose how long each reading stays from the list")
 	}
 
 	if !slices.Contains(rollupChoices, kept.Rollup) {
-		return fmt.Errorf("%w: choose how long the 5-minute summaries stay from the list", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "choose how long the 5-minute summaries stay from the list")
 	}
 
 	return nil

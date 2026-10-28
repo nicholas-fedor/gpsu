@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -169,7 +170,7 @@ func TestCreate(t *testing.T) {
 
 	h.boards.EXPECT().Create(mock.Anything, mock.Anything, draft).Return(dashboards.Dashboard{ID: "D2"}, nil).Once()
 	h.boards.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
-		Return(dashboards.Dashboard{}, dashboards.ErrTooMany).Once()
+		Return(dashboards.Dashboard{}, refusal.Newf(dashboards.ErrTooMany, "your role allows at most 5 dashboards")).Once()
 
 	reply = post("save")
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
@@ -177,7 +178,7 @@ func TestCreate(t *testing.T) {
 
 	reply = post("save")
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
-	assert.Contains(t, reply.Body, "as many dashboards as your role allows")
+	assert.Contains(t, reply.Body, "Nothing was saved. Your role allows at most 5 dashboards.")
 }
 
 // TestDuplicate covers starting a dashboard from a copy of another. The draft

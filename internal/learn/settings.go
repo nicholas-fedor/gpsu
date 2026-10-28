@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -126,13 +127,13 @@ func (s *Settings) check() error {
 
 	for i, checked := range []bound{targetBound, marginBound, stepBound, minWindowsBound} {
 		if values[i] < checked.low || values[i] > checked.high {
-			return fmt.Errorf("%w: %s must be from %g%s to %g%s", ErrInvalidSettings, checked.name, checked.low,
+			return refusal.Newf(ErrInvalidSettings, "%s must be from %g%s to %g%s", checked.name, checked.low,
 				checked.unit, checked.high, checked.unit)
 		}
 	}
 
 	if !slices.Contains(windowChoices, s.WindowDays) {
-		return fmt.Errorf("%w: choose the window from the list", ErrInvalidSettings)
+		return refusal.Newf(ErrInvalidSettings, "choose the window from the list")
 	}
 
 	return nil

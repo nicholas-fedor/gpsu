@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -89,8 +88,7 @@ func (s *API) putLearning(c fiber.Ctx) error {
 
 	err = s.deps.Learning.SaveSettings(c.Context(), authz.CallerOf(c).User.Subject, settings)
 	if errors.Is(err, learn.ErrInvalidSettings) {
-		return fiber.NewError(fiber.StatusBadRequest,
-			strings.TrimPrefix(err.Error(), learn.ErrInvalidSettings.Error()+": "))
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	}
 
 	if err != nil {

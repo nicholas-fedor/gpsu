@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -179,7 +180,7 @@ func (s *Service) StartChoices(ctx context.Context) ([]Choice, error) {
 //     query.
 func (s *Service) validateSite(ctx context.Context, site *Site) error {
 	if len(site.Hidden) == len(builtIns) {
-		return fmt.Errorf("%w: enable at least one built-in dashboard", ErrInvalidSite)
+		return refusal.Newf(ErrInvalidSite, "enable at least one built-in dashboard")
 	}
 
 	start := site.Start
@@ -189,7 +190,7 @@ func (s *Service) validateSite(ctx context.Context, site *Site) error {
 
 	if BuiltIn(start) {
 		if !site.enabled(start) {
-			return fmt.Errorf("%w: pick a start page that is enabled", ErrInvalidSite)
+			return refusal.Newf(ErrInvalidSite, "pick a start page that is enabled")
 		}
 
 		return nil
@@ -199,7 +200,7 @@ func (s *Service) validateSite(ctx context.Context, site *Site) error {
 
 	switch {
 	case errors.Is(err, store.ErrNotFound), err == nil && !stored.Shared:
-		return fmt.Errorf("%w: the start page is not a shared dashboard", ErrInvalidSite)
+		return refusal.Newf(ErrInvalidSite, "the start page is not a shared dashboard")
 	case err != nil:
 		return fmt.Errorf("dashboards: %w", err)
 	default:

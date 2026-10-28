@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -211,7 +212,7 @@ func (s *Service) Create(ctx context.Context, caller Caller, draft Draft) (Dashb
 	}
 
 	if len(own) >= limits.DashboardsPerUser {
-		return Dashboard{}, fmt.Errorf("%w: at most %d", ErrTooMany, limits.DashboardsPerUser)
+		return Dashboard{}, refusal.Newf(ErrTooMany, "your role allows at most %d dashboards", limits.DashboardsPerUser)
 	}
 
 	now := s.cfg.Now()
@@ -515,7 +516,7 @@ func (s *Service) editable(ctx context.Context, caller Caller, id string) (store
 func (s *Service) encode(draft *Draft, limits access.Limits) (string, error) {
 	name := strings.TrimSpace(draft.Name)
 	if name == "" || utf8.RuneCountInString(name) > maxName {
-		return "", fmt.Errorf("%w: a name must have 1 to %d characters", ErrInvalid, maxName)
+		return "", refusal.Newf(ErrInvalid, "a name must have 1 to %d characters", maxName)
 	}
 
 	if draft.Layout.Widgets == nil {

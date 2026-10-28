@@ -10,6 +10,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -234,7 +235,7 @@ func widget(kind WidgetType, server string, width int, span access.Range) Widget
 //   - error: [ErrInvalid] describing the first problem.
 func (l *Layout) validate(servers []string, maxWidgets, maxSeries int) error {
 	if len(l.Widgets) > maxWidgets {
-		return fmt.Errorf("%w: at most %d widgets", ErrInvalid, maxWidgets)
+		return refusal.Newf(ErrInvalid, "at most %d widgets", maxWidgets)
 	}
 
 	ids := make(map[string]bool, len(l.Widgets))
@@ -248,7 +249,7 @@ func (l *Layout) validate(servers []string, maxWidgets, maxSeries int) error {
 		}
 
 		if ids[widget.ID] {
-			return fmt.Errorf("%w: widget %d repeats the ID %q", ErrInvalid, i+1, widget.ID)
+			return refusal.Newf(ErrInvalid, "widget %d repeats the ID %q", i+1, widget.ID)
 		}
 
 		ids[widget.ID] = true
@@ -279,16 +280,16 @@ func (w *Widget) validText() bool {
 func (w *Widget) validate(servers []string, maxSeries int) error {
 	switch {
 	case !w.validText():
-		return fmt.Errorf("%w: an ID must have 1 to %d characters, and a title at most %d", ErrInvalid, maxID,
+		return refusal.Newf(ErrInvalid, "an ID must have 1 to %d characters, and a title at most %d", maxID,
 			maxTitle)
 	case !slices.Contains(servers, w.Server):
-		return fmt.Errorf("%w: unknown server %q", ErrInvalid, w.Server)
+		return refusal.Newf(ErrInvalid, "unknown server %q", w.Server)
 	case !slices.Contains(widths, w.Width):
-		return fmt.Errorf("%w: the width must be one of %v", ErrInvalid, widths)
+		return refusal.Newf(ErrInvalid, "the width must be one of %v", widths)
 	case w.Height != HeightSmall && w.Height != HeightMedium && w.Height != HeightLarge:
-		return fmt.Errorf("%w: the height must be s, m, or l", ErrInvalid)
+		return refusal.Newf(ErrInvalid, "the height must be s, m, or l")
 	case w.Range != "" && !w.Range.Valid():
-		return fmt.Errorf("%w: unknown range %q", ErrInvalid, w.Range)
+		return refusal.Newf(ErrInvalid, "unknown range %q", w.Range)
 	default:
 		return w.validateSeries(maxSeries)
 	}
@@ -312,16 +313,16 @@ func (w *Widget) validateSeries(maxSeries int) error {
 		least, most = 1, 1
 	case WidgetControl, WidgetEvents, WidgetServer:
 	default:
-		return fmt.Errorf("%w: unknown widget type %q", ErrInvalid, w.Type)
+		return refusal.Newf(ErrInvalid, "unknown widget type %q", w.Type)
 	}
 
 	if len(w.Series) < least || len(w.Series) > most {
-		return fmt.Errorf("%w: a %s widget takes %d to %d series", ErrInvalid, w.Type, least, most)
+		return refusal.Newf(ErrInvalid, "a %s widget takes %d to %d series", w.Type, least, most)
 	}
 
 	for _, ref := range w.Series {
 		if !charts.Known(ref.Metric) {
-			return fmt.Errorf("%w: unknown metric %q", ErrInvalid, ref.Metric)
+			return refusal.Newf(ErrInvalid, "unknown metric %q", ref.Metric)
 		}
 	}
 

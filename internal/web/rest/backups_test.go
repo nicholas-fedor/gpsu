@@ -4,7 +4,6 @@
 package rest
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/backup"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -63,7 +63,7 @@ func TestBackupPlanRoutes(t *testing.T) {
 	plans.EXPECT().Plan(mock.Anything).Return(backup.DefaultPlan(), nil)
 	plans.EXPECT().Save(mock.Anything, "admin", saved).Return(nil).Once()
 	plans.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: choose how many backups to keep from the list", backup.ErrInvalidPlan)).Once()
+		Return(refusal.Newf(backup.ErrInvalidPlan, "choose how many backups to keep from the list")).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/backups", "")
 	assert.Equal(t, http.StatusOK, code)
@@ -145,7 +145,7 @@ func TestRetentionRoutes(t *testing.T) {
 	kept.EXPECT().Retention(mock.Anything).Return(retention.Default(), nil)
 	kept.EXPECT().Save(mock.Anything, "admin", saved).Return(nil).Once()
 	kept.EXPECT().Save(mock.Anything, "admin", mock.Anything).
-		Return(fmt.Errorf("%w: choose how long each reading stays from the list", retention.ErrInvalid)).Once()
+		Return(refusal.Newf(retention.ErrInvalid, "choose how long each reading stays from the list")).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/settings/history", "")
 	assert.Equal(t, http.StatusOK, code)

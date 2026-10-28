@@ -270,13 +270,13 @@ func dashboardCaller(c fiber.Ctx) dashboards.Caller {
 func dashboardError(err error) error {
 	switch {
 	case errors.Is(err, dashboards.ErrInvalid):
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
 	case errors.Is(err, dashboards.ErrForbidden):
 		return authz.ErrForbidden
 	case errors.Is(err, dashboards.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "dashboard not found")
 	case errors.Is(err, dashboards.ErrTooMany):
-		return fiber.NewError(fiber.StatusConflict, err.Error())
+		return fiber.NewError(fiber.StatusConflict, messageOf(err))
 	default:
 		return fmt.Errorf("dashboard: %w", err)
 	}

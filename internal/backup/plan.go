@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -259,7 +260,7 @@ func (p *Planner) notify() {
 //   - error: [ErrInvalidPlan] saying what to fix.
 func (p *Plan) check() error {
 	if !slices.Contains(keepChoices, p.Keep) {
-		return fmt.Errorf("%w: choose how many backups to keep from the list", ErrInvalidPlan)
+		return refusal.Newf(ErrInvalidPlan, "choose how many backups to keep from the list")
 	}
 
 	return nil

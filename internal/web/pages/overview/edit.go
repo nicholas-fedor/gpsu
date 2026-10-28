@@ -18,6 +18,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
@@ -317,12 +318,8 @@ func (s *Page) save(c fiber.Ctx, id string, draft *dashboards.Draft) error {
 	saved, err := s.store(c, id, draft)
 
 	switch {
-	case errors.Is(err, dashboards.ErrInvalid):
-		reason := strings.TrimPrefix(err.Error(), dashboards.ErrInvalid.Error()+": ")
-
-		return s.drawEdit(c, id, draft, nil, "Nothing was saved. "+strings.ToUpper(reason[:1])+reason[1:]+".")
-	case errors.Is(err, dashboards.ErrTooMany):
-		return s.drawEdit(c, id, draft, nil, "Nothing was saved. You have as many dashboards as your role allows.")
+	case errors.Is(err, dashboards.ErrInvalid), errors.Is(err, dashboards.ErrTooMany):
+		return s.drawEdit(c, id, draft, nil, "Nothing was saved. "+refusal.Sentence(err))
 	case err != nil:
 		return boardError(err)
 	default:
