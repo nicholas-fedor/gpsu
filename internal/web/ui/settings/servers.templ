@@ -7,28 +7,23 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // ServersPage draws the Servers settings page.
 templ ServersPage(view Servers) {
-	@header(view.Tabs)
+	@header(view.Tabs) {
+		<a href="/settings/servers?new" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Add server</a>
+	}
 	@banners(view.Error, view.Notice)
 	if view.Removing != nil {
 		@removeServer(*view.Removing, view.CSRFToken)
 	}
-	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-		<div class="flex flex-col gap-0.5">
-			<p class="font-semibold">{ view.KeyLine }</p>
-			<p class="flex items-center gap-1.5 text-xs text-text-muted">
-				{ view.Counts }
-				@ui.InfoTip("servers-tip", "Saved passwords are never shown again. Changing a server restarts only its fan control.")
-			</p>
+	if view.Check != nil {
+		<div class="mb-6">
+			@serverCheck(*view.Check, view.CSRFToken)
 		</div>
-		<a href="/settings/servers?new" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Add server</a>
-	</div>
-	<div class="grid grid-cols-12 gap-6">
-		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
-			@serverList(view)
-			if view.Check != nil {
-				@serverCheck(*view.Check, view.CSRFToken)
-			}
-		</div>
+	}
+	if view.HasServers {
+		@ui.ListToolbar(view.Controls)
+	}
+	@serverList(view)
+	<div class="mt-6 grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
 			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="cli-title">
 				<h2 id="cli-title" class="flex items-center gap-1.5 text-base font-semibold">
@@ -43,15 +38,16 @@ templ ServersPage(view Servers) {
 	</div>
 }
 
-// serverList draws the servers and what each may do.
+// serverList draws the servers the search and the tab show and what each may
+// do.
 templ serverList(view Servers) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="servers-title">
-		<div>
-			<h2 id="servers-title" class="text-base font-semibold">Servers</h2>
-		</div>
-		if len(view.Rows) == 0 {
-			<p class="py-3 text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
-		} else {
+	<section class="min-w-0 rounded-xl border border-border bg-surface p-5" aria-label="Servers">
+		switch {
+			case !view.HasServers:
+				<p class="py-3 text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
+			case len(view.Rows) == 0:
+				<p class="py-3 text-center text-text-muted">No servers match.</p>
+			default:
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
 					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
@@ -60,6 +56,8 @@ templ serverList(view Servers) {
 							<th class="px-3 py-2">State</th>
 							<th class="px-3 py-2">Host</th>
 							<th class="px-3 py-2">Template</th>
+							<th class="px-3 py-2">Password</th>
+							<th class="px-3 py-2">Changed</th>
 							<th class="px-3 py-2"><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
@@ -75,6 +73,8 @@ templ serverList(view Servers) {
 								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.State }</span></td>
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Host }</td>
 								<td class="whitespace-nowrap px-3 py-2">{ row.Template }</td>
+								<td class="whitespace-nowrap px-3 py-2">{ row.Password }</td>
+								<td class="whitespace-nowrap px-3 py-2 font-mono text-xs text-text-muted">{ row.Changed }</td>
 								<td class="px-3 py-2">
 									<span class="flex justify-end gap-2">
 										if row.Running {

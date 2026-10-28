@@ -12,9 +12,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
 
-// TestServersPage covers the list. A running server can be tested. A
-// stopped one says why. The page links to adding a server. A test's sensors
-// show their role. Without servers, the list says how to start.
+// TestServersPage covers the list. The toolbar searches and narrows it. A
+// running server can be tested. A stopped one says why. Each row says where
+// its password is kept and when it changed. The page links to adding a
+// server. A test's sensors show their role. Without servers, the list says
+// how to start. With servers but no match, it says nothing matches.
 func TestServersPage(t *testing.T) {
 	t.Parallel()
 
@@ -23,16 +25,26 @@ func TestServersPage(t *testing.T) {
 			Name: "r730xd", Summary: "Firmware 2.86",
 			Sensors: []SensorRow{{Number: "0x04", Name: "Inlet Temp", Role: "Inlet", Reading: "21 °C"}},
 		},
-		CSRFToken: "token", KeyLine: "Sealed with key 7f3a9c21", Counts: "2 servers · 1 running",
-		Tabs: []Tab{{Label: "Servers", Href: "/settings/servers", Active: true}},
-		Rows: []ServerRow{
-			{Name: "r640-nas", Host: "192.0.2.13", Template: "balanced", State: "Stopped", Problem: "no password", Tone: ui.ToneWarn},
-			{Name: "r730xd", Host: "idrac.example", Template: "quiet", State: "Controls", Tone: ui.ToneNormal, Running: true},
+		CSRFToken: "token", Tabs: []Tab{{Label: "Servers", Href: "/settings/servers", Active: true}},
+		Controls: ui.ListControls{
+			Path: "/settings/servers", Search: "Search servers", Filters: []ui.Filter{{Key: "", Label: "All 2"}},
 		},
+		Rows: []ServerRow{
+			{
+				Name: "r640-nas", Host: "192.0.2.13", Template: "balanced", Password: "Vault", Changed: "10-26 09:41",
+				State: "Stopped", Problem: "no password", Tone: ui.ToneWarn,
+			},
+			{
+				Name: "r730xd", Host: "idrac.example", Template: "quiet", Password: "Seal key", State: "Controls",
+				Tone: ui.ToneNormal, Running: true,
+			},
+		},
+		HasServers: true,
 	}))
 
 	for _, part := range []string{
-		"Sealed with key 7f3a9c21", "2 servers · 1 running", `href="/settings/servers?new"`, "no password",
+		`aria-label="Search servers"`, `aria-current="page">All 2`, ">Vault<", ">Seal key<", ">10-26 09:41<",
+		`href="/settings/servers?new"`, "no password",
 		`action="/settings/servers/r730xd/test"`, `href="/settings/servers/r640-nas"`, "Test · r730xd", "Firmware 2.86",
 		"Inlet Temp", "21 °C", "gpsu server add",
 	} {
@@ -41,11 +53,17 @@ func TestServersPage(t *testing.T) {
 
 	assert.NotContains(t, html, `action="/settings/servers/r640-nas/test"`)
 	assert.NotContains(t, html, "alertdialog")
+	assert.NotContains(t, html, "seal key", "the page has no key line")
+
+	none := uitest.Render(t, ServersPage(Servers{Controls: ui.ListControls{Query: "r9"}, HasServers: true}))
+	assert.Contains(t, none, "No servers match.")
+	assert.Contains(t, none, `name="q" value="r9"`)
 
 	empty := uitest.Render(t, ServersPage(Servers{
 		Removing: &ServerRow{Name: "r730xd"}, CSRFToken: "token", Tabs: nil, Rows: nil,
 	}))
 	assert.Contains(t, empty, "No servers yet.")
+	assert.NotContains(t, empty, `role="search"`, "an empty fleet has nothing to search")
 	assert.Contains(t, empty, `action="/settings/servers/r730xd/remove"`)
 	assert.Contains(t, empty, "Type r730xd to confirm")
 }

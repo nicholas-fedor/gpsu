@@ -22,17 +22,18 @@ type Servers struct {
 	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// KeyLine says which key seals the passwords added here.
-	KeyLine string
-
-	// Counts says how many servers run.
-	Counts string
-
 	// Tabs are the Settings pages' tabs.
 	Tabs []Tab
 
-	// Rows are the servers in name order.
+	// Controls are the search and the tabs that narrow the list by state.
+	Controls ui.ListControls
+
+	// Rows are the servers the search and the tab show, in name order.
 	Rows []ServerRow
+
+	// HasServers reports that gpsu has servers, whether or not the search
+	// and the tab show any.
+	HasServers bool
 }
 
 // ServerRow is one server in the list.
@@ -45,6 +46,12 @@ type ServerRow struct {
 
 	// Template names the policy it starts from.
 	Template string
+
+	// Password says where its password is kept: "Seal key" or "Vault".
+	Password string
+
+	// Changed is when its settings last changed.
+	Changed string
 
 	// State says whether it controls its fans, observes them, or stopped.
 	State string

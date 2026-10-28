@@ -85,6 +85,15 @@ Admins can also reach these settings from **Manage** on a built-in dashboard.
 
 **Settings › Servers** lists each server and whether its fan control is running. If fan control didn't start, the list says why.
 
+| Column | Shows |
+| --- | --- |
+| **State** | **Controls**, **Observes**, or **Stopped** |
+| **Password** | Where the password is kept: **Seal key** or **Vault** |
+| **Changed** | When the server's settings last changed. The **Audit log** records who changed them. |
+
+- The search box matches a server's name, host, or template.
+- The tabs above the list show one state. Each tab counts the servers that match the search.
+
 On the list:
 
 | Action | Effect |

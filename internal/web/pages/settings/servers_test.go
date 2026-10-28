@@ -55,32 +55,45 @@ var check = inventory.Check{
 	Roles: []control.Role{control.RoleInlet, control.RoleCPU, control.RoleExhaust, ""},
 }
 
-// TestShowServers covers the list. Each server shows its state. One that did
-// not start says why. The key line names the seal key. ?remove= asks to
-// confirm removing a server. ?done= confirms a change.
+// TestShowServers covers the list. Each server shows its state and where its
+// password is kept. One that did not start says why. The tabs count each
+// state among the servers the search matches. ?q= searches names, hosts, and
+// templates. ?filter= shows one state. ?remove= asks to confirm removing a
+// server. ?done= confirms a change.
 func TestShowServers(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.servers.EXPECT().List(mock.Anything).Return(fleetOf, nil)
-	h.servers.EXPECT().SealKey().Return("7f3a9c21").Once()
-	h.servers.EXPECT().SealKey().Return("").Once()
 
 	reply := h.page.Get(t, "/settings/servers?done=added&remove=r730xd")
 	assert.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
-		"Server added. Fan control started.", "key 7f3a9c21", "3 servers · 2 running · 1 stopped", "Observes",
-		"Stopped", "no password", "Controls", "Remove r730xd?", `action="/settings/servers/r730xd/remove"`,
-		`action="/settings/servers/r730xd/test"`,
+		"Server added. Fan control started.", "Observes", "Stopped", "no password", "Controls", ">Seal key<",
+		">Vault<", "Remove r730xd?", `action="/settings/servers/r730xd/remove"`, `action="/settings/servers/r730xd/test"`,
+		`aria-current="page">All 3`, ">Controls 1<", ">Observes 1<", ">Stopped 1<",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
 
 	assert.NotContains(t, reply.Body, `action="/settings/servers/r640-nas/test"`, "a stopped server cannot be tested")
 
-	reply = h.page.Get(t, "/settings/servers")
-	assert.Contains(t, reply.Body, "No seal key")
+	reply = h.page.Get(t, "/settings/servers?q=192.0.2")
+	assert.Contains(t, reply.Body, "r630-lab")
+	assert.NotContains(t, reply.Body, `href="/settings/servers/r730xd"`)
+	assert.Contains(t, reply.Body, `aria-current="page">All 2`, "tabs count only the servers the search matches")
+	assert.Contains(t, reply.Body, ">Controls 0<")
+
+	reply = h.page.Get(t, "/settings/servers?q=LEGACY")
+	assert.Contains(t, reply.Body, `href="/settings/servers/r730xd"`, "a template matches regardless of case")
+
+	reply = h.page.Get(t, "/settings/servers?filter=stopped")
+	assert.Contains(t, reply.Body, `href="/settings/servers/r640-nas"`)
+	assert.NotContains(t, reply.Body, `href="/settings/servers/r630-lab"`)
+	assert.Contains(t, reply.Body, `aria-current="page">Stopped 1`)
+
+	assert.Contains(t, h.page.Get(t, "/settings/servers?q=r9").Body, "No servers match.")
 }
 
 // TestShowServersFails covers a list that cannot be read and callers who
@@ -105,7 +118,6 @@ func TestTestServer(t *testing.T) {
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.servers.EXPECT().List(mock.Anything).Return(fleetOf, nil)
-	h.servers.EXPECT().SealKey().Return("7f3a9c21")
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(check, nil).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r640-nas").
 		Return(inventory.Check{}, fmt.Errorf("%w: no password", inventory.ErrNotRunning)).Once()
@@ -143,7 +155,6 @@ func TestRemoveServer(t *testing.T) {
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.servers.EXPECT().List(mock.Anything).Return(fleetOf, nil)
-	h.servers.EXPECT().SealKey().Return("7f3a9c21")
 	h.servers.EXPECT().Delete(mock.Anything, inventory.Actor{Subject: "admin", Role: auth.RoleAdmin}, "r730xd").
 		Return(nil).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r730xd").

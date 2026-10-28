@@ -16,8 +16,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
-	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
@@ -105,6 +106,33 @@ type Servers interface {
 	Update(ctx context.Context, actor inventory.Actor, name string, change *inventory.Change) (inventory.Server, error)
 }
 
+// serverState is what a server's fan control is doing, as the list shows it.
+type serverState struct {
+	// key is what its tab sends as ?filter=.
+	key string
+
+	// label names it on its badge and its tab.
+	label string
+
+	// tone is how its badge reads.
+	tone ui.Tone
+}
+
+// The states a server's fan control can be in.
+var (
+	// stateControls is a server whose fans gpsu runs.
+	stateControls = serverState{key: "controls", label: "Controls", tone: ui.ToneNormal}
+
+	// stateObserves is a server gpsu reads without sending fan commands.
+	stateObserves = serverState{key: "observes", label: "Observes", tone: ui.ToneWarn}
+
+	// stateStopped is a server whose fan control did not start.
+	stateStopped = serverState{key: "stopped", label: "Stopped", tone: ui.ToneWarn}
+
+	// serverStates are the states in the order the list's tabs show them.
+	serverStates = []serverState{stateControls, stateObserves, stateStopped}
+)
+
 // serverNotices confirm each change after the page is drawn again.
 var serverNotices = map[string]string{
 	"added":   "Server added. Fan control started.",
@@ -118,7 +146,8 @@ var reasonPrefixes = []string{
 	"inventory: ", "invalid setting: ",
 }
 
-// drawServers writes the Servers page. ?remove= asks to confirm removing a
+// drawServers writes the Servers page. ?q= searches names, hosts, and
+// templates. ?filter= shows one state. ?remove= asks to confirm removing a
 // server.
 //
 // Parameters:
@@ -141,23 +170,28 @@ func (s *Page) drawServers(c fiber.Ctx, status int, notice, problem string, chec
 		return fmt.Errorf("list servers: %w", err)
 	}
 
+	query, chosen := strings.TrimSpace(c.Query("q")), c.Query("filter")
 	page := settingsUI.Servers{
 		Check: check, Removing: nil, Notice: notice, Error: problem, CSRFToken: view.Shell.CSRFToken,
-		KeyLine: "No seal key is configured. Store server passwords in Vault.", Counts: countsOfServers(servers),
-		Tabs: tabsOf("servers"), Rows: make([]settingsUI.ServerRow, 0, len(servers)),
-	}
-
-	if key := s.deps.Servers.SealKey(); key != "" {
-		page.KeyLine = "Passwords are encrypted with seal key " + key + "."
+		Tabs: tabsOf("servers"), Rows: make([]settingsUI.ServerRow, 0, len(servers)), HasServers: len(servers) > 0,
+		Controls: ui.ListControls{
+			Path: "/settings/servers", Query: query, Chosen: chosen, Search: "Search servers",
+			Placeholder: "Search by name, host, or template", Narrow: "Filter servers",
+			Filters: serverFiltersOf(servers, query),
+		},
 	}
 
 	for i := range servers {
-		row := serverRowOf(&servers[i])
+		server := &servers[i]
+		row := serverRowOf(server, &view.Preferences)
+
 		if row.Name == c.Query("remove") {
 			page.Removing = &row
 		}
 
-		page.Rows = append(page.Rows, row)
+		if serverMatches(server, query) && (chosen == "" || stateOf(server).key == chosen) {
+			page.Rows = append(page.Rows, row)
+		}
 	}
 
 	c.Status(status)
@@ -299,30 +333,6 @@ func checkViewOf(name string, check *inventory.Check) settingsUI.ServerCheck {
 	return view
 }
 
-// countsOfServers says how many servers run and how many stopped.
-//
-// Parameters:
-//   - servers: the servers.
-//
-// Returns:
-//   - string: the counts such as "4 servers · 3 running".
-func countsOfServers(servers []inventory.Server) string {
-	running := 0
-
-	for i := range servers {
-		if servers[i].Running {
-			running++
-		}
-	}
-
-	counts := util.Counted(len(servers), "server") + " · " + strconv.Itoa(running) + " running"
-	if stopped := len(servers) - running; stopped > 0 {
-		counts += " · " + strconv.Itoa(stopped) + " stopped"
-	}
-
-	return counts
-}
-
 // readingOf formats a sensor's reading.
 //
 // Parameters:
@@ -377,26 +387,96 @@ func roleLabel(role string) string {
 	return ""
 }
 
+// serverFiltersOf returns the list's tabs, each with how many servers that
+// match the search it shows.
+//
+// Parameters:
+//   - servers: every server.
+//   - query: the search, or "".
+//
+// Returns:
+//   - []ui.Filter: a tab for every server, then one for each state.
+func serverFiltersOf(servers []inventory.Server, query string) []ui.Filter {
+	counts := make(map[string]int, len(serverStates))
+	matched := 0
+
+	for i := range servers {
+		if serverMatches(&servers[i], query) {
+			matched++
+
+			counts[stateOf(&servers[i]).key]++
+		}
+	}
+
+	tabs := make([]ui.Filter, 0, 1+len(serverStates))
+
+	tabs = append(tabs, ui.Filter{Key: "", Label: "All " + strconv.Itoa(matched)})
+
+	for _, state := range serverStates {
+		tabs = append(tabs, ui.Filter{Key: state.key, Label: state.label + " " + strconv.Itoa(counts[state.key])})
+	}
+
+	return tabs
+}
+
+// serverMatches reports whether a server's name, host, or template holds a
+// search. Case doesn't matter.
+//
+// Parameters:
+//   - server: the server.
+//   - query: the search, or "" for every server.
+//
+// Returns:
+//   - bool: true when the server matches.
+func serverMatches(server *inventory.Server, query string) bool {
+	query = strings.ToLower(query)
+
+	for _, field := range []string{server.Settings.Name, server.Settings.Host, server.Settings.Template} {
+		if strings.Contains(strings.ToLower(field), query) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // serverRowOf returns a server as the list shows it.
+//
+// Parameters:
+//   - server: the server.
+//   - preferences: the viewer's preferences.
+//
+// Returns:
+//   - settingsUI.ServerRow: the row.
+func serverRowOf(server *inventory.Server, preferences *users.Preferences) settingsUI.ServerRow {
+	state := stateOf(server)
+	password := "Vault"
+
+	if server.Sealed {
+		password = "Seal key"
+	}
+
+	return settingsUI.ServerRow{
+		Name: server.Settings.Name, Host: server.Settings.Host, Template: server.Settings.Template,
+		Password: password, Changed: credentials.Stamp(server.Updated, preferences), State: state.label,
+		Problem: server.Problem, Tone: state.tone, Running: server.Running,
+	}
+}
+
+// stateOf returns what a server's fan control is doing.
 //
 // Parameters:
 //   - server: the server.
 //
 // Returns:
-//   - settingsUI.ServerRow: the row.
-func serverRowOf(server *inventory.Server) settingsUI.ServerRow {
-	row := settingsUI.ServerRow{
-		Name: server.Settings.Name, Host: server.Settings.Host, Template: server.Settings.Template,
-		State: "Controls", Problem: server.Problem, Tone: ui.ToneNormal, Running: server.Running,
-	}
-
+//   - serverState: the server's state.
+func stateOf(server *inventory.Server) serverState {
 	switch {
 	case !server.Running:
-		row.State, row.Tone = "Stopped", ui.ToneWarn
+		return stateStopped
 	case server.Settings.Observe:
-		row.State, row.Tone = "Observes", ui.ToneWarn
+		return stateObserves
 	default:
+		return stateControls
 	}
-
-	return row
 }
