@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -260,6 +261,10 @@ const (
 // keyServer is the log key of a server's name.
 const keyServer = "server"
 
+// unreadableSettings says why a server whose stored settings don't read did
+// not start.
+const unreadableSettings = "Its stored settings don't read. Edit it to enter them again, or remove it."
+
 // keyError is the log key of an error.
 const keyError = "error"
 
@@ -322,7 +327,7 @@ func (s *Service) Get(ctx context.Context, name string) (Server, error) {
 		return Server{}, fmt.Errorf("inventory: %w", err)
 	}
 
-	return s.stateOf(&row)
+	return s.stateOf(&row), nil
 }
 
 // List returns every server sorted by name.
@@ -342,12 +347,7 @@ func (s *Service) List(ctx context.Context) ([]Server, error) {
 	servers := make([]Server, 0, len(rows))
 
 	for i := range rows {
-		server, err := s.stateOf(&rows[i])
-		if err != nil {
-			return nil, err
-		}
-
-		servers = append(servers, server)
+		servers = append(servers, s.stateOf(&rows[i]))
 	}
 
 	return servers, nil
@@ -463,23 +463,34 @@ func (s *Service) start(row *store.Server) error {
 	return s.noteStart(row, err)
 }
 
-// stateOf reads a stored server with whether it runs.
+// stateOf reads a stored server with whether it runs. A server whose
+// settings don't read still shows by its name with why. An admin can then
+// see it and fix or remove it.
 //
 // Parameters:
 //   - row: the stored server.
 //
 // Returns:
 //   - Server: the server.
-//   - error: [ErrInvalid] for settings that do not parse.
-func (s *Service) stateOf(row *store.Server) (Server, error) {
+func (s *Service) stateOf(row *store.Server) Server {
 	server, err := serverOf(row)
 	if err != nil {
-		return Server{}, err
+		var named config.Server
+
+		named.Name = row.Name
+		server = Server{
+			Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+			Settings: named, Problem: "", Sealed: row.SealedPassword != nil, Running: false, PCIeCooling: nil,
+		}
 	}
 
 	s.withState(&server)
 
-	return server, nil
+	if err != nil {
+		server.Problem = unreadableSettings
+	}
+
+	return server
 }
 
 // stopped forgets how a server's start went once it no longer runs.
@@ -546,7 +557,12 @@ func (s *Service) withState(server *Server) {
 func serverOf(row *store.Server) (Server, error) {
 	var settings config.Server
 
-	err := json.Unmarshal([]byte(row.Settings), &settings)
+	// A key gpsu doesn't know fails the read. Dropping it could change how
+	// the server runs, such as a passive server starting in active mode.
+	decoder := json.NewDecoder(strings.NewReader(row.Settings))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&settings)
 	if err != nil {
 		return Server{}, fmt.Errorf("%w: %s: %w", ErrInvalid, row.Name, err)
 	}

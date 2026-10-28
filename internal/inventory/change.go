@@ -76,7 +76,7 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 	detail := "Added at " + change.Settings.Host + " on the " + change.Settings.Template + " template"
 	s.audit(ctx, actor, ActionAdd, row.Name, detail)
 
-	return s.stateOf(row)
+	return s.stateOf(row), nil
 }
 
 // Delete stops a server's controller and removes the server. The controller
@@ -232,7 +232,7 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 
 	s.audit(ctx, actor, ActionChange, name, "Changed "+strings.Join(changed(&existing, row, change.Password), ", "))
 
-	return s.stateOf(row)
+	return s.stateOf(row), nil
 }
 
 // audit records a change. A failure to record it is logged.

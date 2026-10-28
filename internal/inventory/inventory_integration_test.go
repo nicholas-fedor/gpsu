@@ -577,6 +577,40 @@ func TestInventoryLoad(t *testing.T) {
 	assert.Equal(t, secret.Secret("calvin"), password(t, onlyCurrent.fleet.spec("r730xd")))
 }
 
+// TestInventoryUnknownSetting covers stored settings with a key gpsu doesn't
+// know, such as one from an older backup. The server doesn't start, so its
+// fans stay with the iDRAC. It still lists with why. The other servers start.
+func TestInventoryUnknownSetting(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+
+	add(t, h, "r720")
+	add(t, h, "r730xd")
+
+	row, err := h.database.Server(t.Context(), "r730xd")
+	require.NoError(t, err)
+
+	row.Settings = strings.Replace(row.Settings, `"passive":false`, `"observe":true`, 1)
+	require.NoError(t, h.database.UpdateServer(t.Context(), &row))
+
+	again := reopen(h.database, seal.NewKeyring(keyOf(t, "a")))
+	require.NoError(t, again.stock.Load(t.Context()))
+	assert.Equal(t, []string{"r720"}, again.fleet.Names())
+
+	servers, err := again.stock.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, servers, 2)
+	assert.Equal(t, "r730xd", servers[1].Settings.Name)
+	assert.False(t, servers[1].Running)
+	assert.Equal(t, "Its stored settings don't read. Edit it to enter them again, or remove it.", servers[1].Problem)
+	assert.True(t, servers[0].Running)
+
+	found, err := again.stock.Get(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.NotEmpty(t, found.Problem)
+}
+
 // TestInventorySync covers a restore that replaces the stored servers. The
 // fleet then runs what the store holds. A server gone from the store stops.
 // One whose stored settings changed restarts with them. A new one starts.

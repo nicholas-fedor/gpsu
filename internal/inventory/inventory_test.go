@@ -173,7 +173,8 @@ func add(t *testing.T, f *fixture, name string) {
 }
 
 // TestGetAndListUnreadable covers a stored server whose settings do not
-// parse. Reading it is an invalid server.
+// parse. It still reads by its name with why. One unreadable server never
+// hides the others.
 func TestGetAndListUnreadable(t *testing.T) {
 	t.Parallel()
 
@@ -183,11 +184,19 @@ func TestGetAndListUnreadable(t *testing.T) {
 		UpdatedBy: "sam", SealedPassword: nil,
 	}))
 
-	_, err := f.service.Get(t.Context(), "r730xd")
-	require.ErrorIs(t, err, ErrInvalid)
+	found, err := f.service.Get(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.Equal(t, "r730xd", found.Settings.Name)
+	assert.Equal(t, unreadableSettings, found.Problem)
+	assert.False(t, found.Running)
 
-	_, err = f.service.List(t.Context())
-	require.ErrorIs(t, err, ErrInvalid)
+	add(t, f, "r720")
+
+	servers, err := f.service.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, servers, 2)
+	assert.Equal(t, unreadableSettings, servers[1].Problem)
+	assert.Empty(t, servers[0].Problem)
 }
 
 // TestReadsFail covers a store that fails. Each read reports it.

@@ -13,6 +13,7 @@ weight: 6
 | The fans stay at one speed and the metrics stop updating | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) |
 | A web UI form fails its CSRF check | [A form fails the CSRF check](#a-form-fails-the-csrf-check) |
 | The SQLite database sits on NFS or another network file system | [The database is on a network file system](#the-database-is-on-a-network-file-system) |
+| A server says "Its stored settings don't read" | [A server's settings don't read](#a-servers-settings-dont-read) |
 
 ## The iDRAC refuses the privilege level
 
@@ -47,7 +48,7 @@ Run `gpsu probe` to check. It asks for Administrator and reports whether the use
 
 | Cause | How to tell | Fix |
 | --- | --- | --- |
-| Passive mode is on | The server's page says **Passive**. The log line "Fan control changed" shows `"passive": true`. | Turn off **Passive** on the server's **Edit** page. If gpsu runs with `gpsu serve --passive`, remove that flag. It puts every server in passive mode. |
+| Passive mode is on | The server's page says **Passive**. The log line "Fan control changed" shows `"passive": true`. | Set **Fan control mode** to **Active** on the server's **Edit** page. If gpsu runs with `gpsu serve --passive`, remove that flag. It puts every server in passive mode. |
 | Another program controls the fans | The fan speed changes when gpsu didn't set it | Stop the other program. Only one program may control a server's fans. |
 | The firmware rejects Dell's fan commands | `gpsu_send_errors_total` rises | gpsu can't control this firmware. [Requirements](/installation/requirements/) lists the supported versions. |
 
@@ -76,6 +77,14 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 **Cause:** The browser opened the web UI at an address other than `publicURL`. One example is `localhost` when `publicURL` names `127.0.0.1`.
 
 **Fix:** Open the web UI at the exact `publicURL`.
+
+## A server's settings don't read
+
+**Cause:** The server's stored settings hold a key gpsu doesn't know. A backup from an older version of gpsu can hold one.
+
+**Effect:** gpsu doesn't start fan control for that server. The iDRAC keeps running its fans. The other servers run as usual.
+
+**Fix:** Open the server's **Edit** page and enter its settings again. You can also remove the server and add it again.
 
 ## The database is on a network file system
 
