@@ -19,9 +19,9 @@ func TestListPage(t *testing.T) {
 	t.Parallel()
 
 	html := uitest.Render(t, ListPage(List{
-		Query: "kim",
-		Filters: []Filter{
-			{Href: "/users", Label: "All 2", Active: false}, {Href: "/users?filter=operator", Label: "Operators 1", Active: true},
+		Controls: ui.ListControls{
+			Path: "/users", Query: "kim", Chosen: "operator", Search: "Search users", Placeholder: "Search by name or email",
+			Narrow: "Filter users", Filters: []ui.Filter{{Key: "", Label: "All 2"}, {Key: "operator", Label: "Operators 1"}},
 		},
 		Rows: []Row{{
 			Href: "/users/alex", Initials: "AK", Name: "Alex Kim", Email: "alex@example.com", Role: "Operator",
@@ -31,7 +31,7 @@ func TestListPage(t *testing.T) {
 	}))
 
 	for _, part := range []string{
-		`name="q" value="kim"`, `href="/users?filter=operator"`, `aria-current="page">Operators 1`, ">AK<",
+		`name="q" value="kim"`, `href="/users?filter=operator&amp;q=kim"`, `aria-current="page">Operators 1`, ">AK<",
 		"alex@example.com", "from groups", `href="/users/alex"`, ">Manage<",
 	} {
 		assert.Contains(t, html, part)

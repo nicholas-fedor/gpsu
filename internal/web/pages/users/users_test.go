@@ -121,8 +121,8 @@ func newFixtureWith(t *testing.T, role auth.Role, local Accounts, seconds Factor
 }
 
 // TestList covers the Users page. Every user shows with their role and
-// status. The tabs count each role and status. A search and a tab narrow the
-// list.
+// status. The tabs count each role and status among the users the search
+// matches. A search and a tab narrow the list. A search keeps the tab shown.
 func TestList(t *testing.T) {
 	t.Parallel()
 
@@ -143,11 +143,13 @@ func TestList(t *testing.T) {
 	assert.Contains(t, reply.Body, "Jordan Lee")
 	assert.NotContains(t, reply.Body, "Taylor Diaz")
 	assert.Contains(t, reply.Body, `href="/users?filter=admin&amp;q=jordan"`, "tabs keep the search")
+	assert.Contains(t, reply.Body, ">All 1<", "tabs count only the users the search matches")
 
 	reply = h.page.Get(t, "/users?filter=disabled")
 	assert.Contains(t, reply.Body, "Morgan Chen")
 	assert.NotContains(t, reply.Body, "Nick Fedor</span>")
 	assert.Contains(t, reply.Body, `aria-current="page">Disabled 1`)
+	assert.Contains(t, reply.Body, `name="filter" value="disabled"`, "a search keeps the tab")
 
 	assert.Contains(t, h.page.Get(t, "/users?q=nobody").Body, "No users match.")
 }
@@ -188,7 +190,7 @@ func TestListFailures(t *testing.T) {
 	}
 }
 
-// TestListHelpers covers initials, the list's links, roles, and statuses.
+// TestListHelpers covers initials, a user's link, roles, and statuses.
 func TestListHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -196,8 +198,6 @@ func TestListHelpers(t *testing.T) {
 	assert.Equal(t, "MJ", initials("mary jane watson"))
 	assert.Empty(t, initials(""))
 
-	assert.Equal(t, "/users", listHref("", ""))
-	assert.Equal(t, "/users?filter=none", listHref("", "none"))
 	assert.Equal(t, "/users/a%2Fb", Href("a/b"))
 
 	assert.Equal(t, "nick", nameOf(&users.User{Subject: "nick"}))

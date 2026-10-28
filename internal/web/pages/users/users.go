@@ -295,8 +295,11 @@ func (s *Page) drawList(c fiber.Ctx, status int, form *usersUI.AddForm, link *us
 
 	query, chosen := strings.TrimSpace(c.Query("q")), c.Query("filter")
 	page := usersUI.List{
-		Add: form, Link: link, Query: query, CSRFToken: view.Shell.CSRFToken,
-		Filters: filtersOf(everyone, query, chosen), Rows: nil, CanAdd: s.deps.Accounts != nil,
+		Add: form, Link: link, CSRFToken: view.Shell.CSRFToken, Rows: nil, CanAdd: s.deps.Accounts != nil,
+		Controls: ui.ListControls{
+			Path: "/users", Query: query, Chosen: chosen, Search: "Search users",
+			Placeholder: "Search by name or email", Narrow: "Filter users", Filters: filtersOf(everyone, query),
+		},
 	}
 
 	for i := range everyone {
@@ -412,31 +415,6 @@ func initials(name string) string {
 	}
 
 	return string(letters)
-}
-
-// listHref returns the list's path with a search and a filter.
-//
-// Parameters:
-//   - query: the search, or "".
-//   - key: the filter, or "".
-//
-// Returns:
-//   - string: the path.
-func listHref(query, key string) string {
-	values := url.Values{}
-	if query != "" {
-		values.Set("q", query)
-	}
-
-	if key != "" {
-		values.Set("filter", key)
-	}
-
-	if len(values) == 0 {
-		return "/users"
-	}
-
-	return "/users?" + values.Encode()
 }
 
 // matches reports a user whose name or email address holds a search.
@@ -605,30 +583,28 @@ func kindIn(kinds map[string]string, subject string) string {
 	return usersUI.KindProvider
 }
 
-// filtersOf returns the list's tabs, each with how many users it shows.
+// filtersOf returns the list's tabs, each with how many users that match the
+// search it shows.
 //
 // Parameters:
 //   - everyone: every user.
-//   - query: the search, which each tab keeps.
-//   - chosen: the tab shown.
+//   - query: the search, or "".
 //
 // Returns:
-//   - []usersUI.Filter: the tabs.
-func filtersOf(everyone []users.User, query, chosen string) []usersUI.Filter {
-	tabs := make([]usersUI.Filter, 0, len(filters))
+//   - []ui.Filter: the tabs.
+func filtersOf(everyone []users.User, query string) []ui.Filter {
+	tabs := make([]ui.Filter, 0, len(filters))
 
 	for _, tab := range filters {
 		count := 0
 
 		for i := range everyone {
-			if tab.match(&everyone[i]) {
+			if matches(&everyone[i], query) && tab.match(&everyone[i]) {
 				count++
 			}
 		}
 
-		tabs = append(tabs, usersUI.Filter{
-			Href: listHref(query, tab.key), Label: tab.label + " " + strconv.Itoa(count), Active: tab.key == chosen,
-		})
+		tabs = append(tabs, ui.Filter{Key: tab.key, Label: tab.label + " " + strconv.Itoa(count)})
 	}
 
 	return tabs

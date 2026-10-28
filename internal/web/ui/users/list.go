@@ -13,14 +13,12 @@ type List struct {
 	// Link is a new account's setup link, shown once, or nil.
 	Link *SetupLink
 
-	// Query is the search, or "".
-	Query string
-
 	// CSRFToken is the session's token. Every form sends it.
 	CSRFToken string
 
-	// Filters are the tabs that narrow the list by role or status.
-	Filters []Filter
+	// Controls are the search and the tabs that narrow the list by role or
+	// status.
+	Controls ui.ListControls
 
 	// Rows are the users shown.
 	Rows []Row
@@ -63,18 +61,6 @@ type SetupLink struct {
 
 	// Done is where the dialog's Done button leads.
 	Done string
-}
-
-// Filter is one tab of the list.
-type Filter struct {
-	// Href links to the list with this filter.
-	Href string
-
-	// Label names it with its count. An example is "Admins 1".
-	Label string
-
-	// Active marks the filter shown.
-	Active bool
 }
 
 // Row is one user in the list.
