@@ -116,17 +116,13 @@ func WriteList(out io.Writer, servers []rest.ServerSettings) error {
 	for i := range servers {
 		server := &servers[i]
 
-		mode, password := "control", "sealed"
-		if server.Settings.Passive {
-			mode = "passive"
-		}
-
+		password := "seal key"
 		if !server.Sealed {
 			password = "vault"
 		}
 
 		text.WriteString(server.Settings.Name + "\t" + server.Settings.Host + "\t" + server.Settings.Template + "\t" +
-			mode + "\t" + password + "\t" + stateLabel(server) + "\n")
+			modeOf(&server.Settings) + "\t" + password + "\t" + stateLabel(server) + "\n")
 	}
 
 	return writeTable(out, text.String())
@@ -155,13 +151,8 @@ func WriteRemoved(out io.Writer, name string) error {
 //   - error: a failure to write.
 func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 	settings := &server.Settings
-	mode := "control"
-
-	if settings.Passive {
-		mode = "passive"
-	}
-
-	password := "sealed"
+	mode := modeOf(settings)
+	password := "encrypted with the seal key"
 
 	if vault := settings.PasswordVault; vault != nil {
 		ref := vault.Ref()
@@ -271,6 +262,21 @@ func orDefault[T any](value *T, fallback string, format func(T) string) string {
 	return format(*value)
 }
 
+// modeOf names a server's fan control mode.
+//
+// Parameters:
+//   - settings: the server's settings.
+//
+// Returns:
+//   - string: "active" or "passive".
+func modeOf(settings *config.Server) string {
+	if settings.Passive {
+		return "passive"
+	}
+
+	return "active"
+}
+
 // percent formats a fan speed in percent.
 //
 // Parameters:
@@ -376,14 +382,14 @@ func stateLabel(server *rest.ServerSettings) string {
 //   - string: the sentence.
 func stateSentence(server *rest.ServerSettings) string {
 	if server.Running {
-		return "Its controller runs."
+		return "Fan control runs."
 	}
 
 	if server.Problem != "" {
-		return "Its controller did not start: " + server.Problem
+		return "Fan control didn't start. " + server.Problem
 	}
 
-	return "Its controller does not run."
+	return "Fan control isn't running."
 }
 
 // writeLine writes one line.

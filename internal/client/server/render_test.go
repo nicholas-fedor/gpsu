@@ -47,8 +47,8 @@ func TestWriteList(t *testing.T) {
 	}))
 	assert.Equal(t, `NAME    HOST           TEMPLATE  MODE     PASSWORD  STATE
 r720    192.0.2.11     quiet     passive  vault     stopped: boom
-r730xd  idrac.example  quiet     control  sealed    running
-r740    192.0.2.12     balanced  control  sealed    stopped
+r730xd  idrac.example  quiet     active   seal key  running
+r740    192.0.2.12     balanced  active   seal key  stopped
 `, out.String())
 
 	out.Reset()
@@ -71,9 +71,9 @@ func TestWriteSettings(t *testing.T) {
 state                running
 host                 idrac.example
 username             gpsu
-password             sealed
+password             encrypted with the seal key
 template             quiet
-mode                 control
+mode                 active
 privilege            administrator (default)
 hysteresis           1 °C
 interval             5s (default)
@@ -156,12 +156,12 @@ func TestWriteChanges(t *testing.T) {
 	var out bytes.Buffer
 
 	require.NoError(t, WriteAdded(&out, &rest.ServerSettings{Settings: current, Running: true}))
-	require.NoError(t, WriteChanged(&out, &rest.ServerSettings{Settings: current, Problem: "no password"}))
+	require.NoError(t, WriteChanged(&out, &rest.ServerSettings{Settings: current, Problem: "Its template doesn't exist. Edit it to choose another."}))
 	require.NoError(t, WriteChanged(&out, &rest.ServerSettings{Settings: current}))
 	require.NoError(t, WriteRemoved(&out, "r730xd"))
-	assert.Equal(t, `Added r730xd. Its controller runs.
-Changed r730xd. Its controller did not start: no password
-Changed r730xd. Its controller does not run.
+	assert.Equal(t, `Added r730xd. Fan control runs.
+Changed r730xd. Fan control didn't start. Its template doesn't exist. Edit it to choose another.
+Changed r730xd. Fan control isn't running.
 Removed r730xd. The iDRAC controls its fans.
 `, out.String())
 }
