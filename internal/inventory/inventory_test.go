@@ -6,6 +6,7 @@ package inventory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -187,7 +188,7 @@ func TestGetAndListUnreadable(t *testing.T) {
 	found, err := f.service.Get(t.Context(), "r730xd")
 	require.NoError(t, err)
 	assert.Equal(t, "r730xd", found.Settings.Name)
-	assert.Equal(t, unreadableSettings, found.Problem)
+	assert.Equal(t, problemUnreadable, found.Problem)
 	assert.False(t, found.Running)
 
 	add(t, f, "r720")
@@ -195,8 +196,34 @@ func TestGetAndListUnreadable(t *testing.T) {
 	servers, err := f.service.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, servers, 2)
-	assert.Equal(t, unreadableSettings, servers[1].Problem)
+	assert.Equal(t, problemUnreadable, servers[1].Problem)
 	assert.Empty(t, servers[0].Problem)
+}
+
+// TestProblemOf covers why a server did not start as the list says it. Each
+// known cause says what to do. Anything else points to the log. None shows
+// error text.
+func TestProblemOf(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		err  error
+		want string
+	}{
+		"unreadable":  {fmt.Errorf("%w: r730xd: %w: eof", ErrInvalid, errUnreadable), problemUnreadable},
+		"no vault":    {fmt.Errorf("%w: %w", ErrPassword, errNoVault), problemNoVault},
+		"no seal key": {fmt.Errorf("%w: %w", ErrPassword, errNoSealKey), problemNoSealKey},
+		"no template": {fmt.Errorf("%w: %w", config.ErrInvalidSetting, control.ErrUnknownTemplate), problemNoTemplate},
+		"invalid":     {fmt.Errorf("%w: %w: privilege", ErrInvalid, config.ErrInvalidSetting), problemInvalid},
+		"other":       {errBroken, problemOther},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, test.want, problemOf(test.err))
+			assert.NotContains(t, problemOf(test.err), "inventory:")
+		})
+	}
 }
 
 // TestReadsFail covers a store that fails. Each read reports it.

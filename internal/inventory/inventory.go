@@ -261,9 +261,29 @@ const (
 // keyServer is the log key of a server's name.
 const keyServer = "server"
 
-// unreadableSettings says why a server whose stored settings don't read did
-// not start.
-const unreadableSettings = "Its stored settings don't read. Edit it to enter them again, or remove it."
+// Why a server did not start, as the list of servers says it. Each says
+// what to do about it. The log keeps the full error.
+const (
+	// problemUnreadable is stored settings gpsu can't read.
+	problemUnreadable = "Its stored settings don't read. Edit it to enter them again, or remove it."
+
+	// problemNoVault is a password in Vault while Vault isn't set up.
+	problemNoVault = "Its password is in Vault, and Vault isn't set up. Set GPSU_VAULT_ADDRESS, then restart gpsu."
+
+	// problemNoSealKey is a password encrypted with the seal key while gpsu
+	// has no seal key.
+	problemNoSealKey = "Its password is encrypted with the seal key, and gpsu has no seal key. " +
+		"Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu."
+
+	// problemNoTemplate is a template gpsu doesn't have.
+	problemNoTemplate = "Its template doesn't exist. Edit it to choose another."
+
+	// problemInvalid is settings that don't hold under this gpsu.
+	problemInvalid = "Its settings aren't valid. Edit it and save to see what to fix."
+
+	// problemOther is any other failure to start.
+	problemOther = "Fan control didn't start. The log has the cause."
+)
 
 // keyError is the log key of an error.
 const keyError = "error"
@@ -295,6 +315,16 @@ var (
 	// ErrNotHandedBack reports a server removed whose fans the iDRAC did not
 	// take back.
 	ErrNotHandedBack = errors.New("inventory: the server was removed, but its fans were not handed back")
+
+	// errUnreadable reports stored settings that don't parse.
+	errUnreadable = errors.New("the stored settings don't read")
+
+	// errNoVault reports a password in Vault while Vault isn't set up.
+	errNoVault = errors.New("the password is in Vault, and Vault isn't set up")
+
+	// errNoSealKey reports a password encrypted with the seal key while gpsu
+	// has no seal key.
+	errNoSealKey = errors.New("the password is encrypted with the seal key, and gpsu has no seal key")
 )
 
 // New returns the service.
@@ -487,7 +517,7 @@ func (s *Service) stateOf(row *store.Server) Server {
 	s.withState(&server)
 
 	if err != nil {
-		server.Problem = unreadableSettings
+		server.Problem = problemOf(err)
 	}
 
 	return server
@@ -538,11 +568,36 @@ func (s *Service) withState(server *Server) {
 	server.Running = ok && last.failure == nil
 
 	if last.failure != nil {
-		server.Problem = last.failure.Error()
+		server.Problem = problemOf(last.failure)
 	}
 
 	if controller, running := s.cfg.Fleet.Controller(server.Settings.Name); running && server.Running {
 		server.PCIeCooling = controller.PCIeCooling()
+	}
+}
+
+// problemOf says why a server did not start in words the list of servers
+// shows.
+//
+// Parameters:
+//   - err: the start's failure.
+//
+// Returns:
+//   - string: what went wrong and what to do about it.
+func problemOf(err error) string {
+	switch {
+	case errors.Is(err, errUnreadable):
+		return problemUnreadable
+	case errors.Is(err, errNoVault):
+		return problemNoVault
+	case errors.Is(err, errNoSealKey):
+		return problemNoSealKey
+	case errors.Is(err, control.ErrUnknownTemplate):
+		return problemNoTemplate
+	case errors.Is(err, config.ErrInvalidSetting):
+		return problemInvalid
+	default:
+		return problemOther
 	}
 }
 
@@ -564,7 +619,7 @@ func serverOf(row *store.Server) (Server, error) {
 
 	err := decoder.Decode(&settings)
 	if err != nil {
-		return Server{}, fmt.Errorf("%w: %s: %w", ErrInvalid, row.Name, err)
+		return Server{}, fmt.Errorf("%w: %s: %w: %w", ErrInvalid, row.Name, errUnreadable, err)
 	}
 
 	settings.Name = row.Name

@@ -463,7 +463,7 @@ func TestInventoryRefuses(t *testing.T) {
 			},
 			want: inventory.ErrPassword,
 		},
-		"Vault without a vault block": {
+		"Vault not set up": {
 			change: func() error {
 				_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "", Settings: inVault})
 
@@ -550,6 +550,27 @@ func TestInventoryWithoutKey(t *testing.T) {
 
 	_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings("r730xd")})
 	require.ErrorIs(t, err, inventory.ErrPassword)
+}
+
+// TestInventoryKeyGone covers gpsu started without the seal key its stored
+// passwords need. The server doesn't start. The list says why and what to
+// set. It shows no error text.
+func TestInventoryKeyGone(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	add(t, h, "r730xd")
+
+	keyless := reopen(h.database, nil)
+	require.NoError(t, keyless.stock.Load(t.Context()))
+	assert.Empty(t, keyless.fleet.Names())
+
+	servers, err := keyless.stock.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, servers, 1)
+	assert.False(t, servers[0].Running)
+	assert.Equal(t, "Its password is encrypted with the seal key, and gpsu has no seal key. "+
+		"Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu.", servers[0].Problem)
 }
 
 // TestInventoryLoad covers gpsu starting again. Every stored server starts.
@@ -687,7 +708,7 @@ func TestInventoryTest(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed, 2)
 	assert.False(t, listed[0].Running)
-	assert.Contains(t, listed[0].Problem, "loud")
+	assert.Equal(t, "Its template doesn't exist. Edit it to choose another.", listed[0].Problem)
 	assert.True(t, listed[1].Running)
 	assert.Empty(t, listed[1].Problem)
 	assert.Nil(t, listed[0].PCIeCooling, "a server that does not run has no PCIe cooling response")
@@ -695,7 +716,7 @@ func TestInventoryTest(t *testing.T) {
 
 	_, err = h.stock.Test(t.Context(), admin, "r720")
 	require.ErrorIs(t, err, inventory.ErrNotRunning)
-	assert.Contains(t, err.Error(), "loud")
+	assert.Contains(t, err.Error(), "Its template doesn't exist.")
 
 	_, err = h.stock.Test(t.Context(), admin, "r740")
 	require.ErrorIs(t, err, inventory.ErrUnknown)

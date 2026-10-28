@@ -175,7 +175,7 @@ func TestSaveRefuses(t *testing.T) {
 		"cli is web": {func(c *Change) { c.CLI = []Client{{Issuer: c.Issuer, ClientID: c.ClientID}} }, "its own client"},
 		"vault": {func(c *Change) {
 			c.Secret, c.SecretVault = "", &config.VaultSecret{Path: "p", Key: "k"}
-		}, "no vault block"},
+		}, "Vault isn't set up"},
 	} {
 		change := changeOf("https://auth.example/")
 		test.change(change)
@@ -273,7 +273,7 @@ func TestStart(t *testing.T) {
 	require.Error(t, only.Start(t.Context()))
 }
 
-// TestStartVault covers a secret named in Vault without a vault block. It is
+// TestStartVault covers a secret named in Vault while Vault isn't set up. It is
 // refused with what to fix.
 func TestStartVault(t *testing.T) {
 	t.Parallel()
@@ -293,5 +293,5 @@ func TestStartVault(t *testing.T) {
 
 	err = fix.with(nil).Start(t.Context())
 	require.ErrorIs(t, err, ErrInvalid)
-	assert.Contains(t, err.Error(), "no vault block")
+	assert.Contains(t, err.Error(), "Vault isn't set up")
 }

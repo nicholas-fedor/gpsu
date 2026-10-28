@@ -42,7 +42,7 @@ const keySecrets = "secrets"
 //   - error: a client that cannot be made, or a secret that cannot be read.
 func (s *Service) openSecrets(ctx context.Context, cfg *config.Serve) (*vault.Client, func(), error) {
 	if cfg.Vault == nil {
-		return nil, func() {}, nil //nolint:nilnil // No vault block is configured, and that is not a failure.
+		return nil, func() {}, nil //nolint:nilnil // Vault isn't set up, and that is not a failure.
 	}
 
 	client, err := vault.New(*cfg.Vault)

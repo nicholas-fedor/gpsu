@@ -5,6 +5,7 @@ package control
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -36,6 +37,9 @@ const (
 	// templateExtension ends every template file name.
 	templateExtension = ".yaml"
 )
+
+// ErrUnknownTemplate reports a template name gpsu doesn't have.
+var ErrUnknownTemplate = errors.New("control: unknown template")
 
 // templateFiles are the built-in templates. Each YAML file holds one policy.
 //
@@ -90,8 +94,8 @@ func Template(name string) (Policy, error) {
 
 	policy, ok := policies[name]
 	if !ok {
-		return Policy{}, fmt.Errorf("%w: unknown template %q, want one of %s",
-			curve.ErrInvalid, name, strings.Join(TemplateNames(), ", "))
+		return Policy{}, fmt.Errorf("%w: %w %q, want one of %s",
+			curve.ErrInvalid, ErrUnknownTemplate, name, strings.Join(TemplateNames(), ", "))
 	}
 
 	policy.Curve = slices.Clone(policy.Curve)

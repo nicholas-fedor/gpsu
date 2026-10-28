@@ -44,7 +44,8 @@ func TestCredentialInVault(t *testing.T) {
 }
 
 // TestCredentialUnreachable covers a password gpsu cannot reach. One in
-// Vault needs a vault block. A sealed one needs a seal key.
+// Vault needs Vault set up. One encrypted with the seal key needs the key.
+// Each says which.
 func TestCredentialUnreachable(t *testing.T) {
 	t.Parallel()
 
@@ -56,11 +57,13 @@ func TestCredentialUnreachable(t *testing.T) {
 
 	_, err := service.credential(&server, "r730xd")
 	require.ErrorIs(t, err, ErrPassword)
+	require.ErrorIs(t, err, errNoSealKey)
 
 	server.PasswordVault = &config.VaultSecret{Mount: "", Path: "gpsu/r730xd", Key: "password"}
 
 	_, err = service.credential(&server, "r730xd")
 	require.ErrorIs(t, err, ErrPassword)
+	require.ErrorIs(t, err, errNoVault)
 }
 
 // TestSealedPasswordFails covers a sealed password that cannot be read. The

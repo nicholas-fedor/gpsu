@@ -190,6 +190,7 @@ func TestValidateTemplates(t *testing.T) {
 
 	_, err := Template("loud")
 	require.ErrorIs(t, err, curve.ErrInvalid)
+	require.ErrorIs(t, err, ErrUnknownTemplate)
 
 	valid, err := Template(TemplateQuiet)
 	require.NoError(t, err)

@@ -85,7 +85,7 @@ func TestVaultRejects(t *testing.T) {
 	}
 }
 
-// testCA is a CA certificate for the vault block's caFile.
+// testCA is a CA certificate for GPSU_VAULT_CA_FILE.
 const testCA = `-----BEGIN CERTIFICATE-----
 MIIBdDCCARugAwIBAgIUcrsWS20BgEwvn7v0aw+HANPRFIwwCgYIKoZIzj0EAwIw
 EDEOMAwGA1UEAwwFdmF1bHQwHhcNMjYxMDIyMjEwMzMwWhcNMzYxMDE5MjEwMzMw

@@ -13,7 +13,7 @@ weight: 6
 | The fans stay at one speed and the metrics stop updating | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) |
 | A web UI form fails its CSRF check | [A form fails the CSRF check](#a-form-fails-the-csrf-check) |
 | The SQLite database sits on NFS or another network file system | [The database is on a network file system](#the-database-is-on-a-network-file-system) |
-| A server says "Its stored settings don't read" | [A server's settings don't read](#a-servers-settings-dont-read) |
+| A server shows **Stopped** in **Settings › Servers** | [A server is stopped](#a-server-is-stopped) |
 
 ## The iDRAC refuses the privilege level
 
@@ -78,13 +78,18 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 
 **Fix:** Open the web UI at the exact `publicURL`.
 
-## A server's settings don't read
+## A server is stopped
 
-**Cause:** The server's stored settings hold a key gpsu doesn't know. A backup from an older version of gpsu can hold one.
+gpsu didn't start fan control for the server. The iDRAC keeps running its fans. The other servers run as usual. The list says why under the server's name, and the log records the full error.
 
-**Effect:** gpsu doesn't start fan control for that server. The iDRAC keeps running its fans. The other servers run as usual.
-
-**Fix:** Open the server's **Edit** page and enter its settings again. You can also remove the server and add it again.
+| Reason shown | Cause | Fix |
+| --- | --- | --- |
+| Its password is in Vault, and Vault isn't set up | The server's password is a key in Vault, and gpsu started without [Vault](/configuration/vault/) | Set `GPSU_VAULT_ADDRESS` and its sign-in settings, then restart gpsu |
+| Its password is encrypted with the seal key, and gpsu has no seal key | gpsu started without the [seal key](/configuration/seal/) | Set `GPSU_SEAL_KEY_FILE` or `GPSU_SEAL_KEY_VAULT`, then restart gpsu |
+| Its template doesn't exist | The server names a template this version of gpsu doesn't have | Edit the server and choose another template |
+| Its stored settings don't read | The stored settings hold a key gpsu doesn't know. A backup from an older version of gpsu can hold one. | Edit the server and enter its settings again, or remove it and add it again |
+| Its settings aren't valid | A stored setting doesn't hold in this version of gpsu | Edit the server and save. The form names the setting to fix. |
+| Fan control didn't start | Anything else | Read the log line "A server did not start" |
 
 ## The database is on a network file system
 

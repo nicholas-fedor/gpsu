@@ -144,6 +144,9 @@ func TestTestServer(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, reply.Status)
 	assert.Contains(t, reply.Body, "The server is not running: no password.")
 
+	assert.Equal(t, "The server is not running: Its template doesn't exist.",
+		reasonOf(fmt.Errorf("%w: Its template doesn't exist.", inventory.ErrNotRunning)), "one period at the end")
+
 	reply = h.page.Post(t, "/settings/servers/r730xd/test", url.Values{})
 	assert.Equal(t, http.StatusServiceUnavailable, reply.Status)
 	assert.Contains(t, reply.Body, "refused gpsu&#39;s last login")

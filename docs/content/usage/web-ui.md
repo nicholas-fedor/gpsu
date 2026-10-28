@@ -83,7 +83,7 @@ Admins can also reach these settings from **Manage** on a built-in dashboard.
 
 ## Servers
 
-**Settings › Servers** lists each server and whether its fan control is running. If fan control didn't start, the list says why.
+**Settings › Servers** lists each server and whether its fan control is running. If fan control didn't start, the list says why. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
 
 | Column | Shows |
 | --- | --- |

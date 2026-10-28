@@ -353,7 +353,8 @@ func readingOf(sensor *probe.Sensor) string {
 	return strconv.FormatFloat(sensor.Value, 'f', -1, 64) + " " + unit
 }
 
-// reasonOf turns a server change's failure into a sentence for the page.
+// reasonOf turns a server change's failure into a sentence for the page. It
+// ends with one period.
 //
 // Parameters:
 //   - err: the failure.
@@ -367,7 +368,12 @@ func reasonOf(err error) string {
 		reason = strings.TrimPrefix(reason, prefix)
 	}
 
-	return strings.ToUpper(reason[:1]) + reason[1:] + "."
+	reason = strings.ToUpper(reason[:1]) + reason[1:]
+	if !strings.HasSuffix(reason, ".") {
+		reason += "."
+	}
+
+	return reason
 }
 
 // roleLabel names a sensor's role for the page.

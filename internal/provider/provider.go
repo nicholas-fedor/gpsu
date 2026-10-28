@@ -464,7 +464,7 @@ func (s *Service) checkSecret(change *Change) error {
 	case change.Secret != "" && change.SecretVault != nil:
 		return invalid("give a client secret or a key in Vault, not both")
 	case change.SecretVault != nil && s.cfg.Secrets == nil:
-		return invalid("the client secret is in Vault, and gpsu has no vault block")
+		return invalid("the client secret is in Vault, and Vault isn't set up")
 	case change.Secret != "" && s.cfg.Keys == nil:
 		return invalid("encrypting the client secret needs a seal key")
 	default:
@@ -597,7 +597,7 @@ func (s *Service) reseal(ctx context.Context, doc *document) error {
 func (s *Service) secretOf(ctx context.Context, doc *document) (secret.Secret, error) {
 	switch {
 	case doc.SecretVault != nil && s.cfg.Secrets == nil:
-		return "", invalid("the client secret is in Vault, and gpsu has no vault block")
+		return "", invalid("the client secret is in Vault, and Vault isn't set up")
 	case doc.SecretVault != nil:
 		value, err := s.cfg.Secrets.Secret(doc.SecretVault.Ref()).Resolve(ctx)
 		if err != nil {

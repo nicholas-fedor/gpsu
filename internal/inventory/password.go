@@ -70,14 +70,14 @@ func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
 func (s *Service) credential(settings *config.Server, name string) (lanplus.Credential, error) {
 	if settings.PasswordVault != nil {
 		if s.cfg.Secrets == nil {
-			return nil, fmt.Errorf("%w: the password is in Vault, and gpsu has no vault block", ErrPassword)
+			return nil, fmt.Errorf("%w: %w", ErrPassword, errNoVault)
 		}
 
 		return s.cfg.Secrets.Secret(settings.PasswordVault.Ref()), nil
 	}
 
 	if s.cfg.Keys == nil {
-		return nil, fmt.Errorf("%w: the password is sealed, and gpsu has no seal key", ErrPassword)
+		return nil, fmt.Errorf("%w: %w", ErrPassword, errNoSealKey)
 	}
 
 	return sealedPassword{store: s.cfg.Store, keys: s.cfg.Keys, name: name}, nil
@@ -130,7 +130,7 @@ func (s *Service) inVault(password secret.Secret) error {
 	case password != "":
 		return fmt.Errorf("%w: give a password or a key in Vault, not both", ErrPassword)
 	case s.cfg.Secrets == nil:
-		return fmt.Errorf("%w: the password is in Vault, and gpsu has no vault block", ErrPassword)
+		return fmt.Errorf("%w: %w", ErrPassword, errNoVault)
 	default:
 		return nil
 	}
