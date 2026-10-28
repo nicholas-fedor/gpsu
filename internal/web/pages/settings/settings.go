@@ -190,6 +190,7 @@ func (s *Page) registerNotifications(admins frame.Router) {
 	admins.Get("/settings/notifications", s.showNotifications)
 	admins.Post("/settings/notifications", s.createTarget)
 	admins.Post("/settings/notifications/policy", s.savePolicy)
+	admins.Post("/settings/notifications/test", s.testTarget)
 	admins.Post("/settings/notifications/:id", s.updateTarget)
 	admins.Post("/settings/notifications/:id/delete", s.deleteTarget)
 	admins.Post("/settings/notifications/:id/test", s.testTarget)

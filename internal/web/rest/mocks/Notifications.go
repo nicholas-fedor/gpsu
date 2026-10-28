@@ -458,20 +458,29 @@ func (_c *MockNotifications_SavePolicy_Call) RunAndReturn(run func(ctx context.C
 }
 
 // Test provides a mock function for the type MockNotifications
-func (_mock *MockNotifications) Test(ctx context.Context, actor string, id string) error {
-	ret := _mock.Called(ctx, actor, id)
+func (_mock *MockNotifications) Test(ctx context.Context, actor string, id string, draft *notify.Draft) (string, error) {
+	ret := _mock.Called(ctx, actor, id, draft)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Test")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
-		r0 = returnFunc(ctx, actor, id)
-	} else {
-		r0 = ret.Error(0)
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *notify.Draft) (string, error)); ok {
+		return returnFunc(ctx, actor, id, draft)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *notify.Draft) string); ok {
+		r0 = returnFunc(ctx, actor, id, draft)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, *notify.Draft) error); ok {
+		r1 = returnFunc(ctx, actor, id, draft)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockNotifications_Test_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Test'
@@ -483,11 +492,12 @@ type MockNotifications_Test_Call struct {
 //   - ctx context.Context
 //   - actor string
 //   - id string
-func (_e *MockNotifications_Expecter) Test(ctx any, actor any, id any) *MockNotifications_Test_Call {
-	return &MockNotifications_Test_Call{Call: _e.mock.On("Test", ctx, actor, id)}
+//   - draft *notify.Draft
+func (_e *MockNotifications_Expecter) Test(ctx any, actor any, id any, draft any) *MockNotifications_Test_Call {
+	return &MockNotifications_Test_Call{Call: _e.mock.On("Test", ctx, actor, id, draft)}
 }
 
-func (_c *MockNotifications_Test_Call) Run(run func(ctx context.Context, actor string, id string)) *MockNotifications_Test_Call {
+func (_c *MockNotifications_Test_Call) Run(run func(ctx context.Context, actor string, id string, draft *notify.Draft)) *MockNotifications_Test_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -501,21 +511,26 @@ func (_c *MockNotifications_Test_Call) Run(run func(ctx context.Context, actor s
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
+		var arg3 *notify.Draft
+		if args[3] != nil {
+			arg3 = args[3].(*notify.Draft)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockNotifications_Test_Call) Return(err error) *MockNotifications_Test_Call {
-	_c.Call.Return(err)
+func (_c *MockNotifications_Test_Call) Return(s string, err error) *MockNotifications_Test_Call {
+	_c.Call.Return(s, err)
 	return _c
 }
 
-func (_c *MockNotifications_Test_Call) RunAndReturn(run func(ctx context.Context, actor string, id string) error) *MockNotifications_Test_Call {
+func (_c *MockNotifications_Test_Call) RunAndReturn(run func(ctx context.Context, actor string, id string, draft *notify.Draft) (string, error)) *MockNotifications_Test_Call {
 	_c.Call.Return(run)
 	return _c
 }

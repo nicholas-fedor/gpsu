@@ -481,22 +481,32 @@ func (m *Manager) SavePolicy(ctx context.Context, actor string, policy Policy) e
 	return m.apply()
 }
 
-// Test sends a test to a target.
+// Test sends a test to a target before or after it is saved. A draft with a
+// URL is tested as typed and nothing is stored. A draft without one tests
+// the saved URL of the target id names. A second test of the same target
+// within ten seconds is refused. So is a second test of an unsaved URL by
+// the same actor.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - actor: who sends it.
-//   - id: the target.
+//   - id: the saved target, or "" for a URL not saved yet.
+//   - draft: the target as entered. Only its URL and name are used. Its name
+//     falls back to the saved target's.
 //
 // Returns:
-//   - error: [ErrNotFound], [ErrTooSoon], [ErrInvalid] for a target whose
-//     URL must be entered again, or the send's failure. The failure never
-//     holds the URL.
-func (m *Manager) Test(ctx context.Context, actor, id string) error {
-	target, name, err := m.testTarget(id)
+//   - string: where the test went, such as "gotify://gotify.lan". It never
+//     holds credentials.
+//   - error: [ErrNotFound], [ErrTooSoon], [ErrInvalid] for a URL that is
+//     missing, refused, or must be entered again, or the send's failure.
+//     The failure never holds the URL.
+func (m *Manager) Test(ctx context.Context, actor, id string, draft *Draft) (string, error) {
+	target, err := m.testTarget(actor, id, draft)
 	if err != nil {
-		return err
+		return "", err
 	}
+
+	shown := display(target.URL)
 
 	err = m.cfg.Notifier.Send(ctx, target, &Event{
 		id: "", Time: m.cfg.Now(), Server: "", Title: "gpsu test notification", Link: "", Severity: SeverityInfo,
@@ -504,10 +514,10 @@ func (m *Manager) Test(ctx context.Context, actor, id string) error {
 	})
 
 	m.mu.Lock()
-	m.audit(ctx, actor, ActionTargetTested, name)
+	m.audit(ctx, actor, ActionTargetTested, target.Name+" ("+shown+")")
 	m.mu.Unlock()
 
-	return err
+	return shown, err
 }
 
 // Update changes a target set in the web UI. An empty URL keeps its URL.
@@ -624,6 +634,32 @@ func (m *Manager) checkName(target *stored, name string) error {
 	default:
 		return nil
 	}
+}
+
+// fillSaved fills in what a test leaves out from the saved target. The
+// caller holds m.mu.
+//
+// Parameters:
+//   - id: the saved target.
+//   - target: the target as entered. Its empty URL and name are filled in.
+//
+// Returns:
+//   - error: [ErrNotFound] for no such target.
+func (m *Manager) fillSaved(id string, target *Target) error {
+	index := slices.IndexFunc(m.stored, func(one stored) bool { return one.row.ID == id })
+	if index < 0 {
+		return ErrNotFound
+	}
+
+	if target.URL == "" {
+		target.URL = m.stored[index].url
+	}
+
+	if target.Name == "" {
+		target.Name = m.stored[index].row.Name
+	}
+
+	return nil
 }
 
 // find returns the index of a target set in the web UI. The caller holds
@@ -748,48 +784,57 @@ func (m *Manager) save(ctx context.Context, actor string, target *stored, draft 
 	return viewOf(target), m.apply()
 }
 
-// testTarget finds a target to test and spends its test allowance.
+// testTarget finds the target a test sends to and spends its test
+// allowance. A saved target's allowance is its own. An unsaved URL spends
+// the actor's.
 //
 // Parameters:
-//   - id: the target.
+//   - actor: who sends the test.
+//   - id: the saved target, or "".
+//   - draft: the target as entered.
 //
 // Returns:
 //   - Target: the target.
-//   - string: its name and display form for the audit log.
-//   - error: [ErrNotFound], [ErrTooSoon], or [ErrInvalid] for a URL no key
-//     opens.
-func (m *Manager) testTarget(id string) (Target, string, error) {
+//   - error: [ErrNotFound], [ErrTooSoon], or [ErrInvalid] for a URL that is
+//     missing, refused, or no key opens.
+func (m *Manager) testTarget(actor, id string, draft *Draft) (Target, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	var (
-		target Target
-		found  bool
-	)
+	target := Target{URL: draft.URL, Name: strings.TrimSpace(draft.Name), MinSeverity: SeverityInfo}
+	allowance := "unsaved " + actor
 
-	for _, one := range m.stored {
-		if one.row.ID != id {
-			continue
+	if id != "" {
+		err := m.fillSaved(id, &target)
+		if err != nil {
+			return Target{}, err
 		}
 
-		if one.url == "" {
-			return Target{}, "", fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
-		}
-
-		target, found = Target{URL: one.url, Name: one.row.Name, MinSeverity: Severity(one.row.MinSeverity)}, true
+		allowance = id
 	}
 
 	switch {
-	case !found:
-		return Target{}, "", ErrNotFound
-	case m.cfg.Now().Sub(m.tested[id]) < testEvery:
-		return Target{}, "", ErrTooSoon
+	case target.URL == "" && id != "":
+		return Target{}, fmt.Errorf("%w: enter the URL again, since no key opens it", ErrInvalid)
+	case target.URL == "":
+		return Target{}, fmt.Errorf("%w: enter a URL to test", ErrInvalid)
+	case target.Name == "":
+		target.Name = "unsaved target"
 	default:
 	}
 
-	m.tested[id] = m.cfg.Now()
+	err := Validate(target, m.policy)
+	if err != nil {
+		return Target{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
 
-	return target, target.Name + " (" + display(target.URL) + ")", nil
+	if m.cfg.Now().Sub(m.tested[allowance]) < testEvery {
+		return Target{}, ErrTooSoon
+	}
+
+	m.tested[allowance] = m.cfg.Now()
+
+	return target, nil
 }
 
 // display returns a URL without its credentials: the scheme and the host.

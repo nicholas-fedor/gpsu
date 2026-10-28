@@ -29,9 +29,25 @@ The target receives events at or above it: info, warning, or critical.
 
 ### Send a test
 
-Select **Send test** to check the URL and its credentials.
+Select **Send test** to check the URL and its credentials before you save. The result shows under the buttons. The URL stays in its field.
+
+### Save
+
+Select **Save**. gpsu encrypts the URL and starts sending to the target.
 
 {{% /steps %}}
+
+## Tests
+
+| Test | Where | Sends to |
+| --- | --- | --- |
+| A URL not saved yet | **Send test** in **Add target** | The URL as typed. Nothing is saved. |
+| A new URL for a saved target | **Send test** in **Edit target** with a new URL | The new URL. The saved one stays until you select **Save**. |
+| A saved target | **Test** in its row, or **Send test** in **Edit target** with the URL left empty | The saved URL |
+
+- Each saved target allows one test every 10 seconds. Each admin allows one test of an unsaved URL every 10 seconds.
+- A test follows the [delivery rules](#delivery-rules). A URL they refuse isn't sent to.
+- The history lists each test. The audit log records who sent it, the target's name, and its host.
 
 > [!IMPORTANT]
 > Adding targets needs the [seal key](/configuration/seal/). gpsu encrypts each target's URL with it.

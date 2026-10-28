@@ -86,17 +86,20 @@ type Notifications interface {
 	//   - error: [notify.ErrInvalid], or a failed statement.
 	SavePolicy(ctx context.Context, actor string, policy notify.Policy) error
 
-	// Test sends a test to a target.
+	// Test sends a test to a target before or after it is saved.
 	//
 	// Parameters:
 	//   - ctx: cancellation and deadline.
 	//   - actor: the admin.
-	//   - id: the target.
+	//   - id: the saved target, or "" for a URL not saved yet.
+	//   - draft: the target as entered. Without a URL, the saved URL is
+	//     tested.
 	//
 	// Returns:
+	//   - string: where the test went without credentials.
 	//   - error: [notify.ErrNotFound], [notify.ErrTooSoon],
 	//     [notify.ErrInvalid], or the send's failure.
-	Test(ctx context.Context, actor, id string) error
+	Test(ctx context.Context, actor, id string, draft *notify.Draft) (string, error)
 
 	// Update changes a target.
 	//
@@ -162,6 +165,15 @@ type targetDraft struct {
 
 	// Enabled lets it receive events.
 	Enabled bool `json:"enabled"`
+}
+
+// testDraft is a target to test as an admin sends it.
+type testDraft struct {
+	// Name names it in the history and the audit log.
+	Name string `json:"name"`
+
+	// URL is its shoutrrr URL, or "" to test the saved URL.
+	URL string `json:"url"`
 }
 
 // historyPage is a page of the notification history.
@@ -305,16 +317,30 @@ func (s *API) listTargets(c fiber.Ctx) error {
 	return c.JSON(list)
 }
 
-// testTarget sends a test to a target.
+// testTarget sends a test to a target. POST /notifications/test tests a URL
+// before it is saved. POST /notifications/{id}/test tests a saved target. A
+// body with a URL tests that URL in place of the saved one.
 //
 // Parameters:
-//   - c: the request.
+//   - c: the request, with an optional body of a name and a URL.
 //
 // Returns:
-//   - error: as [notificationError] maps it, or a 502 for a send that
-//     failed.
+//   - error: a 400 for a body that does not read or a URL gpsu refuses, a
+//     404 for no such target, a 429 for a test too soon, or a 502 for a
+//     target that refused the test.
 func (s *API) testTarget(c fiber.Ctx) error {
-	err := s.deps.Notifications.Test(c.Context(), authz.CallerOf(c).User.Subject, c.Params("id"))
+	var body testDraft
+
+	if len(c.Body()) > 0 {
+		err := decodeStrict(c.Body(), &body)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "the body must be a name and a URL to test")
+		}
+	}
+
+	_, err := s.deps.Notifications.Test(c.Context(), authz.CallerOf(c).User.Subject, c.Params("id"), &notify.Draft{
+		URL: secret.Secret(body.URL), Name: body.Name, MinSeverity: notify.SeverityInfo, Enabled: true,
+	})
 
 	switch {
 	case err == nil:
@@ -363,6 +389,7 @@ func (s *API) registerNotifications(v1 fiber.Router) {
 	v1.Get("/notifications/policy", admin, s.getPolicy)
 	v1.Put("/notifications/policy", admin, interactive, s.putPolicy)
 	v1.Post("/notifications", admin, interactive, s.createTarget)
+	v1.Post("/notifications/test", admin, interactive, s.testTarget)
 	v1.Patch("/notifications/:id", admin, interactive, s.updateTarget)
 	v1.Delete("/notifications/:id", admin, interactive, s.deleteTarget)
 	v1.Post("/notifications/:id/test", admin, interactive, s.testTarget)

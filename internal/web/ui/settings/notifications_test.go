@@ -49,7 +49,9 @@ func TestNotificationsPage(t *testing.T) {
 	for _, part := range []string{
 		">Enter URL again<", "Disabled", "Enabled", `href="/settings/notifications?edit=t0"`,
 		`action="/settings/notifications/t0/test"`, `href="/older"`, "phone sent · team failed",
-		`popovertarget="reasons-n1"`, "Edit target · team", `formaction="/settings/notifications/t1/test"`,
+		`popovertarget="reasons-n1"`, "Edit target · team", `name="id" value="t1"`,
+		`formaction="/settings/notifications/test"`, `hx-post="/settings/notifications/test"`,
+		`hx-target="#test-result"`, `<div id="test-result" aria-live="polite"></div>`,
 		`name="minSeverity" value="critical" checked`, `name="_csrf" value="token"`,
 		"A scheduled backup fails", "Add target", `action="/settings/notifications/policy"`,
 		`name="private" value="on" checked`, `name="services" value="gotify" checked`,
@@ -63,6 +65,15 @@ func TestNotificationsPage(t *testing.T) {
 	} {
 		assert.NotContains(t, html, missing)
 	}
+}
+
+// TestTestResult covers a test's result. A sent test reads as good news. A
+// failed one reads as an error.
+func TestTestResult(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, `<p class="text-xs text-ok-text" role="status">Sent.</p>`, uitest.Render(t, TestResult(true, "Sent.")))
+	assert.Contains(t, uitest.Render(t, TestResult(false, "Failed.")), `class="text-xs text-critical-text"`)
 }
 
 // TestNotificationsPageStates covers a new target in the editor, the
@@ -80,7 +91,8 @@ func TestNotificationsPageStates(t *testing.T) {
 	assert.Contains(t, html, "The shoutrrr URL of the service to notify.")
 	assert.Contains(t, html, `role="alertdialog"`)
 	assert.Contains(t, html, `action="/settings/notifications/t1/delete"`)
-	assert.NotContains(t, html, "Send test")
+	assert.Contains(t, html, "Send test", "a typed URL can be tested before it is saved")
+	assert.NotContains(t, html, `name="id"`)
 
 	readOnly := notificationsView()
 	readOnly.Editor, readOnly.Editable = nil, false

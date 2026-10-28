@@ -74,7 +74,12 @@ func TestTargetRoutes(t *testing.T) {
 	targets.EXPECT().Update(mock.Anything, "admin", "t1", &notify.Draft{
 		URL: "", Name: "pager", MinSeverity: notify.SeverityCritical, Enabled: false,
 	}).Return(phoneView, nil).Once()
-	targets.EXPECT().Test(mock.Anything, "admin", "t1").Return(nil).Once()
+	targets.EXPECT().Test(mock.Anything, "admin", "t1", &notify.Draft{
+		URL: "", Name: "", MinSeverity: notify.SeverityInfo, Enabled: true,
+	}).Return("gotify://gotify.lan", nil).Once()
+	targets.EXPECT().Test(mock.Anything, "admin", "", &notify.Draft{
+		URL: "ntfy://ntfy.sh/alerts", Name: "team", MinSeverity: notify.SeverityInfo, Enabled: true,
+	}).Return("ntfy://ntfy.sh", nil).Once()
 	targets.EXPECT().Delete(mock.Anything, "admin", "t1").Return(nil).Once()
 
 	code, body := h.do(t, http.MethodGet, "/api/v1/notifications", "")
@@ -95,6 +100,12 @@ func TestTargetRoutes(t *testing.T) {
 	code, _ = h.do(t, http.MethodPost, "/api/v1/notifications/t1/test", "")
 	assert.Equal(t, http.StatusNoContent, code)
 
+	code, _ = h.do(t, http.MethodPost, "/api/v1/notifications/test", `{"name":"team","url":"ntfy://ntfy.sh/alerts"}`)
+	assert.Equal(t, http.StatusNoContent, code, "a URL is tested before it is saved")
+
+	code, _ = h.do(t, http.MethodPost, "/api/v1/notifications/test", `{"minSeverity":"info"}`)
+	assert.Equal(t, http.StatusBadRequest, code, "a test body holds only a name and a URL")
+
 	code, _ = h.do(t, http.MethodDelete, "/api/v1/notifications/t1", "")
 	assert.Equal(t, http.StatusNoContent, code)
 }
@@ -111,8 +122,9 @@ func TestTargetRoutesFail(t *testing.T) {
 		Return(notify.View{}, fmt.Errorf("%w: a name is required", notify.ErrInvalid)).Once()
 	targets.EXPECT().Update(mock.Anything, "admin", "gone", mock.Anything).Return(notify.View{}, notify.ErrNotFound).Once()
 	targets.EXPECT().Delete(mock.Anything, "admin", "t1").Return(errBroken).Once()
-	targets.EXPECT().Test(mock.Anything, "admin", "t1").Return(notify.ErrTooSoon).Once()
-	targets.EXPECT().Test(mock.Anything, "admin", "t1").Return(errors.New("server responded with 401")).Once()
+	targets.EXPECT().Test(mock.Anything, "admin", "t1", mock.Anything).Return("", notify.ErrTooSoon).Once()
+	targets.EXPECT().Test(mock.Anything, "admin", "t1", mock.Anything).
+		Return("", errors.New("server responded with 401")).Once()
 
 	valid := `{"name":"x","url":"","minSeverity":"info","enabled":true}`
 

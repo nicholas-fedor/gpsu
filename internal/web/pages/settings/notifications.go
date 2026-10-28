@@ -97,17 +97,20 @@ type Notifications interface {
 	//   - error: [notify.ErrInvalid], or a failed statement.
 	SavePolicy(ctx context.Context, actor string, policy notify.Policy) error
 
-	// Test sends a test to a target.
+	// Test sends a test to a target before or after it is saved.
 	//
 	// Parameters:
 	//   - ctx: cancellation and deadline.
 	//   - actor: the admin.
-	//   - id: the target.
+	//   - id: the saved target, or "" for a URL not saved yet.
+	//   - draft: the target as entered. Without a URL, the saved URL is
+	//     tested.
 	//
 	// Returns:
+	//   - string: where the test went without credentials.
 	//   - error: [notify.ErrNotFound], [notify.ErrTooSoon],
 	//     [notify.ErrInvalid], or the send's failure.
-	Test(ctx context.Context, actor, id string) error
+	Test(ctx context.Context, actor, id string, draft *notify.Draft) (string, error)
 
 	// Update changes a target.
 	//
@@ -357,31 +360,60 @@ func (s *Page) showNotifications(c fiber.Ctx) error {
 	return s.drawNotifications(c, fiber.StatusOK, notificationNotices[c.Query("done")], "", nil)
 }
 
-// testTarget sends a test to a target.
+// testTarget sends a test to a target. The editor sends what was typed. A
+// typed URL is tested before it is saved. Without one, the saved URL is
+// tested. htmx gets only the result. The editor then keeps what was typed.
+// Without htmx, the page is drawn again.
 //
 // Parameters:
-//   - c: the request.
+//   - c: the request, whose :id or id field names a saved target.
 //
 // Returns:
 //   - error: a 404 for a target that does not exist, or a failure to write
 //     or redirect.
 func (s *Page) testTarget(c fiber.Ctx) error {
-	err := s.deps.Notifications.Test(c.Context(), authz.CallerOf(c).User.Subject, c.Params("id"))
-
-	switch {
-	case err == nil:
-		return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/notifications?done=tested")
-	case errors.Is(err, notify.ErrNotFound):
-		return fiber.ErrNotFound
-	case errors.Is(err, notify.ErrTooSoon):
-		return s.drawNotifications(c, fiber.StatusTooManyRequests, "",
-			"Wait a few seconds before testing it again.", nil)
-	case errors.Is(err, notify.ErrInvalid):
-		return s.drawNotifications(c, fiber.StatusBadRequest, "", sentence(err, notify.ErrInvalid), nil)
-	default:
-		return s.drawNotifications(c, fiber.StatusBadGateway, "",
-			"Test notification failed. The service replied: "+err.Error()+".", nil)
+	id := c.Params("id")
+	if id == "" {
+		id = c.FormValue("id")
 	}
+
+	// A test needs no severity. A form without one still tests.
+	draft, _ := draftOf(c)
+
+	shown, err := s.deps.Notifications.Test(c.Context(), authz.CallerOf(c).User.Subject, id, &draft)
+	if errors.Is(err, notify.ErrNotFound) {
+		return fiber.ErrNotFound
+	}
+
+	status, text := testOutcome(shown, err)
+
+	if c.Get("HX-Request") == "true" {
+		c.Status(status)
+		c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+
+		renderErr := settingsUI.TestResult(err == nil, text).Render(c.Context(), c.Response().BodyWriter())
+		if renderErr != nil {
+			return fmt.Errorf("write the test result: %w", renderErr)
+		}
+
+		return nil
+	}
+
+	var editing *settingsUI.Editor
+
+	if c.Request().PostArgs().Has("name") {
+		editing = editorOf(id, &draft, id != "")
+	}
+
+	if err == nil && editing == nil {
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/notifications?done=tested")
+	}
+
+	if err == nil {
+		return s.drawNotifications(c, status, text, "", editing)
+	}
+
+	return s.drawNotifications(c, status, "", text, editing)
 }
 
 // updateTarget changes a target from the form.
@@ -626,6 +658,28 @@ func targetProblem(err error) (string, error) {
 		return "Targets can't change without gpsu's seal key.", nil
 	default:
 		return "", fmt.Errorf("notification target: %w", err)
+	}
+}
+
+// testOutcome says what became of a test.
+//
+// Parameters:
+//   - shown: where the test went without credentials.
+//   - err: why it failed, or nil.
+//
+// Returns:
+//   - int: the response's status code.
+//   - string: the sentence for the page.
+func testOutcome(shown string, err error) (int, string) {
+	switch {
+	case err == nil:
+		return fiber.StatusOK, "Test notification sent to " + shown + ". Check that it arrived."
+	case errors.Is(err, notify.ErrTooSoon):
+		return fiber.StatusTooManyRequests, "Wait a few seconds before testing it again."
+	case errors.Is(err, notify.ErrInvalid):
+		return fiber.StatusBadRequest, sentence(err, notify.ErrInvalid)
+	default:
+		return fiber.StatusBadGateway, "Test notification failed. The service replied: " + err.Error() + "."
 	}
 }
 

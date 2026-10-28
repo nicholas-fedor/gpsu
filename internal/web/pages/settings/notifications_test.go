@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -279,19 +282,23 @@ func TestDeleteTarget(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/notifications/t2/delete", url.Values{}).Status)
 }
 
-// TestTestTarget covers sending a test and each way it fails: no such target,
-// too soon, a URL to enter again, and a target that refuses.
+// TestTestTarget covers testing a saved target from its row and each way it
+// fails: no such target, too soon, a URL to enter again, and a target that
+// refuses.
 func TestTestTarget(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
 	expectPage(h, true)
-	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(nil).Once()
-	h.notifications.EXPECT().Test(mock.Anything, "admin", "gone").Return(notify.ErrNotFound).Once()
-	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(notify.ErrTooSoon).Once()
-	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").
-		Return(fmt.Errorf("%w: enter the URL again, since no key opens it", notify.ErrInvalid)).Once()
-	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1").Return(errors.New("server responded with 401")).Once()
+
+	saved := &notify.Draft{URL: "", Name: "", MinSeverity: 0, Enabled: false}
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).Return("ntfy://ntfy.sh", nil).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "gone", saved).Return("", notify.ErrNotFound).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).Return("", notify.ErrTooSoon).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
+		Return("", fmt.Errorf("%w: enter the URL again, since no key opens it", notify.ErrInvalid)).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
+		Return("", errors.New("server responded with 401")).Once()
 
 	reply := h.page.Post(t, "/settings/notifications/t1/test", url.Values{})
 	assert.Equal(t, "/settings/notifications?done=tested", reply.Header.Get("Location"))
@@ -309,4 +316,54 @@ func TestTestTarget(t *testing.T) {
 		assert.Equal(t, want.status, reply.Status)
 		assert.Contains(t, reply.Body, want.text)
 	}
+}
+
+// TestTestTypedTarget covers the editor's Send test. htmx gets only the
+// result. A typed URL is tested before it is saved. An existing target
+// sends its ID. Without htmx, the page is drawn again with the editor as it
+// was typed. The URL is never sent back.
+func TestTestTypedTarget(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	expectPage(h, true)
+
+	typed := &notify.Draft{
+		URL: "gotify://gotify.lan/Aabcdefghijklmn", Name: "phone", MinSeverity: notify.SeverityWarning, Enabled: true,
+	}
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "", typed).Return("gotify://gotify.lan", nil).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", mock.Anything).
+		Return("", errors.New("server responded with 401")).Once()
+	h.notifications.EXPECT().Test(mock.Anything, "admin", "", typed).Return("gotify://gotify.lan", nil).Once()
+
+	form := url.Values{
+		"name": {"phone"}, "url": {"gotify://gotify.lan/Aabcdefghijklmn"}, "minSeverity": {"warning"},
+		"enabled": {"on"},
+	}
+
+	send := func(values url.Values) pagetest.Reply {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/settings/notifications/test",
+			strings.NewReader(values.Encode()))
+		request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationForm)
+		request.Header.Set("Hx-Request", "true")
+
+		return h.page.Send(t, request)
+	}
+
+	reply := send(form)
+	assert.Equal(t, http.StatusOK, reply.Status)
+	assert.Equal(t, `<p class="text-xs text-ok-text" role="status">`+
+		`Test notification sent to gotify://gotify.lan. Check that it arrived.</p>`, reply.Body)
+
+	existing := url.Values{"id": {"t1"}, "name": {"team"}, "url": {""}, "minSeverity": {"critical"}}
+	reply = send(existing)
+	assert.Equal(t, http.StatusBadGateway, reply.Status)
+	assert.Contains(t, reply.Body, `class="text-xs text-critical-text"`)
+	assert.Contains(t, reply.Body, "Test notification failed. The service replied: server responded with 401.")
+
+	reply = h.page.Post(t, "/settings/notifications/test", form)
+	assert.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "Test notification sent to gotify://gotify.lan.")
+	assert.Contains(t, reply.Body, `name="name" value="phone"`, "the editor keeps the name")
+	assert.NotContains(t, reply.Body, "Aabcdefghijklmn", "the URL is never sent back")
 }

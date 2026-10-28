@@ -199,7 +199,8 @@ Admins manage notification targets under `/api/v1/notifications`. Each target is
 | `POST /api/v1/notifications` | Adds a target |
 | `PATCH /api/v1/notifications/{id}` | Changes a target. An empty `url` keeps the current one. |
 | `DELETE /api/v1/notifications/{id}` | Removes a target |
-| `POST /api/v1/notifications/{id}/test` | Sends a test notification. Each target allows one test every 10 seconds. |
+| `POST /api/v1/notifications/test` | Sends a test notification to a URL before it's saved. The body is `{"name": "phone", "url": "<Shoutrrr URL>"}`. |
+| `POST /api/v1/notifications/{id}/test` | Sends a test notification to a saved target. A body with a `url` tests that URL in place of the saved one. |
 | `GET /api/v1/notifications/history` | Lists sent notifications, newest first |
 | `GET /api/v1/notifications/policy` | Reads the delivery rules |
 | `PUT /api/v1/notifications/policy` | Replaces the delivery rules |
@@ -209,6 +210,15 @@ A target looks like this:
 ```json
 {"name": "phone", "url": "<Shoutrrr URL>", "minSeverity": "warning", "enabled": true}
 ```
+
+A test answers with:
+
+| Status | Meaning |
+| --- | --- |
+| `204` | The target accepted the test. |
+| `400` | The URL is missing, doesn't read, or breaks the delivery rules. |
+| `429` | The test came within 10 seconds of the last one. Each saved target and each admin's unsaved URLs count apart. |
+| `502` | The target refused the test. The body says why. It never holds the URL. |
 
 The delivery rules look like this. Leave `services` out to allow every service.
 

@@ -396,7 +396,7 @@ func TestManagerLoad(t *testing.T) {
 	assert.False(t, view.NeedsURL)
 }
 
-// TestManagerTest covers a test from the web UI. It reaches the target at
+// TestManagerTest covers a test of a saved target. It reaches the target at
 // once. A second test within ten seconds is refused. Each test is audited.
 func TestManagerTest(t *testing.T) {
 	t.Parallel()
@@ -407,17 +407,68 @@ func TestManagerTest(t *testing.T) {
 		&Draft{URL: fix.url, Name: "team", MinSeverity: SeverityCritical, Enabled: true})
 	require.NoError(t, err)
 
-	require.NoError(t, fix.manager.Test(t.Context(), "sam", view.ID))
+	shown, err := fix.manager.Test(t.Context(), "sam", view.ID, &Draft{})
+	require.NoError(t, err)
+	assert.Equal(t, "gotify://127.0.0.1", shown)
 	require.Len(t, fix.gotify.received(), 1)
 	assert.Equal(t, "gpsu test notification", fix.gotify.received()[0].Title)
 
-	require.ErrorIs(t, fix.manager.Test(t.Context(), "sam", view.ID), ErrTooSoon)
+	_, err = fix.manager.Test(t.Context(), "sam", view.ID, &Draft{})
+	require.ErrorIs(t, err, ErrTooSoon)
 
 	fix.now = fix.now.Add(testEvery)
-	require.NoError(t, fix.manager.Test(t.Context(), "sam", view.ID))
-	require.ErrorIs(t, fix.manager.Test(t.Context(), "sam", "missing"), ErrNotFound)
+	_, err = fix.manager.Test(t.Context(), "sam", view.ID, &Draft{})
+	require.NoError(t, err)
+
+	_, err = fix.manager.Test(t.Context(), "sam", "missing", &Draft{})
+	require.ErrorIs(t, err, ErrNotFound)
 
 	assert.Contains(t, fix.store.audits, "notify-target-tested: team (gotify://127.0.0.1)")
+}
+
+// TestManagerTestDraft covers a test of a URL before it is saved. A new URL
+// reaches its target without a key and stores nothing. A new URL for a saved
+// target is tested in place of the saved one. Each actor has an allowance
+// of their own for unsaved URLs. A missing or refused URL is refused before
+// it spends the allowance.
+func TestManagerTestDraft(t *testing.T) {
+	t.Parallel()
+
+	fix := newManaged(t, nil)
+
+	for name, draft := range map[string]Draft{
+		"no URL":      {URL: "", Name: "phone"},
+		"refused URL": {URL: "nosuch://x", Name: "phone"},
+	} {
+		_, err := fix.manager.Test(t.Context(), "sam", "", &draft)
+		require.ErrorIs(t, err, ErrInvalid, name)
+	}
+
+	shown, err := fix.manager.Test(t.Context(), "sam", "", &Draft{URL: fix.url, Name: " phone "})
+	require.NoError(t, err)
+	assert.Equal(t, "gotify://127.0.0.1", shown)
+	require.Len(t, fix.gotify.received(), 1)
+	assert.Empty(t, fix.store.rows, "nothing is stored")
+	assert.Contains(t, fix.store.audits, "notify-target-tested: phone (gotify://127.0.0.1)")
+
+	_, err = fix.manager.Test(t.Context(), "sam", "", &Draft{URL: fix.url, Name: ""})
+	require.ErrorIs(t, err, ErrTooSoon)
+
+	_, err = fix.manager.Test(t.Context(), "alex", "", &Draft{URL: fix.url, Name: ""})
+	require.NoError(t, err, "another actor has an allowance of their own")
+	assert.Contains(t, fix.store.audits, "notify-target-tested: unsaved target (gotify://127.0.0.1)")
+
+	keyed := newManaged(t, seal.NewKeyring(testKey(t, "k")))
+
+	view, err := keyed.manager.Create(t.Context(), "sam",
+		&Draft{URL: "gotify://203.0.113.9/Aabcdefghijklmn", Name: "team", MinSeverity: SeverityInfo, Enabled: false})
+	require.NoError(t, err)
+
+	shown, err = keyed.manager.Test(t.Context(), "sam", view.ID, &Draft{URL: keyed.url, Name: ""})
+	require.NoError(t, err)
+	assert.Equal(t, "gotify://127.0.0.1", shown, "the typed URL is tested in place of the saved one")
+	assert.Len(t, keyed.gotify.received(), 1)
+	assert.Contains(t, keyed.store.audits, "notify-target-tested: team (gotify://127.0.0.1)")
 }
 
 // TestManagerPolicy covers where targets may send. Before an admin sets it,

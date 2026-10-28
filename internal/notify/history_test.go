@@ -143,7 +143,8 @@ func TestHistoryTest(t *testing.T) {
 	view, err := fix.manager.Create(t.Context(), "sam",
 		&Draft{URL: fix.url, Name: "phone", MinSeverity: SeverityInfo, Enabled: true})
 	require.NoError(t, err)
-	require.NoError(t, fix.manager.Test(t.Context(), "sam", view.ID))
+	_, err = fix.manager.Test(t.Context(), "sam", view.ID, &Draft{})
+	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
