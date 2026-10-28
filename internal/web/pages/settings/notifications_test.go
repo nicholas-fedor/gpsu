@@ -298,7 +298,7 @@ func TestTestTarget(t *testing.T) {
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
 		Return("", fmt.Errorf("%w: enter the URL again, since no key opens it", notify.ErrInvalid)).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", saved).
-		Return("", errors.New("server responded with 401")).Once()
+		Return("", errors.New("the service replied: server responded with 401")).Once()
 
 	reply := h.page.Post(t, "/settings/notifications/t1/test", url.Values{})
 	assert.Equal(t, "/settings/notifications?done=tested", reply.Header.Get("Location"))
@@ -333,7 +333,7 @@ func TestTestTypedTarget(t *testing.T) {
 	}
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "", typed).Return("gotify://gotify.lan", nil).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "t1", mock.Anything).
-		Return("", errors.New("server responded with 401")).Once()
+		Return("", errors.New("the service replied: server responded with 401")).Once()
 	h.notifications.EXPECT().Test(mock.Anything, "admin", "", typed).Return("gotify://gotify.lan", nil).Once()
 
 	form := url.Values{

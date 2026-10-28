@@ -169,7 +169,7 @@ func newSender(target Target, policy Policy) (*sender, error) {
 //   - event: the event.
 //
 // Returns:
-//   - error: the send's failure. It never holds the target's URL.
+//   - error: the send's failure in plain words. It never holds the target's URL.
 func (s *sender) send(ctx context.Context, event *Event) error {
 	params := types.Params{}
 	params.SetTitle(event.Title)
@@ -187,7 +187,12 @@ func (s *sender) send(ctx context.Context, event *Event) error {
 	default:
 	}
 
-	return errors.Join(s.router.SendContext(ctx, event.Message, &params)...)
+	err := errors.Join(s.router.SendContext(ctx, event.Message, &params)...)
+	if err != nil {
+		return failed(err)
+	}
+
+	return nil
 }
 
 // gotifyExtras returns Gotify's message extras. They ask for plain text and a
@@ -303,7 +308,7 @@ func checkAddress(address string, policy Policy) error {
 	case ip.IsLoopback(), ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(), ip.IsMulticast(), ip.IsUnspecified():
 		return fmt.Errorf("%w: %s", ErrRefusedAddress, ip)
 	case ip.IsPrivate() && !policy.AllowPrivate:
-		return fmt.Errorf("%w: %s is private", ErrRefusedAddress, ip)
+		return fmt.Errorf("%w: %s", errPrivateAddress, ip)
 	default:
 		return nil
 	}

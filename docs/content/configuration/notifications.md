@@ -47,6 +47,7 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 
 - Each saved target allows one test every 10 seconds. Each admin allows one test of an unsaved URL every 10 seconds.
 - A test follows the [delivery rules](#delivery-rules). A URL they refuse isn't sent to.
+- A failed test says why in plain words. The history shows the same reason for each failed notification.
 - The history lists each test. The audit log records who sent it, the target's name, and its host.
 
 > [!IMPORTANT]

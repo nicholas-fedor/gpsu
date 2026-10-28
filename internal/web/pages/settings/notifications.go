@@ -679,7 +679,7 @@ func testOutcome(shown string, err error) (int, string) {
 	case errors.Is(err, notify.ErrInvalid):
 		return fiber.StatusBadRequest, sentence(err, notify.ErrInvalid)
 	default:
-		return fiber.StatusBadGateway, "Test notification failed. The service replied: " + err.Error() + "."
+		return fiber.StatusBadGateway, "Test notification failed. " + titled(err.Error()) + "."
 	}
 }
 
