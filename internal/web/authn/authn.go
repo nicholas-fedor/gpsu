@@ -300,7 +300,7 @@ func New(deps Deps) *Authn {
 	// reads them at each request.
 	sessions, sessionStore := session.NewWithStore(session.Config{
 		Storage:         deps.Sessions,
-		Next:            hasAuthorization,
+		Next:            hasBearer,
 		Extractor:       extractors.FromCookie(sessionCookie),
 		CookieSecure:    secure,
 		CookieHTTPOnly:  true,
@@ -312,7 +312,7 @@ func New(deps Deps) *Authn {
 
 	forgery := csrf.New(csrf.Config{
 		Session:        sessionStore,
-		Next:           hasAuthorization,
+		Next:           hasBearer,
 		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(ui.CSRFField)),
 		CookieSecure:   secure,
 		CookieHTTPOnly: true,
@@ -346,7 +346,7 @@ func (s *Authn) Forgery() fiber.Handler {
 //   - router: where the routes go, such as /auth.
 func (s *Authn) Register(router fiber.Router) {
 	router.Get("/cli", s.cli)
-	router.Use(s.sessions, s.forgery)
+	router.Use(refuseBearer, s.sessions, s.forgery)
 
 	limited := limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow})
 

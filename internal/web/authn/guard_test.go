@@ -5,6 +5,7 @@ package authn
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,10 +59,50 @@ func TestBearer(t *testing.T) {
 
 	fix.signIn(t, "/", "admins")
 
-	for _, header := range []string{"Bearer forged", "Basic dXNlcjpwYXNz", "Bearer"} {
+	for _, header := range []string{"Bearer forged", "bearer forged", "Bearer"} {
 		status, _ = fix.me(t, http.Header{"Authorization": {header}})
 		assert.Equal(t, http.StatusUnauthorized, status, "%s does not fall back to the session", header)
 	}
+}
+
+// TestBehindBasicAuth covers a browser behind a proxy that asks for basic
+// authentication. The browser resends those credentials with every request.
+// They are no token. The pages and the API still use the browser's session.
+// A change still needs the session's CSRF token.
+func TestBehindBasicAuth(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	fix.signIn(t, "/", "viewers")
+
+	basic := http.Header{"Authorization": {"Basic dXNlcjpwYXNz"}}
+
+	response, _ := fix.do(t, http.MethodGet, "/page", basic, nil)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+
+	status, caller := fix.me(t, basic)
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, users.ViaBrowser, caller.Via)
+
+	response, _ = fix.do(t, http.MethodPost, "/page", basic, url.Values{})
+	assert.Equal(t, http.StatusForbidden, response.StatusCode, "a change without the CSRF token is refused")
+}
+
+// TestBearerOnBrowserRoutes covers a bearer token sent to a page or to a
+// sign-in route. Only the API reads tokens. The request is refused and says
+// so.
+func TestBearerOnBrowserRoutes(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	token := fix.bearer(t, "web-user", "viewers")
+
+	response, body := fix.do(t, http.MethodGet, "/page", token, nil)
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+	assert.Contains(t, body, "tokens work only with the API")
+
+	response, _ = fix.do(t, http.MethodGet, "/auth/login", token, nil)
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
 }
 
 // TestPersonalToken covers a personal API token. It has its owner's role. It

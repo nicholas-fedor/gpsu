@@ -234,6 +234,7 @@ func newFixtureLocal(
 	app.Get("/api/me", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate, answer)
 	app.Post("/api/change", signIn.Sessions(), signIn.Forgery(), signIn.Authenticate, answer)
 	app.Get("/page", signIn.Sessions(), signIn.Forgery(), signIn.SignedIn, answer)
+	app.Post("/page", signIn.Sessions(), signIn.Forgery(), signIn.SignedIn, answer)
 
 	return &fixture{
 		app: app, provider: provider, live: live, store: database, users: service, cookies: make(map[string]string),

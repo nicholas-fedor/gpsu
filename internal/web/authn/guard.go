@@ -41,6 +41,11 @@ var (
 	// errSignedOut is a request without a valid session or token.
 	errSignedOut = fiber.NewError(fiber.StatusUnauthorized, "sign in first")
 
+	// errBrowserOnly is a bearer token on a page or a sign-in route. Only the
+	// API reads tokens.
+	errBrowserOnly = fiber.NewError(fiber.StatusUnauthorized,
+		"tokens work only with the API under /api/v1. Sign in with a browser for the pages")
+
 	// errBadToken is a token or callback that did not verify.
 	errBadToken = fiber.NewError(fiber.StatusUnauthorized, "not authenticated")
 
@@ -58,10 +63,11 @@ var (
 	errUnavailable = fiber.NewError(fiber.StatusServiceUnavailable, "identity provider unavailable")
 )
 
-// Authenticate finds the request's user. It uses the token when there is an
-// Authorization header. Otherwise it uses the session. A failed token is
-// never retried with the session. Either way, the user's record decides
-// whether they get in.
+// Authenticate finds the request's user. It uses the token when there is a
+// bearer token. Otherwise it uses the session, even with other credentials
+// such as a proxy's basic authentication. A failed token is never retried
+// with the session. Either way, the user's record decides whether they get
+// in.
 //
 // Parameters:
 //   - c: the request.
@@ -69,9 +75,8 @@ var (
 // Returns:
 //   - error: a 401, 403, or 503 for a request without a valid user.
 func (s *Authn) Authenticate(c fiber.Ctx) error {
-	header := c.Get(fiber.HeaderAuthorization)
-	if header != "" {
-		caller, err := s.bearer(c, header)
+	if hasBearer(c) {
+		caller, err := s.bearer(c, c.Get(fiber.HeaderAuthorization))
 		if err != nil {
 			return err
 		}
@@ -156,9 +161,13 @@ func (s *Authn) bearer(c fiber.Ctx, header string) (users.Caller, error) {
 //   - c: the request.
 //
 // Returns:
-//   - error: a 401 for a signed-out request htmx made, a 403 for a user
-//     without access, or a failed query.
+//   - error: a 401 for a bearer token or for a signed-out request htmx made,
+//     a 403 for a user without access, or a failed query.
 func (s *Authn) SignedIn(c fiber.Ctx) error {
+	if hasBearer(c) {
+		return errBrowserOnly
+	}
+
 	loginID := sessionString(session.FromContext(c), keyLoginID)
 	if loginID == "" {
 		return signInFirst(c)
@@ -275,14 +284,34 @@ func clientOf(c fiber.Ctx) users.Client {
 	return users.Client{UserAgent: agent, Address: c.IP()}
 }
 
-// hasAuthorization reports a request carrying an Authorization header. Such a
-// request is judged by its token alone. It needs no session or CSRF token.
+// hasBearer reports a request carrying a bearer token. Such a request is
+// judged by its token alone. It needs no session or CSRF token. A browser
+// never sends a bearer token on its own. It does resend credentials such as
+// a proxy's basic authentication, so those still need the session and its
+// CSRF token.
 //
 // Parameters:
 //   - c: the request.
 //
 // Returns:
-//   - bool: true when the header is present.
-func hasAuthorization(c fiber.Ctx) bool {
-	return c.Get(fiber.HeaderAuthorization) != ""
+//   - bool: true when the Authorization header names the bearer scheme.
+func hasBearer(c fiber.Ctx) bool {
+	scheme, _, _ := strings.Cut(strings.TrimSpace(c.Get(fiber.HeaderAuthorization)), " ")
+
+	return strings.EqualFold(scheme, strings.TrimSpace(bearerScheme))
+}
+
+// refuseBearer refuses a bearer token on a route that serves browsers.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a 401 for a bearer token, or what the route returns.
+func refuseBearer(c fiber.Ctx) error {
+	if hasBearer(c) {
+		return errBrowserOnly
+	}
+
+	return c.Next()
 }
