@@ -252,6 +252,39 @@ func TestReadsFail(t *testing.T) {
 	assert.Equal(t, []string{"Reading the servers failed"}, log.logged())
 }
 
+// TestListAfterFailedRead covers a change whose list could not be read
+// again. The failure is logged. The list then reads the store until the next
+// change.
+func TestListAfterFailedRead(t *testing.T) {
+	t.Parallel()
+
+	database := mocks.NewMockStore(t)
+	database.EXPECT().CreateServer(mock.Anything, mock.Anything).Return(nil).Once()
+	database.EXPECT().Audit(mock.Anything, mock.Anything).Return(nil).Once()
+	database.EXPECT().Servers(mock.Anything).Return(nil, errBroken).Once()
+	database.EXPECT().Servers(mock.Anything).Return([]store.Server{{Name: "r730xd", Settings: "{}"}}, nil).Twice()
+
+	running := mocks.NewMockFleet(t)
+	running.EXPECT().Add(mock.Anything).Return(nil).Once()
+	running.EXPECT().Controller(mock.Anything).Return(nil, false).Maybe()
+
+	log := &warnings{}
+	service := New(Config{
+		Store: database, Fleet: running, Keys: keyring(t, "a"), Secrets: nil, Log: log, Now: time.Now, Passive: false,
+	})
+
+	_, err := service.Create(t.Context(), admin, &Change{Password: "calvin", Settings: settings("r730xd")})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Reading the servers failed"}, log.logged())
+
+	for range 2 {
+		servers, listErr := service.List(t.Context())
+		require.NoError(t, listErr)
+		require.Len(t, servers, 1)
+		assert.True(t, servers[0].Running)
+	}
+}
+
 // TestLoadLeavesOutBrokenServers covers servers that cannot start. Each is
 // logged. The others still start. A password no key opens stays as it is.
 func TestLoadLeavesOutBrokenServers(t *testing.T) {

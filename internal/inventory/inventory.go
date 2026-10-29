@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
@@ -182,6 +183,11 @@ type Config struct {
 
 // Service keeps the servers gpsu controls.
 type Service struct {
+	// listed holds the stored servers as read after the last change, in name
+	// order. It is nil before the first load and after a failed read. List
+	// then reads the store.
+	listed atomic.Pointer[[]listing]
+
 	// started holds how each server's last start went. A server it lacks has
 	// not started.
 	started map[string]launch
@@ -194,6 +200,15 @@ type Service struct {
 
 	// startedMu guards started.
 	startedMu sync.Mutex
+}
+
+// listing is a stored server as the list keeps it.
+type listing struct {
+	// unreadable is why its stored settings don't read, or nil.
+	unreadable error
+
+	// server is what was read of it. Its state is not filled in.
+	server Server
 }
 
 // launch is how a server's last start went.
@@ -336,7 +351,10 @@ var (
 // Returns:
 //   - *Service: the service.
 func New(cfg Config) *Service {
-	return &Service{cfg: cfg, started: map[string]launch{}, mu: sync.Mutex{}, startedMu: sync.Mutex{}}
+	return &Service{
+		listed: atomic.Pointer[[]listing]{}, cfg: cfg, started: map[string]launch{}, mu: sync.Mutex{},
+		startedMu: sync.Mutex{},
+	}
 }
 
 // Get returns one server.
@@ -358,27 +376,39 @@ func (s *Service) Get(ctx context.Context, name string) (Server, error) {
 		return Server{}, fmt.Errorf("inventory: %w", err)
 	}
 
-	return s.stateOf(&row), nil
+	read := listingOf(&row)
+
+	return s.stateOf(&read), nil
 }
 
-// List returns every server sorted by name.
+// List returns every server sorted by name. It reads the servers the service
+// keeps since the last change. It reads the store only before they first
+// load or after a failed read. The servers share their settings' pointers
+// with what the service keeps. Callers must not change what they reach.
 //
 // Parameters:
 //   - ctx: cancellation.
 //
 // Returns:
 //   - []Server: the servers.
-//   - error: a failed query or a stored server that does not read.
+//   - error: a failed query.
 func (s *Service) List(ctx context.Context) ([]Server, error) {
-	rows, err := s.cfg.Store.Servers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("inventory: %w", err)
+	listed := s.listed.Load()
+	if listed == nil {
+		rows, err := s.cfg.Store.Servers(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("inventory: %w", err)
+		}
+
+		read := listingsOf(rows)
+
+		listed = &read
 	}
 
-	servers := make([]Server, 0, len(rows))
+	servers := make([]Server, 0, len(*listed))
 
-	for i := range rows {
-		servers = append(servers, s.stateOf(&rows[i]))
+	for i := range *listed {
+		servers = append(servers, s.stateOf(&(*listed)[i]))
 	}
 
 	return servers, nil
@@ -401,6 +431,8 @@ func (s *Service) Load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("inventory: %w", err)
 	}
+
+	defer s.keep(rows)
 
 	for i := range rows {
 		err = s.reseal(ctx, &rows[i])
@@ -429,6 +461,15 @@ func (s *Service) SealKey() string {
 	return s.cfg.Keys.Current()
 }
 
+// keep makes stored servers what List shows.
+//
+// Parameters:
+//   - rows: the stored servers in name order.
+func (s *Service) keep(rows []store.Server) {
+	read := listingsOf(rows)
+	s.listed.Store(&read)
+}
+
 // noteStart notes how a server's start went.
 //
 // Parameters:
@@ -444,6 +485,24 @@ func (s *Service) noteStart(row *store.Server, err error) error {
 	s.started[row.Name] = launch{failure: err, row: *row}
 
 	return err
+}
+
+// relist reads the stored servers into what List shows. Each change calls it
+// before it lets the next change start. A failed read is logged. List then
+// reads the store until the next change.
+//
+// Parameters:
+//   - ctx: the change's context. Its end does not stop the read.
+func (s *Service) relist(ctx context.Context) {
+	rows, err := s.cfg.Store.Servers(context.WithoutCancel(ctx))
+	if err != nil {
+		s.cfg.Log.Warn(ctx, "Reading the servers failed", keyError, err)
+		s.listed.Store(nil)
+
+		return
+	}
+
+	s.keep(rows)
 }
 
 // spec resolves a stored server into what the fleet runs. Its password
@@ -494,31 +553,21 @@ func (s *Service) start(row *store.Server) error {
 	return s.noteStart(row, err)
 }
 
-// stateOf reads a stored server with whether it runs. A server whose
-// settings don't read still shows by its name with why. An admin can then
-// see it and fix or remove it.
+// stateOf adds whether a stored server runs to what was read of it. A server
+// whose settings don't read says why.
 //
 // Parameters:
-//   - row: the stored server.
+//   - read: the stored server as read.
 //
 // Returns:
 //   - Server: the server.
-func (s *Service) stateOf(row *store.Server) Server {
-	server, err := serverOf(row)
-	if err != nil {
-		var named config.Server
-
-		named.Name = row.Name
-		server = Server{
-			Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-			Settings: named, Problem: "", Sealed: row.SealedPassword != nil, Running: false, PCIeCooling: nil,
-		}
-	}
+func (s *Service) stateOf(read *listing) Server {
+	server := read.server
 
 	s.withState(&server)
 
-	if err != nil {
-		server.Problem = problemOf(err)
+	if read.unreadable != nil {
+		server.Problem = problemOf(read.unreadable)
 	}
 
 	return server
@@ -575,6 +624,47 @@ func (s *Service) withState(server *Server) {
 	if controller, running := s.cfg.Fleet.Controller(server.Settings.Name); running && server.Running {
 		server.PCIeCooling = controller.PCIeCooling()
 	}
+}
+
+// listingOf reads a stored server for the list. A server whose settings don't
+// read still shows by its name. An admin can then see it and fix or remove
+// it.
+//
+// Parameters:
+//   - row: the stored server.
+//
+// Returns:
+//   - listing: the server as read.
+func listingOf(row *store.Server) listing {
+	server, err := serverOf(row)
+	if err != nil {
+		var named config.Server
+
+		named.Name = row.Name
+		server = Server{
+			Created: row.Created, Updated: row.Updated, CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+			Settings: named, Problem: "", Sealed: row.SealedPassword != nil, Running: false, PCIeCooling: nil,
+		}
+	}
+
+	return listing{unreadable: err, server: server}
+}
+
+// listingsOf reads stored servers for the list in their order.
+//
+// Parameters:
+//   - rows: the stored servers.
+//
+// Returns:
+//   - []listing: the servers as read.
+func listingsOf(rows []store.Server) []listing {
+	read := make([]listing, 0, len(rows))
+
+	for i := range rows {
+		read = append(read, listingOf(&rows[i]))
+	}
+
+	return read
 }
 
 // problemOf says why a server did not start in words the list of servers

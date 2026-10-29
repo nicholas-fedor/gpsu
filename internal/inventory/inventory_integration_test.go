@@ -5,6 +5,7 @@ package inventory_test
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -46,10 +47,14 @@ type recordingFleet struct {
 	// specs are the running servers by name.
 	specs map[string]*fleet.Spec
 
+	// controllers are the running servers' controllers by name. Each is made
+	// on its first use and kept until its server changes or leaves.
+	controllers map[string]*control.Controller
+
 	// calls lists "add name", "replace name", and "remove name" in order.
 	calls []string
 
-	// mu guards specs and calls.
+	// mu guards specs, controllers, and calls.
 	mu sync.Mutex
 }
 
@@ -98,6 +103,7 @@ func (f *recordingFleet) Replace(spec *fleet.Spec) error {
 	}
 
 	f.specs[spec.Control.Name] = spec
+	delete(f.controllers, spec.Control.Name)
 	f.calls = append(f.calls, "replace "+spec.Control.Name)
 
 	return nil
@@ -119,6 +125,7 @@ func (f *recordingFleet) Remove(name string) error {
 	}
 
 	delete(f.specs, name)
+	delete(f.controllers, name)
 	f.calls = append(f.calls, "remove "+name)
 
 	return nil
@@ -135,8 +142,8 @@ func (f *recordingFleet) Names() []string {
 	return slices.Sorted(maps.Keys(f.specs))
 }
 
-// Controller returns a controller for a running server that has ticked
-// once on a fake R730xd BMC.
+// Controller returns a running server's controller. Its first use makes it
+// and ticks it once on a fake R730xd BMC.
 //
 // Parameters:
 //   - name: the server's name.
@@ -146,14 +153,20 @@ func (f *recordingFleet) Names() []string {
 //   - bool: false for a server it does not run.
 func (f *recordingFleet) Controller(name string) (*control.Controller, bool) {
 	f.mu.Lock()
-	spec, ok := f.specs[name]
-	f.mu.Unlock()
+	defer f.mu.Unlock()
 
+	if controller, ok := f.controllers[name]; ok {
+		return controller, true
+	}
+
+	spec, ok := f.specs[name]
 	if !ok {
 		return nil, false
 	}
 
-	session, _ := f.Session(name)
+	session := bmc{Server: fakebmc.New(fakebmc.Config{
+		Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(),
+	})}
 
 	controller, err := control.New(&spec.Control, session, logger{}, discard{})
 	if err != nil {
@@ -161,6 +174,7 @@ func (f *recordingFleet) Controller(name string) (*control.Controller, bool) {
 	}
 
 	controller.Tick(context.Background())
+	f.controllers[name] = controller
 
 	return controller, true
 }
@@ -227,16 +241,16 @@ type harness struct {
 // keyOf derives a seal key from repeated characters.
 //
 // Parameters:
-//   - t: the test.
+//   - tb: the test or benchmark.
 //   - character: the character repeated into the key.
 //
 // Returns:
 //   - *seal.Key: the key.
-func keyOf(t *testing.T, character string) *seal.Key {
-	t.Helper()
+func keyOf(tb testing.TB, character string) *seal.Key {
+	tb.Helper()
 
 	key, err := seal.NewKey(secret.Secret(strings.Repeat(character, 32)))
-	require.NoError(t, err)
+	require.NoError(tb, err)
 
 	return key
 }
@@ -244,17 +258,17 @@ func keyOf(t *testing.T, character string) *seal.Key {
 // newHarness returns an inventory over a fresh SQLite database.
 //
 // Parameters:
-//   - t: the test.
+//   - tb: the test or benchmark.
 //   - keys: seal the passwords, or nil for none.
 //
 // Returns:
 //   - *harness: the inventory.
-func newHarness(t *testing.T, keys *seal.Keyring) *harness {
-	t.Helper()
+func newHarness(tb testing.TB, keys *seal.Keyring) *harness {
+	tb.Helper()
 
-	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+	database, err := store.Open(tb.Context(), store.DriverSQLite, filepath.Join(tb.TempDir(), "gpsu.db"))
+	require.NoError(tb, err)
+	tb.Cleanup(func() { assert.NoError(tb, database.Close()) })
 
 	return reopen(database, keys)
 }
@@ -269,7 +283,9 @@ func newHarness(t *testing.T, keys *seal.Keyring) *harness {
 // Returns:
 //   - *harness: the inventory.
 func reopen(database *store.Store, keys *seal.Keyring) *harness {
-	running := &recordingFleet{specs: map[string]*fleet.Spec{}, calls: nil, mu: sync.Mutex{}}
+	running := &recordingFleet{
+		specs: map[string]*fleet.Spec{}, controllers: map[string]*control.Controller{}, calls: nil, mu: sync.Mutex{},
+	}
 
 	return &harness{
 		database: database, fleet: running,
@@ -316,14 +332,36 @@ func password(t *testing.T, spec *fleet.Spec) secret.Secret {
 // add stores a server with a sealed password and starts it.
 //
 // Parameters:
-//   - t: the test.
+//   - tb: the test or benchmark.
 //   - h: the inventory.
 //   - name: the server's name.
-func add(t *testing.T, h *harness, name string) {
+func add(tb testing.TB, h *harness, name string) {
+	tb.Helper()
+
+	_, err := h.stock.Create(tb.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings(name)})
+	require.NoError(tb, err)
+}
+
+// listed returns the names of the servers the inventory lists.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the inventory.
+//
+// Returns:
+//   - []string: the names in the list's order.
+func listed(t *testing.T, h *harness) []string {
 	t.Helper()
 
-	_, err := h.stock.Create(t.Context(), admin, &inventory.Change{Password: "calvin", Settings: settings(name)})
+	servers, err := h.stock.List(t.Context())
 	require.NoError(t, err)
+
+	names := make([]string, 0, len(servers))
+	for i := range servers {
+		names = append(names, servers[i].Settings.Name)
+	}
+
+	return names
 }
 
 // TestInventoryLifecycle covers a server's life. Adding it seals its
@@ -691,7 +729,8 @@ func TestInventoryUnknownSetting(t *testing.T) {
 // TestInventorySync covers a restore that replaces the stored servers. The
 // fleet then runs what the store holds. A server gone from the store stops.
 // One whose stored settings changed restarts with them. A new one starts.
-// One that did not change keeps running. Its fans stay with gpsu.
+// One that did not change keeps running. Its fans stay with gpsu. The list
+// shows the restored servers only once the inventory syncs.
 func TestInventorySync(t *testing.T) {
 	t.Parallel()
 
@@ -715,9 +754,12 @@ func TestInventorySync(t *testing.T) {
 		r740.Updated.Add(time.Minute)
 	require.NoError(t, h.database.UpdateServer(t.Context(), &r740))
 
+	assert.Equal(t, []string{"r720", "r730xd", "r740"}, listed(t, h), "the list keeps what the inventory read")
+
 	h.fleet.calls = nil
 	h.stock.Forget()
 
+	assert.Equal(t, []string{"r730xd", "r740", "r750"}, listed(t, h))
 	assert.Equal(t, []string{"r730xd", "r740", "r750"}, h.fleet.Names())
 	assert.Equal(t, []string{"remove r720", "replace r740", "add r750"}, h.fleet.calls)
 	assert.True(t, h.fleet.spec("r740").Control.Passive)
@@ -726,6 +768,75 @@ func TestInventorySync(t *testing.T) {
 	h.stock.Forget()
 
 	assert.Empty(t, h.fleet.calls, "a restore that changes no server restarts none")
+}
+
+// TestInventoryListDuringChanges covers lists read while admins change
+// servers. Each list holds whole servers in name order. Once the changes end,
+// the list holds what the store holds.
+func TestInventoryListDuringChanges(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, seal.NewKeyring(keyOf(t, "a")))
+	add(t, h, "r000")
+
+	var readers sync.WaitGroup
+
+	done := make(chan struct{})
+
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+
+				servers, err := h.stock.List(t.Context())
+				if err != nil || len(servers) == 0 {
+					t.Errorf("list: %d servers, %v", len(servers), err)
+
+					return
+				}
+
+				assert.Equal(t, "r000", servers[0].Settings.Name)
+				assert.True(t, slices.IsSortedFunc(servers, func(a, b inventory.Server) int {
+					return strings.Compare(a.Settings.Name, b.Settings.Name)
+				}))
+			}
+		})
+	}
+
+	for i := 1; i <= 20; i++ {
+		name := fmt.Sprintf("r%03d", i)
+		add(t, h, name)
+
+		changed := settings(name)
+		changed.Passive = true
+
+		_, err := h.stock.Update(t.Context(), admin, name, &inventory.Change{Password: "", Settings: changed})
+		require.NoError(t, err)
+
+		if i%2 == 0 {
+			require.NoError(t, h.stock.Delete(t.Context(), admin, name))
+		}
+	}
+
+	close(done)
+	readers.Wait()
+
+	stored, err := h.database.Servers(t.Context())
+	require.NoError(t, err)
+
+	servers, err := h.stock.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, servers, len(stored))
+
+	for i := range stored {
+		assert.Equal(t, stored[i].Name, servers[i].Settings.Name)
+		assert.Equal(t, stored[i].Name != "r000", servers[i].Settings.Passive)
+		assert.True(t, servers[i].Running)
+	}
 }
 
 // TestInventoryTest covers testing a running server. It reads the BMC over

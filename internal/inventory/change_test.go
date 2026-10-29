@@ -108,6 +108,7 @@ func TestAuditFails(t *testing.T) {
 	database := mocks.NewMockStore(t)
 	database.EXPECT().CreateServer(mock.Anything, mock.Anything).Return(nil)
 	database.EXPECT().Audit(mock.Anything, mock.Anything).Return(errBroken)
+	database.EXPECT().Servers(mock.Anything).Return(nil, nil).Once()
 
 	running := mocks.NewMockFleet(t)
 	running.EXPECT().Add(mock.Anything).Return(nil)

@@ -52,6 +52,7 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer s.relist(ctx)
 
 	row, err := s.rowOf(&change.Settings, change.Password, nil, actor)
 	if err != nil {
@@ -77,7 +78,9 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 	detail := "Added at " + change.Settings.Host + " on the " + change.Settings.Template + " template"
 	s.audit(ctx, actor, ActionAdd, row.Name, detail)
 
-	return s.stateOf(row), nil
+	read := listingOf(row)
+
+	return s.stateOf(&read), nil
 }
 
 // Delete stops a server's controller and removes the server. The controller
@@ -99,6 +102,7 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer s.relist(ctx)
 
 	_, err := s.Get(ctx, name)
 	if err != nil {
@@ -146,9 +150,12 @@ func (s *Service) Sync(ctx context.Context) {
 	rows, err := s.cfg.Store.Servers(ctx)
 	if err != nil {
 		s.cfg.Log.Warn(ctx, "Reading the servers failed", keyError, err)
+		s.listed.Store(nil)
 
 		return
 	}
+
+	defer s.keep(rows)
 
 	stored := make(map[string]*store.Server, len(rows))
 	for i := range rows {
@@ -201,6 +208,7 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer s.relist(ctx)
 
 	if change.Settings.Name != "" && change.Settings.Name != name {
 		return Server{}, refusal.Newf(ErrInvalid, "a server's name stays as it was added")
@@ -234,7 +242,9 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 
 	s.audit(ctx, actor, ActionChange, name, "Changed "+strings.Join(changed(&existing, row, change.Password), ", "))
 
-	return s.stateOf(row), nil
+	read := listingOf(row)
+
+	return s.stateOf(&read), nil
 }
 
 // audit records a change. A failure to record it is logged.
