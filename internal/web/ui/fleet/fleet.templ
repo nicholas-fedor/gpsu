@@ -3,7 +3,12 @@
 
 package fleet
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+import (
+	"strconv"
+
+	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
 
 // Page draws the Servers page.
 templ Page(view View) {
@@ -76,4 +81,46 @@ templ LiveReadings(server string, readings Readings) {
 	<hx-partial hx-target={ "[data-fleet-inlet='" + server + "']" } hx-swap="innerHTML">{ readings.Inlet }</hx-partial>
 	<hx-partial hx-target={ "[data-fleet-fans='" + server + "']" } hx-swap="innerHTML">{ readings.Fans }</hx-partial>
 	<hx-partial hx-target={ "[data-fleet-power='" + server + "']" } hx-swap="innerHTML">{ readings.Power }</hx-partial>
+}
+
+// SummaryBar draws the summary. The live stream replaces it as samples
+// arrive.
+templ SummaryBar(summary Summary) {
+	<div data-fleet-summary class="flex flex-wrap items-center gap-2">
+		@summaryInner(summary)
+	</div>
+}
+
+// LiveSummary replaces the summary with its latest.
+templ LiveSummary(summary Summary) {
+	<hx-partial hx-target="[data-fleet-summary]" hx-swap="innerHTML">
+		@summaryInner(summary)
+	</hx-partial>
+}
+
+// summaryInner is the summary's content. Each count opens its tab on the
+// Servers page.
+templ summaryInner(summary Summary) {
+	<a href="/servers" class="mr-2 font-semibold text-accent-text hover:underline">{ util.Counted(summary.Total, "server") }</a>
+	for _, kind := range summary.Kinds {
+		<a href={ templ.SafeURL("/servers?filter=" + kind.Key) } class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-text-muted hover:border-border-strong hover:text-text">
+			{ kind.Label }
+			<span class="rounded-full bg-surface-muted px-1.5 text-xs font-semibold tabular-nums">{ strconv.Itoa(kind.Count) }</span>
+		</a>
+	}
+	if summary.Attending > 0 {
+		<a href="/servers?filter=attention" class={ "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold", ui.BadgeClass(ui.ToneWarn) }>
+			Needs attention
+			<span class="rounded-full px-1.5 text-xs tabular-nums">{ strconv.Itoa(summary.Attending) }</span>
+		</a>
+		for _, server := range summary.Attention {
+			<span class="ml-1 inline-flex items-center gap-1.5">
+				<span class="text-text-muted">{ server.Server }</span>
+				@ui.ControlBadge(server)
+			</span>
+		}
+		if summary.More > 0 {
+			<a href="/servers?filter=attention" class="text-text-muted hover:text-text">+{ strconv.Itoa(summary.More) } more</a>
+		}
+	}
 }

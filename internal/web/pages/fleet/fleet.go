@@ -68,15 +68,24 @@ type entry struct {
 	running bool
 }
 
-// noReading stands in for a reading gpsu doesn't have.
-const noReading = "–"
+// The page's constants.
+const (
+	// noReading stands in for a reading gpsu doesn't have.
+	noReading = "–"
+
+	// attention is the key of the tab of servers that need attention.
+	attention = "attention"
+
+	// attentionNamed is how many servers that need attention a summary names.
+	attentionNamed = 5
+)
 
 // filters are the list's tabs in order. Needs attention gathers what an
 // admin should look at: a server that didn't start, no readings, fans at
 // their maximum, and the iDRAC running the fans after a handoff.
 var filters = []ui.Tab[*entry]{
 	{Key: "", Label: "All", Match: func(*entry) bool { return true }},
-	{Key: "attention", Label: "Needs attention", Match: func(server *entry) bool {
+	{Key: attention, Label: "Needs attention", Match: func(server *entry) bool {
 		switch {
 		case !server.running:
 			return true
@@ -140,6 +149,75 @@ func (s *Page) Register(router frame.Router) {
 	router.Get("/servers", s.show)
 }
 
+// Summary counts the servers by who runs their fans. It names the first
+// servers that need attention.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - fleetUI.Summary: the summary.
+//   - error: a failed query.
+func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
+	servers, err := s.entries(ctx)
+	if err != nil {
+		return fleetUI.Summary{}, err
+	}
+
+	all := make([]*entry, 0, len(servers))
+	for i := range servers {
+		all = append(all, &servers[i])
+	}
+
+	summary := fleetUI.Summary{Kinds: nil, Attention: nil, Total: len(all), Attending: 0, More: 0}
+
+	summary.Kinds, summary.Attending = kindsOf(ui.Tabs(filters, all))
+	summary.Attention, summary.More = s.attentionOf(all)
+
+	return summary, nil
+}
+
+// attentionOf names the first servers that need attention and counts the
+// rest.
+//
+// Parameters:
+//   - servers: every server.
+//
+// Returns:
+//   - []ui.ControlView: who runs the fans of the first five.
+//   - int: how many more need attention.
+func (s *Page) attentionOf(servers []*entry) ([]ui.ControlView, int) {
+	named, more := []ui.ControlView(nil), 0
+
+	for _, server := range servers {
+		switch {
+		case !ui.Shows(filters, attention, server):
+		case len(named) == attentionNamed:
+			more++
+		default:
+			named = append(named, s.controlOf(server))
+		}
+	}
+
+	return named, more
+}
+
+// controlOf says who runs a server's fans. A stopped server says why it
+// stopped.
+//
+// Parameters:
+//   - server: the server.
+//
+// Returns:
+//   - ui.ControlView: the view.
+func (s *Page) controlOf(server *entry) ui.ControlView {
+	if !server.running {
+		return ui.ControlView{Server: server.name, Label: "Stopped", Detail: server.problem, Tone: ui.ToneCritical}
+	}
+
+	return s.deps.Frame.Control(server.name).View(server.name)
+}
+
 // entries lists every server in name order with what runs its fans. Without
 // a server list it lists the running servers.
 //
@@ -198,12 +276,7 @@ func (s *Page) entries(ctx context.Context) ([]entry, error) {
 //   - fleetUI.Row: the row.
 func (s *Page) rowOf(server *entry, preferences *users.Preferences) fleetUI.Row {
 	if !server.running {
-		return fleetUI.Row{
-			Control: ui.ControlView{
-				Server: server.name, Label: "Stopped", Detail: server.problem, Tone: ui.ToneCritical,
-			},
-			Readings: ReadingsOf(nil, preferences), Running: false,
-		}
+		return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(nil, preferences), Running: false}
 	}
 
 	var latest *live.Sample
@@ -212,10 +285,7 @@ func (s *Page) rowOf(server *entry, preferences *users.Preferences) fleetUI.Row 
 		latest = &sample
 	}
 
-	return fleetUI.Row{
-		Control: s.deps.Frame.Control(server.name).View(server.name), Readings: ReadingsOf(latest, preferences),
-		Running: true,
-	}
+	return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(latest, preferences), Running: true}
 }
 
 // show draws the Servers page. ?q= searches the names. ?filter= picks a tab.
@@ -266,6 +336,35 @@ func (s *Page) show(c fiber.Ctx) error {
 	page.Controls.Filters = ui.Tabs(filters, found)
 
 	return frame.Render(c, view.Shell, fleetUI.Page(page))
+}
+
+// kindsOf splits the counted tabs into the kinds of fan control in use and
+// the count that needs attention. It leaves out every server's tab and kinds
+// no server has.
+//
+// Parameters:
+//   - tabs: the tabs with their counts.
+//
+// Returns:
+//   - []ui.Filter: the kinds in use.
+//   - int: how many servers need attention.
+func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
+	var (
+		kinds     []ui.Filter
+		attending int
+	)
+
+	for _, tab := range tabs {
+		switch {
+		case tab.Key == attention:
+			attending = tab.Count
+		case tab.Key != "" && tab.Count > 0:
+			kinds = append(kinds, tab)
+		default:
+		}
+	}
+
+	return kinds, attending
 }
 
 // kindIs returns a match for running servers whose fans one kind of fan

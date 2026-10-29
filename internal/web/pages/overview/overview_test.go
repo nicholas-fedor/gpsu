@@ -4,6 +4,7 @@
 package overview
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -20,6 +21,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 )
 
 // fixture is the Overview behind a harness. Mocks stand in for what it
@@ -36,6 +39,16 @@ type fixture struct {
 
 	// defaults are the override choices.
 	defaults *mocks.MockDefaults
+
+	// summaryErr fails the summary when it is set.
+	summaryErr error
+
+	// fleet summarizes the servers. It answers with summary and summaryErr.
+	fleet *mocks.MockFleet
+
+	// summary is what the fleet answers. It holds one server unless a test
+	// sets another.
+	summary fleetUI.Summary
 }
 
 // newFixture returns the Overview for a caller of a role. It shows one server.
@@ -52,12 +65,18 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 
 	h := &fixture{
 		page: pagetest.New(t, role), boards: mocks.NewMockDashboards(t), users: mocks.NewMockUsers(t),
-		defaults: mocks.NewMockDefaults(t),
+		defaults: mocks.NewMockDefaults(t), fleet: mocks.NewMockFleet(t), summaryErr: nil,
+		summary: fleetUI.Summary{Kinds: nil, Attention: nil, Total: 1, Attending: 0, More: 0},
 	}
+
+	h.fleet.EXPECT().Summary(mock.Anything).RunAndReturn(func(context.Context) (fleetUI.Summary, error) {
+		return h.summary, h.summaryErr
+	}).Maybe()
 
 	New(Deps{
 		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: h.defaults,
 		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil}, Servers: func() []string { return []string{pagetest.Server} },
+		Fleet: h.fleet,
 	}).Register(h.page.Router())
 
 	return h
@@ -106,6 +125,46 @@ func TestFleet(t *testing.T) {
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
 	h.defaults.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{}, errors.New("gone"))
+
+	code, _ := h.get(t, "/")
+	assert.Equal(t, http.StatusInternalServerError, code)
+}
+
+// TestFleetSummary covers the Overview of more than six servers. It shows the
+// summary in place of each server's badge. Its live stream keeps the
+// summary current.
+func TestFleetSummary(t *testing.T) {
+	t.Parallel()
+
+	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
+	h := newFixture(t, auth.RoleViewer)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
+	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
+	h.summary = fleetUI.Summary{
+		Kinds: []ui.Filter{{Key: "curve", Label: "Curve", Count: 6}}, Attention: []ui.ControlView{
+			{Server: "r640-nas", Label: "Stopped", Detail: "", Tone: ui.ToneCritical},
+		}, Total: 7, Attending: 1, More: 0,
+	}
+
+	code, body := h.get(t, "/")
+	require.Equal(t, http.StatusOK, code)
+
+	for _, part := range []string{"7 servers", `href="/servers?filter=curve"`, "Needs attention", ">Stopped<", "summary=on"} {
+		assert.Contains(t, body, part)
+	}
+
+	assert.NotContains(t, body, `<span data-control-badge="r730xd">`, "a summary shows no badge per server")
+}
+
+// TestFleetSummaryFails covers a summary that can't be read. The page fails.
+func TestFleetSummaryFails(t *testing.T) {
+	t.Parallel()
+
+	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
+	h := newFixture(t, auth.RoleViewer)
+	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
+	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
+	h.summaryErr = errors.New("database gone")
 
 	code, _ := h.get(t, "/")
 	assert.Equal(t, http.StatusInternalServerError, code)

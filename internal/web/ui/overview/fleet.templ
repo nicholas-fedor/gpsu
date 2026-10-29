@@ -3,15 +3,22 @@
 
 package overview
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+import (
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
+)
 
-// fleet draws who controls each server's fans. The badges follow the live
+// fleet draws who controls each server's fans. A small fleet shows each
+// server's badge. A larger one shows the summary. Both follow the live
 // stream. A user who may hand off can hand every server to the iDRAC after
 // confirming.
 templ fleet(view Fleet, csrf string) {
-	<section class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3" aria-labelledby="fleet-title">
-		<div class="flex flex-wrap items-center gap-3">
+	<section class="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3" aria-labelledby="fleet-title">
+		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-3">
 			<h2 id="fleet-title" class="font-semibold">Fan control</h2>
+			if view.Summary != nil {
+				@fleetUI.SummaryBar(*view.Summary)
+			}
 			for _, server := range view.Servers {
 				<a href={ templ.SafeURL("/servers/" + server.Server) } class="flex items-center gap-1.5 hover:underline">
 					<span class="text-text-muted">{ server.Server }</span>

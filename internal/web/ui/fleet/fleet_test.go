@@ -68,3 +68,35 @@ func TestLiveReadings(t *testing.T) {
 		assert.Contains(t, html, part)
 	}
 }
+
+// TestSummaryBar covers the summary. The total opens the Servers page. Each
+// kind of fan control opens its tab. The servers that need attention show
+// by name with their badges. Those left out are counted. The live stream can
+// replace it.
+func TestSummaryBar(t *testing.T) {
+	t.Parallel()
+
+	summary := Summary{
+		Kinds: []ui.Filter{{Key: "curve", Label: "Curve", Count: 20}, {Key: "passive", Label: "Passive", Count: 1}},
+		Attention: []ui.ControlView{
+			{Server: "r640-nas", Label: "Stopped", Detail: "", Tone: ui.ToneCritical},
+			{Server: "r720", Label: "iDRAC auto", Detail: "", Tone: ui.ToneWarn},
+		},
+		Total: 24, Attending: 3, More: 1,
+	}
+
+	html := uitest.Render(t, SummaryBar(summary))
+
+	for _, part := range []string{
+		"data-fleet-summary", `href="/servers"`, ">24 servers<", `href="/servers?filter=curve"`,
+		`href="/servers?filter=passive"`, `href="/servers?filter=attention"`, ">r640-nas<", ">Stopped<",
+		">iDRAC auto<", "+1 more",
+	} {
+		assert.Contains(t, html, part)
+	}
+
+	calm := uitest.Render(t, SummaryBar(Summary{Kinds: summary.Kinds[:1], Total: 20}))
+	assert.NotContains(t, calm, "Needs attention", "nothing needs attention, so nothing says so")
+
+	assert.Contains(t, uitest.Render(t, LiveSummary(summary)), `hx-target="[data-fleet-summary]"`)
+}

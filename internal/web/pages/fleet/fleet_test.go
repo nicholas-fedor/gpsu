@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
 )
@@ -89,6 +90,46 @@ func TestShowListFails(t *testing.T) {
 	New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Register(h.Router())
 
 	assert.Equal(t, http.StatusInternalServerError, h.Get(t, "/servers").Status)
+}
+
+// TestSummary covers the summary the Overview shows of a large fleet. It
+// counts the kinds of fan control in use and leaves out those with none. It
+// names the servers that need attention, at most five, and counts the rest.
+func TestSummary(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	stored := make([]inventory.Server, 0, 7)
+	stored = append(stored, inventory.Server{Settings: config.Server{Name: pagetest.Server}, Running: true})
+
+	for _, name := range []string{"a1", "a2", "a3", "a4", "a5", "a6"} {
+		stored = append(stored, inventory.Server{Settings: config.Server{Name: name}, Problem: "Stopped.", Running: false})
+	}
+
+	servers := mocks.NewMockServers(t)
+	servers.EXPECT().List(mock.Anything).Return(stored, nil)
+
+	summary, err := New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, 7, summary.Total)
+	assert.Equal(t, []ui.Filter{{Key: "curve", Label: "Curve", Count: 1}}, summary.Kinds)
+	assert.Equal(t, 6, summary.Attending)
+	require.Len(t, summary.Attention, 5)
+	assert.Equal(t, "Stopped", summary.Attention[0].Label)
+	assert.Equal(t, 1, summary.More)
+}
+
+// TestSummaryFails covers a server list that can't be read.
+func TestSummaryFails(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	servers := mocks.NewMockServers(t)
+	servers.EXPECT().List(mock.Anything).Return(nil, errors.New("database gone"))
+
+	_, err := New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
+	require.Error(t, err)
 }
 
 // TestReadingsOf covers a server's readings in the list. The hottest CPU is

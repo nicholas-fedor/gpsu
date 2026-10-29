@@ -26,6 +26,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
+	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 )
 
 // errDown is a database that cannot be read.
@@ -61,7 +62,7 @@ func controlWidget(id, server string) dashboards.Widget {
 func openView(server string, span access.Range, board []dashboards.Widget) *view {
 	return &view{
 		policy: access.DefaultPolicy(auth.RoleViewer), server: server, span: span, widgets: board, fleet: false,
-		preferences: users.DefaultPreferences(),
+		summary: false, preferences: users.DefaultPreferences(),
 	}
 }
 
@@ -138,6 +139,33 @@ func TestLiveUpdateFleet(t *testing.T) {
 	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
 	require.NoError(t, err)
 	assert.NotContains(t, elsewhere, "data-fleet")
+}
+
+// TestLiveUpdateSummary covers an Overview that summarizes a large fleet. A
+// sample of any server sends a new summary. A summary that can't be read
+// fails the update.
+func TestLiveUpdateSummary(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	summarizer := mocks.NewMockFleet(t)
+	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 7}, nil).Once()
+	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{}, errDown).Once()
+
+	pages := newStream(t, h, nil)
+	pages.deps.Fleet = summarizer
+	sample := live.Sample{Time: time.Unix(0, 0), Server: "r730xd", Mode: control.ModeManual}
+
+	summaryView := openView("", "", nil)
+	summaryView.summary = true
+
+	update, err := pages.liveUpdate(t.Context(), &sample, summaryView)
+	require.NoError(t, err)
+	assert.Contains(t, update, `hx-target="[data-fleet-summary]"`)
+	assert.Contains(t, update, "7 servers")
+
+	_, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	require.ErrorIs(t, err, errDown)
 }
 
 // TestLiveUpdateHistory covers the history chart of an open server page. A

@@ -48,3 +48,24 @@ type Readings struct {
 	// Power is the power draw such as "174 W".
 	Power string
 }
+
+// Summary counts the servers by who runs their fans. It names the servers
+// that need attention. The Overview shows it in place of one badge per
+// server once there are many.
+type Summary struct {
+	// Kinds are the kinds of fan control in use with how many servers each
+	// has. Each links to its tab on the Servers page.
+	Kinds []ui.Filter
+
+	// Attention are the first servers that need attention.
+	Attention []ui.ControlView
+
+	// Total is how many servers there are.
+	Total int
+
+	// Attending is how many servers need attention.
+	Attending int
+
+	// More is how many servers that need attention Attention leaves out.
+	More int
+}

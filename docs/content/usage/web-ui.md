@@ -65,6 +65,13 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 
 ## Overview and dashboards
 
+The **Fan control** bar above the dashboard says who controls each server's fans.
+
+- With up to six servers, it shows each server with its label.
+- With more, it shows how many servers each kind of fan control has. Each count opens its tab on the [Servers page](#servers-page).
+- It names up to five servers that need attention and counts the rest.
+- Users who may hand off see **Hand off all to iDRAC**.
+
 A dashboard is a set of widgets. Each widget is one of these kinds:
 
 | Widget | Shows |

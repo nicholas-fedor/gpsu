@@ -64,6 +64,19 @@ type Configs interface {
 	Names() []string
 }
 
+// Fleet summarizes who runs the servers' fans.
+type Fleet interface {
+	// Summary counts the servers by who runs their fans.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - fleetUI.Summary: the summary.
+	//   - error: a failed query.
+	Summary(ctx context.Context) (fleetUI.Summary, error)
+}
+
 // Deps are what the stream draws from.
 type Deps struct {
 	// Dashboards reads the open dashboard. Without it, the stream leaves
@@ -81,6 +94,10 @@ type Deps struct {
 
 	// Widgets are what the open page's charts and values draw from.
 	Widgets widgets.Deps
+
+	// Fleet summarizes who runs the servers' fans for the Overview, or is
+	// nil when the Overview shows each server.
+	Fleet Fleet
 }
 
 // Stream serves the pages' live stream.
@@ -109,6 +126,9 @@ type view struct {
 
 	// fleet reports the Servers page. It shows every server's readings.
 	fleet bool
+
+	// summary reports an Overview that summarizes who runs the fans.
+	summary bool
 }
 
 // liveRetry is how long a browser waits before following the stream again.
@@ -211,7 +231,7 @@ func (s *Stream) handler() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		caller := authz.CallerOf(c)
 		page, asked, dashboard := c.Query("server"), c.Query("range"), c.Query("dashboard")
-		fleetOpen := c.Query("fleet") != ""
+		fleetOpen, summaryOpen := c.Query("fleet") != "", c.Query("summary") != ""
 
 		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
@@ -222,7 +242,8 @@ func (s *Stream) handler() fiber.Handler {
 			}
 
 			open := &view{
-				policy: caller.Access, server: page, span: "", widgets: nil, fleet: fleetOpen, preferences: preferences,
+				policy: caller.Access, server: page, span: "", widgets: nil, fleet: fleetOpen, summary: summaryOpen,
+				preferences: preferences,
 			}
 
 			if asked != "" {
@@ -282,7 +303,7 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 		return "", fmt.Errorf("render live update: %w", err)
 	}
 
-	err = renderFleet(ctx, &html, sample, open)
+	err = s.renderFleet(ctx, &html, sample, open)
 	if err != nil {
 		return "", err
 	}
@@ -309,8 +330,9 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 	return html.String(), nil
 }
 
-// renderFleet renders a server's readings for the Servers page. Other pages
-// get nothing.
+// renderFleet renders what a sample changes about the whole fleet. The
+// Servers page gets the server's readings. An Overview that summarizes the
+// servers gets a new summary. Other pages get nothing.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -319,15 +341,27 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 //   - open: what the open page shows.
 //
 // Returns:
-//   - error: a failure to draw them.
-func renderFleet(ctx context.Context, html *strings.Builder, sample *live.Sample, open *view) error {
-	if !open.fleet {
+//   - error: a failed query, or a failure to draw them.
+func (s *Stream) renderFleet(ctx context.Context, html *strings.Builder, sample *live.Sample, open *view) error {
+	if open.fleet {
+		err := fleetUI.LiveReadings(sample.Server, fleet.ReadingsOf(sample, &open.preferences)).Render(ctx, html)
+		if err != nil {
+			return fmt.Errorf("render live readings: %w", err)
+		}
+	}
+
+	if !open.summary || s.deps.Fleet == nil {
 		return nil
 	}
 
-	err := fleetUI.LiveReadings(sample.Server, fleet.ReadingsOf(sample, &open.preferences)).Render(ctx, html)
+	summary, err := s.deps.Fleet.Summary(ctx)
 	if err != nil {
-		return fmt.Errorf("render live readings: %w", err)
+		return fmt.Errorf("live summary: %w", err)
+	}
+
+	err = fleetUI.LiveSummary(summary).Render(ctx, html)
+	if err != nil {
+		return fmt.Errorf("render live summary: %w", err)
 	}
 
 	return nil
