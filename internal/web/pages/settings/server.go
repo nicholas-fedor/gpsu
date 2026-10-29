@@ -104,7 +104,10 @@ func (s *Page) drawServerForm(c fiber.Ctx, status int, form *settingsUI.ServerFo
 	form.PCIeChoices = pcieChoices
 	form.Defaults = settingsUI.ServerDefaults{
 		CipherSuites: config.DefaultCipherSuites, Timeout: util.FormatDuration(config.DefaultTimeout),
-		Interval: util.FormatDuration(config.DefaultInterval),
+		Interval:         util.FormatDuration(config.DefaultInterval),
+		AnticipationRamp: numberText(config.DefaultAnticipationRamp),
+		AnticipationLead: util.FormatDuration(config.DefaultAnticipationLead),
+		InletHoldTime:    util.FormatDuration(config.DefaultInletHold),
 	}
 
 	for _, name := range control.TemplateNames() {
@@ -284,7 +287,8 @@ func blankForm() settingsUI.ServerForm {
 	return settingsUI.ServerForm{
 		Notice: "", Error: "", CSRFToken: "", Name: "", Banner: "", BannerDetail: "", Host: "", Username: "",
 		PasswordVault: "", Privilege: "administrator", PCIeCooling: "", PCIeNow: "", PCIeChoices: nil,
-		CipherSuites: "", Timeout: "", Template: "", Hysteresis: "",
+		CipherSuites: "", Timeout: "", Template: "", Hysteresis: "", Anticipation: "", AnticipationRamp: "",
+		AnticipationLead: "", InletHold: "", InletHoldTime: "",
 		Interval: "", SensorText: defaultSensorText, Defaults: settingsUI.ServerDefaults{},
 		Tabs: nil, Templates: nil, Privileges: nil, Limits: hardLimitsOf(&config.LimitOverrides{}), Sensors: nil,
 		New: false, Sealed: false, Passive: false, Running: false, ResetSensors: false,
@@ -325,6 +329,9 @@ func postedForm(c fiber.Ctx, form *settingsUI.ServerForm) {
 	form.Template, form.Hysteresis = c.FormValue("template"), c.FormValue("hysteresis")
 	form.Interval, form.Passive = c.FormValue("interval"), c.FormValue("mode") == "passive"
 	form.PCIeCooling = c.FormValue("pcieCooling")
+	form.Anticipation, form.InletHold = c.FormValue("anticipation"), c.FormValue("inletHold")
+	form.AnticipationRamp, form.AnticipationLead = c.FormValue("anticipationRamp"), c.FormValue("anticipationLead")
+	form.InletHoldTime = c.FormValue("inletHoldTime")
 
 	for i := range form.Limits {
 		form.Limits[i].Value = c.FormValue(form.Limits[i].Key)
@@ -420,6 +427,14 @@ func storedForm(server *inventory.Server) settingsUI.ServerForm {
 
 	if settings.Hysteresis != nil {
 		form.Hysteresis = numberText(*settings.Hysteresis)
+	}
+
+	form.Anticipation, form.InletHold = settings.Anticipation.Trial, settings.InletHold.Trial
+	form.AnticipationLead = durationText(settings.Anticipation.Lead)
+	form.InletHoldTime = durationText(settings.InletHold.Hold)
+
+	if settings.Anticipation.Ramp != nil {
+		form.AnticipationRamp = numberText(*settings.Anticipation.Ramp)
 	}
 
 	return form

@@ -3,6 +3,8 @@
 
 package settings
 
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
 // ServerForm is the page that adds a server or changes one. Its values are
 // what the form shows. An empty value with a default shows the default as
 // its placeholder.
@@ -57,6 +59,21 @@ type ServerForm struct {
 
 	// Hysteresis overrides the template's, or is "".
 	Hysteresis string
+
+	// Anticipation is how anticipation runs such as "record", or "" for off.
+	Anticipation string
+
+	// AnticipationRamp overrides the default ramp, or is "".
+	AnticipationRamp string
+
+	// AnticipationLead overrides the default lead, or is "".
+	AnticipationLead string
+
+	// InletHold is how the inlet hold runs such as "record", or "" for off.
+	InletHold string
+
+	// InletHoldTime overrides the default hold time, or is "".
+	InletHoldTime string
 
 	// Interval is the time between ticks, or "".
 	Interval string
@@ -115,6 +132,15 @@ type ServerDefaults struct {
 
 	// Interval is the default interval.
 	Interval string
+
+	// AnticipationRamp is the default ramp such as "4".
+	AnticipationRamp string
+
+	// AnticipationLead is the default lead such as "1m".
+	AnticipationLead string
+
+	// InletHoldTime is the default hold time such as "30m".
+	InletHoldTime string
 }
 
 // LimitField is one hard limit on the form.
@@ -164,4 +190,7 @@ var (
 
 	// modes are the fan control modes. The form sends the value as mode.
 	modes = []Option{{Value: "active", Label: "Active"}, {Value: "passive", Label: "Passive"}}
+
+	// holdTrials are the ways the inlet hold can run. It can't alternate.
+	holdTrials = []ui.Trial{ui.Trials[0], ui.Trials[1], ui.Trials[3]}
 )

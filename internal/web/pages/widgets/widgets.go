@@ -166,6 +166,8 @@ var metricStyles = map[store.Metric]seriesStyle{
 	store.MetricFanRPM:             {"Fan", chart.ColorFan, false},
 	store.MetricFanCommand:         {"Fan speed", chart.ColorFan, true},
 	store.MetricFanPolicy:          {"Policy target", chart.ColorFan, true},
+	store.MetricFanTrial:           {"Trial target", chart.ColorSubtle, true},
+	store.MetricAnticipation:       {"Anticipation", chart.ColorAccent, false},
 	store.MetricPower:              {"Power", chart.ColorPower, false},
 	store.MetricReadDuration:       {"Read time", chart.ColorConnection, false},
 }

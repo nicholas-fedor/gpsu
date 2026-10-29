@@ -136,7 +136,7 @@ const (
 	maintainEvery = time.Hour
 
 	// serverReadings is the most readings of a whole server in one sample.
-	serverReadings = 8
+	serverReadings = 10
 
 	// operationTimeout bounds one write or one maintenance pass.
 	operationTimeout = 5 * time.Second
@@ -620,6 +620,9 @@ func readingsOf(server string, sample *control.Sample) []reading {
 		if !sample.Decision.Handoff {
 			add(MetricFanPolicy, "", "", sample.Decision.Percent)
 		}
+
+		readings = optional(readings, server, MetricFanTrial, sample.Trial)
+		readings = optional(readings, server, MetricAnticipation, sample.Ramp)
 	}
 
 	if sample.Power != nil {
@@ -633,6 +636,24 @@ func readingsOf(server string, sample *control.Sample) []reading {
 	add(MetricReadDuration, "", "", sample.ReadDuration.Seconds())
 
 	return readings
+}
+
+// optional adds a server's reading when it has a value.
+//
+// Parameters:
+//   - readings: the readings so far.
+//   - server: the server's name.
+//   - metric: the reading's metric.
+//   - value: its value, or nil for none.
+//
+// Returns:
+//   - []reading: the readings.
+func optional(readings []reading, server string, metric Metric, value *float64) []reading {
+	if value == nil {
+		return readings
+	}
+
+	return append(readings, reading{ref: seriesRef{server: server, metric: metric, key: ""}, label: "", value: *value})
 }
 
 // sensorKey returns the series key of a sensor number such as 0x0e.

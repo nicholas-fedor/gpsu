@@ -97,6 +97,14 @@ const (
 	// governor's limits.
 	MetricFanPolicy Metric = "fan_policy_percent"
 
+	// MetricFanTrial is the policy's fan speed in percent with every
+	// running trial applied, as if each ran.
+	MetricFanTrial Metric = "fan_trial_percent"
+
+	// MetricAnticipation is how many points anticipation added to the
+	// policy's fan speed.
+	MetricAnticipation Metric = "anticipation_percent"
+
 	// MetricPower is the system power in watts.
 	MetricPower Metric = "power_watts"
 

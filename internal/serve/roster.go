@@ -10,6 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
@@ -62,6 +63,9 @@ type members struct {
 
 	// book restores each server's stored override.
 	book *overrideBook
+
+	// forecasts find the load each anticipating server expects.
+	forecasts *forecast.Service
 }
 
 var (
@@ -69,6 +73,7 @@ var (
 	_ revisions.Servers = (*roster)(nil)
 	_ learn.Servers     = (*roster)(nil)
 	_ inventory.Fleet   = (*roster)(nil)
+	_ forecast.Servers  = (*roster)(nil)
 	_ fleet.Observer    = (*members)(nil)
 )
 
@@ -81,6 +86,22 @@ var (
 //   - error: a server the fleet refuses.
 func (r *roster) Add(spec *fleet.Spec) error {
 	return r.fleet.Add(spec) //nolint:wrapcheck // The roster only passes the fleet's call through.
+}
+
+// Anticipating returns the servers whose anticipation runs in any trial.
+//
+// Returns:
+//   - []string: their names.
+func (r *roster) Anticipating() []string {
+	names := []string{}
+
+	for _, name := range r.Names() {
+		if spec, ok := r.fleet.Spec(name); ok && spec.Control.Anticipation.Trial.Runs() {
+			names = append(names, name)
+		}
+	}
+
+	return names
 }
 
 // Config returns a server's controller configuration.
@@ -182,6 +203,18 @@ func (r *roster) Session(name string) (control.Session, bool) {
 	return r.fleet.Session(name)
 }
 
+// SetForecast hands a server's controller the load it expects. A server
+// that left ignores it.
+//
+// Parameters:
+//   - server: the server's name.
+//   - expected: the forecast.
+func (r *roster) SetForecast(server string, expected *forecast.Forecast) {
+	if controller, ok := r.Controller(server); ok {
+		controller.SetForecast(expected)
+	}
+}
+
 // statuses returns each server for the Status page in name order.
 //
 // Returns:
@@ -215,7 +248,8 @@ func (r *roster) stopped(notifications alerts) {
 }
 
 // Joined starts watching a server. It runs the server's chosen curve and
-// restores its stored override before its first tick.
+// restores its stored override before its first tick. It asks for the
+// server's forecast.
 //
 // Parameters:
 //   - spec: the server.
@@ -234,6 +268,7 @@ func (m *members) Joined(spec *fleet.Spec) {
 
 	m.chosen.ApplyTo(m.ctx, name)
 	m.book.restore(m.ctx, m.log, name)
+	m.forecasts.Wake()
 }
 
 // Left stops watching a server and drops what is held for it.
@@ -243,6 +278,7 @@ func (m *members) Joined(spec *fleet.Spec) {
 func (m *members) Left(name string) {
 	m.tracker.Forget(name)
 	m.meters.Forget(name)
+	m.forecasts.Forget(name)
 	m.ipmi.Forget(name)
 
 	if m.watch != nil {

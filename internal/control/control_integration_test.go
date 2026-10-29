@@ -17,6 +17,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 )
 
@@ -202,6 +203,43 @@ func TestTickControls(t *testing.T) {
 	assert.Equal(t, control.Command{Mode: control.ModeManual, Percent: 11, Send: true}, sample.Command)
 	assert.True(t, sample.Sent)
 	assert.Equal(t, fakebmc.FanState{Speed: 11, Manual: true, PCIeCooling: true}, link.Fans())
+}
+
+// TestTickAnticipates covers a tick during load a forecast expects. With
+// anticipation on, the ramp of 4 points per 10 W adds 16 points for 40 W
+// to the legacy curve's 11 %. The fans take that speed.
+func TestTickAnticipates(t *testing.T) {
+	t.Parallel()
+
+	policy, err := control.Template(control.TemplateLegacy)
+	require.NoError(t, err)
+
+	link := &session{Server: fakebmc.New(fakebmc.Config{
+		Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(),
+	}), closed: false}
+	controller, err := control.New(&control.Config{
+		Name: "r730xd", Sensors: control.DefaultSensors(), Policy: policy, Limits: testLimits,
+		Interval: 10 * time.Second, Passive: false,
+		Anticipation: control.Anticipation{Trial: control.TrialOn, Ramp: 4, Lead: time.Minute},
+	}, link, logger{}, &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0})
+	require.NoError(t, err)
+
+	now := time.Now().UTC()
+	controller.SetForecast(&forecast.Forecast{Events: []forecast.Event{{
+		Start: now.Sub(now.Truncate(24 * time.Hour)), Length: 10 * time.Minute, Rise: 40, Days: 5,
+	}}})
+
+	sample := controller.Tick(t.Context())
+	require.NoError(t, sample.ReadErr)
+	require.NotNil(t, sample.Ramp)
+	assert.InDelta(t, 16, *sample.Ramp, 1e-9)
+	assert.InDelta(t, 27, sample.Decision.Percent, 1e-9)
+	assert.Equal(t, uint8(27), link.Fans().Speed)
+
+	controller.SetForecast(nil)
+
+	sample = controller.Tick(t.Context())
+	assert.InDelta(t, 0, *sample.Ramp, 1e-9, "without a forecast nothing is expected")
 }
 
 // TestTickHandsOff covers a hot CPU handing control to the iDRAC at once.

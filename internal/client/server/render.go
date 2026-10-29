@@ -184,6 +184,14 @@ func WriteSettings(out io.Writer, server *rest.ServerSettings) error {
 		{"timeout", orDefault(settings.Timeout, defaultDuration(config.DefaultTimeout), util.FormatDuration)},
 		{"cipher-suites", suites(settings.CipherSuites)},
 		{"pcie-cooling", coolingText(server)},
+		{"anticipation", trialText(settings.Anticipation.Trial)},
+		{"anticipation-ramp", orDefault(settings.Anticipation.Ramp, ramp(config.DefaultAnticipationRamp)+" (default)",
+			ramp)},
+		{"anticipation-lead", orDefault(settings.Anticipation.Lead, defaultDuration(config.DefaultAnticipationLead),
+			util.FormatDuration)},
+		{"inlet-hold", trialText(settings.InletHold.Trial)},
+		{"inlet-hold-time", orDefault(settings.InletHold.Hold, defaultDuration(config.DefaultInletHold),
+			util.FormatDuration)},
 		{"cpu-sensor", selectors(sensors.CPUs) + sensorsDefault},
 		{"inlet-sensor", selectorText(sensors.Inlet) + sensorsDefault},
 		{"exhaust-sensor", selectorText(sensors.Exhaust) + sensorsDefault},
@@ -221,6 +229,32 @@ func limitRows(limits *config.LimitOverrides) [][2]string {
 		{"handoff-after", orDefault(limits.HandoffAfter, defaultDuration(defaults.HandoffAfter), util.FormatDuration)},
 		{"return-margin", orDefault(limits.ReturnMargin, degrees(defaults.ReturnMargin)+" (default)", degrees)},
 	}
+}
+
+// ramp formats anticipation's ramp.
+//
+// Parameters:
+//   - value: the points for each 10 W.
+//
+// Returns:
+//   - string: the ramp such as "4 points per 10 W".
+func ramp(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64) + " points per 10 W"
+}
+
+// trialText names how a trial runs. An empty trial is off by default.
+//
+// Parameters:
+//   - trial: the stored trial.
+//
+// Returns:
+//   - string: the trial such as "record" or "off (default)".
+func trialText(trial string) string {
+	if trial == "" {
+		return string(control.TrialOff) + " (default)"
+	}
+
+	return trial
 }
 
 // degrees formats a temperature difference.

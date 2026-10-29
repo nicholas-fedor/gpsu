@@ -44,6 +44,27 @@ func TestEditsApply(t *testing.T) {
 	}, settings)
 }
 
+// TestTrialEditsApply covers anticipation and the inlet hold. A trial
+// replaces the stored one. A value with nothing set returns to its default.
+// An edit left out keeps the setting.
+func TestTrialEditsApply(t *testing.T) {
+	t.Parallel()
+
+	settings := config.Server{
+		Anticipation: config.AnticipationSettings{Trial: "record", Ramp: new(6.0), Lead: new(2 * time.Minute)},
+		InletHold:    config.InletHoldSettings{Trial: "record", Hold: new(time.Hour)},
+	}
+
+	edits := Edits{
+		Anticipation: AnticipationEdits{Trial: new("on"), Ramp: &Value[float64]{Set: nil}, Lead: nil},
+		InletHold:    InletHoldEdits{Trial: nil, Hold: &Value[time.Duration]{Set: new(10 * time.Minute)}},
+	}
+	edits.apply(&settings, "r730xd")
+
+	assert.Equal(t, config.AnticipationSettings{Trial: "on", Ramp: nil, Lead: new(2 * time.Minute)}, settings.Anticipation)
+	assert.Equal(t, config.InletHoldSettings{Trial: "record", Hold: new(10 * time.Minute)}, settings.InletHold)
+}
+
 // TestSensorEditsApply covers the sensor selectors. Replacing one keeps the
 // others at their current values. A server with no selectors of its own
 // starts from the defaults. Returning to the defaults drops them. A zero

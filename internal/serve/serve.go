@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
@@ -96,6 +97,9 @@ type serverState struct {
 	// learner proposes curves for the servers that learn. It keeps the
 	// learning settings.
 	learner *learn.Learner
+
+	// forecasts find the load each anticipating server expects.
+	forecasts *forecast.Service
 
 	// keys encrypt the secrets gpsu keeps in its database, or are nil
 	// without a seal key.
@@ -275,7 +279,8 @@ func (s *Service) fleetOf(
 	})
 }
 
-// runAll runs the fleet, the daily backup, and daily learning.
+// runAll runs the fleet, the daily backup, daily learning, and the hourly
+// forecasts.
 //
 // Parameters:
 //   - ctx: ends them.
@@ -283,17 +288,19 @@ func (s *Service) fleetOf(
 //   - cfg: the backups' configuration.
 //   - past: the database the backups hold.
 //   - learner: proposes curves for the servers that learn.
+//   - forecasts: find the load each anticipating server expects.
 //   - notifications: hear of a scheduled backup that failed.
 //
 // Returns:
 //   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
 	ctx context.Context, servers *fleet.Fleet, cfg *config.Serve, past *history, learner *learn.Learner,
-	notifications alerts,
+	forecasts *forecast.Service, notifications alerts,
 ) *sync.WaitGroup {
 	var running sync.WaitGroup
 
 	running.Go(func() { learner.Run(ctx, time.Local) })
+	running.Go(func() { forecasts.Run(ctx) })
 	running.Go(func() { servers.Run(ctx) })
 
 	backups := s.backups(cfg, past.store, past.plans, nil, func(err error) {
@@ -350,7 +357,7 @@ func (s *Service) runDaemon(
 
 	s.fleetOf(ctx, cancel, registry, held.running, &members{
 		ctx: ctx, log: s.log, now: s.now, tracker: held.tracker, watch: notifications.watch, meters: nil, ipmi: nil,
-		hub: site.live(), chosen: held.chosen, book: held.book,
+		hub: site.live(), chosen: held.chosen, book: held.book, forecasts: held.forecasts,
 	}, site.recorders(recorders{held.tracker, past.writer, notifications.recorder}))
 
 	err = held.stock.Load(ctx)
@@ -371,8 +378,7 @@ func (s *Service) runDaemon(
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(held.running.Names()))
 
-	running := s.runAll(runCtx, held.running.fleet, cfg, past, held.learner,
-		notifications)
+	running := s.runAll(runCtx, held.running.fleet, cfg, past, held.learner, held.forecasts, notifications)
 
 	<-runCtx.Done()
 	running.Wait()
@@ -409,6 +415,9 @@ func (s *Service) serversOf(
 		tracker: status.NewTracker(s.now),
 		learner: learn.New(learn.Config{
 			Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: running, Store: past.store,
+		}),
+		forecasts: forecast.New(forecast.Config{
+			History: powerHistory{store: past.store}, Servers: running, Log: s.log, Now: s.now,
 		}),
 		keys: keys, secrets: secrets,
 	}

@@ -27,7 +27,8 @@ var addForm = url.Values{
 	"name": {"r740"}, "host": {"192.0.2.15"}, "username": {"gpsu"}, "password": {"calvin"}, "privilege": {"user"},
 	"cipherSuites": {"3"}, "timeout": {"5s"}, "template": {"balanced"}, "hysteresis": {"2"}, "interval": {"10s"},
 	"mode": {"passive"}, "minPercent": {"15 %"}, "handoffHold": {"5m"}, "sensors": {"keep"},
-	"pcieCooling": {"disabled"},
+	"pcieCooling": {"disabled"}, "anticipation": {"alternate"}, "anticipationRamp": {"6"}, "anticipationLead": {""},
+	"inletHold": {"off"}, "inletHoldTime": {"10m"},
 }
 
 // TestAddServer covers the page that adds a server and the form it sends.
@@ -43,7 +44,8 @@ func TestAddServer(t *testing.T) {
 
 	for _, part := range []string{
 		"Servers</a> › Add server", "key 7f3a9c21", `name="name"`, `action="/settings/servers"`, "Choose a template",
-		"Default: 17,3", "Default: 5s",
+		"Default: 17,3", "Default: 5s", "Default: 4 points. Up to 10.", "Default: 1m", "Default: 30m",
+		`name="anticipation" value="off" checked`, `name="inletHold" value="off" checked`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -67,7 +69,9 @@ func TestAddServer(t *testing.T) {
 			Name: "r740", Host: "192.0.2.15", Username: "gpsu", Privilege: "user", CipherSuites: []uint8{3},
 			Timeout: new(5 * time.Second), Template: "balanced", Hysteresis: new(2.0), Interval: new(10 * time.Second),
 			Passive: true, Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(5 * time.Minute)},
-			PCIeCooling: "disabled",
+			PCIeCooling:  "disabled",
+			Anticipation: config.AnticipationSettings{Trial: "alternate", Ramp: new(6.0), Lead: nil},
+			InletHold:    config.InletHoldSettings{Trial: "off", Hold: new(10 * time.Minute)},
 		},
 	}, sent)
 }
@@ -108,8 +112,8 @@ func TestAddServerRefused(t *testing.T) {
 }
 
 // TestShowServer covers the page that changes a server. It shows each
-// setting. A setting at its default shows the default as its placeholder.
-// The password never shows.
+// setting, the trials included. A setting at its default shows the default
+// as its placeholder. The password never shows.
 func TestShowServer(t *testing.T) {
 	t.Parallel()
 
@@ -121,6 +125,8 @@ func TestShowServer(t *testing.T) {
 	own.Settings.Limits.MinPercent = new(15.0)
 	own.Settings.PCIeCooling, own.PCIeCooling = "enabled", new(false)
 	own.Settings.Sensors = &control.Sensors{CPUs: []control.Selector{{Number: &number}}}
+	own.Settings.Anticipation = config.AnticipationSettings{Trial: "record", Ramp: new(5.0), Lead: new(2 * time.Minute)}
+	own.Settings.InletHold = config.InletHoldSettings{Trial: "on", Hold: nil}
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.servers.EXPECT().Get(mock.Anything, "r730xd").Return(own, nil)
@@ -135,10 +141,13 @@ func TestShowServer(t *testing.T) {
 		`value="17,3"`, `value="15"`, `value="1"`, `value="user" checked`, "A password is saved. Enter a new one to replace it.",
 		"CPUs: number=14. Inlet: none. Exhaust: none.", "Remove server", `formaction="/settings/servers/r730xd/sensors"`,
 		`name="pcieCooling" value="enabled" checked`, "Third-party PCIe cooling response", "Current: Disabled",
+		`name="anticipation" value="record" checked`, `name="anticipationRamp" value="5"`,
+		`name="anticipationLead" value="2m"`, `name="inletHold" value="on" checked`, `name="inletHoldTime" value=""`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
 
+	assert.NotContains(t, reply.Body, `name="inletHold" value="alternate"`, "the inlet hold can't alternate")
 	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/servers/r720").Status)
 	assert.Equal(t, http.StatusInternalServerError, h.page.Get(t, "/settings/servers/r740").Status)
 }

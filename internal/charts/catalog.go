@@ -96,6 +96,8 @@ var metrics = map[store.Metric]metricInfo{
 	store.MetricFanRPM:             {UnitRPM, CategoryFans, access.ChartReadings},
 	store.MetricFanCommand:         {UnitPercent, CategoryFans, access.ChartReadings},
 	store.MetricFanPolicy:          {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricFanTrial:           {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricAnticipation:       {UnitPercent, CategoryFans, access.ChartReadings},
 	store.MetricPower:              {UnitWatts, CategoryPower, access.ChartReadings},
 	store.MetricReadDuration:       {UnitSeconds, CategoryConnection, access.SeeConnection},
 }

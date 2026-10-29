@@ -53,7 +53,7 @@ func minimalServer() Server {
 	return Server{
 		Limits: LimitOverrides{}, Timeout: nil, Sensors: nil, Interval: nil, Hysteresis: nil, PasswordVault: nil,
 		Name: "r730xd", Host: "idrac.example", Username: "gpsu", Template: control.TemplateLegacy, Privilege: "",
-		CipherSuites: nil, Passive: false,
+		CipherSuites: nil, Passive: false, Anticipation: AnticipationSettings{}, InletHold: InletHoldSettings{},
 	}
 }
 
@@ -83,6 +83,8 @@ func TestServerResolveMinimal(t *testing.T) {
 		Control: control.Config{
 			Name: "r730xd", Sensors: control.DefaultSensors(), Policy: legacy, Limits: DefaultLimits(),
 			Interval: DefaultInterval, Passive: false,
+			Anticipation: control.Anticipation{Trial: "", Ramp: DefaultAnticipationRamp, Lead: DefaultAnticipationLead},
+			InletHold:    control.InletHold{Trial: "", Hold: DefaultInletHold},
 		},
 	}, target)
 }
@@ -102,7 +104,9 @@ func TestServerResolveFull(t *testing.T) {
 			CPUs: []control.Selector{{Number: &number}}, Inlet: control.Selector{Name: "Ambient"},
 			Exhaust: control.Selector{},
 		},
-		Limits: LimitOverrides{MinPercent: new(20.0), HandoffHold: new(5 * time.Minute), HandoffAfter: new(time.Duration(0))},
+		Limits:       LimitOverrides{MinPercent: new(20.0), HandoffHold: new(5 * time.Minute), HandoffAfter: new(time.Duration(0))},
+		Anticipation: AnticipationSettings{Trial: "alternate", Ramp: new(6.0), Lead: new(2 * time.Minute)},
+		InletHold:    InletHoldSettings{Trial: "record", Hold: new(10 * time.Minute)},
 	}
 
 	target, err := server.Resolve(fixedPassword("p"), false)
@@ -118,6 +122,9 @@ func TestServerResolveFull(t *testing.T) {
 	assert.True(t, target.Control.Passive)
 	assert.Equal(t, limits, target.Control.Limits)
 	assert.InDelta(t, 2, target.Control.Policy.Hysteresis, 0)
+	assert.Equal(t, control.Anticipation{Trial: control.TrialAlternate, Ramp: 6, Lead: 2 * time.Minute},
+		target.Control.Anticipation)
+	assert.Equal(t, control.InletHold{Trial: control.TrialRecord, Hold: 10 * time.Minute}, target.Control.InletHold)
 	assert.Equal(t, control.Sensors{
 		CPUs:    []control.Selector{{Number: &number, Entity: nil, Instance: nil, Name: ""}},
 		Inlet:   control.Selector{Number: nil, Entity: nil, Instance: nil, Name: "Ambient"},
@@ -169,6 +176,10 @@ func TestServerResolveRejects(t *testing.T) {
 		"unknown cooling":   func(s *Server) { s.PCIeCooling = "off" },
 		"unsafe vault path": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "../p", Key: "k"} },
 		"vault key missing": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "p"} },
+		"unknown trial":     func(s *Server) { s.Anticipation.Trial = "sometimes" },
+		"no ramp":           func(s *Server) { s.Anticipation = AnticipationSettings{Trial: "on", Ramp: new(0.0)} },
+		"alternate hold":    func(s *Server) { s.InletHold.Trial = "alternate" },
+		"long hold":         func(s *Server) { s.InletHold = InletHoldSettings{Trial: "on", Hold: new(48 * time.Hour)} },
 	}
 
 	for name, change := range tests {

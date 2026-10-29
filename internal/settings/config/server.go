@@ -60,6 +60,14 @@ type Server struct {
 	// Hysteresis overrides the template's [control.Policy.Hysteresis].
 	Hysteresis *float64 `json:"hysteresis,omitempty"`
 
+	// Anticipation ramps the fans ahead of load that recurs at the same time
+	// each day. It is off unless set.
+	Anticipation AnticipationSettings `json:"anticipation,omitzero"`
+
+	// InletHold makes a new inlet reading last before the inlet offsets read
+	// it. It is off unless set.
+	InletHold InletHoldSettings `json:"inletHold,omitzero"`
+
 	// PasswordVault names the BMC password's key in Vault. Without it, gpsu
 	// keeps the password sealed in its database.
 	PasswordVault *VaultSecret `json:"passwordVault,omitempty"`
@@ -329,9 +337,11 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 	cfg := control.Config{
 		Name: s.Name, Sensors: sensors, Policy: policy, Limits: s.Limits.Apply(DefaultLimits()),
 		Interval: interval, Passive: s.Passive, PCIeCooling: control.PCIeCooling(s.PCIeCooling),
+		Anticipation: s.Anticipation.resolve(), InletHold: s.InletHold.resolve(),
 	}
 
-	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate(), cfg.PCIeCooling.Validate())
+	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate(), cfg.PCIeCooling.Validate(),
+		cfg.Anticipation.Validate(), cfg.InletHold.Validate())
 	if err == nil && cfg.Interval <= 0 {
 		err = fmt.Errorf("interval: %w: %s", util.ErrNotPositiveDuration, cfg.Interval)
 	}

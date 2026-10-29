@@ -53,6 +53,8 @@ func TestServerResolve(t *testing.T) {
 		"--interval", "10s", "--timeout", "default", "--cipher-suites", "17", "--min-percent", "15",
 		"--max-percent", "default", "--max-fall-per-minute", "20", "--reassert-every", "30s",
 		"--handoff-hold", "5m", "--handoff-after", "0s", "--return-margin", "2", "--pcie-cooling", "unchanged",
+		"--anticipation", "alternate", "--anticipation-ramp", "6", "--anticipation-lead", "default",
+		"--inlet-hold", "default", "--inlet-hold-time", "10m",
 	})
 	require.NoError(t, err)
 
@@ -73,6 +75,13 @@ func TestServerResolve(t *testing.T) {
 			MaxPercent:       &serverClient.Value[float64]{Set: nil},
 			MaxFallPerMinute: &serverClient.Value[float64]{Set: new(20.0)},
 			ReturnMargin:     &serverClient.Value[float64]{Set: new(2.0)},
+		},
+		Anticipation: serverClient.AnticipationEdits{
+			Trial: new("alternate"), Ramp: &serverClient.Value[float64]{Set: new(6.0)},
+			Lead: &serverClient.Value[time.Duration]{Set: nil},
+		},
+		InletHold: serverClient.InletHoldEdits{
+			Trial: new("off"), Hold: &serverClient.Value[time.Duration]{Set: new(10 * time.Minute)},
 		},
 		NewPassword: true,
 	}, edits)
@@ -118,6 +127,8 @@ func TestServerResolveInvalid(t *testing.T) {
 		{"--cipher-suites", "1"},
 		{"--cpu-sensor", "color=red"},
 		{"--inlet-sensor", "number=300"},
+		{"--anticipation-ramp", "lots"},
+		{"--inlet-hold-time", "a while"},
 	} {
 		_, err = resolveServerFlags(t, args)
 		require.ErrorIs(t, err, config.ErrInvalidSetting, "%+v", args)

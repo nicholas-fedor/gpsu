@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 )
@@ -83,6 +84,13 @@ type Config struct {
 	// Sensors select the temperatures the policy reads.
 	Sensors Sensors
 
+	// InletHold keeps the inlet the inlet offsets read until a new reading
+	// lasts.
+	InletHold InletHold
+
+	// Anticipation ramps the fans shortly before load a forecast expects.
+	Anticipation Anticipation
+
 	// Policy decides the fan speed.
 	Policy Policy
 
@@ -112,6 +120,14 @@ type Sample struct {
 
 	// Override is the override applied, or nil.
 	Override *Override
+
+	// Trial is the policy's speed with every running trial applied, or nil
+	// when no trial runs or the policy handed off.
+	Trial *float64
+
+	// Ramp is how many points anticipation added to the policy's speed. It is
+	// nil when anticipation doesn't run or the policy handed off.
+	Ramp *float64
 
 	// Mode is the mode in effect after the tick. In passive mode, it is the
 	// mode gpsu would have set.
@@ -171,14 +187,17 @@ type Controller struct {
 	// curve replaces the configured curve, or is nil for the configured one.
 	curve atomic.Pointer[curve.Curve]
 
+	// expected is the load a forecast expects, or nil before one arrives.
+	expected atomic.Pointer[forecast.Forecast]
+
 	// pcie is the PCIe cooling response as last read or set, or nil.
 	pcie atomic.Pointer[bool]
 
+	// trials keep the hysteresis and the trials' state between ticks.
+	trials trials
+
 	// cfg is the configuration.
 	cfg Config
-
-	// hold keeps the control temperature the curve reads.
-	hold hold
 
 	// pcieDone reports that the PCIe cooling response was read and is as
 	// configured.
@@ -248,11 +267,12 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		pcieDone: false, pcieWarned: false, pcie: atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
+		expected: atomic.Pointer[forecast.Forecast]{},
 		session:  session,
 		log:      log,
 		recorder: recorder,
 		governor: NewGovernor(cfg.Limits, cfg.Policy.HandoffControlTemp),
-		hold:     hold{temp: 0, holding: false},
+		trials:   trials{},
 		sensors:  nil,
 		released: nil,
 		cfg:      *cfg,
@@ -260,12 +280,13 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 }
 
 // Validate checks a controller configuration. Its policy, limits, sensors,
-// and interval must all be usable.
+// trials, and interval must all be usable.
 //
 // Returns:
 //   - error: [ErrConfig] naming the server and the first problems.
 func (c *Config) Validate() error {
-	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate(), c.PCIeCooling.Validate())
+	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate(), c.PCIeCooling.Validate(),
+		c.Anticipation.Validate(), c.InletHold.Validate())
 	if err == nil && c.Interval <= 0 {
 		err = fmt.Errorf("%w: %s", errInterval, c.Interval)
 	}
@@ -374,6 +395,15 @@ func (c *Controller) SetCurve(replacement curve.Curve) error {
 	return nil
 }
 
+// SetForecast replaces the load the controller expects. Anticipation ramps
+// for it from the next tick.
+//
+// Parameters:
+//   - expected: the forecast, or nil for none.
+func (c *Controller) SetForecast(expected *forecast.Forecast) {
+	c.expected.Store(expected)
+}
+
 // SetOverride replaces the override. The new override takes effect at the
 // next tick.
 //
@@ -416,7 +446,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	sample := Sample{
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Misses:   nil,
-		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil,
+		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil, Trial: nil,
+		Ramp: nil,
 		Sent: false, Passive: c.cfg.Passive,
 	}
 
@@ -435,7 +466,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 		policy := c.policy()
 
-		sample.Decision = c.hold.apply(&policy, policy.Decide(sample.Readings))
+		c.trials.apply(&c.cfg, &policy, c.expected.Load(), &sample, policy.Decide(sample.Readings))
 
 		if override := c.activeOverride(ctx, sample.Time); override != nil {
 			sample.Decision = override.apply(sample.Decision)

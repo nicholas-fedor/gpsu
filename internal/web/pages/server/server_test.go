@@ -159,7 +159,7 @@ func TestServerPage(t *testing.T) {
 		"<title>r730xd · gpsu</title>", "Curve · 11%", "Fans run between 10% and 100%. They reach 100% at 75\u00a0°C.",
 		"Control temperature", "CPU · Temp 0x0E", "Inlet", "Limit 35\u00a0°C", "5880 rpm average", "112",
 		"now 56\u00a0°C → 11%", "Policy and limits", "Maximum slowdown per minute", "Exhaust limit", `href="?range=6h"`,
-		`aria-current="page">6h`, "CPU hottest", "Hand off to iDRAC", "Never", "Hysteresis",
+		`aria-current="page">6h`, "CPU hottest", "Hand off to iDRAC", "Never", "Hysteresis", "Anticipation", "Inlet hold",
 	} {
 		assert.Contains(t, body, want)
 	}
@@ -209,6 +209,17 @@ func TestServerHelpers(t *testing.T) {
 	view.Preferences.DefaultRange = access.RangeWeek
 	assert.Equal(t, access.RangeHour, HistoryRange(view.Caller.Access, &view.Preferences, ""),
 		"a week is past a viewer's limit")
+}
+
+// TestTrialOf covers how a trial reads on the server's settings card. One
+// that doesn't run says only that. A running one adds its settings.
+func TestTrialOf(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Disabled", trialOf("", "30m"))
+	assert.Equal(t, "Disabled", trialOf(control.TrialOff, "30m"))
+	assert.Equal(t, "Record only · 30m", trialOf(control.TrialRecord, "30m"))
+	assert.Equal(t, "Alternate · 4 points", trialOf(control.TrialAlternate, "4 points"))
 }
 
 // TestHandoffAfterOf covers how the time at the maximum before a handoff

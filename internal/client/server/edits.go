@@ -13,6 +13,15 @@ import (
 // Edits are what a command sets of a server's settings. A nil field stays as
 // it is.
 type Edits struct {
+	// Limits are the hard limits to change.
+	Limits LimitEdits
+
+	// Anticipation is anticipation's settings to change.
+	Anticipation AnticipationEdits
+
+	// InletHold is the inlet hold's settings to change.
+	InletHold InletHoldEdits
+
 	// Host is the BMC's address, or nil.
 	Host *string
 
@@ -46,9 +55,6 @@ type Edits struct {
 
 	// CipherSuites are the cipher suites to propose, or nil.
 	CipherSuites *Value[[]uint8]
-
-	// Limits are the hard limits to change.
-	Limits LimitEdits
 
 	// Sensors are the sensor selectors to change.
 	Sensors SensorEdits
@@ -150,6 +156,8 @@ func (e *Edits) apply(settings *config.Server, name string) {
 
 	e.Limits.apply(&settings.Limits)
 	e.Sensors.apply(settings)
+	e.Anticipation.apply(&settings.Anticipation)
+	e.InletHold.apply(&settings.InletHold)
 
 	settings.Name = name
 }

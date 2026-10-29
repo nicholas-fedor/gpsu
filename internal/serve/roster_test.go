@@ -14,6 +14,8 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/status"
@@ -44,6 +46,9 @@ func TestMembers(t *testing.T) {
 		meters: metrics.New(registry), ipmi: metrics.NewInstruments(registry), hub: hub,
 		chosen: fix.service.curves(past, servers),
 		book:   &overrideBook{store: past.store, now: time.Now, servers: servers},
+		forecasts: forecast.New(forecast.Config{
+			History: powerHistory{store: past.store}, Servers: servers, Log: logger{}, Now: time.Now,
+		}),
 	}
 
 	observer.Joined(&fleet.Spec{Session: lanplus.Config{Address: "a"}, Control: controlOf(t, "a")})
@@ -62,4 +67,54 @@ func TestMembers(t *testing.T) {
 	_, ok = hub.Server("a")
 	assert.False(t, ok)
 	assert.Empty(t, tracker.Stale())
+}
+
+// TestForecastWiring covers what the forecasts read and who they reach. The
+// roster names only the servers whose anticipation runs. The power history
+// leaves out samples without a power reading. A forecast for a server that
+// left goes nowhere.
+func TestForecastWiring(t *testing.T) {
+	t.Parallel()
+
+	_, cfg := newFixture(t, "a")
+
+	past, err := openHistory(t.Context(), cfg.Store, logger{}, time.Now, prometheus.NewRegistry(), nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { past.close(context.WithoutCancel(t.Context())) })
+
+	anticipating := controlOf(t, "a")
+	anticipating.Anticipation = control.Anticipation{Trial: control.TrialRecord, Ramp: 4, Lead: time.Minute}
+
+	servers := rosterOf(t, anticipating, controlOf(t, "b"))
+	assert.Equal(t, []string{"a"}, servers.Anticipating())
+
+	servers.SetForecast("gone", &forecast.Forecast{Events: nil})
+
+	writing, stop := context.WithCancel(t.Context())
+	written := make(chan struct{})
+
+	go func() {
+		defer close(written)
+
+		past.writer.Run(writing)
+	}()
+
+	t.Cleanup(func() {
+		stop()
+		<-written
+	})
+
+	start := time.Now().Add(-time.Minute).Truncate(time.Second)
+
+	for i, power := range []*dcmi.PowerReading{{Current: 175}, nil, {Current: 215}} {
+		past.writer.Record("a", &control.Sample{Time: start.Add(time.Duration(i) * 5 * time.Second), Power: power})
+	}
+
+	require.NoError(t, past.writer.Flush(t.Context()))
+
+	readings, err := powerHistory{store: past.store}.Power(t.Context(), "a", start, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, []forecast.Reading{
+		{Time: start, Watts: 175}, {Time: start.Add(10 * time.Second), Watts: 215},
+	}, readings)
 }

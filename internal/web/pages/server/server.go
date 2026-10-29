@@ -590,7 +590,7 @@ func sensorTile(
 // Returns:
 //   - []serverUI.Limit: the rows.
 func limitsOf(config *control.Config, degrees string, convert func(float64) float64) []serverUI.Limit {
-	mode, cpus := "Controlling", "Hottest CPU"
+	mode, cpus := "Active", "Hottest CPU"
 	if config.Passive {
 		mode = "Passive"
 	}
@@ -604,6 +604,10 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 		{Label: "CPU temperature", Value: cpus},
 		{Label: "Reading interval", Value: util.FormatDuration(config.Interval)},
 		{Label: "Hysteresis", Value: difference(config.Policy.Hysteresis, degrees, convert)},
+		{Label: "Anticipation", Value: trialOf(config.Anticipation.Trial,
+			fmt.Sprintf("%g points per 10 W from %s before", config.Anticipation.Ramp,
+				util.FormatDuration(config.Anticipation.Lead)))},
+		{Label: "Inlet hold", Value: trialOf(config.InletHold.Trial, util.FormatDuration(config.InletHold.Hold))},
 		{Label: "Speed range", Value: fmt.Sprintf("%g–%g%%", config.Limits.MinPercent, config.Limits.MaxPercent)},
 		{Label: "Maximum slowdown per minute", Value: fmt.Sprintf("%g%%", config.Limits.MaxFallPerMinute)},
 		{
@@ -627,6 +631,23 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 	return append(limits, serverUI.Limit{
 		Label: "Hand off to iDRAC", Value: handoffAfterOf(&config.Limits),
 	})
+}
+
+// trialOf names how a trial runs. A running trial adds its settings after a
+// middle dot.
+//
+// Parameters:
+//   - trial: the trial.
+//   - detail: its settings such as "30m".
+//
+// Returns:
+//   - string: such as "Disabled" or "Record only · 30m".
+func trialOf(trial control.Trial, detail string) string {
+	if !trial.Runs() {
+		return ui.TrialLabel(string(trial))
+	}
+
+	return ui.TrialLabel(string(trial)) + " · " + detail
 }
 
 // handoffAfterOf says when a temperature still rising at the maximum speed

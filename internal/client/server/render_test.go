@@ -80,6 +80,11 @@ interval             5s (default)
 timeout              2s (default)
 cipher-suites        17,3 (default)
 pcie-cooling         unchanged (default) · the iDRAC has it off
+anticipation         off (default)
+anticipation-ramp    4 points per 10 W (default)
+anticipation-lead    1m (default)
+inlet-hold           off (default)
+inlet-hold-time      30m (default)
 min-percent          10% (default)
 max-percent          100% (default)
 max-fall-per-minute  30% (default)
@@ -97,7 +102,9 @@ exhaust-sensor       name=Exhaust Temp (default)
 		Name: "lab", Host: "192.0.2.10", Username: "root", Template: "balanced", Privilege: "user", Passive: true,
 		PasswordVault: &config.VaultSecret{Mount: "kv", Path: "gpsu/lab", Key: "password"},
 		Interval:      new(90 * time.Second), Timeout: new(5 * time.Second), CipherSuites: []uint8{3},
-		Limits: config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(time.Hour)},
+		Limits:       config.LimitOverrides{MinPercent: new(15.0), HandoffHold: new(time.Hour)},
+		Anticipation: config.AnticipationSettings{Trial: "alternate", Ramp: new(6.0), Lead: nil},
+		InletHold:    config.InletHoldSettings{Trial: "record", Hold: new(10 * time.Minute)},
 		Sensors: &control.Sensors{
 			CPUs:  []control.Selector{{Number: &number}, {Entity: &entity, Instance: new(uint8(2))}},
 			Inlet: control.Selector{Name: "Ambient"},
@@ -113,7 +120,8 @@ exhaust-sensor       name=Exhaust Temp (default)
 		"interval             1m30s\n", "timeout              5s\n", "cipher-suites        3\n",
 		"min-percent          15%\n", "handoff-hold         1h\n", "max-percent          100% (default)\n",
 		"cpu-sensor           number=14 · entity=3,instance=2\n", "inlet-sensor         name=Ambient\n",
-		"exhaust-sensor       none\n",
+		"exhaust-sensor       none\n", "anticipation         alternate\n", "anticipation-ramp    6 points per 10 W\n",
+		"anticipation-lead    1m (default)\n", "inlet-hold           record\n", "inlet-hold-time      10m\n",
 	} {
 		assert.Contains(t, out.String(), row)
 	}

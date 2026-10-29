@@ -117,14 +117,18 @@ func serverSettingsOf(c fiber.Ctx, name string, current *control.Sensors) (confi
 		PasswordVault: nil, Name: name, Host: strings.TrimSpace(c.FormValue("host")),
 		Username: strings.TrimSpace(c.FormValue("username")), Template: c.FormValue("template"),
 		Privilege: c.FormValue("privilege"), CipherSuites: nil, Passive: c.FormValue("mode") == "passive",
-		PCIeCooling: c.FormValue("pcieCooling"),
+		PCIeCooling:  c.FormValue("pcieCooling"),
+		Anticipation: config.AnticipationSettings{Ramp: nil, Lead: nil, Trial: c.FormValue("anticipation")},
+		InletHold:    config.InletHoldSettings{Hold: nil, Trial: c.FormValue("inletHold")},
 	}
 
 	err := errors.Join(
 		readVault(c, &settings), readSuites(c, &settings), readDuration(c, "timeout", "Timeout", &settings.Timeout),
 		readDuration(c, "interval", "Interval", &settings.Interval),
 		readNumber(c, "hysteresis", "Hysteresis", &settings.Hysteresis), readLimits(c, &settings.Limits),
-		readSensors(c, &settings),
+		readSensors(c, &settings), readNumber(c, "anticipationRamp", "Ramp", &settings.Anticipation.Ramp),
+		readDuration(c, "anticipationLead", "Lead time", &settings.Anticipation.Lead),
+		readDuration(c, "inletHoldTime", "Hold time", &settings.InletHold.Hold),
 	)
 	if err != nil {
 		return config.Server{}, "", sentences(err)

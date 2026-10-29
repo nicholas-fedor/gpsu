@@ -89,6 +89,8 @@ gpsu server test r730xd  # the firmware and every sensor
 | `pcieCooling` | `--pcie-cooling` | `unchanged` | What the iDRAC does for unrecognized PCIe cards. See [Third-party PCIe cooling](#third-party-pcie-cooling). |
 | `limits` | `--min-percent` and others | | The fan speed bounds. See [Hard Limits](/configuration/limits/). |
 | `sensors` | `--cpu-sensor` and others | | The sensors gpsu reads. See [Sensors](#sensors). |
+| `anticipation` | `--anticipation` and others | Disabled | Ramps the fans shortly before load that recurs at the same time each day. See [Anticipation](#anticipation). |
+| `inletHold` | `--inlet-hold` and `--inlet-hold-time` | Disabled | Makes a new inlet reading last before the inlet offsets use it. See [Inlet hold](#inlet-hold). |
 
 ## Templates
 
@@ -199,3 +201,48 @@ In passive mode gpsu decides and records a fan speed at every reading. It sends 
 
 > [!IMPORTANT]
 > A server whose `privilege` is `user` or `operator` can't send fan commands. Set `--passive` on that server itself. If it relies on `gpsu serve --passive`, it won't start once gpsu runs without that flag.
+
+## Trials
+
+Anticipation and the inlet hold each run as a trial. A trial can record what it would do before it changes anything.
+
+| Value | In the web UI | What it does |
+| --- | --- | --- |
+| `off` | Disabled | Nothing |
+| `record` | Record only | Records the fan speed the trial would set. Fan control is unchanged. |
+| `alternate` | Alternate | Anticipation only. Ramps for every other expected load, so the loads it skips show the difference. |
+| `on` | Enabled | Applies the trial |
+
+- A trial that isn't disabled records a **Trial target** series. It holds the fan speed with every running trial applied. Chart it beside **Policy target** to compare.
+- The hard limits apply to every speed a trial sets. An override still wins.
+
+## Anticipation
+
+Anticipation learns when load recurs at the same time each day, such as a scheduled job. It ramps the fans up shortly before that load starts. The heatsinks start cooler, and the CPUs peak lower.
+
+| API field | Flag | Default | Description |
+| --- | --- | --- | --- |
+| `anticipation.trial` | `--anticipation` | `off` | `off`, `record`, `alternate`, or `on`. See [Trials](#trials). |
+| `anticipation.ramp` | `--anticipation-ramp` | `4` | Points of fan speed added for each 10 W of load expected. Up to `10`. |
+| `anticipation.lead` | `--anticipation-lead` | `1m` | How long before the load starts the ramp begins. Up to `30m`. |
+
+- gpsu looks for load in the last 7 days of power readings. It looks again every hour, and soon after a server is added or changed.
+- Load counts when power rises at least 20 W for at least 2 minutes. It must start within a few minutes of the same time on at least 3 days, and on at least half the days with readings.
+- A ramp lasts until the load usually ends. It adds at most 20 points.
+- If power hasn't risen by half the expected amount 90 seconds after the load's usual start, the ramp stops.
+- An **Anticipation** series records the points added at each reading.
+
+> [!NOTE]
+> A new server needs about 3 days of readings before anticipation finds any load.
+
+## Inlet hold
+
+The inlet hold makes a new inlet reading last a while before the template's inlet offsets use it. An inlet that flickers by a degree then no longer moves the fans. It only affects templates with inlet offsets, such as `r730xd-legacy`.
+
+| API field | Flag | Default | Description |
+| --- | --- | --- | --- |
+| `inletHold.trial` | `--inlet-hold` | `off` | `off`, `record`, or `on`. It can't alternate. See [Trials](#trials). |
+| `inletHold.hold` | `--inlet-hold-time` | `30m` | How long a new inlet reading must last. Up to `24h`. |
+
+- The temperature limits always use the inlet reading itself.
+- While the inlet rises, the fans can run slower than without the hold, for up to the hold time.

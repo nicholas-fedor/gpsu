@@ -101,9 +101,11 @@ const (
 //nolint:mnd // The numbers are the test server's configuration.
 func Config() control.Config {
 	return control.Config{
-		Name:        Server,
-		Sensors:     control.DefaultSensors(),
-		PCIeCooling: control.PCIeUnchanged,
+		Name:         Server,
+		Sensors:      control.DefaultSensors(),
+		PCIeCooling:  control.PCIeUnchanged,
+		Anticipation: control.Anticipation{Trial: control.TrialOff, Ramp: 0, Lead: 0},
+		InletHold:    control.InletHold{Trial: control.TrialOff, Hold: 0},
 		Policy: control.Policy{
 			Aggregate: control.AggregateMax, Curve: curve.Curve{
 				{Temp: 50, Percent: 10},
@@ -175,7 +177,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		Fans:    nil, Temperatures: nil, Misses: nil,
 		Decision:     control.Decision{Reason: "", ControlTemp: 0, Excess: 0, Percent: 0, Handoff: false},
 		Readings:     control.Readings{CPUs: nil, Inlet: 0, Exhaust: 0, HasInlet: false, HasExhaust: false},
-		ReadDuration: 0, Sent: false, Passive: false,
+		ReadDuration: 0, Sent: false, Passive: false, Trial: nil, Ramp: nil,
 	})
 	harness.App.Use(session.New(session.Config{Extractor: extractors.FromCookie(sessionCookie)}))
 

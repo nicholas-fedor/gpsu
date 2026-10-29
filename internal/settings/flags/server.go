@@ -97,6 +97,21 @@ const (
 	// FlagPCIeCooling is what the controller does with the iDRAC's cooling
 	// response to third-party PCIe cards.
 	FlagPCIeCooling = "pcie-cooling"
+
+	// FlagAnticipation is how anticipation runs.
+	FlagAnticipation = "anticipation"
+
+	// FlagAnticipationRamp is the points anticipation adds for each 10 W.
+	FlagAnticipationRamp = "anticipation-ramp"
+
+	// FlagAnticipationLead is how long before expected load the ramp begins.
+	FlagAnticipationLead = "anticipation-lead"
+
+	// FlagInletHold is how the inlet hold runs.
+	FlagInletHold = "inlet-hold"
+
+	// FlagInletHoldTime is how long a new inlet reading must last.
+	FlagInletHoldTime = "inlet-hold-time"
 )
 
 // Flag values with a meaning of their own.
@@ -138,6 +153,11 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 		{FlagReturnMargin, "degrees below its limit the control temperature must fall for the curve to take over"},
 		{FlagInletSensor, "the inlet sensor as a selector such as \"name=Inlet Temp\", or none"},
 		{FlagExhaustSensor, "the exhaust sensor as a selector such as number=1, or none"},
+		{FlagAnticipation, "ramp the fans before load that recurs daily: off, record, alternate, or on (default off)"},
+		{FlagAnticipationRamp, "points of fan speed anticipation adds for each 10 W of expected load (default 4)"},
+		{FlagAnticipationLead, "how long before expected load anticipation starts such as 1m (default 1m)"},
+		{FlagInletHold, "wait for a new inlet reading to last before offsets use it: off, record, or on (default off)"},
+		{FlagInletHoldTime, "how long a new inlet reading must last such as 30m (default 30m)"},
 	} {
 		value := ""
 
@@ -197,6 +217,7 @@ func (s *Server) durations(edits *serverClient.Edits) error {
 	for name, target := range map[string]**serverClient.Value[time.Duration]{
 		FlagInterval: &edits.Interval, FlagTimeout: &edits.Timeout, FlagReassertEvery: &edits.Limits.ReassertEvery,
 		FlagHandoffHold: &edits.Limits.HandoffHold, FlagHandoffAfter: &edits.Limits.HandoffAfter,
+		FlagAnticipationLead: &edits.Anticipation.Lead, FlagInletHoldTime: &edits.InletHold.Hold,
 	} {
 		if !s.changed(name) {
 			continue
@@ -231,6 +252,21 @@ func (s *Server) edits() (serverClient.Edits, error) {
 		edits.Passive = &s.Passive
 	}
 
+	for name, target := range map[string]**string{
+		FlagAnticipation: &edits.Anticipation.Trial, FlagInletHold: &edits.InletHold.Trial,
+	} {
+		if !s.changed(name) {
+			continue
+		}
+
+		trial := *s.values[name]
+		if trial == valueDefault {
+			trial = string(control.TrialOff)
+		}
+
+		*target = &trial
+	}
+
 	if s.changed(FlagPCIeCooling) {
 		cooling := *s.values[FlagPCIeCooling]
 		if cooling == valueUnchanged || cooling == valueDefault {
@@ -260,7 +296,7 @@ func (s *Server) numbers(edits *serverClient.Edits) error {
 	for name, target := range map[string]**serverClient.Value[float64]{
 		FlagHysteresis: &edits.Hysteresis, FlagMinPercent: &edits.Limits.MinPercent,
 		FlagMaxPercent: &edits.Limits.MaxPercent, FlagMaxFallPerMinute: &edits.Limits.MaxFallPerMinute,
-		FlagReturnMargin: &edits.Limits.ReturnMargin,
+		FlagReturnMargin: &edits.Limits.ReturnMargin, FlagAnticipationRamp: &edits.Anticipation.Ramp,
 	} {
 		if !s.changed(name) {
 			continue

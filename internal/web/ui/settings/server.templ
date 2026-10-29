@@ -41,6 +41,7 @@ templ ServerPage(form ServerForm) {
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
 			@limitsCard(form.Limits)
 			@sensorsCard(form)
+			@trialsCard(form)
 			<div class="flex flex-wrap gap-2">
 				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">
 					if form.New {
@@ -243,6 +244,45 @@ templ controlCard(form ServerForm) {
 			<p class="text-xs text-text-muted">Dell's extra cooling for PCIe cards it doesn't recognize. It raises fan speeds while the iDRAC controls the fans.</p>
 		</fieldset>
 	</section>
+}
+
+// trialsCard draws the fan control trials. Each can record what it would
+// set before it changes the fans.
+templ trialsCard(form ServerForm) {
+	<section class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="trials-title">
+		<div>
+			<h2 id="trials-title" class="text-base font-semibold">Trials</h2>
+			<p class="text-text-muted">A trial can record what it would do before it changes the fans. Chart Trial target beside Policy target to compare.</p>
+		</div>
+		@trialChoice("anticipation", "Anticipation", form.Anticipation, ui.Trials,
+			"Ramps the fans shortly before load that recurs at the same time each day. Alternate ramps for every other expected load. The loads it skips show the difference.")
+		<div class="grid gap-4 sm:grid-cols-2">
+			@textField("anticipationRamp", "Ramp per 10 W", form.AnticipationRamp, "", "Default: "+form.Defaults.AnticipationRamp+" points. Up to 10.", false)
+			@textField("anticipationLead", "Lead time", form.AnticipationLead, "", "Default: "+form.Defaults.AnticipationLead, false)
+		</div>
+		@trialChoice("inletHold", "Inlet hold", form.InletHold, holdTrials,
+			"Waits for a new inlet reading to last the hold time before the template's inlet offsets use it. The limits always use the reading itself.")
+		<div class="grid gap-4 sm:grid-cols-2">
+			@textField("inletHoldTime", "Hold time", form.InletHoldTime, "", "Default: "+form.Defaults.InletHoldTime, false)
+		</div>
+	</section>
+}
+
+// trialChoice is one trial's segmented choice with its helper text. An
+// empty choice is off.
+templ trialChoice(name, legend, chosen string, trials []ui.Trial, help string) {
+	<fieldset class="flex flex-col gap-1.5">
+		<legend class="mb-1.5 text-xs font-medium text-text-muted">{ legend }</legend>
+		<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+			for _, trial := range trials {
+				<label class="cursor-pointer">
+					<input type="radio" name={ name } value={ trial.Value } checked?={ trial.Value == chosen || (chosen == "" && trial.Value == "off") } class="peer sr-only"/>
+					<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ trial.Label }</span>
+				</label>
+			}
+		</div>
+		<p class="text-xs text-text-muted">{ help }</p>
+	</fieldset>
 }
 
 // textField is one labeled text input. Its helper text, when it has one,

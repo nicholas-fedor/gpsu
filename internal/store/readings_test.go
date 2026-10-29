@@ -63,7 +63,8 @@ func seriesNamed(t *testing.T, list []Series, metric Metric, key string) int64 {
 // TestReadingsOf covers what a tick stores. A tick stores every sensor and
 // fan by number, the controller's values, and the read time. After a failed
 // read, it stores only what still read. A tick without a CPU reading stores
-// no control temperature. A hand-off stores no policy speed.
+// no control temperature. A hand-off stores no policy speed. A running trial
+// stores its speed and its ramp.
 func TestReadingsOf(t *testing.T) {
 	t.Parallel()
 
@@ -119,6 +120,17 @@ func TestReadingsOf(t *testing.T) {
 	row := rowOf("r730xd", blind)
 	assert.Nil(t, row.controlTemp, "the tick stores no control temperature")
 	assert.Nil(t, row.policyPercent, "the tick stores no policy speed")
+
+	trial := sensorSample(minute, 44)
+	trial.Trial, trial.Ramp = new(27.0), new(16.0)
+
+	recorded := map[Metric]float64{}
+	for _, value := range readingsOf("r730xd", trial) {
+		recorded[value.ref.metric] = value.value
+	}
+
+	assert.InDelta(t, 27, recorded[MetricFanTrial], 0, "a running trial stores its speed")
+	assert.InDelta(t, 16, recorded[MetricAnticipation], 0, "and anticipation its ramp")
 }
 
 // TestReadingBuckets covers the stored series and both bucket queries. Raw
