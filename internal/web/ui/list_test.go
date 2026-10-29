@@ -53,3 +53,20 @@ func TestListToolbar(t *testing.T) {
 	controls.Chosen = ""
 	assert.NotContains(t, uitest.Render(t, ListToolbar(controls)), `name="filter"`)
 }
+
+// TestTabs covers counting and choosing tabs. Each tab counts the items it
+// shows. The chosen tab shows its items. A key no tab has shows every item.
+func TestTabs(t *testing.T) {
+	t.Parallel()
+
+	tabs := []Tab[int]{
+		{Key: "", Label: "All", Match: func(int) bool { return true }},
+		{Key: "even", Label: "Even", Match: func(n int) bool { return n%2 == 0 }},
+	}
+
+	assert.Equal(t, []Filter{{Key: "", Label: "All", Count: 3}, {Key: "even", Label: "Even", Count: 1}},
+		Tabs(tabs, []int{1, 2, 3}))
+	assert.True(t, Shows(tabs, "even", 2))
+	assert.False(t, Shows(tabs, "even", 3))
+	assert.True(t, Shows(tabs, "unknown", 3))
+}

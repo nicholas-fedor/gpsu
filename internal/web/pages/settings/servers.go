@@ -130,8 +130,11 @@ var (
 	// stateStopped is a server whose fan control did not start.
 	stateStopped = serverState{key: "stopped", label: "Stopped", tone: ui.ToneWarn}
 
-	// serverStates are the states in the order the list's tabs show them.
-	serverStates = []serverState{stateActive, statePassive, stateStopped}
+	// serverTabs are the list's tabs: every server, then one for each state.
+	serverTabs = []ui.Tab[*inventory.Server]{
+		{Key: "", Label: "All", Match: func(*inventory.Server) bool { return true }},
+		stateTab(stateActive), stateTab(statePassive), stateTab(stateStopped),
+	}
 )
 
 // serverNotices confirm each change after the page is drawn again.
@@ -172,9 +175,11 @@ func (s *Page) drawServers(c fiber.Ctx, status int, notice, problem string, chec
 		Controls: ui.ListControls{
 			Path: "/settings/servers", Query: query, Chosen: chosen, Search: "Search servers",
 			Placeholder: "Search by name, host, or template", Narrow: "Filter servers",
-			Filters: serverFiltersOf(servers, query),
+			Filters: nil,
 		},
 	}
+
+	found := make([]*inventory.Server, 0, len(servers))
 
 	for i := range servers {
 		server := &servers[i]
@@ -184,10 +189,18 @@ func (s *Page) drawServers(c fiber.Ctx, status int, notice, problem string, chec
 			page.Removing = &row
 		}
 
-		if serverMatches(server, query) && (chosen == "" || stateOf(server).key == chosen) {
+		if !serverMatches(server, query) {
+			continue
+		}
+
+		found = append(found, server)
+
+		if ui.Shows(serverTabs, chosen, server) {
 			page.Rows = append(page.Rows, row)
 		}
 	}
+
+	page.Controls.Filters = ui.Tabs(serverTabs, found)
 
 	c.Status(status)
 
@@ -363,38 +376,6 @@ func roleLabel(role string) string {
 	return ""
 }
 
-// serverFiltersOf returns the list's tabs, each with how many servers that
-// match the search it shows.
-//
-// Parameters:
-//   - servers: every server.
-//   - query: the search, or "".
-//
-// Returns:
-//   - []ui.Filter: a tab for every server, then one for each state.
-func serverFiltersOf(servers []inventory.Server, query string) []ui.Filter {
-	counts := make(map[string]int, len(serverStates))
-	matched := 0
-
-	for i := range servers {
-		if serverMatches(&servers[i], query) {
-			matched++
-
-			counts[stateOf(&servers[i]).key]++
-		}
-	}
-
-	tabs := make([]ui.Filter, 0, 1+len(serverStates))
-
-	tabs = append(tabs, ui.Filter{Key: "", Label: "All", Count: matched})
-
-	for _, state := range serverStates {
-		tabs = append(tabs, ui.Filter{Key: state.key, Label: state.label, Count: counts[state.key]})
-	}
-
-	return tabs
-}
-
 // serverMatches reports whether a server's name, host, or template holds a
 // search. Case doesn't matter.
 //
@@ -436,6 +417,20 @@ func serverRowOf(server *inventory.Server, preferences *users.Preferences) setti
 		Name: server.Settings.Name, Host: server.Settings.Host, Template: server.Settings.Template,
 		Password: password, Changed: credentials.Stamp(server.Updated, preferences), State: state.label,
 		Problem: server.Problem, Tone: state.tone, Running: server.Running,
+	}
+}
+
+// stateTab returns the tab that shows the servers in one state.
+//
+// Parameters:
+//   - state: the state.
+//
+// Returns:
+//   - ui.Tab[*inventory.Server]: the tab.
+func stateTab(state serverState) ui.Tab[*inventory.Server] {
+	return ui.Tab[*inventory.Server]{
+		Key: state.key, Label: state.label,
+		Match: func(server *inventory.Server) bool { return stateOf(server) == state },
 	}
 }
 

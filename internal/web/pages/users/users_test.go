@@ -226,5 +226,4 @@ func TestListHelpers(t *testing.T) {
 	assert.Equal(t, usersUI.KindNone, kindIn(map[string]string{}, "local:gone"))
 
 	assert.Equal(t, "never", seen(time.Time{}, new(users.DefaultPreferences())))
-	assert.True(t, shown(&users.User{}, "bogus"), "an unknown tab shows everyone")
 }

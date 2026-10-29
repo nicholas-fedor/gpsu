@@ -68,27 +68,15 @@ type entry struct {
 	running bool
 }
 
-// filter is one tab of the list.
-type filter struct {
-	// match reports a server the tab shows.
-	match func(*entry) bool
-
-	// key is what the tab sends as ?filter=.
-	key string
-
-	// label names it.
-	label string
-}
-
 // noReading stands in for a reading gpsu doesn't have.
 const noReading = "–"
 
 // filters are the list's tabs in order. Needs attention gathers what an
 // admin should look at: a server that didn't start, no readings, fans at
 // their maximum, and the iDRAC running the fans after a handoff.
-var filters = []filter{
-	{key: "", label: "All", match: func(*entry) bool { return true }},
-	{key: "attention", label: "Needs attention", match: func(server *entry) bool {
+var filters = []ui.Tab[*entry]{
+	{Key: "", Label: "All", Match: func(*entry) bool { return true }},
+	{Key: "attention", Label: "Needs attention", Match: func(server *entry) bool {
 		switch {
 		case !server.running:
 			return true
@@ -97,9 +85,9 @@ var filters = []filter{
 				server.kind == live.ControllerIDRAC
 		}
 	}},
-	{key: "curve", label: "Curve", match: kindIs(live.ControllerCurve)},
-	{key: "override", label: "Override", match: kindIs(live.ControllerOverride)},
-	{key: "passive", label: "Passive", match: kindIs(live.ControllerPassive)},
+	{Key: "curve", Label: "Curve", Match: kindIs(live.ControllerCurve)},
+	{Key: "override", Label: "Override", Match: kindIs(live.ControllerOverride)},
+	{Key: "passive", Label: "Passive", Match: kindIs(live.ControllerPassive)},
 }
 
 // New returns the page.
@@ -260,7 +248,7 @@ func (s *Page) show(c fiber.Ctx) error {
 		},
 	}
 
-	counts := map[string]int{}
+	found := make([]*entry, 0, len(servers))
 
 	for i := range servers {
 		server := &servers[i]
@@ -268,21 +256,14 @@ func (s *Page) show(c fiber.Ctx) error {
 			continue
 		}
 
-		for _, tab := range filters {
-			if tab.match(server) {
-				counts[tab.key]++
-			}
-		}
+		found = append(found, server)
 
-		if shown(server, chosen) {
+		if ui.Shows(filters, chosen, server) {
 			page.Rows = append(page.Rows, s.rowOf(server, &view.Preferences))
 		}
 	}
 
-	for _, tab := range filters {
-		page.Controls.Filters = append(page.Controls.Filters,
-			ui.Filter{Key: tab.key, Label: tab.label, Count: counts[tab.key]})
-	}
+	page.Controls.Filters = ui.Tabs(filters, found)
 
 	return frame.Render(c, view.Shell, fleetUI.Page(page))
 }
@@ -297,25 +278,6 @@ func (s *Page) show(c fiber.Ctx) error {
 //   - func(*entry) bool: true for such a server.
 func kindIs(kind live.Controller) func(*entry) bool {
 	return func(server *entry) bool { return server.running && server.kind == kind }
-}
-
-// shown reports whether a tab shows a server. A tab gpsu doesn't know shows
-// every server.
-//
-// Parameters:
-//   - server: the server.
-//   - key: the tab's key.
-//
-// Returns:
-//   - bool: true when the tab shows it.
-func shown(server *entry, key string) bool {
-	for _, tab := range filters {
-		if tab.key == key {
-			return tab.match(server)
-		}
-	}
-
-	return true
 }
 
 // temperaturesOf returns the hottest CPU and the inlet in the viewer's unit.

@@ -206,26 +206,14 @@ type Page struct {
 	deps Deps
 }
 
-// filter is one tab that narrows the list.
-type filter struct {
-	// match reports a user the tab shows.
-	match func(user *users.User) bool
-
-	// key is the tab's ?filter= value, or "" for every user.
-	key string
-
-	// label names the tab.
-	label string
-}
-
 // filters are the list's tabs in order.
-var filters = []filter{
-	{key: "", label: "All", match: func(*users.User) bool { return true }},
-	{key: "admin", label: "Admins", match: roleIs(auth.RoleAdmin)},
-	{key: "operator", label: "Operators", match: roleIs(auth.RoleOperator)},
-	{key: "viewer", label: "Viewers", match: roleIs(auth.RoleViewer)},
-	{key: "none", label: "No access", match: func(user *users.User) bool { return user.Role == "" && !user.Disabled }},
-	{key: "disabled", label: "Disabled", match: func(user *users.User) bool { return user.Disabled }},
+var filters = []ui.Tab[*users.User]{
+	{Key: "", Label: "All", Match: func(*users.User) bool { return true }},
+	{Key: "admin", Label: "Admins", Match: roleIs(auth.RoleAdmin)},
+	{Key: "operator", Label: "Operators", Match: roleIs(auth.RoleOperator)},
+	{Key: "viewer", Label: "Viewers", Match: roleIs(auth.RoleViewer)},
+	{Key: "none", Label: "No access", Match: func(user *users.User) bool { return user.Role == "" && !user.Disabled }},
+	{Key: "disabled", Label: "Disabled", Match: func(user *users.User) bool { return user.Disabled }},
 }
 
 // New returns the Users pages.
@@ -297,13 +285,22 @@ func (s *Page) drawList(c fiber.Ctx, status int, form *usersUI.AddForm, link *us
 		Add: form, Link: link, CSRFToken: view.Shell.CSRFToken, Rows: nil, CanAdd: s.deps.Accounts != nil,
 		Controls: ui.ListControls{
 			Path: "/users", Query: query, Chosen: chosen, Search: "Search users",
-			Placeholder: "Search by name or email", Narrow: "Filter users", Filters: filtersOf(everyone, query),
+			Placeholder: "Search by name or email", Narrow: "Filter users", Filters: nil,
 		},
 	}
 
+	found := make([]*users.User, 0, len(everyone))
+
 	for i := range everyone {
-		user := &everyone[i]
-		if !matches(user, query) || !shown(user, chosen) {
+		if matches(&everyone[i], query) {
+			found = append(found, &everyone[i])
+		}
+	}
+
+	page.Controls.Filters = ui.Tabs(filters, found)
+
+	for _, user := range found {
+		if !ui.Shows(filters, chosen, user) {
 			continue
 		}
 
@@ -521,24 +518,6 @@ func seen(at time.Time, preferences *users.Preferences) string {
 	return credentials.Stamp(at, preferences)
 }
 
-// shown reports a user the chosen tab shows.
-//
-// Parameters:
-//   - user: the user.
-//   - key: the tab's key.
-//
-// Returns:
-//   - bool: true when the tab shows them.
-func shown(user *users.User, key string) bool {
-	for _, tab := range filters {
-		if tab.key == key {
-			return tab.match(user)
-		}
-	}
-
-	return true
-}
-
 // statusOf says whether a user may sign in and gives its tone.
 //
 // Parameters:
@@ -580,31 +559,4 @@ func kindIn(kinds map[string]string, subject string) string {
 	}
 
 	return usersUI.KindProvider
-}
-
-// filtersOf returns the list's tabs, each with how many users that match the
-// search it shows.
-//
-// Parameters:
-//   - everyone: every user.
-//   - query: the search, or "".
-//
-// Returns:
-//   - []ui.Filter: the tabs.
-func filtersOf(everyone []users.User, query string) []ui.Filter {
-	tabs := make([]ui.Filter, 0, len(filters))
-
-	for _, tab := range filters {
-		count := 0
-
-		for i := range everyone {
-			if matches(&everyone[i], query) && tab.match(&everyone[i]) {
-				count++
-			}
-		}
-
-		tabs = append(tabs, ui.Filter{Key: tab.key, Label: tab.label, Count: count})
-	}
-
-	return tabs
 }
