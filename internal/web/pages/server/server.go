@@ -323,24 +323,26 @@ func (s *Page) Register(router frame.Router) {
 //   - error: a failed query.
 func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.Range) (*chart.Chart, error) {
 	builder := widgets.NewBuilder(s.deps.Widgets, view.Caller.Access, &view.Preferences, s.now())
+	widget := HistoryWidget(name, span)
 
-	return History(c.Context(), builder, name, span)
+	drawn, err := builder.Chart(c.Context(), &widget)
+	if err != nil {
+		return nil, fmt.Errorf("draw history: %w", err)
+	}
+
+	return drawn, nil
 }
 
-// History draws a server's history chart. Its page draws it first. The live
-// stream draws it again with each sample.
+// HistoryWidget returns the widget of a server's history chart. Its page
+// draws it first. The live stream draws it again as readings arrive.
 //
 // Parameters:
-//   - ctx: cancellation.
-//   - builder: draws for the caller.
 //   - name: the server's name.
 //   - span: the range.
 //
 // Returns:
-//   - *chart.Chart: the chart, or nil when the caller's role may chart none
-//     of it or there are no readings yet.
-//   - error: a failed query.
-func History(ctx context.Context, builder *widgets.Builder, name string, span access.Range) (*chart.Chart, error) {
+//   - dashboards.Widget: the widget.
+func HistoryWidget(name string, span access.Range) dashboards.Widget {
 	widget := dashboards.Widget{
 		ID: "history", Type: dashboards.WidgetChart, Title: "History", Server: name,
 		Height: dashboards.HeightMedium, Range: span, Series: nil, Width: historyColumns,
@@ -351,12 +353,7 @@ func History(ctx context.Context, builder *widgets.Builder, name string, span ac
 		widget.Series = append(widget.Series, dashboards.SeriesRef{Metric: metric, Key: ""})
 	}
 
-	drawn, err := builder.Chart(ctx, &widget)
-	if err != nil {
-		return nil, fmt.Errorf("draw history: %w", err)
-	}
-
-	return drawn, nil
+	return widget
 }
 
 // HistoryRange returns the range a server's history shows. It is the range

@@ -20,9 +20,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
@@ -50,20 +52,27 @@ func controlWidget(id, server string) dashboards.Widget {
 }
 
 // openView returns what an open page shows for a viewer with the default
-// preferences.
+// preferences. Nothing on it has been drawn.
 //
 // Parameters:
-//   - server: the open server's page, or "".
+//   - page: the open server's page, or "".
 //   - span: its history range, or "".
 //   - board: the open dashboard's widgets, or nil.
 //
 // Returns:
 //   - *view: the view.
-func openView(server string, span access.Range, board []dashboards.Widget) *view {
-	return &view{
-		policy: access.DefaultPolicy(auth.RoleViewer), server: server, span: span, widgets: board, fleet: false,
-		summary: false, preferences: users.DefaultPreferences(),
+func openView(page string, span access.Range, board []dashboards.Widget) *view {
+	open := &view{
+		policy: access.DefaultPolicy(auth.RoleViewer), server: page, history: nil, drawn: map[string]time.Time{},
+		widgets: board, fleet: false, summary: false, preferences: users.DefaultPreferences(),
 	}
+
+	if span != "" {
+		history := server.HistoryWidget(page, span)
+		open.history = &history
+	}
+
+	return open
 }
 
 // newStream returns the stream over a harness. Its charts hold no series.
@@ -186,6 +195,40 @@ func TestLiveUpdateHistory(t *testing.T) {
 	assert.NotContains(t, update, "data-history")
 }
 
+// TestLiveUpdateChartsDue covers charts between their points. An hour of
+// history has a point every 18 s. A chart drawn more recently waits. A
+// widget without readings is drawn with each sample.
+func TestLiveUpdateChartsDue(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	pages := newStream(t, h, nil)
+	sample := live.Sample{Time: time.Now(), Server: pagetest.Server, Mode: control.ModeAuto}
+	cpu := dashboards.Widget{
+		ID: "cpu", Type: dashboards.WidgetChart, Title: "", Server: pagetest.Server, Height: dashboards.HeightSmall,
+		Range: access.RangeHour, Series: []dashboards.SeriesRef{{Metric: store.MetricCPUMax, Key: ""}}, Width: 4,
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+	}
+	open := openView(pagetest.Server, access.RangeHour, []dashboards.Widget{cpu, controlWidget("fans", pagetest.Server)})
+
+	update, err := pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, "data-history")
+	assert.Contains(t, update, `[data-widget=&#39;cpu&#39;]`)
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-history", "the history has no new point yet")
+	assert.NotContains(t, update, `[data-widget=&#39;cpu&#39;]`, "the chart has no new point yet")
+	assert.Contains(t, update, `[data-widget=&#39;fans&#39;]`)
+
+	open.drawn["history"] = time.Now().Add(-18 * time.Second)
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, "data-history")
+}
+
 // TestLiveUpdateWidgets covers the open dashboard's widgets. A sample redraws
 // the widgets that show its server. It leaves the other servers' widgets
 // alone.
@@ -236,7 +279,8 @@ func TestBoard(t *testing.T) {
 }
 
 // TestLiveStream covers the live stream. It starts with the latest sample.
-// Each new sample follows as partials until the live state closes.
+// Each new sample follows as partials until the live state closes. The page
+// drew its history just before. The history waits for its next point.
 func TestLiveStream(t *testing.T) {
 	t.Parallel()
 
@@ -264,5 +308,5 @@ func TestLiveStream(t *testing.T) {
 	assert.Contains(t, string(body), "data: ")
 	assert.Contains(t, string(body), "iDRAC")
 	assert.Contains(t, string(body), "data-tiles")
-	assert.Contains(t, string(body), "data-history")
+	assert.NotContains(t, string(body), "data-history")
 }

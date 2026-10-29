@@ -7,6 +7,7 @@ weight: 1
 The web UI is served at gpsu's public URL. [Sign-In and the API](/configuration/sign-in/) explains how to turn it on and set that URL.
 
 - Pages that show readings update as each new reading arrives.
+- A chart redraws once it has room for a new point. A server's hour of history gains a point every 18 seconds.
 - If you aren't signed in, gpsu sends you to sign in. It then returns you to the page you asked for.
 
 ## Pages

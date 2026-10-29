@@ -177,6 +177,36 @@ func TestChart(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestDue covers when a widget is drawn again. A full-width hour chart has
+// 300 points of 12 s each. It is due once 12 s have passed. A viewer's week
+// chart spans only the day their role may chart. Its points are 288 s
+// apart. A widget never drawn is due. So is one without readings.
+func TestDue(t *testing.T) {
+	t.Parallel()
+
+	builder := builderFor(newFixture(t, auth.RoleViewer), auth.RoleViewer)
+	hour, week := chartWidget(access.RangeHour), chartWidget(access.RangeWeek)
+	value := chartWidget(access.RangeHour)
+	value.Type = dashboards.WidgetValue
+
+	for _, tc := range []struct {
+		widget *dashboards.Widget
+		drawn  time.Time
+		name   string
+		due    bool
+	}{
+		{name: "hour soon", widget: hour, drawn: now.Add(-11 * time.Second), due: false},
+		{name: "hour later", widget: hour, drawn: now.Add(-12 * time.Second), due: true},
+		{name: "value soon", widget: value, drawn: now.Add(-11 * time.Second), due: false},
+		{name: "week clamped soon", widget: week, drawn: now.Add(-287 * time.Second), due: false},
+		{name: "week clamped later", widget: week, drawn: now.Add(-288 * time.Second), due: true},
+		{name: "never drawn", widget: hour, drawn: time.Time{}, due: true},
+		{name: "control", widget: &dashboards.Widget{ID: "c", Type: dashboards.WidgetControl, Width: 4}, drawn: now, due: true},
+	} {
+		assert.Equal(t, tc.due, builder.Due(tc.widget, tc.drawn), tc.name)
+	}
+}
+
 // TestBuildNoLines covers a read that comes back with no lines. The widget
 // says it has no readings rather than failing.
 func TestBuildNoLines(t *testing.T) {

@@ -115,8 +115,12 @@ type view struct {
 	// server is the server whose page is open, or "".
 	server string
 
-	// span is the open server page's history range, or "" for no history.
-	span access.Range
+	// history is the open server page's history chart, or nil for none.
+	history *dashboards.Widget
+
+	// drawn is when each widget was last drawn, by its ID. A chart is drawn
+	// again only once it may show a new point.
+	drawn map[string]time.Time
 
 	// preferences are the caller's preferences.
 	preferences users.Preferences
@@ -236,24 +240,12 @@ func (s *Stream) handler() fiber.Handler {
 		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
 
-			preferences, err := s.deps.Frame.Preferences(ctx, caller.User.Subject)
+			open, err := s.open(ctx, &caller, page, asked, dashboard)
 			if err != nil {
 				return err
 			}
 
-			open := &view{
-				policy: caller.Access, server: page, span: "", widgets: nil, fleet: fleetOpen, summary: summaryOpen,
-				preferences: preferences,
-			}
-
-			if asked != "" {
-				open.span = server.HistoryRange(caller.Access, &preferences, asked)
-			}
-
-			open.widgets, err = s.board(ctx, &caller, dashboard)
-			if err != nil {
-				return err
-			}
+			open.fleet, open.summary = fleetOpen, summaryOpen
 
 			samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
 			if !ok {
@@ -271,7 +263,8 @@ func (s *Stream) handler() fiber.Handler {
 // server's sidebar entry and fan control. Every page also gets the time its
 // readings are from. The server's own page also gets its tiles and history
 // chart. The Servers page gets the server's readings in its list. The open
-// dashboard gets its widgets that show the server.
+// dashboard gets its widgets that show the server. A chart comes only once
+// it has room for a new point.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -308,26 +301,70 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 		return "", err
 	}
 
-	builder := widgets.NewBuilder(s.deps.Widgets, open.policy, &open.preferences, time.Now())
+	now := time.Now()
+	builder := widgets.NewBuilder(s.deps.Widgets, open.policy, &open.preferences, now)
 
-	if own && open.span != "" {
-		history, drawErr := server.History(ctx, builder, sample.Server, open.span)
-		if drawErr != nil {
-			return "", fmt.Errorf("live history: %w", drawErr)
-		}
-
-		err = serverUI.LiveHistory(sample.Server, history).Render(ctx, &html)
+	if own {
+		err = s.renderHistory(ctx, &html, builder, open, now)
 		if err != nil {
-			return "", fmt.Errorf("render live history: %w", err)
+			return "", err
 		}
 	}
 
-	err = s.renderWidgets(ctx, &html, builder, sample.Server, open.widgets)
+	err = s.renderWidgets(ctx, &html, builder, sample.Server, open, now)
 	if err != nil {
 		return "", err
 	}
 
 	return html.String(), nil
+}
+
+// open reads what the open page shows. Its charts count as drawn now. The
+// page drew them just before it followed the stream.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - caller: the user.
+//   - page: the server whose page is open, or "".
+//   - asked: that page's history range, or "" for no history.
+//   - dashboard: the Overview's dashboard, or "" when no Overview is open.
+//
+// Returns:
+//   - *view: what the page shows.
+//   - error: a failed query.
+func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, dashboard string) (*view, error) {
+	preferences, err := s.deps.Frame.Preferences(ctx, caller.User.Subject)
+	if err != nil {
+		return nil, err
+	}
+
+	open := &view{
+		policy: caller.Access, server: page, history: nil, drawn: map[string]time.Time{}, widgets: nil,
+		fleet: false, summary: false, preferences: preferences,
+	}
+
+	if asked != "" {
+		history := server.HistoryWidget(page, server.HistoryRange(caller.Access, &preferences, asked))
+
+		open.history = &history
+	}
+
+	open.widgets, err = s.board(ctx, caller, dashboard)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+
+	if open.history != nil {
+		open.drawn[open.history.ID] = now
+	}
+
+	for i := range open.widgets {
+		open.drawn[open.widgets[i].ID] = now
+	}
+
+	return open, nil
 }
 
 // renderFleet renders what a sample changes about the whole fleet. The
@@ -367,25 +404,62 @@ func (s *Stream) renderFleet(ctx context.Context, html *strings.Builder, sample 
 	return nil
 }
 
+// renderHistory renders the open server page's history chart once it has
+// room for a new point. A page without history gets nothing.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partial goes.
+//   - builder: draws for the caller.
+//   - open: what the open page shows. It notes when the chart is drawn.
+//   - now: the time the chart is drawn at.
+//
+// Returns:
+//   - error: a failed query, or a failure to draw it.
+func (*Stream) renderHistory(
+	ctx context.Context, html *strings.Builder, builder *widgets.Builder, open *view, now time.Time,
+) error {
+	if open.history == nil || !builder.Due(open.history, open.drawn[open.history.ID]) {
+		return nil
+	}
+
+	history, err := builder.Chart(ctx, open.history)
+	if err != nil {
+		return fmt.Errorf("live history: %w", err)
+	}
+
+	open.drawn[open.history.ID] = now
+
+	err = serverUI.LiveHistory(open.server, history).Render(ctx, html)
+	if err != nil {
+		return fmt.Errorf("render live history: %w", err)
+	}
+
+	return nil
+}
+
 // renderWidgets renders the partials of the dashboard widgets that show a
-// server. A widget the caller's role may not see is left out.
+// server. A widget the caller's role may not see is left out. So is a chart
+// that can't show a new point yet.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - html: where the partials go.
 //   - builder: draws for the caller.
 //   - name: the sample's server.
-//   - board: the open dashboard's widgets.
+//   - open: what the open page shows. It notes when each widget is drawn.
+//   - now: the time the widgets are drawn at.
 //
 // Returns:
 //   - error: a failure to draw them.
 func (*Stream) renderWidgets(
-	ctx context.Context, html *strings.Builder, builder *widgets.Builder, name string, board []dashboards.Widget,
+	ctx context.Context, html *strings.Builder, builder *widgets.Builder, name string, open *view, now time.Time,
 ) error {
+	board := open.widgets
 	drawn := make([]overviewUI.Widget, 0, len(board))
 
 	for i := range board {
-		if board[i].Server != "" && board[i].Server != name {
+		if (board[i].Server != "" && board[i].Server != name) || !builder.Due(&board[i], open.drawn[board[i].ID]) {
 			continue
 		}
 
@@ -393,6 +467,8 @@ func (*Stream) renderWidgets(
 		if err != nil {
 			return fmt.Errorf("draw widget %s: %w", board[i].ID, err)
 		}
+
+		open.drawn[board[i].ID] = now
 
 		if visible {
 			drawn = append(drawn, widget)
