@@ -1,0 +1,79 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package fleet
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// Page draws the Servers page.
+templ Page(view View) {
+	<header class="mb-5 flex flex-col gap-1">
+		<h1 class="text-2xl font-semibold">Servers</h1>
+		<p class="text-text-muted">Every server and who runs its fans now.</p>
+	</header>
+	if view.HasServers {
+		@ui.ListToolbar(view.Controls)
+	}
+	<section class="min-w-0 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Servers">
+		switch {
+			case !view.HasServers:
+				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Admins add them under Settings › Servers.</p>
+			case len(view.Rows) == 0:
+				<p class="px-5 py-8 text-center text-text-muted">No servers match.</p>
+			default:
+				<div class="relative overflow-x-auto">
+					<table class="w-full text-left">
+						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+							<tr>
+								<th class="px-4 py-2">Server</th>
+								<th class="px-4 py-2">Fan control</th>
+								<th class="px-4 py-2">Hottest CPU</th>
+								<th class="px-4 py-2">Inlet</th>
+								<th class="px-4 py-2">Fans</th>
+								<th class="px-4 py-2">Power</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range view.Rows {
+								@serverRow(row)
+							}
+						</tbody>
+					</table>
+				</div>
+		}
+	</section>
+}
+
+// serverRow draws one server. The live stream replaces its badge and its
+// readings.
+templ serverRow(row Row) {
+	<tr class="border-t border-border">
+		<td class="px-4 py-2.5">
+			if row.Running {
+				<a href={ templ.SafeURL("/servers/" + row.Control.Server) } class="whitespace-nowrap font-semibold text-accent-text hover:underline">{ row.Control.Server }</a>
+			} else {
+				<span class="whitespace-nowrap font-semibold">{ row.Control.Server }</span>
+			}
+		</td>
+		<td class="px-4 py-2.5">
+			<span data-control-badge={ row.Control.Server } class="whitespace-nowrap">
+				@ui.ControlBadge(row.Control)
+			</span>
+			if !row.Running && row.Control.Detail != "" {
+				<span class="block max-w-sm text-xs text-text-muted">{ row.Control.Detail }</span>
+			}
+		</td>
+		<td class="whitespace-nowrap px-4 py-2.5 font-mono"><span data-fleet-cpu={ row.Control.Server }>{ row.Readings.CPU }</span></td>
+		<td class="whitespace-nowrap px-4 py-2.5 font-mono"><span data-fleet-inlet={ row.Control.Server }>{ row.Readings.Inlet }</span></td>
+		<td class="whitespace-nowrap px-4 py-2.5 font-mono"><span data-fleet-fans={ row.Control.Server }>{ row.Readings.Fans }</span></td>
+		<td class="whitespace-nowrap px-4 py-2.5 font-mono"><span data-fleet-power={ row.Control.Server }>{ row.Readings.Power }</span></td>
+	</tr>
+}
+
+// LiveReadings replaces a server's readings in the list with its latest.
+templ LiveReadings(server string, readings Readings) {
+	<hx-partial hx-target={ "[data-fleet-cpu='" + server + "']" } hx-swap="innerHTML">{ readings.CPU }</hx-partial>
+	<hx-partial hx-target={ "[data-fleet-inlet='" + server + "']" } hx-swap="innerHTML">{ readings.Inlet }</hx-partial>
+	<hx-partial hx-target={ "[data-fleet-fans='" + server + "']" } hx-swap="innerHTML">{ readings.Fans }</hx-partial>
+	<hx-partial hx-target={ "[data-fleet-power='" + server + "']" } hx-swap="innerHTML">{ readings.Power }</hx-partial>
+}

@@ -514,7 +514,7 @@ func tilesOf(config *control.Config, latest *live.Sample, degrees string, conver
 	handoff := config.Policy.HandoffControlTemp
 	controlTile := ui.Tile{
 		Gauge: nil, Label: "Control temperature", Value: "–", Unit: degrees,
-		Note: "Limit " + temperature(handoff, degrees, convert),
+		Note: "Limit " + frame.Temperature(handoff, degrees, convert),
 	}
 
 	if latest == nil {
@@ -577,7 +577,7 @@ func sensorTile(
 
 	if limit > 0 {
 		tile.Gauge = gaugeOf(reading.Celsius, limit)
-		tile.Note = "Limit " + temperature(limit, degrees, convert)
+		tile.Note = "Limit " + frame.Temperature(limit, degrees, convert)
 	}
 
 	return tile
@@ -611,19 +611,19 @@ func limitsOf(config *control.Config, degrees string, convert func(float64) floa
 		{Label: "Maximum slowdown per minute", Value: fmt.Sprintf("%g%%", config.Limits.MaxFallPerMinute)},
 		{
 			Label: "Control temperature limit",
-			Value: temperature(config.Policy.HandoffControlTemp, degrees, convert),
+			Value: frame.Temperature(config.Policy.HandoffControlTemp, degrees, convert),
 		},
 	}
 
 	if config.Policy.HandoffInlet > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Inlet limit", Value: temperature(config.Policy.HandoffInlet, degrees, convert),
+			Label: "Inlet limit", Value: frame.Temperature(config.Policy.HandoffInlet, degrees, convert),
 		})
 	}
 
 	if config.Policy.HandoffExhaust > 0 {
 		limits = append(limits, serverUI.Limit{
-			Label: "Exhaust limit", Value: temperature(config.Policy.HandoffExhaust, degrees, convert),
+			Label: "Exhaust limit", Value: frame.Temperature(config.Policy.HandoffExhaust, degrees, convert),
 		})
 	}
 
@@ -667,7 +667,7 @@ func handoffAfterOf(limits *control.Limits) string {
 func summaryOf(config *control.Config, degrees string, convert func(float64) float64) string {
 	return fmt.Sprintf("Fans run between %g%% and %g%%. They reach %g%% at %s.",
 		config.Limits.MinPercent, config.Limits.MaxPercent, config.Limits.MaxPercent,
-		temperature(config.Policy.HandoffControlTemp, degrees, convert))
+		frame.Temperature(config.Policy.HandoffControlTemp, degrees, convert))
 }
 
 // gaugeOf places a reading against its hand-off limit. The track runs a little
@@ -697,17 +697,12 @@ func gaugeOf(value, limit float64) *ui.Gauge {
 // Returns:
 //   - string: the note, or "" without fans.
 func fanNote(fans []live.Fan) string {
-	if len(fans) == 0 {
+	rpm, ok := live.AverageRPM(fans)
+	if !ok {
 		return ""
 	}
 
-	var sum float64
-
-	for _, fan := range fans {
-		sum += fan.RPM
-	}
-
-	return chart.FormatValue(sum/float64(len(fans))) + " rpm average"
+	return chart.FormatValue(rpm) + " rpm average"
 }
 
 // difference formats a difference of Celsius temperatures in the caller's
@@ -722,17 +717,4 @@ func fanNote(fans []live.Fan) string {
 //   - string: the text, such as "1 °C" or "1.8 °F".
 func difference(celsius float64, degrees string, convert func(float64) float64) string {
 	return chart.FormatValue(convert(celsius)-convert(0)) + "\u00a0" + degrees
-}
-
-// temperature formats a Celsius temperature in the caller's unit.
-//
-// Parameters:
-//   - celsius: the temperature.
-//   - degrees: the unit.
-//   - convert: converts it.
-//
-// Returns:
-//   - string: the text, such as "75 °C".
-func temperature(celsius float64, degrees string, convert func(float64) float64) string {
-	return chart.FormatValue(convert(celsius)) + "\u00a0" + degrees
 }

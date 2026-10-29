@@ -158,3 +158,15 @@ func TestAsOf(t *testing.T) {
 
 	assert.Equal(t, "As of 14:30:05", AsOf(time.Date(2026, time.October, 21, 14, 30, 5, 0, time.UTC), &preferences))
 }
+
+// TestTemperature covers a temperature in the viewer's unit. The unit never
+// wraps away from the number.
+func TestTemperature(t *testing.T) {
+	t.Parallel()
+
+	preferences := users.DefaultPreferences()
+	preferences.Temperature = users.Fahrenheit
+	degrees, convert := preferences.Degrees()
+
+	assert.Equal(t, "167\u00a0°F", Temperature(75, degrees, convert))
+}

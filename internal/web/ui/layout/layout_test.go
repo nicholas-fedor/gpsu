@@ -67,8 +67,27 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, page, ">Viewer<")
 }
 
+// TestSidebarServers covers the sidebar's servers. Their heading opens the
+// Servers page. The list scrolls on its own so the pages below
+// it stay in view. On the Servers page the heading is the current entry.
+func TestSidebarServers(t *testing.T) {
+	t.Parallel()
+
+	shell := shellFor(auth.RoleAdmin)
+	html := uitest.Render(t, Page(shell))
+
+	assert.Regexp(t, `href="/servers" class="[^"]*text-nav-text-muted"[^>]*>Servers</a>`, html)
+	assert.Contains(t, html, `class="flex min-h-0 flex-col gap-1 overflow-y-auto`)
+	assert.Less(t, strings.Index(html, `href="/servers/r720"`), strings.Index(html, `href="/users"`),
+		"the admin pages follow the list")
+
+	shell.Active = "servers"
+	assert.Regexp(t, `href="/servers" class="[^"]*text-nav-text-strong"\s+aria-current="page"`, uitest.Render(t, Page(shell)))
+}
+
 // TestPagePhone covers a phone's navigation. A top bar opens the menu as a
-// popover. The popover holds the same sidebar. A tab bar marks the page it is on.
+// popover. The popover holds the same sidebar. A tab bar marks the page it is
+// on. Its Servers tab opens the Servers page.
 func TestPagePhone(t *testing.T) {
 	t.Parallel()
 
@@ -77,7 +96,8 @@ func TestPagePhone(t *testing.T) {
 
 	html := uitest.Render(t, Page(shell))
 	assert.Contains(t, html, `id="menu" popover`)
-	assert.Equal(t, 2, strings.Count(html, `popovertarget="menu"`), "the menu button and the Servers tab")
+	assert.Equal(t, 1, strings.Count(html, `popovertarget="menu"`), "the menu button")
+	assert.Contains(t, html, `href="/servers" class="py-3 text-center text-text-muted"`)
 	assert.Contains(t, html, `aria-label="Main"`)
 	assert.Contains(t, html, `aria-label="Menu"`)
 	assert.Contains(t, html, `aria-label="Tabs"`)

@@ -19,9 +19,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
@@ -99,11 +101,14 @@ type view struct {
 	// span is the open server page's history range, or "" for no history.
 	span access.Range
 
+	// preferences are the caller's preferences.
+	preferences users.Preferences
+
 	// widgets are the open dashboard's widgets, or nil for no dashboard.
 	widgets []dashboards.Widget
 
-	// preferences are the caller's preferences.
-	preferences users.Preferences
+	// fleet reports the Servers page. It shows every server's readings.
+	fleet bool
 }
 
 // liveRetry is how long a browser waits before following the stream again.
@@ -206,6 +211,7 @@ func (s *Stream) handler() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		caller := authz.CallerOf(c)
 		page, asked, dashboard := c.Query("server"), c.Query("range"), c.Query("dashboard")
+		fleetOpen := c.Query("fleet") != ""
 
 		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
@@ -215,7 +221,9 @@ func (s *Stream) handler() fiber.Handler {
 				return err
 			}
 
-			open := &view{policy: caller.Access, server: page, span: "", widgets: nil, preferences: preferences}
+			open := &view{
+				policy: caller.Access, server: page, span: "", widgets: nil, fleet: fleetOpen, preferences: preferences,
+			}
 
 			if asked != "" {
 				open.span = server.HistoryRange(caller.Access, &preferences, asked)
@@ -241,7 +249,8 @@ func (s *Stream) handler() fiber.Handler {
 // liveUpdate renders what a sample changes on a page. Every page gets its
 // server's sidebar entry and fan control. Every page also gets the time its
 // readings are from. The server's own page also gets its tiles and history
-// chart. The open dashboard gets its widgets that show the server.
+// chart. The Servers page gets the server's readings in its list. The open
+// dashboard gets its widgets that show the server.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -273,6 +282,11 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 		return "", fmt.Errorf("render live update: %w", err)
 	}
 
+	err = renderFleet(ctx, &html, sample, open)
+	if err != nil {
+		return "", err
+	}
+
 	builder := widgets.NewBuilder(s.deps.Widgets, open.policy, &open.preferences, time.Now())
 
 	if own && open.span != "" {
@@ -293,6 +307,30 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 	}
 
 	return html.String(), nil
+}
+
+// renderFleet renders a server's readings for the Servers page. Other pages
+// get nothing.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partials go.
+//   - sample: the server's sample.
+//   - open: what the open page shows.
+//
+// Returns:
+//   - error: a failure to draw them.
+func renderFleet(ctx context.Context, html *strings.Builder, sample *live.Sample, open *view) error {
+	if !open.fleet {
+		return nil
+	}
+
+	err := fleetUI.LiveReadings(sample.Server, fleet.ReadingsOf(sample, &open.preferences)).Render(ctx, html)
+	if err != nil {
+		return fmt.Errorf("render live readings: %w", err)
+	}
+
+	return nil
 }
 
 // renderWidgets renders the partials of the dashboard widgets that show a

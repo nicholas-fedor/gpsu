@@ -199,8 +199,6 @@ func TestServerHelpers(t *testing.T) {
 
 	preferences := users.DefaultPreferences()
 	preferences.Temperature = users.Fahrenheit
-	degrees, convert := preferences.Degrees()
-	assert.Equal(t, "167\u00a0°F", temperature(75, degrees, convert), "the unit never wraps away from the number")
 
 	config := pagetest.Config()
 	tiles := Tiles(&config, nil, &preferences)

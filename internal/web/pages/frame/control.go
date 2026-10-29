@@ -24,6 +24,9 @@ type Control struct {
 	// Detail says more.
 	Detail string
 
+	// Kind is what runs the fans, such as the curve or the iDRAC.
+	Kind live.Controller
+
 	// Tone is how it reads at a glance.
 	Tone ui.Tone
 }
@@ -45,30 +48,43 @@ func (f *Frame) Control(server string) Control {
 	case live.ControllerUnreadable:
 		return Control{
 			Short: "no data", Label: "No readings", Detail: "The iDRAC runs the fans until readings return.",
-			Tone: ui.ToneCritical,
+			Kind: state.Controller, Tone: ui.ToneCritical,
 		}
 	case live.ControllerPassive:
 		return Control{
 			Short: "passive", Label: "Passive", Detail: "gpsu records fan speeds but doesn't change them.",
-			Tone: ui.ToneWarn,
+			Kind: state.Controller, Tone: ui.ToneWarn,
 		}
 	case live.ControllerOverride:
 		ends := "Ends " + state.Expires.Format("15:04") + "."
 		if state.Override == control.OverrideAuto {
-			return Control{Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Tone: ui.ToneInfo}
+			return Control{
+				Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Kind: state.Controller, Tone: ui.ToneInfo,
+			}
 		}
 
-		return Control{Short: percent + " ovr", Label: "Override · " + percent, Detail: ends, Tone: ui.ToneInfo}
+		return Control{
+			Short: percent + " ovr", Label: "Override · " + percent, Detail: ends, Kind: state.Controller,
+			Tone: ui.ToneInfo,
+		}
 	case live.ControllerIDRAC:
-		return Control{Short: "iDRAC", Label: "iDRAC auto", Detail: handoffDetail(state.Reason), Tone: ui.ToneWarn}
+		return Control{
+			Short: "iDRAC", Label: "iDRAC auto", Detail: handoffDetail(state.Reason), Kind: state.Controller,
+			Tone: ui.ToneWarn,
+		}
 	case live.ControllerCurve:
-		return Control{Short: percent, Label: "Curve · " + percent, Detail: "", Tone: ui.ToneNormal}
+		return Control{
+			Short: percent, Label: "Curve · " + percent, Detail: "", Kind: state.Controller, Tone: ui.ToneNormal,
+		}
 	case live.ControllerMaximum:
 		return Control{
-			Short: "max", Label: "Maximum · " + percent, Detail: hotDetail(state.Reason), Tone: ui.ToneCritical,
+			Short: "max", Label: "Maximum · " + percent, Detail: hotDetail(state.Reason), Kind: state.Controller,
+			Tone: ui.ToneCritical,
 		}
 	default:
-		return Control{Short: "…", Label: "Waiting", Detail: "No readings yet.", Tone: ui.ToneNormal}
+		return Control{
+			Short: "…", Label: "Waiting", Detail: "No readings yet.", Kind: state.Controller, Tone: ui.ToneNormal,
+		}
 	}
 }
 

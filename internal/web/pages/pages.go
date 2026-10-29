@@ -10,6 +10,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/account"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/audit"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
@@ -255,6 +256,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,
 		Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)
+	fleet.New(fleet.Deps{Servers: s.deps.Inventory, Frame: shared, Live: s.deps.Live}).Register(routes)
 	stream.New(stream.Deps{
 		Dashboards: s.deps.Dashboards, Frame: shared, Live: s.deps.Live, Configs: s.deps.Configs, Widgets: drawn,
 	}).Register(routes)

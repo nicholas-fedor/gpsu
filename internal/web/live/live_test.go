@@ -134,3 +134,15 @@ func TestLiveJoinLeave(t *testing.T) {
 	assert.False(t, ok)
 	assert.Len(t, live.Servers(), 1)
 }
+
+// TestAverageRPM covers the fans' average speed. Without fans there is none.
+func TestAverageRPM(t *testing.T) {
+	t.Parallel()
+
+	rpm, ok := AverageRPM([]Fan{{Name: "Fan1", RPM: 3000}, {Name: "Fan2", RPM: 3600}})
+	assert.True(t, ok)
+	assert.InDelta(t, 3300, rpm, 0)
+
+	_, ok = AverageRPM(nil)
+	assert.False(t, ok)
+}

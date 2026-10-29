@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -143,6 +144,19 @@ func New(deps Deps) *Frame {
 //   - string: the text, such as "As of 14:30:05".
 func AsOf(at time.Time, preferences *users.Preferences) string {
 	return "As of " + at.In(preferences.Location()).Format(asOfLayout)
+}
+
+// Temperature formats a Celsius temperature in the viewer's unit.
+//
+// Parameters:
+//   - celsius: the temperature.
+//   - degrees: the unit from [users.Preferences.Degrees].
+//   - convert: converts a Celsius temperature to it.
+//
+// Returns:
+//   - string: the text, such as "75 °C".
+func Temperature(celsius float64, degrees string, convert func(float64) float64) string {
+	return chart.FormatValue(convert(celsius)) + "\u00a0" + degrees
 }
 
 // Render writes a page with its shell around its content.

@@ -1,0 +1,123 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package fleet
+
+import (
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/uitest"
+)
+
+// TestShow covers the Servers page for a viewer. It lists the server with who
+// runs its fans. It follows the live stream for its rows. The tabs count each
+// kind of fan control. A tab or a search that matches nothing says so.
+func TestShow(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	New(Deps{Frame: h.Frame, Live: h.Hub}).Register(h.Router())
+
+	reply := h.Get(t, "/servers")
+	require.Equal(t, http.StatusOK, reply.Status)
+
+	for _, part := range []string{
+		"<title>Servers · gpsu</title>", `href="/servers/r730xd"`, `data-control-badge="r730xd"`, "Curve · 12%",
+		`data-fleet-fans="r730xd">12%<`, `hx-sse:connect="/live?fleet=on"`,
+	} {
+		assert.Contains(t, reply.Body, part)
+	}
+
+	assert.Regexp(t, uitest.ShownTab("All", 1), reply.Body)
+	assert.Regexp(t, uitest.Tab("Curve", 1), reply.Body)
+	assert.Regexp(t, uitest.Tab("Needs attention", 0), reply.Body)
+
+	assert.Contains(t, h.Get(t, "/servers?filter=attention").Body, "No servers match.")
+	assert.Contains(t, h.Get(t, "/servers?q=r999").Body, "No servers match.")
+	assert.Contains(t, h.Get(t, "/servers?q=R730").Body, `href="/servers/r730xd"`, "a search ignores case")
+}
+
+// TestShowStopped covers a server whose fan control didn't start. The page
+// lists it from the server list with why it stopped. Needs attention counts
+// it. The kinds of fan control don't.
+func TestShowStopped(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	servers := mocks.NewMockServers(t)
+	servers.EXPECT().List(mock.Anything).Return([]inventory.Server{
+		{Settings: config.Server{Name: "r640-nas"}, Problem: "Its template doesn't exist.", Running: false},
+		{Settings: config.Server{Name: pagetest.Server}, Running: true},
+	}, nil)
+
+	New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Register(h.Router())
+
+	reply := h.Get(t, "/servers?filter=attention")
+	require.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, ">Stopped<")
+	assert.Contains(t, reply.Body, "Its template doesn&#39;t exist.")
+	assert.NotContains(t, reply.Body, `href="/servers/r730xd" class="whitespace-nowrap font-semibold text-accent-text`,
+		"the running server needs no attention")
+	assert.Regexp(t, uitest.ShownTab("Needs attention", 1), reply.Body)
+	assert.Regexp(t, uitest.Tab("All", 2), reply.Body)
+	assert.Regexp(t, uitest.Tab("Curve", 1), reply.Body)
+}
+
+// TestShowListFails covers a server list that can't be read.
+func TestShowListFails(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	servers := mocks.NewMockServers(t)
+	servers.EXPECT().List(mock.Anything).Return(nil, errors.New("database gone"))
+
+	New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Register(h.Router())
+
+	assert.Equal(t, http.StatusInternalServerError, h.Get(t, "/servers").Status)
+}
+
+// TestReadingsOf covers a server's readings in the list. The hottest CPU is
+// the CPU that reads highest. Temperatures follow the viewer's unit. The fans
+// carry their average speed. A server without a sample reads nothing.
+func TestReadingsOf(t *testing.T) {
+	t.Parallel()
+
+	percent, watts := uint8(10), uint16(174)
+	sample := &live.Sample{
+		CommandPercent: &percent, PowerWatts: &watts,
+		Temperatures: []live.Temperature{
+			{Name: "Temp", Role: control.RoleCPU, Celsius: 44},
+			{Name: "Temp", Role: control.RoleCPU, Celsius: 47},
+			{Name: "Inlet Temp", Role: control.RoleInlet, Celsius: 22},
+			{Name: "Exhaust Temp", Role: control.RoleExhaust, Celsius: 35},
+		},
+		Fans: []live.Fan{{Name: "Fan1", RPM: 3000}, {Name: "Fan2", RPM: 3600}},
+	}
+
+	celsius := users.DefaultPreferences()
+	assert.Equal(t, fleetUI.Readings{
+		CPU: "47 °C", Inlet: "22 °C", Fans: "10% · 3300 rpm", Power: "174 W",
+	}, ReadingsOf(sample, &celsius))
+
+	fahrenheit := users.DefaultPreferences()
+	fahrenheit.Temperature = users.Fahrenheit
+	assert.Equal(t, "71.6 °F", ReadingsOf(sample, &fahrenheit).Inlet)
+
+	assert.Equal(t, fleetUI.Readings{CPU: "–", Inlet: "–", Fans: "–", Power: "–"}, ReadingsOf(nil, &celsius))
+	assert.Equal(t, "10%", ReadingsOf(&live.Sample{CommandPercent: &percent}, &celsius).Fans, "no fans read, no average")
+}

@@ -16,7 +16,7 @@ templ Page(shell Shell) {
 		<body class="min-h-screen font-sans text-sm antialiased" hx-headers:inherited={ csrfHeaders(shell.CSRFToken) }>
 			<div class="flex min-h-screen flex-col md:flex-row">
 				@topBar(shell)
-				<div class="hidden md:flex">
+				<div class="hidden md:sticky md:top-0 md:flex md:h-dvh md:self-start">
 					@sidebar(shell, "Main")
 				</div>
 				<main class="min-w-0 flex-1 px-4 pt-5 pb-24 md:px-8 md:py-7">
@@ -61,12 +61,11 @@ templ topBar(shell Shell) {
 	</div>
 }
 
-// tabBar is a phone's bottom navigation. Its Servers tab opens the menu.
-// The menu lists the servers.
+// tabBar is a phone's bottom navigation.
 templ tabBar(shell Shell) {
 	<nav class="fixed inset-x-0 bottom-0 grid grid-cols-3 border-t border-border bg-surface md:hidden" aria-label="Tabs">
 		@tabItem("/", "Overview", shell.Active == "overview")
-		<button type="button" popovertarget="menu" class="py-3 text-center text-text-muted">Servers</button>
+		@tabItem("/servers", "Servers", shell.Active == "servers")
 		@tabItem("/account", "Account", shell.Active == "account")
 	</nav>
 }
@@ -83,30 +82,43 @@ templ tabItem(href, label string, active bool) {
 }
 
 // sidebar is the navigation. It lists the servers and the signed-in user.
-// Admins also see the admin pages. A phone shows it in the menu popover.
+// Admins also see the admin pages. The server list scrolls on its own. The
+// pages around it therefore stay in view however many servers there are. Its
+// heading opens the Servers page. A phone shows it in the menu popover.
 templ sidebar(shell Shell, label string) {
-	<nav class="flex h-full w-58 shrink-0 flex-col justify-between bg-nav-bg px-4 py-5 text-nav-text" aria-label={ label }>
-		<div class="flex flex-col gap-1">
+	<nav class="flex h-full w-58 shrink-0 flex-col justify-between gap-4 bg-nav-bg px-4 py-5 text-nav-text" aria-label={ label }>
+		<div class="flex min-h-0 flex-1 flex-col gap-1">
 			<a href="/" class="mb-4 flex items-center gap-2.5 px-2">
 				@Logo(28)
 				<span class="text-lg font-semibold text-nav-text-strong">gpsu</span>
 				<span class="font-mono text-xs text-nav-text-muted">{ shell.Version }</span>
 			</a>
 			@navItem("/", "Overview", shell.Active == "overview")
-			<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-nav-text-muted uppercase">Servers</h2>
-			for _, server := range shell.Servers {
+			<h2 class="mt-4 mb-1">
 				<a
-					href={ templ.SafeURL("/servers/" + server.Name) }
-					data-nav-status={ server.Name }
-					class={ "flex items-center justify-between rounded-md px-3 py-2 hover:bg-nav-active",
-						templ.KV("bg-nav-active font-semibold text-nav-text-strong", shell.Active == server.Name) }
-					if shell.Active == server.Name {
+					href="/servers"
+					class={ "block rounded-md px-3 py-0.5 text-[11px] font-semibold tracking-wider uppercase hover:text-nav-text",
+						templ.KV("text-nav-text-strong", shell.Active == "servers"), templ.KV("text-nav-text-muted", shell.Active != "servers") }
+					if shell.Active == "servers" {
 						aria-current="page"
 					}
-				>
-					@NavStatus(server)
-				</a>
-			}
+				>Servers</a>
+			</h2>
+			<div class="flex min-h-0 flex-col gap-1 overflow-y-auto [scrollbar-width:thin]">
+				for _, server := range shell.Servers {
+					<a
+						href={ templ.SafeURL("/servers/" + server.Name) }
+						data-nav-status={ server.Name }
+						class={ "flex shrink-0 items-center justify-between rounded-md px-3 py-2 hover:bg-nav-active",
+							templ.KV("bg-nav-active font-semibold text-nav-text-strong", shell.Active == server.Name) }
+						if shell.Active == server.Name {
+							aria-current="page"
+						}
+					>
+						@NavStatus(server)
+					</a>
+				}
+			</div>
 			if shell.IsAdmin() {
 				<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-nav-text-muted uppercase">Admin</h2>
 				@navItem("/users", "Users", shell.Active == "users")

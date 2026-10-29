@@ -79,6 +79,28 @@ type Fan struct {
 	RPM float64 `json:"rpm"`
 }
 
+// AverageRPM returns the fans' average speed.
+//
+// Parameters:
+//   - fans: the fans that read.
+//
+// Returns:
+//   - float64: the average in RPM.
+//   - bool: false without fans.
+func AverageRPM(fans []Fan) (float64, bool) {
+	if len(fans) == 0 {
+		return 0, false
+	}
+
+	var sum float64
+
+	for _, fan := range fans {
+		sum += fan.RPM
+	}
+
+	return sum / float64(len(fans)), true
+}
+
 // sampleOf converts a controller's sample.
 //
 // Parameters:

@@ -14,6 +14,7 @@ The web UI is served at gpsu's public URL. [Sign-In and the API](/configuration/
 | Page | Shows | Who can open it |
 | --- | --- | --- |
 | Overview | Your start dashboard and any other dashboard you open | Everyone |
+| Servers | Every server with who controls its fans and its latest readings | Everyone |
 | Server | Readings, fan control, overrides, the curve and its revisions, and limits | Everyone |
 | My account | Your preferences, logins, API tokens, and password | Everyone |
 | Status | Each server's connection and gpsu's own health | Admins |
@@ -42,6 +43,25 @@ Every page shows who controls each server's fans with one of these labels:
 | **Waiting** | gpsu has no reading yet. |
 
 **Curve**, **Maximum**, and **Override** also show the fan speed.
+
+## Servers page
+
+The **Servers** page lists every server. Open it from the **Servers** heading in the sidebar or the **Servers** tab on a phone.
+
+| Column | Shows |
+| --- | --- |
+| **Fan control** | Who controls the fans, with the labels above |
+| **Hottest CPU** | The highest CPU temperature in your temperature unit |
+| **Inlet** | The inlet temperature |
+| **Fans** | The fan speed gpsu set and the fans' average RPM |
+| **Power** | The server's power draw |
+
+- The search box matches a server's name.
+- A server whose fan control didn't start shows **Stopped** with the reason. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
+- The tabs above the list show one kind of fan control.
+- **Needs attention** gathers **Stopped**, **No readings**, **Maximum**, and **iDRAC auto** after a handoff.
+- Each tab counts the servers that match the search.
+- The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
 
 ## Overview and dashboards
 

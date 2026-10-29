@@ -60,7 +60,7 @@ func controlWidget(id, server string) dashboards.Widget {
 //   - *view: the view.
 func openView(server string, span access.Range, board []dashboards.Widget) *view {
 	return &view{
-		policy: access.DefaultPolicy(auth.RoleViewer), server: server, span: span, widgets: board,
+		policy: access.DefaultPolicy(auth.RoleViewer), server: server, span: span, widgets: board, fleet: false,
 		preferences: users.DefaultPreferences(),
 	}
 }
@@ -115,6 +115,29 @@ func TestLiveUpdate(t *testing.T) {
 	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
 	require.NoError(t, err)
 	assert.NotContains(t, elsewhere, "data-tiles")
+}
+
+// TestLiveUpdateFleet covers the Servers page. A sample of any server
+// refreshes that server's readings in the list. Other pages get no readings.
+func TestLiveUpdateFleet(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	pages := newStream(t, h, nil)
+	percent := uint8(14)
+	sample := live.Sample{Time: time.Unix(0, 0), Server: "r730xd", Mode: control.ModeManual, CommandPercent: &percent}
+
+	fleetView := openView("", "", nil)
+	fleetView.fleet = true
+
+	update, err := pages.liveUpdate(t.Context(), &sample, fleetView)
+	require.NoError(t, err)
+	assert.Contains(t, update, `[data-fleet-fans=&#39;r730xd&#39;]" hx-swap="innerHTML">14%<`)
+	assert.Contains(t, update, `[data-fleet-cpu=&#39;r730xd&#39;]`)
+
+	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
+	require.NoError(t, err)
+	assert.NotContains(t, elsewhere, "data-fleet")
 }
 
 // TestLiveUpdateHistory covers the history chart of an open server page. A
