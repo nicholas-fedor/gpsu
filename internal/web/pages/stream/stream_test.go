@@ -64,7 +64,7 @@ func controlWidget(id, server string) dashboards.Widget {
 func openView(page string, span access.Range, board []dashboards.Widget) *view {
 	open := &view{
 		policy: access.DefaultPolicy(auth.RoleViewer), server: page, history: nil, drawn: map[string]time.Time{},
-		widgets: board, fleet: false, summary: false, preferences: users.DefaultPreferences(),
+		widgets: board, fleet: false, summary: false, summarized: "", preferences: users.DefaultPreferences(),
 	}
 
 	if span != "" {
@@ -151,14 +151,15 @@ func TestLiveUpdateFleet(t *testing.T) {
 }
 
 // TestLiveUpdateSummary covers an Overview that summarizes a large fleet. A
-// sample of any server sends a new summary. A summary that can't be read
-// fails the update.
+// sample of any server sends the summary when it changed. The same summary
+// isn't sent again. A summary that can't be read fails the update.
 func TestLiveUpdateSummary(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
 	summarizer := mocks.NewMockFleet(t)
-	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 7}, nil).Once()
+	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 7}, nil).Twice()
+	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 8}, nil).Once()
 	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{}, errDown).Once()
 
 	pages := newStream(t, h, nil)
@@ -172,6 +173,14 @@ func TestLiveUpdateSummary(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, update, `hx-target="[data-fleet-summary]"`)
 	assert.Contains(t, update, "7 servers")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-fleet-summary", "the summary didn't change")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	require.NoError(t, err)
+	assert.Contains(t, update, "8 servers")
 
 	_, err = pages.liveUpdate(t.Context(), &sample, summaryView)
 	require.ErrorIs(t, err, errDown)

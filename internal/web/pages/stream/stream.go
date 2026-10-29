@@ -109,18 +109,21 @@ type Stream struct {
 // view is what the open page shows beyond its frame. The stream keeps those
 // parts current too.
 type view struct {
-	// policy is what the caller's role may do.
-	policy access.Policy
-
-	// server is the server whose page is open, or "".
-	server string
-
 	// history is the open server page's history chart, or nil for none.
 	history *dashboards.Widget
 
 	// drawn is when each widget was last drawn, by its ID. A chart is drawn
 	// again only once it may show a new point.
 	drawn map[string]time.Time
+
+	// policy is what the caller's role may do.
+	policy access.Policy
+
+	// server is the server whose page is open, or "".
+	server string
+
+	// summarized is the summary the stream last sent, or "" before the first.
+	summarized string
 
 	// preferences are the caller's preferences.
 	preferences users.Preferences
@@ -340,7 +343,7 @@ func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, da
 
 	open := &view{
 		policy: caller.Access, server: page, history: nil, drawn: map[string]time.Time{}, widgets: nil,
-		fleet: false, summary: false, preferences: preferences,
+		fleet: false, summary: false, summarized: "", preferences: preferences,
 	}
 
 	if asked != "" {
@@ -369,13 +372,13 @@ func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, da
 
 // renderFleet renders what a sample changes about the whole fleet. The
 // Servers page gets the server's readings. An Overview that summarizes the
-// servers gets a new summary. Other pages get nothing.
+// servers gets the summary when it changed. Other pages get nothing.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - html: where the partials go.
 //   - sample: the server's sample.
-//   - open: what the open page shows.
+//   - open: what the open page shows. It notes the summary sent.
 //
 // Returns:
 //   - error: a failed query, or a failure to draw them.
@@ -396,9 +399,16 @@ func (s *Stream) renderFleet(ctx context.Context, html *strings.Builder, sample 
 		return fmt.Errorf("live summary: %w", err)
 	}
 
-	err = fleetUI.LiveSummary(summary).Render(ctx, html)
+	var drawn strings.Builder
+
+	err = fleetUI.LiveSummary(summary).Render(ctx, &drawn)
 	if err != nil {
 		return fmt.Errorf("render live summary: %w", err)
+	}
+
+	if drawn.String() != open.summarized {
+		open.summarized = drawn.String()
+		html.WriteString(open.summarized)
 	}
 
 	return nil
