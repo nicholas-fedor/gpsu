@@ -54,9 +54,9 @@ Run `gpsu probe` to check. It asks for Administrator and reports whether the use
 
 ## gpsu can't read a CPU temperature
 
-**Cause:** gpsu couldn't read any CPU temperature. It hands off the fans to the iDRAC until it can.
+**Cause:** gpsu couldn't read any CPU temperature for over 15 seconds. It hands off the fans to the iDRAC until it can.
 
-An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more after half a second before it hands off. If handoffs keep happening, the server's CPU sensor settings may match no sensor on the iDRAC.
+An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more after half a second. For a shorter gap it keeps the last fan speed and logs "CPU readings missing. The last fan speed holds". [How It Works](/getting-started/how-it-works/#when-gpsu-hands-off-to-the-idrac) lists the conditions. If handoffs keep happening, the server's CPU sensor settings may match no sensor on the iDRAC.
 
 **Fix:**
 

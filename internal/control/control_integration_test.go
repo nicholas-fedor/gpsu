@@ -775,26 +775,39 @@ func TestCPUBlipReadsAgain(t *testing.T) {
 }
 
 // TestCPUOutageHandsOff covers CPU readings that stay unavailable on the
-// second read. The tick hands control to the iDRAC as before. Each miss is a
-// warning.
+// second read. For up to 15 s the last speed holds, and the gap is logged
+// once. A longer outage hands control to the iDRAC. Each miss is a warning.
 func TestCPUOutageHandsOff(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
 		controller, link, log := newLoggedController(t)
-		controller.Tick(t.Context())
+		first := controller.Tick(t.Context())
 
-		link.Blip(fakebmc.R730xdCPU1, 2)
-		link.Blip(fakebmc.R730xdCPU2, 2)
+		log.infos = nil
+
+		link.Blip(fakebmc.R730xdCPU1, 4)
+		link.Blip(fakebmc.R730xdCPU2, 4)
+
+		time.Sleep(10 * time.Second)
+
+		held := controller.Tick(t.Context())
+		require.NoError(t, held.ReadErr)
+		assert.Empty(t, held.Readings.CPUs)
+		assert.Equal(t, control.ModeManual, held.Command.Mode, "the last speed holds")
+		assert.Equal(t, first.Command.Percent, held.Command.Percent)
+		assert.Equal(t, []string{"CPU readings missing. The last fan speed holds"}, log.infos)
+		require.Len(t, held.Misses, 2)
+		assert.False(t, held.Misses[0].Recovered)
+
+		time.Sleep(10 * time.Second)
 
 		sample := controller.Tick(t.Context())
 		require.NoError(t, sample.ReadErr)
 		assert.Empty(t, sample.Readings.CPUs)
-		assert.Equal(t, control.ReasonNoCPU, sample.Command.Reason)
+		assert.Equal(t, control.ReasonNoCPU, sample.Command.Reason, "20 s is past the grace")
 		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
-		require.Len(t, sample.Misses, 2)
-		assert.False(t, sample.Misses[0].Recovered)
-		assert.Len(t, log.warnings, 2)
+		assert.Len(t, log.warnings, 4)
 	})
 }
 

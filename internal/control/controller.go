@@ -196,6 +196,9 @@ type Controller struct {
 	// trials keep the hysteresis and the trials' state between ticks.
 	trials trials
 
+	// gap keeps the last speed through a short gap in CPU readings.
+	gap cpuGap
+
 	// cfg is the configuration.
 	cfg Config
 
@@ -273,6 +276,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		recorder: recorder,
 		governor: NewGovernor(cfg.Limits, cfg.Policy.HandoffControlTemp),
 		trials:   trials{},
+		gap:      cpuGap{},
 		sensors:  nil,
 		released: nil,
 		cfg:      *cfg,
@@ -466,7 +470,12 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 		policy := c.policy()
 
-		c.trials.apply(&c.cfg, &policy, c.expected.Load(), &sample, policy.Decide(sample.Readings))
+		decision, holds := c.gap.apply(&policy, sample.Readings, sample.Time, policy.Decide(sample.Readings))
+		if holds {
+			c.log.Info(ctx, "CPU readings missing. The last fan speed holds", keyServer, c.cfg.Name)
+		}
+
+		c.trials.apply(&c.cfg, &policy, c.expected.Load(), &sample, decision)
 
 		if override := c.activeOverride(ctx, sample.Time); override != nil {
 			sample.Decision = override.apply(sample.Decision)
