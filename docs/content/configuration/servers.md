@@ -63,7 +63,7 @@ gpsu server test r730xd  # the firmware and every sensor
 | Command | Effect |
 | --- | --- |
 | `gpsu server show r730xd` | Lists every setting, its flag, and whether it's at its default |
-| `gpsu server edit r730xd --hysteresis 1` | Changes only the settings you name |
+| `gpsu server edit r730xd --hysteresis 2` | Changes only the settings you name |
 | `gpsu server edit r730xd --min-percent default` | Returns a setting to its default |
 | `gpsu server remove r730xd` | Hands off the fans to the iDRAC and removes the server |
 
@@ -96,9 +96,9 @@ gpsu server test r730xd  # the firmware and every sensor
 
 | Template | Control temperature | Temperature limits | Hysteresis | Best for |
 | --- | --- | --- | --- | --- |
-| `quiet` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | Quiet fans and warmer CPUs |
-| `balanced` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | A balance of noise and temperature |
-| `performance` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 1 °C | Cool CPUs and louder fans |
+| `quiet` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 2 °C | Quiet fans and warmer CPUs |
+| `balanced` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 2 °C | A balance of noise and temperature |
+| `performance` | Hottest CPU | CPU 85 °C, inlet 35 °C, exhaust 70 °C | 2 °C | Cool CPUs and louder fans |
 | `r730xd-legacy` | Average of the CPUs, in whole degrees | Control 75 °C, inlet 26 °C, exhaust 65 °C | None | Matching the widely shared R730xd fan script exactly |
 
 - `quiet`, `balanced`, and `performance` differ only in their template curve. See [Curves](/usage/curves/).
@@ -117,7 +117,7 @@ gpsu server test r730xd  # the firmware and every sensor
 When the CPUs differ by more than 15 °C, it uses the hotter CPU in place of the average.
 
 > [!TIP]
-> If you don't need to match the script exactly, set `--hysteresis 1` on an `r730xd-legacy` server. Its fan speed then changes less often.
+> If you don't need to match the script exactly, set `--hysteresis 2` on an `r730xd-legacy` server. On an R730xd that cut fan speed changes by a third and reversals by half, for 0.1 points of mean fan.
 
 ## Passwords
 

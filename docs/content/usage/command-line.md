@@ -97,7 +97,7 @@ Only admins can manage servers.
 
 ```bash
 gpsu server add r730xd --host idrac.example --username gpsu --template balanced
-gpsu server edit r730xd --hysteresis 1
+gpsu server edit r730xd --hysteresis 2
 gpsu server edit r730xd --password
 ```
 

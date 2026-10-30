@@ -30,7 +30,7 @@ gpsu takes a reading every 5 seconds by default. That matches how often an iDRAC
 2. It adds an offset when the inlet air is warm. The result is the **control temperature**.
 3. The curve maps the control temperature to a fan speed.
 
-Hysteresis steadies the fans. With a hysteresis of 1 degree, the curve follows the control temperature only after it moves more than 1 degree.
+Hysteresis steadies the fans. With a hysteresis of 2 degrees, the curve follows the control temperature only after it moves more than 2 degrees.
 
 ### Limit
 
