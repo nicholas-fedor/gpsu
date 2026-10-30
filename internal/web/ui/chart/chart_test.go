@@ -167,3 +167,39 @@ func TestSVG(t *testing.T) {
 	assert.Contains(t, legend, "Fan speed")
 	assert.Contains(t, legend, "bg-series-fan")
 }
+
+// TestSpans covers shaded time. Each span draws behind the lines with its
+// shade. An expected load that wasn't ramped for has dashed edges. A span
+// past the chart's end is cut there. One outside the chart is left out. The
+// legend lists the shades shown in a fixed order, after the series. A chart
+// without spans lists none.
+func TestSpans(t *testing.T) {
+	t.Parallel()
+
+	chart := testChart()
+	chart.Spans = []Span{
+		{From: start.Add(20 * time.Hour), To: start.Add(26 * time.Hour), Shade: ShadeIDRAC},
+		{From: start.Add(2 * time.Hour), To: start.Add(3 * time.Hour), Shade: ShadeExpected},
+		{From: start.Add(time.Hour), To: start.Add(90 * time.Minute), Shade: ShadeRamped},
+		{From: start.Add(-3 * time.Hour), To: start.Add(-time.Hour), Shade: ShadeRamped},
+	}
+
+	geometry := chart.layout()
+	require.Len(t, geometry.spans, 3)
+	assert.InDelta(t, geometry.right, geometry.spans[0].left+geometry.spans[0].width, 1e-9, "cut at the chart's end")
+
+	svg := uitest.Render(t, SVG(chart, "Last 24 hours"))
+	assert.Contains(t, svg, `class="fill-accent opacity-15" data-shade="ramped"`)
+	assert.Contains(t, svg, `data-shade="expected"`)
+	assert.Contains(t, svg, `stroke-dasharray="3 3"`)
+	assert.Less(t, strings.Index(svg, "data-shade"), strings.Index(svg, "stroke-series-fan"), "behind the lines")
+
+	legend := uitest.Render(t, Legend(chart))
+	ramped, expected, idrac := strings.Index(legend, "Ramped ahead of load"), strings.Index(legend, "Expected load, not ramped"),
+		strings.Index(legend, "iDRAC auto")
+	assert.Greater(t, ramped, strings.Index(legend, "Fan speed"))
+	assert.Greater(t, expected, ramped)
+	assert.Greater(t, idrac, expected)
+
+	assert.NotContains(t, uitest.Render(t, Legend(testChart())), "Ramped")
+}

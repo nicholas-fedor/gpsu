@@ -177,6 +177,70 @@ func TestChart(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestBuildSpans covers the shading of anticipated load. Load anticipation
+// ramped for is ramped. So is a ramp read before gpsu recorded the ramp
+// expected. Load it held back for is expected. Neighboring points of one shade
+// join. A chart without the option reads no anticipation. Nor
+// does one whose points each cover an hour.
+func TestBuildSpans(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleViewer)
+	builder := builderFor(h, auth.RoleViewer)
+	catalog := []charts.SeriesInfo{
+		{Server: "r730xd", Metric: store.MetricCPUMax, Unit: charts.UnitCelsius, ID: 7},
+		{Server: "r730xd", Metric: store.MetricAnticipationExpected, Unit: charts.UnitPercent, ID: 8},
+		{Server: "r730xd", Metric: store.MetricAnticipation, Unit: charts.UnitPercent, ID: 9},
+	}
+	step := 5 * time.Minute
+	at := func(points int) time.Time { return now.Add(-time.Duration(points) * step) }
+	bucket := func(points int, most float64) store.Bucket {
+		return store.Bucket{Time: at(points), Min: 0, Avg: most, Max: most, Count: 1}
+	}
+	cpu := charts.Result{From: now.Add(-24 * time.Hour), To: now, StepSeconds: step.Seconds(), Lines: []charts.Line{{
+		Series: catalog[0], Buckets: []store.Bucket{bucket(1, 50)},
+	}}}
+
+	h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(catalog, nil).Once()
+	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.MatchedBy(func(query charts.Query) bool {
+		return len(query.IDs) == 1
+	})).Return(cpu, nil).Twice()
+	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.MatchedBy(func(query charts.Query) bool {
+		return query.From.Equal(cpu.From) && len(query.IDs) == 2 && query.IDs[0] == 8 && query.IDs[1] == 9
+	})).Return(charts.Result{From: cpu.From, To: now, StepSeconds: step.Seconds(), Lines: []charts.Line{
+		{Series: catalog[1], Buckets: []store.Bucket{bucket(9, 8), bucket(8, 8), bucket(5, 0), bucket(3, 8), bucket(2, 8)}},
+		{Series: catalog[2], Buckets: []store.Bucket{
+			bucket(12, 8), bucket(9, 8), bucket(8, 8), bucket(5, 0), bucket(3, 0), bucket(2, 0),
+		}},
+	}}, nil).Once()
+
+	widget := chartWidget(access.RangeDay, store.MetricCPUMax)
+	widget.Options.ShadeAnticipation = true
+
+	drawn, err := builder.Chart(t.Context(), widget)
+	require.NoError(t, err)
+	require.NotNil(t, drawn)
+	assert.Equal(t, []chart.Span{
+		{From: at(12), To: at(11), Shade: chart.ShadeRamped},
+		{From: at(9), To: at(7), Shade: chart.ShadeRamped},
+		{From: at(3), To: at(1), Shade: chart.ShadeExpected},
+	}, drawn.Spans)
+
+	drawn, err = builder.Chart(t.Context(), chartWidget(access.RangeDay, store.MetricCPUMax))
+	require.NoError(t, err)
+	assert.Empty(t, drawn.Spans, "the option is off")
+
+	coarse := newFixture(t, auth.RoleViewer)
+	cpu.StepSeconds = time.Hour.Seconds()
+
+	coarse.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(catalog, nil).Once()
+	coarse.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(cpu, nil).Once()
+
+	drawn, err = builderFor(coarse, auth.RoleViewer).Chart(t.Context(), widget)
+	require.NoError(t, err)
+	assert.Empty(t, drawn.Spans, "hour-long points shade nothing")
+}
+
 // TestDue covers when a widget is drawn again. A full-width hour chart has
 // 300 points of 12 s each. It is due once 12 s have passed. A viewer's week
 // chart spans only the day their role may chart. Its points are 288 s

@@ -231,6 +231,8 @@ Anticipation learns when load recurs at the same time each day, such as a schedu
 - A ramp lasts until the load usually ends. It adds at most 20 points.
 - If power hasn't risen by half the expected amount 90 seconds after the load's usual start, the ramp stops.
 - An **Anticipation** series records the points added at each reading.
+- An **Expected ramp** series records the points anticipation would add, whether or not it added them.
+- Charts shade each anticipated load and show whether the fans were ramped for it. See [Anticipated load](/usage/web-ui/#anticipated-load).
 
 > [!NOTE]
 > A new server needs about 3 days of readings before anticipation finds any load.

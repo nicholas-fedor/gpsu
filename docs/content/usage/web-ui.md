@@ -85,6 +85,20 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 
 Hover over a chart to see each series' value at that time.
 
+### Anticipated load
+
+A chart can shade the load that [anticipation](/configuration/servers/#anticipation) expects. Each shade tells you whether anticipation raised the fans for that load.
+
+| Shade | Meaning |
+| --- | --- |
+| **Ramped ahead of load** | Anticipation raised the fans for this load. |
+| **Expected load, not ramped** | Anticipation expected this load but left the fans alone. A `record` trial does that for every load. An `alternate` trial does it for every other load. |
+
+- A server's history chart shades anticipated load. So does the chart on a built-in dashboard with one server.
+- On your own dashboards, turn on **Shade anticipated load** in a chart's widget editor.
+- A chart whose points each cover more than 10 minutes shades nothing. The 7-day range is one.
+- A ramp that stops because the load didn't come leaves a short shade up to the moment it stopped.
+
 ### Built-in dashboards
 
 Each built-in dashboard shows every server over one range: the last hour, 6 hours, 24 hours, or 7 days.

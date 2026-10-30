@@ -54,7 +54,8 @@ func (s *Page) editorOf(
 	editor := &overviewUI.Editor{
 		ID: widget.ID, Type: string(widget.Type), Title: widget.Title, Server: widget.Server,
 		Range: string(widget.Range), Servers: nil, Ranges: nil, Groups: nil, HandoffLines: widget.Options.HandoffLines,
-		ShadeIDRAC: widget.Options.ShadeIDRAC, Band: widget.Options.Band, New: isNew,
+		ShadeIDRAC: widget.Options.ShadeIDRAC, ShadeAnticipation: widget.Options.ShadeAnticipation,
+		Band: widget.Options.Band, New: isNew,
 	}
 
 	for _, server := range s.deps.Servers() {
@@ -162,7 +163,8 @@ func (s *Page) editorStep(c fiber.Ctx, id string, draft *dashboards.Draft, op, t
 func (s *Page) blankWidget(policy access.Policy) dashboards.Widget {
 	widget := dashboards.Widget{
 		ID: newID(), Type: dashboards.WidgetChart, Title: "", Server: "", Height: newHeight, Range: access.RangeHour,
-		Series: nil, Width: newWidth, Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+		Series: nil, Width: newWidth,
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, ShadeAnticipation: false, Band: false},
 	}
 
 	if servers := s.deps.Servers(); len(servers) > 0 {
@@ -191,7 +193,7 @@ func fromEditor(c fiber.Ctx, widget dashboards.Widget) dashboards.Widget {
 	widget.Range = access.Range(c.FormValue("editor.range", string(widget.Range)))
 	widget.Options = dashboards.Options{
 		HandoffLines: c.FormValue("editor.handoffLines") == "on", ShadeIDRAC: c.FormValue("editor.shadeIdrac") == "on",
-		Band: c.FormValue("editor.band") == "on",
+		ShadeAnticipation: c.FormValue("editor.shadeAnticipation") == "on", Band: c.FormValue("editor.band") == "on",
 	}
 	widget.Series = nil
 

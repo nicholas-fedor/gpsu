@@ -136,7 +136,7 @@ const (
 	maintainEvery = time.Hour
 
 	// serverReadings is the most readings of a whole server in one sample.
-	serverReadings = 10
+	serverReadings = 11
 
 	// operationTimeout bounds one write or one maintenance pass.
 	operationTimeout = 5 * time.Second
@@ -623,6 +623,7 @@ func readingsOf(server string, sample *control.Sample) []reading {
 
 		readings = optional(readings, server, MetricFanTrial, sample.Trial)
 		readings = optional(readings, server, MetricAnticipation, sample.Ramp)
+		readings = optional(readings, server, MetricAnticipationExpected, sample.Expected)
 	}
 
 	if sample.Power != nil {

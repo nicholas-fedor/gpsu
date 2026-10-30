@@ -6,6 +6,7 @@ package widgets
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -116,6 +117,9 @@ const (
 	// pointsPerColumn is how many points a chart gets per column it spans.
 	pointsPerColumn = 25
 
+	// mostShadedStep is the longest point of a chart that shades load.
+	mostShadedStep = 10 * time.Minute
+
 	// sparkWidth is a value widget's sparkline width.
 	sparkWidth = 240
 
@@ -157,19 +161,20 @@ var chartHeights = map[dashboards.Height]float64{
 
 // metricStyles are how each metric looks in a chart.
 var metricStyles = map[store.Metric]seriesStyle{
-	store.MetricControlTemperature: {"Control", chart.ColorText, false},
-	store.MetricCPUMax:             {"CPU hottest", chart.ColorCPU1, false},
-	store.MetricCPUAverage:         {"CPU average", chart.ColorCPU2, false},
-	store.MetricCPUTemperature:     {"CPU", chart.ColorCPU1, false},
-	store.MetricInletTemperature:   {"Inlet", chart.ColorInlet, false},
-	store.MetricExhaustTemperature: {"Exhaust", chart.ColorExhaust, false},
-	store.MetricFanRPM:             {"Fan", chart.ColorFan, false},
-	store.MetricFanCommand:         {"Fan speed", chart.ColorFan, true},
-	store.MetricFanPolicy:          {"Policy target", chart.ColorFan, true},
-	store.MetricFanTrial:           {"Trial target", chart.ColorSubtle, true},
-	store.MetricAnticipation:       {"Anticipation", chart.ColorAccent, false},
-	store.MetricPower:              {"Power", chart.ColorPower, false},
-	store.MetricReadDuration:       {"Read time", chart.ColorConnection, false},
+	store.MetricControlTemperature:   {"Control", chart.ColorText, false},
+	store.MetricCPUMax:               {"CPU hottest", chart.ColorCPU1, false},
+	store.MetricCPUAverage:           {"CPU average", chart.ColorCPU2, false},
+	store.MetricCPUTemperature:       {"CPU", chart.ColorCPU1, false},
+	store.MetricInletTemperature:     {"Inlet", chart.ColorInlet, false},
+	store.MetricExhaustTemperature:   {"Exhaust", chart.ColorExhaust, false},
+	store.MetricFanRPM:               {"Fan", chart.ColorFan, false},
+	store.MetricFanCommand:           {"Fan speed", chart.ColorFan, true},
+	store.MetricFanPolicy:            {"Policy target", chart.ColorFan, true},
+	store.MetricFanTrial:             {"Trial target", chart.ColorSubtle, true},
+	store.MetricAnticipation:         {"Anticipation", chart.ColorAccent, false},
+	store.MetricAnticipationExpected: {"Expected ramp", chart.ColorAccent, true},
+	store.MetricPower:                {"Power", chart.ColorPower, false},
+	store.MetricReadDuration:         {"Read time", chart.ColorConnection, false},
 }
 
 // unitTexts are how each unit follows a value.
@@ -308,7 +313,7 @@ func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) char
 		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
 		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
 		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
-		Band: widget.Options.Band, Bare: false, ID: widget.ID,
+		Band: widget.Options.Band, Bare: false, ID: widget.ID, Spans: nil,
 	}
 
 	for i := range result.Lines {
@@ -393,6 +398,55 @@ func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]over
 	}
 
 	return events, nil
+}
+
+// loadSpans returns the spans that shade load anticipation expected over a
+// chart. A span is ramped where anticipation raised the fans. It is expected
+// where anticipation held back. Only a chart with the option on gets them. A
+// chart whose points each cover more than 10 minutes gets none. A load of a
+// few minutes would then shade a whole point.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//   - result: the chart's readings. Its window and step are reused.
+//
+// Returns:
+//   - []chart.Span: the spans, or nil when the chart gets none or its server
+//     never ran anticipation.
+//   - error: a failed query.
+func (b *Builder) loadSpans(
+	ctx context.Context, widget *dashboards.Widget, result *charts.Result,
+) ([]chart.Span, error) {
+	step := time.Duration(result.StepSeconds * float64(time.Second))
+	refs := []dashboards.SeriesRef{
+		{Metric: store.MetricAnticipationExpected, Key: ""}, {Metric: store.MetricAnticipation, Key: ""},
+	}
+
+	shaded := widget.Type == dashboards.WidgetChart && widget.Options.ShadeAnticipation && step <= mostShadedStep
+
+	if !shaded || !charts.Allowed(b.policy, refs[0].Metric) || !charts.Allowed(b.policy, refs[1].Metric) {
+		return nil, nil
+	}
+
+	infos, err := b.resolve(ctx, widget.Server, refs)
+	if err != nil || len(infos) == 0 {
+		return nil, err
+	}
+
+	ids := make([]int64, 0, len(infos))
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+
+	read, err := b.deps.Charts.Read(ctx, b.policy, charts.Query{
+		From: result.From, To: result.To, IDs: ids, Points: pointsPerColumn * widget.Width,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read anticipation: %w", err)
+	}
+
+	return spansOf(read.Lines, step), nil
 }
 
 // place puts drawn readings in a widget. They go in as a value or a chart.
@@ -504,7 +558,14 @@ func (b *Builder) readings(
 		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
 	}
 
-	return b.place(widget, view, b.chartOf(&result, widget), metricStyles[refs[0].Metric].label, wanted), true, nil
+	drawn := b.chartOf(&result, widget)
+
+	drawn.Spans, err = b.loadSpans(ctx, widget, &result)
+	if err != nil {
+		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
+	}
+
+	return b.place(widget, view, drawn, metricStyles[refs[0].Metric].label, wanted), true, nil
 }
 
 // resolve finds series on a server among those the caller may chart.
@@ -581,6 +642,48 @@ func describeRange(length time.Duration) string {
 	default:
 		return fmt.Sprintf("%d days", hours/hoursPerDay)
 	}
+}
+
+// spansOf turns readings of anticipation into spans. A point with a ramp
+// applied is ramped. A point with a ramp expected but none applied is
+// expected. Neighboring points of one shade join.
+//
+// Parameters:
+//   - lines: the expected ramp's readings and the applied ramp's readings.
+//   - step: the time each point covers.
+//
+// Returns:
+//   - []chart.Span: the spans, oldest first.
+func spansOf(lines []charts.Line, step time.Duration) []chart.Span {
+	shades := map[time.Time]chart.Shade{}
+
+	for _, line := range lines {
+		shade := chart.ShadeExpected
+		if line.Series.Metric == store.MetricAnticipation {
+			shade = chart.ShadeRamped
+		}
+
+		for _, bucket := range line.Buckets {
+			if bucket.Max > 0 && shades[bucket.Time] != chart.ShadeRamped {
+				shades[bucket.Time] = shade
+			}
+		}
+	}
+
+	spans := []chart.Span{}
+
+	for _, at := range slices.SortedFunc(maps.Keys(shades), time.Time.Compare) {
+		last := len(spans) - 1
+		if last >= 0 && spans[last].Shade == shades[at] && spans[last].To.Equal(at) {
+			spans[last].To = at.Add(step)
+
+			continue
+		}
+
+		spans = append(spans, chart.Span{From: at, To: at.Add(step), Shade: shades[at]})
+	}
+
+	return spans
 }
 
 // styleOf returns how a series looks. It takes its metric's style. It is named

@@ -129,6 +129,11 @@ type Sample struct {
 	// nil when anticipation doesn't run or the policy handed off.
 	Ramp *float64
 
+	// Expected is how many points anticipation would add for expected load,
+	// whether it added them or not. It is zero outside expected load and nil
+	// when anticipation doesn't run or the policy handed off.
+	Expected *float64
+
 	// Mode is the mode in effect after the tick. In passive mode, it is the
 	// mode gpsu would have set.
 	Mode Mode
@@ -451,7 +456,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil, Trial: nil,
-		Ramp: nil,
+		Ramp: nil, Expected: nil,
 		Sent: false, Passive: c.cfg.Passive,
 	}
 

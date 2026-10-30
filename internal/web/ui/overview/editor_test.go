@@ -19,8 +19,9 @@ func TestEditorDialog(t *testing.T) {
 
 	html := uitest.Render(t, editorDialog(Editor{
 		ID: "w1", Type: "value", Title: "Inlet", Server: "r730xd", Range: "24h", HandoffLines: true,
-		Servers: []Choice{{Value: "r720", Label: "r720"}, {Value: "r730xd", Label: "r730xd"}},
-		Ranges:  []Choice{{Value: "1h", Label: "1 hour"}, {Value: "24h", Label: "24 hours"}},
+		ShadeAnticipation: true,
+		Servers:           []Choice{{Value: "r720", Label: "r720"}, {Value: "r730xd", Label: "r730xd"}},
+		Ranges:            []Choice{{Value: "1h", Label: "1 hour"}, {Value: "24h", Label: "24 hours"}},
 		Groups: []MetricGroup{{Label: "Temperatures", Metrics: []Metric{
 			{Value: "cpu_max|", Label: "CPU hottest", Chosen: true}, {Value: "inlet|", Label: "Inlet"},
 		}}},
@@ -30,7 +31,8 @@ func TestEditorDialog(t *testing.T) {
 		"Edit widget", `name="editor.type" value="value" checked`, `name="editor.title" value="Inlet"`,
 		`<option value="r730xd" selected>r730xd</option>`, `value="pick:w1"`, "Temperatures",
 		`value="cpu_max|" checked`, `name="editor.range" value="24h" checked`,
-		`name="editor.handoffLines" value="on" checked`, `value="apply:w1"`, `value="close" formnovalidate`,
+		`name="editor.handoffLines" value="on" checked`, `name="editor.shadeAnticipation" value="on" checked`,
+		`value="apply:w1"`, `value="close" formnovalidate`,
 	} {
 		assert.Contains(t, html, part)
 	}

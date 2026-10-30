@@ -47,7 +47,7 @@ func controlWidget(id, server string) dashboards.Widget {
 	return dashboards.Widget{
 		ID: id, Type: dashboards.WidgetControl, Title: "", Server: server, Height: dashboards.HeightSmall,
 		Range: "", Series: nil, Width: 4,
-		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, ShadeAnticipation: false, Band: false},
 	}
 }
 
@@ -216,7 +216,7 @@ func TestLiveUpdateChartsDue(t *testing.T) {
 	cpu := dashboards.Widget{
 		ID: "cpu", Type: dashboards.WidgetChart, Title: "", Server: pagetest.Server, Height: dashboards.HeightSmall,
 		Range: access.RangeHour, Series: []dashboards.SeriesRef{{Metric: store.MetricCPUMax, Key: ""}}, Width: 4,
-		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, ShadeAnticipation: false, Band: false},
 	}
 	open := openView(pagetest.Server, access.RangeHour, []dashboards.Widget{cpu, controlWidget("fans", pagetest.Server)})
 

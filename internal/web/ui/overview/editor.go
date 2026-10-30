@@ -35,6 +35,9 @@ type Editor struct {
 	// ShadeIDRAC shades a chart while the iDRAC controls the fans.
 	ShadeIDRAC bool
 
+	// ShadeAnticipation shades the load anticipation expected on a chart.
+	ShadeAnticipation bool
+
 	// Band draws a chart's minimum to maximum as a band.
 	Band bool
 

@@ -257,10 +257,10 @@ func (t *trials) anticipate(settings Anticipation, expected *forecast.Forecast, 
 //   - cfg: the controller's configuration.
 //   - policy: the policy that decided.
 //   - expected: the load a forecast expects, or nil for none.
-//   - sample: the tick's sample. Its decision, trial speed, and ramp are set.
+//   - sample: the tick's sample. Its decision, trial speed, and ramps are set.
 //   - decision: the policy's decision.
 func (t *trials) apply(cfg *Config, policy *Policy, expected *forecast.Forecast, sample *Sample, decision Decision) {
-	sample.Trial, sample.Ramp = nil, nil
+	sample.Trial, sample.Ramp, sample.Expected = nil, nil, nil
 
 	points, chosen := t.anticipate(cfg.Anticipation, expected, sample)
 
@@ -287,7 +287,7 @@ func (t *trials) apply(cfg *Config, policy *Policy, expected *forecast.Forecast,
 			live.Percent = math.Min(live.Percent+points, maxPercent)
 		}
 
-		sample.Ramp = &applied
+		sample.Ramp, sample.Expected = &applied, &points
 	}
 
 	sample.Decision = live

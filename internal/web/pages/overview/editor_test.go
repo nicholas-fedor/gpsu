@@ -36,6 +36,7 @@ func TestEditorAdd(t *testing.T) {
 	reply = h.step(t, &draft, url.Values{
 		"op": {"apply:wnew"}, "editor.type": {"value"}, "editor.title": {" Inlet now "}, "editor.server": {"r730xd"},
 		"editor.range": {"1h"}, "editor.series": {"inlet_temperature|"}, "editor.band": {"on"},
+		"editor.shadeAnticipation": {"on"},
 	})
 	require.Equal(t, http.StatusOK, reply.Status)
 
@@ -49,6 +50,8 @@ func TestEditorAdd(t *testing.T) {
 	assert.Equal(t, access.RangeHour, added.Range)
 	assert.Equal(t, []dashboards.SeriesRef{{Metric: store.MetricInletTemperature, Key: ""}}, added.Series)
 	assert.True(t, added.Options.Band)
+	assert.True(t, added.Options.ShadeAnticipation)
+	assert.False(t, added.Options.ShadeIDRAC)
 	assert.Equal(t, newWidth, added.Width)
 }
 

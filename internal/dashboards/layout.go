@@ -67,6 +67,10 @@ type Options struct {
 	// ShadeIDRAC shades the time the iDRAC controlled the fans.
 	ShadeIDRAC bool `json:"shadeIdrac"`
 
+	// ShadeAnticipation shades load anticipation expected. It tells apart the
+	// load it ramped the fans for.
+	ShadeAnticipation bool `json:"shadeAnticipation"`
+
 	// Band draws each series' minimum and maximum around its average.
 	Band bool `json:"band"`
 }
@@ -191,7 +195,7 @@ func DefaultOver(servers []string, span access.Range) Layout {
 		{Metric: store.MetricFanCommand, Key: ""},
 		{Metric: store.MetricPower, Key: ""},
 	}
-	overview.Options = Options{HandoffLines: true, ShadeIDRAC: true, Band: false}
+	overview.Options = Options{HandoffLines: true, ShadeIDRAC: true, ShadeAnticipation: true, Band: false}
 	add(overview)
 
 	for _, metric := range []store.Metric{store.MetricControlTemperature, store.MetricFanCommand, store.MetricPower} {
@@ -220,7 +224,7 @@ func DefaultOver(servers []string, span access.Range) Layout {
 func widget(kind WidgetType, server string, width int, span access.Range) Widget {
 	return Widget{
 		ID: "", Type: kind, Title: "", Server: server, Height: HeightMedium, Range: span, Series: nil, Width: width,
-		Options: Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+		Options: Options{HandoffLines: false, ShadeIDRAC: false, ShadeAnticipation: false, Band: false},
 	}
 }
 

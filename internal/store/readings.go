@@ -105,6 +105,10 @@ const (
 	// policy's fan speed.
 	MetricAnticipation Metric = "anticipation_percent"
 
+	// MetricAnticipationExpected is how many points anticipation would add
+	// for expected load, whether it added them or not.
+	MetricAnticipationExpected Metric = "anticipation_expected_percent"
+
 	// MetricPower is the system power in watts.
 	MetricPower Metric = "power_watts"
 

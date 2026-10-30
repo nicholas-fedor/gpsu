@@ -207,6 +207,8 @@ func TestTrialsApply(t *testing.T) {
 	assert.InDelta(t, 30+16, *recorded.Trial, 1e-9, "the held inlet takes 5 degrees off. The ramp adds 16")
 	require.NotNil(t, recorded.Ramp)
 	assert.Zero(t, *recorded.Ramp)
+	require.NotNil(t, recorded.Expected)
+	assert.InDelta(t, 16, *recorded.Expected, 1e-9, "the load was expected but not ramped for")
 
 	on := run(ramp, hold, noon)
 	assert.InDelta(t, 30+16, on.Decision.Percent, 1e-9)
@@ -228,4 +230,5 @@ func TestTrialsApply(t *testing.T) {
 	assert.True(t, handoff.Decision.Handoff)
 	assert.Nil(t, handoff.Trial)
 	assert.Nil(t, handoff.Ramp)
+	assert.Nil(t, handoff.Expected)
 }

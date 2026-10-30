@@ -334,7 +334,8 @@ func (s *Page) history(c fiber.Ctx, view *frame.Page, name string, span access.R
 }
 
 // HistoryWidget returns the widget of a server's history chart. Its page
-// draws it first. The live stream draws it again as readings arrive.
+// draws it first. The live stream draws it again as readings arrive. It
+// shades the load anticipation expected.
 //
 // Parameters:
 //   - name: the server's name.
@@ -346,7 +347,7 @@ func HistoryWidget(name string, span access.Range) dashboards.Widget {
 	widget := dashboards.Widget{
 		ID: "history", Type: dashboards.WidgetChart, Title: "History", Server: name,
 		Height: dashboards.HeightMedium, Range: span, Series: nil, Width: historyColumns,
-		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, Band: false},
+		Options: dashboards.Options{HandoffLines: false, ShadeIDRAC: false, ShadeAnticipation: true, Band: false},
 	}
 
 	for _, metric := range historySeries {

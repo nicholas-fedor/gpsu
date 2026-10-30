@@ -122,7 +122,7 @@ func TestReadingsOf(t *testing.T) {
 	assert.Nil(t, row.policyPercent, "the tick stores no policy speed")
 
 	trial := sensorSample(minute, 44)
-	trial.Trial, trial.Ramp = new(27.0), new(16.0)
+	trial.Trial, trial.Ramp, trial.Expected = new(27.0), new(0.0), new(16.0)
 
 	recorded := map[Metric]float64{}
 	for _, value := range readingsOf("r730xd", trial) {
@@ -130,7 +130,8 @@ func TestReadingsOf(t *testing.T) {
 	}
 
 	assert.InDelta(t, 27, recorded[MetricFanTrial], 0, "a running trial stores its speed")
-	assert.InDelta(t, 16, recorded[MetricAnticipation], 0, "and anticipation its ramp")
+	assert.Zero(t, recorded[MetricAnticipation], "and anticipation the ramp it applied")
+	assert.InDelta(t, 16, recorded[MetricAnticipationExpected], 0, "and the ramp it expected")
 }
 
 // TestReadingBuckets covers the stored series and both bucket queries. Raw

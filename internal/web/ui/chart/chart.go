@@ -29,6 +29,9 @@ type Chart struct {
 	// Lines are the series.
 	Lines []Line
 
+	// Spans are stretches of time shaded behind the lines.
+	Spans []Span
+
 	// Step is the time each point covers.
 	Step time.Duration
 
@@ -47,6 +50,21 @@ type Chart struct {
 	// Bare draws only the lines. A sparkline uses it.
 	Bare bool
 }
+
+// Span is a stretch of time a chart shades behind its lines.
+type Span struct {
+	// From is when it starts.
+	From time.Time
+
+	// To is when it ends.
+	To time.Time
+
+	// Shade is what it marks.
+	Shade Shade
+}
+
+// Shade is what a span marks.
+type Shade string
 
 // Line is one series of a chart.
 type Line struct {
@@ -85,6 +103,33 @@ type Point struct {
 // Color is one of the series palette's colors.
 type Color string
 
+// shadeStyle is how a span's shade draws and what its legend says.
+type shadeStyle struct {
+	// label names it in the legend.
+	label string
+
+	// fill colors the span.
+	fill string
+
+	// swatch styles its legend swatch.
+	swatch string
+
+	// edged draws its edges dashed. A span that changed nothing has them.
+	edged bool
+}
+
+// plotSpan is a span's place in the plotting area.
+type plotSpan struct {
+	// shade is what it marks.
+	shade Shade
+
+	// left is where it starts.
+	left float64
+
+	// width is how wide it is.
+	width float64
+}
+
 // seriesClasses are a series color's classes. Each one styles the line, the
 // band, or the legend swatch.
 type seriesClasses struct {
@@ -105,6 +150,9 @@ type plot struct {
 
 	// lines are the series' paths.
 	lines []plotLine
+
+	// spans are the shaded stretches of time.
+	spans []plotSpan
 
 	// times are the time labels.
 	times []label
@@ -216,6 +264,18 @@ const (
 	ColorSubtle Color = "subtle"
 )
 
+// Shades of a span.
+const (
+	// ShadeRamped marks load anticipation ramped the fans ahead of.
+	ShadeRamped Shade = "ramped"
+
+	// ShadeExpected marks load anticipation expected but didn't ramp for.
+	ShadeExpected Shade = "expected"
+
+	// ShadeIDRAC marks time the iDRAC ran the fans.
+	ShadeIDRAC Shade = "idrac"
+)
+
 // Layout of a chart in SVG units.
 const (
 	// marginTop leaves room for the top tick label.
@@ -305,6 +365,37 @@ var palette = map[Color]seriesClasses{
 	ColorSubtle:     {"stroke-text-subtle", "fill-text-subtle", "bg-text-subtle"},
 }
 
+// shades are the kinds of span in the order a legend lists them.
+var shades = []Shade{ShadeRamped, ShadeExpected, ShadeIDRAC}
+
+// shadeStyles map each shade to how it draws. They are spelled out in full
+// so Tailwind finds them.
+var shadeStyles = map[Shade]shadeStyle{
+	ShadeRamped: {label: "Ramped ahead of load", fill: "fill-accent opacity-15", swatch: "bg-accent/35", edged: false},
+	ShadeExpected: {
+		label: "Expected load, not ramped", fill: "fill-text-subtle opacity-10",
+		swatch: "bg-text-subtle/25 outline outline-1 -outline-offset-1 outline-dashed outline-text-subtle", edged: true,
+	},
+	ShadeIDRAC: {label: "iDRAC auto", fill: "fill-warn opacity-15", swatch: "bg-warn/35", edged: false},
+}
+
+// Shades returns the kinds of span a chart shows, in the order its legend
+// lists them.
+//
+// Returns:
+//   - []Shade: the shades.
+func (c *Chart) Shades() []Shade {
+	shown := []Shade{}
+
+	for _, shade := range shades {
+		if slices.ContainsFunc(c.Spans, func(span Span) bool { return span.Shade == shade }) {
+			shown = append(shown, shade)
+		}
+	}
+
+	return shown
+}
+
 // extent returns the lowest and highest values of a unit's series. It counts
 // the band when it is drawn.
 //
@@ -383,8 +474,9 @@ func (c *Chart) formatTime(at time.Time, span time.Duration) string {
 func (c *Chart) layout() plot {
 	units := c.units()
 	geometry := plot{
-		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), times: nil, hovers: nil,
-		grid: nil, left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
+		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), spans: nil, times: nil,
+		hovers: nil,
+		grid:   nil, left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
 		width: c.Width, height: c.Height, legend: legend{id: "", rows: nil, width: 0, height: 0},
 	}
 
@@ -426,6 +518,7 @@ func (c *Chart) layout() plot {
 	}
 
 	if !c.Bare {
+		geometry.spans = c.plotSpans(&geometry)
 		geometry.times = c.timeLabels(&geometry)
 		geometry.legend, geometry.hovers = c.hoverAreas(&geometry)
 	}
@@ -485,6 +578,29 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	}
 
 	return drawn
+}
+
+// plotSpans places the spans in the plotting area. A span outside the
+// chart's time is left out. One that crosses an edge is cut there.
+//
+// Parameters:
+//   - geometry: the geometry so far.
+//
+// Returns:
+//   - []plotSpan: the placed spans.
+func (c *Chart) plotSpans(geometry *plot) []plotSpan {
+	placed := make([]plotSpan, 0, len(c.Spans))
+
+	for _, span := range c.Spans {
+		left := max(geometry.x(c, span.From), geometry.left)
+		right := min(geometry.x(c, span.To), geometry.right)
+
+		if right > left {
+			placed = append(placed, plotSpan{shade: span.Shade, left: left, width: right - left})
+		}
+	}
+
+	return placed
 }
 
 // scale returns a unit's axis. A percentage runs from 0 to 100%. Any other

@@ -5,8 +5,9 @@ package chart
 
 import "fmt"
 
-// SVG draws a chart with its grid, axes, and series. Hovering it shows a
-// cursor, a marker on each line, and a panel of the values there.
+// SVG draws a chart with its grid, axes, and series. Shaded spans of time
+// sit behind them. Hovering it shows a cursor, a marker on each line, and a
+// panel of the values there.
 templ SVG(chart Chart, title string) {
 	{{ p := chart.layout() }}
 	<svg
@@ -16,6 +17,14 @@ templ SVG(chart Chart, title string) {
 		role="img"
 		aria-label={ title }
 	>
+		for _, span := range p.spans {
+			<rect x={ number(span.left) } y={ number(p.top) } width={ number(span.width) } height={ number(p.bottom - p.top) } class={ shadeStyles[span.shade].fill } data-shade={ string(span.shade) }></rect>
+			if shadeStyles[span.shade].edged {
+				for _, edge := range []float64{span.left, span.left + span.width} {
+					<line x1={ number(edge) } y1={ number(p.top) } x2={ number(edge) } y2={ number(p.bottom) } class="stroke-text-subtle" stroke-dasharray="3 3"></line>
+				}
+			}
+		}
 		for _, y := range p.grid {
 			<line x1={ number(p.left) } y1={ number(y) } x2={ number(p.right) } y2={ number(y) } class="stroke-border"></line>
 		}
@@ -53,7 +62,8 @@ templ SVG(chart Chart, title string) {
 	</svg>
 }
 
-// Legend lists a chart's series with their colors.
+// Legend lists a chart's series with their colors. Then it lists the kinds
+// of shaded time the chart shows.
 templ Legend(chart Chart) {
 	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
 		for _, line := range chart.Lines {
@@ -63,6 +73,12 @@ templ Legend(chart Chart) {
 					aria-hidden="true"
 				></span>
 				{ line.Label }
+			</li>
+		}
+		for _, shade := range chart.Shades() {
+			<li class="flex items-center gap-1.5">
+				<span class={ "inline-block size-3 rounded-sm", shadeStyles[shade].swatch } aria-hidden="true"></span>
+				{ shadeStyles[shade].label }
 			</li>
 		}
 	</ul>

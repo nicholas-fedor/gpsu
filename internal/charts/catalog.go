@@ -87,19 +87,20 @@ const (
 
 // metrics maps every stored metric to what gpsu knows about it.
 var metrics = map[store.Metric]metricInfo{
-	store.MetricCPUTemperature:     {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricInletTemperature:   {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricExhaustTemperature: {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricControlTemperature: {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricCPUMax:             {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricCPUAverage:         {UnitCelsius, CategoryTemperatures, access.ChartReadings},
-	store.MetricFanRPM:             {UnitRPM, CategoryFans, access.ChartReadings},
-	store.MetricFanCommand:         {UnitPercent, CategoryFans, access.ChartReadings},
-	store.MetricFanPolicy:          {UnitPercent, CategoryFans, access.ChartReadings},
-	store.MetricFanTrial:           {UnitPercent, CategoryFans, access.ChartReadings},
-	store.MetricAnticipation:       {UnitPercent, CategoryFans, access.ChartReadings},
-	store.MetricPower:              {UnitWatts, CategoryPower, access.ChartReadings},
-	store.MetricReadDuration:       {UnitSeconds, CategoryConnection, access.SeeConnection},
+	store.MetricCPUTemperature:       {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricInletTemperature:     {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricExhaustTemperature:   {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricControlTemperature:   {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricCPUMax:               {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricCPUAverage:           {UnitCelsius, CategoryTemperatures, access.ChartReadings},
+	store.MetricFanRPM:               {UnitRPM, CategoryFans, access.ChartReadings},
+	store.MetricFanCommand:           {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricFanPolicy:            {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricFanTrial:             {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricAnticipation:         {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricAnticipationExpected: {UnitPercent, CategoryFans, access.ChartReadings},
+	store.MetricPower:                {UnitWatts, CategoryPower, access.ChartReadings},
+	store.MetricReadDuration:         {UnitSeconds, CategoryConnection, access.SeeConnection},
 }
 
 // Known reports a metric gpsu can chart.
