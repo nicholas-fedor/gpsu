@@ -229,7 +229,8 @@ Anticipation learns when load recurs at the same time each day, such as a schedu
 - gpsu looks for load in the last 7 days of power readings. It looks again every hour, and soon after a server is added or changed.
 - Load counts when power rises at least 20 W for at least 2 minutes. It must start within a few minutes of the same time on at least 3 days, and on at least half the days with readings.
 - A ramp lasts until the load usually ends. It adds at most 20 points.
-- If power hasn't risen by half the expected amount 90 seconds after the load's usual start, the ramp stops.
+- gpsu checks once that the load came, 90 seconds after its usual start. Power over the 30 seconds before must average at least half the expected rise above the power before the load. Otherwise the ramp stops until the next load.
+- After that check, the ramp lasts until the load usually ends. A brief dip in power doesn't stop it.
 - An **Anticipation** series records the points added at each reading.
 - An **Expected ramp** series records the points anticipation would add, whether or not it added them.
 - Charts shade each anticipated load and show whether the fans were ramped for it. See [Anticipated load](/usage/web-ui/#anticipated-load).

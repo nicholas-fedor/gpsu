@@ -4,6 +4,8 @@
 package control
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -108,6 +110,7 @@ func TestInletStateRead(t *testing.T) {
 //   - From the lead it adds 4 points per 10 W.
 //   - Load that came keeps the ramp until the job usually ends.
 //   - Load that hasn't come 90 s after the start stops it for that day.
+//     [TestRampConfirm] covers that check.
 //   - A missing power reading never stops it.
 //   - A large expected load adds at most 20 points.
 func TestRampPoints(t *testing.T) {
@@ -156,6 +159,57 @@ func TestRampPoints(t *testing.T) {
 	_, today := capped.points(settings, noonJob, noon, nil)
 	_, tomorrow := capped.points(settings, noonJob, noon.Add(24*time.Hour), nil)
 	assert.NotEqual(t, today, tomorrow, "alternate days differ")
+}
+
+// TestRampConfirm covers the check that a noon job of 40 W came. A
+// baseline of 175 W needs the power from 60 s to 90 s after noon to average
+// at least 195 W.
+//   - A low reading after the check doesn't stop the ramp.
+//   - A low reading within those 30 s is averaged with the rest.
+//   - An average below 195 W stops the ramp. Load later doesn't restart it.
+//   - Without a reading in those 30 s, the ramp goes on.
+func TestRampConfirm(t *testing.T) {
+	t.Parallel()
+
+	settings := Anticipation{Trial: TrialOn, Ramp: 4, Lead: time.Minute}
+
+	for _, tc := range []struct {
+		watts  map[time.Duration]float64
+		name   string
+		points float64
+	}{
+		{
+			name:   "a dip after the check",
+			watts:  map[time.Duration]float64{65 * time.Second: 215, 75 * time.Second: 214, 85 * time.Second: 216, 3 * time.Minute: 176},
+			points: 16,
+		},
+		{
+			name:   "a dip within the check",
+			watts:  map[time.Duration]float64{65 * time.Second: 215, 75 * time.Second: 176, 85 * time.Second: 215, 3 * time.Minute: 214},
+			points: 16,
+		},
+		{
+			name:   "too little load",
+			watts:  map[time.Duration]float64{65 * time.Second: 180, 75 * time.Second: 182, 85 * time.Second: 185, 3 * time.Minute: 230},
+			points: 0,
+		},
+		{
+			name:   "no reading within the check",
+			watts:  map[time.Duration]float64{40 * time.Second: 176, 3 * time.Minute: 176},
+			points: 16,
+		},
+	} {
+		var state rampState
+
+		state.points(settings, noonJob, noon.Add(-2*time.Minute), new(175.0))
+
+		for _, after := range slices.Sorted(maps.Keys(tc.watts)) {
+			state.points(settings, noonJob, noon.Add(after), new(tc.watts[after]))
+		}
+
+		points, _ := state.points(settings, noonJob, noon.Add(4*time.Minute), new(214.0))
+		assert.InDelta(t, tc.points, points, 1e-9, tc.name)
+	}
 }
 
 // TestTrialsApply covers how each trial changes the speed gpsu sets and the

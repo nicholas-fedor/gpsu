@@ -44,11 +44,11 @@ type InletHold struct {
 // trials applies the policy's hysteresis and the trials beside it. It keeps
 // their state between ticks.
 type trials struct {
-	// ramp keeps anticipation's state.
-	ramp rampState
-
 	// inlet keeps the inlet hold's state.
 	inlet inletState
+
+	// ramp keeps anticipation's state.
+	ramp rampState
 
 	// live holds the control temperature for the speed gpsu sets.
 	live hold
@@ -91,6 +91,13 @@ type rampState struct {
 	// base is the baseline when the tracked occurrence's window opened.
 	base float64
 
+	// confirmSum is the sum of the power readings that confirm the tracked
+	// occurrence's load.
+	confirmSum float64
+
+	// confirmCount is how many readings confirmSum holds.
+	confirmCount int
+
 	// hasBaseline reports that baseline is set.
 	hasBaseline bool
 
@@ -99,6 +106,9 @@ type rampState struct {
 
 	// canceled reports that the tracked occurrence's load didn't come.
 	canceled bool
+
+	// checked reports that the tracked occurrence's load was checked.
+	checked bool
 }
 
 // Trials.
@@ -134,9 +144,13 @@ const (
 	mostHold = 24 * time.Hour
 
 	// confirmAfter is how long after expected load starts it must have come.
-	// Power must by then be above the baseline by half the expected rise.
-	// Otherwise the ramp stops.
+	// Power must by then average above the baseline by half the expected
+	// rise. Otherwise the ramp stops.
 	confirmAfter = 90 * time.Second
+
+	// confirmSpan is how long before that check the power it averages
+	// begins. One low reading in the middle of load then can't stop a ramp.
+	confirmSpan = 30 * time.Second
 
 	// baselineTau smooths the power that load is compared against.
 	baselineTau = 5 * time.Minute
@@ -346,6 +360,34 @@ func (s *inletState) read(hold time.Duration, inlet float64, now time.Time) floa
 	return s.used
 }
 
+// confirm checks that an occurrence's load came. It averages the power read
+// in the 30 s before 90 s after the start. At 90 s it stops the ramp when
+// that average is below the baseline by more than half the expected rise.
+// Without a baseline or a reading in those 30 s, the ramp goes on.
+//
+// Parameters:
+//   - occurrence: the tracked occurrence.
+//   - now: the tick's time.
+//   - power: the power reading, or nil.
+func (s *rampState) confirm(occurrence forecast.Occurrence, now time.Time, power *float64) {
+	at := occurrence.Start.Add(confirmAfter)
+
+	if power != nil && !now.Before(at.Add(-confirmSpan)) && now.Before(at) {
+		s.confirmSum += *power
+		s.confirmCount++
+	}
+
+	if now.Before(at) {
+		return
+	}
+
+	s.checked = true
+
+	if s.hasBase && s.confirmCount > 0 {
+		s.canceled = s.confirmSum/float64(s.confirmCount) < s.base+occurrence.Event.Rise/halfRise
+	}
+}
+
 // follow updates the baseline outside expected load.
 //
 // Parameters:
@@ -370,9 +412,11 @@ func (s *rampState) follow(now time.Time, power *float64) {
 }
 
 // points returns how many points anticipation adds now. It ramps from the
-// lead before expected load until the load usually ends. It stops for an
-// occurrence whose load hasn't come 90 s after its start. A missing power
-// reading never stops a ramp.
+// lead before expected load until the load usually ends. It checks once, 90
+// s after the load's start, that the load came. Power over the 30 s before
+// must average above the baseline by half the expected rise. Otherwise the
+// ramp stops for that occurrence. Nothing stops it after the check. A
+// missing power reading never stops a ramp.
 //
 // Parameters:
 //   - settings: anticipation's settings.
@@ -396,13 +440,13 @@ func (s *rampState) points(
 	}
 
 	if !occurrence.Start.Equal(s.tracked) {
-		s.tracked, s.canceled = occurrence.Start, false
+		s.tracked, s.canceled, s.checked = occurrence.Start, false, false
 		s.base, s.hasBase = s.baseline, s.hasBaseline
+		s.confirmSum, s.confirmCount = 0, 0
 	}
 
-	confirm := !now.Before(occurrence.Start.Add(confirmAfter))
-	if !s.canceled && confirm && s.hasBase && power != nil && *power < s.base+occurrence.Event.Rise/halfRise {
-		s.canceled = true
+	if !s.checked {
+		s.confirm(occurrence, now, power)
 	}
 
 	if s.canceled {
