@@ -11,6 +11,7 @@ weight: 6
 | The fans ignore gpsu's speed | [The fans ignore gpsu](#the-fans-ignore-gpsu) |
 | The server shows **No readings** | [gpsu can't read a CPU temperature](#gpsu-cant-read-a-cpu-temperature) |
 | The fans stay at one speed and the metrics stop updating | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) |
+| The browser shows `This address isn't served here` | [gpsu is opened at another address](#gpsu-is-opened-at-another-address) |
 | A web UI form fails its CSRF check | [A form fails the CSRF check](#a-form-fails-the-csrf-check) |
 | The SQLite database sits on NFS or another network file system | [The database is on a network file system](#the-database-is-on-a-network-file-system) |
 | A server shows **Stopped** in **Settings › Servers** | [A server is stopped](#a-server-is-stopped) |
@@ -72,11 +73,23 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 > [!TIP]
 > Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. [Monitoring](/configuration/monitoring/) lists the metrics.
 
+## gpsu is opened at another address
+
+**Cause:** gpsu answers only at the host of `GPSU_PUBLIC_URL`. A request for any other host gets `421 Misdirected Request`. One example is `localhost` when `GPSU_PUBLIC_URL` names `127.0.0.1`. The same happens when a reverse proxy passes on a host of its own.
+
+**Fix:** Open gpsu at the host of `GPSU_PUBLIC_URL`. Point `GPSU_SERVER` at it for the command line.
+
+A reverse proxy must pass on the browser's `Host` header. A proxy listed in `GPSU_TRUSTED_PROXIES` may send it as `X-Forwarded-Host` instead.
+
+- The check guards against DNS rebinding. A page on another site can't use the browser to reach gpsu.
+- The response names neither gpsu nor its address. That page could read it.
+- gpsu answers at one host only. [Sign-In and the API](/configuration/sign-in/) sets it.
+
 ## A form fails the CSRF check
 
-**Cause:** The browser opened the web UI at an address other than `publicURL`. One example is `localhost` when `publicURL` names `127.0.0.1`.
+**Cause:** The browser reached gpsu at the right host with another scheme or port than `GPSU_PUBLIC_URL`. The pages load, but a form's origin no longer matches. One example is `http://` when `GPSU_PUBLIC_URL` names `https://`.
 
-**Fix:** Open the web UI at the exact `publicURL`.
+**Fix:** Open the web UI at the exact `GPSU_PUBLIC_URL`.
 
 ## A server is stopped
 

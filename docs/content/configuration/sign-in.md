@@ -14,7 +14,7 @@ GPSU_PUBLIC_URL=https://gpsu.example.com GPSU_TRUSTED_PROXIES=10.0.0.0/8 gpsu se
 
 | Variable | Flag | Default | Description |
 | --- | --- | --- | --- |
-| `GPSU_PUBLIC_URL` | `--public-url` | | The URL browsers use to reach gpsu. gpsu needs it. |
+| `GPSU_PUBLIC_URL` | `--public-url` | | The URL browsers use to reach gpsu. gpsu needs it. gpsu answers only at its host. |
 | `GPSU_LISTEN` | `--listen` | `:8080` | The address and port the web UI and the API listen on |
 | `GPSU_TRUSTED_PROXIES` | `--trusted-proxies` | | Comma-separated proxy addresses whose `X-Forwarded-For` header names the client |
 

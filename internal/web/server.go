@@ -259,8 +259,18 @@ const (
 	keyError     = "error"
 )
 
-// errInternal is what a client sees of an unexpected failure.
-var errInternal = errors.New("internal error")
+// Errors a client sees.
+var (
+	// errInternal is what a client sees of an unexpected failure.
+	errInternal = errors.New("internal error")
+
+	// errMisdirected refuses a request for a host other than the public URL's.
+	// RFC 9110 Section 15.5.20 defines 421 Misdirected Request for this. The
+	// message names neither gpsu nor its address. A page from another site can
+	// read it after a DNS rebinding attack.
+	errMisdirected = fiber.NewError(fiber.StatusMisdirectedRequest,
+		"This address isn't served here. Use the address this site was set up with.")
+)
 
 // New builds the API's routes and middleware.
 //
@@ -424,7 +434,10 @@ func (s *App) routes() {
 		requestid.New(),
 		logger.New(logger.Config{LoggerFunc: s.logRequest}),
 		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy}),
-		hostauthorization.New(hostauthorization.Config{AllowedHosts: []string{s.deps.PublicURL.Host}}),
+		hostauthorization.New(hostauthorization.Config{
+			AllowedHosts: []string{s.deps.PublicURL.Host},
+			ErrorHandler: func(fiber.Ctx, error) error { return errMisdirected },
+		}),
 		s.siteThemes,
 	)
 

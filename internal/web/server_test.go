@@ -122,15 +122,20 @@ func get(t *testing.T, app *App, target string) (reply, string) {
 	return reply{Header: response.Header, cookies: response.Cookies(), StatusCode: response.StatusCode}, string(body)
 }
 
-// TestHostAndHeaders covers a request for another host being refused. It also
-// covers the security headers on every response.
+// TestHostAndHeaders covers a request for another host being refused with
+// 421 Misdirected Request. Its message names neither gpsu nor the public
+// URL. The test also covers the security headers on every response.
 func TestHostAndHeaders(t *testing.T) {
 	t.Parallel()
 
 	app, _ := newApp(t)
 
-	response, _ := get(t, app, "http://rebound.example/api/v1/me")
-	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+	for _, target := range []string{"http://rebound.example/api/v1/me", "http://rebound.example/"} {
+		response, body := get(t, app, target)
+		assert.Equal(t, http.StatusMisdirectedRequest, response.StatusCode, target)
+		assert.JSONEq(t, `{"error":"This address isn't served here. Use the address this site was set up with."}`, body)
+		assert.NotContains(t, body, "gpsu", target)
+	}
 
 	response, body := get(t, app, "http://gpsu.example/api/v1/me")
 	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
