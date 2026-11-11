@@ -34,3 +34,6 @@ data/
 
 # Local reference material, such as specifications and upstream sources
 References/
+
+# Page snapshots the Playwright MCP server writes while driving a browser
+.playwright-mcp/
