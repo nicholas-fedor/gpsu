@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD033 MD041 -->
 <div align="center">
 
-<img src="internal/web/assets/static/favicon.svg" alt="" width="88" height="88">
+<img src=".github/assets/logo.svg" alt="" width="88" height="88">
 
 # gpsu
 
