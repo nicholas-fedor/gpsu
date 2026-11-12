@@ -9,67 +9,71 @@
 
 /* gpsu Light. Hextra's primary color is set to its accent. */
 :root {
-  --gpsu-bg: #f5f6f8;
-  --gpsu-surface: #ffffff;
-  --gpsu-surface-muted: #eef1f4;
-  --gpsu-border: #dde2e8;
-  --gpsu-border-strong: #878e97;
-  --gpsu-text: #141922;
-  --gpsu-text-muted: #576170;
-  --gpsu-text-subtle: #666e7b;
-  --gpsu-accent: #0e7490;
-  --gpsu-accent-hover: #155e75;
-  --gpsu-accent-soft: #e0f2f6;
-  --gpsu-on-accent: #ffffff;
-  --gpsu-ok: #15803d;
-  --gpsu-ok-text: #15803d;
-  --gpsu-warn: #b45309;
-  --gpsu-warn-text: #78350f;
-  --gpsu-critical: #b91c1c;
-  --gpsu-critical-text: #7f1d1d;
-  --gpsu-info: #1d4ed8;
-  --gpsu-info-text: #1e3a8a;
-  --gpsu-code-string: #7c3aed;
-  --gpsu-code-number: #c2410c;
+  --gpsu-bg: #ecece8;
+  --gpsu-surface: #f7f7f4;
+  --gpsu-surface-muted: #efefeb;
+  --gpsu-border: #c4c4be;
+  --gpsu-border-strong: #7a7a74;
+  --gpsu-text: #111111;
+  --gpsu-text-muted: #55554f;
+  --gpsu-text-subtle: #63635d;
+  --gpsu-accent: #111111;
+  --gpsu-accent-hover: #333333;
+  --gpsu-accent-soft: #e4e4df;
+  --gpsu-on-accent: #f7f7f4;
+  --gpsu-ok: #00736a;
+  --gpsu-ok-text: #00665e;
+  --gpsu-warn: #8a6400;
+  --gpsu-warn-text: #755500;
+  --gpsu-critical: #c8321f;
+  --gpsu-critical-text: #a82816;
+  --gpsu-info: #111111;
+  --gpsu-info-text: #111111;
+  --gpsu-code-string: #7246d0;
+  --gpsu-code-number: #b8327f;
 
   /*
    * Hextra draws links and the active sidebar entry in primary-600. That is
-   * 90% of this lightness. 34.4% makes them the accent itself.
+   * 90% of this lightness. 7.4% makes them the accent itself, a near black.
    */
-  --primary-hue: 193deg;
-  --primary-saturation: 82%;
-  --primary-lightness: 34.4%;
+  --primary-hue: 0deg;
+  --primary-saturation: 0%;
+  --primary-lightness: 7.4%;
 }
 
 /* gpsu Dark. */
 .dark {
-  --gpsu-bg: #0b0f17;
-  --gpsu-surface: #121826;
-  --gpsu-surface-muted: #1a2232;
-  --gpsu-border: #263042;
-  --gpsu-border-strong: #5b667a;
-  --gpsu-text: #e6eaf0;
-  --gpsu-text-muted: #9aa6b8;
-  --gpsu-text-subtle: #7f8a9b;
-  --gpsu-accent: #2bb3d1;
-  --gpsu-accent-hover: #4cc4df;
-  --gpsu-accent-soft: #0d3440;
-  --gpsu-on-accent: #04161c;
-  --gpsu-ok: #34d399;
-  --gpsu-ok-text: #34d399;
-  --gpsu-warn: #f5a524;
-  --gpsu-warn-text: #fde68a;
-  --gpsu-critical: #f87171;
-  --gpsu-critical-text: #fecaca;
-  --gpsu-info: #60a5fa;
-  --gpsu-info-text: #bfdbfe;
-  --gpsu-code-string: #a78bfa;
-  --gpsu-code-number: #fb923c;
+  --gpsu-bg: #0a0a0a;
+  --gpsu-surface: #111111;
+  --gpsu-surface-muted: #181818;
+  --gpsu-border: #333333;
+  --gpsu-border-strong: #6b6b6b;
+  --gpsu-text: #e8e8e8;
+  --gpsu-text-muted: #9c9c9c;
+  --gpsu-text-subtle: #8a8a8a;
+  --gpsu-accent: #e8e8e8;
+  --gpsu-accent-hover: #ffffff;
+  --gpsu-accent-soft: #1f1f1f;
+  --gpsu-on-accent: #0a0a0a;
+  --gpsu-ok: #3fd0c0;
+  --gpsu-ok-text: #3fd0c0;
+  --gpsu-warn: #f2c94c;
+  --gpsu-warn-text: #f2c94c;
+  --gpsu-critical: #ff6b5a;
+  --gpsu-critical-text: #ff8a7c;
+  --gpsu-info: #e8e8e8;
+  --gpsu-info-text: #e8e8e8;
+  --gpsu-code-string: #b49cff;
+  --gpsu-code-number: #f07fc0;
 
-  /* primary-600 at 90% of 54.9% is the accent. */
-  --primary-hue: 191deg;
-  --primary-saturation: 66%;
-  --primary-lightness: 54.9%;
+  /*
+   * The accent is a near white. primary-600 is 90% of this lightness, so it
+   * reaches no lighter than 90% of white. That is a light gray close to the
+   * accent.
+   */
+  --primary-hue: 0deg;
+  --primary-saturation: 0%;
+  --primary-lightness: 100%;
 }
 
 /*
@@ -77,7 +81,7 @@
  * neutral, and slate scales. Each pairs a light class with a dark: class. A
  * step plays a different part in each mode. Each mode therefore points the
  * steps it uses at the token for that part. IBM Plex comes first in the font
- * stacks as in the web UI.
+ * stacks. The site's prose stays in IBM Plex Sans for long reading.
  */
 @layer theme {
   :root {

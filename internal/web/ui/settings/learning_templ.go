@@ -44,7 +44,7 @@ func LearningPage(view Learning) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"grid grid-cols-12 gap-6\"><form method=\"post\" action=\"/settings/learning\" class=\"col-span-12 flex min-w-0 flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-8\" aria-labelledby=\"learning-title\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"grid grid-cols-12 gap-6\"><form method=\"post\" action=\"/settings/learning\" class=\"col-span-12 flex min-w-0 flex-col gap-4 self-start frame p-4 xl:col-span-8\" aria-labelledby=\"learning-title\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -70,7 +70,7 @@ func LearningPage(view Learning) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"learning-title\" class=\"text-base font-semibold\">Learning</h2><p class=\"text-text-muted\">Applies to every server where learning is enabled.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"learning-title\" class=\"panel-title\">Learning</h2><p class=\"text-text-muted\">Applies to every server where learning is enabled.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -102,7 +102,7 @@ func LearningPage(view Learning) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Time</span> <input type=\"time\" name=\"at\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Time</span> <input type=\"time\" name=\"at\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -115,7 +115,7 @@ func LearningPage(view Learning) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" required class=\"max-w-xs rounded-md border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">Learning runs each day at this time in gpsu's time zone, ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" required class=\"max-w-xs border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">Learning runs each day at this time in gpsu's time zone, ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -128,7 +128,7 @@ func LearningPage(view Learning) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ".</span></label> <button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form><aside class=\"col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4\" aria-labelledby=\"where-title\"><h2 id=\"where-title\" class=\"text-base font-semibold\">Where learning runs</h2><p class=\"text-text-muted\">Learning runs only for servers where an admin enables it on the server's Curve page. A learned curve never leaves the server's hard limits.</p></aside></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ".</span></label> <button type=\"submit\" class=\"self-start btn-primary h-11 px-4\">Save changes</button></form><aside class=\"col-span-12 flex min-w-0 flex-col gap-3 self-start frame p-4 xl:col-span-4\" aria-labelledby=\"where-title\"><h2 id=\"where-title\" class=\"panel-title\">Where learning runs</h2><p class=\"text-text-muted\">Learning runs only for servers where an admin enables it on the server's Curve page. A learned curve never leaves the server's hard limits.</p></aside></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

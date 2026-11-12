@@ -36,6 +36,8 @@ vars:
   HTMX_SHA256: 858d5fb806ed3003704bc9c9a7fc7aad15213dcfc78c5b78b005fff4211ce57c
   SIMPLEWEBAUTHN_VERSION: 14.0.0
   SIMPLEWEBAUTHN_SHA256: 4b811631f0a377ca7fd9363e65e5e8b747657108a47cffcf881dcfc1c06cd9c4
+  PLEX_MONO_VERSION: 2.5.0
+  PLEX_MONO_SHA256: 55b5ffcfcd5e9db36ef2070b2b07a573434ca02c6f3be2b921c0b88fff29acad
   UI: internal/web/ui
   ASSETS: internal/web/assets/static
 
@@ -118,6 +120,20 @@ tasks:
           "https://github.com/bigskysoftware/htmx/releases/download/v{{.HTMX_VERSION}}/htmx-{{.HTMX_VERSION}}-dist.zip"
         echo "{{.HTMX_SHA256}}  $work/htmx.zip" | shasum -a 256 -c - >/dev/null
         unzip -q -o -j "$work/htmx.zip" dist/htmx.min.js dist/ext/hx-sse.min.js -d {{.ASSETS}}
+
+  vendor:fonts:
+    desc: "Vendor IBM Plex Mono from the pinned npm release and check its SHA-256"
+    cmds:
+      - |
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        curl -fsSL -o "$work/plex-mono.tgz" \
+          "https://registry.npmjs.org/@ibm/plex-mono/-/plex-mono-{{.PLEX_MONO_VERSION}}.tgz"
+        echo "{{.PLEX_MONO_SHA256}}  $work/plex-mono.tgz" | shasum -a 256 -c - >/dev/null
+        for weight in Light Regular Medium; do
+          tar -xzf "$work/plex-mono.tgz" -C "$work" "package/fonts/complete/woff2/IBMPlexMono-$weight.woff2"
+          cp "$work/package/fonts/complete/woff2/IBMPlexMono-$weight.woff2" {{.ASSETS}}/
+        done
 
   vendor:webauthn:
     desc: "Vendor the SimpleWebAuthn browser bundle from the pinned npm release and check its SHA-256"

@@ -8,26 +8,26 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 // SignIn is the sign-in page of local accounts. It offers the identity
 // provider too when one is set.
 templ SignIn(page *SignInPage) {
-	@document("Sign in", passkeyScripts()) {
+	@document("Sign in", ui.ToneNormal, passkeyScripts()) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
-			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
+			<main class="flex w-full max-w-[420px] flex-col gap-4 frame p-8">
 				<div class="flex items-center gap-2.5">
 					@Logo(32)
-					<span class="text-xl font-semibold">gpsu</span>
+					<span class="text-lg font-medium tracking-[0.12em] uppercase">gpsu</span>
 				</div>
-				<h1 class="text-xl font-semibold">Sign in to gpsu</h1>
+				<h1 class="page-title">Sign in to gpsu</h1>
 				<p class="text-text-muted">Fan control for PowerEdge servers.</p>
 				if page.SetupPending {
-					<div class="flex flex-col gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-info-text" role="status">
+					<div class="flex flex-col gap-2 border border-border border-l-3 border-l-info bg-surface px-3 py-2.5 text-info-text" role="status">
 						<p>gpsu has no owner yet. Set one up with the code in gpsu's log.</p>
-						<a href="/auth/setup" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Set up gpsu</a>
+						<a href="/auth/setup" class="self-start btn-primary h-11 px-4">Set up gpsu</a>
 					</div>
 				}
 				if page.Error != "" {
-					<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+					<p role="alert" class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text">{ page.Error }</p>
 				}
 				if page.Wait != "" {
-					<p role="alert" class="rounded-lg bg-warn-soft px-3 py-2.5 text-warn-text">
+					<p role="alert" class="border border-border border-l-3 border-l-warn bg-surface px-3 py-2.5 text-warn-text">
 						Too many failed sign-ins for this username. Try again in { page.Wait }.
 					</p>
 				}
@@ -35,7 +35,7 @@ templ SignIn(page *SignInPage) {
 					<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
 					<input type="hidden" name="next" value={ page.Next }/>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">Username</span>
+						<span class="text-xs tracking-wider text-text-muted uppercase">Username</span>
 						<input
 							type="text"
 							name="username"
@@ -46,11 +46,11 @@ templ SignIn(page *SignInPage) {
 							autocapitalize="none"
 							spellcheck="false"
 							autofocus?={ page.Username == "" }
-							class="rounded-md border border-border-strong bg-surface px-3 py-2"
+							class="border border-border-strong bg-surface px-3 py-2"
 						/>
 					</label>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">Password</span>
+						<span class="text-xs tracking-wider text-text-muted uppercase">Password</span>
 						<input
 							type="password"
 							name="password"
@@ -58,10 +58,10 @@ templ SignIn(page *SignInPage) {
 							maxlength="1024"
 							autocomplete="current-password"
 							autofocus?={ page.Username != "" }
-							class="rounded-md border border-border-strong bg-surface px-3 py-2"
+							class="border border-border-strong bg-surface px-3 py-2"
 						/>
 					</label>
-					<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Sign in</button>
+					<button type="submit" class="btn-primary h-11 px-4">Sign in</button>
 				</form>
 				if page.Passkeys || page.Provider != "" {
 					@orDivider()
@@ -69,11 +69,11 @@ templ SignIn(page *SignInPage) {
 				if page.Passkeys {
 					@passkeyForm("/auth/passkey", "authenticate", page.CSRFToken, "Your passkey didn't sign you in. Try again, or use your password.") {
 						<input type="hidden" name="next" value={ page.Next }/>
-						<button type="submit" class="rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted">Sign in with a passkey</button>
+						<button type="submit" class="btn h-11 px-4">Sign in with a passkey</button>
 					}
 				}
 				if page.Provider != "" {
-					<a href={ templ.SafeURL(page.ProviderURL()) } class="rounded-md border border-border-strong px-3.5 py-2 text-center font-semibold hover:bg-surface-muted">Sign in with { page.Provider }</a>
+					<a href={ templ.SafeURL(page.ProviderURL()) } class="btn h-11 px-4">Sign in with { page.Provider }</a>
 					<p class="text-xs text-text-subtle">Command-line tools use gpsu login or an API token from My account.</p>
 				} else {
 					<p class="text-xs text-text-subtle">Command-line tools use an API token from My account.</p>
@@ -101,7 +101,7 @@ templ passkeyForm(action, kind, csrfToken, failed string) {
 	<form method="post" action={ templ.SafeURL(action) } data-passkey={ kind } data-passkey-begin={ action + "/begin" } data-passkey-needs class="flex flex-col gap-3">
 		<input type="hidden" name={ ui.CSRFField } value={ csrfToken }/>
 		<input type="hidden" name="response" value=""/>
-		<p role="alert" data-passkey-error hidden class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ failed }</p>
+		<p role="alert" data-passkey-error hidden class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text">{ failed }</p>
 		{ children... }
 	</form>
 }

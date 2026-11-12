@@ -74,7 +74,7 @@ func AccessPage(view Access) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><section class=\"rounded-xl border border-border bg-surface\" aria-labelledby=\"access-title\"><header class=\"flex flex-wrap items-start justify-between gap-3 p-5\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"access-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">What each role can do</h2><p class=\"flex items-center gap-1.5 text-text-muted\">Viewers and operators start with minimal access.")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><section class=\"frame\" aria-labelledby=\"access-title\"><header class=\"flex flex-wrap items-start justify-between gap-3 p-5\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"access-title\" class=\"flex items-center gap-1.5 panel-title\">What each role can do</h2><p class=\"flex items-center gap-1.5 text-text-muted\">Viewers and operators start with minimal access.")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -87,24 +87,24 @@ func AccessPage(view Access) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if view.Changed {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"rounded bg-info-soft px-2 py-0.5 text-xs font-semibold text-info-text\">Modified</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"border border-info px-1.5 text-xs uppercase tracking-wide text-info-text\">Modified</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</header><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-y border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-5 py-2\">Capability</th><th class=\"px-5 py-2\">Viewer</th><th class=\"px-5 py-2\">Operator</th><th class=\"px-5 py-2\">Admin</th></tr></thead> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</header><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-y border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-5 py-2\">Capability</th><th class=\"px-5 py-2\">Viewer</th><th class=\"px-5 py-2\">Operator</th><th class=\"px-5 py-2\">Admin</th></tr></thead> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, group := range view.Groups {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<tbody><tr class=\"border-t border-border bg-surface-muted/50\"><th colspan=\"4\" scope=\"rowgroup\" class=\"px-5 py-2 font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<tbody><tr class=\"border-t border-border bg-surface-muted/50\"><th colspan=\"4\" scope=\"rowgroup\" class=\"px-5 py-2 font-medium\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/access.templ`, Line: 46, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/access.templ`, Line: 46, Col: 84}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -164,19 +164,19 @@ func AccessPage(view Access) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</table></div></section><section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"limits-title\"><h2 id=\"limits-title\" class=\"text-base font-semibold\">Limits for viewers and operators</h2><div class=\"flex flex-wrap gap-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</table></div></section><section class=\"flex flex-col gap-3 frame p-4\" aria-labelledby=\"limits-title\"><h2 id=\"limits-title\" class=\"panel-title\">Limits for viewers and operators</h2><div class=\"flex flex-wrap gap-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, limit := range view.Limits {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var6 string
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(limit.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/access.templ`, Line: 77, Col: 69}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/access.templ`, Line: 77, Col: 82}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
@@ -221,12 +221,12 @@ func AccessPage(view Access) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" required class=\"w-36 rounded-md border border-border-strong bg-surface px-3 py-2 font-mono\"></label>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" required class=\"w-36 border border-border-strong bg-surface px-3 py-2 font-mono\"></label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div></section><div class=\"flex justify-end gap-3\"><a href=\"/settings/access\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Discard</a> <button type=\"submit\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Save settings</button></div></form><form method=\"post\" action=\"/settings/access/reset\" class=\"mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-surface p-5\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div></section><div class=\"flex justify-end gap-3\"><a href=\"/settings/access\" class=\"btn h-11 px-4\">Discard</a> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Save settings</button></div></form><form method=\"post\" action=\"/settings/access/reset\" class=\"mt-6 flex flex-wrap items-center justify-between gap-3 border border-critical bg-surface p-5\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -252,7 +252,7 @@ func AccessPage(view Access) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">This discards your changes and restores each role's default access.</p><button type=\"submit\" class=\"rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft\">Reset to defaults</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"><p class=\"text-text-muted\">This discards your changes and restores each role's default access.</p><button type=\"submit\" class=\"btn-critical h-11 px-4\">Reset to defaults</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -320,7 +320,7 @@ func cell(c Cell, label string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" class=\"peer sr-only\"> <span class=\"h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4\"></span></label>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" class=\"peer sr-only\"> <span class=\"h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4\"></span></label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -351,7 +351,7 @@ func cell(c Cell, label string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" class=\"rounded-md border border-border-strong bg-surface px-3 py-1.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" class=\"border border-border-strong bg-surface px-3 py-1.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

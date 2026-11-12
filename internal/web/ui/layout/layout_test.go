@@ -97,12 +97,12 @@ func TestPagePhone(t *testing.T) {
 	html := uitest.Render(t, Page(shell))
 	assert.Contains(t, html, `id="menu" popover`)
 	assert.Equal(t, 1, strings.Count(html, `popovertarget="menu"`), "the menu button")
-	assert.Contains(t, html, `href="/servers" class="py-3 text-center text-text-muted"`)
+	assert.Regexp(t, `href="/servers" class="[^"]*text-nav-text hover:text-nav-text-strong"`, html)
 	assert.Contains(t, html, `aria-label="Main"`)
 	assert.Contains(t, html, `aria-label="Menu"`)
 	assert.Contains(t, html, `aria-label="Tabs"`)
 	assert.Equal(t, 2, strings.Count(html, `data-nav-status="r730xd"`), "live updates reach both sidebars")
-	assert.Contains(t, html, `href="/account" class="py-3 text-center font-semibold text-accent-text" aria-current="page"`)
+	assert.Regexp(t, `href="/account" class="[^"]*bg-nav-text-strong font-medium text-nav-bg" aria-current="page"`, html)
 }
 
 // TestPageChildren covers a page's content rendered inside the shell.
@@ -173,12 +173,62 @@ func TestIsAdmin(t *testing.T) {
 	}
 }
 
-// TestDotClass covers each tone's status dot and the normal one for an
-// unknown tone.
+// TestDotClass covers each tone's status mark. Only the tones that need
+// attention have one.
 func TestDotClass(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, "bg-critical", dotClass(ui.ToneCritical))
 	assert.Equal(t, "bg-warn", dotClass(ui.ToneWarn))
-	assert.Equal(t, dotClass(ui.ToneNormal), dotClass("unknown"))
+	assert.Empty(t, dotClass(ui.ToneNormal))
+	assert.Empty(t, dotClass(ui.ToneInfo))
+	assert.Empty(t, dotClass("unknown"))
+}
+
+// TestIconOf covers the tab's icon for each need for attention. A warning
+// and a critical state get their own marked icons. Anything else gets the
+// plain one.
+func TestIconOf(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "favicon.svg", iconOf(ui.ToneNormal))
+	assert.Equal(t, "favicon.svg", iconOf(ui.ToneInfo))
+	assert.Equal(t, "favicon-warn.svg", iconOf(ui.ToneWarn))
+	assert.Equal(t, "favicon-critical.svg", iconOf(ui.ToneCritical))
+	assert.Equal(t, "favicon.svg", iconOf("unknown"))
+}
+
+// TestPageIcon covers the tab's icon on a signed-in page. It shows the
+// fleet's need for attention. The live stream finds it by its data
+// attribute and replaces the whole link. A signed-out page never shows the
+// fleet's state.
+func TestPageIcon(t *testing.T) {
+	t.Parallel()
+
+	shell := shellFor(auth.RoleViewer)
+	shell.Attention = ui.ToneWarn
+
+	html := uitest.Render(t, Page(shell))
+	assert.Contains(t, html, `href="`+assets.Path("favicon-warn.svg")+`" data-favicon>`)
+
+	live := uitest.Render(t, LiveIcon(ui.ToneCritical))
+	assert.Contains(t, live, `<hx-partial hx-target="[data-favicon]" hx-swap="outerHTML">`)
+	assert.Contains(t, live, assets.Path("favicon-critical.svg"))
+
+	signedOut := uitest.Render(t, SignedOut("v0.4.0"))
+	assert.Contains(t, signedOut, `href="`+assets.Path("favicon.svg")+`" data-favicon>`)
+}
+
+// TestLiveBarReadouts covers the label and value pairs a page adds to the
+// live bar. They come before the time.
+func TestLiveBarReadouts(t *testing.T) {
+	t.Parallel()
+
+	live := shellFor(auth.RoleViewer)
+	live.Stream, live.AsOf = "/live", "12:00:05"
+	live.Readouts = []Readout{{Label: "Dashboard", Value: "Last hour"}}
+
+	html := uitest.Render(t, liveBar(live))
+	assert.Contains(t, html, ">Dashboard</span>Last hour</div>")
+	assert.Less(t, strings.Index(html, "Dashboard"), strings.Index(html, "As of"))
 }

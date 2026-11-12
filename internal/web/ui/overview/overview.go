@@ -108,10 +108,15 @@ type Value struct {
 	// Text is the value.
 	Text string
 
+	// Meter is how full a percentage is, from 0 to 100. It is nil for any
+	// other unit.
+	Meter *float64
+
 	// Unit is its unit.
 	Unit string
 
-	// Note says more about it. It may give its time.
+	// Note says more about it, or is "". It gives the value's time when the
+	// value is older than the page.
 	Note string
 }
 
@@ -154,4 +159,20 @@ func spanClass(width int) string {
 	}
 
 	return spans[12]
+}
+
+// message returns the one short message a widget shows in place of its body.
+// That is why it shows nothing, or that an events widget has no events.
+//
+// Returns:
+//   - string: the message, or "" for a widget with a body to draw.
+func (w *Widget) message() string {
+	switch {
+	case w.Empty != "":
+		return w.Empty
+	case w.Chart == nil && w.Value == nil && w.Control == nil && len(w.Events) == 0:
+		return "No events in this time range."
+	default:
+		return ""
+	}
 }

@@ -54,7 +54,7 @@ func BackupsPage(view Backups) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3\"><p class=\"flex items-center gap-1.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5 flex flex-wrap items-center justify-between gap-3 frame px-4 py-3\"><p class=\"flex items-center gap-1.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -104,7 +104,7 @@ func BackupsPage(view Backups) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"> <input type=\"file\" name=\"file\" accept=\".gpsu\" required aria-label=\"Backup file\" class=\"max-w-52 text-xs text-text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-muted\"> <button type=\"submit\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted\">Upload to restore</button></form><form method=\"post\" action=\"/settings/backups\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"> <input type=\"file\" name=\"file\" accept=\".gpsu\" required aria-label=\"Backup file\" class=\"max-w-52 text-xs text-text-muted file:mr-2 file:cursor-pointer file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-text hover:file:bg-surface-muted\"> <button type=\"submit\" class=\"btn h-11 px-4\">Upload to restore</button></form><form method=\"post\" action=\"/settings/backups\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -130,7 +130,7 @@ func BackupsPage(view Backups) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <button type=\"submit\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Create backup now</button></form></div></div><div class=\"grid grid-cols-12 gap-6\"><section class=\"col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-8\" aria-labelledby=\"backups-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"backups-title\" class=\"text-base font-semibold\">Backups</h2><p class=\"text-text-muted\">Stored in <span class=\"font-mono\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Create backup now</button></form></div></div><div class=\"grid grid-cols-12 gap-6\"><section class=\"col-span-12 flex min-w-0 flex-col gap-3 self-start frame p-4 xl:col-span-8\" aria-labelledby=\"backups-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"backups-title\" class=\"panel-title\">Backups</h2><p class=\"text-text-muted\">Stored in <span class=\"font-mono\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -153,7 +153,7 @@ func BackupsPage(view Backups) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Time</th><th class=\"px-3 py-2\">Kind</th><th class=\"px-3 py-2\">Contents</th><th class=\"px-3 py-2\">Size</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Time</th><th class=\"px-3 py-2\">Kind</th><th class=\"px-3 py-2\">Contents</th><th class=\"px-3 py-2\">Size</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -175,7 +175,7 @@ func BackupsPage(view Backups) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var9 = []any{"whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone)}
+				var templ_7745c5c3_Var9 = []any{"whitespace-nowrap ", ui.BadgeClass(row.Tone)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var9...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -200,7 +200,7 @@ func BackupsPage(view Backups) templ.Component {
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(row.Kind)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/backups.templ`, Line: 64, Col: 144}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/backups.templ`, Line: 64, Col: 103}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
@@ -266,7 +266,7 @@ func BackupsPage(view Backups) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Download</a> <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"btn h-8 px-2.5 text-xs\">Download</a> <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -279,7 +279,7 @@ func BackupsPage(view Backups) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Restore</a></span></td></tr>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" class=\"btn h-8 px-2.5 text-xs\">Restore</a></span></td></tr>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -332,7 +332,7 @@ func planCard(plan BackupPlan, csrf string) templ.Component {
 			templ_7745c5c3_Var17 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<form method=\"post\" action=\"/settings/backups/plan\" class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"plan-title\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<form method=\"post\" action=\"/settings/backups/plan\" class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"plan-title\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -358,7 +358,7 @@ func planCard(plan BackupPlan, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\"><h2 id=\"plan-title\" class=\"text-base font-semibold\">Automatic backups</h2><div class=\"flex flex-col gap-1\"><div class=\"flex items-center justify-between gap-3\"><span id=\"daily-label\" class=\"font-semibold\">Daily backup</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"daily\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\"><h2 id=\"plan-title\" class=\"panel-title\">Automatic backups</h2><div class=\"flex flex-col gap-1\"><div class=\"flex items-center justify-between gap-3\"><span id=\"daily-label\" class=\"font-medium\">Daily backup</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"daily\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -368,7 +368,7 @@ func planCard(plan BackupPlan, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " aria-labelledby=\"daily-label\" aria-describedby=\"daily-help\" class=\"peer sr-only\"> <span class=\"h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4\"></span></label></div><p id=\"daily-help\" class=\"text-xs text-text-muted\">Without it, gpsu backs up only on request and before a restore or an upgrade.</p></div><label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Time</span> <input type=\"time\" name=\"at\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " aria-labelledby=\"daily-label\" aria-describedby=\"daily-help\" class=\"peer sr-only\"> <span class=\"h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4\"></span></label></div><p id=\"daily-help\" class=\"text-xs text-text-muted\">Without it, gpsu backs up only on request and before a restore or an upgrade.</p></div><label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Time</span> <input type=\"time\" name=\"at\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -381,7 +381,7 @@ func planCard(plan BackupPlan, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" required class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">In gpsu's time zone, ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" required class=\"border border-border-strong bg-surface px-3 py-2\"> <span class=\"text-xs text-text-muted\">In gpsu's time zone, ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -402,7 +402,7 @@ func planCard(plan BackupPlan, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"submit\" class=\"self-start btn-primary h-11 px-4\">Save changes</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -432,7 +432,7 @@ func historyCard(history History, csrf string) templ.Component {
 			templ_7745c5c3_Var22 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<form method=\"post\" action=\"/settings/backups/history\" class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"history-title\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<form method=\"post\" action=\"/settings/backups/history\" class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"history-title\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -458,7 +458,7 @@ func historyCard(history History, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"history-title\" class=\"text-base font-semibold\">History</h2><p class=\"text-text-muted\">gpsu deletes older history within the hour.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"history-title\" class=\"panel-title\">History</h2><p class=\"text-text-muted\">gpsu deletes older history within the hour.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -470,7 +470,7 @@ func historyCard(history History, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<button type=\"submit\" class=\"self-start btn-primary h-11 px-4\">Save changes</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -503,7 +503,7 @@ func review(confirm Review, csrf string) templ.Component {
 			templ_7745c5c3_Var25 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"review-title\" aria-describedby=\"review-detail\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"review-title\" class=\"text-lg font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"review-title\" aria-describedby=\"review-detail\" class=\"flex w-full max-w-lg flex-col gap-4 frame p-6\"><h2 id=\"review-title\" class=\"text-base font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -521,7 +521,7 @@ func review(confirm Review, csrf string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if confirm.LocksOut {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"rounded-lg bg-critical-soft px-4 py-3 text-critical-text\" role=\"alert\">Restoring users removes your admin access.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text\" role=\"alert\">Restoring users removes your admin access.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -804,7 +804,7 @@ func review(confirm Review, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<p class=\"text-xs text-text-subtle\">The audit log is never replaced. Restoring adds one entry.</p><div class=\"flex justify-end gap-3\"><a href=\"/settings/backups\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Restore selected</button></div></form></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<p class=\"text-xs text-text-subtle\">The audit log is never replaced. Restoring adds one entry.</p><div class=\"flex justify-end gap-3\"><a href=\"/settings/backups\" class=\"btn h-11 px-4\">Cancel</a> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Restore selected</button></div></form></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -858,14 +858,14 @@ func section(name, label string, chosen bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, " class=\"mt-0.5 size-4 accent-accent\"> <span class=\"flex flex-col\"><span class=\"font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, " class=\"mt-0.5 size-4 accent-accent\"> <span class=\"flex flex-col\"><span class=\"font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var47 string
 		templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/backups.templ`, Line: 202, Col: 38}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/backups.templ`, Line: 202, Col: 36}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var47))
 		if templ_7745c5c3_Err != nil {

@@ -5,15 +5,12 @@ package fleet
 
 import (
 	"context"
-	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -22,24 +19,8 @@ import (
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 )
 
-// Servers lists the servers gpsu keeps, running or not.
-type Servers interface {
-	// List returns every server sorted by name.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//
-	// Returns:
-	//   - []inventory.Server: the servers.
-	//   - error: a failed query.
-	List(ctx context.Context) ([]inventory.Server, error)
-}
-
 // Deps are what the page draws from.
 type Deps struct {
-	// Servers lists every server, or is nil to list only the running ones.
-	Servers Servers
-
 	// Frame builds the page's shell and says who runs each server's fans.
 	Frame *frame.Frame
 
@@ -51,21 +32,6 @@ type Deps struct {
 type Page struct {
 	// deps are what the page draws from.
 	deps Deps
-}
-
-// entry is one server as the tabs see it.
-type entry struct {
-	// name is the server's name.
-	name string
-
-	// problem says why a stopped server did not start, or is "".
-	problem string
-
-	// kind is what runs a running server's fans, or "" for a stopped one.
-	kind live.Controller
-
-	// running reports a server whose fan control runs.
-	running bool
 }
 
 // The page's constants.
@@ -80,19 +46,12 @@ const (
 	attentionNamed = 5
 )
 
-// filters are the list's tabs in order. Needs attention gathers what an
-// admin should look at: a server that didn't start, no readings, fans at
-// their maximum, and the iDRAC running the fans after a handoff.
-var filters = []ui.Tab[*entry]{
-	{Key: "", Label: "All", Match: func(*entry) bool { return true }},
-	{Key: attention, Label: "Needs attention", Match: func(server *entry) bool {
-		switch {
-		case !server.running:
-			return true
-		default:
-			return server.kind == live.ControllerUnreadable || server.kind == live.ControllerMaximum ||
-				server.kind == live.ControllerIDRAC
-		}
+// filters are the list's tabs in order. Needs attention gathers the servers
+// an admin should look at, as [frame.Server.Attention] decides.
+var filters = []ui.Tab[*frame.Server]{
+	{Key: "", Label: "All", Match: func(*frame.Server) bool { return true }},
+	{Key: attention, Label: "Needs attention", Match: func(server *frame.Server) bool {
+		return server.Attention() != ui.ToneNormal
 	}},
 	{Key: "curve", Label: "Curve", Match: kindIs(live.ControllerCurve)},
 	{Key: "override", Label: "Override", Match: kindIs(live.ControllerOverride)},
@@ -159,12 +118,12 @@ func (s *Page) Register(router frame.Router) {
 //   - fleetUI.Summary: the summary.
 //   - error: a failed query.
 func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
-	servers, err := s.entries(ctx)
+	servers, err := s.deps.Frame.Servers(ctx)
 	if err != nil {
 		return fleetUI.Summary{}, err
 	}
 
-	all := make([]*entry, 0, len(servers))
+	all := make([]*frame.Server, 0, len(servers))
 	for i := range servers {
 		all = append(all, &servers[i])
 	}
@@ -186,7 +145,7 @@ func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
 // Returns:
 //   - []ui.ControlView: who runs the fans of the first five.
 //   - int: how many more need attention.
-func (s *Page) attentionOf(servers []*entry) ([]ui.ControlView, int) {
+func (s *Page) attentionOf(servers []*frame.Server) ([]ui.ControlView, int) {
 	named, more := []ui.ControlView(nil), 0
 
 	for _, server := range servers {
@@ -210,59 +169,12 @@ func (s *Page) attentionOf(servers []*entry) ([]ui.ControlView, int) {
 //
 // Returns:
 //   - ui.ControlView: the view.
-func (s *Page) controlOf(server *entry) ui.ControlView {
-	if !server.running {
-		return ui.ControlView{Server: server.name, Label: "Stopped", Detail: server.problem, Tone: ui.ToneCritical}
+func (s *Page) controlOf(server *frame.Server) ui.ControlView {
+	if !server.Running {
+		return ui.ControlView{Server: server.Name, Label: "Stopped", Detail: server.Problem, Tone: server.Attention()}
 	}
 
-	return s.deps.Frame.Control(server.name).View(server.name)
-}
-
-// entries lists every server in name order with what runs its fans. Without
-// a server list it lists the running servers.
-//
-// Parameters:
-//   - ctx: cancellation.
-//
-// Returns:
-//   - []entry: the servers.
-//   - error: a failed query.
-func (s *Page) entries(ctx context.Context) ([]entry, error) {
-	if s.deps.Servers == nil {
-		running := s.deps.Live.Servers()
-		listed := make([]entry, 0, len(running))
-
-		for _, server := range running {
-			listed = append(listed, entry{
-				name: server.Name, problem: "", kind: s.deps.Frame.Control(server.Name).Kind, running: true,
-			})
-		}
-
-		slices.SortFunc(listed, func(a, b entry) int { return strings.Compare(a.name, b.name) })
-
-		return listed, nil
-	}
-
-	stored, err := s.deps.Servers.List(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list servers: %w", err)
-	}
-
-	listed := make([]entry, 0, len(stored))
-
-	for i := range stored {
-		server := &stored[i]
-
-		listed = append(listed, entry{
-			name: server.Settings.Name, problem: server.Problem, kind: "", running: server.Running,
-		})
-
-		if server.Running {
-			listed[len(listed)-1].kind = s.deps.Frame.Control(server.Settings.Name).Kind
-		}
-	}
-
-	return listed, nil
+	return s.deps.Frame.Control(server.Name).View(server.Name)
 }
 
 // rowOf returns a server's row. A stopped server says why it stopped and
@@ -274,14 +186,14 @@ func (s *Page) entries(ctx context.Context) ([]entry, error) {
 //
 // Returns:
 //   - fleetUI.Row: the row.
-func (s *Page) rowOf(server *entry, preferences *users.Preferences) fleetUI.Row {
-	if !server.running {
+func (s *Page) rowOf(server *frame.Server, preferences *users.Preferences) fleetUI.Row {
+	if !server.Running {
 		return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(nil, preferences), Running: false}
 	}
 
 	var latest *live.Sample
 
-	if sample, ok := s.deps.Live.Latest(server.name); ok {
+	if sample, ok := s.deps.Live.Latest(server.Name); ok {
 		latest = &sample
 	}
 
@@ -304,7 +216,7 @@ func (s *Page) show(c fiber.Ctx) error {
 
 	view.Follow("fleet", "on")
 
-	servers, err := s.entries(c.Context())
+	servers, err := s.deps.Frame.Servers(c.Context())
 	if err != nil {
 		return err
 	}
@@ -318,11 +230,11 @@ func (s *Page) show(c fiber.Ctx) error {
 		},
 	}
 
-	found := make([]*entry, 0, len(servers))
+	found := make([]*frame.Server, 0, len(servers))
 
 	for i := range servers {
 		server := &servers[i]
-		if !strings.Contains(strings.ToLower(server.name), strings.ToLower(query)) {
+		if !strings.Contains(strings.ToLower(server.Name), strings.ToLower(query)) {
 			continue
 		}
 
@@ -374,9 +286,9 @@ func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
 //   - kind: the kind.
 //
 // Returns:
-//   - func(*entry) bool: true for such a server.
-func kindIs(kind live.Controller) func(*entry) bool {
-	return func(server *entry) bool { return server.running && server.kind == kind }
+//   - func(*frame.Server) bool: true for such a server.
+func kindIs(kind live.Controller) func(*frame.Server) bool {
+	return func(server *frame.Server) bool { return server.Running && server.Kind == kind }
 }
 
 // temperaturesOf returns the hottest CPU and the inlet in the viewer's unit.

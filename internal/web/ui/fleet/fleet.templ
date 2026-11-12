@@ -13,13 +13,13 @@ import (
 // Page draws the Servers page.
 templ Page(view View) {
 	<header class="mb-5 flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">Servers</h1>
+		<h1 class="page-title">Servers</h1>
 		<p class="text-text-muted">Every server and who runs its fans now.</p>
 	</header>
 	if view.HasServers {
 		@ui.ListToolbar(view.Controls)
 	}
-	<section class="min-w-0 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Servers">
+	<section class="min-w-0 overflow-hidden frame" aria-label="Servers">
 		switch {
 			case !view.HasServers:
 				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Admins add them under Settings › Servers.</p>
@@ -28,7 +28,7 @@ templ Page(view View) {
 			default:
 				<div class="relative overflow-x-auto">
 					<table class="w-full text-left">
-						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 							<tr>
 								<th class="px-4 py-2">Server</th>
 								<th class="px-4 py-2">Fan control</th>
@@ -55,9 +55,9 @@ templ serverRow(row Row) {
 	<tr class="border-t border-border">
 		<td class="px-4 py-2.5">
 			if row.Running {
-				<a href={ templ.SafeURL("/servers/" + row.Control.Server) } class="whitespace-nowrap font-semibold text-accent-text hover:underline">{ row.Control.Server }</a>
+				<a href={ templ.SafeURL("/servers/" + row.Control.Server) } class="whitespace-nowrap font-medium text-accent-text hover:underline">{ row.Control.Server }</a>
 			} else {
-				<span class="whitespace-nowrap font-semibold">{ row.Control.Server }</span>
+				<span class="whitespace-nowrap font-medium">{ row.Control.Server }</span>
 			}
 		</td>
 		<td class="px-4 py-2.5">
@@ -101,17 +101,17 @@ templ LiveSummary(summary Summary) {
 // summaryInner is the summary's content. Each count opens its tab on the
 // Servers page.
 templ summaryInner(summary Summary) {
-	<a href="/servers" class="mr-2 font-semibold text-accent-text hover:underline">{ util.Counted(summary.Total, "server") }</a>
+	<a href="/servers" class="mr-2 font-medium text-accent-text hover:underline">{ util.Counted(summary.Total, "server") }</a>
 	for _, kind := range summary.Kinds {
-		<a href={ templ.SafeURL("/servers?filter=" + kind.Key) } class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-text-muted hover:border-border-strong hover:text-text">
+		<a href={ templ.SafeURL("/servers?filter=" + kind.Key) } class="inline-flex items-center gap-1.5 border border-border px-2.5 py-0.5 text-text-muted hover:border-border-strong hover:text-text">
 			{ kind.Label }
-			<span class="rounded-full bg-surface-muted px-1.5 text-xs font-semibold tabular-nums">{ strconv.Itoa(kind.Count) }</span>
+			<span class="bg-surface-muted px-1.5 text-xs font-medium tabular-nums">{ strconv.Itoa(kind.Count) }</span>
 		</a>
 	}
 	if summary.Attending > 0 {
-		<a href="/servers?filter=attention" class={ "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold", ui.BadgeClass(ui.ToneWarn) }>
+		<a href="/servers?filter=attention" class={ "inline-flex items-center gap-1.5 ", ui.BadgeClass(ui.ToneWarn) }>
 			Needs attention
-			<span class="rounded-full px-1.5 text-xs tabular-nums">{ strconv.Itoa(summary.Attending) }</span>
+			<span class="px-1.5 text-xs tabular-nums">{ strconv.Itoa(summary.Attending) }</span>
 		</a>
 		for _, server := range summary.Attention {
 			<span class="ml-1 inline-flex items-center gap-1.5">

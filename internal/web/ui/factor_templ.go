@@ -180,7 +180,7 @@ func RecoveryCodes(codes []string) templ.Component {
 			templ_7745c5c3_Var8 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<ul aria-label=\"Recovery codes\" class=\"grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-2 rounded-lg bg-surface-muted px-4 py-3 font-mono text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<ul aria-label=\"Recovery codes\" class=\"grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-2 bg-surface-muted px-4 py-3 font-mono text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

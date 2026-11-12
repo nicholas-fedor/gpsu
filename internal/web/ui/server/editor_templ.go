@@ -70,7 +70,7 @@ func CurveEditorPage(view CurveEditor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</a><h1 class=\"text-2xl font-semibold\">Edit curve</h1><p class=\"text-text-muted\">Set the fan speed for each control temperature. The server's hard limits still apply.</p></header><form method=\"post\" action=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</a><h1 class=\"page-title\">Edit curve</h1><p class=\"text-text-muted\">Set the fan speed for each control temperature. The server's hard limits still apply.</p></header><form method=\"post\" action=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -130,7 +130,7 @@ func CurveEditorPage(view CurveEditor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div><section class=\"col-span-12 flex flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4\" aria-labelledby=\"points-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"points-title\" class=\"text-base font-semibold\">Points</h2><p class=\"text-text-muted\">Each point must be warmer than the one before. Its speed can stay the same or rise.</p></div><table class=\"w-full text-left\"><thead class=\"text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"pb-1 pr-3\">Temperature</th><th class=\"pb-1 pr-3\">Speed</th><th class=\"pb-1\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div><section class=\"col-span-12 flex flex-col gap-4 self-start frame p-4 xl:col-span-4\" aria-labelledby=\"points-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"points-title\" class=\"panel-title\">Points</h2><p class=\"text-text-muted\">Each point must be warmer than the one before. Its speed can stay the same or rise.</p></div><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"pb-1 pr-3\">Temperature</th><th class=\"pb-1 pr-3\">Speed</th><th class=\"pb-1\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -182,11 +182,11 @@ func CurveEditorPage(view CurveEditor) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</tbody></table><button type=\"submit\" name=\"op\" value=\"add\" class=\"self-start text-sm font-semibold text-accent-text hover:underline\">+ Add point</button><div class=\"flex flex-col gap-1.5\"><label for=\"field-reason\" class=\"text-xs font-medium text-text-muted\">Reason</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</tbody></table><button type=\"submit\" name=\"op\" value=\"add\" class=\"self-start text-sm font-medium text-accent-text hover:underline\">+ Add point</button><div class=\"flex flex-col gap-1.5\"><label for=\"field-reason\" class=\"text-xs tracking-wider text-text-muted uppercase\">Reason</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var10 = []any{"rounded-md border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
+		var templ_7745c5c3_Var10 = []any{"border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
 			templ.KV("border-critical", view.ReasonMissing)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var10...)
 		if templ_7745c5c3_Err != nil {
@@ -243,7 +243,7 @@ func CurveEditorPage(view CurveEditor) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div><div class=\"flex gap-3\"><button type=\"submit\" name=\"op\" value=\"save\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Save revision</button> <a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div><div class=\"flex gap-3\"><button type=\"submit\" name=\"op\" value=\"save\" class=\"btn-primary h-11 px-4\">Save revision</button> <a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -256,7 +256,7 @@ func CurveEditorPage(view CurveEditor) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a></div></section></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" class=\"btn h-11 px-4\">Cancel</a></div></section></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -290,7 +290,7 @@ func pointInput(name, value, unit, label string, invalid bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var15 = []any{"w-20 rounded-md border bg-surface px-2.5 py-1.5 font-mono", templ.KV("border-border-strong", !invalid),
+		var templ_7745c5c3_Var15 = []any{"w-20 border bg-surface px-2.5 py-1.5 font-mono", templ.KV("border-border-strong", !invalid),
 			templ.KV("border-critical", invalid)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var15...)
 		if templ_7745c5c3_Err != nil {
@@ -402,19 +402,19 @@ func CurvePreviewCard(preview CurvePreview) templ.Component {
 			templ_7745c5c3_Var21 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<section id=\"curve-preview\" class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"preview-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"preview-title\" class=\"text-base font-semibold\">Preview</h2><p class=\"text-text-muted\">Your changes compared with the current curve.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<section id=\"curve-preview\" class=\"flex flex-col gap-3 frame p-4\" aria-labelledby=\"preview-title\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"preview-title\" class=\"panel-title\">Preview</h2><p class=\"text-text-muted\">Your changes compared with the current curve.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if preview.Problem != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<p class=\"rounded-lg bg-critical-soft px-3 py-2 text-critical-text\" role=\"alert\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<p class=\"border border-border border-l-3 border-l-critical bg-surface px-3 py-2 text-critical-text\" role=\"alert\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var22 string
 			templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(preview.Problem)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `server/editor.templ`, Line: 121, Col: 101}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `server/editor.templ`, Line: 121, Col: 134}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 			if templ_7745c5c3_Err != nil {

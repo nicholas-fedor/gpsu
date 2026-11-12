@@ -43,8 +43,25 @@ type Shell struct {
 	// AsOf says when the page's readings are from.
 	AsOf string
 
+	// Readouts are label and value pairs the page adds to the live bar. They
+	// come before the time. The Overview names its dashboard here.
+	Readouts []Readout
+
+	// Attention is how urgently the fleet needs an admin to look at it. The
+	// tab's icon shows it.
+	Attention ui.Tone
+
 	// Servers are the servers in the sidebar.
 	Servers []NavServer
+}
+
+// Readout is one label and value of the live bar.
+type Readout struct {
+	// Label names the value.
+	Label string
+
+	// Value is the value.
+	Value string
 }
 
 // NavServer is one server in the sidebar.
@@ -60,10 +77,19 @@ type NavServer struct {
 	Tone ui.Tone
 }
 
-// toneDots are the classes of each tone's status dot.
+// icons are the tab's icons by how urgently the fleet needs attention.
+var icons = map[ui.Tone]string{
+	ui.ToneNormal:   "favicon.svg",
+	ui.ToneInfo:     "favicon.svg",
+	ui.ToneWarn:     "favicon-warn.svg",
+	ui.ToneCritical: "favicon-critical.svg",
+}
+
+// toneDots are the status marks of the tones. They are spelled out in full
+// so Tailwind finds them. Only the tones that need attention have a mark.
 var toneDots = map[ui.Tone]string{
-	ui.ToneNormal:   "bg-text-subtle",
-	ui.ToneInfo:     "bg-info",
+	ui.ToneNormal:   "",
+	ui.ToneInfo:     "",
 	ui.ToneWarn:     "bg-warn",
 	ui.ToneCritical: "bg-critical",
 }
@@ -76,17 +102,29 @@ func (s *Shell) IsAdmin() bool {
 	return s.Role == auth.RoleAdmin
 }
 
-// dotClass returns the class of a tone's status dot.
+// iconOf returns the file name of the tab's icon for how urgently the fleet
+// needs attention. A warning or a critical state adds a mark in its color.
+//
+// Parameters:
+//   - attention: how urgently the fleet needs attention.
+//
+// Returns:
+//   - string: the icon's file name under the static files.
+func iconOf(attention ui.Tone) string {
+	if icon, ok := icons[attention]; ok {
+		return icon
+	}
+
+	return icons[ui.ToneNormal]
+}
+
+// dotClass returns the class of a tone's status mark.
 //
 // Parameters:
 //   - tone: the tone.
 //
 // Returns:
-//   - string: the class.
+//   - string: the class, or "" for a tone without a mark.
 func dotClass(tone ui.Tone) string {
-	if class, ok := toneDots[tone]; ok {
-		return class
-	}
-
-	return toneDots[ui.ToneNormal]
+	return toneDots[tone]
 }

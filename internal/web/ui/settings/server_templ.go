@@ -80,7 +80,7 @@ func ServerPage(form ServerForm) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" class=\"rounded-md bg-critical px-3 py-1.5 font-semibold text-on-critical\">Remove server</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" class=\"btn-critical h-11 px-4\">Remove server</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -93,27 +93,27 @@ func ServerPage(form ServerForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"mb-5 flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3\"><p class=\"font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"mb-5 flex flex-col gap-0.5 border border-border border-l-3 border-l-text bg-surface px-4 py-3\"><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(form.Banner)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 28, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 28, Col: 18}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</p><p class=\"text-xs text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</p><p class=\"text-text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(form.BannerDetail)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 29, Col: 56}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 29, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
@@ -189,7 +189,7 @@ func ServerPage(form ServerForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div class=\"flex flex-wrap gap-2\"><button type=\"submit\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div class=\"flex flex-wrap gap-2\"><button type=\"submit\" class=\"btn-primary h-11 px-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,7 +204,7 @@ func ServerPage(form ServerForm) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</button> <a href=\"/settings/servers\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted\">Cancel</a></div></div><div class=\"col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</button> <a href=\"/settings/servers\" class=\"btn h-11 px-4\">Cancel</a></div></div><div class=\"col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -246,7 +246,7 @@ func limitsCard(limits []LimitField) templ.Component {
 			templ_7745c5c3_Var9 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<section class=\"flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"limits-title\"><div><h2 id=\"limits-title\" class=\"text-base font-semibold\">Hard limits</h2><p class=\"text-text-muted\">Curves, learning, and overrides always stay within these limits. Leave a field blank to use its default.</p></div><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Limit</th><th class=\"px-3 py-2\">Value</th><th class=\"px-3 py-2\">Default</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<section class=\"flex min-w-0 flex-col gap-3 frame p-4\" aria-labelledby=\"limits-title\"><div><h2 id=\"limits-title\" class=\"panel-title\">Hard limits</h2><p class=\"text-text-muted\">Curves, learning, and overrides always stay within these limits. Leave a field blank to use its default.</p></div><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Limit</th><th class=\"px-3 py-2\">Value</th><th class=\"px-3 py-2\">Default</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -316,7 +316,7 @@ func limitsCard(limits []LimitField) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" inputmode=\"decimal\" class=\"w-28 rounded-md border border-border-strong bg-surface px-2.5 py-1\"> <span class=\"text-text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" inputmode=\"decimal\" class=\"w-28 border border-border-strong bg-surface px-2.5 py-1\"> <span class=\"text-text-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -391,7 +391,7 @@ func sensorsCard(form ServerForm) templ.Component {
 			templ_7745c5c3_Var18 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<section class=\"flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"sensors-title\"><div class=\"flex flex-wrap items-start justify-between gap-3\"><h2 id=\"sensors-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">Sensors</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<section class=\"flex min-w-0 flex-col gap-3 frame p-4\" aria-labelledby=\"sensors-title\"><div class=\"flex flex-wrap items-start justify-between gap-3\"><h2 id=\"sensors-title\" class=\"flex items-center gap-1.5 panel-title\">Sensors</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -414,7 +414,7 @@ func sensorsCard(form ServerForm) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\" formnovalidate class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Read sensors</button> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\" formnovalidate class=\"btn h-8 px-2.5 text-xs\">Read sensors</button> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -432,7 +432,7 @@ func sensorsCard(form ServerForm) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" formnovalidate class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Use defaults</button></span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" formnovalidate class=\"btn h-8 px-2.5 text-xs\">Use defaults</button></span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -494,7 +494,7 @@ func sensorsCard(form ServerForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, " <div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Number</th><th class=\"px-3 py-2\">Role</th><th class=\"px-3 py-2\">Sensor</th><th class=\"px-3 py-2\">Reading</th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, " <div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Number</th><th class=\"px-3 py-2\">Role</th><th class=\"px-3 py-2\">Sensor</th><th class=\"px-3 py-2\">Reading</th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -538,7 +538,7 @@ func sensorsCard(form ServerForm) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"rounded-md border border-border-strong bg-surface px-2.5 py-1\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"border border-border-strong bg-surface px-2.5 py-1\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -651,7 +651,7 @@ func connectionCard(form ServerForm) templ.Component {
 			templ_7745c5c3_Var30 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"connection-title\"><h2 id=\"connection-title\" class=\"text-base font-semibold\">Connection</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"connection-title\"><h2 id=\"connection-title\" class=\"panel-title\">Connection</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -669,7 +669,7 @@ func connectionCard(form ServerForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Password</span> <input type=\"password\" name=\"password\" autocomplete=\"new-password\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Password</span> <input type=\"password\" name=\"password\" autocomplete=\"new-password\" class=\"border border-border-strong bg-surface px-3 py-2\"> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -692,7 +692,7 @@ func connectionCard(form ServerForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs font-medium text-text-muted\">Privilege</legend><div class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs tracking-wider text-text-muted uppercase\">Privilege</legend><div class=\"inline-flex self-start border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -720,14 +720,14 @@ func connectionCard(form ServerForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var32 string
 			templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(privilege.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 190, Col: 264}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 190, Col: 301}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 			if templ_7745c5c3_Err != nil {
@@ -780,7 +780,7 @@ func controlCard(form ServerForm) templ.Component {
 			templ_7745c5c3_Var33 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"control-title\"><h2 id=\"control-title\" class=\"text-base font-semibold\">Control</h2><label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Template</span> <select name=\"template\" required class=\"rounded-md border border-border-strong bg-surface px-3 py-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "<section class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"control-title\"><h2 id=\"control-title\" class=\"panel-title\">Control</h2><label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Template</span> <select name=\"template\" required class=\"border border-border-strong bg-surface px-3 py-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -844,7 +844,7 @@ func controlCard(form ServerForm) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs font-medium text-text-muted\">Fan control mode</legend><div class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs tracking-wider text-text-muted uppercase\">Fan control mode</legend><div class=\"inline-flex self-start border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -872,14 +872,14 @@ func controlCard(form ServerForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var37 string
 			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(mode.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 223, Col: 259}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 223, Col: 296}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
 			if templ_7745c5c3_Err != nil {
@@ -890,19 +890,19 @@ func controlCard(form ServerForm) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "</div><p class=\"text-xs text-text-muted\">In passive mode, gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p></fieldset><fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-text-muted\">Third-party PCIe cooling response ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "</div><p class=\"text-xs text-text-muted\">In passive mode, gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p></fieldset><fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 flex flex-wrap items-center gap-2 text-xs tracking-wider text-text-muted uppercase\">Third-party PCIe cooling response ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if form.PCIeNow != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<span class=\"rounded bg-surface-muted px-1.5 py-0.5 font-semibold text-text\">Current: ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<span class=\"bg-surface-muted px-1.5 py-0.5 font-medium text-text\">Current: ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var38 string
 			templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinStringErrs(form.PCIeNow)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 233, Col: 105}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 233, Col: 95}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var38))
 			if templ_7745c5c3_Err != nil {
@@ -913,7 +913,7 @@ func controlCard(form ServerForm) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "</legend><div class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "</legend><div class=\"inline-flex self-start border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -941,14 +941,14 @@ func controlCard(form ServerForm) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var40 string
 			templ_7745c5c3_Var40, templ_7745c5c3_Err = templ.JoinStringErrs(choice.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 240, Col: 261}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 240, Col: 298}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var40))
 			if templ_7745c5c3_Err != nil {
@@ -990,7 +990,7 @@ func trialsCard(form ServerForm) templ.Component {
 			templ_7745c5c3_Var41 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "<section class=\"flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"trials-title\"><div><h2 id=\"trials-title\" class=\"text-base font-semibold\">Trials</h2><p class=\"text-text-muted\">A trial can record what it would do before it changes the fans. Chart Trial target beside Policy target to compare.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "<section class=\"flex min-w-0 flex-col gap-4 frame p-4\" aria-labelledby=\"trials-title\"><div><h2 id=\"trials-title\" class=\"panel-title\">Trials</h2><p class=\"text-text-muted\">A trial can record what it would do before it changes the fans. Chart Trial target beside Policy target to compare.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1059,20 +1059,20 @@ func trialChoice(name, legend, chosen string, trials []ui.Trial, help string) te
 			templ_7745c5c3_Var42 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs font-medium text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs tracking-wider text-text-muted uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var43 string
 		templ_7745c5c3_Var43, templ_7745c5c3_Err = templ.JoinStringErrs(legend)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 275, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 275, Col: 82}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var43))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</legend><div class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</legend><div class=\"inline-flex self-start border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1113,14 +1113,14 @@ func trialChoice(name, legend, chosen string, trials []ui.Trial, help string) te
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, " class=\"peer sr-only\"> <span class=\"inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var46 string
 			templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(trial.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 280, Col: 259}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 280, Col: 296}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 			if templ_7745c5c3_Err != nil {
@@ -1175,14 +1175,14 @@ func textField(name, label, value, placeholder, help string, required bool) temp
 			templ_7745c5c3_Var48 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var49 string
 		templ_7745c5c3_Var49, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 292, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/server.templ`, Line: 292, Col: 72}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var49))
 		if templ_7745c5c3_Err != nil {
@@ -1237,7 +1237,7 @@ func textField(name, label, value, placeholder, help string, required bool) temp
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, " autocomplete=\"off\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, " autocomplete=\"off\" class=\"border border-border-strong bg-surface px-3 py-2\"> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

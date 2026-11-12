@@ -20,14 +20,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	frameMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/stream/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 )
 
@@ -65,6 +69,7 @@ func openView(page string, span access.Range, board []dashboards.Widget) *view {
 	open := &view{
 		policy: access.DefaultPolicy(auth.RoleViewer), server: page, history: nil, drawn: map[string]time.Time{},
 		widgets: board, fleet: false, summary: false, summarized: "", preferences: users.DefaultPreferences(),
+		attention: ui.ToneNormal,
 	}
 
 	if span != "" {
@@ -183,6 +188,44 @@ func TestLiveUpdateSummary(t *testing.T) {
 	assert.Contains(t, update, "8 servers")
 
 	_, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	require.ErrorIs(t, err, errDown)
+}
+
+// TestLiveUpdateIcon covers the tab's icon. A sample of any server sends the
+// icon when the fleet's need for attention changed since the page loaded or
+// the stream last sent it. The same need isn't sent again. A server list
+// that can't be read fails the update.
+func TestLiveUpdateIcon(t *testing.T) {
+	t.Parallel()
+
+	running := inventory.Server{Settings: config.Server{Name: pagetest.Server}, Problem: "", Running: true}
+	stopped := inventory.Server{Settings: config.Server{Name: "r640"}, Problem: "No template.", Running: false}
+
+	h := pagetest.New(t, auth.RoleViewer)
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).Return([]inventory.Server{running}, nil).Once()
+	stock.EXPECT().List(mock.Anything).Return([]inventory.Server{stopped, running}, nil).Twice()
+	stock.EXPECT().List(mock.Anything).Return(nil, errDown).Once()
+	h.UseInventory(stock)
+
+	pages := newStream(t, h, nil)
+	sample := live.Sample{Time: time.Unix(0, 0), Server: pagetest.Server, Mode: control.ModeManual}
+	open := openView("", "", nil)
+
+	update, err := pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-favicon", "the page loaded with the plain icon")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, `<hx-partial hx-target="[data-favicon]" hx-swap="outerHTML">`)
+	assert.Contains(t, update, "/static/favicon-critical.")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-favicon", "the need didn't change")
+
+	_, err = pages.liveUpdate(t.Context(), &sample, open)
 	require.ErrorIs(t, err, errDown)
 }
 

@@ -16,9 +16,9 @@ templ editorDialog(editor Editor) {
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="editor-title"
-			class="flex w-full max-w-4xl flex-col gap-5 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-4xl flex-col gap-5 frame p-6"
 		>
-			<h2 id="editor-title" class="text-lg font-semibold">
+			<h2 id="editor-title" class="text-base font-medium">
 				if editor.New {
 					Add widget
 				} else {
@@ -28,32 +28,32 @@ templ editorDialog(editor Editor) {
 			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-4">
 					<fieldset class="flex flex-col gap-1.5">
-						<legend class="mb-1.5 text-xs font-medium text-text-muted">Type</legend>
+						<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Type</legend>
 						@radios("editor.type", kinds, editor.Type)
 					</fieldset>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">Title</span>
-						<input type="text" name="editor.title" value={ editor.Title } maxlength="60" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+						<span class="text-xs tracking-wider text-text-muted uppercase">Title</span>
+						<input type="text" name="editor.title" value={ editor.Title } maxlength="60" class="border border-border-strong bg-surface px-3 py-2"/>
 						<span class="text-xs text-text-muted">Leave blank to name it after its metrics.</span>
 					</label>
 					<div class="flex items-end gap-2">
 						<label class="flex flex-1 flex-col gap-1.5">
-							<span class="text-xs font-medium text-text-muted">Server</span>
-							<select name="editor.server" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+							<span class="text-xs tracking-wider text-text-muted uppercase">Server</span>
+							<select name="editor.server" class="border border-border-strong bg-surface px-3 py-2">
 								for _, server := range editor.Servers {
 									<option value={ server.Value } selected?={ server.Value == editor.Server }>{ server.Label }</option>
 								}
 							</select>
 						</label>
-						<button type="submit" name="op" value={ "pick:" + editor.ID } class="rounded-md border border-border-strong px-3 py-2 font-semibold">Show its metrics</button>
+						<button type="submit" name="op" value={ "pick:" + editor.ID } class="btn h-11 px-4">Show its metrics</button>
 					</div>
-					<fieldset class="flex flex-col gap-2 rounded-lg border border-border p-3">
-						<legend class="px-1 text-xs font-medium text-text-muted">Metrics</legend>
+					<fieldset class="flex flex-col gap-2 border border-border p-3">
+						<legend class="px-1 text-xs tracking-wider text-text-muted uppercase">Metrics</legend>
 						if len(editor.Groups) == 0 {
 							<p class="text-text-muted">Your role can't chart any metrics for this server.</p>
 						}
 						for _, group := range editor.Groups {
-							<p class="text-xs font-semibold uppercase tracking-wide text-text-subtle">{ group.Label }</p>
+							<p class="text-xs font-medium uppercase tracking-wide text-text-subtle">{ group.Label }</p>
 							for _, metric := range group.Metrics {
 								<label class="flex items-center gap-2">
 									<input type="checkbox" name="editor.series" value={ metric.Value } checked?={ metric.Chosen } class="size-4 accent-accent"/>
@@ -65,11 +65,11 @@ templ editorDialog(editor Editor) {
 				</div>
 				<div class="flex flex-col gap-4">
 					<fieldset class="flex flex-col gap-1.5">
-						<legend class="mb-1.5 text-xs font-medium text-text-muted">Time range</legend>
+						<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Time range</legend>
 						@radios("editor.range", editor.Ranges, editor.Range)
 					</fieldset>
 					<fieldset class="flex flex-col gap-3">
-						<legend class="mb-1.5 text-xs font-medium text-text-muted">Chart</legend>
+						<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Chart</legend>
 						@option("editor.handoffLines", "Show handoff temperatures", editor.HandoffLines)
 						@option("editor.shadeIdrac", "Shade time under iDRAC control", editor.ShadeIDRAC)
 						@option("editor.shadeAnticipation", "Shade anticipated load", editor.ShadeAnticipation)
@@ -80,8 +80,8 @@ templ editorDialog(editor Editor) {
 			<footer class="flex flex-wrap items-center justify-between gap-3">
 				<p class="text-xs text-text-subtle">Applies when you save the dashboard.</p>
 				<div class="flex gap-3">
-					<button type="submit" name="op" value="close" formnovalidate class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</button>
-					<button type="submit" name="op" value={ "apply:" + editor.ID } class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Apply</button>
+					<button type="submit" name="op" value="close" formnovalidate class="btn h-11 px-4">Cancel</button>
+					<button type="submit" name="op" value={ "apply:" + editor.ID } class="btn-primary h-11 px-4">Apply</button>
 				</div>
 			</footer>
 			<input type="hidden" name="editor.id" value={ editor.ID }/>
@@ -91,11 +91,11 @@ templ editorDialog(editor Editor) {
 
 // radios draws radio buttons as one segmented control.
 templ radios(name string, options []Choice, chosen string) {
-	<div class="inline-flex flex-wrap self-start rounded-lg bg-surface-muted p-1">
+	<div class="inline-flex flex-wrap self-start border border-border-strong">
 		for _, choice := range options {
 			<label class="cursor-pointer">
 				<input type="radio" name={ name } value={ choice.Value } checked?={ choice.Value == chosen } class="peer sr-only"/>
-				<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+				<span class="block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ choice.Label }</span>
 			</label>
 		}
 	</div>
@@ -107,8 +107,8 @@ templ option(name, label string, on bool) {
 		{ label }
 		<span class="relative inline-flex items-center">
 			<input type="checkbox" role="switch" name={ name } value="on" checked?={ on } class="peer sr-only"/>
-			<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-			<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+			<span class="h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"></span>
+			<span class="absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4"></span>
 		</span>
 	</label>
 }

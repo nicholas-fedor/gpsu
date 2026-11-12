@@ -45,6 +45,24 @@ Every page shows who controls each server's fans with one of these labels:
 
 **Curve**, **Maximum**, and **Override** also show the fan speed.
 
+## Tab icon
+
+The browser tab's icon shows whether any server needs attention. It counts the same servers as **Needs attention** on the [Servers page](#servers-page).
+
+| Icon | Shown when |
+| --- | --- |
+| The gpsu mark alone | No server needs attention. |
+| A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans after a handoff. |
+| A square in the top right corner, in the critical color | A server is stopped, has no readings, or runs its fans at their maximum. |
+
+- The square wins when both apply.
+- The icon follows the browser's light or dark mode.
+- The icon changes as soon as a server's state changes while the page follows live updates.
+- The sign-in page always shows the gpsu mark alone.
+
+> [!NOTE]
+> Browsers aren't required to redraw a tab's icon while the page is open. A browser that keeps the old icon shows the new one when the page loads again.
+
 ## Servers page
 
 The **Servers** page lists every server. Open it from the **Servers** heading in the sidebar or the **Servers** tab on a phone.

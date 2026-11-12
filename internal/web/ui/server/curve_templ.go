@@ -41,7 +41,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"curve-title\"><header class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"curve-title\" class=\"text-base font-semibold\">Curve</h2><p class=\"text-text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 frame p-4\" aria-labelledby=\"curve-title\"><header class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"curve-title\" class=\"panel-title\">Curve</h2><p class=\"text-text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -59,13 +59,13 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if card.Pinned {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"ml-1 rounded bg-info-soft px-1.5 py-0.5 text-xs font-semibold text-info-text\">Pinned</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"ml-1 border border-info px-1.5 text-xs uppercase tracking-wide text-info-text\">Pinned</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if card.Learning {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"ml-1 rounded bg-info-soft px-1.5 py-0.5 text-xs font-semibold text-info-text\">Learning</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"ml-1 border border-info px-1.5 text-xs uppercase tracking-wide text-info-text\">Learning</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -88,7 +88,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Edit curve</a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"whitespace-nowrap btn h-8 px-2.5 text-xs\">Edit curve</a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -134,7 +134,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"flex flex-wrap gap-4 text-xs text-text-muted\"><span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-accent\" aria-hidden=\"true\"></span>Current</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"flex flex-wrap gap-x-6 gap-y-1 text-xs tracking-wide text-text-muted uppercase\"><span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-accent\" aria-hidden=\"true\"></span>Current</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -149,7 +149,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<h3 class=\"mt-2 text-sm font-semibold\">Revisions</h3>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<h3 class=\"mt-2 text-xs tracking-widest text-text-muted uppercase\">Revisions</h3>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -159,7 +159,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Rev</th><th class=\"px-3 py-2\">Date</th><th class=\"px-3 py-2\">Reason</th><th class=\"px-3 py-2\">By</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Rev</th><th class=\"px-3 py-2\">Date</th><th class=\"px-3 py-2\">Reason</th><th class=\"px-3 py-2\">By</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -221,7 +221,7 @@ func curveCard(card CurveCard, name, csrf string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if revision.Running {
-					var templ_7745c5c3_Var8 = []any{"rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo)}
+					var templ_7745c5c3_Var8 = []any{ui.BadgeClass(ui.ToneInfo)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var8...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -352,14 +352,14 @@ func curveForm(name, path, csrf, revision, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"submit\" class=\"whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"submit\" class=\"whitespace-nowrap btn h-8 px-2.5 text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var15 string
 		templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `server/curve.templ`, Line: 104, Col: 153}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `server/curve.templ`, Line: 104, Col: 80}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 		if templ_7745c5c3_Err != nil {

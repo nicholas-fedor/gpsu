@@ -115,7 +115,7 @@ func targetList(view Notifications) templ.Component {
 			templ_7745c5c3_Var2 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<section class=\"flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"targets-title\"><div><h2 id=\"targets-title\" class=\"text-base font-semibold\">Targets</h2><p class=\"text-text-muted\">Each target gets the events at or above its minimum severity.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<section class=\"flex min-w-0 flex-col gap-3 frame p-4\" aria-labelledby=\"targets-title\"><div><h2 id=\"targets-title\" class=\"panel-title\">Targets</h2><p class=\"text-text-muted\">Each target gets the events at or above its minimum severity.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -125,7 +125,7 @@ func targetList(view Notifications) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Name</th><th class=\"px-3 py-2\">Minimum</th><th class=\"px-3 py-2\">Sends to</th><th class=\"px-3 py-2\">State</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Name</th><th class=\"px-3 py-2\">Minimum</th><th class=\"px-3 py-2\">Sends to</th><th class=\"px-3 py-2\">State</th><th class=\"px-3 py-2\"><span class=\"sr-only\">Actions</span></th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -165,7 +165,7 @@ func targetList(view Notifications) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var6 = []any{"whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(target.MinimumTone)}
+				var templ_7745c5c3_Var6 = []any{"whitespace-nowrap ", ui.BadgeClass(target.MinimumTone)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var6...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -190,7 +190,7 @@ func targetList(view Notifications) templ.Component {
 				var templ_7745c5c3_Var8 string
 				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(target.Minimum)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 57, Col: 159}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 57, Col: 118}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 				if templ_7745c5c3_Err != nil {
@@ -215,7 +215,7 @@ func targetList(view Notifications) templ.Component {
 				}
 				switch {
 				case target.NeedsURL:
-					var templ_7745c5c3_Var10 = []any{"rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn)}
+					var templ_7745c5c3_Var10 = []any{ui.BadgeClass(ui.ToneWarn)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var10...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -292,7 +292,7 @@ func targetList(view Notifications) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\"> <button type=\"submit\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Test</button></form>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\"> <button type=\"submit\" class=\"btn h-8 px-2.5 text-xs\">Test</button></form>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -311,7 +311,7 @@ func targetList(view Notifications) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Edit</a> <a href=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" class=\"btn h-8 px-2.5 text-xs\">Edit</a> <a href=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -324,7 +324,7 @@ func targetList(view Notifications) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Delete</a>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" class=\"btn h-8 px-2.5 text-xs\">Delete</a>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -369,7 +369,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 			templ_7745c5c3_Var17 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<section class=\"flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"history-title\"><div class=\"flex items-center justify-between gap-3\"><h2 id=\"history-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">Recent notifications")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<section class=\"flex min-w-0 flex-col gap-3 frame p-4\" aria-labelledby=\"history-title\"><div class=\"flex items-center justify-between gap-3\"><h2 id=\"history-title\" class=\"flex items-center gap-1.5 panel-title\">Recent notifications")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -395,7 +395,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" class=\"rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted\">Older</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" class=\"btn h-8 px-2.5 text-xs\">Older</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -410,7 +410,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Time</th><th class=\"px-3 py-2\">Severity</th><th class=\"px-3 py-2\">Notification</th><th class=\"px-3 py-2\">Delivery</th></tr></thead> <tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Time</th><th class=\"px-3 py-2\">Severity</th><th class=\"px-3 py-2\">Notification</th><th class=\"px-3 py-2\">Delivery</th></tr></thead> <tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -432,7 +432,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var20 = []any{"whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone)}
+				var templ_7745c5c3_Var20 = []any{"whitespace-nowrap ", ui.BadgeClass(row.Tone)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var20...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -457,7 +457,7 @@ func historyList(rows []HistoryRow, older string) templ.Component {
 				var templ_7745c5c3_Var22 string
 				templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(row.Severity)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 121, Col: 147}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 121, Col: 106}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 				if templ_7745c5c3_Err != nil {
@@ -561,7 +561,7 @@ func eventList(events []EventRow) templ.Component {
 			templ_7745c5c3_Var27 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<section class=\"flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"events-title\"><h2 id=\"events-title\" class=\"flex items-center gap-1.5 text-base font-semibold\">Events")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<section class=\"flex min-w-0 flex-col gap-3 frame p-4\" aria-labelledby=\"events-title\"><h2 id=\"events-title\" class=\"flex items-center gap-1.5 panel-title\">Events")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -569,7 +569,7 @@ func eventList(events []EventRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</h2><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted\"><tr><th class=\"px-3 py-2\">Event</th><th class=\"px-3 py-2\">Severity</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</h2><div class=\"relative overflow-x-auto\"><table class=\"w-full text-left\"><thead class=\"border-b border-border text-xs uppercase tracking-wider text-text-muted\"><tr><th class=\"px-3 py-2\">Event</th><th class=\"px-3 py-2\">Severity</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -591,7 +591,7 @@ func eventList(events []EventRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var29 = []any{"whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(event.Tone)}
+			var templ_7745c5c3_Var29 = []any{"whitespace-nowrap ", ui.BadgeClass(event.Tone)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var29...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -616,7 +616,7 @@ func eventList(events []EventRow) templ.Component {
 			var templ_7745c5c3_Var31 string
 			templ_7745c5c3_Var31, templ_7745c5c3_Err = templ.JoinStringErrs(event.Severity)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 159, Col: 150}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 159, Col: 109}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var31))
 			if templ_7745c5c3_Err != nil {
@@ -658,7 +658,7 @@ func editor(edit Editor, csrf string) templ.Component {
 			templ_7745c5c3_Var32 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<section class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"editor-title\"><h2 id=\"editor-title\" class=\"text-base font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<section class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"editor-title\"><h2 id=\"editor-title\" class=\"panel-title\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -759,7 +759,7 @@ func editor(edit Editor, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Name</span> <input type=\"text\" name=\"name\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Name</span> <input type=\"text\" name=\"name\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -772,7 +772,7 @@ func editor(edit Editor, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "\" required maxlength=\"64\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"></label><div class=\"flex flex-col gap-1.5\"><label for=\"target-url\" class=\"text-xs font-medium text-text-muted\">URL</label> <input type=\"text\" id=\"target-url\" name=\"url\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"ntfy://ntfy.sh/gpsu\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "\" required maxlength=\"64\" class=\"border border-border-strong bg-surface px-3 py-2\"></label><div class=\"flex flex-col gap-1.5\"><label for=\"target-url\" class=\"text-xs tracking-wider text-text-muted uppercase\">URL</label> <input type=\"text\" id=\"target-url\" name=\"url\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"ntfy://ntfy.sh/gpsu\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -782,7 +782,7 @@ func editor(edit Editor, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, " aria-describedby=\"url-format url-saved\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2 font-mono\"><p id=\"url-format\" class=\"text-xs text-text-muted\">Find your service's URL format in the <a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, " aria-describedby=\"url-format url-saved\" class=\"border border-border-strong bg-surface px-3 py-2 font-mono\"><p id=\"url-format\" class=\"text-xs text-text-muted\">Find your service's URL format in the <a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -823,7 +823,7 @@ func editor(edit Editor, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</p></div><fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs font-medium text-text-muted\">Minimum severity</legend><div class=\"inline-flex self-start rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</p></div><fieldset class=\"flex flex-col gap-1.5\"><legend class=\"mb-1.5 text-xs tracking-wider text-text-muted uppercase\">Minimum severity</legend><div class=\"inline-flex self-start border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -851,14 +851,14 @@ func editor(edit Editor, csrf string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, " class=\"peer sr-only\"> <span class=\"inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, " class=\"peer sr-only\"> <span class=\"inline-flex block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var42 string
 			templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(severity.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 225, Col: 246}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 225, Col: 283}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 			if templ_7745c5c3_Err != nil {
@@ -869,7 +869,7 @@ func editor(edit Editor, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</div></fieldset><div class=\"flex items-center justify-between gap-3\"><span class=\"font-semibold\">Enabled</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"enabled\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</div></fieldset><div class=\"flex items-center justify-between gap-3\"><span class=\"font-medium\">Enabled</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"enabled\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -879,12 +879,12 @@ func editor(edit Editor, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, " aria-label=\"Enabled\" class=\"peer sr-only\"> <span class=\"h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4\"></span></label></div><div class=\"flex flex-wrap gap-2\"><button type=\"submit\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save</button> <button type=\"submit\" formaction=\"/settings/notifications/test\" formnovalidate hx-post=\"/settings/notifications/test\" hx-target=\"#test-result\" hx-swap=\"innerHTML\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted\">Send test</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, " aria-label=\"Enabled\" class=\"peer sr-only\"> <span class=\"h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4\"></span></label></div><div class=\"flex flex-wrap gap-2\"><button type=\"submit\" class=\"btn-primary h-11 px-4\">Save</button> <button type=\"submit\" formaction=\"/settings/notifications/test\" formnovalidate hx-post=\"/settings/notifications/test\" hx-target=\"#test-result\" hx-swap=\"innerHTML\" class=\"btn h-11 px-4\">Send test</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if edit.ID != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<a href=\"/settings/notifications\" class=\"rounded-md px-3 py-1.5 font-semibold text-text-muted hover:text-text\">Cancel</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<a href=\"/settings/notifications\" class=\"px-3 py-1.5 font-medium text-text-muted hover:text-text\">Cancel</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -919,7 +919,7 @@ func sealKeyNeeded() templ.Component {
 			templ_7745c5c3_Var43 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section class=\"flex flex-col gap-2 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"seal-title\"><h2 id=\"seal-title\" class=\"text-base font-semibold\">Seal key needed</h2><p class=\"text-text-muted\">Adding and changing targets needs gpsu's seal key. Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section class=\"flex flex-col gap-2 frame p-4\" aria-labelledby=\"seal-title\"><h2 id=\"seal-title\" class=\"panel-title\">Seal key needed</h2><p class=\"text-text-muted\">Adding and changing targets needs gpsu's seal key. Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -949,7 +949,7 @@ func deleteTarget(target TargetRow, csrf string) templ.Component {
 			templ_7745c5c3_Var44 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"delete-title\" aria-describedby=\"delete-detail\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"delete-title\" class=\"text-lg font-semibold\">Delete ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "<div class=\"fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-24\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"delete-title\" aria-describedby=\"delete-detail\" class=\"flex w-full max-w-lg flex-col gap-4 frame p-6\"><h2 id=\"delete-title\" class=\"text-base font-medium\">Delete ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1001,7 +1001,7 @@ func deleteTarget(target TargetRow, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "\"> <a href=\"/settings/notifications\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</a> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Delete</button></form></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "\"> <a href=\"/settings/notifications\" class=\"btn h-11 px-4\">Cancel</a> <button type=\"submit\" class=\"btn-danger h-11 px-4\">Delete</button></form></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1031,7 +1031,7 @@ func rulesCard(rules Rules, csrf string) templ.Component {
 			templ_7745c5c3_Var49 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "<form method=\"post\" action=\"/settings/notifications/policy\" class=\"flex flex-col gap-4 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"rules-title\"><input type=\"hidden\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "<form method=\"post\" action=\"/settings/notifications/policy\" class=\"flex flex-col gap-4 frame p-4\" aria-labelledby=\"rules-title\"><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1057,7 +1057,7 @@ func rulesCard(rules Rules, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"rules-title\" class=\"text-base font-semibold\">Delivery rules</h2><p class=\"text-text-muted\">Where targets may send.</p></div><div class=\"flex flex-col gap-1\"><div class=\"flex items-center justify-between gap-3\"><span id=\"private-label\" class=\"font-semibold\">Private networks</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"private\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "\"><div class=\"flex flex-col gap-0.5\"><h2 id=\"rules-title\" class=\"panel-title\">Delivery rules</h2><p class=\"text-text-muted\">Where targets may send.</p></div><div class=\"flex flex-col gap-1\"><div class=\"flex items-center justify-between gap-3\"><span id=\"private-label\" class=\"font-medium\">Private networks</span> <label class=\"relative inline-flex cursor-pointer items-center\"><input type=\"checkbox\" role=\"switch\" name=\"private\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1067,7 +1067,7 @@ func rulesCard(rules Rules, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, " aria-labelledby=\"private-label\" aria-describedby=\"private-help\" class=\"peer sr-only\"> <span class=\"h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4\"></span></label></div><p id=\"private-help\" class=\"text-xs text-text-muted\">Lets targets reach addresses on the local network. Loopback and link-local addresses are always refused.</p></div><fieldset class=\"flex flex-col gap-2\" aria-describedby=\"services-help\"><legend class=\"mb-2 text-xs font-medium text-text-muted\">Allowed services</legend><div class=\"flex flex-wrap gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, " aria-labelledby=\"private-label\" aria-describedby=\"private-help\" class=\"peer sr-only\"> <span class=\"h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\"></span> <span class=\"absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4\"></span></label></div><p id=\"private-help\" class=\"text-xs text-text-muted\">Lets targets reach addresses on the local network. Loopback and link-local addresses are always refused.</p></div><fieldset class=\"flex flex-col gap-2\" aria-describedby=\"services-help\"><legend class=\"mb-2 text-xs tracking-wider text-text-muted uppercase\">Allowed services</legend><div class=\"flex flex-wrap gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1095,14 +1095,14 @@ func rulesCard(rules Rules, csrf string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, " class=\"peer sr-only\"> <span class=\"inline-flex rounded-full border border-border-strong px-3 py-1 font-mono text-text-muted peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-text peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, " class=\"peer sr-only\"> <span class=\"inline-flex min-h-9 items-center border border-border-strong px-3 tracking-wide uppercase font-mono text-text-muted peer-checked:border-accent peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var53 string
 			templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(service.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 312, Col: 299}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/notifications.templ`, Line: 312, Col: 351}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 			if templ_7745c5c3_Err != nil {
@@ -1113,7 +1113,7 @@ func rulesCard(rules Rules, csrf string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "</div><p id=\"services-help\" class=\"text-xs text-text-muted\">Targets may use only the services chosen.</p></fieldset><button type=\"submit\" class=\"self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save changes</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "</div><p id=\"services-help\" class=\"text-xs text-text-muted\">Targets may use only the services chosen.</p></fieldset><button type=\"submit\" class=\"self-start btn-primary h-11 px-4\">Save changes</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -23,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
@@ -124,6 +125,10 @@ type view struct {
 
 	// summarized is the summary the stream last sent, or "" before the first.
 	summarized string
+
+	// attention is how urgently the fleet needed attention when the stream
+	// last sent the tab's icon. The page's own load counts as the first.
+	attention ui.Tone
 
 	// preferences are the caller's preferences.
 	preferences users.Preferences
@@ -304,6 +309,11 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 		return "", err
 	}
 
+	err = s.renderIcon(ctx, &html, open)
+	if err != nil {
+		return "", err
+	}
+
 	now := time.Now()
 	builder := widgets.NewBuilder(s.deps.Widgets, open.policy, &open.preferences, now)
 
@@ -343,7 +353,12 @@ func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, da
 
 	open := &view{
 		policy: caller.Access, server: page, history: nil, drawn: map[string]time.Time{}, widgets: nil,
-		fleet: false, summary: false, summarized: "", preferences: preferences,
+		fleet: false, summary: false, summarized: "", preferences: preferences, attention: ui.ToneNormal,
+	}
+
+	open.attention, err = s.deps.Frame.Attention(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	if asked != "" {
@@ -443,6 +458,36 @@ func (*Stream) renderHistory(
 	err = serverUI.LiveHistory(open.server, history).Render(ctx, html)
 	if err != nil {
 		return fmt.Errorf("render live history: %w", err)
+	}
+
+	return nil
+}
+
+// renderIcon renders the tab's icon when the fleet's need for attention
+// changed since the stream last sent it. An unchanged need sends nothing.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partial goes.
+//   - open: what the open page shows. It notes the need sent.
+//
+// Returns:
+//   - error: a failed query, or a failure to draw it.
+func (s *Stream) renderIcon(ctx context.Context, html *strings.Builder, open *view) error {
+	attention, err := s.deps.Frame.Attention(ctx)
+	if err != nil {
+		return fmt.Errorf("live attention: %w", err)
+	}
+
+	if attention == open.attention {
+		return nil
+	}
+
+	open.attention = attention
+
+	err = layout.LiveIcon(attention).Render(ctx, html) //nolint:contextcheck // A templ component renders with this ctx.
+	if err != nil {
+		return fmt.Errorf("render live icon: %w", err)
 	}
 
 	return nil

@@ -15,14 +15,29 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/csrf"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
+
+// Inventory lists the servers gpsu keeps, running or not.
+type Inventory interface {
+	// List returns every server sorted by name.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - []inventory.Server: the servers.
+	//   - error: a failed query.
+	List(ctx context.Context) ([]inventory.Server, error)
+}
 
 // Users reads the signed-in user's preferences.
 type Users interface {
@@ -100,6 +115,9 @@ type Deps struct {
 
 	// Configs holds each server's configuration by name.
 	Configs Configs
+
+	// Inventory lists every server, or is nil to list only the running ones.
+	Inventory Inventory
 }
 
 // Frame builds what every signed-in page shares.
@@ -208,7 +226,12 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 		Title: title, Version: version.Version, Active: active, UserName: caller.User.Name,
 		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
 		Servers: make([]layout.NavServer, 0, len(f.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
-		Resume: "", AsOf: AsOf(f.now(), &preferences),
+		Resume: "", AsOf: AsOf(f.now(), &preferences), Readouts: nil, Attention: ui.ToneNormal,
+	}
+
+	shell.Attention, err = f.Attention(c.Context())
+	if err != nil {
+		return Page{}, err
 	}
 
 	if c.Query("live") == "off" {

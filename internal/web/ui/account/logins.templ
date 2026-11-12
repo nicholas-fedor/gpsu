@@ -7,9 +7,9 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 
 // loginsCard lists the user's logins with a way to end each one.
 templ loginsCard(logins []ui.Login, csrf string) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="logins-title">
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="logins-title">
 		<header class="flex flex-col gap-0.5">
-			<h2 id="logins-title" class="text-base font-semibold">My logins</h2>
+			<h2 id="logins-title" class="panel-title">My logins</h2>
 			<p class="text-text-muted">Revoke any you do not recognize.</p>
 		</header>
 		@ui.LoginsTable(logins, "/account", csrf)

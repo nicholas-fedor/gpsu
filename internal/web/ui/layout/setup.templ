@@ -14,16 +14,16 @@ import (
 // and signs the user in.
 templ Setup(page *SetupPage) {
 	@card("Set your password") {
-		<h1 class="text-xl font-semibold">Set your password</h1>
+		<h1 class="page-title">Set your password</h1>
 		<p class="text-text-muted">For { page.Username } on gpsu. At least { strconv.Itoa(password.MinLength) } characters.</p>
 		if page.Error != "" {
-			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+			<p role="alert" class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text">{ page.Error }</p>
 		}
 		<form method="post" action={ templ.SafeURL(page.Action) } class="flex flex-col gap-4">
 			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
 			<input type="hidden" name="username" value={ page.Username } autocomplete="username"/>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">New password</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">New password</span>
 				<input
 					type="password"
 					name="password"
@@ -32,11 +32,11 @@ templ Setup(page *SetupPage) {
 					maxlength={ strconv.Itoa(password.MaxLength) }
 					autocomplete="new-password"
 					autofocus
-					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+					class="border border-border-strong bg-surface px-3 py-2"
 				/>
 			</label>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Confirm password</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Confirm password</span>
 				<input
 					type="password"
 					name="confirm"
@@ -44,10 +44,10 @@ templ Setup(page *SetupPage) {
 					minlength={ strconv.Itoa(password.MinLength) }
 					maxlength={ strconv.Itoa(password.MaxLength) }
 					autocomplete="new-password"
-					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+					class="border border-border-strong bg-surface px-3 py-2"
 				/>
 			</label>
-			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Set password and sign in</button>
+			<button type="submit" class="btn-primary h-11 px-4">Set password and sign in</button>
 		</form>
 		<p class="text-xs text-text-subtle">The link works once. It expires at { page.Expires }.</p>
 		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
@@ -59,15 +59,15 @@ templ Setup(page *SetupPage) {
 // them in.
 templ OwnerSetup(page *OwnerSetupPage) {
 	@card("Set up gpsu") {
-		<h1 class="text-xl font-semibold">Set up gpsu</h1>
+		<h1 class="page-title">Set up gpsu</h1>
 		<p class="text-text-muted">Create the owner account. The owner can always sign in, even when the identity provider can't.</p>
 		if page.Error != "" {
-			<p role="alert" class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text">{ page.Error }</p>
+			<p role="alert" class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text">{ page.Error }</p>
 		}
 		<form method="post" action="/auth/setup" class="flex flex-col gap-4">
 			<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Setup code</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Setup code</span>
 				<input
 					type="text"
 					name="code"
@@ -76,12 +76,12 @@ templ OwnerSetup(page *OwnerSetupPage) {
 					autocapitalize="characters"
 					spellcheck="false"
 					autofocus
-					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+					class="border border-border-strong bg-surface px-3 py-2 font-mono"
 				/>
 				<span class="text-xs text-text-subtle">Find it in gpsu's log. Each start prints a new code until setup is done.</span>
 			</label>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Username</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Username</span>
 				<input
 					type="text"
 					name="username"
@@ -91,11 +91,11 @@ templ OwnerSetup(page *OwnerSetupPage) {
 					autocomplete="username"
 					autocapitalize="none"
 					spellcheck="false"
-					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+					class="border border-border-strong bg-surface px-3 py-2"
 				/>
 			</label>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Password</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Password</span>
 				<input
 					type="password"
 					name="password"
@@ -103,12 +103,12 @@ templ OwnerSetup(page *OwnerSetupPage) {
 					minlength={ strconv.Itoa(password.MinLength) }
 					maxlength={ strconv.Itoa(password.MaxLength) }
 					autocomplete="new-password"
-					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+					class="border border-border-strong bg-surface px-3 py-2"
 				/>
 				<span class="text-xs text-text-subtle">At least { strconv.Itoa(password.MinLength) } characters.</span>
 			</label>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Confirm password</span>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Confirm password</span>
 				<input
 					type="password"
 					name="confirm"
@@ -116,10 +116,10 @@ templ OwnerSetup(page *OwnerSetupPage) {
 					minlength={ strconv.Itoa(password.MinLength) }
 					maxlength={ strconv.Itoa(password.MaxLength) }
 					autocomplete="new-password"
-					class="rounded-md border border-border-strong bg-surface px-3 py-2"
+					class="border border-border-strong bg-surface px-3 py-2"
 				/>
 			</label>
-			<button type="submit" class="rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover">Create owner and sign in</button>
+			<button type="submit" class="btn-primary h-11 px-4">Create owner and sign in</button>
 		</form>
 		<p class="text-xs text-text-subtle">You can add more users and admins after you sign in.</p>
 		<span class="self-center font-mono text-xs text-text-subtle">gpsu { page.Version }</span>
@@ -129,9 +129,9 @@ templ OwnerSetup(page *OwnerSetupPage) {
 // SetupGone is the page of a setup link that no longer works.
 templ SetupGone(version string) {
 	@card("Link no longer works") {
-		<h1 class="text-xl font-semibold">This link no longer works</h1>
+		<h1 class="page-title">This link no longer works</h1>
 		<p class="text-text-muted">It was used or it expired. Ask an admin for a new one.</p>
-		<a href="/auth/login" class="rounded-md bg-accent px-3.5 py-2 text-center font-semibold text-on-accent hover:bg-accent-hover">Go to sign in</a>
+		<a href="/auth/login" class="bg-accent px-3.5 py-2 text-center font-medium text-on-accent hover:bg-accent-hover">Go to sign in</a>
 		<span class="self-center font-mono text-xs text-text-subtle">gpsu { version }</span>
 	}
 }
@@ -139,12 +139,12 @@ templ SetupGone(version string) {
 // card draws a signed-out page: one centered card under gpsu's mark. It
 // loads the passkey scripts for the sign-in steps.
 templ card(title string) {
-	@document(title, passkeyScripts()) {
+	@document(title, ui.ToneNormal, passkeyScripts()) {
 		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
-			<main class="flex w-full max-w-[420px] flex-col gap-4 rounded-xl border border-border bg-surface p-8">
+			<main class="flex w-full max-w-[420px] flex-col gap-4 frame p-8">
 				<div class="flex items-center gap-2.5">
 					@Logo(32)
-					<span class="text-xl font-semibold">gpsu</span>
+					<span class="text-lg font-medium tracking-[0.12em] uppercase">gpsu</span>
 				</div>
 				{ children... }
 			</main>

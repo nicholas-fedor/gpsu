@@ -19,6 +19,7 @@ task fuzz           # every Fuzz target for 30s, or FUZZTIME
 task mocks          # regenerate mockery mocks
 task vendor:htmx    # vendor htmx and its SSE extension from the pinned release
 task vendor:webauthn # vendor the SimpleWebAuthn browser bundle from the pinned npm release
+task vendor:fonts   # vendor IBM Plex Mono from the pinned npm release
 task docs           # regenerate the CLI reference under docs/content/usage/cli-reference
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
@@ -35,7 +36,7 @@ Never edit mockery output. Regenerate it with `task mocks` and commit everything
 
 Never edit `docs/content/usage/cli-reference`. `tools/docgen` writes it from the command tree with `task docs`. Commit what it writes. `TestReferenceIsCurrent` fails when a command's help changed without it.
 
-The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. `task vendor:webauthn` vendors the SimpleWebAuthn browser bundle the same way. htmx and SimpleWebAuthn are the only third-party JavaScript. `internal/web/assets/static/passkeys.js` is the only first-party script. It runs the browser's part of each passkey form and holds no text the user reads. Every other page works without script. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
+The web UI lives in `internal/web/ui`. Never edit the `*_templ.go` files or `internal/web/assets/static/app.css`. Edit the `.templ` files and `internal/web/ui/styles/app.css` instead. Then run `task generate` and commit what it writes. That way `go build` works from a clean clone. Tailwind runs as its standalone binary. The Taskfile pins it by version and SHA-256. There is no Node toolchain. `task vendor:htmx` vendors htmx the same way. `task vendor:webauthn` vendors the SimpleWebAuthn browser bundle the same way. `task vendor:fonts` vendors IBM Plex Mono the same way. The stylesheet names each font by its file name. htmx and SimpleWebAuthn are the only third-party JavaScript. `internal/web/assets/static/passkeys.js` is the only first-party script. It runs the browser's part of each passkey form and holds no text the user reads. Every other page works without script. Generated templ code is left out of the coverage gate. Render tests cover the components instead. Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility name such as "block" in a comment adds a rule to the stylesheet.
 
 ## Test tiers
 
@@ -55,6 +56,17 @@ Anything driven by time uses `testing/synctest`. A cleanup that needs a context 
 Every package has a `doc.go`. Every declaration has a doc comment that opens with one short sentence starting with its name and a verb. A test's reads `TestFoo covers <the scenario>.` Functions then list `Parameters:` and `Returns:` sections. They omit a section with nothing in it. Comments describe what the code does now and why. They never describe its history. They cite specifications by name, version, section, and table. They never mention other projects or their files. A test that runs another tool may name the tool it runs. Every `//nolint` names the linter and gives a reason.
 
 Write short sentences that each say one thing. Never chain three or more items or clauses with commas. Split them into separate sentences or use a list or table. Use no em dashes. Use no semicolons joining clauses. This applies to comments, Markdown, help text, and page text. Page text also follows [UI text](#ui-text).
+
+## Visual style
+
+The web UI looks like an instrument. Keep it that way rather than drifting toward a generic dashboard.
+
+- The frame is monochrome. Color marks only data series, status that needs attention, and the iDRAC handoff.
+- Every corner is square. Nothing has a shadow. The stylesheet clears both namespaces, so `rounded-*` and `shadow-*` build nothing.
+- IBM Plex Mono is the only typeface. Labels, buttons, tabs, and table headings read in capitals through CSS. The source text stays in sentence case. Sentences, hostnames, and usernames keep their case.
+- Build with the shared utilities in `internal/web/ui/styles/app.css`. `frame` is a panel with its corner mark. `panel-title` numbers a panel's title. `page-title` is a page's title. The buttons are `btn`, `btn-primary`, `btn-critical`, and `btn-danger`. Only a dialog's confirmation uses `btn-danger`.
+- Badges come from `ui.BadgeClass`. A badge is an outline. A dialog's title is a sentence and takes no number.
+- Charts hatch a ramp in the fan color and the iDRAC's time in the warning color, leaning opposite ways. Fan speed is always dashed. Each line is named at its right end.
 
 ## UI text
 
@@ -121,8 +133,8 @@ Prefer the standard library and small code written here over a dependency that d
   - `internal/web/ceremony` keeps a passkey ceremony's session between its start and the browser's answer. `authn` and the My account page use it.
   - `internal/web/live` keeps each server's latest sample for the API and the pages. It feeds the event stream and derives who controls each server's fans.
   - `internal/web/rest` serves the JSON API under `/api/v1`. It holds the interfaces it consumes.
-  - `internal/web/pages` wires the pages together and mounts their routes. Each page has its own subpackage that mirrors its `ui` package. A page package holds its handlers and the interfaces it consumes. `frame` builds the shell every page shares and says who controls each server's fans. `widgets` turns dashboard widgets into views for the Overview and a server's history. `credentials` turns logins and API tokens into table rows for My account and the user pages. `fleet` serves the Servers page. `stream` serves the live updates. `pagetest` serves a page in tests.
-  - `internal/web/assets` embeds the static files and serves them under content-hashed names. It also serves each theme's stylesheet under a link that names its version.
+  - `internal/web/pages` wires the pages together and mounts their routes. Each page has its own subpackage that mirrors its `ui` package. A page package holds its handlers and the interfaces it consumes. `frame` builds the shell every page shares and says who controls each server's fans. It lists every server, running or stopped, and decides how urgently each needs attention. The Servers page's **Needs attention** tab and the tab's icon both use that decision. `widgets` turns dashboard widgets into views for the Overview and a server's history. `credentials` turns logins and API tokens into table rows for My account and the user pages. `fleet` serves the Servers page. `stream` serves the live updates. `pagetest` serves a page in tests.
+  - `internal/web/assets` embeds the static files and serves them under content-hashed names. It points each url() in a stylesheet at the hashed name of the file it names. It also serves each theme's stylesheet under a link that names its version.
   - `internal/web/ui` holds the components several pages share. Each page has its own subpackage. `layout` draws the frame around every page. The request's context carries the theme stylesheets it links. `overview` draws the Overview. `fleet` draws the Servers page. `server` draws a server's page. `account` draws My account. `users` draws the admin's Users pages. `audit` draws the Audit log. `status` draws the Status page. `settings` draws the Settings pages. `chart` draws SVG charts. `uitest` renders components in tests. None of them reads a service. A file whose locals share a page package's name aliases it as `<name>UI` such as `serverUI`. A test that needs another package's mocks beside its own aliases them as `<name>Mocks`.
 - `internal/client` calls a running gpsu's JSON API for the command-line commands. Each command's use case lives in `internal/client/<name>` such as `internal/client/status`. How its result renders lives there too. A file that also needs a server-side package of the same name aliases the client package as `<name>Client`. `internal/client/credentials` keeps the command line's sign-in and refreshes its tokens.
 - `tools/docgen` writes the CLI reference from `cmd.DocRoot`. It is part of the main module. Its templates are embedded.

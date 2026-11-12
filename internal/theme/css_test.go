@@ -20,8 +20,8 @@ func TestCSS(t *testing.T) {
 	resolved := gpsu.Resolve()
 	sheet := string(resolved.CSS())
 
-	assert.True(t, strings.HasPrefix(sheet, ":root {\n  --gpsu-bg: #0B0F17;\n"))
-	assert.Contains(t, sheet, "  --gpsu-series-power: #F472B6;\n\n  color-scheme: dark;\n}\n")
+	assert.True(t, strings.HasPrefix(sheet, ":root {\n  --gpsu-bg: #0A0A0A;\n"))
+	assert.Contains(t, sheet, "  --gpsu-series-power: #F5A742;\n\n  color-scheme: dark;\n}\n")
 	assert.Equal(t, len(tokens), strings.Count(sheet, "--gpsu-"))
 	assert.NotContains(t, sheet, "gpsu Dark")
 

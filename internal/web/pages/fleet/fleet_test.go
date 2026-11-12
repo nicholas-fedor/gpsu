@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
-	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
@@ -55,18 +55,21 @@ func TestShow(t *testing.T) {
 
 // TestShowStopped covers a server whose fan control didn't start. The page
 // lists it from the server list with why it stopped. Needs attention counts
-// it. The kinds of fan control don't.
+// it. The kinds of fan control don't. The tab's icon carries the critical
+// mark.
 func TestShowStopped(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
-	servers := mocks.NewMockServers(t)
+	servers := mocks.NewMockInventory(t)
 	servers.EXPECT().List(mock.Anything).Return([]inventory.Server{
 		{Settings: config.Server{Name: "r640-nas"}, Problem: "Its template doesn't exist.", Running: false},
 		{Settings: config.Server{Name: pagetest.Server}, Running: true},
 	}, nil)
 
-	New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Register(h.Router())
+	h.UseInventory(servers)
+
+	New(Deps{Frame: h.Frame, Live: h.Hub}).Register(h.Router())
 
 	reply := h.Get(t, "/servers?filter=attention")
 	require.Equal(t, http.StatusOK, reply.Status)
@@ -77,6 +80,7 @@ func TestShowStopped(t *testing.T) {
 	assert.Regexp(t, uitest.ShownTab("Needs attention", 1), reply.Body)
 	assert.Regexp(t, uitest.Tab("All", 2), reply.Body)
 	assert.Regexp(t, uitest.Tab("Curve", 1), reply.Body)
+	assert.Contains(t, reply.Body, `href="/static/favicon-critical.`)
 }
 
 // TestShowListFails covers a server list that can't be read.
@@ -84,10 +88,12 @@ func TestShowListFails(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
-	servers := mocks.NewMockServers(t)
+	servers := mocks.NewMockInventory(t)
 	servers.EXPECT().List(mock.Anything).Return(nil, errors.New("database gone"))
 
-	New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Register(h.Router())
+	h.UseInventory(servers)
+
+	New(Deps{Frame: h.Frame, Live: h.Hub}).Register(h.Router())
 
 	assert.Equal(t, http.StatusInternalServerError, h.Get(t, "/servers").Status)
 }
@@ -106,10 +112,12 @@ func TestSummary(t *testing.T) {
 		stored = append(stored, inventory.Server{Settings: config.Server{Name: name}, Problem: "Stopped.", Running: false})
 	}
 
-	servers := mocks.NewMockServers(t)
+	servers := mocks.NewMockInventory(t)
 	servers.EXPECT().List(mock.Anything).Return(stored, nil)
 
-	summary, err := New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
+	h.UseInventory(servers)
+
+	summary, err := New(Deps{Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
 	require.NoError(t, err)
 
 	assert.Equal(t, 7, summary.Total)
@@ -125,10 +133,12 @@ func TestSummaryFails(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
-	servers := mocks.NewMockServers(t)
+	servers := mocks.NewMockInventory(t)
 	servers.EXPECT().List(mock.Anything).Return(nil, errors.New("database gone"))
 
-	_, err := New(Deps{Servers: servers, Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
+	h.UseInventory(servers)
+
+	_, err := New(Deps{Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
 	require.Error(t, err)
 }
 

@@ -4,141 +4,168 @@
  * .templ files. The tokens below are gpsu Light and gpsu Dark. They sit in a
  * cascade layer. A theme's own stylesheet sets the same tokens outside any
  * layer. Its colors therefore win once it loads. data-theme picks light or
- * dark. A page without it follows the device.
+ * dark. A page without it follows the device. Every theme shares the shapes
+ * and type below: square corners, no shadows, and IBM Plex Mono. gpsu serves
+ * the font itself. Each url() names a font file, and the asset server points
+ * it at the file's hashed path.
  */
 
 @import "tailwindcss" source(none);
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("IBMPlexMono-Light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("IBMPlexMono-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("IBMPlexMono-Medium.woff2") format("woff2");
+}
 
 @source "../**/*.templ";
 @source "../**/*.go";
 
 @layer base {
   :root {
-    --gpsu-bg: #F5F6F8;
-    --gpsu-surface: #FFFFFF;
-    --gpsu-surface-muted: #EEF1F4;
-    --gpsu-border: #DDE2E8;
-    --gpsu-border-strong: #878E97;
-    --gpsu-text: #141922;
-    --gpsu-text-muted: #576170;
-    --gpsu-text-subtle: #666E7B;
-    --gpsu-accent: #0E7490;
-    --gpsu-accent-text: #0E7490;
-    --gpsu-accent-hover: #155E75;
-    --gpsu-accent-soft: #E0F2F6;
-    --gpsu-on-accent: #FFFFFF;
-    --gpsu-knob: #FFFFFF;
-    --gpsu-ok: #15803D;
-    --gpsu-ok-soft: #DCFCE7;
-    --gpsu-ok-text: #15803D;
-    --gpsu-warn: #B45309;
-    --gpsu-warn-soft: #FEF3C7;
-    --gpsu-warn-text: #78350F;
-    --gpsu-critical: #B91C1C;
-    --gpsu-critical-soft: #FEE2E2;
-    --gpsu-critical-text: #7F1D1D;
+    --gpsu-bg: #ECECE8;
+    --gpsu-surface: #F7F7F4;
+    --gpsu-surface-muted: #EFEFEB;
+    --gpsu-border: #C4C4BE;
+    --gpsu-border-strong: #7A7A74;
+    --gpsu-text: #111111;
+    --gpsu-text-muted: #55554F;
+    --gpsu-text-subtle: #63635D;
+    --gpsu-accent: #111111;
+    --gpsu-accent-text: #111111;
+    --gpsu-accent-hover: #333333;
+    --gpsu-accent-soft: #E4E4DF;
+    --gpsu-on-accent: #F7F7F4;
+    --gpsu-knob: #F7F7F4;
+    --gpsu-ok: #00736A;
+    --gpsu-ok-soft: #DDEDEA;
+    --gpsu-ok-text: #00665E;
+    --gpsu-warn: #8A6400;
+    --gpsu-warn-soft: #F1EAD6;
+    --gpsu-warn-text: #755500;
+    --gpsu-critical: #C8321F;
+    --gpsu-critical-soft: #F5E1DD;
+    --gpsu-critical-text: #A82816;
     --gpsu-on-critical: #FFFFFF;
-    --gpsu-info: #1D4ED8;
-    --gpsu-info-soft: #DBEAFE;
-    --gpsu-info-text: #1E3A8A;
-    --gpsu-nav-bg: #0F172A;
-    --gpsu-nav-text: #CBD5E1;
-    --gpsu-nav-active: #1E293B;
-    --gpsu-nav-text-strong: #FFFFFF;
-    --gpsu-nav-text-muted: #94A3B8;
-    --gpsu-series-cpu1: #0E7490;
-    --gpsu-series-cpu2: #7C3AED;
-    --gpsu-series-inlet: #15803D;
-    --gpsu-series-exhaust: #C2410C;
-    --gpsu-series-fan: #64748B;
-    --gpsu-series-power: #DB2777;
+    --gpsu-info: #111111;
+    --gpsu-info-soft: #E4E4DF;
+    --gpsu-info-text: #111111;
+    --gpsu-nav-bg: #ECECE8;
+    --gpsu-nav-text: #55554F;
+    --gpsu-nav-active: #E2E2DD;
+    --gpsu-nav-text-strong: #111111;
+    --gpsu-nav-text-muted: #5E5E58;
+    --gpsu-series-cpu1: #1F66C9;
+    --gpsu-series-cpu2: #7246D0;
+    --gpsu-series-inlet: #3D7F1A;
+    --gpsu-series-exhaust: #B8327F;
+    --gpsu-series-fan: #00736A;
+    --gpsu-series-power: #A65D00;
 
     color-scheme: light;
   }
 
   :root[data-theme="dark"] {
-    --gpsu-bg: #0B0F17;
-    --gpsu-surface: #121826;
-    --gpsu-surface-muted: #1A2232;
-    --gpsu-border: #263042;
-    --gpsu-border-strong: #5B667A;
-    --gpsu-text: #E6EAF0;
-    --gpsu-text-muted: #9AA6B8;
-    --gpsu-text-subtle: #7F8A9B;
-    --gpsu-accent: #2BB3D1;
-    --gpsu-accent-text: #2BB3D1;
-    --gpsu-accent-hover: #4CC4DF;
-    --gpsu-accent-soft: #0D3440;
-    --gpsu-on-accent: #04161C;
-    --gpsu-knob: #0B0F17;
-    --gpsu-ok: #34D399;
-    --gpsu-ok-soft: #0F2E24;
-    --gpsu-ok-text: #34D399;
-    --gpsu-warn: #F5A524;
-    --gpsu-warn-soft: #33250B;
-    --gpsu-warn-text: #FDE68A;
-    --gpsu-critical: #F87171;
-    --gpsu-critical-soft: #3A1518;
-    --gpsu-critical-text: #FECACA;
+    --gpsu-bg: #0A0A0A;
+    --gpsu-surface: #111111;
+    --gpsu-surface-muted: #181818;
+    --gpsu-border: #333333;
+    --gpsu-border-strong: #6B6B6B;
+    --gpsu-text: #E8E8E8;
+    --gpsu-text-muted: #9C9C9C;
+    --gpsu-text-subtle: #8A8A8A;
+    --gpsu-accent: #E8E8E8;
+    --gpsu-accent-text: #E8E8E8;
+    --gpsu-accent-hover: #FFFFFF;
+    --gpsu-accent-soft: #1F1F1F;
+    --gpsu-on-accent: #0A0A0A;
+    --gpsu-knob: #0A0A0A;
+    --gpsu-ok: #3FD0C0;
+    --gpsu-ok-soft: #0E2623;
+    --gpsu-ok-text: #3FD0C0;
+    --gpsu-warn: #F2C94C;
+    --gpsu-warn-soft: #2A2410;
+    --gpsu-warn-text: #F2C94C;
+    --gpsu-critical: #FF6B5A;
+    --gpsu-critical-soft: #2A1412;
+    --gpsu-critical-text: #FF8A7C;
     --gpsu-on-critical: #1F0A0A;
-    --gpsu-info: #60A5FA;
-    --gpsu-info-soft: #12284A;
-    --gpsu-info-text: #BFDBFE;
-    --gpsu-nav-bg: #080B12;
-    --gpsu-nav-text: #CBD5E1;
-    --gpsu-nav-active: #1A2232;
-    --gpsu-nav-text-strong: #FFFFFF;
-    --gpsu-nav-text-muted: #7F8A9B;
-    --gpsu-series-cpu1: #22D3EE;
-    --gpsu-series-cpu2: #A78BFA;
-    --gpsu-series-inlet: #4ADE80;
-    --gpsu-series-exhaust: #FB923C;
-    --gpsu-series-fan: #94A3B8;
-    --gpsu-series-power: #F472B6;
+    --gpsu-info: #E8E8E8;
+    --gpsu-info-soft: #1F1F1F;
+    --gpsu-info-text: #E8E8E8;
+    --gpsu-nav-bg: #0A0A0A;
+    --gpsu-nav-text: #9C9C9C;
+    --gpsu-nav-active: #181818;
+    --gpsu-nav-text-strong: #E8E8E8;
+    --gpsu-nav-text-muted: #8A8A8A;
+    --gpsu-series-cpu1: #6FB1FF;
+    --gpsu-series-cpu2: #B49CFF;
+    --gpsu-series-inlet: #9BD86A;
+    --gpsu-series-exhaust: #F07FC0;
+    --gpsu-series-fan: #3FD0C0;
+    --gpsu-series-power: #F5A742;
 
     color-scheme: dark;
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) {
-      --gpsu-bg: #0B0F17;
-      --gpsu-surface: #121826;
-      --gpsu-surface-muted: #1A2232;
-      --gpsu-border: #263042;
-      --gpsu-border-strong: #5B667A;
-      --gpsu-text: #E6EAF0;
-      --gpsu-text-muted: #9AA6B8;
-      --gpsu-text-subtle: #7F8A9B;
-      --gpsu-accent: #2BB3D1;
-      --gpsu-accent-text: #2BB3D1;
-      --gpsu-accent-hover: #4CC4DF;
-      --gpsu-accent-soft: #0D3440;
-      --gpsu-on-accent: #04161C;
-      --gpsu-knob: #0B0F17;
-      --gpsu-ok: #34D399;
-      --gpsu-ok-soft: #0F2E24;
-      --gpsu-ok-text: #34D399;
-      --gpsu-warn: #F5A524;
-      --gpsu-warn-soft: #33250B;
-      --gpsu-warn-text: #FDE68A;
-      --gpsu-critical: #F87171;
-      --gpsu-critical-soft: #3A1518;
-      --gpsu-critical-text: #FECACA;
+      --gpsu-bg: #0A0A0A;
+      --gpsu-surface: #111111;
+      --gpsu-surface-muted: #181818;
+      --gpsu-border: #333333;
+      --gpsu-border-strong: #6B6B6B;
+      --gpsu-text: #E8E8E8;
+      --gpsu-text-muted: #9C9C9C;
+      --gpsu-text-subtle: #8A8A8A;
+      --gpsu-accent: #E8E8E8;
+      --gpsu-accent-text: #E8E8E8;
+      --gpsu-accent-hover: #FFFFFF;
+      --gpsu-accent-soft: #1F1F1F;
+      --gpsu-on-accent: #0A0A0A;
+      --gpsu-knob: #0A0A0A;
+      --gpsu-ok: #3FD0C0;
+      --gpsu-ok-soft: #0E2623;
+      --gpsu-ok-text: #3FD0C0;
+      --gpsu-warn: #F2C94C;
+      --gpsu-warn-soft: #2A2410;
+      --gpsu-warn-text: #F2C94C;
+      --gpsu-critical: #FF6B5A;
+      --gpsu-critical-soft: #2A1412;
+      --gpsu-critical-text: #FF8A7C;
       --gpsu-on-critical: #1F0A0A;
-      --gpsu-info: #60A5FA;
-      --gpsu-info-soft: #12284A;
-      --gpsu-info-text: #BFDBFE;
-      --gpsu-nav-bg: #080B12;
-      --gpsu-nav-text: #CBD5E1;
-      --gpsu-nav-active: #1A2232;
-      --gpsu-nav-text-strong: #FFFFFF;
-      --gpsu-nav-text-muted: #7F8A9B;
-      --gpsu-series-cpu1: #22D3EE;
-      --gpsu-series-cpu2: #A78BFA;
-      --gpsu-series-inlet: #4ADE80;
-      --gpsu-series-exhaust: #FB923C;
-      --gpsu-series-fan: #94A3B8;
-      --gpsu-series-power: #F472B6;
+      --gpsu-info: #E8E8E8;
+      --gpsu-info-soft: #1F1F1F;
+      --gpsu-info-text: #E8E8E8;
+      --gpsu-nav-bg: #0A0A0A;
+      --gpsu-nav-text: #9C9C9C;
+      --gpsu-nav-active: #181818;
+      --gpsu-nav-text-strong: #E8E8E8;
+      --gpsu-nav-text-muted: #8A8A8A;
+      --gpsu-series-cpu1: #6FB1FF;
+      --gpsu-series-cpu2: #B49CFF;
+      --gpsu-series-inlet: #9BD86A;
+      --gpsu-series-exhaust: #F07FC0;
+      --gpsu-series-fan: #3FD0C0;
+      --gpsu-series-power: #F5A742;
 
       color-scheme: dark;
     }
@@ -185,14 +212,66 @@
   --color-series-fan: var(--gpsu-series-fan);
   --color-series-power: var(--gpsu-series-power);
 
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 }
 
+/* Square corners and no shadows. Clearing the namespaces leaves no rounded
+   or shadow utility to build. The type scale runs from 11 px labels to 44 px
+   readings. Tracking spaces uppercase labels apart. */
+@theme {
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.75rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.8125rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.75rem;
+  --text-3xl--line-height: 1;
+
+  --tracking-wide: 0.04em;
+  --tracking-wider: 0.1em;
+  --tracking-widest: 0.14em;
+}
+
 @layer base {
+  /* The page sits on a grid of faint dots 48 px apart. Panels cover it. */
   body {
     background-color: var(--gpsu-bg);
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--gpsu-border) 85%, var(--gpsu-bg)) 0.75px,
+      transparent 1.25px
+    );
+    background-size: 48px 48px;
     color: var(--gpsu-text);
+  }
+
+  /* Each page numbers its panel titles 01, 02, and on in page order. */
+  main {
+    counter-reset: panel;
+  }
+
+  /* Buttons and table headings are labels. They read in capitals. */
+  button,
+  th {
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+  }
+
+  th {
+    font-weight: 400;
   }
 
   /* htmx's request indicator, kept here rather than injected by htmx. */
@@ -209,8 +288,28 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--gpsu-accent);
+    outline: 1px solid var(--gpsu-text);
     outline-offset: 2px;
+  }
+
+  /* Check boxes and radio buttons are small squares. A checked one fills
+     with the text color inside its outline. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 1px solid var(--gpsu-border-strong);
+    background-color: transparent;
+    background-clip: content-box;
+    padding: 2px;
+  }
+
+  input[type="checkbox"]:checked,
+  input[type="radio"]:checked {
+    border-color: var(--gpsu-text);
+    background-color: var(--gpsu-text);
   }
 }
 
@@ -227,4 +326,141 @@
     inset: 0;
     margin: auto;
   }
+}
+
+/* A page's title. */
+@utility page-title {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: 300;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* A panel: a bordered surface with a small triangle in its top right
+   corner. */
+@utility frame {
+  position: relative;
+  border: 1px solid var(--gpsu-border);
+  background-color: var(--gpsu-surface);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    border-top: 8px solid var(--gpsu-text);
+    border-left: 8px solid transparent;
+    pointer-events: none;
+  }
+}
+
+/* A panel's title. A boxed two-digit number comes first. Screen readers skip
+   the number. */
+@utility panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  counter-increment: panel;
+
+  &::before {
+    content: counter(panel, decimal-leading-zero) / "";
+    border: 1px solid var(--gpsu-text);
+    padding: 0 0.375rem;
+    line-height: 1.5;
+  }
+}
+
+/* Hatching for a stretch the fans ramped ahead of load, in the fan color at
+   45 degrees. */
+@utility hatch-ramp {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--gpsu-series-fan) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+/* Hatching for a stretch the iDRAC ran the fans, in the warning color at 135
+   degrees. */
+@utility hatch-idrac {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--gpsu-warn) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+/* A button outlined in the text color. Size comes from spacing utilities. */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--gpsu-text);
+  color: var(--gpsu-text);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--gpsu-surface-muted);
+  }
+}
+
+/* The page's main action: a solid block in the accent. */
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--gpsu-accent);
+  background-color: var(--gpsu-accent);
+  color: var(--gpsu-on-accent);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--gpsu-accent-hover);
+    background-color: var(--gpsu-accent-hover);
+  }
+}
+
+/* A destructive action or a handoff, outlined in the critical color. */
+@utility btn-critical {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--gpsu-critical);
+  color: var(--gpsu-critical-text);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--gpsu-critical-soft);
+  }
+}
+
+/* The confirming button of a dialog that destroys or hands off: a solid
+   block in the critical color. Only a confirmation uses it. */
+@utility btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--gpsu-critical);
+  background-color: var(--gpsu-critical);
+  color: var(--gpsu-on-critical);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
 }

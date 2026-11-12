@@ -49,7 +49,7 @@ func Code(page *CodePage) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-semibold\">Enter your code</h1>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"page-title\">Enter your code</h1>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -95,14 +95,14 @@ func Code(page *CodePage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if page.Error != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p role=\"alert\" class=\"rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p role=\"alert\" class=\"border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var5 string
 				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(page.Error)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 19, Col: 98}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 19, Col: 131}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 				if templ_7745c5c3_Err != nil {
@@ -118,7 +118,7 @@ func Code(page *CodePage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if page.Wait != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p role=\"alert\" class=\"rounded-lg bg-warn-soft px-3 py-2.5 text-warn-text\">Too many failed sign-ins for this username. Try again in ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p role=\"alert\" class=\"border border-border border-l-3 border-l-warn bg-surface px-3 py-2.5 text-warn-text\">Too many failed sign-ins for this username. Try again in ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -162,7 +162,7 @@ func Code(page *CodePage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\"> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Code</span> <input type=\"text\" name=\"code\" required maxlength=\"32\" placeholder=\"123456\" autocomplete=\"one-time-code\" autocapitalize=\"characters\" spellcheck=\"false\" autofocus class=\"rounded-md border border-border-strong bg-surface px-3 py-2 font-mono\"></label> <button type=\"submit\" class=\"rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Verify</button></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\"> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Code</span> <input type=\"text\" name=\"code\" required maxlength=\"32\" placeholder=\"123456\" autocomplete=\"one-time-code\" autocapitalize=\"characters\" spellcheck=\"false\" autofocus class=\"border border-border-strong bg-surface px-3 py-2 font-mono\"></label> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Verify</button></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -183,7 +183,7 @@ func Code(page *CodePage) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button type=\"submit\" class=\"rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted\">Use a passkey</button>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button type=\"submit\" class=\"btn h-11 px-4\">Use a passkey</button>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -271,14 +271,14 @@ func AddApp(page *AddAppPage) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<h1 class=\"text-xl font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<h1 class=\"page-title\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(page.Title())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 64, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 64, Col: 39}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 			if templ_7745c5c3_Err != nil {
@@ -289,14 +289,14 @@ func AddApp(page *AddAppPage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if page.Error != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<p role=\"alert\" class=\"rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<p role=\"alert\" class=\"border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var14 string
 				templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(page.Error)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 67, Col: 98}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/factor.templ`, Line: 67, Col: 131}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 				if templ_7745c5c3_Err != nil {
@@ -349,7 +349,7 @@ func AddApp(page *AddAppPage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Code from the app</span> <input type=\"text\" name=\"code\" required maxlength=\"7\" inputmode=\"numeric\" placeholder=\"123456\" autocomplete=\"one-time-code\" autofocus class=\"rounded-md border border-border-strong bg-surface px-3 py-2 font-mono\"></label> <button type=\"submit\" class=\"rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Add app</button></form><p class=\"text-xs text-text-subtle\">You'll get recovery codes next. Keep them somewhere safe.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Code from the app</span> <input type=\"text\" name=\"code\" required maxlength=\"7\" inputmode=\"numeric\" placeholder=\"123456\" autocomplete=\"one-time-code\" autofocus class=\"border border-border-strong bg-surface px-3 py-2 font-mono\"></label> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Add app</button></form><p class=\"text-xs text-text-subtle\">You'll get recovery codes next. Keep them somewhere safe.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -370,7 +370,7 @@ func AddApp(page *AddAppPage) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Passkey name</span> <input type=\"text\" name=\"name\" required maxlength=\"64\" placeholder=\"Laptop\" autocomplete=\"off\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"></label> <button type=\"submit\" class=\"rounded-md border border-border-strong px-3.5 py-2 font-semibold hover:bg-surface-muted\">Add a passkey instead</button>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Passkey name</span> <input type=\"text\" name=\"name\" required maxlength=\"64\" placeholder=\"Laptop\" autocomplete=\"off\" class=\"border border-border-strong bg-surface px-3 py-2\"></label> <button type=\"submit\" class=\"btn h-11 px-4\">Add a passkey instead</button>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -442,7 +442,7 @@ func SaveCodes(page *SaveCodesPage) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<h1 class=\"text-xl font-semibold\">Save your recovery codes</h1><p class=\"text-text-muted\">Each code signs you in once if you lose your app. gpsu won't show them again.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<h1 class=\"page-title\">Save your recovery codes</h1><p class=\"text-text-muted\">Each code signs you in once if you lose your app. gpsu won't show them again.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -476,7 +476,7 @@ func SaveCodes(page *SaveCodesPage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"> <button type=\"submit\" class=\"rounded-md bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Continue</button></form><p class=\"text-xs text-text-subtle\">Make new codes at any time on My account.</p><span class=\"self-center font-mono text-xs text-text-subtle\">gpsu ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Continue</button></form><p class=\"text-xs text-text-subtle\">Make new codes at any time on My account.</p><span class=\"self-center font-mono text-xs text-text-subtle\">gpsu ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

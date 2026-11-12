@@ -22,15 +22,15 @@ templ ThemesPage(view Themes) {
 	if view.Import != nil {
 		@importTheme(*view.Import, view.CSRFToken)
 	}
-	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 frame px-4 py-3">
 		<div class="flex flex-col gap-0.5">
-			<p class="font-semibold">Users can choose their own light and dark themes in My account. These defaults apply until they do.</p>
+			<p class="font-medium">Users can choose their own light and dark themes in My account. These defaults apply until they do.</p>
 			<p class="flex items-center gap-1.5 text-xs text-text-muted">
 				{ view.Summary }
 				@ui.InfoTip("fixed-tip", "gpsu adjusts colors that fail WCAG 2.2 contrast. The count shows how many it adjusted. Colors you set by hand are never adjusted.")
 			</p>
 		</div>
-		<a href="/settings/themes?import=1" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Import theme</a>
+		<a href="/settings/themes?import=1" class="btn-primary h-11 px-4">Import theme</a>
 	</div>
 	<div class="flex flex-col gap-6">
 		@themeDefaults(view.Defaults, view.CSRFToken)
@@ -40,14 +40,14 @@ templ ThemesPage(view Themes) {
 
 // themeList draws every theme with what may be done with it.
 templ themeList(view Themes) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="themes-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="themes-title">
 		<div>
-			<h2 id="themes-title" class="text-base font-semibold">Themes</h2>
+			<h2 id="themes-title" class="panel-title">Themes</h2>
 			<p class="text-text-muted">Light and dark themes users can pick</p>
 		</div>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
-				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Theme</th>
 						<th class="px-3 py-2">Colors</th>
@@ -75,21 +75,21 @@ templ themeList(view Themes) {
 							<td class="whitespace-nowrap px-3 py-2">
 								{ row.Source }
 								if row.Fixed != "" {
-									<span class={ "ml-1.5 rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn) }>{ row.Fixed }</span>
+									<span class={ "ml-1.5 ", ui.BadgeClass(ui.ToneWarn) }>{ row.Fixed }</span>
 								}
 							</td>
 							<td class="px-3 py-2">
 								<span class="flex justify-end gap-2">
 									if !row.Builtin {
-										<a href={ templ.SafeURL("/settings/themes/" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit</a>
+										<a href={ templ.SafeURL("/settings/themes/" + row.ID) } class="btn h-8 px-2.5 text-xs">Edit</a>
 									}
 									<form method="post" action={ templ.SafeURL("/settings/themes/" + row.ID + "/duplicate") }>
 										<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-										<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Duplicate</button>
+										<button type="submit" class="btn h-8 px-2.5 text-xs">Duplicate</button>
 									</form>
-									<a href={ templ.SafeURL("/settings/themes/" + row.ID + "/export") } download class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Export</a>
+									<a href={ templ.SafeURL("/settings/themes/" + row.ID + "/export") } download class="btn h-8 px-2.5 text-xs">Export</a>
 									if !row.Builtin {
-										<a href={ templ.SafeURL("/settings/themes?delete=" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Delete</a>
+										<a href={ templ.SafeURL("/settings/themes?delete=" + row.ID) } class="btn h-8 px-2.5 text-xs">Delete</a>
 									}
 								</span>
 							</td>
@@ -105,7 +105,7 @@ templ themeList(view Themes) {
 templ swatches(colors []string) {
 	<svg width={ strconv.Itoa(len(colors)*17) } height="14" viewBox={ "0 0 " + strconv.Itoa(len(colors)*17) + " 14" } aria-hidden="true">
 		for i, hex := range colors {
-			<rect x={ strconv.Itoa(i*17) + ".5" } y="0.5" width="13" height="13" rx="3" fill={ hex } class="stroke-border-strong"></rect>
+			<rect x={ strconv.Itoa(i*17) + ".5" } y="0.5" width="13" height="13" fill={ hex } class="stroke-border-strong"></rect>
 		}
 	</svg>
 }
@@ -115,10 +115,10 @@ templ creditTip(id string, credit ThemeCredit) {
 	<button
 		type="button"
 		popovertarget={ id }
-		class="inline-flex size-4 items-center justify-center rounded-full border border-border-strong text-[10px] leading-none text-text-muted hover:text-text"
+		class="inline-flex size-4 items-center justify-center border border-border-strong text-[10px] leading-none tracking-normal text-text-muted normal-case hover:text-text"
 		aria-label="Credit and license"
 	>i</button>
-	<div id={ id } popover class="tip max-w-sm rounded-lg border border-border bg-surface p-3 text-sm font-normal text-text shadow-lg">
+	<div id={ id } popover class="tip max-w-sm frame p-3 text-sm font-normal text-text">
 		<p>{ credit.Line }</p>
 		<p class="text-text-muted">{ credit.Copyright }</p>
 		if credit.URL != "" {
@@ -129,24 +129,24 @@ templ creditTip(id string, credit ThemeCredit) {
 
 // themeDefaults is the form that sets the site's default themes.
 templ themeDefaults(form ThemeDefaults, csrf string) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="defaults-title">
-		<h2 id="defaults-title" class="text-base font-semibold">Defaults</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="defaults-title">
+		<h2 id="defaults-title" class="panel-title">Defaults</h2>
 		<form method="post" action="/settings/themes/defaults" class="flex flex-wrap items-end gap-4">
 			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 			<fieldset class="flex flex-col gap-1.5">
-				<legend class="mb-1.5 text-xs font-medium text-text-muted">Mode</legend>
-				<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+				<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Mode</legend>
+				<div class="inline-flex self-start border border-border-strong">
 					for _, option := range modeOptions {
 						<label class="cursor-pointer">
 							<input type="radio" name="mode" value={ option.Value } checked?={ option.Value == form.Mode } class="peer sr-only"/>
-							<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+							<span class="block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ option.Label }</span>
 						</label>
 					}
 				</div>
 			</fieldset>
 			@themeSelect("light", "Light theme", form.LightOptions, form.Light)
 			@themeSelect("dark", "Dark theme", form.DarkOptions, form.Dark)
-			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save</button>
+			<button type="submit" class="btn-primary h-11 px-4">Save</button>
 		</form>
 	</section>
 }
@@ -154,8 +154,8 @@ templ themeDefaults(form ThemeDefaults, csrf string) {
 // themeSelect draws a labeled select of themes.
 templ themeSelect(name, label string, options []Option, chosen string) {
 	<label class="flex min-w-56 flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ label }</span>
-		<select name={ name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+		<span class="text-xs tracking-wider text-text-muted uppercase">{ label }</span>
+		<select name={ name } class="border border-border-strong bg-surface px-3 py-2">
 			for _, option := range options {
 				<option value={ option.Value } selected?={ option.Value == chosen }>{ option.Label }</option>
 			}
@@ -171,14 +171,14 @@ templ deleteTheme(id, name, csrf string) {
 			aria-modal="true"
 			aria-labelledby="delete-title"
 			aria-describedby="delete-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="delete-title" class="text-lg font-semibold">Delete { name }?</h2>
+			<h2 id="delete-title" class="text-base font-medium">Delete { name }?</h2>
 			<p id="delete-detail" class="text-text-muted">Users who picked it get the site's default theme.</p>
 			<form method="post" action={ templ.SafeURL("/settings/themes/" + id + "/delete") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
-				<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Delete</button>
+				<a href="/settings/themes" class="btn h-11 px-4">Cancel</a>
+				<button type="submit" class="btn-danger h-11 px-4">Delete</button>
 			</form>
 		</section>
 	</div>
@@ -191,18 +191,18 @@ templ importTheme(dialog ThemeImport, csrf string) {
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="import-title"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="import-title" class="text-lg font-semibold">Import a theme</h2>
+			<h2 id="import-title" class="text-base font-medium">Import a theme</h2>
 			if dialog.Error != "" {
-				<p class="rounded-lg bg-critical-soft px-3 py-2.5 text-critical-text" role="alert">{ dialog.Error }</p>
+				<p class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2.5 text-critical-text" role="alert">{ dialog.Error }</p>
 			}
 			if dialog.Document == "" {
 				<form method="post" action="/settings/themes/import" enctype="multipart/form-data" class="flex flex-col gap-4">
 					<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">File</span>
-						<input type="file" name="file" required class="text-sm text-text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-muted"/>
+						<span class="text-xs tracking-wider text-text-muted uppercase">File</span>
+						<input type="file" name="file" required class="text-sm text-text-muted file:mr-2 file:cursor-pointer file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-text hover:file:bg-surface-muted"/>
 					</label>
 					<p class="text-text-muted">gpsu reads these files:</p>
 					<ul class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs">
@@ -218,8 +218,8 @@ templ importTheme(dialog ThemeImport, csrf string) {
 						<li>theme file</li>
 					</ul>
 					<div class="flex justify-end gap-3">
-						<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-						<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Read file</button>
+						<a href="/settings/themes" class="btn h-11 px-4">Cancel</a>
+						<button type="submit" class="btn-primary h-11 px-4">Read file</button>
 					</div>
 				</form>
 			} else {
@@ -228,24 +228,24 @@ templ importTheme(dialog ThemeImport, csrf string) {
 					<input type="hidden" name="document" value={ dialog.Document }/>
 					@swatches(dialog.Swatches)
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">Name</span>
-						<input type="text" name="name" value={ dialog.Name } required maxlength="64" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+						<span class="text-xs tracking-wider text-text-muted uppercase">Name</span>
+						<input type="text" name="name" value={ dialog.Name } required maxlength="64" class="border border-border-strong bg-surface px-3 py-2"/>
 					</label>
 					<fieldset class="flex flex-col gap-1.5">
-						<legend class="mb-1.5 text-xs font-medium text-text-muted">Kind</legend>
-						<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+						<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Kind</legend>
+						<div class="inline-flex self-start border border-border-strong">
 							for _, option := range kindOptions {
 								<label class="cursor-pointer">
 									<input type="radio" name="kind" value={ option.Value } checked?={ option.Value == dialog.Kind } class="peer sr-only"/>
-									<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+									<span class="block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ option.Label }</span>
 								</label>
 							}
 						</div>
 					</fieldset>
-					<p class="rounded-lg bg-info-soft px-3 py-2.5 text-info-text" role="status">{ dialog.Notice }</p>
+					<p class="border border-border border-l-3 border-l-info bg-surface px-3 py-2.5 text-info-text" role="status">{ dialog.Notice }</p>
 					<div class="flex justify-end gap-3">
-						<a href="/settings/themes" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-						<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Import</button>
+						<a href="/settings/themes" class="btn h-11 px-4">Cancel</a>
+						<button type="submit" class="btn-primary h-11 px-4">Import</button>
 					</div>
 				</form>
 			}

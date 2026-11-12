@@ -42,7 +42,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3\" aria-labelledby=\"fleet-title\"><div class=\"flex min-w-0 flex-1 flex-wrap items-center gap-3\"><h2 id=\"fleet-title\" class=\"font-semibold\">Fan control</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"mb-5 flex flex-wrap items-center justify-between gap-3 frame py-1.5 pr-1.5 pl-4\" aria-labelledby=\"fleet-title\"><div class=\"flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2\"><h2 id=\"fleet-title\" class=\"text-xs tracking-widest text-text-muted uppercase\">Fan control</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -66,14 +66,14 @@ func fleet(view Fleet, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"flex items-center gap-1.5 hover:underline\"><span class=\"text-text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"flex items-center gap-2.5 hover:underline\"><span class=\"whitespace-nowrap\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(server.Server)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/fleet.templ`, Line: 24, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/fleet.templ`, Line: 24, Col: 52}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -110,7 +110,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if view.HandAll != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" popovertarget=\"hand-all\" class=\"rounded-md border border-critical px-3 py-1.5 text-xs font-semibold text-critical-text hover:bg-critical-soft\">Hand off all to iDRAC</button><div id=\"hand-all\" popover role=\"alertdialog\" aria-labelledby=\"hand-all-title\" class=\"m-auto w-full max-w-md rounded-xl border border-border bg-surface p-6 text-text shadow-xl backdrop:bg-black/50\"><form method=\"post\" action=\"/servers/hand-all\" class=\"flex flex-col gap-4\"><input type=\"hidden\" name=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" popovertarget=\"hand-all\" class=\"btn-critical h-11 px-4\">Hand off all to iDRAC</button><div id=\"hand-all\" popover role=\"alertdialog\" aria-labelledby=\"hand-all-title\" class=\"m-auto w-full max-w-md frame p-6 text-text backdrop:bg-bg/80\"><form method=\"post\" action=\"/servers/hand-all\" class=\"flex flex-col gap-4\"><input type=\"hidden\" name=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -136,7 +136,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\"><h2 id=\"hand-all-title\" class=\"text-lg font-semibold\">Hand every server's fans to the iDRAC for ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\"><h2 id=\"hand-all-title\" class=\"text-base font-medium\">Hand every server's fans to the iDRAC for ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -149,7 +149,7 @@ func fleet(view Fleet, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "?</h2><p class=\"text-text-muted\">The iDRAC runs the fans at its own speed until the handoff ends. Expect more noise.</p><div class=\"flex justify-end gap-3\"><button type=\"button\" popovertarget=\"hand-all\" popovertargetaction=\"hide\" class=\"rounded-md border border-border-strong px-4 py-2 font-semibold\">Cancel</button> <button type=\"submit\" class=\"rounded-md bg-critical px-4 py-2 font-semibold text-on-critical\">Hand off all to iDRAC</button></div></form></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "?</h2><p class=\"text-text-muted\">The iDRAC runs the fans at its own speed until the handoff ends. Expect more noise.</p><div class=\"flex justify-end gap-3\"><button type=\"button\" popovertarget=\"hand-all\" popovertargetaction=\"hide\" class=\"btn h-11 px-4\">Cancel</button> <button type=\"submit\" class=\"btn-danger h-11 px-4\">Hand off all to iDRAC</button></div></form></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

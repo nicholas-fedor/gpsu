@@ -20,7 +20,7 @@ func TestHeader(t *testing.T) {
 		{Label: "Access", Href: "/settings/access", Active: true}, {Label: "Backups", Href: "/settings/backups"},
 	}))
 	assert.Contains(t, html, "<h1")
-	assert.Contains(t, html, `href="/settings/access" class="whitespace-nowrap rounded-md px-3 py-1 bg-surface`)
+	assert.Regexp(t, `href="/settings/access" class="[^"]*bg-text font-medium text-bg[^"]*"`, html)
 	assert.Contains(t, html, `aria-current="page">Access`)
 	assert.Contains(t, html, `href="/settings/backups"`)
 }

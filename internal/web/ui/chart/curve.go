@@ -125,6 +125,10 @@ const (
 
 	// nowGap is how far the operating point's label stands from its line.
 	nowGap = 6
+
+	// pointSize is the side of the square that marks each of the curve's
+	// points and the operating point.
+	pointSize = 6
 )
 
 // extent returns the lowest and highest temperatures a curve shows. The

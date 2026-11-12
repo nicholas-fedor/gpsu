@@ -4,6 +4,7 @@
 package chart
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -103,16 +104,25 @@ type Point struct {
 // Color is one of the series palette's colors.
 type Color string
 
+// slope is which way a span's hatching leans.
+type slope int
+
 // shadeStyle is how a span's shade draws and what its legend says.
 type shadeStyle struct {
 	// label names it in the legend.
 	label string
 
-	// fill colors the span.
-	fill string
+	// stroke colors its hatching.
+	stroke string
+
+	// opacity is its hatching's opacity.
+	opacity string
 
 	// swatch styles its legend swatch.
 	swatch string
+
+	// hatch is which way its hatching leans.
+	hatch slope
 
 	// edged draws its edges dashed. A span that changed nothing has them.
 	edged bool
@@ -123,6 +133,9 @@ type plotSpan struct {
 	// shade is what it marks.
 	shade Shade
 
+	// hatch is its hatching as an SVG path, or "".
+	hatch string
+
 	// left is where it starts.
 	left float64
 
@@ -130,17 +143,17 @@ type plotSpan struct {
 	width float64
 }
 
-// seriesClasses are a series color's classes. Each one styles the line, the
-// band, or the legend swatch.
+// seriesClasses are how a series color draws: the classes of its line and
+// its band, and its line's width.
 type seriesClasses struct {
 	// stroke colors its line.
 	stroke string
 
-	// fill colors its band.
+	// fill colors its band, its end label, and its hover marker.
 	fill string
 
-	// swatch colors its legend swatch.
-	swatch string
+	// width is its line's stroke width in SVG units.
+	width float64
 }
 
 // plot is a chart's geometry ready to draw.
@@ -156,6 +169,9 @@ type plot struct {
 
 	// times are the time labels.
 	times []label
+
+	// ends name each line at its right end.
+	ends []endLabel
 
 	// hovers are the hover areas.
 	hovers []hover
@@ -215,6 +231,15 @@ type label struct {
 	y float64
 }
 
+// endLabel names a line beside its last point.
+type endLabel struct {
+	// color is its line's color.
+	color Color
+
+	// label is its text and position.
+	label label
+}
+
 // plotLine is one series' path and its band when drawn.
 type plotLine struct {
 	// color is its color.
@@ -264,6 +289,18 @@ const (
 	ColorSubtle Color = "subtle"
 )
 
+// Leans of a span's hatching.
+const (
+	// noHatch draws no hatching.
+	noHatch slope = 0
+
+	// leanRight runs from bottom left to top right.
+	leanRight slope = 1
+
+	// leanLeft runs from top left to bottom right.
+	leanLeft slope = -1
+)
+
 // Shades of a span.
 const (
 	// ShadeRamped marks load anticipation ramped the fans ahead of.
@@ -295,6 +332,17 @@ const (
 
 	// labelBaseline lowers a tick label to center it on its grid line.
 	labelBaseline = 4
+
+	// marginEnds is the room right of the plot and its axes for each line's
+	// name.
+	marginEnds = 96
+
+	// endSpacing is the least distance between two lines' names.
+	endSpacing = 12
+
+	// hatchSpacing is the horizontal distance between hatch lines. It sets
+	// them 7 units apart across their 45 degree lean.
+	hatchSpacing = 7 * math.Sqrt2
 
 	// timeBaseline is the time labels' distance from the bottom.
 	timeBaseline = 6
@@ -350,33 +398,43 @@ const (
 	week = 8 * day
 )
 
-// palette maps each series color to its classes. They are spelled out in
-// full so Tailwind finds them.
+// palette maps each series color to how it draws. The classes are spelled
+// out in full so Tailwind finds them. The control temperature and the fans
+// draw heaviest. Power draws lightest.
 var palette = map[Color]seriesClasses{
-	ColorText:       {"stroke-text", "fill-text", "bg-text"},
-	ColorCPU1:       {"stroke-series-cpu1", "fill-series-cpu1", "bg-series-cpu1"},
-	ColorCPU2:       {"stroke-series-cpu2", "fill-series-cpu2", "bg-series-cpu2"},
-	ColorInlet:      {"stroke-series-inlet", "fill-series-inlet", "bg-series-inlet"},
-	ColorExhaust:    {"stroke-series-exhaust", "fill-series-exhaust", "bg-series-exhaust"},
-	ColorFan:        {"stroke-series-fan", "fill-series-fan", "bg-series-fan"},
-	ColorPower:      {"stroke-series-power", "fill-series-power", "bg-series-power"},
-	ColorConnection: {"stroke-info", "fill-info", "bg-info"},
-	ColorAccent:     {"stroke-accent", "fill-accent", "bg-accent"},
-	ColorSubtle:     {"stroke-text-subtle", "fill-text-subtle", "bg-text-subtle"},
+	ColorText:       {"stroke-text", "fill-text", 1.75},
+	ColorCPU1:       {"stroke-series-cpu1", "fill-series-cpu1", 1.5},
+	ColorCPU2:       {"stroke-series-cpu2", "fill-series-cpu2", 1.5},
+	ColorInlet:      {"stroke-series-inlet", "fill-series-inlet", 1.25},
+	ColorExhaust:    {"stroke-series-exhaust", "fill-series-exhaust", 1.25},
+	ColorFan:        {"stroke-series-fan", "fill-series-fan", 1.75},
+	ColorPower:      {"stroke-series-power", "fill-series-power", 1.25},
+	ColorConnection: {"stroke-info", "fill-info", 1.25},
+	ColorAccent:     {"stroke-accent", "fill-accent", 1.75},
+	ColorSubtle:     {"stroke-text-subtle", "fill-text-subtle", 1.25},
 }
 
 // shades are the kinds of span in the order a legend lists them.
 var shades = []Shade{ShadeRamped, ShadeExpected, ShadeIDRAC}
 
 // shadeStyles map each shade to how it draws. They are spelled out in full
-// so Tailwind finds them.
+// so Tailwind finds them. A ramp is hatched in the fan color leaning right.
+// The iDRAC's time is hatched in the warning color leaning left. The two
+// thus differ without color. An expected load that wasn't ramped for has only
+// its dashed edges.
 var shadeStyles = map[Shade]shadeStyle{
-	ShadeRamped: {label: "Ramped ahead of load", fill: "fill-accent opacity-15", swatch: "bg-accent/35", edged: false},
-	ShadeExpected: {
-		label: "Expected load, not ramped", fill: "fill-text-subtle opacity-10",
-		swatch: "bg-text-subtle/25 outline outline-1 -outline-offset-1 outline-dashed outline-text-subtle", edged: true,
+	ShadeRamped: {
+		label: "Ramped ahead of load", stroke: "stroke-series-fan", opacity: "0.55", swatch: "hatch-ramp",
+		hatch: leanRight, edged: false,
 	},
-	ShadeIDRAC: {label: "iDRAC auto", fill: "fill-warn opacity-15", swatch: "bg-warn/35", edged: false},
+	ShadeExpected: {
+		label: "Expected load, not ramped", stroke: "", opacity: "", hatch: noHatch,
+		swatch: "outline outline-1 -outline-offset-1 outline-dashed outline-text-subtle", edged: true,
+	},
+	ShadeIDRAC: {
+		label: "iDRAC auto", stroke: "stroke-warn", opacity: "0.5", swatch: "hatch-idrac", hatch: leanLeft,
+		edged: false,
+	},
 }
 
 // Shades returns the kinds of span a chart shows, in the order its legend
@@ -394,6 +452,49 @@ func (c *Chart) Shades() []Shade {
 	}
 
 	return shown
+}
+
+// endLabels names each drawn line beside its last point. Names closer than
+// 12 units move apart, downward first. Any that would fall below the plot
+// move back up.
+//
+// Parameters:
+//   - geometry: the geometry so far, with the lines.
+//   - axes: how many value axes the chart has.
+//
+// Returns:
+//   - []endLabel: the names from top to bottom.
+func (c *Chart) endLabels(geometry *plot, axes int) []endLabel {
+	ends := make([]endLabel, 0, len(c.Lines))
+	across := geometry.right + marginAxis*float64(max(axes-1, 0)) + labelGap
+
+	for i := range c.Lines {
+		line := &c.Lines[i]
+
+		scale := geometry.axisOf(line.Unit)
+		if scale == nil || len(line.Points) == 0 || geometry.lines[i].path == "" {
+			continue
+		}
+
+		y := geometry.y(line.Points[len(line.Points)-1].Avg, scale) + labelBaseline
+
+		ends = append(ends, endLabel{color: line.Color, label: label{text: line.Label, x: across, y: y}})
+	}
+
+	slices.SortStableFunc(ends, func(a, b endLabel) int { return cmp.Compare(a.label.y, b.label.y) })
+
+	for i := 1; i < len(ends); i++ {
+		ends[i].label.y = max(ends[i].label.y, ends[i-1].label.y+endSpacing)
+	}
+
+	lowest := geometry.bottom + labelBaseline
+	for i := len(ends) - 1; i >= 0 && ends[i].label.y > lowest; i-- {
+		ends[i].label.y = lowest
+
+		lowest -= endSpacing
+	}
+
+	return ends
 }
 
 // extent returns the lowest and highest values of a unit's series. It counts
@@ -477,13 +578,13 @@ func (c *Chart) layout() plot {
 		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), spans: nil, times: nil,
 		hovers: nil,
 		grid:   nil, left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
-		width: c.Width, height: c.Height, legend: legend{id: "", rows: nil, width: 0, height: 0},
+		width: c.Width, height: c.Height, legend: legend{id: "", rows: nil, width: 0, height: 0}, ends: nil,
 	}
 
 	if c.Bare {
 		geometry.left, geometry.right, geometry.top, geometry.bottom = 1, c.Width-1, 1, c.Height-1
-	} else if len(units) > 1 {
-		geometry.right = c.Width - marginAxis*float64(len(units)-1)
+	} else {
+		geometry.right = c.Width - marginEnds - marginAxis*float64(max(len(units)-1, 0))
 	}
 
 	for i, unit := range units {
@@ -520,6 +621,7 @@ func (c *Chart) layout() plot {
 	if !c.Bare {
 		geometry.spans = c.plotSpans(&geometry)
 		geometry.times = c.timeLabels(&geometry)
+		geometry.ends = c.endLabels(&geometry, len(units))
 		geometry.legend, geometry.hovers = c.hoverAreas(&geometry)
 	}
 
@@ -596,7 +698,10 @@ func (c *Chart) plotSpans(geometry *plot) []plotSpan {
 		right := min(geometry.x(c, span.To), geometry.right)
 
 		if right > left {
-			placed = append(placed, plotSpan{shade: span.Shade, left: left, width: right - left})
+			placed = append(placed, plotSpan{
+				shade: span.Shade, left: left, width: right - left,
+				hatch: hatching(left, right, geometry.top, geometry.bottom, shadeStyles[span.Shade].hatch),
+			})
 		}
 	}
 
@@ -725,6 +830,46 @@ func classesOf(color Color) seriesClasses {
 	}
 
 	return palette[ColorText]
+}
+
+// hatching returns the hatch lines of a span as an SVG path. They lean at
+// 45 degrees and stand 7 units apart across their lean. They are cut at the
+// span's edges.
+//
+// Parameters:
+//   - left: the span's left edge.
+//   - right: its right edge.
+//   - top: the plot's top.
+//   - bottom: the plot's bottom.
+//   - lean: which way the lines lean.
+//
+// Returns:
+//   - string: the path, or "" for a span without hatching.
+func hatching(left, right, top, bottom float64, lean slope) string {
+	if lean == noHatch {
+		return ""
+	}
+
+	var path strings.Builder
+
+	height := bottom - top
+
+	for offset := 0.0; offset < right-left+height; offset += hatchSpacing {
+		from, to := max(0, offset-height), min(right-left, offset)
+		if to <= from {
+			continue
+		}
+
+		// SVG's y grows downward. A line leaning right starts low on its left.
+		rise := func(along float64) float64 { return top + (offset - along) }
+		if lean == leanLeft {
+			rise = func(along float64) float64 { return bottom - (offset - along) }
+		}
+
+		path.WriteString("M" + coordinates(left+from, rise(from)) + "L" + coordinates(left+to, rise(to)))
+	}
+
+	return path.String()
 }
 
 // coordinates formats a point for an SVG path.

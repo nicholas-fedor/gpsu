@@ -18,22 +18,35 @@ templ SVG(chart Chart, title string) {
 		aria-label={ title }
 	>
 		for _, span := range p.spans {
-			<rect x={ number(span.left) } y={ number(p.top) } width={ number(span.width) } height={ number(p.bottom - p.top) } class={ shadeStyles[span.shade].fill } data-shade={ string(span.shade) }></rect>
-			if shadeStyles[span.shade].edged {
-				for _, edge := range []float64{span.left, span.left + span.width} {
-					<line x1={ number(edge) } y1={ number(p.top) } x2={ number(edge) } y2={ number(p.bottom) } class="stroke-text-subtle" stroke-dasharray="3 3"></line>
+			<g data-shade={ string(span.shade) }>
+				if span.hatch != "" {
+					<path d={ span.hatch } fill="none" stroke-width="1" stroke-opacity={ shadeStyles[span.shade].opacity } class={ shadeStyles[span.shade].stroke }></path>
 				}
-			}
+				if shadeStyles[span.shade].edged {
+					for _, edge := range []float64{span.left, span.left + span.width} {
+						<line x1={ number(edge) } y1={ number(p.top) } x2={ number(edge) } y2={ number(p.bottom) } class="stroke-text-subtle" stroke-dasharray="3 3"></line>
+					}
+				}
+			</g>
 		}
-		for _, y := range p.grid {
-			<line x1={ number(p.left) } y1={ number(y) } x2={ number(p.right) } y2={ number(y) } class="stroke-border"></line>
+		for i, y := range p.grid {
+			<line
+				x1={ number(p.left) }
+				y1={ number(y) }
+				x2={ number(p.right) }
+				y2={ number(y) }
+				class="stroke-border"
+				if i > 0 && i < len(p.grid)-1 {
+					stroke-dasharray="1 5"
+				}
+			></line>
 		}
 		for i, a := range p.axes {
 			for _, tick := range a.labels {
 				<text
 					x={ number(tick.x) }
 					y={ number(tick.y) }
-					class="fill-text-subtle"
+					class="fill-text-muted"
 					if i == 0 {
 						text-anchor="end"
 					}
@@ -47,41 +60,37 @@ templ SVG(chart Chart, title string) {
 			<path
 				d={ line.path }
 				fill="none"
-				stroke-width="1.8"
+				stroke-width={ fmt.Sprint(classesOf(line.color).width) }
 				stroke-linejoin="round"
 				class={ classesOf(line.color).stroke }
 				if line.dashed {
-					stroke-dasharray="5 4"
+					stroke-dasharray="6 4"
 				}
 			></path>
 		}
+		for _, end := range p.ends {
+			<text x={ number(end.label.x) } y={ number(end.label.y) } class={ classesOf(end.color).fill, "uppercase" }>{ end.label.text }</text>
+		}
 		for _, tick := range p.times {
-			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-subtle">{ tick.text }</text>
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-muted">{ tick.text }</text>
 		}
 		@hoverLayer(p.legend, p.hovers, p.top, p.bottom)
 	</svg>
 }
 
-// Legend lists a chart's series with their colors. Then it lists the kinds
-// of shaded time the chart shows.
+// Legend lists the kinds of shaded time a chart shows. Each line carries its
+// own name at its right end, so the legend lists no lines.
 templ Legend(chart Chart) {
-	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
-		for _, line := range chart.Lines {
-			<li class="flex items-center gap-1.5">
-				<span
-					class={ "inline-block h-0.5 w-3.5", classesOf(line.Color).swatch, templ.KV("opacity-70", line.Dashed) }
-					aria-hidden="true"
-				></span>
-				{ line.Label }
-			</li>
-		}
-		for _, shade := range chart.Shades() {
-			<li class="flex items-center gap-1.5">
-				<span class={ "inline-block size-3 rounded-sm", shadeStyles[shade].swatch } aria-hidden="true"></span>
-				{ shadeStyles[shade].label }
-			</li>
-		}
-	</ul>
+	if shades := chart.Shades(); len(shades) > 0 {
+		<ul class="flex flex-wrap gap-x-6 gap-y-1 text-xs tracking-wide text-text-muted uppercase">
+			for _, shade := range shades {
+				<li class="flex items-center gap-2">
+					<span class={ "inline-block h-2.5 w-5.5", shadeStyles[shade].swatch } aria-hidden="true"></span>
+					{ shadeStyles[shade].label }
+				</li>
+			}
+		</ul>
+	}
 }
 
 // number formats an SVG coordinate to one decimal.

@@ -34,7 +34,7 @@ func TestCurveCard(t *testing.T) {
 	for _, part := range []string{
 		"Current curve: revision 3", `action="/servers/r730xd/curve/rollback"`, `name="revision" value="0"`,
 		"Use template curve", `name="revision" value="2"`, "Roll back", `action="/servers/r730xd/curve/pin"`,
-		">Current</span>", `stroke-dasharray="6 4"`, "Template</span>", `name="_csrf" value="token"`,
+		">Current</span>", `stroke-dasharray="2 3"`, "Template</span>", `name="_csrf" value="token"`,
 		">Learning</span>", `action="/servers/r730xd/curve/unlearn"`, "Turn off learning",
 	} {
 		assert.Contains(t, html, part)

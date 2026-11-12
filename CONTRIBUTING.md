@@ -112,7 +112,7 @@ gpsu prefers the standard library and a little code of its own over a new module
 
 Propose a new module in an issue first. Say who maintains it and which modules it pulls in. `go mod graph` and `go mod why -m` show them.
 
-The web UI's only third-party scripts are htmx and the SimpleWebAuthn browser bundle. `task vendor:htmx` and `task vendor:webauthn` fetch them from pinned releases and check their SHA-256. Every page except the passkey forms works without script.
+The web UI's only third-party scripts are htmx and the SimpleWebAuthn browser bundle. Its only font is IBM Plex Mono. `task vendor:htmx`, `task vendor:webauthn`, and `task vendor:fonts` fetch them from pinned releases and check their SHA-256. Every page except the passkey forms works without script.
 
 ## Tests
 

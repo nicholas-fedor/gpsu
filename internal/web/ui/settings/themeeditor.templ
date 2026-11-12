@@ -32,9 +32,9 @@ templ ThemeEditorPage(view ThemeEditor) {
 
 // paletteCard draws the palette's colors by group.
 templ paletteCard(groups []ColorGroup) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="palette-title">
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="palette-title">
 		<div>
-			<h2 id="palette-title" class="flex items-center gap-1.5 text-base font-semibold">
+			<h2 id="palette-title" class="flex items-center gap-1.5 panel-title">
 				Palette
 				@ui.InfoTip("palette-tip", "gpsu derives the other colors from these and adjusts any with low contrast.")
 			</h2>
@@ -42,12 +42,12 @@ templ paletteCard(groups []ColorGroup) {
 		</div>
 		for _, group := range groups {
 			<fieldset class="flex flex-col gap-2">
-				<legend class="mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">{ group.Name }</legend>
+				<legend class="mb-1 text-xs tracking-wider text-text-muted uppercase">{ group.Name }</legend>
 				<div class="grid grid-cols-2 gap-3 md:grid-cols-3">
 					for _, field := range group.Fields {
 						<label class="flex flex-col gap-1.5">
-							<span class="text-xs font-medium text-text-muted">{ field.Label }</span>
-							<span class="flex items-center gap-2 rounded-md border border-border-strong px-2 py-1.5">
+							<span class="text-xs tracking-wider text-text-muted uppercase">{ field.Label }</span>
+							<span class="flex items-center gap-2 border border-border-strong px-2 py-1.5">
 								<input type="color" name={ "palette." + field.Name } value={ field.Value } class="h-6 w-8 cursor-pointer bg-transparent"/>
 								<span class="font-mono text-xs">{ field.Value }</span>
 							</span>
@@ -61,9 +61,9 @@ templ paletteCard(groups []ColorGroup) {
 
 // contrastCard lists every contrast check.
 templ contrastCard(checks []CheckRow, adjusted string) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="contrast-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="contrast-title">
 		<div>
-			<h2 id="contrast-title" class="flex items-center gap-1.5 text-base font-semibold">
+			<h2 id="contrast-title" class="flex items-center gap-1.5 panel-title">
 				Contrast
 				@ui.InfoTip("contrast-tip", "WCAG 2.2 asks 4.5:1 for text and 3:1 for borders and chart lines.")
 			</h2>
@@ -73,7 +73,7 @@ templ contrastCard(checks []CheckRow, adjusted string) {
 		</div>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
-				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Check</th>
 						<th class="px-3 py-2">Ratio</th>
@@ -90,9 +90,9 @@ templ contrastCard(checks []CheckRow, adjusted string) {
 							<td class="whitespace-nowrap px-3 py-2">
 								switch check.State {
 									case "adjusted":
-										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn) }>Adjusted</span>
+										<span class={ ui.BadgeClass(ui.ToneWarn) }>Adjusted</span>
 									case "fails":
-										<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneCritical) }>Fails</span>
+										<span class={ ui.BadgeClass(ui.ToneCritical) }>Fails</span>
 									default:
 										<span class="text-ok-text" aria-hidden="true">✓</span>
 										<span class="sr-only">Passes</span>
@@ -108,12 +108,12 @@ templ contrastCard(checks []CheckRow, adjusted string) {
 
 // overridesCard lets an admin set any token by hand.
 templ overridesCard(fields []TokenField) {
-	<details class="rounded-xl border border-border bg-surface p-5">
-		<summary class="cursor-pointer text-base font-semibold">Advanced · { strconv.Itoa(len(fields)) } tokens</summary>
+	<details class="frame p-4">
+		<summary class="cursor-pointer text-base font-medium">Advanced · { strconv.Itoa(len(fields)) } tokens</summary>
 		<p class="mt-2 text-text-muted">Override a color by hand. gpsu checks its contrast but doesn't change it.</p>
 		<div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
 			for _, field := range fields {
-				<label class="flex items-center justify-between gap-3 rounded-md px-2 py-1 hover:bg-surface-muted">
+				<label class="flex items-center justify-between gap-3 px-2 py-1 hover:bg-surface-muted">
 					<span class="flex items-center gap-2">
 						<input type="checkbox" name={ "override." + field.Token } value="on" checked?={ field.On } class="size-4 accent-accent"/>
 						<span class="font-mono text-xs">{ field.Token }</span>
@@ -127,28 +127,28 @@ templ overridesCard(fields []TokenField) {
 
 // themeDetails holds the theme's name and kind with its actions.
 templ themeDetails(view ThemeEditor) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="details-title">
-		<h2 id="details-title" class="text-base font-semibold">{ view.Name }</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="details-title">
+		<h2 id="details-title" class="panel-title">{ view.Name }</h2>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-medium text-text-muted">Name</span>
-			<input type="text" name="name" value={ view.Name } required maxlength="64" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			<span class="text-xs tracking-wider text-text-muted uppercase">Name</span>
+			<input type="text" name="name" value={ view.Name } required maxlength="64" class="border border-border-strong bg-surface px-3 py-2"/>
 		</label>
 		<fieldset class="flex flex-col gap-1.5">
-			<legend class="mb-1.5 text-xs font-medium text-text-muted">Kind</legend>
-			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+			<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Kind</legend>
+			<div class="inline-flex self-start border border-border-strong">
 				for _, option := range kindOptions {
 					<label class="cursor-pointer">
 						<input type="radio" name="kind" value={ option.Value } checked?={ option.Value == view.Kind } class="peer sr-only"/>
-						<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+						<span class="block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ option.Label }</span>
 					</label>
 				}
 			</div>
 		</fieldset>
 		<div class="flex flex-wrap gap-2">
-			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save</button>
-			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/preview") } class="rounded-md border border-border-strong px-4 py-2 font-semibold hover:bg-surface-muted">Preview</button>
-			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/duplicate") } class="rounded-md border border-border-strong px-4 py-2 font-semibold hover:bg-surface-muted">Duplicate</button>
-			<a href={ templ.SafeURL("/settings/themes?delete=" + view.ID) } class="rounded-md border border-critical px-4 py-2 font-semibold text-critical-text hover:bg-critical-soft">Delete</a>
+			<button type="submit" class="btn-primary h-11 px-4">Save</button>
+			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/preview") } class="btn h-11 px-4">Preview</button>
+			<button type="submit" formaction={ templ.SafeURL("/settings/themes/" + view.ID + "/duplicate") } class="btn h-11 px-4">Duplicate</button>
+			<a href={ templ.SafeURL("/settings/themes?delete=" + view.ID) } class="btn-critical h-11 px-4">Delete</a>
 		</div>
 		<a href="/settings/themes" class="text-xs text-text-muted hover:text-text">Back to themes</a>
 	</section>
@@ -156,41 +156,41 @@ templ themeDetails(view ThemeEditor) {
 
 // previewCard draws a small page in the theme's colors.
 templ previewCard(colors map[string]string) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="preview-title">
-		<h2 id="preview-title" class="flex items-center gap-1.5 text-base font-semibold">
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="preview-title">
+		<h2 id="preview-title" class="flex items-center gap-1.5 panel-title">
 			Preview
 			@ui.InfoTip("preview-tip", "Preview draws the colors in the form without saving them.")
 		</h2>
-		<svg viewBox="0 0 360 224" class="w-full rounded-lg border border-border" role="img" aria-label="A page drawn in the theme's colors">
+		<svg viewBox="0 0 360 224" class="w-full border border-border" role="img" aria-label="A page drawn in the theme's colors">
 			<rect width="360" height="224" fill={ colors["bg"] }></rect>
 			<rect width="78" height="224" fill={ colors["nav-bg"] }></rect>
-			<rect x="10" y="12" width="14" height="14" rx="4" fill={ colors["accent"] }></rect>
+			<rect x="10" y="12" width="14" height="14" fill={ colors["accent"] }></rect>
 			<text x="30" y="23" font-size="10" font-weight="600" fill={ colors["nav-text-strong"] }>gpsu</text>
 			<text x="12" y="48" font-size="8" fill={ colors["nav-text-muted"] }>SERVERS</text>
-			<rect x="6" y="54" width="66" height="16" rx="3" fill={ colors["nav-active"] }></rect>
+			<rect x="6" y="54" width="66" height="16" fill={ colors["nav-active"] }></rect>
 			<text x="12" y="65" font-size="9" font-weight="600" fill={ colors["nav-text-strong"] }>r730xd</text>
 			<text x="12" y="84" font-size="9" fill={ colors["nav-text"] }>r720</text>
-			<rect x="88" y="12" width="262" height="112" rx="8" fill={ colors["surface"] } stroke={ colors["border"] }></rect>
+			<rect x="88" y="12" width="262" height="112" fill={ colors["surface"] } stroke={ colors["border"] }></rect>
 			<text x="100" y="32" font-size="11" font-weight="600" fill={ colors["text"] }>r730xd</text>
 			<text x="100" y="46" font-size="9" fill={ colors["text-muted"] }>Fans at 3,600 RPM</text>
 			<text x="100" y="58" font-size="8" fill={ colors["text-subtle"] }>As of 14:30</text>
-			<rect x="100" y="68" width="34" height="14" rx="3" fill={ colors["ok-soft"] }></rect>
+			<rect x="100" y="68" width="34" height="14" fill={ colors["ok-soft"] }></rect>
 			<text x="106" y="78" font-size="8" font-weight="600" fill={ colors["ok-text"] }>OK</text>
-			<rect x="140" y="68" width="40" height="14" rx="3" fill={ colors["warn-soft"] }></rect>
+			<rect x="140" y="68" width="40" height="14" fill={ colors["warn-soft"] }></rect>
 			<text x="145" y="78" font-size="8" font-weight="600" fill={ colors["warn-text"] }>iDRAC</text>
-			<rect x="186" y="68" width="34" height="14" rx="3" fill={ colors["critical-soft"] }></rect>
+			<rect x="186" y="68" width="34" height="14" fill={ colors["critical-soft"] }></rect>
 			<text x="191" y="78" font-size="8" font-weight="600" fill={ colors["critical-text"] }>Hot</text>
-			<rect x="226" y="68" width="34" height="14" rx="3" fill={ colors["info-soft"] }></rect>
+			<rect x="226" y="68" width="34" height="14" fill={ colors["info-soft"] }></rect>
 			<text x="231" y="78" font-size="8" font-weight="600" fill={ colors["info-text"] }>Info</text>
-			<rect x="100" y="94" width="96" height="20" rx="4" fill={ colors["surface"] } stroke={ colors["border-strong"] }></rect>
+			<rect x="100" y="94" width="96" height="20" fill={ colors["surface"] } stroke={ colors["border-strong"] }></rect>
 			<text x="106" y="107" font-size="9" fill={ colors["text"] }>42 °C</text>
-			<rect x="204" y="94" width="44" height="20" rx="4" fill={ colors["accent"] }></rect>
+			<rect x="204" y="94" width="44" height="20" fill={ colors["accent"] }></rect>
 			<text x="213" y="107" font-size="9" font-weight="600" fill={ colors["on-accent"] }>Save</text>
-			<rect x="254" y="94" width="56" height="20" rx="4" fill={ colors["critical"] }></rect>
+			<rect x="254" y="94" width="56" height="20" fill={ colors["critical"] }></rect>
 			<text x="260" y="107" font-size="9" font-weight="600" fill={ colors["on-critical"] }>Hand off</text>
-			<rect x="318" y="98" width="22" height="12" rx="6" fill={ colors["accent"] }></rect>
+			<rect x="318" y="98" width="22" height="12" fill={ colors["accent"] }></rect>
 			<circle cx="333" cy="104" r="4.5" fill={ colors["knob"] }></circle>
-			<rect x="88" y="134" width="262" height="80" rx="8" fill={ colors["surface"] } stroke={ colors["border"] }></rect>
+			<rect x="88" y="134" width="262" height="80" fill={ colors["surface"] } stroke={ colors["border"] }></rect>
 			<polyline points="100,190 140,176 180,182 220,160 260,166 300,150 338,156" fill="none" stroke-width="2" stroke={ colors["series-cpu1"] }></polyline>
 			<polyline points="100,196 140,186 180,190 220,172 260,178 300,164 338,168" fill="none" stroke-width="2" stroke={ colors["series-cpu2"] }></polyline>
 			<polyline points="100,204 140,202 180,203 220,200 260,201 300,199 338,200" fill="none" stroke-width="2" stroke={ colors["series-inlet"] }></polyline>

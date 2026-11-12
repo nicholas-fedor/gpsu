@@ -101,7 +101,7 @@ func EditPage(edit Edit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"><header class=\"flex flex-wrap items-start justify-between gap-4\"><h1 class=\"text-2xl font-semibold\">Overview</h1><div class=\"flex flex-wrap items-center gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"><header class=\"flex flex-wrap items-start justify-between gap-4\"><h1 class=\"page-title\">Overview</h1><div class=\"flex flex-wrap items-center gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -124,19 +124,19 @@ func EditPage(edit Edit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"rounded-md border border-border-strong px-3 py-1.5 font-semibold\">Cancel</a> <button type=\"submit\" name=\"op\" value=\"save\" class=\"rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover\">Save dashboard</button></div></header>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"btn h-11 px-4\">Cancel</a> <button type=\"submit\" name=\"op\" value=\"save\" class=\"btn-primary h-11 px-4\">Save dashboard</button></div></header>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if edit.Error != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"rounded-lg bg-critical-soft px-4 py-3 text-critical-text\" role=\"alert\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text\" role=\"alert\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(edit.Error)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 38, Col: 96}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 38, Col: 129}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
@@ -148,7 +148,7 @@ func EditPage(edit Edit) templ.Component {
 			}
 		}
 		if edit.ConfirmDelete {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section role=\"alertdialog\" aria-labelledby=\"delete-title\" class=\"flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical bg-critical-soft px-4 py-3 text-critical-text\"><p id=\"delete-title\">Delete ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section role=\"alertdialog\" aria-labelledby=\"delete-title\" class=\"flex flex-wrap items-center justify-between gap-3 border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text\"><p id=\"delete-title\">Delete ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -161,12 +161,12 @@ func EditPage(edit Edit) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " and its widgets? It cannot be undone. Anyone it was shared with loses it.</p><div class=\"flex gap-2\"><button type=\"submit\" name=\"op\" value=\"keep\" class=\"rounded-md border border-border-strong bg-surface px-3 py-1.5 font-semibold text-text\">Keep it</button> <button type=\"submit\" name=\"op\" value=\"delete-confirm\" class=\"rounded-md bg-critical px-3 py-1.5 font-semibold text-on-critical\">Delete dashboard</button></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " and its widgets? It cannot be undone. Anyone it was shared with loses it.</p><div class=\"flex gap-2\"><button type=\"submit\" name=\"op\" value=\"keep\" class=\"btn h-11 px-4\">Keep it</button> <button type=\"submit\" name=\"op\" value=\"delete-confirm\" class=\"btn-danger h-11 px-4\">Delete dashboard</button></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<section class=\"flex flex-wrap items-center gap-4 rounded-xl border border-accent bg-accent-soft px-4 py-3\" aria-label=\"Dashboard\"><span class=\"flex items-center gap-1.5 font-semibold text-accent-text\">Editing <span class=\"text-xs font-normal text-text-muted\">Changes appear as you make them. Save the dashboard to keep them.</span></span> <label class=\"flex min-w-48 flex-1 items-center gap-2\"><span class=\"sr-only\">Name</span> <input type=\"text\" name=\"name\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<section class=\"flex flex-wrap items-center gap-4 border border-border border-l-3 border-l-accent bg-surface px-4 py-3\" aria-label=\"Dashboard\"><span class=\"flex items-center gap-1.5 font-medium text-accent-text\">Editing <span class=\"text-xs font-normal text-text-muted\">Changes appear as you make them. Save the dashboard to keep them.</span></span> <label class=\"flex min-w-48 flex-1 items-center gap-2\"><span class=\"sr-only\">Name</span> <input type=\"text\" name=\"name\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -179,7 +179,7 @@ func EditPage(edit Edit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" maxlength=\"60\" class=\"w-full max-w-sm rounded-md border border-border-strong bg-surface px-3 py-2\"></label><fieldset class=\"flex items-center gap-2\"><legend class=\"sr-only\">Visible to</legend> <span class=\"text-text-muted\">Visible to</span> <span class=\"inline-flex rounded-lg bg-surface-muted p-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" maxlength=\"60\" class=\"w-full max-w-sm border border-border-strong bg-surface px-3 py-2\"></label><fieldset class=\"flex items-center gap-2\"><legend class=\"sr-only\">Visible to</legend> <span class=\"text-text-muted\">Visible to</span> <span class=\"inline-flex border border-border-strong\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -201,7 +201,7 @@ func EditPage(edit Edit) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<button type=\"submit\" name=\"op\" value=\"add\" class=\"col-span-12 rounded-xl border-2 border-dashed border-border-strong py-10 font-semibold text-accent-text hover:bg-surface\">+ Add widget</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<button type=\"submit\" name=\"op\" value=\"add\" class=\"col-span-12 border-2 border-dashed border-border-strong py-10 font-medium text-accent-text hover:bg-surface\">+ Add widget</button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -288,14 +288,14 @@ func visibility(value, label string, chosen, disabled bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, " class=\"peer sr-only\"> <span class=\"rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, " class=\"peer sr-only\"> <span class=\"block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 83, Col: 220}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 83, Col: 257}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -332,7 +332,7 @@ func editCard(card Card) templ.Component {
 			templ_7745c5c3_Var15 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		var templ_7745c5c3_Var16 = []any{"flex flex-col gap-3 rounded-xl border-2 border-dashed border-accent bg-surface p-4", spanClass(card.Widget.Width)}
+		var templ_7745c5c3_Var16 = []any{"flex flex-col gap-3 border-2 border-dashed border-accent bg-surface p-4", spanClass(card.Widget.Width)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var16...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -389,14 +389,14 @@ func editCard(card Card) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"flex items-baseline gap-2\"><span class=\"font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"flex items-baseline gap-2\"><span class=\"font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var21 string
 		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(card.Widget.Title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 97, Col: 51}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview/edit.templ`, Line: 97, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 		if templ_7745c5c3_Err != nil {
@@ -415,7 +415,7 @@ func editCard(card Card) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</span></h2><div class=\"flex flex-wrap items-center gap-1 rounded-md border border-border px-1 py-0.5 text-xs\"><button type=\"submit\" name=\"op\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</span></h2><div class=\"flex flex-wrap items-center gap-1 border border-border px-1 py-0.5 text-xs\"><button type=\"submit\" name=\"op\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -564,7 +564,7 @@ func size(name, label string, options []Choice, chosen string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\" class=\"rounded border-0 bg-transparent py-0.5 text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\" class=\"border-0 bg-transparent py-0.5 text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

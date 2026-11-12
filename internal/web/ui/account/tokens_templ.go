@@ -37,7 +37,7 @@ func tokensCard(tokens Tokens, csrf string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"tokens-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"tokens-title\" class=\"text-base font-semibold\">My API tokens</h2><p class=\"text-text-muted\">For scripts. ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 frame p-4\" aria-labelledby=\"tokens-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"tokens-title\" class=\"panel-title\">My API tokens</h2><p class=\"text-text-muted\">For scripts. ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -85,7 +85,7 @@ func tokensCard(tokens Tokens, csrf string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"> <label class=\"flex min-w-48 flex-1 flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Name</span> <input type=\"text\" name=\"name\" required maxlength=\"100\" placeholder=\"home-assistant\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\"></label> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs font-medium text-text-muted\">Expires in</span> <select name=\"lifetime\" class=\"rounded-md border border-border-strong bg-surface px-3 py-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"> <label class=\"flex min-w-48 flex-1 flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Name</span> <input type=\"text\" name=\"name\" required maxlength=\"100\" placeholder=\"home-assistant\" class=\"border border-border-strong bg-surface px-3 py-2\"></label> <label class=\"flex flex-col gap-1.5\"><span class=\"text-xs tracking-wider text-text-muted uppercase\">Expires in</span> <select name=\"lifetime\" class=\"border border-border-strong bg-surface px-3 py-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -131,7 +131,7 @@ func tokensCard(tokens Tokens, csrf string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</select></label> <button type=\"submit\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Create token</button></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</select></label> <button type=\"submit\" class=\"btn-primary h-11 px-4\">Create token</button></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -166,7 +166,7 @@ func createdDialog(created Created) templ.Component {
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"created-title\" aria-describedby=\"created-warning\" class=\"flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl\"><h2 id=\"created-title\" class=\"text-lg font-semibold\">Copy your new token</h2><p id=\"created-warning\" class=\"rounded-lg bg-warn-soft px-4 py-3 text-warn-text\">Copy this token now. You won't be able to see it again.</p><dl class=\"grid grid-cols-[1fr_auto] gap-x-4 gap-y-1\"><dt class=\"text-text-muted\">Name</dt><dd class=\"text-right\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"fixed inset-0 z-10 flex items-start justify-center bg-black/50 pt-32\"><section role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"created-title\" aria-describedby=\"created-warning\" class=\"flex w-full max-w-lg flex-col gap-4 frame p-6\"><h2 id=\"created-title\" class=\"text-base font-medium\">Copy your new token</h2><p id=\"created-warning\" class=\"border border-border border-l-3 border-l-warn bg-surface px-4 py-3 text-warn-text\">Copy this token now. You won't be able to see it again.</p><dl class=\"grid grid-cols-[1fr_auto] gap-x-4 gap-y-1\"><dt class=\"text-text-muted\">Name</dt><dd class=\"text-right\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -218,7 +218,7 @@ func createdDialog(created Created) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" aria-label=\"Token\" class=\"w-full rounded-md border border-border-strong bg-surface-muted px-3 py-2 font-mono text-xs\"><p class=\"font-mono text-xs text-text-muted\">Send it as Authorization: Bearer &lt;token&gt;</p><a href=\"/account\" class=\"self-end rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Done</a></section></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" aria-label=\"Token\" class=\"w-full border border-border-strong bg-surface-muted px-3 py-2 font-mono text-xs\"><p class=\"font-mono text-xs text-text-muted\">Send it as Authorization: Bearer &lt;token&gt;</p><a href=\"/account\" class=\"self-end btn-primary h-11 px-4\">Done</a></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -36,7 +36,7 @@ func loginsCard(logins []ui.Login, csrf string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 rounded-xl border border-border bg-surface p-5\" aria-labelledby=\"logins-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"logins-title\" class=\"text-base font-semibold\">My logins</h2><p class=\"text-text-muted\">Revoke any you do not recognize.</p></header>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"flex flex-col gap-3 frame p-4\" aria-labelledby=\"logins-title\"><header class=\"flex flex-col gap-0.5\"><h2 id=\"logins-title\" class=\"panel-title\">My logins</h2><p class=\"text-text-muted\">Revoke any you do not recognize.</p></header>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

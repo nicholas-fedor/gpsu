@@ -7,8 +7,8 @@ package settings
 // under it.
 templ helpedSelect(field Field, help string) {
 	<label class="flex flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ field.Label }</span>
-		<select name={ field.Name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+		<span class="text-xs tracking-wider text-text-muted uppercase">{ field.Label }</span>
+		<select name={ field.Name } class="border border-border-strong bg-surface px-3 py-2">
 			for _, option := range field.Options {
 				<option value={ option.Value } selected?={ option.Value == field.Value }>{ option.Label }</option>
 			}
@@ -21,8 +21,8 @@ templ helpedSelect(field Field, help string) {
 // under it.
 templ numberField(name, label, value, low, high, step, help string) {
 	<label class="flex flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ label }</span>
-		<input type="number" name={ name } value={ value } min={ low } max={ high } step={ step } required class="max-w-xs rounded-md border border-border-strong bg-surface px-3 py-2"/>
+		<span class="text-xs tracking-wider text-text-muted uppercase">{ label }</span>
+		<input type="number" name={ name } value={ value } min={ low } max={ high } step={ step } required class="max-w-xs border border-border-strong bg-surface px-3 py-2"/>
 		<span class="text-xs text-text-muted">{ help }</span>
 	</label>
 }

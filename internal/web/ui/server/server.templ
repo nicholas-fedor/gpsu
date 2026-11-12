@@ -11,48 +11,53 @@ import (
 // Page draws one server's page.
 templ Page(page View) {
 	<header class="mb-5 flex flex-col gap-1">
-		<p class="text-text-muted">Server</p>
-		<div class="flex items-center gap-3">
-			<h1 class="text-2xl font-semibold">{ page.Name }</h1>
+		<p class="text-xs tracking-widest text-text-muted uppercase">Server</p>
+		<div class="flex flex-wrap items-center gap-3">
+			<h1 class="page-title"><span class="tracking-[0.04em] normal-case">{ page.Name }</span></h1>
 			<span data-control-badge={ page.Name }>
 				@ui.ControlBadge(page.Control)
 			</span>
-			if page.Override != nil && page.Override.CanHandOff {
-				<a
-					href={ templ.SafeURL("/servers/" + page.Name + "/override?kind=auto&duration=1h0m0s") }
-					class="ml-auto rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft"
-				>Hand off to iDRAC</a>
-			}
 		</div>
 	</header>
 	if page.Error != "" {
-		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ page.Error }</p>
+		<p class="mb-5 border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text" role="alert">{ page.Error }</p>
 	}
 	if page.Confirm != nil {
 		@confirmDialog(page.Name, *page.Confirm, page.CSRFToken)
 	}
-	<section class="mb-5 rounded-xl border border-border bg-surface px-4 py-3" aria-label="Who controls the fans">
-		<div data-control={ page.Name } class="flex flex-col gap-1">
-			@ui.ControlInner(page.Control)
+	<section class="mb-4 flex flex-wrap items-center justify-between gap-3 frame py-1.5 pr-1.5 pl-4" aria-label="Who controls the fans">
+		<div class="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2">
+			<span class="text-xs tracking-widest text-text-muted uppercase">Fan control</span>
+			<div data-control={ page.Name } class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				@ui.ControlInner(page.Control)
+			</div>
+			<p class="text-text-muted">{ page.Summary }</p>
 		</div>
-		<p class="mt-1 text-text-muted">{ page.Summary }</p>
+		if page.Override != nil && page.Override.CanHandOff {
+			<a
+				href={ templ.SafeURL("/servers/" + page.Name + "/override?kind=auto&duration=1h0m0s") }
+				class="btn-critical h-11 px-4"
+			>Hand off to iDRAC</a>
+		}
 	</section>
-	<section data-tiles={ page.Name } class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7" aria-label="Latest readings">
-		@ui.Tiles(page.Tiles)
+	<section class="mb-4 frame" aria-label="Latest readings">
+		<div data-tiles={ page.Name } class="grid grid-cols-2 gap-px bg-border md:grid-cols-4 xl:grid-cols-7">
+			@ui.Tiles(page.Tiles)
+		</div>
 	</section>
-	<div class="grid grid-cols-12 gap-6">
-		<div class="col-span-12 flex flex-col gap-6 xl:col-span-8">
+	<div class="grid grid-cols-12 gap-4">
+		<div class="col-span-12 flex flex-col gap-4 xl:col-span-8">
 			if page.Curve != nil {
 				@curveCard(*page.Curve, page.Name, page.CSRFToken)
 			}
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="history-title">
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="history-title">
 				<header class="flex items-center justify-between gap-3">
-					<h2 id="history-title" class="text-base font-semibold">History</h2>
-					<nav class="flex gap-1 rounded-lg bg-surface-muted p-1" aria-label="History range">
+					<h2 id="history-title" class="panel-title">History</h2>
+					<nav class="flex border border-border-strong" aria-label="History range">
 						for _, tab := range page.Ranges {
 							<a
 								href={ templ.SafeURL(tab.Href) }
-								class={ "rounded-md px-2.5 py-1 font-mono text-xs", templ.KV("bg-surface font-semibold text-text", tab.Active),
+								class={ "px-3 leading-8 tracking-wide uppercase", templ.KV("bg-accent font-medium text-on-accent", tab.Active),
 									templ.KV("text-text-muted hover:text-text", !tab.Active) }
 								if tab.Active {
 									aria-current="page"
@@ -73,8 +78,8 @@ templ Page(page View) {
 			if page.Override != nil {
 				@overrideCard(*page.Override)
 			}
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
-				<h2 id="limits-title" class="text-base font-semibold">Policy and limits</h2>
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="limits-title">
+				<h2 id="limits-title" class="panel-title">Policy and limits</h2>
 				<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
 					for _, limit := range page.Limits {
 						<dt class="text-text-muted">{ limit.Label }</dt>

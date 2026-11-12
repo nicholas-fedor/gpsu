@@ -155,7 +155,7 @@ func TestCreate(t *testing.T) {
 	assert.Equal(t, dashboards.Draft{
 		Name: newName, Layout: dashboards.Default([]string{"r730xd"}), Shared: false,
 	}, draft)
-	assert.Contains(t, reply.Body, `href="/" class="rounded-md border`, "cancel returns to the Overview")
+	assert.Contains(t, reply.Body, `href="/" class="btn h-11 px-4">Cancel`, "cancel returns to the Overview")
 	assert.NotContains(t, reply.Body, `value="delete"`, "a draft has nothing to delete")
 
 	post := func(op string) pagetest.Reply {

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -51,6 +52,9 @@ var contentTypes = map[string]string{
 	".woff2": "font/woff2",
 }
 
+// cssURL finds a url() in a stylesheet. Its second group is the address.
+var cssURL = regexp.MustCompile(`url\(\s*(["']?)([^"')\s]+)["']?\s*\)`)
+
 // assets loads the embedded files once.
 var assets = sync.OnceValue(loadAssets)
 
@@ -86,7 +90,11 @@ func Lookup(served string) (Asset, bool) {
 }
 
 // loadAssets reads the embedded files and names each by a hash of its
-// contents. An example is /static/app.3f2a9c0d1e2b.css.
+// contents. An example is /static/app.3f2a9c0d1e2b.css. A stylesheet names
+// the fonts it loads by their file names. Every other file is therefore named
+// first. Each stylesheet then points its url() addresses at their served
+// paths before its own hash is taken. A changed font thus renames the
+// stylesheet that loads it.
 //
 // Returns:
 //   - *assetSet: the files.
@@ -95,20 +103,49 @@ func loadAssets() *assetSet {
 
 	files, _ := fs.Glob(static, "static/*") //nolint:errcheck // The pattern is constant and valid.
 
-	for _, file := range files {
-		body, err := static.ReadFile(file)
-		if err != nil {
-			continue
+	for _, stylesheets := range []bool{false, true} {
+		for _, file := range files {
+			if (path.Ext(file) == ".css") != stylesheets {
+				continue
+			}
+
+			body, err := static.ReadFile(file)
+			if err != nil {
+				continue
+			}
+
+			if stylesheets {
+				body = set.resolveURLs(body)
+			}
+
+			name := path.Base(file)
+			ext := path.Ext(name)
+			sum := sha256.Sum256(body)
+			served := Prefix + strings.TrimSuffix(name, ext) + "." + hex.EncodeToString(sum[:])[:hashLength] + ext
+
+			set.paths[name] = served
+			set.byPath[served] = Asset{ContentType: contentTypes[ext], Body: body}
 		}
-
-		name := path.Base(file)
-		ext := path.Ext(name)
-		sum := sha256.Sum256(body)
-		served := Prefix + strings.TrimSuffix(name, ext) + "." + hex.EncodeToString(sum[:])[:hashLength] + ext
-
-		set.paths[name] = served
-		set.byPath[served] = Asset{ContentType: contentTypes[ext], Body: body}
 	}
 
 	return set
+}
+
+// resolveURLs points each url() of a stylesheet that names an embedded file
+// at the path the file is served at. Any other address stays as it is.
+//
+// Parameters:
+//   - sheet: the stylesheet.
+//
+// Returns:
+//   - []byte: the stylesheet with its addresses resolved.
+func (s *assetSet) resolveURLs(sheet []byte) []byte {
+	return cssURL.ReplaceAllFunc(sheet, func(match []byte) []byte {
+		served, ok := s.paths[string(cssURL.FindSubmatch(match)[2])]
+		if !ok {
+			return match
+		}
+
+		return []byte(`url("` + served + `")`)
+	})
 }

@@ -4,6 +4,7 @@
 package chart
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -144,8 +145,11 @@ func TestLayoutUnusual(t *testing.T) {
 	assert.Equal(t, "10-21", chart.formatTime(start, 30*24*time.Hour))
 }
 
-// TestSVG covers the drawn chart with its axes and colored paths. It also
-// checks the hover tooltips and the legend.
+// TestSVG covers the drawn chart with its axes and colored paths. A fan
+// speed is dashed and draws heavier than a temperature. Each line is named at
+// its right end in its color. The top and bottom grid lines are solid and the
+// ones between are dotted. It also checks the hover tooltips. A legend
+// without shades draws nothing.
 func TestSVG(t *testing.T) {
 	t.Parallel()
 
@@ -156,22 +160,86 @@ func TestSVG(t *testing.T) {
 	assert.Contains(t, svg, `aria-label="Last 24 hours"`)
 	assert.Contains(t, svg, `viewBox="0 0 600 200"`)
 	assert.Contains(t, svg, "stroke-series-fan")
-	assert.Contains(t, svg, `stroke-dasharray="5 4"`)
+	assert.Contains(t, svg, `stroke-dasharray="6 4"`)
+	assert.Contains(t, svg, `stroke-width="1.75" stroke-linejoin="round" class="stroke-series-fan" stroke-dasharray="6 4"`)
+	assert.Contains(t, svg, `class="fill-series-fan uppercase">Fan speed</text>`)
+	assert.Contains(t, svg, `stroke-dasharray="1 5"`)
+	assert.Equal(t, 2, strings.Count(svg, `class="stroke-border"></line>`), "the top and bottom grid lines are solid")
 	assert.Contains(t, svg, "<polygon")
 	assert.Contains(t, svg, `<use href="#chart--legend">`)
 	assert.Contains(t, svg, "group-hover:opacity-100")
 	assert.NotContains(t, svg, "<title>", "the hover panel replaces the native tooltip")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	legend := uitest.Render(t, Legend(chart))
-	assert.Contains(t, legend, "Fan speed")
-	assert.Contains(t, legend, "bg-series-fan")
+	assert.Empty(t, uitest.Render(t, Legend(chart)))
+}
+
+// TestHatching covers a span's hatch lines. Each runs at 45 degrees inside
+// the span, leaning the way its shade leans. A span without hatching gets
+// none.
+func TestHatching(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, hatching(10, 50, 0, 40, noHatch))
+
+	for lean, want := range map[slope]float64{leanRight: -1, leanLeft: 1} {
+		path := hatching(10, 50, 0, 40, lean)
+		require.NotEmpty(t, path)
+
+		for segment := range strings.SplitSeq(strings.TrimPrefix(path, "M"), "M") {
+			var x1, y1, x2, y2 float64
+
+			_, err := fmt.Sscanf(segment, "%f,%fL%f,%f", &x1, &y1, &x2, &y2)
+			require.NoError(t, err, segment)
+			assert.InDelta(t, want, (y2-y1)/(x2-x1), 0.05, "%s leans %v", segment, lean)
+
+			for _, x := range []float64{x1, x2} {
+				assert.GreaterOrEqual(t, x, 10-1e-9)
+				assert.LessOrEqual(t, x, 50+1e-9)
+			}
+
+			for _, y := range []float64{y1, y2} {
+				assert.GreaterOrEqual(t, y, -0.1)
+				assert.LessOrEqual(t, y, 40.1)
+			}
+		}
+	}
+}
+
+// TestEndLabels covers the names at the lines' right ends. They stand right
+// of the plot and its axes. Two that would overlap move at least 12 units
+// apart. None falls below the plot.
+func TestEndLabels(t *testing.T) {
+	t.Parallel()
+
+	chart := testChart()
+	chart.Lines = append(chart.Lines, Line{
+		Label: "Same", Unit: "°C", Color: ColorCPU1, Dashed: false, Points: chart.Lines[0].Points,
+	}, Line{
+		Label: "Low", Unit: "°C", Color: ColorPower, Dashed: false,
+		Points: []Point{{Time: start, Min: -500, Avg: -500, Max: -500}},
+	})
+
+	p := chart.layout()
+	require.Len(t, p.ends, 4)
+
+	for i, end := range p.ends {
+		assert.Greater(t, end.label.x, p.right, end.label.text)
+		assert.LessOrEqual(t, end.label.y, p.bottom+labelBaseline, end.label.text)
+
+		if i > 0 {
+			assert.GreaterOrEqual(t, end.label.y-p.ends[i-1].label.y, float64(endSpacing)-1e-9, end.label.text)
+		}
+	}
+
+	assert.Empty(t, (&Chart{Bare: true, Lines: chart.Lines, From: start, To: start.Add(time.Hour), Width: 100, Height: 20}).layout().ends,
+		"a sparkline names no lines")
 }
 
 // TestSpans covers shaded time. Each span draws behind the lines with its
 // shade. An expected load that wasn't ramped for has dashed edges. A span
 // past the chart's end is cut there. One outside the chart is left out. The
-// legend lists the shades shown in a fixed order, after the series. A chart
+// legend lists the shades shown in a fixed order with their hatching. A chart
 // without spans lists none.
 func TestSpans(t *testing.T) {
 	t.Parallel()
@@ -189,7 +257,9 @@ func TestSpans(t *testing.T) {
 	assert.InDelta(t, geometry.right, geometry.spans[0].left+geometry.spans[0].width, 1e-9, "cut at the chart's end")
 
 	svg := uitest.Render(t, SVG(chart, "Last 24 hours"))
-	assert.Contains(t, svg, `class="fill-accent opacity-15" data-shade="ramped"`)
+	assert.Contains(t, svg, `<g data-shade="ramped"><path d="M`)
+	assert.Contains(t, svg, `stroke-opacity="0.55" class="stroke-series-fan"`)
+	assert.Contains(t, svg, `stroke-opacity="0.5" class="stroke-warn"`)
 	assert.Contains(t, svg, `data-shade="expected"`)
 	assert.Contains(t, svg, `stroke-dasharray="3 3"`)
 	assert.Less(t, strings.Index(svg, "data-shade"), strings.Index(svg, "stroke-series-fan"), "behind the lines")
@@ -197,7 +267,9 @@ func TestSpans(t *testing.T) {
 	legend := uitest.Render(t, Legend(chart))
 	ramped, expected, idrac := strings.Index(legend, "Ramped ahead of load"), strings.Index(legend, "Expected load, not ramped"),
 		strings.Index(legend, "iDRAC auto")
-	assert.Greater(t, ramped, strings.Index(legend, "Fan speed"))
+	assert.Contains(t, legend, "hatch-ramp")
+	assert.Contains(t, legend, "hatch-idrac")
+	assert.Positive(t, ramped)
 	assert.Greater(t, expected, ramped)
 	assert.Greater(t, idrac, expected)
 

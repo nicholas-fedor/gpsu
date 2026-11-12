@@ -12,13 +12,13 @@ templ DashboardsPage(view Dashboards) {
 	@banners(view.Error, view.Notice)
 	<form method="post" action="/settings/dashboards" class="flex max-w-2xl flex-col gap-6">
 		<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-		<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="built-ins-title">
+		<section class="flex flex-col gap-4 frame p-4" aria-labelledby="built-ins-title">
 			<div class="flex flex-col gap-0.5">
-				<h2 id="built-ins-title" class="text-base font-semibold">Built-in dashboards</h2>
+				<h2 id="built-ins-title" class="panel-title">Built-in dashboards</h2>
 				<p class="text-text-muted">Each shows every server. At least one must stay enabled.</p>
 			</div>
 			<table class="w-full text-left">
-				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Dashboard</th>
 						<th class="w-28 px-3 py-2">Enabled</th>
@@ -31,8 +31,8 @@ templ DashboardsPage(view Dashboards) {
 							<td class="px-3 py-2.5">
 								<label class="relative inline-flex cursor-pointer items-center">
 									<input type="checkbox" role="switch" name="enabled" value={ builtIn.ID } checked?={ builtIn.Enabled } aria-label={ "Enable " + builtIn.Name } class="peer sr-only"/>
-									<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-									<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+									<span class="h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"></span>
+									<span class="absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4"></span>
 								</label>
 							</td>
 						</tr>
@@ -40,14 +40,14 @@ templ DashboardsPage(view Dashboards) {
 				</tbody>
 			</table>
 		</section>
-		<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="start-title">
-			<h2 id="start-title" class="text-base font-semibold">Start page</h2>
+		<section class="flex flex-col gap-4 frame p-4" aria-labelledby="start-title">
+			<h2 id="start-title" class="panel-title">Start page</h2>
 			<div class="flex flex-col gap-1.5">
 				<span class="flex items-center gap-1.5 text-xs font-medium text-text-muted">
 					<label for="field-start">Default start page</label>
 					@ui.InfoTip("tip-start", "Users can pick their own start page in My account.")
 				</span>
-				<select id="field-start" name="start" class="w-64 rounded-md border border-border-strong bg-surface px-3 py-2">
+				<select id="field-start" name="start" class="w-64 border border-border-strong bg-surface px-3 py-2">
 					for _, option := range view.Starts {
 						<option value={ option.Value } selected?={ option.Value == view.Start }>{ option.Label }</option>
 					}
@@ -55,8 +55,8 @@ templ DashboardsPage(view Dashboards) {
 			</div>
 		</section>
 		<div class="flex justify-end gap-3">
-			<a href="/settings/dashboards" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Discard</a>
-			<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save settings</button>
+			<a href="/settings/dashboards" class="btn h-11 px-4">Discard</a>
+			<button type="submit" class="btn-primary h-11 px-4">Save settings</button>
 		</div>
 	</form>
 }

@@ -39,7 +39,7 @@ func TestPage(t *testing.T) {
 	for _, part := range []string{
 		`href="/servers/r730xd"`, `data-control-badge="r730xd"`, ">Curve · 10%<", `data-fleet-cpu="r730xd">44`,
 		`data-fleet-inlet="r730xd">22`, `data-fleet-fans="r730xd">10% · 3240 rpm<`, `data-fleet-power="r730xd">174 W<`,
-		`aria-label="Search servers"`, `<span class="whitespace-nowrap font-semibold">r640-nas</span>`, ">Stopped<",
+		`aria-label="Search servers"`, `<span class="whitespace-nowrap font-medium">r640-nas</span>`, ">Stopped<",
 		"Its template doesn&#39;t exist.",
 	} {
 		assert.Contains(t, html, part)

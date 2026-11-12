@@ -4,6 +4,7 @@
 package overview
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -14,53 +15,55 @@ import (
 // dashboard tabs follow. The drawn dashboard's widgets come last on a
 // twelve-column grid.
 templ Page(page View) {
-	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
-		<h1 class="text-2xl font-semibold">Overview</h1>
-		<div class="flex gap-2">
-			if page.ManageHref != "" {
-				<a href={ templ.SafeURL(page.ManageHref) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Manage</a>
+	<header class="mb-5">
+		<h1 class="page-title">Overview</h1>
+	</header>
+	@fleet(page.Fleet, page.CSRFToken)
+	<div class="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border">
+		<nav class="flex max-w-full overflow-x-auto [scrollbar-width:thin]" aria-label="Dashboards">
+			for _, tab := range page.Tabs {
+				<a
+					href={ templ.SafeURL("/dashboards/" + tab.ID) }
+					class={ "flex min-h-11 shrink-0 items-center gap-2 px-4 whitespace-nowrap tracking-wide uppercase", templ.KV("bg-text font-medium text-bg", tab.Active),
+						templ.KV("text-text-muted hover:text-text", !tab.Active) }
+					if tab.Active {
+						aria-current="page"
+					}
+				>
+					{ tab.Name }
+					if tab.Shared {
+						<span class="text-xs opacity-70">Shared</span>
+					}
+				</a>
+			}
+		</nav>
+		<div class="flex flex-wrap items-center gap-x-5 gap-y-2 pb-px">
+			if page.SharedBy != "" {
+				<span class="text-xs text-text-muted">Shared by { page.SharedBy } · read only</span>
 			}
 			if page.EditHref != "" {
-				<a href={ templ.SafeURL(page.EditHref) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Edit dashboard</a>
+				<a href={ templ.SafeURL(page.EditHref) } class="flex min-h-11 items-center tracking-wide text-text-muted uppercase hover:text-text">Edit</a>
 			}
 			if page.DuplicateHref != "" {
-				<a href={ templ.SafeURL(page.DuplicateHref) } class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Duplicate</a>
+				<a href={ templ.SafeURL(page.DuplicateHref) } class="flex min-h-11 items-center tracking-wide text-text-muted uppercase hover:text-text">Duplicate</a>
+			}
+			if page.ManageHref != "" {
+				<a href={ templ.SafeURL(page.ManageHref) } class="flex min-h-11 items-center tracking-wide text-text-muted uppercase hover:text-text">Manage</a>
 			}
 			if page.CanCreate {
 				<form method="post" action="/dashboards/new">
 					<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
-					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">New dashboard</button>
+					<button type="submit" class="btn h-11 px-4">+ New dashboard</button>
 				</form>
 			}
 		</div>
-	</header>
-	@fleet(page.Fleet, page.CSRFToken)
-	<nav class="mb-5 flex flex-wrap items-center gap-2" aria-label="Dashboards">
-		for _, tab := range page.Tabs {
-			<a
-				href={ templ.SafeURL("/dashboards/" + tab.ID) }
-				class={ "rounded-md px-3 py-1.5 font-medium", templ.KV("bg-surface text-text shadow-sm", tab.Active),
-					templ.KV("text-text-muted hover:text-text", !tab.Active) }
-				if tab.Active {
-					aria-current="page"
-				}
-			>
-				{ tab.Name }
-				if tab.Shared {
-					<span class="ml-1 text-xs text-text-subtle">Shared</span>
-				}
-			</a>
-		}
-		if page.SharedBy != "" {
-			<span class="ml-auto text-xs text-text-subtle">Shared by { page.SharedBy } · read only</span>
-		}
-	</nav>
-	<div class="grid grid-cols-12 gap-6">
+	</div>
+	<div class="grid grid-cols-12 gap-4">
 		for _, widget := range page.Widgets {
 			@widgetCard(widget)
 		}
 		if page.Hidden > 0 {
-			<p class="col-span-12 rounded-lg border border-dashed border-border-strong px-4 py-3 text-text-muted">
+			<p class="col-span-12 border border-dashed border-border-strong px-4 py-3 text-text-muted">
 				{ hiddenText(page.Hidden) }
 			</p>
 		}
@@ -73,7 +76,7 @@ templ widgetCard(widget Widget) {
 	<section
 		id={ "widget-" + widget.ID }
 		data-widget={ widget.ID }
-		class={ "flex flex-col gap-3 rounded-xl border border-border bg-surface p-4", spanClass(widget.Width) }
+		class={ "flex flex-col gap-3 frame p-4", spanClass(widget.Width) }
 		aria-labelledby={ "widget-" + widget.ID + "-title" }
 	>
 		@widgetInner(widget)
@@ -90,24 +93,38 @@ templ LiveWidgets(widgets []Widget) {
 }
 
 // widgetInner draws what is inside a widget's card: its header and its body.
+// A widget with only a short message to show puts it beside its header on one
+// row.
 templ widgetInner(widget Widget) {
-		<header class="flex items-center justify-between gap-3">
-			<h2 id={ "widget-" + widget.ID + "-title" } class="flex items-baseline gap-2">
-				<span class="font-semibold">{ widget.Title }</span>
-				<span class="text-xs text-text-subtle">{ widget.Server }</span>
-			</h2>
-			if widget.Notice != "" {
-				<span class="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-text-muted">{ widget.Notice }</span>
-			}
-		</header>
+	if message := widget.message(); message != "" {
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+			@widgetHeader(widget)
+			<p class="text-text-muted">{ message }</p>
+		</div>
+	} else {
+		@widgetHeader(widget)
 		@widgetBody(widget)
+	}
+}
+
+// widgetHeader is a widget's numbered title, its server, and its notice.
+templ widgetHeader(widget Widget) {
+	<header class="flex flex-wrap items-center justify-between gap-3">
+		<h2 id={ "widget-" + widget.ID + "-title" } class="panel-title">
+			{ widget.Title }
+			if widget.Server != "" {
+				<span class="tracking-normal text-text-muted normal-case">{ widget.Server }</span>
+			}
+		</h2>
+		if widget.Notice != "" {
+			<span class={ ui.BadgeClass(ui.ToneNormal) }>{ widget.Notice }</span>
+		}
+	</header>
 }
 
 // widgetBody draws what a widget shows. Its kind decides how.
 templ widgetBody(widget Widget) {
 	switch {
-		case widget.Empty != "":
-			<p class="py-6 text-center text-text-muted">{ widget.Empty }</p>
 		case widget.Chart != nil:
 			@chart.SVG(*widget.Chart, widget.Title)
 			@chart.Legend(*widget.Chart)
@@ -122,10 +139,13 @@ templ widgetBody(widget Widget) {
 
 // valueBody draws a value widget's value and sparkline.
 templ valueBody(value Value) {
-	<p class="flex items-baseline gap-1">
-		<span class="font-mono text-3xl">{ value.Text }</span>
-		<span class="font-mono text-text-muted">{ value.Unit }</span>
+	<p class="flex items-baseline gap-1.5">
+		<span class="text-3xl font-light tracking-[-0.02em]">{ value.Text }</span>
+		<span class="text-text-muted">{ value.Unit }</span>
 	</p>
+	if value.Meter != nil {
+		@meter(*value.Meter)
+	}
 	if value.Spark != nil {
 		@chart.SVG(*value.Spark, "Recent values")
 	}
@@ -134,29 +154,36 @@ templ valueBody(value Value) {
 	}
 }
 
+// meter draws a percentage as a bar hatched in the fan color inside an
+// outline. A block in the card's color covers the part past the value. The
+// bar's width then needs no inline style.
+templ meter(percent float64) {
+	<div class="hatch-ramp relative h-3 border border-border" role="img" aria-label={ fmt.Sprintf("%s%% of full", chart.FormatValue(percent)) }>
+		<svg viewBox="0 0 100 1" preserveAspectRatio="none" class="absolute inset-0 size-full" aria-hidden="true">
+			<rect x={ fmt.Sprintf("%.1f", percent) } width={ fmt.Sprintf("%.1f", 100-percent) } height="1" class="fill-surface"></rect>
+		</svg>
+	</div>
+}
+
 // controlBody draws who controls a server's fans. Live updates replace
 // it.
 templ controlBody(control ui.ControlView) {
-	<div data-control={ control.Server } class="flex flex-col gap-1 rounded-lg border border-border p-3">
+	<div data-control={ control.Server } class="flex flex-col gap-2">
 		@ui.ControlInner(control)
 	</div>
 }
 
 // eventsBody lists a server's events from newest to oldest.
 templ eventsBody(events []Event) {
-	if len(events) == 0 {
-		<p class="py-6 text-center text-text-muted">No events in this time range.</p>
-	} else {
-		<ul class="flex flex-col gap-2">
-			for _, event := range events {
-				<li class="flex items-center gap-3">
-					<span class="w-28 shrink-0 font-mono text-xs text-text-subtle">{ event.Time }</span>
-					<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(event.Tone) }>{ event.Label }</span>
-					<span class="text-text-muted">{ event.Detail }</span>
-				</li>
-			}
-		</ul>
-	}
+	<ul class="flex flex-col">
+		for _, event := range events {
+			<li class="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
+				<span class="w-28 shrink-0 text-text-muted">{ event.Time }</span>
+				<span class={ ui.BadgeClass(event.Tone) }>{ event.Label }</span>
+				<span class="text-text-muted">{ event.Detail }</span>
+			</li>
+		}
+	</ul>
 }
 
 // hiddenText says how many widgets the user's role hides.

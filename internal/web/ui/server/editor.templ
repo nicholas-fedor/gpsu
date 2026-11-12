@@ -17,7 +17,7 @@ import (
 templ CurveEditorPage(view CurveEditor) {
 	<header class="mb-5 flex flex-col gap-1">
 		<a href={ templ.SafeURL("/servers/" + view.Name) } class="self-start text-text-muted hover:text-text">{ view.Name }</a>
-		<h1 class="text-2xl font-semibold">Edit curve</h1>
+		<h1 class="page-title">Edit curve</h1>
 		<p class="text-text-muted">Set the fan speed for each control temperature. The server's hard limits still apply.</p>
 	</header>
 	<form
@@ -34,13 +34,13 @@ templ CurveEditorPage(view CurveEditor) {
 		<div class="col-span-12 xl:col-span-8">
 			@CurvePreviewCard(view.Preview)
 		</div>
-		<section class="col-span-12 flex flex-col gap-4 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-4" aria-labelledby="points-title">
+		<section class="col-span-12 flex flex-col gap-4 self-start frame p-4 xl:col-span-4" aria-labelledby="points-title">
 			<div class="flex flex-col gap-0.5">
-				<h2 id="points-title" class="text-base font-semibold">Points</h2>
+				<h2 id="points-title" class="panel-title">Points</h2>
 				<p class="text-text-muted">Each point must be warmer than the one before. Its speed can stay the same or rise.</p>
 			</div>
 			<table class="w-full text-left">
-				<thead class="text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="pb-1 pr-3">Temperature</th>
 						<th class="pb-1 pr-3">Speed</th>
@@ -63,15 +63,15 @@ templ CurveEditorPage(view CurveEditor) {
 					}
 				</tbody>
 			</table>
-			<button type="submit" name="op" value="add" class="self-start text-sm font-semibold text-accent-text hover:underline">+ Add point</button>
+			<button type="submit" name="op" value="add" class="self-start text-sm font-medium text-accent-text hover:underline">+ Add point</button>
 			<div class="flex flex-col gap-1.5">
-				<label for="field-reason" class="text-xs font-medium text-text-muted">Reason</label>
+				<label for="field-reason" class="text-xs tracking-wider text-text-muted uppercase">Reason</label>
 				<input
 					id="field-reason"
 					name="reason"
 					value={ view.Reason }
 					maxlength="200"
-					class={ "rounded-md border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
+					class={ "border bg-surface px-3 py-2", templ.KV("border-border-strong", !view.ReasonMissing),
 						templ.KV("border-critical", view.ReasonMissing) }
 					if view.ReasonMissing {
 						aria-invalid="true"
@@ -84,8 +84,8 @@ templ CurveEditorPage(view CurveEditor) {
 				}
 			</div>
 			<div class="flex gap-3">
-				<button type="submit" name="op" value="save" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save revision</button>
-				<a href={ templ.SafeURL("/servers/" + view.Name) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
+				<button type="submit" name="op" value="save" class="btn-primary h-11 px-4">Save revision</button>
+				<a href={ templ.SafeURL("/servers/" + view.Name) } class="btn h-11 px-4">Cancel</a>
 			</div>
 		</section>
 	</form>
@@ -99,7 +99,7 @@ templ pointInput(name, value, unit, label string, invalid bool) {
 			value={ value }
 			inputmode="decimal"
 			aria-label={ label }
-			class={ "w-20 rounded-md border bg-surface px-2.5 py-1.5 font-mono", templ.KV("border-border-strong", !invalid),
+			class={ "w-20 border bg-surface px-2.5 py-1.5 font-mono", templ.KV("border-border-strong", !invalid),
 				templ.KV("border-critical", invalid) }
 			if invalid {
 				aria-invalid="true"
@@ -112,13 +112,13 @@ templ pointInput(name, value, unit, label string, invalid bool) {
 // CurvePreviewCard draws the draft over the curve that runs now. It also says
 // what is wrong with the draft. htmx swaps it as the points change.
 templ CurvePreviewCard(preview CurvePreview) {
-	<section id="curve-preview" class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="preview-title">
+	<section id="curve-preview" class="flex flex-col gap-3 frame p-4" aria-labelledby="preview-title">
 		<div class="flex flex-col gap-0.5">
-			<h2 id="preview-title" class="text-base font-semibold">Preview</h2>
+			<h2 id="preview-title" class="panel-title">Preview</h2>
 			<p class="text-text-muted">Your changes compared with the current curve.</p>
 		</div>
 		if preview.Problem != "" {
-			<p class="rounded-lg bg-critical-soft px-3 py-2 text-critical-text" role="alert">{ preview.Problem }</p>
+			<p class="border border-border border-l-3 border-l-critical bg-surface px-3 py-2 text-critical-text" role="alert">{ preview.Problem }</p>
 		}
 		@chart.CurveSVG(preview.Chart, "The draft and the curve that runs now")
 		<p class="flex flex-wrap items-center gap-4 text-xs text-text-muted">

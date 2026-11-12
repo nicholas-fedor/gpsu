@@ -1113,7 +1113,7 @@ func TestIntegrationEditDashboard(t *testing.T) {
 	_, body = operator.send(t, http.MethodGet, response.Header.Get("Location"), "", nil)
 	assert.Contains(t, body, "Power watch")
 	assert.Contains(t, body, "Watts now")
-	assert.Contains(t, body, ">Edit dashboard<")
+	assert.Contains(t, body, ">Edit<")
 }
 
 // TestIntegrationDashboard covers a dashboard built over the API and drawn

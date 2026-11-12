@@ -44,7 +44,7 @@ func TestThemesPage(t *testing.T) {
 	for _, part := range []string{
 		"Saved.", "2 themes · 1 built in · 1 added here", `popovertarget="credit-dracula"`, "Zeno Rocha · MIT License",
 		`href="https://github.com/dracula/dracula-theme" rel="noopener noreferrer"`, "Default dark", "1 color fixed",
-		`<rect x="17.5" y="0.5" width="13" height="13" rx="3" fill="#282A36"`, `href="/settings/themes/custom-1"`,
+		`<rect x="17.5" y="0.5" width="13" height="13" fill="#282A36"`, `href="/settings/themes/custom-1"`,
 		`href="/settings/themes?delete=custom-1"`, `name="mode" value="dark" checked`, `<option value="dracula" selected>`,
 	} {
 		assert.Contains(t, html, part)

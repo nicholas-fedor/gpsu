@@ -56,7 +56,7 @@ func TestCurveCardOfRevision(t *testing.T) {
 
 	for _, part := range []string{
 		"Current curve: revision 3", "quieter", `name="revision" value="2"`, "Use template curve",
-		`action="/servers/r730xd/curve/pin"`, `stroke-dasharray="6 4"`,
+		`action="/servers/r730xd/curve/pin"`, `stroke-dasharray="2 3"`,
 	} {
 		assert.Contains(t, body, part)
 	}

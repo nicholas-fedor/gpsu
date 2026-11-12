@@ -33,7 +33,7 @@ templ SecondFactorDetails(factor SecondFactor) {
 // RecoveryCodes lists an account's ten recovery codes in two columns of
 // five, filled top to bottom.
 templ RecoveryCodes(codes []string) {
-	<ul aria-label="Recovery codes" class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-2 rounded-lg bg-surface-muted px-4 py-3 font-mono text-sm">
+	<ul aria-label="Recovery codes" class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-2 bg-surface-muted px-4 py-3 font-mono text-sm">
 		for _, code := range codes {
 			<li>{ code }</li>
 		}

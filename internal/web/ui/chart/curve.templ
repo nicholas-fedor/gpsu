@@ -19,29 +19,38 @@ templ CurveSVG(curve Curve, title string) {
 		aria-label={ title }
 	>
 		<rect x={ number(p.left) } y={ number(p.floor) } width={ number(p.right - p.left) } height={ number(p.bottom - p.floor) } class="fill-surface-muted"></rect>
-		for _, y := range p.grid {
-			<line x1={ number(p.left) } y1={ number(y) } x2={ number(p.right) } y2={ number(y) } class="stroke-border"></line>
+		for i, y := range p.grid {
+			<line
+				x1={ number(p.left) }
+				y1={ number(y) }
+				x2={ number(p.right) }
+				y2={ number(y) }
+				class="stroke-border"
+				if i > 0 && i < len(p.grid)-1 {
+					stroke-dasharray="1 5"
+				}
+			></line>
 		}
 		for _, tick := range p.percents {
-			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="end" class="fill-text-subtle">{ tick.text }</text>
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="end" class="fill-text-muted">{ tick.text }</text>
 		}
 		for _, tick := range p.temps {
-			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-subtle">{ tick.text }</text>
+			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-muted">{ tick.text }</text>
 		}
 		if p.handoff > 0 {
 			<line x1={ number(p.handoff) } y1={ number(p.top) } x2={ number(p.handoff) } y2={ number(p.bottom) } stroke-dasharray="4 4" class="stroke-critical"></line>
 		}
 		if p.configured != "" {
-			<path d={ p.configured } fill="none" stroke-width="1.5" stroke-dasharray="6 4" stroke-linejoin="round" class="stroke-text-subtle"></path>
+			<path d={ p.configured } fill="none" stroke-width="1.25" stroke-dasharray="2 3" stroke-linejoin="round" class="stroke-text-subtle"></path>
 		}
-		<path d={ p.path } fill="none" stroke-width="2" stroke-linejoin="round" class="stroke-accent"></path>
+		<path d={ p.path } fill="none" stroke-width="1.75" stroke-linejoin="round" class="stroke-accent"></path>
 		for _, dot := range p.dots {
-			<circle cx={ number(dot.x) } cy={ number(dot.y) } r="3.5" stroke-width="1.5" class="fill-surface stroke-accent"></circle>
+			<rect x={ number(dot.x - pointSize/halves) } y={ number(dot.y - pointSize/halves) } width={ number(pointSize) } height={ number(pointSize) } stroke-width="1.25" class="fill-surface stroke-accent"></rect>
 		}
 		if p.now != nil {
-			<line x1={ number(p.now.x) } y1={ number(p.top) } x2={ number(p.now.x) } y2={ number(p.now.y) } class="stroke-text-subtle"></line>
-			<circle cx={ number(p.now.x) } cy={ number(p.now.y) } r="4" class="fill-text"></circle>
-			<text x={ number(p.nowTextX()) } y={ number(p.top + 12) } text-anchor={ p.nowAnchor() } class="fill-text font-sans font-semibold">{ p.now.text }</text>
+			<line x1={ number(p.now.x) } y1={ number(p.top) } x2={ number(p.now.x) } y2={ number(p.now.y) } stroke-dasharray="3 3" class="stroke-text"></line>
+			<rect x={ number(p.now.x - pointSize/halves) } y={ number(p.now.y - pointSize/halves) } width={ number(pointSize) } height={ number(pointSize) } class="fill-text"></rect>
+			<text x={ number(p.nowTextX()) } y={ number(p.top + 12) } text-anchor={ p.nowAnchor() } class="fill-text uppercase">{ p.now.text }</text>
 		}
 		@hoverLayer(p.legend, p.hovers, p.top, p.bottom)
 	</svg>

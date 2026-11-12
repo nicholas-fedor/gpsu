@@ -52,6 +52,9 @@ type Harness struct {
 	// cookies are the browser's cookies by name.
 	cookies map[string]string
 
+	// frameDeps are what Frame draws from.
+	frameDeps frame.Deps
+
 	// Caller is who every request comes from.
 	Caller users.Caller
 
@@ -159,8 +162,9 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 
 	harness := &Harness{
 		App: fiber.New(), Users: mocks.NewMockUsers(t), cookies: map[string]string{}, mu: sync.Mutex{},
-		Hub:   live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Passive: false}}),
-		Frame: nil, Configs: control.Configs{Server: Config()},
+		frameDeps: frame.Deps{},
+		Hub:       live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Passive: false}}),
+		Frame:     nil, Configs: control.Configs{Server: Config()},
 		Caller: users.Caller{
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
 			User: users.User{
@@ -186,9 +190,11 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 	themes := mocks.NewMockThemes(t)
 	themes.EXPECT().Pick(mock.Anything, mock.Anything).Return(Selection(), nil).Maybe()
 
-	harness.Frame = frame.New(frame.Deps{
+	harness.frameDeps = frame.Deps{
 		Users: harness.Users, Overrides: overrides, Themes: themes, Live: harness.Hub, Configs: harness.Configs,
-	})
+		Inventory: nil,
+	}
+	harness.Frame = frame.New(harness.frameDeps)
 
 	return harness
 }
@@ -289,4 +295,14 @@ func (h *Harness) Send(t *testing.T, request *http.Request) Reply {
 	require.NoError(t, err)
 
 	return Reply{Header: response.Header, Body: string(body), Status: response.StatusCode}
+}
+
+// UseInventory makes the frame list the servers an inventory keeps, running
+// or not. Pages built after it see them.
+//
+// Parameters:
+//   - inventory: the servers.
+func (h *Harness) UseInventory(inventory frame.Inventory) {
+	h.frameDeps.Inventory = inventory
+	h.Frame = frame.New(h.frameDeps)
 }

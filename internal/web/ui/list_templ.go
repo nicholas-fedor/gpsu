@@ -112,7 +112,7 @@ func ListToolbar(controls ListControls) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"h-9 w-full rounded-md border border-border-strong bg-surface px-3\"></form><nav class=\"flex flex-wrap items-center gap-2\" aria-label=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"h-9 w-full border border-border-strong bg-surface px-3\"></form><nav class=\"flex flex-wrap items-center gap-2\" aria-label=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -130,8 +130,8 @@ func ListToolbar(controls ListControls) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, filter := range controls.Filters {
-			var templ_7745c5c3_Var8 = []any{"inline-flex h-9 items-center gap-2 rounded-md border px-3",
-				templ.KV("border-accent bg-accent-soft font-semibold text-accent-text", filter.Key == controls.Chosen),
+			var templ_7745c5c3_Var8 = []any{"inline-flex h-9 items-center gap-2 border px-3 tracking-wide uppercase",
+				templ.KV("border-accent bg-accent font-medium text-on-accent", filter.Key == controls.Chosen),
 				templ.KV("border-border text-text-muted hover:border-border-strong hover:text-text", filter.Key != controls.Chosen)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var8...)
 			if templ_7745c5c3_Err != nil {
@@ -190,8 +190,8 @@ func ListToolbar(controls ListControls) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var12 = []any{"min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums",
-				templ.KV("bg-surface text-accent-text", filter.Key == controls.Chosen),
+			var templ_7745c5c3_Var12 = []any{"min-w-5 px-1.5 text-center text-xs font-medium tabular-nums",
+				templ.KV("text-on-accent", filter.Key == controls.Chosen),
 				templ.KV("bg-surface-muted text-text-muted", filter.Key != controls.Chosen)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var12...)
 			if templ_7745c5c3_Err != nil {

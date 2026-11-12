@@ -16,7 +16,7 @@ templ BackupsPage(view Backups) {
 	if view.Review != nil {
 		@review(*view.Review, view.CSRFToken)
 	}
-	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 frame px-4 py-3">
 		<p class="flex items-center gap-1.5">
 			if view.Last == "" {
 				No backups yet.
@@ -28,19 +28,19 @@ templ BackupsPage(view Backups) {
 		<div class="flex flex-wrap items-center gap-2">
 			<form method="post" action="/settings/backups/upload" enctype="multipart/form-data" class="flex items-center gap-2">
 				<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-				<input type="file" name="file" accept=".gpsu" required aria-label="Backup file" class="max-w-52 text-xs text-text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-muted"/>
-				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Upload to restore</button>
+				<input type="file" name="file" accept=".gpsu" required aria-label="Backup file" class="max-w-52 text-xs text-text-muted file:mr-2 file:cursor-pointer file:border file:border-border-strong file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-text hover:file:bg-surface-muted"/>
+				<button type="submit" class="btn h-11 px-4">Upload to restore</button>
 			</form>
 			<form method="post" action="/settings/backups">
 				<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Create backup now</button>
+				<button type="submit" class="btn-primary h-11 px-4">Create backup now</button>
 			</form>
 		</div>
 	</div>
 	<div class="grid grid-cols-12 gap-6">
-		<section class="col-span-12 flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface p-5 xl:col-span-8" aria-labelledby="backups-title">
+		<section class="col-span-12 flex min-w-0 flex-col gap-3 self-start frame p-4 xl:col-span-8" aria-labelledby="backups-title">
 			<div class="flex flex-col gap-0.5">
-				<h2 id="backups-title" class="text-base font-semibold">Backups</h2>
+				<h2 id="backups-title" class="panel-title">Backups</h2>
 				<p class="text-text-muted">Stored in <span class="font-mono">{ view.Dir }</span></p>
 			</div>
 			if len(view.Rows) == 0 {
@@ -48,7 +48,7 @@ templ BackupsPage(view Backups) {
 			} else {
 				<div class="relative overflow-x-auto">
 					<table class="w-full text-left">
-						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 							<tr>
 								<th class="px-3 py-2">Time</th>
 								<th class="px-3 py-2">Kind</th>
@@ -61,7 +61,7 @@ templ BackupsPage(view Backups) {
 							for _, row := range view.Rows {
 								<tr class="border-t border-border">
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Time }</td>
-									<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.Kind }</span></td>
+									<td class="px-3 py-2"><span class={ "whitespace-nowrap ", ui.BadgeClass(row.Tone) }>{ row.Kind }</span></td>
 									<td class="px-3 py-2">
 										for i, part := range strings.Split(row.Contents, " · ") {
 											if i > 0 {
@@ -73,8 +73,8 @@ templ BackupsPage(view Backups) {
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Size }</td>
 									<td class="px-3 py-2">
 										<span class="flex justify-end gap-2">
-											<a href={ templ.SafeURL("/settings/backups/" + row.ID + "/download") } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Download</a>
-											<a href={ templ.SafeURL("/settings/backups?restore=" + row.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Restore</a>
+											<a href={ templ.SafeURL("/settings/backups/" + row.ID + "/download") } class="btn h-8 px-2.5 text-xs">Download</a>
+											<a href={ templ.SafeURL("/settings/backups?restore=" + row.ID) } class="btn h-8 px-2.5 text-xs">Restore</a>
 										</span>
 									</td>
 								</tr>
@@ -94,41 +94,41 @@ templ BackupsPage(view Backups) {
 // planCard sets when the daily backup runs and how many backups stay. It is
 // its own form.
 templ planCard(plan BackupPlan, csrf string) {
-	<form method="post" action="/settings/backups/plan" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="plan-title">
+	<form method="post" action="/settings/backups/plan" class="flex flex-col gap-4 frame p-4" aria-labelledby="plan-title">
 		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
-		<h2 id="plan-title" class="text-base font-semibold">Automatic backups</h2>
+		<h2 id="plan-title" class="panel-title">Automatic backups</h2>
 		<div class="flex flex-col gap-1">
 			<div class="flex items-center justify-between gap-3">
-				<span id="daily-label" class="font-semibold">Daily backup</span>
+				<span id="daily-label" class="font-medium">Daily backup</span>
 				<label class="relative inline-flex cursor-pointer items-center">
 					<input type="checkbox" role="switch" name="daily" value="on" checked?={ plan.Daily } aria-labelledby="daily-label" aria-describedby="daily-help" class="peer sr-only"/>
-					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+					<span class="h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4"></span>
 				</label>
 			</div>
 			<p id="daily-help" class="text-xs text-text-muted">Without it, gpsu backs up only on request and before a restore or an upgrade.</p>
 		</div>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-medium text-text-muted">Time</span>
-			<input type="time" name="at" value={ plan.At } required class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+			<span class="text-xs tracking-wider text-text-muted uppercase">Time</span>
+			<input type="time" name="at" value={ plan.At } required class="border border-border-strong bg-surface px-3 py-2"/>
 			<span class="text-xs text-text-muted">In gpsu's time zone, { plan.Zone }.</span>
 		</label>
 		@helpedSelect(plan.Keep, "Older backups are deleted.")
-		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+		<button type="submit" class="self-start btn-primary h-11 px-4">Save changes</button>
 	</form>
 }
 
 // historyCard sets how long the history stays. It is its own form.
 templ historyCard(history History, csrf string) {
-	<form method="post" action="/settings/backups/history" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="history-title">
+	<form method="post" action="/settings/backups/history" class="flex flex-col gap-4 frame p-4" aria-labelledby="history-title">
 		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 		<div class="flex flex-col gap-0.5">
-			<h2 id="history-title" class="text-base font-semibold">History</h2>
+			<h2 id="history-title" class="panel-title">History</h2>
 			<p class="text-text-muted">gpsu deletes older history within the hour.</p>
 		</div>
 		@helpedSelect(history.Raw, "Charts show every reading this far back. Learning reads no further.")
 		@helpedSelect(history.Rollup, "Charts use these past each reading's limit.")
-		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+		<button type="submit" class="self-start btn-primary h-11 px-4">Save changes</button>
 	</form>
 }
 
@@ -143,12 +143,12 @@ templ review(confirm Review, csrf string) {
 			aria-modal="true"
 			aria-labelledby="review-title"
 			aria-describedby="review-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="review-title" class="text-lg font-semibold">{ confirm.Question }</h2>
+			<h2 id="review-title" class="text-base font-medium">{ confirm.Question }</h2>
 			<p id="review-detail" class="text-text-muted">gpsu backs up the current state first. You can restore that backup to undo this.</p>
 			if confirm.LocksOut {
-				<p class="rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">Restoring users removes your admin access.</p>
+				<p class="border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text" role="alert">Restoring users removes your admin access.</p>
 			}
 			<form method="post" action={ templ.SafeURL("/settings/backups/" + confirm.ID + "/restore") } class="flex flex-col gap-4">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
@@ -185,8 +185,8 @@ templ review(confirm Review, csrf string) {
 				}
 				<p class="text-xs text-text-subtle">The audit log is never replaced. Restoring adds one entry.</p>
 				<div class="flex justify-end gap-3">
-					<a href="/settings/backups" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-					<button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Restore selected</button>
+					<a href="/settings/backups" class="btn h-11 px-4">Cancel</a>
+					<button type="submit" class="btn-primary h-11 px-4">Restore selected</button>
 				</div>
 			</form>
 		</section>
@@ -199,7 +199,7 @@ templ section(name, label string, chosen bool) {
 	<label class="flex items-start gap-3">
 		<input type="checkbox" name={ name } value="on" checked?={ chosen } class="mt-0.5 size-4 accent-accent"/>
 		<span class="flex flex-col">
-			<span class="font-semibold">{ label }</span>
+			<span class="font-medium">{ label }</span>
 			<span class="text-xs text-text-muted">
 				{ children... }
 			</span>

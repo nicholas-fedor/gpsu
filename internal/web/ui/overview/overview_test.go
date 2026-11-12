@@ -87,6 +87,29 @@ func TestSpanClass(t *testing.T) {
 	assert.Equal(t, "col-span-12", spanClass(5))
 }
 
+// TestMessage covers the one short message a widget shows in place of its
+// body. A widget without readings says why. An events widget without events
+// says so. Any other widget has a body to draw.
+func TestMessage(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "No readings yet.", (&Widget{Empty: "No readings yet."}).message())
+	assert.Equal(t, "No events in this time range.", (&Widget{}).message())
+	assert.Empty(t, (&Widget{Events: []Event{{Label: "Handoff"}}}).message())
+	assert.Empty(t, (&Widget{Value: &Value{Text: "10"}}).message())
+}
+
+// TestMeter covers a percentage's meter. It fills to the value from the left.
+// The rest is covered.
+func TestMeter(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, meter(12.5))
+	assert.Contains(t, html, `aria-label="12.5% of full"`)
+	assert.Contains(t, html, `<rect x="12.5" width="87.5" height="1" class="fill-surface">`)
+	assert.Contains(t, html, "hatch-ramp")
+}
+
 // TestHiddenText covers the note on hidden widgets for one and for more.
 func TestHiddenText(t *testing.T) {
 	t.Parallel()

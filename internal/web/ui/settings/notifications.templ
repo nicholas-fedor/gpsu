@@ -31,9 +31,9 @@ templ NotificationsPage(view Notifications) {
 
 // targetList draws the targets and what each may do.
 templ targetList(view Notifications) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="targets-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="targets-title">
 		<div>
-			<h2 id="targets-title" class="text-base font-semibold">Targets</h2>
+			<h2 id="targets-title" class="panel-title">Targets</h2>
 			<p class="text-text-muted">Each target gets the events at or above its minimum severity.</p>
 		</div>
 		if len(view.Targets) == 0 {
@@ -41,7 +41,7 @@ templ targetList(view Notifications) {
 		} else {
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
-					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 						<tr>
 							<th class="px-3 py-2">Name</th>
 							<th class="px-3 py-2">Minimum</th>
@@ -54,12 +54,12 @@ templ targetList(view Notifications) {
 						for _, target := range view.Targets {
 							<tr class={ "border-t border-border", templ.KV("text-text-subtle", target.Disabled) }>
 								<td class="whitespace-nowrap px-3 py-2">{ target.Name }</td>
-								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(target.MinimumTone) }>{ target.Minimum }</span></td>
+								<td class="px-3 py-2"><span class={ "whitespace-nowrap ", ui.BadgeClass(target.MinimumTone) }>{ target.Minimum }</span></td>
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ target.SendsTo }</td>
 								<td class="whitespace-nowrap px-3 py-2">
 									switch {
 										case target.NeedsURL:
-											<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneWarn) }>Enter URL again</span>
+											<span class={ ui.BadgeClass(ui.ToneWarn) }>Enter URL again</span>
 										case target.Disabled:
 											Disabled
 										default:
@@ -71,12 +71,12 @@ templ targetList(view Notifications) {
 										if !target.NeedsURL {
 											<form method="post" action={ templ.SafeURL("/settings/notifications/" + target.ID + "/test") }>
 												<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-												<button type="submit" class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Test</button>
+												<button type="submit" class="btn h-8 px-2.5 text-xs">Test</button>
 											</form>
 										}
 										if view.Editable {
-											<a href={ templ.SafeURL("/settings/notifications?edit=" + target.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Edit</a>
-											<a href={ templ.SafeURL("/settings/notifications?delete=" + target.ID) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Delete</a>
+											<a href={ templ.SafeURL("/settings/notifications?edit=" + target.ID) } class="btn h-8 px-2.5 text-xs">Edit</a>
+											<a href={ templ.SafeURL("/settings/notifications?delete=" + target.ID) } class="btn h-8 px-2.5 text-xs">Delete</a>
 										}
 									</span>
 								</td>
@@ -91,14 +91,14 @@ templ targetList(view Notifications) {
 
 // historyList draws the recent notifications and what became of each.
 templ historyList(rows []HistoryRow, older string) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="history-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="history-title">
 		<div class="flex items-center justify-between gap-3">
-			<h2 id="history-title" class="flex items-center gap-1.5 text-base font-semibold">
+			<h2 id="history-title" class="flex items-center gap-1.5 panel-title">
 				Recent notifications
 				@ui.InfoTip("history-tip", "Shows each event and whether each target received it. Kept as long as the five-minute summaries.")
 			</h2>
 			if older != "" {
-				<a href={ templ.SafeURL(older) } class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Older</a>
+				<a href={ templ.SafeURL(older) } class="btn h-8 px-2.5 text-xs">Older</a>
 			}
 		</div>
 		if len(rows) == 0 {
@@ -106,7 +106,7 @@ templ historyList(rows []HistoryRow, older string) {
 		} else {
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
-					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 						<tr>
 							<th class="px-3 py-2">Time</th>
 							<th class="px-3 py-2">Severity</th>
@@ -118,7 +118,7 @@ templ historyList(rows []HistoryRow, older string) {
 						for _, row := range rows {
 							<tr class="border-t border-border">
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ row.Time }</td>
-								<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(row.Tone) }>{ row.Severity }</span></td>
+								<td class="px-3 py-2"><span class={ "whitespace-nowrap ", ui.BadgeClass(row.Tone) }>{ row.Severity }</span></td>
 								<td class="px-3 py-2">{ row.Title }</td>
 								<td class={ "px-3 py-2", templ.KV("text-warn-text", row.Trouble) }>
 									<span class="flex items-center gap-1.5">
@@ -139,14 +139,14 @@ templ historyList(rows []HistoryRow, older string) {
 
 // eventList draws the events gpsu sends and how urgent each is.
 templ eventList(events []EventRow) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="events-title">
-		<h2 id="events-title" class="flex items-center gap-1.5 text-base font-semibold">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="events-title">
+		<h2 id="events-title" class="flex items-center gap-1.5 panel-title">
 			Events
 			@ui.InfoTip("events-tip", "gpsu sends a recovery when the server returns to normal. Problems that clear within one reading aren't sent.")
 		</h2>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
-				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Event</th>
 						<th class="px-3 py-2">Severity</th>
@@ -156,7 +156,7 @@ templ eventList(events []EventRow) {
 					for _, event := range events {
 						<tr class="border-t border-border">
 							<td class="px-3 py-2">{ event.Event }</td>
-							<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(event.Tone) }>{ event.Severity }</span></td>
+							<td class="px-3 py-2"><span class={ "whitespace-nowrap ", ui.BadgeClass(event.Tone) }>{ event.Severity }</span></td>
 						</tr>
 					}
 				</tbody>
@@ -168,8 +168,8 @@ templ eventList(events []EventRow) {
 // editor adds a target or changes one. A typed URL shows as typed. A saved
 // URL is never shown again.
 templ editor(edit Editor, csrf string) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="editor-title">
-		<h2 id="editor-title" class="text-base font-semibold">
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="editor-title">
+		<h2 id="editor-title" class="panel-title">
 			if edit.ID == "" {
 				Add target
 			} else {
@@ -190,11 +190,11 @@ templ editor(edit Editor, csrf string) {
 				<input type="hidden" name="id" value={ edit.ID }/>
 			}
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Name</span>
-				<input type="text" name="name" value={ edit.Name } required maxlength="64" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Name</span>
+				<input type="text" name="name" value={ edit.Name } required maxlength="64" class="border border-border-strong bg-surface px-3 py-2"/>
 			</label>
 			<div class="flex flex-col gap-1.5">
-				<label for="target-url" class="text-xs font-medium text-text-muted">URL</label>
+				<label for="target-url" class="text-xs tracking-wider text-text-muted uppercase">URL</label>
 				<input
 					type="text"
 					id="target-url"
@@ -205,7 +205,7 @@ templ editor(edit Editor, csrf string) {
 					placeholder="ntfy://ntfy.sh/gpsu"
 					required?={ !edit.HasURL }
 					aria-describedby="url-format url-saved"
-					class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+					class="border border-border-strong bg-surface px-3 py-2 font-mono"
 				/>
 				<p id="url-format" class="text-xs text-text-muted">Find your service's URL format in the <a href={ shoutrrrServices } target="_blank" rel="noopener noreferrer" class="text-accent-text underline hover:no-underline">Shoutrrr services list</a>, or build one in the <a href={ shoutrrrPlayground } target="_blank" rel="noopener noreferrer" class="text-accent-text underline hover:no-underline">Shoutrrr Playground</a>.</p>
 				<p id="url-saved" class="text-xs text-text-muted">
@@ -217,26 +217,26 @@ templ editor(edit Editor, csrf string) {
 				</p>
 			</div>
 			<fieldset class="flex flex-col gap-1.5">
-				<legend class="mb-1.5 text-xs font-medium text-text-muted">Minimum severity</legend>
-				<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+				<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Minimum severity</legend>
+				<div class="inline-flex self-start border border-border-strong">
 					for _, severity := range Severities {
 						<label class="cursor-pointer">
 							<input type="radio" name="minSeverity" value={ severity.Value } checked?={ severity.Value == edit.Minimum } class="peer sr-only"/>
-							<span class="inline-flex rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ severity.Label }</span>
+							<span class="inline-flex block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ severity.Label }</span>
 						</label>
 					}
 				</div>
 			</fieldset>
 			<div class="flex items-center justify-between gap-3">
-				<span class="font-semibold">Enabled</span>
+				<span class="font-medium">Enabled</span>
 				<label class="relative inline-flex cursor-pointer items-center">
 					<input type="checkbox" role="switch" name="enabled" value="on" checked?={ edit.Enabled } aria-label="Enabled" class="peer sr-only"/>
-					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+					<span class="h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4"></span>
 				</label>
 			</div>
 			<div class="flex flex-wrap gap-2">
-				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save</button>
+				<button type="submit" class="btn-primary h-11 px-4">Save</button>
 				<button
 					type="submit"
 					formaction="/settings/notifications/test"
@@ -244,10 +244,10 @@ templ editor(edit Editor, csrf string) {
 					hx-post="/settings/notifications/test"
 					hx-target="#test-result"
 					hx-swap="innerHTML"
-					class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted"
+					class="btn h-11 px-4"
 				>Send test</button>
 				if edit.ID != "" {
-					<a href="/settings/notifications" class="rounded-md px-3 py-1.5 font-semibold text-text-muted hover:text-text">Cancel</a>
+					<a href="/settings/notifications" class="px-3 py-1.5 font-medium text-text-muted hover:text-text">Cancel</a>
 				}
 			</div>
 			<div id="test-result" aria-live="polite"></div>
@@ -257,8 +257,8 @@ templ editor(edit Editor, csrf string) {
 
 // sealKeyNeeded stands in for the editor when gpsu has no seal key.
 templ sealKeyNeeded() {
-	<section class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-5" aria-labelledby="seal-title">
-		<h2 id="seal-title" class="text-base font-semibold">Seal key needed</h2>
+	<section class="flex flex-col gap-2 frame p-4" aria-labelledby="seal-title">
+		<h2 id="seal-title" class="panel-title">Seal key needed</h2>
 		<p class="text-text-muted">Adding and changing targets needs gpsu's seal key. Set GPSU_SEAL_KEY_FILE or GPSU_SEAL_KEY_VAULT, then restart gpsu.</p>
 	</section>
 }
@@ -271,14 +271,14 @@ templ deleteTarget(target TargetRow, csrf string) {
 			aria-modal="true"
 			aria-labelledby="delete-title"
 			aria-describedby="delete-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="delete-title" class="text-lg font-semibold">Delete { target.Name }?</h2>
+			<h2 id="delete-title" class="text-base font-medium">Delete { target.Name }?</h2>
 			<p id="delete-detail" class="text-text-muted">This target stops receiving notifications. Its URL is deleted permanently.</p>
 			<form method="post" action={ templ.SafeURL("/settings/notifications/" + target.ID + "/delete") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
-				<a href="/settings/notifications" class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Delete</button>
+				<a href="/settings/notifications" class="btn h-11 px-4">Cancel</a>
+				<button type="submit" class="btn-danger h-11 px-4">Delete</button>
 			</form>
 		</section>
 	</div>
@@ -286,36 +286,36 @@ templ deleteTarget(target TargetRow, csrf string) {
 
 // rulesCard sets where targets may send. It is its own form.
 templ rulesCard(rules Rules, csrf string) {
-	<form method="post" action="/settings/notifications/policy" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="rules-title">
+	<form method="post" action="/settings/notifications/policy" class="flex flex-col gap-4 frame p-4" aria-labelledby="rules-title">
 		<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 		<div class="flex flex-col gap-0.5">
-			<h2 id="rules-title" class="text-base font-semibold">Delivery rules</h2>
+			<h2 id="rules-title" class="panel-title">Delivery rules</h2>
 			<p class="text-text-muted">Where targets may send.</p>
 		</div>
 		<div class="flex flex-col gap-1">
 			<div class="flex items-center justify-between gap-3">
-				<span id="private-label" class="font-semibold">Private networks</span>
+				<span id="private-label" class="font-medium">Private networks</span>
 				<label class="relative inline-flex cursor-pointer items-center">
 					<input type="checkbox" role="switch" name="private" value="on" checked?={ rules.AllowPrivate } aria-labelledby="private-label" aria-describedby="private-help" class="peer sr-only"/>
-					<span class="h-5 w-9 rounded-full bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"></span>
-					<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-knob transition peer-checked:translate-x-4"></span>
+					<span class="h-5 w-9 bg-border-strong transition peer-checked:bg-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"></span>
+					<span class="absolute top-0.5 left-0.5 size-4 bg-knob transition peer-checked:translate-x-4"></span>
 				</label>
 			</div>
 			<p id="private-help" class="text-xs text-text-muted">Lets targets reach addresses on the local network. Loopback and link-local addresses are always refused.</p>
 		</div>
 		<fieldset class="flex flex-col gap-2" aria-describedby="services-help">
-			<legend class="mb-2 text-xs font-medium text-text-muted">Allowed services</legend>
+			<legend class="mb-2 text-xs tracking-wider text-text-muted uppercase">Allowed services</legend>
 			<div class="flex flex-wrap gap-2">
 				for _, service := range rules.Services {
 					<label class="cursor-pointer">
 						<input type="checkbox" name="services" value={ service.Value } checked?={ service.Chosen } class="peer sr-only"/>
-						<span class="inline-flex rounded-full border border-border-strong px-3 py-1 font-mono text-text-muted peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-text peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ service.Label }</span>
+						<span class="inline-flex min-h-9 items-center border border-border-strong px-3 tracking-wide uppercase font-mono text-text-muted peer-checked:border-accent peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ service.Label }</span>
 					</label>
 				}
 			</div>
 			<p id="services-help" class="text-xs text-text-muted">Targets may use only the services chosen.</p>
 		</fieldset>
-		<button type="submit" class="self-start rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">Save changes</button>
+		<button type="submit" class="self-start btn-primary h-11 px-4">Save changes</button>
 	</form>
 }
 

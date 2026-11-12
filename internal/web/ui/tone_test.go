@@ -24,4 +24,6 @@ func TestBadgeClass(t *testing.T) {
 	}
 
 	assert.Equal(t, BadgeClass(ToneNormal), BadgeClass("unknown"))
+	assert.Contains(t, BadgeClass(ToneWarn), "border-warn", "a badge is an outline")
+	assert.NotContains(t, BadgeClass(ToneWarn), "bg-", "a badge has no fill")
 }

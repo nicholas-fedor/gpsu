@@ -24,3 +24,12 @@ templ Live(update LiveUpdate) {
 	}
 	<hx-partial hx-target="[data-as-of]" hx-swap="innerHTML">{ update.AsOf }</hx-partial>
 }
+
+// LiveIcon replaces the tab's icon with the one for how urgently the fleet
+// needs attention. A browser may keep showing the old icon until the page
+// loads again. The page's first load always shows the right one.
+templ LiveIcon(attention ui.Tone) {
+	<hx-partial hx-target="[data-favicon]" hx-swap="outerHTML">
+		@favicon(attention)
+	</hx-partial>
+}

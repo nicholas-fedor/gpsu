@@ -34,12 +34,12 @@ templ UserPage(user User) {
 	<header class="mb-5 flex flex-col gap-1">
 		<a href="/users" class="text-text-muted hover:text-text">Users</a>
 		<div class="flex flex-wrap items-center gap-3">
-			<h1 class="text-2xl font-semibold">{ user.Name }</h1>
+			<h1 class="page-title">{ user.Name }</h1>
 			if user.Owner {
-				<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(ui.ToneInfo) }>Owner</span>
+				<span class={ ui.BadgeClass(ui.ToneInfo) }>Owner</span>
 			}
-			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.RoleTone) }>{ user.Role }</span>
-			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(user.StatusTone) }>{ user.Status }</span>
+			<span class={ ui.BadgeClass(user.RoleTone) }>{ user.Role }</span>
+			<span class={ ui.BadgeClass(user.StatusTone) }>{ user.Status }</span>
 		</div>
 		<p class="text-text-muted">
 			if user.Account != "" {
@@ -55,10 +55,10 @@ templ UserPage(user User) {
 		</p>
 	</header>
 	if user.Error != "" {
-		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ user.Error }</p>
+		<p class="mb-5 border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text" role="alert">{ user.Error }</p>
 	}
 	if user.Notice != "" {
-		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok-text" role="status">{ user.Notice }</p>
+		<p class="mb-5 border border-border border-l-3 border-l-ok bg-surface px-4 py-3 text-ok-text" role="status">{ user.Notice }</p>
 	}
 	if user.Confirm != nil {
 		@disableDialog(user)
@@ -71,10 +71,10 @@ templ UserPage(user User) {
 	}
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="logins-title">
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="logins-title">
 				<header class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex flex-col gap-0.5">
-						<h2 id="logins-title" class="text-base font-semibold">Logins</h2>
+						<h2 id="logins-title" class="panel-title">Logins</h2>
 						<p class="text-text-muted">Revoked logins are signed out right away.</p>
 					</div>
 					if !user.Protected {
@@ -83,9 +83,9 @@ templ UserPage(user User) {
 				</header>
 				@ui.LoginsTable(user.Logins, changeBase(user), user.CSRFToken)
 			</section>
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="tokens-title">
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="tokens-title">
 				<header class="flex flex-col gap-0.5">
-					<h2 id="tokens-title" class="text-base font-semibold">Personal API tokens</h2>
+					<h2 id="tokens-title" class="panel-title">Personal API tokens</h2>
 					<p class="text-text-muted">Only the user can create them. { user.TokenAccess }.</p>
 				</header>
 				@ui.TokensTable(user.Tokens, changeBase(user), user.CSRFToken)
@@ -109,8 +109,8 @@ templ UserPage(user User) {
 			if user.CanTransfer {
 				@transferCard(user)
 			}
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="details-title">
-				<h2 id="details-title" class="text-base font-semibold">Details</h2>
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="details-title">
+				<h2 id="details-title" class="panel-title">Details</h2>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 					<dt class="text-text-muted">Subject</dt>
 					<dd class="truncate text-right font-mono" title={ user.Subject }>{ user.Subject }</dd>
@@ -150,8 +150,8 @@ func changeBase(user User) string {
 
 // ownerCard says who may change the owner's account.
 templ ownerCard(user User) {
-	<section class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-5" aria-labelledby="owner-title">
-		<h2 id="owner-title" class="text-base font-semibold">Owner</h2>
+	<section class="flex flex-col gap-1 frame p-4" aria-labelledby="owner-title">
+		<h2 id="owner-title" class="panel-title">Owner</h2>
 		if user.Self {
 			<p class="text-text-muted">You own gpsu. To change your role or disable this account, first transfer ownership to another admin.</p>
 		} else {
@@ -163,34 +163,34 @@ templ ownerCard(user User) {
 // transferCard hands ownership of gpsu to the user once the owner types their
 // name.
 templ transferCard(user User) {
-	<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="transfer-title">
+	<section class="flex flex-col gap-3 border border-critical bg-surface p-5" aria-labelledby="transfer-title">
 		<header class="flex flex-col gap-0.5">
-			<h2 id="transfer-title" class="text-base font-semibold">Ownership</h2>
+			<h2 id="transfer-title" class="panel-title">Ownership</h2>
 			<p class="text-text-muted">Make { user.Name } the owner. You stay an admin but lose the owner's protection.</p>
 		</header>
 		<form method="post" action={ templ.SafeURL(user.Base + "/owner") } class="flex flex-col gap-3">
 			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Type { user.Name } to confirm</span>
-				<input type="text" name="confirm" required autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+				<span class="text-xs tracking-wider text-text-muted uppercase">Type { user.Name } to confirm</span>
+				<input type="text" name="confirm" required autocomplete="off" class="border border-border-strong bg-surface px-3 py-2"/>
 			</label>
-			<button type="submit" class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Transfer ownership</button>
+			<button type="submit" class="self-start btn-critical h-11 px-4">Transfer ownership</button>
 		</form>
 	</section>
 }
 
 // roleCard sets the user's role in gpsu or hands it back to their groups.
 templ roleCard(user User) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="role-title">
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="role-title">
 		<header class="flex flex-col gap-0.5">
-			<h2 id="role-title" class="text-base font-semibold">Role</h2>
+			<h2 id="role-title" class="panel-title">Role</h2>
 			<p class="text-text-muted">Takes effect right away.</p>
 		</header>
 		<form method="post" action={ templ.SafeURL(user.Base + "/role") } class="flex flex-col gap-3">
 			<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-xs font-medium text-text-muted">Role in gpsu</span>
-				<select name="role" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+				<span class="text-xs tracking-wider text-text-muted uppercase">Role in gpsu</span>
+				<select name="role" class="border border-border-strong bg-surface px-3 py-2">
 					for _, role := range rolesFor(user) {
 						<option value={ role.value } selected?={ role.value == user.Override }>{ role.label }</option>
 					}
@@ -202,7 +202,7 @@ templ roleCard(user User) {
 				default:
 					<p class="text-xs text-text-subtle">A local account takes its role from here.</p>
 			}
-			<button type="submit" class="self-start rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save role</button>
+			<button type="submit" class="self-start btn-primary h-11 px-4">Save role</button>
 		</form>
 	</section>
 }
@@ -212,9 +212,9 @@ templ roleCard(user User) {
 // provider has no card.
 templ passwordCard(user User) {
 	if user.Kind != KindProvider {
-		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="password-title">
+		<section class="flex flex-col gap-3 frame p-4" aria-labelledby="password-title">
 			<header class="flex flex-col gap-0.5">
-				<h2 id="password-title" class="text-base font-semibold">Password</h2>
+				<h2 id="password-title" class="panel-title">Password</h2>
 				switch user.Kind {
 					case KindNone:
 						<p class="text-text-muted">This user has no password and can't sign in.</p>
@@ -227,7 +227,7 @@ templ passwordCard(user User) {
 			if user.Kind != KindNone {
 				<form method="post" action={ templ.SafeURL(user.Base + "/reset-link") }>
 					<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
-					<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Create reset link</button>
+					<button type="submit" class="btn h-11 px-4">Create reset link</button>
 				</form>
 			}
 		</section>
@@ -237,23 +237,23 @@ templ passwordCard(user User) {
 // disableCard blocks the user from signing in or lets them sign in again.
 templ disableCard(user User) {
 	if user.Disabled {
-		<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="disable-title">
-			<h2 id="disable-title" class="text-base font-semibold">Disabled</h2>
+		<section class="flex flex-col gap-3 frame p-4" aria-labelledby="disable-title">
+			<h2 id="disable-title" class="panel-title">Disabled</h2>
 			<p class="text-text-muted">This user can't sign in. Enable them to restore access.</p>
 			<form method="post" action={ templ.SafeURL(user.Base + "/enable") }>
 				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
-				<button type="submit" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Enable { user.Name }</button>
+				<button type="submit" class="btn h-11 px-4">Enable { user.Name }</button>
 			</form>
 		</section>
 	} else {
-		<section class="flex flex-col gap-3 rounded-xl border border-critical bg-surface p-5" aria-labelledby="disable-title">
-			<h2 id="disable-title" class="text-base font-semibold">Disable</h2>
+		<section class="flex flex-col gap-3 border border-critical bg-surface p-5" aria-labelledby="disable-title">
+			<h2 id="disable-title" class="panel-title">Disable</h2>
 			if user.Kind == KindProvider {
 				<p class="text-text-muted">Blocks every login and token at once. This holds even while the identity provider still lets the user sign in. They stay listed. You can enable them again.</p>
 			} else {
 				<p class="text-text-muted">Blocks every login and token at once. They stay listed. You can enable them again.</p>
 			}
-			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Disable { user.Name }</a>
+			<a href={ templ.SafeURL(user.Base + "?confirm=disable") } class="self-start btn-critical h-11 px-4">Disable { user.Name }</a>
 		</section>
 	}
 }
@@ -266,10 +266,10 @@ templ disableDialog(user User) {
 			aria-modal="true"
 			aria-labelledby="confirm-title"
 			aria-describedby="confirm-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="confirm-title" class="text-lg font-semibold">Disable { user.Name }?</h2>
-			<dl id="confirm-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
+			<h2 id="confirm-title" class="text-base font-medium">Disable { user.Name }?</h2>
+			<dl id="confirm-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 bg-surface-muted p-4">
 				<dt class="text-text-muted">At once</dt>
 				<dd>{ user.Confirm.Effect }</dd>
 				<dt class="text-text-muted">Kept</dt>
@@ -280,12 +280,12 @@ templ disableDialog(user User) {
 			<form method="post" action={ templ.SafeURL(user.Base + "/disable") } class="flex flex-col gap-4">
 				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-xs font-medium text-text-muted">Type { user.Name } to confirm</span>
-					<input type="text" name="confirm" required autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+					<span class="text-xs tracking-wider text-text-muted uppercase">Type { user.Name } to confirm</span>
+					<input type="text" name="confirm" required autocomplete="off" class="border border-border-strong bg-surface px-3 py-2"/>
 				</label>
 				<div class="flex justify-end gap-3">
-					<a href={ templ.SafeURL(user.Base) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-					<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Disable user</button>
+					<a href={ templ.SafeURL(user.Base) } class="btn h-11 px-4">Cancel</a>
+					<button type="submit" class="btn-danger h-11 px-4">Disable user</button>
 				</div>
 			</form>
 		</section>
@@ -296,10 +296,10 @@ templ disableDialog(user User) {
 // remove them for a user who lost their devices. The owner's and an admin's
 // own stay with their owner.
 templ secondFactorCard(user User, factor ui.SecondFactor) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="factor-title">
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="factor-title">
 		<header class="flex items-start justify-between gap-3">
 			<div class="flex flex-col gap-0.5">
-				<h2 id="factor-title" class="text-base font-semibold">Second factor</h2>
+				<h2 id="factor-title" class="panel-title">Second factor</h2>
 				switch {
 					case factor.Enabled:
 						<p class="text-text-muted">Asked for after the password.</p>
@@ -310,9 +310,9 @@ templ secondFactorCard(user User, factor ui.SecondFactor) {
 				}
 			</div>
 			if factor.Enabled {
-				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Enabled</span>
+				<span class="shrink-0 bg-surface-muted px-1.5 py-0.5 text-xs font-medium">Current: Enabled</span>
 			} else {
-				<span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-semibold">Current: Disabled</span>
+				<span class="shrink-0 bg-surface-muted px-1.5 py-0.5 text-xs font-medium">Current: Disabled</span>
 			}
 		</header>
 		if factor.Enabled {
@@ -320,7 +320,7 @@ templ secondFactorCard(user User, factor ui.SecondFactor) {
 			if user.Self {
 				<a href="/account" class="self-start text-accent-text hover:underline">Change yours on My account</a>
 			} else if !user.Protected {
-				<a href={ templ.SafeURL(user.Base + "?confirm=remove-factors") } class="self-start rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Remove second factors</a>
+				<a href={ templ.SafeURL(user.Base + "?confirm=remove-factors") } class="self-start btn-critical h-11 px-4">Remove second factors</a>
 			}
 		}
 	</section>
@@ -334,10 +334,10 @@ templ removeFactorsDialog(user User) {
 			aria-modal="true"
 			aria-labelledby="remove-factors-title"
 			aria-describedby="remove-factors-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="remove-factors-title" class="text-lg font-semibold">Remove { user.Name }'s second factors?</h2>
-			<dl id="remove-factors-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-surface-muted p-4">
+			<h2 id="remove-factors-title" class="text-base font-medium">Remove { user.Name }'s second factors?</h2>
+			<dl id="remove-factors-detail" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 bg-surface-muted p-4">
 				<dt class="text-text-muted">At once</dt>
 				<dd>
 					if user.RequiresSecondFactor {
@@ -354,8 +354,8 @@ templ removeFactorsDialog(user User) {
 			</dl>
 			<form method="post" action={ templ.SafeURL(user.Base + "/second-factor/remove") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ user.CSRFToken }/>
-				<a href={ templ.SafeURL(user.Base) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" class="rounded-md bg-critical px-4 py-2 font-semibold text-on-critical">Remove second factors</button>
+				<a href={ templ.SafeURL(user.Base) } class="btn h-11 px-4">Cancel</a>
+				<button type="submit" class="btn-danger h-11 px-4">Remove second factors</button>
 			</form>
 		</section>
 	</div>

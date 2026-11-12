@@ -12,6 +12,8 @@ package layout
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
 // SignedOut is the page after signing out. It offers a way back in.
 func SignedOut(version string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -46,7 +48,7 @@ func SignedOut(version string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<body class=\"flex min-h-screen items-center justify-center font-sans text-sm antialiased\"><main class=\"flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-border bg-surface p-8\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<body class=\"flex min-h-screen items-center justify-center font-sans text-sm antialiased\"><main class=\"flex w-full max-w-sm flex-col items-center gap-4 frame p-8\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -54,14 +56,14 @@ func SignedOut(version string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1 class=\"text-xl font-semibold\">Signed out</h1><p class=\"text-text-muted\">You have signed out of gpsu.</p><a href=\"/auth/login\" class=\"rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover\">Sign in again</a> <span class=\"font-mono text-xs text-text-subtle\">gpsu ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1 class=\"page-title\">Signed out</h1><p class=\"text-text-muted\">You have signed out of gpsu.</p><a href=\"/auth/login\" class=\"btn-primary h-11 px-4\">Sign in again</a> <span class=\"font-mono text-xs text-text-subtle\">gpsu ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(version)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/signedout.templ`, Line: 15, Col: 67}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/signedout.templ`, Line: 17, Col: 67}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -73,7 +75,7 @@ func SignedOut(version string) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = document("Signed out", nil).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = document("Signed out", ui.ToneNormal, nil).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

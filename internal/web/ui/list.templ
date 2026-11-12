@@ -13,22 +13,22 @@ templ ListToolbar(controls ListControls) {
 			if controls.Chosen != "" {
 				<input type="hidden" name="filter" value={ controls.Chosen }/>
 			}
-			<input type="search" name="q" value={ controls.Query } placeholder={ controls.Placeholder } aria-label={ controls.Search } class="h-9 w-full rounded-md border border-border-strong bg-surface px-3"/>
+			<input type="search" name="q" value={ controls.Query } placeholder={ controls.Placeholder } aria-label={ controls.Search } class="h-9 w-full border border-border-strong bg-surface px-3"/>
 		</form>
 		<nav class="flex flex-wrap items-center gap-2" aria-label={ controls.Narrow }>
 			for _, filter := range controls.Filters {
 				<a
 					href={ templ.SafeURL(controls.Href(filter.Key)) }
-					class={ "inline-flex h-9 items-center gap-2 rounded-md border px-3",
-						templ.KV("border-accent bg-accent-soft font-semibold text-accent-text", filter.Key == controls.Chosen),
+					class={ "inline-flex h-9 items-center gap-2 border px-3 tracking-wide uppercase",
+						templ.KV("border-accent bg-accent font-medium text-on-accent", filter.Key == controls.Chosen),
 						templ.KV("border-border text-text-muted hover:border-border-strong hover:text-text", filter.Key != controls.Chosen) }
 					if filter.Key == controls.Chosen {
 						aria-current="page"
 					}
 				>
 					{ filter.Label }
-					<span class={ "min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums",
-						templ.KV("bg-surface text-accent-text", filter.Key == controls.Chosen),
+					<span class={ "min-w-5 px-1.5 text-center text-xs font-medium tabular-nums",
+						templ.KV("text-on-accent", filter.Key == controls.Chosen),
 						templ.KV("bg-surface-muted text-text-muted", filter.Key != controls.Chosen) }>{ strconv.Itoa(filter.Count) }</span>
 				</a>
 			}

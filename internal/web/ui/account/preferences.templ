@@ -21,12 +21,12 @@ var (
 
 // preferencesCard is the form that saves the user's preferences.
 templ preferencesCard(form Preferences, csrf string) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="preferences-title">
-		<h2 id="preferences-title" class="text-base font-semibold">Preferences</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="preferences-title">
+		<h2 id="preferences-title" class="panel-title">Preferences</h2>
 		<form method="post" action="/account/preferences" class="flex flex-col gap-4">
 			<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 			<fieldset class="flex flex-col gap-1.5">
-				<legend class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-muted">
+				<legend class="mb-1.5 flex items-center gap-1.5 text-xs tracking-wider text-text-muted uppercase">
 					Mode
 					@ui.InfoTip("mode-tip", "System follows your device's light or dark setting.")
 				</legend>
@@ -38,11 +38,11 @@ templ preferencesCard(form Preferences, csrf string) {
 			</div>
 			<div class="flex flex-wrap gap-6">
 				<fieldset class="flex flex-col gap-1.5">
-					<legend class="mb-1.5 text-xs font-medium text-text-muted">Temperature</legend>
+					<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Temperature</legend>
 					@segmented("temperature", temperatures, form.Temperature)
 				</fieldset>
 				<fieldset class="flex flex-col gap-1.5">
-					<legend class="mb-1.5 text-xs font-medium text-text-muted">Clock</legend>
+					<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Clock</legend>
 					@segmented("clock", clocks, form.Clock)
 				</fieldset>
 			</div>
@@ -58,18 +58,18 @@ templ preferencesCard(form Preferences, csrf string) {
 				</span>
 				<input type="checkbox" name="live" value="on" checked?={ form.Live } class="size-4 accent-accent"/>
 			</label>
-			<button type="submit" class="self-end rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">Save preferences</button>
+			<button type="submit" class="self-end btn-primary h-11 px-4">Save preferences</button>
 		</form>
 	</section>
 }
 
 // segmented draws radio buttons as one segmented control.
 templ segmented(name string, options []Option, chosen string) {
-	<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+	<div class="inline-flex self-start border border-border-strong">
 		for _, option := range options {
 			<label class="cursor-pointer">
 				<input type="radio" name={ name } value={ option.Value } checked?={ option.Value == chosen } class="peer sr-only"/>
-				<span class="rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ option.Label }</span>
+				<span class="block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ option.Label }</span>
 			</label>
 		}
 	</div>
@@ -84,7 +84,7 @@ templ selectField(name, label, help string, options []Option, chosen string) {
 				@ui.InfoTip(name+"-tip", help)
 			}
 		</span>
-		<select name={ name } class="rounded-md border border-border-strong bg-surface px-3 py-2">
+		<select name={ name } class="border border-border-strong bg-surface px-3 py-2">
 			for _, option := range options {
 				<option value={ option.Value } selected?={ option.Value == chosen }>{ option.Label }</option>
 			}

@@ -22,6 +22,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
@@ -369,6 +370,8 @@ func (s *Page) overview(c fiber.Ctx) error {
 	}
 
 	view.Follow("dashboard", current.ID)
+
+	view.Shell.Readouts = append(view.Shell.Readouts, layout.Readout{Label: "Dashboard", Value: current.Name})
 
 	board.Fleet, err = s.fleet(c.Context(), &view)
 	if err != nil {

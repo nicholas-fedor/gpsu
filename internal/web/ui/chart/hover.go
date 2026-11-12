@@ -143,6 +143,10 @@ const (
 	// swatchRaise lifts a swatch to the middle of its row's text.
 	swatchRaise = 4
 
+	// markerSize is the side of the square that marks each line at the
+	// cursor.
+	markerSize = 7
+
 	// minHoverWidth is the narrowest a hover area gets. A chart with more
 	// points than fit shows a sample of them.
 	minHoverWidth = 12

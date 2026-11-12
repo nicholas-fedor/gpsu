@@ -12,7 +12,7 @@ import (
 
 // Page is a signed-in page: the sidebar beside the page's content.
 templ Page(shell Shell) {
-	@document(shell.Title, scripts()) {
+	@document(shell.Title, shell.Attention, scripts()) {
 		<body class="min-h-screen font-sans text-sm antialiased" hx-headers:inherited={ csrfHeaders(shell.CSRFToken) }>
 			<div class="flex min-h-screen flex-col md:flex-row">
 				@topBar(shell)
@@ -48,22 +48,22 @@ templ passkeyScripts() {
 // topBar is a phone's header. It holds the logo and a button that opens the
 // navigation as a popover. A phone then needs no script for it.
 templ topBar(shell Shell) {
-	<header class="flex items-center justify-between bg-nav-bg px-4 py-3 text-nav-text md:hidden">
+	<header class="flex items-center justify-between border-b border-border bg-nav-bg px-4 py-2 text-nav-text md:hidden">
 		<a href="/" class="flex items-center gap-2.5">
-			@Logo(24)
-			<span class="text-lg font-semibold text-nav-text-strong">gpsu</span>
-			<span class="font-mono text-xs text-nav-text-muted">{ shell.Version }</span>
+			@Logo(22)
+			<span class="text-base font-medium tracking-[0.12em] text-nav-text-strong uppercase">gpsu</span>
+			<span class="text-xs text-nav-text-muted">{ shell.Version }</span>
 		</a>
-		<button type="button" popovertarget="menu" class="rounded-md px-2 py-1 text-lg text-nav-text-strong hover:bg-nav-active" aria-label="Menu">☰</button>
+		<button type="button" popovertarget="menu" class="flex size-11 items-center justify-center border border-nav-text-strong text-lg text-nav-text-strong hover:bg-nav-active" aria-label="Menu">☰</button>
 	</header>
-	<div id="menu" popover class="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none border-0 bg-nav-bg p-0">
+	<div id="menu" popover class="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none border-0 bg-nav-bg p-0 backdrop:bg-bg/80">
 		@sidebar(shell, "Menu")
 	</div>
 }
 
 // tabBar is a phone's bottom navigation.
 templ tabBar(shell Shell) {
-	<nav class="fixed inset-x-0 bottom-0 grid grid-cols-3 border-t border-border bg-surface md:hidden" aria-label="Tabs">
+	<nav class="fixed inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-border bg-nav-bg p-2 md:hidden" aria-label="Tabs">
 		@tabItem("/", "Overview", shell.Active == "overview")
 		@tabItem("/servers", "Servers", shell.Active == "servers")
 		@tabItem("/account", "Account", shell.Active == "account")
@@ -74,7 +74,8 @@ templ tabBar(shell Shell) {
 templ tabItem(href, label string, active bool) {
 	<a
 		href={ templ.SafeURL(href) }
-		class={ "py-3 text-center", templ.KV("font-semibold text-accent-text", active), templ.KV("text-text-muted", !active) }
+		class={ "flex min-h-11 items-center justify-center tracking-wide uppercase", templ.KV("bg-nav-text-strong font-medium text-nav-bg", active),
+			templ.KV("text-nav-text hover:text-nav-text-strong", !active) }
 		if active {
 			aria-current="page"
 		}
@@ -86,18 +87,18 @@ templ tabItem(href, label string, active bool) {
 // pages around it therefore stay in view however many servers there are. Its
 // heading opens the Servers page. A phone shows it in the menu popover.
 templ sidebar(shell Shell, label string) {
-	<nav class="flex h-full w-58 shrink-0 flex-col justify-between gap-4 bg-nav-bg px-4 py-5 text-nav-text" aria-label={ label }>
-		<div class="flex min-h-0 flex-1 flex-col gap-1">
-			<a href="/" class="mb-4 flex items-center gap-2.5 px-2">
-				@Logo(28)
-				<span class="text-lg font-semibold text-nav-text-strong">gpsu</span>
-				<span class="font-mono text-xs text-nav-text-muted">{ shell.Version }</span>
+	<nav class="flex h-full w-60 shrink-0 flex-col justify-between gap-4 border-r border-border bg-nav-bg px-4 py-5 text-nav-text" aria-label={ label }>
+		<div class="flex min-h-0 flex-1 flex-col gap-0.5">
+			<a href="/" class="mb-5 flex items-center gap-2.5 px-2">
+				@Logo(22)
+				<span class="text-base font-medium tracking-[0.12em] text-nav-text-strong uppercase">gpsu</span>
+				<span class="ml-auto text-xs text-nav-text-muted">{ shell.Version }</span>
 			</a>
 			@navItem("/", "Overview", shell.Active == "overview")
 			<h2 class="mt-4 mb-1">
 				<a
 					href="/servers"
-					class={ "block rounded-md px-3 py-0.5 text-[11px] font-semibold tracking-wider uppercase hover:text-nav-text",
+					class={ "block px-3 py-0.5 text-xs tracking-widest uppercase hover:text-nav-text-strong",
 						templ.KV("text-nav-text-strong", shell.Active == "servers"), templ.KV("text-nav-text-muted", shell.Active != "servers") }
 					if shell.Active == "servers" {
 						aria-current="page"
@@ -109,8 +110,9 @@ templ sidebar(shell Shell, label string) {
 					<a
 						href={ templ.SafeURL("/servers/" + server.Name) }
 						data-nav-status={ server.Name }
-						class={ "flex shrink-0 items-center justify-between rounded-md px-3 py-2 hover:bg-nav-active",
-							templ.KV("bg-nav-active font-semibold text-nav-text-strong", shell.Active == server.Name) }
+						class={ "group flex min-h-11 shrink-0 items-center justify-between gap-2 border-l-2 px-3",
+							templ.KV("border-nav-text-strong bg-nav-text-strong font-medium text-nav-bg", shell.Active == server.Name),
+							templ.KV("border-transparent text-nav-text-strong hover:border-nav-text-strong", shell.Active != server.Name) }
 						if shell.Active == server.Name {
 							aria-current="page"
 						}
@@ -120,7 +122,7 @@ templ sidebar(shell Shell, label string) {
 				}
 			</div>
 			if shell.IsAdmin() {
-				<h2 class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-nav-text-muted uppercase">Admin</h2>
+				<h2 class="mt-4 mb-1 px-3 text-xs tracking-widest text-nav-text-muted uppercase">Admin</h2>
 				@navItem("/users", "Users", shell.Active == "users")
 				@navItem("/audit", "Audit log", shell.Active == "audit")
 				@navItem("/status", "Status", shell.Active == "status")
@@ -129,59 +131,85 @@ templ sidebar(shell Shell, label string) {
 		</div>
 		<div class="flex flex-col gap-2">
 			@navItem("/account", "My account", shell.Active == "account")
-			<div class="flex items-center justify-between rounded-lg bg-nav-active px-3 py-2.5">
+			<div class="flex items-center justify-between gap-2 border-t border-border px-3 pt-3">
 				<div class="flex flex-col">
-					<span class="font-semibold text-nav-text-strong">{ shell.UserName }</span>
+					<span class="text-nav-text-strong">{ shell.UserName }</span>
 					<form method="post" action="/auth/logout">
 						<input type="hidden" name={ ui.CSRFField } value={ shell.CSRFToken }/>
-						<button type="submit" class="text-xs text-nav-text-muted hover:text-nav-text">Sign out</button>
+						<button type="submit" class="text-xs tracking-normal text-nav-text-muted normal-case underline underline-offset-2 hover:text-nav-text-strong">Sign out</button>
 					</form>
 				</div>
-				<span class="rounded px-1.5 py-0.5 text-xs font-semibold text-nav-text-strong">{ roleName(string(shell.Role)) }</span>
+				<span class="text-xs tracking-widest text-nav-text-muted uppercase">{ roleName(string(shell.Role)) }</span>
 			</div>
 		</div>
 	</nav>
 }
 
 // NavStatus is a server's sidebar entry. It shows the server's name and who
-// controls its fans. Live updates replace it.
+// controls its fans. A small square marks a server that needs attention.
+// Live updates replace it.
 templ NavStatus(server NavServer) {
 	<span class="flex items-center gap-2">
-		<span class={ "size-1.5 rounded-full", dotClass(server.Tone) } aria-hidden="true"></span>
+		if mark := dotClass(server.Tone); mark != "" {
+			<span class={ "size-1.5 shrink-0", mark } aria-hidden="true"></span>
+		}
 		{ server.Name }
 	</span>
-	<span class="font-mono text-xs text-nav-text-muted">{ server.Status }</span>
+	<span class="text-xs text-nav-text-muted group-aria-[current=page]:text-nav-bg">{ server.Status }</span>
 }
 
 // liveBar says whether the page updates live and when its readings are
-// from. It links to pause or resume. While live it follows the stream. The
-// stream's messages hold only partials. Each partial names the part of the
-// page it updates.
+// from. It reads as label and value pairs, after any the page adds. It links
+// to pause or resume. While live it follows the stream. The stream's messages
+// hold only partials. Each partial names the part of the page it updates.
 templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
-		<div class="mb-2 flex items-center justify-end gap-3 text-xs text-text-muted">
+		<div class="mb-4 flex flex-wrap items-end justify-end gap-x-8 gap-y-2">
+			for _, readout := range shell.Readouts {
+				@liveReadout(readout.Label) {
+					{ readout.Value }
+				}
+			}
 			if shell.Stream != "" {
-				<span class="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok-text">
-					<span class="size-1.5 rounded-full bg-ok" aria-hidden="true"></span>
-					Live
-				</span>
-				<span data-as-of class="font-mono">{ shell.AsOf }</span>
-				<a href={ templ.SafeURL(shell.Pause) } class="hover:text-text">Pause</a>
+				@liveReadout("As of") {
+					<span data-as-of>{ shell.AsOf }</span>
+				}
+				@liveReadout("Feed") {
+					<span class="flex items-center gap-2 tracking-wide uppercase">
+						<span class="size-[7px] bg-ok" aria-hidden="true"></span>
+						Live
+					</span>
+				}
+				<a href={ templ.SafeURL(shell.Pause) } class="text-text-muted tracking-wide uppercase underline underline-offset-3 hover:text-text">Pause</a>
 				<div hx-sse:connect={ shell.Stream }></div>
 			} else {
-				<span class="font-semibold">Paused</span>
-				<span class="font-mono">{ shell.AsOf }</span>
-				<a href={ templ.SafeURL(shell.Resume) } class="hover:text-text">Resume</a>
+				@liveReadout("As of") {
+					{ shell.AsOf }
+				}
+				@liveReadout("Feed") {
+					<span class="tracking-wide uppercase">Paused</span>
+				}
+				<a href={ templ.SafeURL(shell.Resume) } class="text-text-muted tracking-wide uppercase underline underline-offset-3 hover:text-text">Resume</a>
 			}
 		</div>
 	}
+}
+
+// liveReadout is one label and value of the live bar.
+templ liveReadout(label string) {
+	<div class="flex flex-col gap-0.5">
+		<span class="text-xs tracking-widest text-text-muted uppercase">{ label }</span>
+		{ children... }
+	</div>
 }
 
 // navItem is one sidebar link.
 templ navItem(href, label string, active bool) {
 	<a
 		href={ templ.SafeURL(href) }
-		class={ "rounded-md px-3 py-2 hover:bg-nav-active", templ.KV("bg-nav-active font-semibold text-nav-text-strong", active) }
+		class={ "flex min-h-11 items-center border-l-2 px-3 tracking-wide uppercase",
+			templ.KV("border-nav-text-strong bg-nav-text-strong font-medium text-nav-bg", active),
+			templ.KV("border-transparent hover:border-nav-text-strong hover:text-nav-text-strong", !active) }
 		if active {
 			aria-current="page"
 		}
@@ -191,7 +219,7 @@ templ navItem(href, label string, active bool) {
 // Logo is gpsu's mark. It is a four-blade rotor.
 templ Logo(size int) {
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width={ size } height={ size } aria-hidden="true">
-		<rect width="100" height="100" rx="24" class="fill-accent"></rect>
+		<rect width="100" height="100" class="fill-accent"></rect>
 		<g transform="translate(50 50) scale(0.9) translate(-50 -50)" class="fill-on-accent">
 			for _, angle := range []string{"0", "90", "180", "270"} {
 				<path

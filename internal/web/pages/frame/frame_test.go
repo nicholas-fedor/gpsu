@@ -103,8 +103,9 @@ func serve(t *testing.T, preferences *users.Preferences, target string) (int, st
 
 // TestPage covers the shell around a page. The system mode links both of
 // the user's themes, each under its media query. A dark mode links only the
-// dark theme and marks the page dark. The sidebar lists each server. A
-// failure to read the preferences is answered.
+// dark theme and marks the page dark. The sidebar lists each server. The
+// tab's icon is plain while no server needs attention. A failure to read the
+// preferences is answered.
 func TestPage(t *testing.T) {
 	t.Parallel()
 
@@ -114,6 +115,8 @@ func TestPage(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, "<p>content</p>")
 	assert.Contains(t, body, `href="/servers/r730xd"`)
+	assert.Regexp(t, `<link rel="icon" type="image/svg\+xml" href="/static/favicon\.[0-9a-f]+\.svg" data-favicon>`, body,
+		"a fleet that needs no attention gets the plain icon")
 	assert.NotContains(t, body, "data-theme")
 	assert.Contains(t, body, `href="/themes/github-light.css?v=l1" media="(prefers-color-scheme: light)"`)
 	assert.Contains(t, body, `href="/themes/dracula.css?v=d1" media="(prefers-color-scheme: dark)"`)
@@ -146,7 +149,7 @@ func TestPageLive(t *testing.T) {
 	_, body = serve(t, &preferences, "/r730xd?live=off")
 	assert.NotContains(t, body, "hx-sse:connect")
 	assert.Contains(t, body, "Paused")
-	assert.Contains(t, body, `href="/r730xd" class="hover:text-text">Resume`)
+	assert.Regexp(t, `href="/r730xd" class="[^"]*">Resume`, body)
 }
 
 // TestAsOf covers when readings are from in the caller's time zone.

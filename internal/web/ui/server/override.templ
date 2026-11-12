@@ -8,8 +8,8 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 // overrideCard is the form that asks for an override. It only reviews the
 // override. Nothing changes until the review is confirmed.
 templ overrideCard(form OverrideForm) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="override-title">
-		<h2 id="override-title" class="text-base font-semibold">Override</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="override-title">
+		<h2 id="override-title" class="panel-title">Override</h2>
 		<form method="get" action={ templ.SafeURL("/servers/" + form.Server + "/override") } class="flex flex-col gap-4">
 			<fieldset class="flex gap-4">
 				<legend class="sr-only">Kind</legend>
@@ -29,27 +29,27 @@ templ overrideCard(form OverrideForm) {
 			<div class="grid grid-cols-2 gap-3">
 				if form.CanFixed {
 					<label class="flex flex-col gap-1.5">
-						<span class="text-xs font-medium text-text-muted">Fan speed (%)</span>
+						<span class="text-xs tracking-wider text-text-muted uppercase">Fan speed (%)</span>
 						<input
 							type="number"
 							name="percent"
 							value={ form.Percent }
 							min={ form.MinPercent }
 							max="100"
-							class="rounded-md border border-border-strong bg-surface px-3 py-2 font-mono"
+							class="border border-border-strong bg-surface px-3 py-2 font-mono"
 						/>
 					</label>
 				}
 				<label class="flex flex-col gap-1.5">
-					<span class="text-xs font-medium text-text-muted">For</span>
-					<select name="duration" class="rounded-md border border-border-strong bg-surface px-3 py-2">
+					<span class="text-xs tracking-wider text-text-muted uppercase">For</span>
+					<select name="duration" class="border border-border-strong bg-surface px-3 py-2">
 						for _, option := range form.Durations {
 							<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
 						}
 					</select>
 				</label>
 			</div>
-			<button type="submit" class="self-start rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">
+			<button type="submit" class="self-start btn-primary h-11 px-4">
 				Review override
 			</button>
 		</form>
@@ -58,8 +58,8 @@ templ overrideCard(form OverrideForm) {
 
 // activeCard is the override in effect and a way to end it early.
 templ activeCard(server string, active ActiveOverride, csrf string) {
-	<section class="flex flex-col gap-2 rounded-xl border border-info bg-info-soft p-5 text-info-text" aria-labelledby="active-title">
-		<h2 id="active-title" class="text-base font-semibold">{ active.Label }</h2>
+	<section class="flex flex-col gap-2 border border-border border-l-3 border-l-info bg-surface p-5 text-info-text" aria-labelledby="active-title">
+		<h2 id="active-title" class="panel-title">{ active.Label }</h2>
 		<p>
 			{ active.Ends }
 			if active.By != "" {
@@ -69,7 +69,7 @@ templ activeCard(server string, active ActiveOverride, csrf string) {
 		if active.CanEnd {
 			<form method="post" action={ templ.SafeURL("/servers/" + server + "/override/end") }>
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
-				<button type="submit" class="rounded-md border border-info px-3 py-1.5 font-semibold hover:bg-surface">End override</button>
+				<button type="submit" class="btn h-11 px-4">End override</button>
 			</form>
 		}
 	</section>
@@ -84,17 +84,17 @@ templ confirmDialog(server string, confirm OverrideConfirm, csrf string) {
 			aria-modal="true"
 			aria-labelledby="confirm-title"
 			aria-describedby="confirm-detail"
-			class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-xl"
+			class="flex w-full max-w-lg flex-col gap-4 frame p-6"
 		>
-			<h2 id="confirm-title" class="text-lg font-semibold">{ confirm.Question }</h2>
+			<h2 id="confirm-title" class="text-base font-medium">{ confirm.Question }</h2>
 			<p id="confirm-detail" class="text-text-muted">{ confirm.Detail }</p>
 			<form method="post" action={ templ.SafeURL("/servers/" + server + "/override") } class="flex justify-end gap-3">
 				<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
 				<input type="hidden" name="kind" value={ confirm.Kind }/>
 				<input type="hidden" name="percent" value={ confirm.Percent }/>
 				<input type="hidden" name="duration" value={ confirm.Duration }/>
-				<a href={ templ.SafeURL("/servers/" + server) } class="rounded-md border border-border-strong px-4 py-2 font-semibold">Cancel</a>
-				<button type="submit" autofocus class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent hover:bg-accent-hover">
+				<a href={ templ.SafeURL("/servers/" + server) } class="btn h-11 px-4">Cancel</a>
+				<button type="submit" autofocus class="btn-primary h-11 px-4">
 					{ confirm.Action }
 				</button>
 			</form>

@@ -197,15 +197,15 @@ func TestOverviewPicks(t *testing.T) {
 
 	code, body := h.get(t, "/")
 	assert.Equal(t, http.StatusOK, code)
-	assert.Contains(t, body, `href="/dashboards/default" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
+	assert.Regexp(t, `href="/dashboards/default" class="[^"]*bg-text font-medium text-bg[^"]*"`, body)
 
 	code, body = h.get(t, "/")
 	assert.Equal(t, http.StatusOK, code)
-	assert.Contains(t, body, `href="/dashboards/first" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
+	assert.Regexp(t, `href="/dashboards/first" class="[^"]*bg-text font-medium text-bg[^"]*"`, body)
 
 	code, body = h.get(t, "/")
 	assert.Equal(t, http.StatusOK, code)
-	assert.Contains(t, body, `href="/dashboards/fleet" class="rounded-md px-3 py-1.5 font-medium bg-surface`)
+	assert.Regexp(t, `href="/dashboards/fleet" class="[^"]*bg-text font-medium text-bg[^"]*"`, body)
 
 	code, body = h.get(t, "/dashboards/fleet")
 	assert.Equal(t, http.StatusOK, code)

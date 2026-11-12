@@ -96,10 +96,10 @@ func TestCurveSVG(t *testing.T) {
 	assert.Contains(t, svg, "stroke-accent")
 	assert.Contains(t, svg, "stroke-critical")
 	assert.Contains(t, svg, "now 56\u00a0°C → 25%")
-	assert.Equal(t, 3, strings.Count(svg, `r="3.5"`))
+	assert.Equal(t, 3, strings.Count(svg, `stroke-width="1.25" class="fill-surface stroke-accent"`), "a square marks each point")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	assert.NotContains(t, svg, `stroke-dasharray="6 4"`, "the configured curve runs, so none is drawn beneath")
+	assert.NotContains(t, svg, `stroke-dasharray="2 3"`, "the configured curve runs, so none is drawn beneath")
 
 	bare := uitest.Render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
 	assert.NotContains(t, bare, "stroke-critical")
@@ -115,7 +115,7 @@ func TestCurveSVGConfigured(t *testing.T) {
 	curve.Configured = []CurvePoint{{Temp: 30, Percent: 20}, {Temp: 90, Percent: 80}}
 
 	svg := uitest.Render(t, CurveSVG(curve, "Fan speed"))
-	assert.Contains(t, svg, `stroke-dasharray="6 4"`)
+	assert.Contains(t, svg, `stroke-dasharray="2 3"`)
 	assert.Equal(t, 1, strings.Count(svg, `stroke-text-subtle"></path>`))
 
 	low, high := curve.extent()

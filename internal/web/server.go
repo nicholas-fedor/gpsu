@@ -229,9 +229,10 @@ type errorBody struct {
 	Error string `json:"error"`
 }
 
-// contentSecurityPolicy lets pages load only gpsu's own scripts, styles, and
-// images. Pages run no inline code.
-const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+// contentSecurityPolicy lets pages load only gpsu's own scripts, styles,
+// fonts, and images. Pages run no inline code.
+const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
+	"img-src 'self'; " +
 	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // Server timeouts and limits. There is no write timeout. Event streams stay

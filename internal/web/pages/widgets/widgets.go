@@ -136,6 +136,9 @@ const (
 	largeChart = 300
 )
 
+// fullPercent is a meter filled to the end.
+const fullPercent = 100
+
 // noReadings is what a widget without readings says.
 const noReadings = "No readings yet."
 
@@ -732,7 +735,9 @@ func titleOr(title, fallback string) string {
 // valueOf returns a value widget's latest value and its sparkline. The value
 // is as of the end of its bucket. The latest bucket may still be open. Its
 // end then lies past the chart's end. The value is then as of the chart's
-// end instead.
+// end instead. The page's live bar says when the page is from. The value
+// therefore gives its own time only when it is older than the chart's last
+// step. A percentage also fills a meter.
 //
 // Parameters:
 //   - drawn: the widget's chart of its one series.
@@ -741,8 +746,10 @@ func titleOr(title, fallback string) string {
 //   - *overview.Value: the value.
 func valueOf(drawn *chart.Chart) *overview.Value {
 	line := drawn.Lines[0]
+	unit := strings.TrimSpace(line.Unit)
+
 	if len(line.Points) == 0 {
-		return &overview.Value{Spark: nil, Text: "–", Unit: strings.TrimSpace(line.Unit), Note: "No readings in range."}
+		return &overview.Value{Spark: nil, Text: "–", Meter: nil, Unit: unit, Note: "No readings in range."}
 	}
 
 	spark := *drawn
@@ -756,8 +763,15 @@ func valueOf(drawn *chart.Chart) *overview.Value {
 		asOf = drawn.To
 	}
 
-	return &overview.Value{
-		Spark: &spark, Text: chart.FormatValue(latest.Avg), Unit: strings.TrimSpace(line.Unit),
-		Note: "As of " + asOf.In(drawn.Location).Format("15:04"),
+	value := &overview.Value{Spark: &spark, Text: chart.FormatValue(latest.Avg), Meter: nil, Unit: unit, Note: ""}
+
+	if asOf.Before(drawn.To.Add(-drawn.Step)) {
+		value.Note = "As of " + asOf.In(drawn.Location).Format("15:04")
 	}
+
+	if line.Unit == unitTexts[charts.UnitPercent] {
+		value.Meter = new(min(max(latest.Avg, 0), fullPercent))
+	}
+
+	return value
 }

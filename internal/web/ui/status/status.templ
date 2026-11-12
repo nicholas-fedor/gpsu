@@ -8,19 +8,19 @@ import "github.com/nicholas-fedor/gpsu/internal/web/ui"
 // Page draws the Status page.
 templ Page(view View) {
 	<header class="mb-5 flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">Status</h1>
+		<h1 class="page-title">Status</h1>
 		<p class="text-text-muted">{ view.Summary }</p>
 	</header>
 	<div class="grid grid-cols-12 gap-6">
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-8">
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="bmc-title">
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="bmc-title">
 				<header class="flex flex-col gap-0.5">
-					<h2 id="bmc-title" class="text-base font-semibold">BMC connections</h2>
+					<h2 id="bmc-title" class="panel-title">BMC connections</h2>
 					<p class="text-text-muted">Each server's BMC over the last hour.</p>
 				</header>
 				<div class="relative overflow-x-auto">
 					<table class="w-full text-left">
-						<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+						<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 							<tr>
 								<th class="px-3 py-2">Server</th>
 								<th class="px-3 py-2">Session</th>
@@ -33,10 +33,10 @@ templ Page(view View) {
 							for _, connection := range view.Connections {
 								<tr class="border-t border-border">
 									<td class="whitespace-nowrap px-3 py-2">
-										<span class="font-semibold">{ connection.Server }</span>
+										<span class="font-medium">{ connection.Server }</span>
 										<span class="block font-mono text-xs text-text-subtle">{ connection.Address }</span>
 									</td>
-									<td class="px-3 py-2"><span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(connection.Tone) }>{ connection.Session }</span></td>
+									<td class="px-3 py-2"><span class={ "whitespace-nowrap ", ui.BadgeClass(connection.Tone) }>{ connection.Session }</span></td>
 									<td class="whitespace-nowrap px-3 py-2 font-mono">{ connection.ReadTime }</td>
 									<td class="px-3 py-2 font-mono">{ connection.Errors }</td>
 									<td class="whitespace-nowrap px-3 py-2">{ connection.Control }</td>
@@ -46,9 +46,9 @@ templ Page(view View) {
 					</table>
 				</div>
 			</section>
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="startup-title">
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="startup-title">
 				<header class="flex flex-col gap-0.5">
-					<h2 id="startup-title" class="text-base font-semibold">Startup settings</h2>
+					<h2 id="startup-title" class="panel-title">Startup settings</h2>
 					<p class="text-text-muted">The environment and flags gpsu started with. Secrets show only as files or keys in Vault.</p>
 				</header>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -60,22 +60,22 @@ templ Page(view View) {
 			</section>
 		</div>
 		<aside class="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="services-title">
-				<h2 id="services-title" class="text-base font-semibold">Services</h2>
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="services-title">
+				<h2 id="services-title" class="panel-title">Services</h2>
 				<ul class="flex flex-col gap-3">
 					for _, service := range view.Services {
 						<li class="flex items-start justify-between gap-3">
 							<span class="flex min-w-0 flex-col">
-								<span class="font-semibold">{ service.Name }</span>
+								<span class="font-medium">{ service.Name }</span>
 								<span class="break-words text-xs text-text-muted">{ service.Detail }</span>
 							</span>
-							<span class={ "shrink-0 rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(service.Tone) }>{ service.State }</span>
+							<span class={ "shrink-0 ", ui.BadgeClass(service.Tone) }>{ service.State }</span>
 						</li>
 					}
 				</ul>
 			</section>
-			<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="retention-title">
-				<h2 id="retention-title" class="text-base font-semibold">Retention</h2>
+			<section class="flex flex-col gap-3 frame p-4" aria-labelledby="retention-title">
+				<h2 id="retention-title" class="panel-title">Retention</h2>
 				<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
 					for _, fact := range view.Retention {
 						<dt class="text-text-muted">{ fact.Label }</dt>

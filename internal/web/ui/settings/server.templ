@@ -20,13 +20,13 @@ templ ServerPage(form ServerForm) {
 			}
 		</p>
 		if !form.New {
-			<a href={ templ.SafeURL("/settings/servers?remove=" + form.Name) } class="rounded-md bg-critical px-3 py-1.5 font-semibold text-on-critical">Remove server</a>
+			<a href={ templ.SafeURL("/settings/servers?remove=" + form.Name) } class="btn-critical h-11 px-4">Remove server</a>
 		}
 	</div>
 	@banners(form.Error, form.Notice)
-	<div class="mb-5 flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3">
-		<p class="font-semibold">{ form.Banner }</p>
-		<p class="text-xs text-text-muted">{ form.BannerDetail }</p>
+	<div class="mb-5 flex flex-col gap-0.5 border border-border border-l-3 border-l-text bg-surface px-4 py-3">
+		<p>{ form.Banner }</p>
+		<p class="text-text-muted">{ form.BannerDetail }</p>
 	</div>
 	<form
 		method="post"
@@ -43,14 +43,14 @@ templ ServerPage(form ServerForm) {
 			@sensorsCard(form)
 			@trialsCard(form)
 			<div class="flex flex-wrap gap-2">
-				<button type="submit" class="rounded-md bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover">
+				<button type="submit" class="btn-primary h-11 px-4">
 					if form.New {
 						Add server
 					} else {
 						Save changes
 					}
 				</button>
-				<a href="/settings/servers" class="rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Cancel</a>
+				<a href="/settings/servers" class="btn h-11 px-4">Cancel</a>
 			</div>
 		</div>
 		<div class="col-span-12 flex min-w-0 flex-col gap-6 self-start xl:col-span-4">
@@ -62,14 +62,14 @@ templ ServerPage(form ServerForm) {
 
 // limitsCard draws the hard limits. An empty value keeps the default.
 templ limitsCard(limits []LimitField) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="limits-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="limits-title">
 		<div>
-			<h2 id="limits-title" class="text-base font-semibold">Hard limits</h2>
+			<h2 id="limits-title" class="panel-title">Hard limits</h2>
 			<p class="text-text-muted">Curves, learning, and overrides always stay within these limits. Leave a field blank to use its default.</p>
 		</div>
 		<div class="relative overflow-x-auto">
 			<table class="w-full text-left">
-				<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+				<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 					<tr>
 						<th class="px-3 py-2">Limit</th>
 						<th class="px-3 py-2">Value</th>
@@ -82,7 +82,7 @@ templ limitsCard(limits []LimitField) {
 							<td class="px-3 py-2"><label for={ "limit-" + limit.Key }>{ limit.Label }</label></td>
 							<td class="px-3 py-1.5">
 								<span class="flex items-center gap-2">
-									<input id={ "limit-" + limit.Key } type="text" name={ limit.Key } value={ limit.Value } inputmode="decimal" class="w-28 rounded-md border border-border-strong bg-surface px-2.5 py-1"/>
+									<input id={ "limit-" + limit.Key } type="text" name={ limit.Key } value={ limit.Value } inputmode="decimal" class="w-28 border border-border-strong bg-surface px-2.5 py-1"/>
 									<span class="text-text-muted">{ limit.Unit }</span>
 								</span>
 							</td>
@@ -98,17 +98,17 @@ templ limitsCard(limits []LimitField) {
 // sensorsCard draws the sensors gpsu reads. After a read, each temperature
 // sensor gets a role. Before one, it says which sensors gpsu reads now.
 templ sensorsCard(form ServerForm) {
-	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="sensors-title">
+	<section class="flex min-w-0 flex-col gap-3 frame p-4" aria-labelledby="sensors-title">
 		<div class="flex flex-wrap items-start justify-between gap-3">
-			<h2 id="sensors-title" class="flex items-center gap-1.5 text-base font-semibold">
+			<h2 id="sensors-title" class="flex items-center gap-1.5 panel-title">
 				Sensors
 			</h2>
 			if !form.New {
 				<span class="flex gap-2">
 					if form.Running {
-						<button type="submit" name="use" value="read" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Read sensors</button>
+						<button type="submit" name="use" value="read" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="btn h-8 px-2.5 text-xs">Read sensors</button>
 					}
-					<button type="submit" name="use" value="defaults" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="rounded-md border border-border-strong px-2.5 py-1 text-xs font-semibold hover:bg-surface-muted">Use defaults</button>
+					<button type="submit" name="use" value="defaults" formaction={ templ.SafeURL("/settings/servers/" + form.Name + "/sensors") } formnovalidate class="btn h-8 px-2.5 text-xs">Use defaults</button>
 				</span>
 			}
 		</div>
@@ -126,7 +126,7 @@ templ sensorsCard(form ServerForm) {
 			}
 			<div class="relative overflow-x-auto">
 				<table class="w-full text-left">
-					<thead class="bg-surface-muted text-xs font-semibold uppercase tracking-wide text-text-muted">
+					<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
 						<tr>
 							<th class="px-3 py-2">Number</th>
 							<th class="px-3 py-2">Role</th>
@@ -139,7 +139,7 @@ templ sensorsCard(form ServerForm) {
 							<tr class="border-t border-border">
 								<td class="whitespace-nowrap px-3 py-2 font-mono">{ sensor.Number }</td>
 								<td class="px-3 py-1.5">
-									<select name={ "role-" + sensor.Number } aria-label={ "Role of " + sensor.Name + " " + sensor.Number } class="rounded-md border border-border-strong bg-surface px-2.5 py-1">
+									<select name={ "role-" + sensor.Number } aria-label={ "Role of " + sensor.Name + " " + sensor.Number } class="border border-border-strong bg-surface px-2.5 py-1">
 										for _, role := range Roles {
 											<option value={ role.Value } selected?={ role.Value == sensor.Role }>{ role.Label }</option>
 										}
@@ -159,20 +159,20 @@ templ sensorsCard(form ServerForm) {
 // connectionCard draws how gpsu logs in to the BMC. The password field is
 // write-only. A saved password is never shown again.
 templ connectionCard(form ServerForm) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="connection-title">
-		<h2 id="connection-title" class="text-base font-semibold">Connection</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="connection-title">
+		<h2 id="connection-title" class="panel-title">Connection</h2>
 		if form.New {
 			@textField("name", "Name", form.Name, "r730xd", "", true)
 		}
 		@textField("host", "Host", form.Host, "idrac.example", "", true)
 		@textField("username", "Username", form.Username, "", "", true)
 		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-medium text-text-muted">Password</span>
+			<span class="text-xs tracking-wider text-text-muted uppercase">Password</span>
 			<input
 				type="password"
 				name="password"
 				autocomplete="new-password"
-				class="rounded-md border border-border-strong bg-surface px-3 py-2"
+				class="border border-border-strong bg-surface px-3 py-2"
 			/>
 			if form.Sealed {
 				<span class="text-xs text-text-muted">A password is saved. Enter a new one to replace it.</span>
@@ -182,12 +182,12 @@ templ connectionCard(form ServerForm) {
 		</label>
 		@textField("passwordVault", "Password in Vault", form.PasswordVault, "kv:gpsu/r730xd#password", "A key in Vault to use instead of a password.", false)
 		<fieldset class="flex flex-col gap-1.5">
-			<legend class="mb-1.5 text-xs font-medium text-text-muted">Privilege</legend>
-			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+			<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Privilege</legend>
+			<div class="inline-flex self-start border border-border-strong">
 				for _, privilege := range form.Privileges {
 					<label class="cursor-pointer">
 						<input type="radio" name="privilege" value={ privilege.Value } checked?={ privilege.Value == form.Privilege } class="peer sr-only"/>
-						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ privilege.Label }</span>
+						<span class="inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ privilege.Label }</span>
 					</label>
 				}
 			</div>
@@ -199,11 +199,11 @@ templ connectionCard(form ServerForm) {
 
 // controlCard draws how the server's controller decides its fan speed.
 templ controlCard(form ServerForm) {
-	<section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="control-title">
-		<h2 id="control-title" class="text-base font-semibold">Control</h2>
+	<section class="flex flex-col gap-4 frame p-4" aria-labelledby="control-title">
+		<h2 id="control-title" class="panel-title">Control</h2>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-xs font-medium text-text-muted">Template</span>
-			<select name="template" required class="rounded-md border border-border-strong bg-surface px-3 py-2">
+			<span class="text-xs tracking-wider text-text-muted uppercase">Template</span>
+			<select name="template" required class="border border-border-strong bg-surface px-3 py-2">
 				if form.Template == "" {
 					<option value="" selected>Choose a template</option>
 				}
@@ -215,29 +215,29 @@ templ controlCard(form ServerForm) {
 		@textField("hysteresis", "Hysteresis in °C", form.Hysteresis, "", "Default: the template's value.", false)
 		@textField("interval", "Reading interval", form.Interval, "", "Default: "+form.Defaults.Interval, false)
 		<fieldset class="flex flex-col gap-1.5">
-			<legend class="mb-1.5 text-xs font-medium text-text-muted">Fan control mode</legend>
-			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+			<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">Fan control mode</legend>
+			<div class="inline-flex self-start border border-border-strong">
 				for _, mode := range modes {
 					<label class="cursor-pointer">
 						<input type="radio" name="mode" value={ mode.Value } checked?={ (mode.Value == "passive") == form.Passive } class="peer sr-only"/>
-						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ mode.Label }</span>
+						<span class="inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ mode.Label }</span>
 					</label>
 				}
 			</div>
 			<p class="text-xs text-text-muted">In passive mode, gpsu calculates and records fan speeds but doesn't change them. User and Operator privileges need it.</p>
 		</fieldset>
 		<fieldset class="flex flex-col gap-1.5">
-			<legend class="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-text-muted">
+			<legend class="mb-1.5 flex flex-wrap items-center gap-2 text-xs tracking-wider text-text-muted uppercase">
 				Third-party PCIe cooling response
 				if form.PCIeNow != "" {
-					<span class="rounded bg-surface-muted px-1.5 py-0.5 font-semibold text-text">Current: { form.PCIeNow }</span>
+					<span class="bg-surface-muted px-1.5 py-0.5 font-medium text-text">Current: { form.PCIeNow }</span>
 				}
 			</legend>
-			<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+			<div class="inline-flex self-start border border-border-strong">
 				for _, choice := range form.PCIeChoices {
 					<label class="cursor-pointer">
 						<input type="radio" name="pcieCooling" value={ choice.Value } checked?={ choice.Value == form.PCIeCooling } class="peer sr-only"/>
-						<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ choice.Label }</span>
+						<span class="inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ choice.Label }</span>
 					</label>
 				}
 			</div>
@@ -249,9 +249,9 @@ templ controlCard(form ServerForm) {
 // trialsCard draws the fan control trials. Each can record what it would
 // set before it changes the fans.
 templ trialsCard(form ServerForm) {
-	<section class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-5" aria-labelledby="trials-title">
+	<section class="flex min-w-0 flex-col gap-4 frame p-4" aria-labelledby="trials-title">
 		<div>
-			<h2 id="trials-title" class="text-base font-semibold">Trials</h2>
+			<h2 id="trials-title" class="panel-title">Trials</h2>
 			<p class="text-text-muted">A trial can record what it would do before it changes the fans. Chart Trial target beside Policy target to compare.</p>
 		</div>
 		@trialChoice("anticipation", "Anticipation", form.Anticipation, ui.Trials,
@@ -272,12 +272,12 @@ templ trialsCard(form ServerForm) {
 // empty choice is off.
 templ trialChoice(name, legend, chosen string, trials []ui.Trial, help string) {
 	<fieldset class="flex flex-col gap-1.5">
-		<legend class="mb-1.5 text-xs font-medium text-text-muted">{ legend }</legend>
-		<div class="inline-flex self-start rounded-lg bg-surface-muted p-1">
+		<legend class="mb-1.5 text-xs tracking-wider text-text-muted uppercase">{ legend }</legend>
+		<div class="inline-flex self-start border border-border-strong">
 			for _, trial := range trials {
 				<label class="cursor-pointer">
 					<input type="radio" name={ name } value={ trial.Value } checked?={ trial.Value == chosen || (chosen == "" && trial.Value == "off") } class="peer sr-only"/>
-					<span class="inline-flex whitespace-nowrap rounded-md px-3 py-1 text-text-muted peer-checked:bg-surface peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{ trial.Label }</span>
+					<span class="inline-flex whitespace-nowrap block px-3 leading-9 tracking-wide text-text-muted uppercase peer-checked:bg-accent peer-checked:font-medium peer-checked:text-on-accent peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">{ trial.Label }</span>
 				</label>
 			}
 		</div>
@@ -289,8 +289,8 @@ templ trialChoice(name, legend, chosen string, trials []ui.Trial, help string) {
 // stays visible under it.
 templ textField(name, label, value, placeholder, help string, required bool) {
 	<label class="flex flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ label }</span>
-		<input type="text" name={ name } value={ value } placeholder={ placeholder } required?={ required } autocomplete="off" class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+		<span class="text-xs tracking-wider text-text-muted uppercase">{ label }</span>
+		<input type="text" name={ name } value={ value } placeholder={ placeholder } required?={ required } autocomplete="off" class="border border-border-strong bg-surface px-3 py-2"/>
 		if help != "" {
 			<span class="text-xs text-text-muted">{ help }</span>
 		}

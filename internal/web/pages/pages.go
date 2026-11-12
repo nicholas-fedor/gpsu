@@ -243,12 +243,12 @@ func New(deps *Deps) *Pages {
 func (s *Pages) Register(router fiber.Router, guards ...any) {
 	shared := frame.New(frame.Deps{
 		Users: s.deps.Users, Overrides: s.deps.Overrides, Themes: s.deps.Themes, Live: s.deps.Live,
-		Configs: s.deps.Configs,
+		Configs: s.deps.Configs, Inventory: s.deps.Inventory,
 	})
 	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Events: s.deps.History}
 	routes := frame.NewRouter(router, guards...)
 
-	servers := fleet.New(fleet.Deps{Servers: s.deps.Inventory, Frame: shared, Live: s.deps.Live})
+	servers := fleet.New(fleet.Deps{Frame: shared, Live: s.deps.Live})
 	servers.Register(routes)
 	overview.New(overview.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Defaults: s.deps.Defaults,

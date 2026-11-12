@@ -10,8 +10,8 @@ templ InfoTip(id, text string) {
 	<button
 		type="button"
 		popovertarget={ id }
-		class="inline-flex size-4 items-center justify-center rounded-full border border-border-strong text-[10px] leading-none text-text-muted hover:text-text"
+		class="inline-flex size-4 items-center justify-center border border-border-strong text-[10px] leading-none tracking-normal text-text-muted normal-case hover:text-text"
 		aria-label="More about this"
 	>i</button>
-	<div id={ id } popover class="tip max-w-xs rounded-lg border border-border bg-surface p-3 text-sm font-normal text-text shadow-lg">{ text }</div>
+	<div id={ id } popover class="tip max-w-xs frame p-3 text-sm font-normal tracking-normal text-text normal-case">{ text }</div>
 }

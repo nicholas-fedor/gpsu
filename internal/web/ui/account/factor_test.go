@@ -156,7 +156,7 @@ func TestPasskeyDialogs(t *testing.T) {
 	assert.Contains(t, html, "Remove Laptop?")
 	assert.Contains(t, html, `action="/account/passkeys/YQ/remove"`)
 	assert.Contains(t, html, "Your recovery codes stop working too.")
-	assert.Contains(t, html, `text-critical-text hover:bg-critical-soft">Remove passkey</button>`, "removal is critical")
+	assert.Contains(t, html, `class="btn-critical h-11 px-4">Remove passkey</button>`, "removal is critical")
 
 	view.Dialog.KeepsCodes = true
 	assert.NotContains(t, uitest.Render(t, Page(view)), "recovery codes stop working")

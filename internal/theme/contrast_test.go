@@ -73,7 +73,7 @@ func TestFix(t *testing.T) {
 		case TextMuted:
 			assert.False(t, result.Passes())
 			assert.True(t, result.Overridden)
-			assert.Equal(t, SurfaceMuted, result.Against, "the darkest background is the worst")
+			assert.Equal(t, Background, result.Against, "the darkest background is the worst")
 		default:
 			assert.True(t, result.Passes(), "%+v", result.Check.Foreground)
 			assert.False(t, result.Overridden)

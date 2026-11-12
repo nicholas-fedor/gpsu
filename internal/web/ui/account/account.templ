@@ -12,8 +12,8 @@ templ Page(view View) {
 	<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
 		<div class="flex flex-col gap-1">
 			<div class="flex items-center gap-3">
-				<h1 class="text-2xl font-semibold">My account</h1>
-				<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
+				<h1 class="page-title">My account</h1>
+				<span class={ ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
 			</div>
 			<p class="text-text-muted">
 				{ view.Name }
@@ -24,15 +24,15 @@ templ Page(view View) {
 		</div>
 		<form method="post" action="/account/sign-out" class="flex flex-col items-end gap-1">
 			<input type="hidden" name={ ui.CSRFField } value={ view.CSRFToken }/>
-			<button type="submit" class="rounded-md border border-critical px-3 py-1.5 font-semibold text-critical-text hover:bg-critical-soft">Sign out everywhere</button>
+			<button type="submit" class="btn-critical h-11 px-4">Sign out everywhere</button>
 			<span class="text-xs text-text-subtle">Signs out every login and revokes every token. This session ends too.</span>
 		</form>
 	</header>
 	if view.Error != "" {
-		<p class="mb-5 rounded-lg bg-critical-soft px-4 py-3 text-critical-text" role="alert">{ view.Error }</p>
+		<p class="mb-5 border border-border border-l-3 border-l-critical bg-surface px-4 py-3 text-critical-text" role="alert">{ view.Error }</p>
 	}
 	if view.Notice != "" {
-		<p class="mb-5 rounded-lg bg-ok-soft px-4 py-3 text-ok-text" role="status">{ view.Notice }</p>
+		<p class="mb-5 border border-border border-l-3 border-l-ok bg-surface px-4 py-3 text-ok-text" role="status">{ view.Notice }</p>
 	}
 	if view.Created != nil {
 		@createdDialog(*view.Created)
@@ -65,10 +65,10 @@ templ Page(view View) {
 
 // abilitiesCard says what the user's role may and may not do.
 templ abilitiesCard(view View) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="abilities-title">
-		<h2 id="abilities-title" class="text-base font-semibold">What you can do</h2>
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="abilities-title">
+		<h2 id="abilities-title" class="panel-title">What you can do</h2>
 		<p class="flex items-center gap-2 text-text-muted">
-			<span class={ "rounded px-2 py-0.5 text-xs font-semibold", ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
+			<span class={ ui.BadgeClass(view.RoleTone) }>{ view.Role }</span>
 			{ view.RoleFrom }
 		</p>
 		<ul class="flex flex-col gap-2">
@@ -99,9 +99,9 @@ templ abilitiesCard(view View) {
 
 // passwordCard changes a local account's own password.
 templ passwordCard(csrfToken string) {
-	<section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5" aria-labelledby="password-title">
+	<section class="flex flex-col gap-3 frame p-4" aria-labelledby="password-title">
 		<header class="flex flex-col gap-0.5">
-			<h2 id="password-title" class="text-base font-semibold">Password</h2>
+			<h2 id="password-title" class="panel-title">Password</h2>
 			<p class="text-text-muted">Changing it signs out your other logins.</p>
 		</header>
 		<form method="post" action="/account/password" class="flex flex-col gap-3">
@@ -109,7 +109,7 @@ templ passwordCard(csrfToken string) {
 			@passwordField("Current password", "current", "current-password")
 			@passwordField("New password", "password", "new-password")
 			@passwordField("Confirm new password", "confirm", "new-password")
-			<button type="submit" class="self-start rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-surface-muted">Change password</button>
+			<button type="submit" class="self-start btn h-11 px-4">Change password</button>
 		</form>
 	</section>
 }
@@ -117,7 +117,7 @@ templ passwordCard(csrfToken string) {
 // passwordField is one password input of the password card.
 templ passwordField(label, name, complete string) {
 	<label class="flex flex-col gap-1.5">
-		<span class="text-xs font-medium text-text-muted">{ label }</span>
-		<input type="password" name={ name } required maxlength="1024" autocomplete={ complete } class="rounded-md border border-border-strong bg-surface px-3 py-2"/>
+		<span class="text-xs tracking-wider text-text-muted uppercase">{ label }</span>
+		<input type="password" name={ name } required maxlength="1024" autocomplete={ complete } class="border border-border-strong bg-surface px-3 py-2"/>
 	</label>
 }
