@@ -25,8 +25,8 @@ COPY --chmod=0755 ${TARGETPLATFORM}/gpsu /gpsu
 # Copy the license and the notices of the bundled themes
 COPY LICENSE.md THIRD_PARTY_NOTICES.md /usr/share/doc/gpsu/
 
-# Metrics and health checks
-EXPOSE 9465
+# The web UI and API, then metrics and health checks
+EXPOSE 8080 9465
 
 # Run as a non-root user
 USER 65534:65534
