@@ -40,6 +40,13 @@
       "postUpdateOptions": ["gomodTidy"]
     },
     {
+      "description": "Update docs/go.mod on branches of its own. A branch merges the post-update options of every update on it, so sharing a branch with the root module would tidy docs/go.mod too.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["docs/go.mod"],
+      "additionalBranchPrefix": "docs-",
+      "commitMessageSuffix": "in the docs site"
+    },
+    {
       "matchManagers": ["gomod"],
       "matchDepNames": ["go"],
       "matchDepTypes": ["golang"],
