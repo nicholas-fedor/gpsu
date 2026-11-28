@@ -292,7 +292,7 @@ GitHub Actions runs these workflows on each pull request that touches their file
 
 | Workflow | What it checks |
 | --- | --- |
-| Run Tests | Generated files, every test tier, and the 80 % coverage gate. The tests also run as a 32-bit build and on macOS and Windows. |
+| Run Tests | Generated files, every test tier, and the 80 % coverage gate. The tests also run as a 32-bit build and on macOS and Windows. Coverage goes to [Codecov](https://codecov.io/gh/nicholas-fedor/gpsu). |
 | Lint Go | golangci-lint, the struct alignment check, `go vet`, and `go fix` |
 | Run Security Checks | gosec and govulncheck, reported to code scanning |
 | Lint GitHub Actions Workflows | actionlint |

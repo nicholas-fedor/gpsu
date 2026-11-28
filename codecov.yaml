@@ -1,0 +1,52 @@
+codecov:
+  # Uploads count only when the rest of CI passes.
+  require_ci_to_pass: true
+
+coverage:
+  # Rounds coverage to 2 decimal places, such as 93.81%.
+  precision: 2
+  # Rounds down for a conservative figure.
+  round: down
+  # Red below 60%, yellow to 80%, and green above.
+  range: "60...80"
+
+  status:
+    # Overall project coverage. The target matches the 80% gate in task test.
+    project:
+      default:
+        target: 80%
+        # Allows a 2% drop before the status fails.
+        threshold: 2%
+        base: auto
+        branches:
+          - main
+        if_ci_failed: error
+
+    # Coverage of the lines a pull request changes.
+    patch:
+      default:
+        target: 70%
+        threshold: 5%
+        only_pulls: true
+
+    # Coverage changes outside a pull request's diff. They are reported
+    # without failing the status.
+    changes:
+      default:
+        enabled: true
+        informational: true
+
+comment:
+  layout: "reach, diff, files"
+  behavior: default
+  # Comments only when coverage changed.
+  require_changes: true
+
+# The coverage gate leaves out generated templ code. Render tests cover the
+# components instead. Mocks, the documentation site, and the end-to-end and
+# development trees hold no code under test.
+ignore:
+  - "**/*_templ.go"
+  - "**/mocks/**"
+  - "docs/**"
+  - "testing/**"

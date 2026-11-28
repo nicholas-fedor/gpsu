@@ -104,6 +104,14 @@ jobs:
             printf "coverage %.1f%% meets the %s%% gate\n", $3, min
           }'
 
+      # The upload carries every package's coverage. codecov.yaml leaves out the
+      # generated templ code, as the gate above does.
+      - name: Upload Coverage Report to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.out
+
       # A 32-bit build catches an int that overflows on the 386 and armhf
       # releases. The race detector needs 64 bits.
       - name: Run Tests as a 32-bit Build
