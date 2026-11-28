@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", ":semanticCommits"],
+  "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "description": "The Hugo version the docs workflow installs.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/docs\\.yaml$/"],
+      "matchStrings": ["hugo-version:\\s*[\"'](?<currentValue>[^\"']+)[\"']"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "gohugoio/hugo",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "description": "The golangci-lint version the lint workflow installs. The config enables every linter, so the version is pinned.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/lint-go\\.yaml$/"],
+      "matchStrings": ["golangci-lint-action@\\S+[^\\n]*\\n\\s*with:\\n\\s*version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "golangci/golangci-lint"
+    },
+    {
+      "description": "The betteralign version the lint workflow installs.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/lint-go\\.yaml$/"],
+      "matchStrings": ["BETTERALIGN_VERSION:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "go",
+      "depNameTemplate": "github.com/dkorunic/betteralign"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["gomod"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump",
+      "semanticCommitType": "chore"
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "semanticCommitType": "chore",
+      "enabled": true
+    },
+    {
+      "description": "A new major version of a Go module is a new module path, so it only becomes a requirement when a direct dependency imports it.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Automerge non-major updates once every status check has passed. Renovate merges them itself, because GitHub's native auto-merge merges a pull request with failing checks when the branch requires none.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true,
+      "platformAutomerge": false
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true
+  }
+}
