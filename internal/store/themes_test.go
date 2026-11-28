@@ -38,7 +38,7 @@ func TestThemes(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateTheme(t.Context(), newTheme("t1", "ops Night", now)))
 			require.NoError(t, store.CreateTheme(t.Context(), newTheme("t2", "Kanagawa", now)))
@@ -88,7 +88,7 @@ func TestThemesBackUp(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateTheme(t.Context(), newTheme("t1", "Ops Night", now)))
 

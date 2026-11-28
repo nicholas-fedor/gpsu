@@ -89,7 +89,7 @@ func TestPasskeys(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(5_000_000)
+			now := time.UnixMilli(clockMs + 5_000_000)
 			addLocal(t, store, "nick", "admin")
 
 			require.NoError(t, store.AddPasskey(t.Context(), passkeyOf("local:nick", "a", now), [][]byte{[]byte("c1")}))
@@ -150,7 +150,7 @@ func TestPasskeysBackUp(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(5_000_000)
+			now := time.UnixMilli(clockMs + 5_000_000)
 			addLocal(t, store, "nick", "admin")
 
 			_, err := store.PasskeyHandle(t.Context(), "local:nick", []byte("handle"))

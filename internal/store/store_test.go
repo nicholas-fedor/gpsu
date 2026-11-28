@@ -30,6 +30,11 @@ type backend struct {
 	driver Driver
 }
 
+// clockMs is a recent time in Unix milliseconds. The store tests count their
+// clocks from it. It is past what a 32-bit integer holds. The PostgreSQL
+// backend therefore stores each time as the 64-bit value a real clock gives.
+const clockMs = 1_795_900_000_000
+
 // backends are the databases the store tests run against. SQLite always runs.
 // The e2e build adds PostgreSQL in a container.
 var backends = []backend{{driver: DriverSQLite, source: sqliteSource}}

@@ -22,8 +22,8 @@ func TestAudit(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			start := Event{Time: time.UnixMilli(1000), Actor: ActorDaemon, Action: ActionStart, Server: "", Detail: "1 server"}
-			stop := Event{Time: time.UnixMilli(2000), Actor: ActorDaemon, Action: ActionStop, Server: "", Detail: ""}
+			start := Event{Time: time.UnixMilli(clockMs + 1000), Actor: ActorDaemon, Action: ActionStart, Server: "", Detail: "1 server"}
+			stop := Event{Time: time.UnixMilli(clockMs + 2000), Actor: ActorDaemon, Action: ActionStop, Server: "", Detail: ""}
 
 			require.NoError(t, store.Audit(t.Context(), start))
 			require.NoError(t, store.Audit(t.Context(), stop))
@@ -60,7 +60,7 @@ func TestQueryEvents(t *testing.T) {
 				{Actor: "jordan", Action: "token-created", Server: "", Detail: "home_assistant"},
 				{Actor: "nick", Action: "override-set", Server: "r720", Detail: "fixed 50% for 1h"},
 			} {
-				event.Time = time.UnixMilli(int64(i+1) * 1000)
+				event.Time = time.UnixMilli(clockMs + int64(i+1)*1000)
 				require.NoError(t, store.Audit(t.Context(), event))
 			}
 
@@ -86,7 +86,7 @@ func TestQueryEvents(t *testing.T) {
 			assert.Equal(t, []int64{5, 1}, ids(EventQuery{Search: "0%", Limit: 10}))
 			assert.Equal(t, []int64{4}, ids(EventQuery{Search: "_", Limit: 10}), "an underscore is not a wildcard")
 			assert.Equal(t, []int64{4, 3, 2}, ids(EventQuery{
-				From: time.UnixMilli(2000), To: time.UnixMilli(4000), Limit: 10,
+				From: time.UnixMilli(clockMs + 2000), To: time.UnixMilli(clockMs + 4000), Limit: 10,
 			}))
 
 			assert.Equal(t, []int64{5, 4}, ids(EventQuery{Limit: 2}))

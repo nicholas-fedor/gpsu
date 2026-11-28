@@ -38,7 +38,7 @@ func TestLogins(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "u", "viewer", now)
 
 			require.NoError(t, store.CreateLogin(t.Context(), browserLogin("old", "u", now)))
@@ -92,7 +92,7 @@ func TestCLILogin(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "u", "viewer", now)
 
 			sighting := func(id string, expires time.Time) *Login {
@@ -133,7 +133,7 @@ func TestTokens(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "u", "viewer", now)
 
 			token := Token{
@@ -230,7 +230,7 @@ func TestExpireBrowserLogins(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "u", "viewer", now)
 
 			for _, id := range []string{"web", "revoked"} {

@@ -36,7 +36,7 @@ func TestTOTPFactors(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(5_000_000)
+			now := time.UnixMilli(clockMs + 5_000_000)
 			addLocal(t, store, "nick", "admin")
 
 			_, found, err := store.TOTP(t.Context(), "local:nick")
@@ -105,7 +105,7 @@ func TestSecondFactorsBackUp(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(5_000_000)
+			now := time.UnixMilli(clockMs + 5_000_000)
 			addLocal(t, store, "nick", "admin")
 
 			require.NoError(t, store.PutPendingTOTP(t.Context(), pendingTOTP("local:nick", "secret", now)))

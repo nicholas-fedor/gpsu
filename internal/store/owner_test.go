@@ -21,7 +21,7 @@ import (
 func addLocal(t *testing.T, store *Store, username, role string) {
 	t.Helper()
 
-	now := time.UnixMilli(1_000_000)
+	now := time.UnixMilli(clockMs + 1_000_000)
 
 	require.NoError(t, store.CreateAccount(t.Context(), &NewAccount{
 		Account: Account{
@@ -47,7 +47,7 @@ func TestClaimOwner(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(2_000_000)
+			now := time.UnixMilli(clockMs + 2_000_000)
 
 			owner, err := store.Owner(t.Context())
 			require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestOwnerStaysAdmin(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(2_000_000)
+			now := time.UnixMilli(clockMs + 2_000_000)
 
 			addLocal(t, store, "nick", "admin")
 			addLocal(t, store, "sam", "admin")
@@ -146,7 +146,7 @@ func TestRestoreOwner(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(2_000_000)
+			now := time.UnixMilli(clockMs + 2_000_000)
 
 			addLocal(t, store, "nick", "admin")
 			addLocal(t, store, "sam", "admin")

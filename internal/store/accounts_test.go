@@ -47,7 +47,7 @@ func TestCreateAccount(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateAccount(t.Context(), newAccount(now, "first")))
 
@@ -113,7 +113,7 @@ func TestUseSetupLink(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateAccount(t.Context(), newAccount(now, "first")))
 			require.NoError(t, store.SaveSetupLink(t.Context(), &SetupLink{
@@ -166,7 +166,7 @@ func TestChangePassword(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateAccount(t.Context(), newAccount(now, "first")))
 			require.NoError(t, store.CreateLogin(t.Context(), browserLogin("here", "local:riley", now)))
@@ -200,7 +200,7 @@ func TestAccountsBackUp(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateAccount(t.Context(), newAccount(now, "first")))
 			_, err := store.UseSetupLink(t.Context(), []byte("first"), testHash, now)

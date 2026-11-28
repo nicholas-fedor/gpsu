@@ -23,7 +23,7 @@ var everything = Sections{Users: true, Settings: true, Dashboards: true, Tokens:
 func seed(t *testing.T, store *Store) {
 	t.Helper()
 
-	now := time.UnixMilli(1_000_000)
+	now := time.UnixMilli(clockMs + 1_000_000)
 
 	for _, sighting := range []Sighting{
 		{Subject: "nick", Name: "Nick", Email: "nick@example.com", GroupRole: "admin"},
@@ -89,7 +89,7 @@ func TestRestore(t *testing.T) {
 			snapshot, err := store.Snapshot(t.Context())
 			require.NoError(t, err)
 
-			later := time.UnixMilli(2_000_000)
+			later := time.UnixMilli(clockMs + 2_000_000)
 			_, err = store.ChangeUser(t.Context(), "sam", UserChange{RoleOverride: new("operator"), Disabled: new(true)})
 			require.NoError(t, err)
 			_, _, err = store.SeeUser(t.Context(), Sighting{Subject: "olive", Name: "Olive", GroupRole: "viewer"}, later)
