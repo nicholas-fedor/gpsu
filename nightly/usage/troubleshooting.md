@@ -83,12 +83,14 @@ A reverse proxy must pass on the browser's `Host` header. A proxy listed in `GPS
 
 ## A form fails the CSRF check
 
-Over HTTPS, the CSRF check needs to know which page a form came from. gpsu sends `Referrer-Policy: same-origin`, so the browser tells gpsu and no other site.
+gpsu answers with a page that names what went wrong. Over HTTPS, the CSRF check needs to know which page a form came from. gpsu sends `Referrer-Policy: same-origin`, so the browser tells gpsu and no other site.
 
-| Cause | Fix |
-| --- | --- |
-| The browser reached gpsu at the right host with another scheme or port than `GPSU_PUBLIC_URL`. One example is `http://` when `GPSU_PUBLIC_URL` names `https://`. | Open the web UI at the exact `GPSU_PUBLIC_URL`. |
-| A proxy in front of gpsu replaces its `Referrer-Policy` header with `no-referrer`. The browser then hides which page a form came from. | Let gpsu's `Referrer-Policy` through, or set it to `same-origin` at the proxy. |
+| Page title | Cause | Fix |
+| --- | --- | --- |
+| This page expired | The page was open longer than its session, or the user signed out in another tab. | Reload the page and try again. |
+| This form came from another address | The browser reached gpsu at the right host with another scheme or port than `GPSU_PUBLIC_URL`. One example is `http://` when `GPSU_PUBLIC_URL` names `https://`. At `GPSU_LOG_LEVEL=debug`, the log records "Form refused from another origin". | Open the web UI at the exact `GPSU_PUBLIC_URL`. |
+| This form didn't say where it came from | A proxy in front of gpsu replaces its `Referrer-Policy` header with `no-referrer`. The browser then hides which page a form came from. A browser setting can hide it too. At `GPSU_LOG_LEVEL=debug`, the log records "Form refused without its origin". | Let gpsu's `Referrer-Policy` through, or set it to `same-origin` at the proxy. If no proxy changes it, allow referrers for gpsu's address in the browser's privacy settings. |
+| Your browser sent a header gpsu can't check | The browser or an extension sent a `Sec-Fetch-Site` header with a value no browser uses. At `GPSU_LOG_LEVEL=debug`, the log records "Form refused for its Sec-Fetch-Site header". | Reload the page. If it keeps happening, turn off extensions that change headers or try another browser. |
 
 ## A server is stopped
 
