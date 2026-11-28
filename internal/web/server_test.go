@@ -24,11 +24,13 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/owner"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
+	"github.com/nicholas-fedor/gpsu/internal/web/authn"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
@@ -56,6 +58,27 @@ func (l recorder) Warn(_ context.Context, msg string, _ ...any) {
 	}
 }
 
+// waitingOwner is an owner setup that waits for its setup code. It refuses
+// every code.
+type waitingOwner struct{}
+
+// Pending reports that setup waits.
+//
+// Returns:
+//   - bool: always true.
+func (waitingOwner) Pending() bool {
+	return true
+}
+
+// Complete refuses the setup code.
+//
+// Returns:
+//   - auth.Identity: no identity.
+//   - error: always [owner.ErrCode].
+func (waitingOwner) Complete(context.Context, *owner.Setup) (auth.Identity, error) {
+	return auth.Identity{}, owner.ErrCode
+}
+
 // reply is a response whose body is already read and closed.
 type reply struct {
 	// Header are the response's headers.
@@ -74,11 +97,12 @@ type reply struct {
 //   - t: the test.
 //   - public: the server's public URL.
 //   - proxies: the reverse proxies it trusts, or nil.
+//   - setup: the owner's setup, or nil once gpsu has an owner.
 //
 // Returns:
 //   - *App: the server.
 //   - recorder: its logger.
-func newApp(t *testing.T, public string, proxies []string) (*App, recorder) {
+func newApp(t *testing.T, public string, proxies []string, setup authn.Owner) (*App, recorder) {
 	t.Helper()
 
 	database, err := store.Open(t.Context(), store.DriverSQLite, filepath.Join(t.TempDir(), "gpsu.db"))
@@ -92,7 +116,7 @@ func newApp(t *testing.T, public string, proxies []string) (*App, recorder) {
 	roles := access.New(access.Config{Store: database, Now: time.Now, Log: log})
 
 	return New(&Deps{
-		Access: roles, Auth: auth.New(auth.Config{}), Charts: nil, Dashboards: nil, History: database,
+		Access: roles, Auth: auth.New(auth.Config{}), Owner: setup, Charts: nil, Dashboards: nil, History: database,
 		Overrides: nil, Users: users.New(users.Config{
 			Access: roles, Store: database, Now: time.Now, Log: log,
 			Limits: signin.New(signin.Config{Store: database, Log: log, Now: nil}),
@@ -133,7 +157,7 @@ func get(t *testing.T, app *App, target string) (reply, string) {
 func TestHostAndHeaders(t *testing.T) {
 	t.Parallel()
 
-	app, _ := newApp(t, "http://gpsu.example", nil)
+	app, _ := newApp(t, "http://gpsu.example", nil, nil)
 
 	for _, target := range []string{"http://rebound.example/api/v1/me", "http://rebound.example/"} {
 		response, body := get(t, app, target)
@@ -150,36 +174,41 @@ func TestHostAndHeaders(t *testing.T) {
 	assert.NotEmpty(t, response.Header.Get("X-Request-ID"))
 }
 
-// TestFormOverHTTPS covers a form's POST to a server behind a reverse proxy
+// TestFormOverHTTPS covers the owner setup form behind a reverse proxy
 // that ends TLS. The proxy is trusted, so the request counts as HTTPS. Over
-// HTTPS the CSRF check needs the page's origin or its URL. A browser on a
-// page with "Referrer-Policy: same-origin" sends both, and the POST passes.
-// Under "no-referrer" it sends "Origin: null" and no Referer. The check
-// refuses that. Each case holds a valid CSRF token, so only the origin
-// decides.
+// HTTPS the CSRF check needs the page's origin or its URL. The setup page
+// sends "Referrer-Policy: same-origin". A browser on it sends both with the
+// form's POST, and the POST reaches the setup. Under "no-referrer" it sends
+// "Origin: null" and no Referer. The check refuses that. Each case holds a
+// valid CSRF token, so only the origin decides.
 func TestFormOverHTTPS(t *testing.T) {
 	t.Parallel()
 
 	// The connection app.Test makes comes from 0.0.0.0.
-	app, _ := newApp(t, "https://gpsu.example", []string{"0.0.0.0"})
+	app, _ := newApp(t, "https://gpsu.example", []string{"0.0.0.0"}, waitingOwner{})
 
 	for name, test := range map[string]struct {
 		header http.Header
 		want   int
 	}{
 		"same-origin": {
-			header: http.Header{"Origin": {"https://gpsu.example"}, "Referer": {"https://gpsu.example/"}},
-			want:   http.StatusOK,
+			header: http.Header{"Origin": {"https://gpsu.example"}, "Referer": {"https://gpsu.example/auth/setup"}},
+			want:   http.StatusBadRequest,
 		},
 		"no-referrer": {header: http.Header{"Origin": {"null"}}, want: http.StatusForbidden},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			page, err := app.app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet,
-				"http://gpsu.example/", http.NoBody), fiber.TestConfig{Timeout: 10 * time.Second})
+			pageRequest := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
+				"http://gpsu.example/auth/setup", http.NoBody)
+			pageRequest.Header.Set("X-Forwarded-Proto", "https")
+
+			page, err := app.app.Test(pageRequest, fiber.TestConfig{Timeout: 10 * time.Second})
 			require.NoError(t, err)
 			require.NoError(t, page.Body.Close())
+			require.Equal(t, http.StatusOK, page.StatusCode)
+			assert.Equal(t, "same-origin", page.Header.Get("Referrer-Policy"))
 
 			var token string
 
@@ -191,9 +220,12 @@ func TestFormOverHTTPS(t *testing.T) {
 
 			require.NotEmpty(t, token)
 
-			form := url.Values{ui.CSRFField: {token}}.Encode()
+			form := url.Values{
+				ui.CSRFField: {token}, "code": {"WRONG"}, "username": {"riley"},
+				"password": {"correct horse battery"}, "confirm": {"correct horse battery"},
+			}.Encode()
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
-				"http://gpsu.example/auth/logout", strings.NewReader(form))
+				"http://gpsu.example/auth/setup", strings.NewReader(form))
 			request.Header = test.header.Clone()
 			request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			request.Header.Set("X-Forwarded-Proto", "https")
@@ -215,7 +247,7 @@ func TestFormOverHTTPS(t *testing.T) {
 func TestRoutes(t *testing.T) {
 	t.Parallel()
 
-	app, _ := newApp(t, "http://gpsu.example", nil)
+	app, _ := newApp(t, "http://gpsu.example", nil, nil)
 
 	for target, want := range map[string]int{
 		"http://gpsu.example" + assets.Path("app.css"): http.StatusOK,
@@ -233,7 +265,7 @@ func TestRoutes(t *testing.T) {
 func TestPanicRecovered(t *testing.T) {
 	t.Parallel()
 
-	app, _ := newApp(t, "http://gpsu.example", nil)
+	app, _ := newApp(t, "http://gpsu.example", nil, nil)
 	app.app.Get("/panic", func(fiber.Ctx) error { panic("handler bug") })
 
 	response, body := get(t, app, "http://gpsu.example/panic")
@@ -249,7 +281,7 @@ func TestPanicRecovered(t *testing.T) {
 func TestUnexpectedError(t *testing.T) {
 	t.Parallel()
 
-	app, log := newApp(t, "http://gpsu.example", nil)
+	app, log := newApp(t, "http://gpsu.example", nil, nil)
 	app.app.Get("/fail", func(fiber.Ctx) error { return errors.New("database password is hunter2") })
 
 	response, body := get(t, app, "http://gpsu.example/fail")
@@ -272,7 +304,7 @@ func (r reply) Cookies() []*http.Cookie {
 func TestValuesOutliveRequest(t *testing.T) {
 	t.Parallel()
 
-	app, _ := newApp(t, "http://gpsu.example", nil)
+	app, _ := newApp(t, "http://gpsu.example", nil, nil)
 
 	var kept []string
 
@@ -296,7 +328,7 @@ func TestValuesOutliveRequest(t *testing.T) {
 func TestShutdownBeforeServe(t *testing.T) {
 	t.Parallel()
 
-	app, _ := newApp(t, "http://gpsu.example", nil)
+	app, _ := newApp(t, "http://gpsu.example", nil, nil)
 	require.NoError(t, app.Shutdown())
 
 	var config net.ListenConfig
@@ -315,7 +347,7 @@ func TestShutdownBeforeServe(t *testing.T) {
 		t.Fatal("Serve kept serving after Shutdown")
 	}
 
-	running, _ := newApp(t, "http://gpsu.example", nil)
+	running, _ := newApp(t, "http://gpsu.example", nil, nil)
 
 	listener, err = config.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)

@@ -78,8 +78,9 @@ func (f *fixture) postSetup(t *testing.T, path, typed, confirm string) (reply, s
 }
 
 // TestSetupLinkPage covers opening a setup link. The page names the account.
-// No cache keeps it, and it sends no referrer, since its address holds the
-// link's secret.
+// No cache keeps it, since its address holds the link's secret. The page
+// sets no referrer policy of its own. The site's policy lets its form's POST
+// carry the origin the CSRF check needs.
 func TestSetupLinkPage(t *testing.T) {
 	t.Parallel()
 
@@ -90,7 +91,7 @@ func TestSetupLinkPage(t *testing.T) {
 	assert.Contains(t, body, "For riley on gpsu.")
 	assert.Contains(t, body, `action="`+path+`"`)
 	assert.Equal(t, "no-store", page.Header.Get("Cache-Control"))
-	assert.Equal(t, "no-referrer", page.Header.Get("Referrer-Policy"))
+	assert.Empty(t, page.Header.Get("Referrer-Policy"))
 
 	gone, body := fix.do(t, http.MethodGet, "/auth/setup/NOSUCHLINK", nil, nil)
 	assert.Equal(t, http.StatusGone, gone.StatusCode)

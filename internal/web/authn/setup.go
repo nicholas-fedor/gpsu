@@ -131,7 +131,9 @@ func drawGone(c fiber.Ctx) error {
 }
 
 // setNoStore starts an HTML response that no cache keeps. A setup page's
-// address holds its link's secret.
+// address holds its link's secret. The site's referrer policy keeps that
+// address from other sites. The page leaves that policy as it is, because
+// the CSRF check needs the origin it lets the browser send.
 //
 // Parameters:
 //   - c: the request.
@@ -140,5 +142,4 @@ func setNoStore(c fiber.Ctx, status int) {
 	c.Status(status)
 	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
 	c.Set(fiber.HeaderCacheControl, "no-store")
-	c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
 }
