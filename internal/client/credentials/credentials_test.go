@@ -6,6 +6,7 @@ package credentials
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -46,11 +47,15 @@ func TestStore(t *testing.T) {
 
 	file, err := os.Stat(store.Path())
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(fileMode), file.Mode().Perm())
-
 	dir, err := os.Stat(filepath.Dir(store.Path()))
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(dirMode), dir.Mode().Perm())
+
+	// Windows has no Unix permission bits. Go reports every file there as 0666
+	// and every directory as 0777.
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(fileMode), file.Mode().Perm())
+		assert.Equal(t, os.FileMode(dirMode), dir.Mode().Perm())
+	}
 
 	require.NoError(t, store.Delete())
 	require.NoError(t, store.Delete())

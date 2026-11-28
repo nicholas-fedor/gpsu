@@ -8,6 +8,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +110,11 @@ func TestCreate(t *testing.T) {
 
 	info, err := os.Stat(h.service.path(made.ID))
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(filePerm), info.Mode().Perm())
+	// Windows has no Unix permission bits. Go reports every file there as 0666
+	// and every directory as 0777.
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(filePerm), info.Mode().Perm())
+	}
 
 	listed, err := h.service.List()
 	require.NoError(t, err)

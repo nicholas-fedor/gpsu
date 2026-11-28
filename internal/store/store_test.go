@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -370,7 +371,11 @@ func TestOpenSQLite(t *testing.T) {
 
 	info, err := os.Stat(filepath.Dir(file))
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(dirMode), info.Mode().Perm())
+	// Windows has no Unix permission bits. Go reports every file there as 0666
+	// and every directory as 0777.
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(dirMode), info.Mode().Perm())
+	}
 
 	var (
 		journalMode string

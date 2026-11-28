@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -46,7 +47,11 @@ func TestWriteFileAtomic(t *testing.T) {
 
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	// Windows has no Unix permission bits. Go reports every file there as 0666
+	// and every directory as 0777.
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
@@ -79,9 +84,14 @@ func TestWriteFileAtomicFails(t *testing.T) {
 	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
-// TestSyncDirFails covers a directory that cannot be opened.
+// TestSyncDirFails covers a directory that cannot be opened. Windows can't
+// flush a directory, so syncDir does nothing there.
 func TestSyncDirFails(t *testing.T) {
 	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("syncDir does nothing on Windows")
+	}
 
 	require.ErrorIs(t, syncDir(filepath.Join(t.TempDir(), "missing")), os.ErrNotExist)
 }

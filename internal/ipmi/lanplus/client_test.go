@@ -393,11 +393,17 @@ func TestClientLogs(t *testing.T) {
 
 // TestClientLogsWarnings covers the warnings: a refused login, a password
 // that cannot be read, and a refused new password. Nothing logged holds the
-// password or raw bytes such as handshake material.
+// password or raw bytes such as handshake material. The refused passwords are
+// long enough that no temporary path holds them by chance.
 func TestClientLogsWarnings(t *testing.T) {
 	t.Parallel()
 
-	fix := fileClient(t, "old")
+	const (
+		refused      = "refused-first-pw"
+		refusedLater = "refused-later-pw"
+	)
+
+	fix := fileClient(t, refused)
 	client, file := fix.client, fix.file
 	log := logOf(t, client)
 
@@ -416,7 +422,7 @@ func TestClientLogsWarnings(t *testing.T) {
 	_, err = ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
 	require.NoError(t, client.Close(t.Context()))
-	require.NoError(t, os.WriteFile(file, []byte("newer\n"), 0o600))
+	require.NoError(t, os.WriteFile(file, []byte(refusedLater+"\n"), 0o600))
 
 	_, err = ipmi.GetDeviceID(t.Context(), client)
 	require.NoError(t, err)
@@ -429,7 +435,7 @@ func TestClientLogsWarnings(t *testing.T) {
 
 	for _, entry := range log.all {
 		rendered := fmt.Sprint(entry.args...)
-		for _, password := range []string{"old", rotatedPassword, "newer"} {
+		for _, password := range []string{refused, rotatedPassword, refusedLater} {
 			assert.NotContains(t, rendered, password, entry.msg)
 		}
 
