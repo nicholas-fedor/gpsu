@@ -155,6 +155,7 @@ Prefer the standard library and small code written here over a dependency that d
 - `internal/web` composes the HTTP server. It sets up the middleware and error handling and mounts the packages below. It holds no route handlers of its own.
   - `internal/web/authn` keeps browser sessions and CSRF tokens. It signs users in and out through the identity provider. It authenticates each request by session or bearer token.
   - `internal/web/authz` carries the request's caller. It also holds the guards that check roles, capabilities, and tokens. It imports nothing else from `internal/web`.
+  - `internal/web/browser` tells what a browser expects from a request. It says whether htmx made the request. It finds the page a request came from and keeps a path on this site. It owns htmx's request and response headers. It also starts the pages that no cache keeps. It imports nothing from `internal/web`.
   - `internal/web/ceremony` keeps a passkey ceremony's session between its start and the browser's answer. `authn` and the My account page use it.
   - `internal/web/live` keeps each server's latest sample for the API and the pages. It feeds the event stream and derives who controls each server's fans.
   - `internal/web/rest` serves the JSON API under `/api/v1`. It holds the interfaces it consumes.

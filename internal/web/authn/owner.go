@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -76,7 +77,7 @@ func (s *Authn) completeOwnerSetup(c fiber.Ctx) error {
 		Confirm: secret.Secret(c.FormValue("confirm")), Username: username, Name: "",
 	})
 	if errors.Is(err, owner.ErrDone) {
-		return c.Redirect().Status(fiber.StatusSeeOther).To("/auth/login")
+		return c.Redirect().Status(fiber.StatusSeeOther).To(layout.SignInPath)
 	}
 
 	for _, refusal := range ownerRefusals {
@@ -93,7 +94,7 @@ func (s *Authn) completeOwnerSetup(c fiber.Ctx) error {
 		return fmt.Errorf("set up the owner: %w", err)
 	}
 
-	return s.continueLocal(c, &identity, defaultNext)
+	return s.continueLocal(c, &identity, browser.Home)
 }
 
 // drawOwnerSetup writes the setup page.
@@ -107,7 +108,7 @@ func (s *Authn) completeOwnerSetup(c fiber.Ctx) error {
 // Returns:
 //   - error: a failure to draw the page.
 func (*Authn) drawOwnerSetup(c fiber.Ctx, status int, username, refusal string) error {
-	setNoStore(c, status)
+	browser.StartPrivatePage(c, status)
 
 	err := layout.OwnerSetup(&layout.OwnerSetupPage{
 		Error: refusal, Username: username, CSRFToken: csrf.TokenFromContext(c), Version: version.Version,
@@ -129,7 +130,7 @@ func (*Authn) drawOwnerSetup(c fiber.Ctx, status int, username, refusal string) 
 //   - error: a failure to redirect or draw.
 func (s *Authn) ownerSetupPage(c fiber.Ctx) error {
 	if !s.deps.Owner.Pending() {
-		return c.Redirect().Status(fiber.StatusSeeOther).To("/auth/login")
+		return c.Redirect().Status(fiber.StatusSeeOther).To(layout.SignInPath)
 	}
 
 	return s.drawOwnerSetup(c, fiber.StatusOK, "", "")

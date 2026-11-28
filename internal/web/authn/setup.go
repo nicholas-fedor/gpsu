@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/password"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -64,7 +65,7 @@ func (s *Authn) completeSetup(c fiber.Ctx) error {
 		return fmt.Errorf("set up an account: %w", err)
 	}
 
-	return s.continueLocal(c, &identity, defaultNext)
+	return s.continueLocal(c, &identity, browser.Home)
 }
 
 // setupPage draws the page a setup link opens. A link that no longer works
@@ -99,7 +100,7 @@ func (s *Authn) drawSetup(c fiber.Ctx, status int, link secret.Secret, refusal s
 		return fmt.Errorf("read a setup link: %w", err)
 	}
 
-	setNoStore(c, status)
+	browser.StartPrivatePage(c, status)
 
 	err = layout.Setup(&layout.SetupPage{
 		Action: c.Path(), Username: pending.Username, Expires: pending.Expires.UTC().Format(setupExpiry),
@@ -120,7 +121,7 @@ func (s *Authn) drawSetup(c fiber.Ctx, status int, link secret.Secret, refusal s
 // Returns:
 //   - error: a failure to draw the page.
 func drawGone(c fiber.Ctx) error {
-	setNoStore(c, fiber.StatusGone)
+	browser.StartPrivatePage(c, fiber.StatusGone)
 
 	err := layout.SetupGone(version.Version).Render(c.Context(), c.Response().BodyWriter())
 	if err != nil {
@@ -128,18 +129,4 @@ func drawGone(c fiber.Ctx) error {
 	}
 
 	return nil
-}
-
-// setNoStore starts an HTML response that no cache keeps. A setup page's
-// address holds its link's secret. The site's referrer policy keeps that
-// address from other sites. The page leaves that policy as it is, because
-// the CSRF check needs the origin it lets the browser send.
-//
-// Parameters:
-//   - c: the request.
-//   - status: the response's status.
-func setNoStore(c fiber.Ctx, status int) {
-	c.Status(status)
-	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
-	c.Set(fiber.HeaderCacheControl, "no-store")
 }

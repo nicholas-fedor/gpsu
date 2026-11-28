@@ -31,7 +31,7 @@ templ SignIn(page *SignInPage) {
 						Too many failed sign-ins for this username. Try again in { page.Wait }.
 					</p>
 				}
-				<form method="post" action="/auth/login" class="flex flex-col gap-4">
+				<form method="post" action={ SignInPath } class="flex flex-col gap-4">
 					<input type="hidden" name={ ui.CSRFField } value={ page.CSRFToken }/>
 					<input type="hidden" name="next" value={ page.Next }/>
 					<label class="flex flex-col gap-1.5">

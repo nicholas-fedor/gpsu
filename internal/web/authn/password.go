@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -51,7 +52,7 @@ const refusedMessage = "Wrong username or password."
 //     session or draw the page.
 func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 	username := c.FormValue("username")
-	next := safeNext(c.FormValue("next"))
+	next := browser.LocalPath(c.FormValue("next"))
 
 	identity, err := s.deps.Local.SignIn(c.Context(), username, secret.Secret(c.FormValue("password")))
 
@@ -91,7 +92,7 @@ func (s *Authn) passwordSignIn(c fiber.Ctx) error {
 // Returns:
 //   - error: a failure to draw the page.
 func (s *Authn) signInPage(c fiber.Ctx) error {
-	next := safeNext(c.Query("next"))
+	next := browser.LocalPath(c.Query("next"))
 
 	loginID := sessionString(session.FromContext(c), keyLoginID)
 	if loginID != "" {
@@ -129,9 +130,7 @@ func (s *Authn) drawSignIn(c fiber.Ctx, status int, page *layout.SignInPage) err
 		}
 	}
 
-	c.Status(status)
-	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
-	c.Set(fiber.HeaderCacheControl, "no-store")
+	browser.StartPrivatePage(c, status)
 
 	err := layout.SignIn(page).Render(c.Context(), c.Response().BodyWriter())
 	if err != nil {

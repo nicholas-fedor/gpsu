@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -31,7 +32,7 @@ func TestBrowserSession(t *testing.T) {
 	})
 	callback, _ := fix.do(t, http.MethodGet, "/auth/callback?state="+state+"&code="+code, nil, nil)
 	require.Equal(t, http.StatusSeeOther, callback.StatusCode)
-	assert.Equal(t, defaultNext, callback.Header.Get("Location"))
+	assert.Equal(t, browser.Home, callback.Header.Get("Location"))
 	assert.NotEqual(t, before, fix.cookies[sessionCookie], "the session ID changes at sign-in")
 
 	status, caller := fix.me(t, nil)
@@ -89,10 +90,10 @@ func TestSignInRedirects(t *testing.T) {
 
 	for next, want := range map[string]string{
 		"/api/v1/servers?x=1":  "/api/v1/servers?x=1",
-		"//evil.example/":      defaultNext,
-		"https://evil.example": defaultNext,
-		"/\\evil.example":      defaultNext,
-		"servers":              defaultNext,
+		"//evil.example/":      browser.Home,
+		"https://evil.example": browser.Home,
+		"/\\evil.example":      browser.Home,
+		"servers":              browser.Home,
 	} {
 		fix := newFixture(t)
 
@@ -135,15 +136,4 @@ func TestProviderDown(t *testing.T) {
 	response, body := fix.do(t, http.MethodGet, "/auth/login", nil, nil)
 	assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode)
 	assert.Contains(t, body, "identity provider unavailable")
-}
-
-// TestSafeNext covers the paths sign-in may land on.
-func TestSafeNext(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, "/x?y=1", safeNext("/x?y=1"))
-
-	for _, next := range []string{"", "x", "//x", "/\\x", "https://x", "/x\r\nLocation: y", "/%zz"} {
-		assert.Equal(t, defaultNext, safeNext(next), "%q", next)
-	}
 }
