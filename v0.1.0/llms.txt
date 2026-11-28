@@ -1,0 +1,84 @@
+# gpsu
+
+> Fan control for Dell PowerEdge servers over IPMI
+
+## Getting Started
+
+- [Getting Started](https://gpsu.nickfedor.com/v0.1.0/getting-started/): Replace the iDRAC's automatic fan control with gpsu
+- [Quick Start](https://gpsu.nickfedor.com/v0.1.0/getting-started/quick-start/): Replace the iDRAC's automatic fan control with gpsu
+- [How It Works](https://gpsu.nickfedor.com/v0.1.0/getting-started/how-it-works/): How gpsu sets fan speeds and when it hands off to the iDRAC
+
+## Installation
+
+- [Installation](https://gpsu.nickfedor.com/v0.1.0/installation/): What gpsu needs, and how to build it or run it in a container
+- [Requirements](https://gpsu.nickfedor.com/v0.1.0/installation/requirements/): The hardware, network access, and iDRAC user gpsu needs
+- [Build from Source](https://gpsu.nickfedor.com/v0.1.0/installation/source/): Build the gpsu binary with Go and Task
+- [Container](https://gpsu.nickfedor.com/v0.1.0/installation/container/): The gpsu container image and what it expects
+
+## Configuration
+
+- [Configuration](https://gpsu.nickfedor.com/v0.1.0/configuration/): Where gpsu's settings live and the startup settings it reads
+- [Servers](https://gpsu.nickfedor.com/v0.1.0/configuration/servers/): Add and change the servers gpsu runs fan control for
+- [Hard Limits](https://gpsu.nickfedor.com/v0.1.0/configuration/limits/): The bounds on every fan speed and what happens when a temperature reaches its limit
+- [Storage and Backups](https://gpsu.nickfedor.com/v0.1.0/configuration/storage/): The database, retention, and backups
+- [Sign-In and the API](https://gpsu.nickfedor.com/v0.1.0/configuration/sign-in/): The web UI and API listener, the identity provider, local accounts, the owner, roles, and tokens
+- [Secrets in Vault](https://gpsu.nickfedor.com/v0.1.0/configuration/vault/): Reading secrets from HashiCorp Vault or OpenBao
+- [Seal Key](https://gpsu.nickfedor.com/v0.1.0/configuration/seal/): The key that encrypts the secrets gpsu keeps in its database
+- [Notifications](https://gpsu.nickfedor.com/v0.1.0/configuration/notifications/): Alerts by chat, push, email, and other services
+- [Learning](https://gpsu.nickfedor.com/v0.1.0/configuration/learning/): How gpsu learns a quieter curve from its own readings
+- [Monitoring](https://gpsu.nickfedor.com/v0.1.0/configuration/monitoring/): Prometheus metrics, health checks, logs, and pprof
+
+## Usage
+
+- [Usage](https://gpsu.nickfedor.com/v0.1.0/usage/): The web UI, overrides, curves, themes, the command line, and troubleshooting
+- [Web UI](https://gpsu.nickfedor.com/v0.1.0/usage/web-ui/): What each page of the web UI shows and who can open it
+- [Overrides](https://gpsu.nickfedor.com/v0.1.0/usage/overrides/): Hold a fixed fan speed or hand off to the iDRAC for a set time
+- [Curves](https://gpsu.nickfedor.com/v0.1.0/usage/curves/): Each server's curve, its revisions, pinning, and learning
+- [Themes](https://gpsu.nickfedor.com/v0.1.0/usage/themes/): Bundled themes, added themes, and imports from other apps
+- [Command Line](https://gpsu.nickfedor.com/v0.1.0/usage/command-line/): Use the gpsu command to manage a running gpsu or talk to an iDRAC directly
+- [Troubleshooting](https://gpsu.nickfedor.com/v0.1.0/usage/troubleshooting/): Fixes for iDRAC logins, sensors, fan commands, web forms, and storage
+- [CLI Reference](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/): Every gpsu command and flag generated from gpsu itself
+- [gpsu server add](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/add/): Add a server and start its controller
+- [gpsu completion bash](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/completion/bash/): Generate the autocompletion script for bash
+- [gpsu completion](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/completion/): Generate the autocompletion script for the specified shell
+- [gpsu curve](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/): Read and change a server's curve
+- [gpsu server edit](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/edit/): Change a server's settings and restart its controller
+- [gpsu curve export](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/export/): Write the curve a server runs as YAML
+- [gpsu completion fish](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/completion/fish/): Generate the autocompletion script for fish
+- [gpsu handoff](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/handoff/): Give fan control back to the iDRAC
+- [gpsu curve history](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/history/): List a server's curve revisions newest first
+- [gpsu curve import](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/import/): Save a YAML curve as a server's new revision and run it
+- [gpsu curve learn](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/learn/): Let gpsu propose revisions of a server's curve from its readings
+- [gpsu server list](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/list/): List the servers and whether each runs
+- [gpsu login](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/login/): Sign the command line in to a gpsu server
+- [gpsu logout](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/logout/): Forget the command line's sign-in
+- [gpsu mode](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/mode/): Change who controls a server's fans
+- [gpsu owner](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/owner/): Manage the admin who owns gpsu
+- [gpsu curve pin](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/pin/): Keep a server's curve so learning leaves it alone
+- [gpsu completion powershell](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/completion/powershell/): Generate the autocompletion script for powershell
+- [gpsu probe](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/probe/): Log in to a BMC and report what it is and what its sensors read
+- [gpsu provider](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/provider/): Manage the identity provider users sign in through
+- [gpsu provider remove](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/provider/remove/): Remove the identity provider and sign out its users
+- [gpsu server remove](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/remove/): Hand a server's fans back to the iDRAC and remove it
+- [gpsu owner reset](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/owner/reset/): Give the owner back their access
+- [gpsu curve rollback](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/rollback/): Run an earlier revision of a server's curve or its configured curve
+- [gpsu serve](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/serve/): Control the fans of every server until stopped
+- [gpsu server](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/): Manage the servers gpsu controls
+- [gpsu provider set](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/provider/set/): Set the identity provider or change it
+- [gpsu curve show](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/show/): Show the curve a server runs
+- [gpsu provider show](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/provider/show/): Show the identity provider
+- [gpsu server show](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/show/): Show every setting of a server
+- [gpsu status](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/status/): Show who controls each server's fans and their latest readings
+- [gpsu server test](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/server/test/): Read a server's BMC and show the sensors gpsu reads
+- [gpsu curve unlearn](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/unlearn/): Stop gpsu from proposing revisions of a server's curve
+- [gpsu curve unpin](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/curve/unpin/): Let learning propose revisions for a server again
+- [gpsu version](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/version/): Print version
+- [gpsu completion zsh](https://gpsu.nickfedor.com/v0.1.0/usage/cli-reference/completion/zsh/): Generate the autocompletion script for zsh
+
+## API
+
+- [API](https://gpsu.nickfedor.com/v0.1.0/api/): The JSON API under /api/v1 and its live event stream
+
+---
+Generated on 2026-11-28 18:20:45 UTC
+Site: https://gpsu.nickfedor.com/v0.1.0/
