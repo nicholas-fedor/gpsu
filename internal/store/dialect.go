@@ -40,6 +40,10 @@ type dialect struct {
 	// statement is "" when the database finds the next ID itself.
 	resetIdentity func(table string) string
 
+	// snapshot holds the options of a read that must see the whole
+	// database at one moment, such as a backup's.
+	snapshot *sql.TxOptions
+
 	// migrationDir holds the database's numbered migrations.
 	migrationDir string
 }
@@ -103,6 +107,9 @@ var dialects = map[Driver]dialect{
 		lock: func(int64) string { return "" },
 		// An INTEGER PRIMARY KEY takes the next ID after the largest.
 		resetIdentity: func(string) string { return "" },
+		// A SQLite read transaction in WAL mode sees the database as it was
+		// when the transaction began ("Isolation In SQLite").
+		snapshot: &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true},
 	},
 	DriverPostgres: {
 		open:         openPostgres,
@@ -113,6 +120,10 @@ var dialects = map[Driver]dialect{
 			return fmt.Sprintf("SELECT setval(pg_get_serial_sequence('%[1]s', 'id'), "+
 				"coalesce((SELECT max(id) FROM %[1]s), 0) + 1, false)", table)
 		},
+		// At PostgreSQL's default, READ COMMITTED, each statement sees what
+		// committed before it began. REPEATABLE READ keeps the snapshot of the
+		// transaction's first statement (PostgreSQL 19, section 13.2).
+		snapshot: &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true},
 	},
 }
 

@@ -139,7 +139,7 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 		reads = append(reads, readPasskeys)
 	}
 
-	err := s.inTx(ctx, &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true}, "snapshot",
+	err := s.inTx(ctx, s.dialect.snapshot, "snapshot",
 		func(tx *sql.Tx) error {
 			for _, read := range reads {
 				err := read(ctx, tx, &snapshot)
