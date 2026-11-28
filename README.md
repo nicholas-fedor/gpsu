@@ -48,18 +48,18 @@ Pull the container image from GitHub Container Registry. It's also on Docker Hub
 docker pull ghcr.io/nicholas-fedor/gpsu
 ```
 
-Binaries for Linux, macOS, and Windows are on the [releases page](https://github.com/nicholas-fedor/gpsu/releases/latest). [Installation](https://gpsu.nickfedor.com/installation/) covers every option.
+Binaries for Linux, macOS, and Windows are on the [releases page](https://github.com/nicholas-fedor/gpsu/releases/latest). [Installation](https://gpsu.nickfedor.com/latest/installation/) covers every option.
 
-After you install gpsu, follow the [Quick Start](https://gpsu.nickfedor.com/getting-started/quick-start/).
+After you install gpsu, follow the [Quick Start](https://gpsu.nickfedor.com/latest/getting-started/quick-start/).
 
 ## Documentation
 
-- [Getting Started](https://gpsu.nickfedor.com/getting-started/)
-- [Installation](https://gpsu.nickfedor.com/installation/)
-- [Configuration](https://gpsu.nickfedor.com/configuration/)
-- [Usage](https://gpsu.nickfedor.com/usage/)
-- [API](https://gpsu.nickfedor.com/api/)
-- [CLI Reference](https://gpsu.nickfedor.com/usage/cli-reference/)
+- [Getting Started](https://gpsu.nickfedor.com/latest/getting-started/)
+- [Installation](https://gpsu.nickfedor.com/latest/installation/)
+- [Configuration](https://gpsu.nickfedor.com/latest/configuration/)
+- [Usage](https://gpsu.nickfedor.com/latest/usage/)
+- [API](https://gpsu.nickfedor.com/latest/api/)
+- [CLI Reference](https://gpsu.nickfedor.com/latest/usage/cli-reference/)
 
 ## Contributing
 

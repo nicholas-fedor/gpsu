@@ -405,3 +405,12 @@ a[href="#content"]:focus-visible {
 .hextra-card > div {
   margin-top: 0;
 }
+
+/* The version selector's alias badges, such as "latest", beside a version's title. */
+.version-alias {
+  margin-inline-start: 0.5rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--gpsu-border);
+  color: var(--gpsu-text-muted);
+  font-size: 0.75rem;
+}

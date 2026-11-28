@@ -194,6 +194,13 @@ The documentation site lives in `docs/`. It's a [Hugo](https://gohugo.io/) site 
 task docs:serve
 ```
 
+The published site keeps one copy of the docs for each release, beside `nightly` for `main`. A version selector beside the title switches between them. The local preview has no selector. To see it, assemble the published site with your checkout as `nightly` and open `http://localhost:1314`:
+
+```bash
+task docs:preview:build
+task docs:preview:serve
+```
+
 When you change behavior or settings, update the matching page in the same pull request. Tests fail when a server setting's key or a `GPSU_` environment variable isn't documented on any page.
 
 Follow these rules for documentation:
@@ -202,6 +209,7 @@ Follow these rules for documentation:
 - Never hard-wrap Markdown. Each paragraph and each list item is one line.
 - Use title case for navbar entries and page titles.
 - Build pages to scan. Use tables, steps, alerts, and short lists instead of long paragraphs.
+- Give a shortcode's `link` a relative path such as `link="installation/"`. Each version is served under its own path, such as `/v1.2.3/`. A Markdown link may start with `/`, because the theme resolves it to the page.
 
 ## Running gpsu locally
 

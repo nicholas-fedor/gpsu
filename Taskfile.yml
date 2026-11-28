@@ -265,6 +265,29 @@ tasks:
 
   changelog:
     desc: "Regenerate CHANGELOG.md from the commit history with git-cliff"
+  # docs:preview:build copies the published site from the cf-pages branch
+  # into docs/public. It then builds this checkout over the nightly version
+  # there. The version selector then lists every published version.
+  docs:preview:build:
+    desc: "Assemble the published site with this checkout as nightly into docs/public"
+    cmds:
+      - git fetch --quiet origin cf-pages
+      - rm -rf docs/public
+      - mkdir docs/public
+      - git archive FETCH_HEAD | tar -C docs/public -xf -
+      - rm -rf docs/public/nightly
+      - >-
+        HUGO_PARAMS_VERSIONING_VERSION=nightly hugo --source docs --gc --minify
+        --baseURL http://localhost:1314/nightly/ --destination public/nightly
+
+  docs:preview:serve:
+    desc: "Serve the assembled preview on http://localhost:1314/"
+    preconditions:
+      - sh: test -d docs/public/nightly
+        msg: "Run task docs:preview:build first"
+    cmds:
+      - python3 -m http.server 1314 --directory docs/public
+
     cmds:
       - git cliff --output CHANGELOG.md
 

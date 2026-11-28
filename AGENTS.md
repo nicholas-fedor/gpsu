@@ -24,6 +24,8 @@ task vendor:fonts   # vendor IBM Plex Mono from the pinned npm release
 task docs           # regenerate the CLI reference under docs/content/usage/cli-reference
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
+task docs:preview:build # assemble the published versions with this checkout as nightly into docs/public
+task docs:preview:serve # serve that preview on http://localhost:1314/
 task changelog      # regenerate CHANGELOG.md with git-cliff
 task tag:bump-minor # sign and push the next vX.Y.0 tag on main (also tag:bump-patch and tag:bump-major)
 task release        # publish the release for the current tag with build/goreleaser/stable.yaml
@@ -118,6 +120,15 @@ Pages are built to scan, never to read as prose. `docs/content/configuration/ser
 - Put caveats in GitHub-style alerts such as `> [!WARNING]`.
 - Put rules and edge cases in short bullet lists.
 - Keep a paragraph to three sentences at most.
+
+The site is versioned in mike's layout on the `cf-pages` branch. Cloudflare Pages serves that branch as it is. Each version has its own directory, such as `nightly/` or `v1.2.3/`, beside a `versions.json` of `{version, title, aliases}` entries. The newest release holds the `latest` alias and is built a second time into `latest/`. Never merge `cf-pages` into `main` or commit source files to it.
+
+- `.github/actions/build-versioned-docs` builds a checkout as one version into a worktree of `cf-pages`. `.github/actions/publish-versioned-docs` commits it and pushes it. Keep both free of gpsu specifics. Pass those as inputs.
+- A push to `main` publishes `nightly`. A release publishes its tag as its own version once the release builds. Each version is built once, from its own tag. Later layout changes never reach a published version.
+- `params.versioning.version` names the version a build is published as. It is empty by default, which hides the navbar's version selector. The build sets it through `HUGO_PARAMS_VERSIONING_VERSION`.
+- `layouts/_partials/navbar-title.html` copies Hextra's partial and adds the selector. The selector reuses Hextra's language-switcher classes, so the theme's `lang.js` drives the menu. Recheck both after a Hextra upgrade.
+- Each version is served under its own path, so no URL may point at the host root. Hextra's link hook resolves a Markdown link that starts with `/`. A shortcode's `link`, raw HTML, and templates are not resolved. Give them relative paths, and use `relURL` without a leading slash.
+- The `index.html` and `404.html` at the root of `cf-pages` live only on that branch. They read `versions.json` and open the newest release, or `nightly` before the first release. Each version serves its own 404 page for its missing pages.
 
 `CONTRIBUTING.md` is the contributor guide for people. A change to the workflow it describes updates it too. That covers the tasks, the tools, the test tiers, and the development stack. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a server setting's key or a `GPSU_` variable appears on no page.
 

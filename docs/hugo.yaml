@@ -115,6 +115,12 @@ params:
     contextMenu:
       enable: true
 
+  # The version this build is published as, such as nightly or v1.2.3. The
+  # navbar shows a version selector only when it is set. The docs workflow sets
+  # it through HUGO_PARAMS_VERSIONING_VERSION. A local build leaves it empty.
+  versioning:
+    version: ""
+
   # https://imfing.github.io/hextra/docs/guide/configuration/#theme-configuration
   theme:
     default: system

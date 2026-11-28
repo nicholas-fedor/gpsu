@@ -1,0 +1,95 @@
+---
+name: Build and Publish Docs
+
+# Pull requests build the site as a check. A push to main publishes it to the
+# cf-pages branch as nightly. The stable release calls this workflow with its
+# tag, which publishes the tag's checkout as that version. The cf-pages branch
+# holds the published multi-version site.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to publish, such as v1.2.3. Empty publishes nightly."
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, such as v1.2.3. Empty publishes nightly."
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - internal/web/assets/static/favicon.svg
+      - .github/actions/build-versioned-docs/**
+      - .github/actions/publish-versioned-docs/**
+      - .github/workflows/docs.yaml
+  pull_request:
+    paths:
+      - docs/**
+      - internal/web/assets/static/favicon.svg
+      - .github/actions/build-versioned-docs/**
+      - .github/actions/publish-versioned-docs/**
+      - .github/workflows/docs.yaml
+
+permissions:
+  contents: read # Set default read-only permissions
+
+# Pull request builds run side by side. Publishes run one at a time.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'publish-cf-pages' }}
+  cancel-in-progress: false
+
+jobs:
+  hugo:
+    name: Build Site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Pushes the built site to cf-pages.
+    env:
+      VERSION: ${{ inputs.version || 'nightly' }}
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      # The full history fetches the cf-pages branch, which the build reads.
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Hugo fetches the Hextra theme as a Hugo module, which needs Go.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: false
+          go-version-file: docs/go.mod
+
+      - name: Setup Hugo
+        uses: peaceiris/actions-hugo@2752ce1d29631191ea3f27c23495fa06139a5b78 # v3.2.1
+        with:
+          hugo-version: "0.170.1"
+          extended: true
+
+      - name: Build Site
+        id: build
+        uses: ./.github/actions/build-versioned-docs
+        with:
+          version: ${{ env.VERSION }}
+          base-url: https://gpsu.nickfedor.com
+          source: docs
+
+      - name: Publish Site
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: ./.github/actions/publish-versioned-docs
+        with:
+          path: ${{ steps.build.outputs.path }}
+          version: ${{ env.VERSION }}
