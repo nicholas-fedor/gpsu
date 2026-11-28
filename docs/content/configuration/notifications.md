@@ -71,6 +71,8 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 - In passive mode, handoff and maximum-speed alerts are warnings. They say what gpsu would have done.
 - When an alert clears, gpsu names the alert and says how long it lasted.
 - A single sensor failure that clears at the next reading sends nothing.
+- A server with no reading for three intervals clears after three readings in a row, each within two intervals of the last.
+- While a sensor failure is reported, a server's slow readings send no alert of their own.
 
 ## Targets
 

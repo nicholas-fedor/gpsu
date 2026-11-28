@@ -26,7 +26,9 @@ type Sink interface {
 // cannot be read once they fail twice in a row. It reports an override that
 // expired. [Watch.Check] reports a server whose control loop stopped
 // ticking. No sample can show that. Each alert sent is paired with a
-// recovery once the server is back to normal.
+// recovery once the server is back to normal. A stopped loop counts as
+// running again only once it ticks on time three times in a row. Slow ticks
+// during an outage then never alternate the two.
 type Watch struct {
 	// sink takes the events.
 	sink Sink
@@ -79,6 +81,10 @@ type serverState struct {
 	// read counts the reads that worked in a row.
 	read int
 
+	// onTime counts the ticks in a row that came on time since a reported
+	// silence.
+	onTime int
+
 	// percent is the last manual speed sent, or 0 before any.
 	percent uint8
 
@@ -96,6 +102,10 @@ const (
 
 	// silentTicks is how many tick intervals without a tick are reported.
 	silentTicks = 3
+
+	// onTimeTicks is how many tick intervals after the last a tick may come
+	// and still be on time.
+	onTimeTicks = 2
 
 	// minSilence is the shortest silence reported.
 	minSilence = 30 * time.Second
@@ -116,7 +126,9 @@ func NewWatch(sink Sink, link func(server string) string) *Watch {
 }
 
 // Check reports each expected server whose control loop has not ticked for
-// three intervals. Call it on a timer.
+// three intervals, and at least 30 s. A server whose failed reads were
+// already reported is skipped. Its slow ticks are part of that outage. Call
+// it on a timer.
 //
 // Parameters:
 //   - now: the current time.
@@ -126,7 +138,7 @@ func (w *Watch) Check(now time.Time) {
 
 	for server, state := range w.servers {
 		silence, limit := now.Sub(state.lastTick), max(silentTicks*state.interval, minSilence)
-		if state.interval == 0 || !state.silentSince.IsZero() || silence <= limit {
+		if state.interval == 0 || !state.silentSince.IsZero() || state.unreadableSent || silence <= limit {
 			continue
 		}
 
@@ -394,24 +406,38 @@ func (w *Watch) returned(server string, state *serverState, sample *control.Samp
 		span(sample.Time.Sub(since)), where, reasonText(state.handoffReason)))
 }
 
-// ticked notes a tick. It reports a control loop that runs again after a
-// reported silence.
+// ticked notes a tick. After a reported silence it counts the ticks that
+// come within two intervals of the one before. The third in a row reports
+// the control loop running again. A late tick starts the count over.
 //
 // Parameters:
 //   - server: the server's name.
 //   - state: what the watch remembers of it.
 //   - sample: the tick's sample.
 func (w *Watch) ticked(server string, state *serverState, sample *control.Sample) {
+	gap := sample.Time.Sub(state.lastTick)
+
 	state.lastTick = sample.Time
 
 	if state.silentSince.IsZero() {
 		return
 	}
 
+	if gap > onTimeTicks*state.interval {
+		state.onTime = 0
+
+		return
+	}
+
+	state.onTime++
+	if state.onTime < readToRecover {
+		return
+	}
+
 	w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s control loop runs again",
 		"After "+span(sample.Time.Sub(state.silentSince))+"."))
 
-	state.silentSince = time.Time{}
+	state.silentSince, state.onTime = time.Time{}, 0
 }
 
 // unreadable describes sensors that cannot be read. gpsu then hands control

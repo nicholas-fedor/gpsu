@@ -269,10 +269,81 @@ func TestWatchSilence(t *testing.T) {
 
 	clock.at = start.Add(2 * time.Minute)
 	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+	assert.Len(t, *sent, 2, "a tick after the silence is not yet on time")
+
+	for range 2 {
+		watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
+	}
+
+	assert.Len(t, *sent, 2, "two ticks on time are not yet a recovery")
+
+	watch.Record("r730xd", clock.next(control.ModeManual, "", nil))
 
 	require.Len(t, *sent, 3)
 	assert.Equal(t, "r730xd's control loop runs again", (*sent)[2].Title)
-	assert.Equal(t, "After 2m 0s.", (*sent)[2].Message)
+	assert.Equal(t, "After 2m 30s.", (*sent)[2].Message)
+}
+
+// TestWatchSlowOutage covers the outage of 2026-11-11. The network to the
+// iDRAC and its DNS went down. Each reading then waited on DNS timeouts and
+// came 20 to 40 s apart. The reads failed, and so did each handback. The
+// silence is reported once and the failed reads once. Each clears once,
+// after the server reads on time again. Neither alert alternates with its
+// recovery while the readings stay slow.
+func TestWatchSlowOutage(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	now := time.Unix(0, 0)
+	readErr := errors.New("lanplus: no response from BMC")
+	sendErr := errors.New("set automatic fan control: lanplus: no response from BMC")
+
+	watch.Expect("r730xd", 5*time.Second, now)
+
+	// tick waits gap with a check every 5 s, then records one reading.
+	tick := func(gap time.Duration, failed bool) {
+		for waited := 5 * time.Second; waited < gap; waited += 5 * time.Second {
+			watch.Check(now.Add(waited))
+		}
+
+		now = now.Add(gap)
+		sample := &control.Sample{
+			Time: now, Mode: control.ModeManual, Sent: true,
+			Command: control.Command{Mode: control.ModeManual, Percent: 10, Send: true},
+		}
+
+		if failed {
+			sample.ReadErr, sample.SendErr, sample.Sent = readErr, sendErr, false
+			sample.Command = control.Command{Mode: control.ModeAuto, Reason: control.ReasonReadFailed, Send: true}
+		}
+
+		watch.Record("r730xd", sample)
+	}
+
+	for range 12 {
+		tick(5*time.Second, false)
+	}
+
+	for _, gap := range []int{21, 38, 22, 35, 24, 40, 20, 33, 36, 22} {
+		tick(time.Duration(gap)*time.Second, true)
+	}
+
+	for range 12 {
+		tick(5*time.Second, false)
+	}
+
+	titles := make([]string, 0, len(*sent))
+	for _, event := range *sent {
+		titles = append(titles, event.Title)
+	}
+
+	assert.Equal(t, []string{
+		"r730xd's control loop stopped",
+		"r730xd cannot be read or handed back to the iDRAC",
+		"r730xd's control loop runs again",
+		"r730xd's sensors read again",
+	}, titles)
+	assert.Contains(t, (*sent)[1].Message, "The fans stay at 10% until it can.")
 }
 
 // TestWatchOverrideExpired covers an override that runs out. It is reported
