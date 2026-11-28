@@ -87,9 +87,12 @@ A reverse proxy must pass on the browser's `Host` header. A proxy listed in `GPS
 
 ## A form fails the CSRF check
 
-**Cause:** The browser reached gpsu at the right host with another scheme or port than `GPSU_PUBLIC_URL`. The pages load, but a form's origin no longer matches. One example is `http://` when `GPSU_PUBLIC_URL` names `https://`.
+Over HTTPS, the CSRF check needs to know which page a form came from. gpsu sends `Referrer-Policy: same-origin`, so the browser tells gpsu and no other site.
 
-**Fix:** Open the web UI at the exact `GPSU_PUBLIC_URL`.
+| Cause | Fix |
+| --- | --- |
+| The browser reached gpsu at the right host with another scheme or port than `GPSU_PUBLIC_URL`. One example is `http://` when `GPSU_PUBLIC_URL` names `https://`. | Open the web UI at the exact `GPSU_PUBLIC_URL`. |
+| A proxy in front of gpsu replaces its `Referrer-Policy` header with `no-referrer`. The browser then hides which page a form came from. | Let gpsu's `Referrer-Policy` through, or set it to `same-origin` at the proxy. |
 
 ## A server is stopped
 

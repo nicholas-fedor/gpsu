@@ -235,6 +235,13 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 	"img-src 'self'; " +
 	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
+// referrerPolicy lets the browser name the page a request comes from only to
+// gpsu itself. Other sites get no referrer. The CSRF check needs that origin.
+// Under "no-referrer" a browser sends "Origin: null" with a form's POST (Fetch
+// Standard, §3.2 "Origin header"). Over HTTPS the check then refuses any POST
+// that has neither a real Origin nor a Referer.
+const referrerPolicy = "same-origin"
+
 // Server timeouts and limits. There is no write timeout. Event streams stay
 // open.
 const (
@@ -434,7 +441,7 @@ func (s *App) routes() {
 		recoverer.New(recoverer.Config{EnableStackTrace: true, StackTraceHandler: s.logPanic}),
 		requestid.New(),
 		logger.New(logger.Config{LoggerFunc: s.logRequest}),
-		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy}),
+		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy, ReferrerPolicy: referrerPolicy}),
 		hostauthorization.New(hostauthorization.Config{
 			AllowedHosts: []string{s.deps.PublicURL.Host},
 			ErrorHandler: func(fiber.Ctx, error) error { return errMisdirected },
