@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Page not found · gpsu documentation</title>
+  <meta name="robots" content="noindex">
+  <!-- An empty icon keeps the browser from asking for /favicon.ico, which the site root lacks. -->
+  <link rel="icon" href="data:,">
+  <script>
+    // Cloudflare Pages serves this page for a path outside every version's
+    // directory. Each version serves its own 404 page for its missing pages.
+    // A path without a version, such as /installation/, opens in the newest
+    // release. Before the first release, it opens in the first version listed.
+    // A path in an alias no version holds yet, such as /latest/ before the
+    // first release, opens in that version too.
+    fetch("/versions.json")
+      .then((response) => (response.ok ? response.json() : []))
+      .catch(() => [])
+      .then((versions) => {
+        const release = versions.some((entry) => entry.aliases.includes("latest"));
+        const home = release ? "latest" : versions.length > 0 ? versions[0].version : "";
+        const parts = window.location.pathname.split("/").filter(Boolean);
+        if (home === "" || parts[0] === home) return;
+
+        const names = new Set(versions.flatMap((entry) => [entry.version, ...entry.aliases]));
+        if (names.has(parts[0]) || parts[0] === "latest") parts.shift();
+        const slash = parts.length > 0 && window.location.pathname.endsWith("/") ? "/" : "";
+        const path = ["", home, ...parts].join("/") + slash;
+        window.location.replace(path + window.location.search + window.location.hash);
+      });
+  </script>
+</head>
+<body>
+  <h1>Page not found</h1>
+  <p>Open the <a href="/">gpsu documentation</a>.</p>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>gpsu documentation</title>
+  <meta name="robots" content="noindex">
+  <!-- An empty icon keeps the browser from asking for /favicon.ico, which the site root lacks. -->
+  <link rel="icon" href="data:,">
+  <noscript><meta http-equiv="refresh" content="0; url=latest/"></noscript>
+  <script>
+    // Opens the newest release. Before the first release, it opens the first
+    // version listed, such as nightly.
+    fetch("versions.json")
+      .then((response) => (response.ok ? response.json() : []))
+      .catch(() => [])
+      .then((versions) => {
+        const release = versions.some((entry) => entry.aliases.includes("latest"));
+        const home = release ? "latest" : versions.length > 0 ? versions[0].version : "latest";
+        window.location.replace(home + "/" + window.location.search + window.location.hash);
+      });
+  </script>
+</head>
+<body>
+  <p><a href="latest/">gpsu documentation</a></p>
+</body>
+</html>
