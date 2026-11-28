@@ -24,6 +24,8 @@ task docs           # regenerate the CLI reference under docs/content/usage/cli-
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
 task changelog      # regenerate CHANGELOG.md with git-cliff
+task tag:bump-minor # sign and push the next vX.Y.0 tag on main (also tag:bump-patch and tag:bump-major)
+task release        # publish the release for the current tag with GoReleaser
 task dev:up         # gpsu in passive mode beside Alloy, Loki, Prometheus, and Grafana
 task dev:down       # stop that stack and keep its data
 ```

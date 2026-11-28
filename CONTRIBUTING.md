@@ -277,6 +277,20 @@ Keep each pull request to one change. Before you open it, check that:
 
 In the description, say what problem the change solves and how. Link the issue it closes.
 
+## Releases
+
+gpsu follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A maintainer tags each release on `main` with one of these tasks:
+
+```bash
+task tag:bump-patch # v1.2.3 to v1.2.4
+task tag:bump-minor # v1.2.3 to v1.3.0
+task tag:bump-major # v1.2.3 to v2.0.0
+```
+
+The task fetches origin first. It refuses unless HEAD is a clean `main` that matches `origin/main` and has no release tag. It asks for confirmation. Then it pushes a signed annotated `vX.Y.Z` tag. The first release counts up from `v0.0.0`, so `task tag:bump-minor` tags `v0.1.0`.
+
+`task release` publishes the release from that tag with GoReleaser. `task release:snapshot` builds every target locally first without publishing or signing anything.
+
 ## License
 
 gpsu is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE.md). Contributions are accepted under the same license.
