@@ -66,10 +66,7 @@ jobs:
         run: go install "github.com/dkorunic/betteralign/cmd/betteralign@${BETTERALIGN_VERSION}"
 
       - name: Run golangci-lint
-        run: |
-          golangci-lint run --config build/golangci-lint/golangci-lint.yaml ./...
-          golangci-lint run --build-tags e2e --config build/golangci-lint/golangci-lint.yaml \
-            ./testing/... ./internal/store/...
+        run: golangci-lint run --build-tags e2e --config build/golangci-lint/golangci-lint.yaml ./...
 
       # The golangci-lint config fixes what it can. A fixed finding is not
       # reported, so the run fails when it changed a file.

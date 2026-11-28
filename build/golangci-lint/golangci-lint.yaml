@@ -270,23 +270,23 @@ linters:
       # even if all enum members are not listed.
       # Default: false
       default-signifies-exhaustive: true
-      # Enum members matching the supplied regex do not have to be listed in
+      # Enum constants matching any of these regexes do not have to be listed
+      # in switch statements to satisfy exhaustiveness.
+      # Default: []
+      # ignore-constants:
+      #   - "Example.+"
+      # Enum types matching any of these regexes do not have to be listed in
       # switch statements to satisfy exhaustiveness.
-      # Default: ""
-      # ignore-enum-members: "Example.+"
-      # Enum types matching the supplied regex do not have to be listed in
-      # switch statements to satisfy exhaustiveness.
-      # Default: ""
-      # ignore-enum-types: "Example.+"
+      # Default: []
+      # ignore-types:
+      #   - "Example.+"
       # Consider enums only in package scopes, not in inner scopes.
       # Default: false
       package-scope-only: false
-      # Only run exhaustive check on switches with "//exhaustive:enforce" comment.
+      # Only run exhaustive check on switches and map literals with an
+      # "//exhaustive:enforce" comment.
       # Default: false
-      explicit-exhaustive-switch: false
-      # Only run exhaustive check on map literals with "//exhaustive:enforce" comment.
-      # Default: false
-      explicit-exhaustive-map: false
+      explicit-exhaustive: false
       # Switch statement requires default case even if exhaustive.
       # Default: false
       default-case-required: false
@@ -4135,7 +4135,7 @@ formatters:
       # Default: true
       chain-split-dots: true
 
-  exclusions:
+  # exclusions:
     #     # Log a warning if an exclusion path is unused.
     #     # Default: false
     #     warn-unused: true
@@ -4153,9 +4153,9 @@ formatters:
     #     # Which file paths to exclude.
     #     # This option is ignored when using `--stdin` as the path is unknown.
     #     # Default: []
-    paths:
-      #         - ".*\\.my\\.go$"
-      #         - lib/bad.go
+    # paths:
+    #         - ".*\\.my\\.go$"
+    #         - lib/bad.go
 
 issues:
   # Maximum issues count per one linter.
