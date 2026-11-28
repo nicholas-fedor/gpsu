@@ -80,5 +80,5 @@
 - [API](https://gpsu.nickfedor.com/nightly/api/): The JSON API under /api/v1 and its live event stream
 
 ---
-Generated on 2026-11-28 14:39:18 UTC
+Generated on 2026-11-28 14:43:06 UTC
 Site: https://gpsu.nickfedor.com/nightly/
