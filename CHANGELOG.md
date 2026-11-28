@@ -10,7 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **web:** Answer browser errors with a page that says how to go on by @nicholas-fedor in [#56](https://github.com/nicholas-fedor/gpsu/pull/56)
 - **web:** Send Referrer-Policy same-origin so HTTPS forms pass CSRF by @nicholas-fedor in [#52](https://github.com/nicholas-fedor/gpsu/pull/52)
+
+### Changed
+
+- **web:** Move browser request helpers into one package by @nicholas-fedor in [#55](https://github.com/nicholas-fedor/gpsu/pull/55)
+
+### Build
+
+- **lint:** Validate the golangci-lint config and lint e2e files in one run by @nicholas-fedor in [#54](https://github.com/nicholas-fedor/gpsu/pull/54)
 
 ## [0.1.0] - 2026-11-28
 
