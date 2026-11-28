@@ -145,7 +145,7 @@ Never edit a generated file by hand. Change its source and run the task the tabl
 | `**/mocks/*.go` | The interfaces they mock | `task mocks` |
 | `docs/content/usage/cli-reference/` | The command tree and its help text | `task docs` |
 
-Generated code is committed so that `go build` works from a fresh clone. `TestReferenceIsCurrent` fails when a command's help text changes and `task docs` hasn't run.
+Generated code is committed. A release builds the tagged module from the Go module proxy, which serves only committed files. A fresh clone also builds with plain `go build`. CI regenerates the templ components and the stylesheet and fails when that changes a committed file. `TestReferenceIsCurrent` fails when a command's help text changes and `task docs` hasn't run.
 
 Tailwind scans every `.templ` and `.go` file under `internal/web/ui`. It reads comments too. A utility class name such as "block" in a comment adds a rule to the stylesheet.
 
