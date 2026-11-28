@@ -28,7 +28,10 @@ const maxUserAgent = 256
 // Responses of failed authentication and authorization.
 var (
 	// errSignedOut is a request without a valid session or token.
-	errSignedOut = fiber.NewError(fiber.StatusUnauthorized, "sign in first")
+	errSignedOut = browser.Refuse(fiber.StatusUnauthorized, "sign in first", layout.NoticePage{
+		Title: "Sign in first", Message: "Your session ended. Sign in to continue.",
+		Link: layout.SignInPath, LinkLabel: "Go to sign in",
+	})
 
 	// errBrowserOnly is a bearer token on a page or a sign-in route. Only the
 	// API reads tokens.
@@ -36,20 +39,54 @@ var (
 		"tokens work only with the API under /api/v1. Sign in with a browser for the pages")
 
 	// errBadToken is a token or callback that did not verify.
-	errBadToken = fiber.NewError(fiber.StatusUnauthorized, "not authenticated")
+	errBadToken = browser.Refuse(fiber.StatusUnauthorized, "not authenticated", layout.NoticePage{
+		Title:   "Sign-in didn't finish",
+		Message: "gpsu couldn't check the identity provider's answer. Sign in again.",
+		Link:    layout.SignInPath, LinkLabel: "Sign in again",
+	})
 
 	// errNoProvider reports a provider sign-in while no provider is set.
-	errNoProvider = fiber.NewError(fiber.StatusNotFound, "no identity provider is set")
+	errNoProvider = browser.Refuse(fiber.StatusNotFound, "no identity provider is set", layout.NoticePage{
+		Title:   "No identity provider is set up",
+		Message: "gpsu can't send you to sign in. Ask an admin to set up an identity provider.",
+		Link:    layout.SignInPath, LinkLabel: "Try again",
+	})
 
 	// errNoAccess is a user who is disabled or has no role.
-	errNoAccess = fiber.NewError(fiber.StatusForbidden, "no access for this user")
+	errNoAccess = browser.Refuse(fiber.StatusForbidden, "no access for this user", layout.NoticePage{
+		Title:   "Your account has no access",
+		Message: "An admin disabled your account or removed its role. Ask an admin for access.",
+		Link:    layout.SignInPath, LinkLabel: "Go to sign in",
+	})
 
 	// errNotRegistered is a command-line token of a user who never signed in
 	// with a browser.
 	errNotRegistered = fiber.NewError(fiber.StatusForbidden, "sign in with a browser first")
 
 	// errUnavailable is an identity provider that could not be reached.
-	errUnavailable = fiber.NewError(fiber.StatusServiceUnavailable, "identity provider unavailable")
+	errUnavailable = browser.Refuse(fiber.StatusServiceUnavailable, "identity provider unavailable",
+		layout.NoticePage{
+			Title: "The identity provider didn't answer",
+			Message: "Try again in a moment. If it keeps happening, " +
+				"ask an admin to check the identity provider.",
+			Link: layout.SignInPath, LinkLabel: "Try again",
+		})
+
+	// errTooManySignIns refuses a client that sent more sign-in requests than
+	// the limit allows in one minute.
+	errTooManySignIns = browser.Refuse(fiber.StatusTooManyRequests, "too many sign-in requests. Wait a minute",
+		layout.NoticePage{
+			Title: "Too many sign-in attempts", Message: "Wait a minute and try again.",
+			Link: "", LinkLabel: "Try again",
+		})
+
+	// errTooManyCallbacks refuses an identity provider's callback over the
+	// sign-in limit.
+	errTooManyCallbacks = browser.Refuse(fiber.StatusTooManyRequests, "too many sign-in requests. Wait a minute",
+		layout.NoticePage{
+			Title: "Too many sign-in attempts", Message: "Wait a minute and sign in again.",
+			Link: layout.SignInPath, LinkLabel: "Go to sign in",
+		})
 )
 
 // Authenticate finds the request's user. It uses the token when there is a
@@ -188,11 +225,12 @@ func (s *Authn) SignedIn(c fiber.Ctx) error {
 // Returns:
 //   - error: a 401 for a request htmx made, or the redirect's failure.
 func signInFirst(c fiber.Ctx) error {
+	back := signInLink(browser.CurrentPage(c))
 	if !browser.FromHTMX(c) {
-		return c.Redirect().To(signInLink(c.OriginalURL()))
+		return c.Redirect().To(back)
 	}
 
-	browser.SendTo(c, signInLink(browser.CurrentPage(c)))
+	browser.SendTo(c, back)
 
 	return errSignedOut
 }

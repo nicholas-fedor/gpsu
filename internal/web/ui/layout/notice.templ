@@ -1,0 +1,22 @@
+// Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package layout
+
+import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+
+// Notice is a page with one thing to say under gpsu's mark. Its button leads
+// on from there.
+templ Notice(page *NoticePage, version string) {
+	@document(page.Title, ui.ToneNormal, nil) {
+		<body class="flex min-h-screen items-center justify-center p-4 font-sans text-sm antialiased">
+			<main class="flex w-full max-w-sm flex-col items-center gap-4 frame p-8">
+				@Logo(40)
+				<h1 class="page-title text-center">{ page.Title }</h1>
+				<p class="text-center text-text-muted">{ page.Message }</p>
+				<a href={ page.Link } class="btn-primary h-11 px-4">{ page.LinkLabel }</a>
+				<span class="font-mono text-xs text-text-subtle">gpsu { version }</span>
+			</main>
+		</body>
+	}
+}

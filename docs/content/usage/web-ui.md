@@ -170,3 +170,21 @@ On a server's form:
 | **Read sensors** | Lists the server's temperature sensors so you can pick a role for each. gpsu finds each picked sensor by its number. |
 | **Use defaults** | Selects the default sensors again: every CPU sensor, `Inlet Temp`, and `Exhaust Temp`. |
 | **Save changes** | Restarts fan control for the server. The iDRAC runs its fans for a moment during the restart. |
+
+## When a request fails
+
+A request that fails in the browser shows a page that says what went wrong. Its button leads on from there. These are the pages you're most likely to see:
+
+| Page title | Cause | Button |
+| --- | --- | --- |
+| This page doesn't exist | The address names nothing, or what it named was removed | Go to the overview |
+| You don't have access to this page | Your role doesn't allow the page or the action | Go to the overview |
+| Your account has no access | An admin disabled your account or removed its role | Go to sign in |
+| Sign in first | Your session ended | Go to sign in |
+| Too many sign-in attempts | One address sent more than 30 sign-in requests in a minute | Try again |
+| This page expired, and two more about a form's origin | A form failed the CSRF check. [Troubleshooting](/usage/troubleshooting/#a-form-fails-the-csrf-check) explains each one. | Reload the page or Open gpsu |
+| Something went wrong | gpsu couldn't finish the request. The log names the cause. | Try again |
+
+- A page that htmx updates in place shows the error page in place of the whole page.
+- No cache keeps an error page.
+- The JSON API and scripts get a JSON error instead of a page.

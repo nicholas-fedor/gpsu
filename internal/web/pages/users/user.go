@@ -18,9 +18,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	usersUI "github.com/nicholas-fedor/gpsu/internal/web/ui/users"
 )
 
@@ -48,8 +50,25 @@ const (
 	confirmRemoveFactors = "remove-factors"
 )
 
-// errBadRole refuses a role the form cannot set.
-var errBadRole = fiber.NewError(fiber.StatusBadRequest, "choose a role, or the group role")
+// Refusals of a role the form cannot set.
+var (
+	// errBadRole refuses a role that doesn't exist.
+	errBadRole = browser.Refuse(fiber.StatusBadRequest, "choose a role, or the group role", layout.NoticePage{
+		Title:   "That role doesn't exist",
+		Message: "gpsu didn't change the user. Choose a role or the group role, then save again.",
+		Link:    "", LinkLabel: "Go back",
+	})
+
+	// errNoGroupRole refuses the group role to a local account. A local
+	// account has no groups to take a role from.
+	errNoGroupRole = browser.Refuse(fiber.StatusBadRequest, "choose a role. A local account has no group role",
+		layout.NoticePage{
+			Title: "Choose a role",
+			Message: "gpsu didn't change the user. A local account has no group role to fall back to. " +
+				"Choose a role and save again.",
+			Link: "", LinkLabel: "Go back",
+		})
+)
 
 // notices confirm each change after a user's page is drawn again.
 var notices = map[string]string{
@@ -326,8 +345,8 @@ func (s *Page) revokeToken(c fiber.Ctx) error {
 //   - c: the request.
 //
 // Returns:
-//   - error: a 400 for an unknown role, a 404 for an unknown user, or a
-//     failed statement.
+//   - error: a 400 for an unknown role or for the group role of a local
+//     account, a 404 for an unknown user, or a failed statement.
 func (s *Page) setRole(c fiber.Ctx) error {
 	subject, err := subjectParam(c)
 	if err != nil {
@@ -346,7 +365,7 @@ func (s *Page) setRole(c fiber.Ctx) error {
 
 	// A local account made here has no other role to fall back to.
 	if role == "" && (kind == usersUI.KindPending || kind == usersUI.KindPassword) {
-		return errBadRole
+		return errNoGroupRole
 	}
 
 	return s.change(c, subject, users.Change{Role: &role, Disabled: nil}, "role")

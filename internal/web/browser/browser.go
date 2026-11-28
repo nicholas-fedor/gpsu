@@ -4,10 +4,14 @@
 package browser
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // htmx headers.
@@ -21,6 +25,12 @@ const (
 	// headerHXRedirect tells htmx to load another page in place of the
 	// current one.
 	headerHXRedirect = "HX-Redirect"
+
+	// headerHXRetarget tells htmx which element a response replaces.
+	headerHXRetarget = "HX-Retarget"
+
+	// headerHXReswap tells htmx how a response replaces its target.
+	headerHXReswap = "HX-Reswap"
 )
 
 // Home is the site's front page. A path that leads off the site falls back
@@ -38,6 +48,21 @@ func FromHTMX(c fiber.Ctx) bool {
 	return c.Get(headerHXRequest) == "true"
 }
 
+// WantsPage reports whether the browser shows the answer to a request as a
+// page. htmx swaps the answer into the page. A page load and a form's
+// submission prefer HTML in their Accept header (Fetch Standard, §2.2.2
+// "Headers", the document Accept header value). A script's fetch accepts
+// any type, so it gets JSON. So does a request without an Accept header.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - bool: true when the answer becomes a page.
+func WantsPage(c fiber.Ctx) bool {
+	return FromHTMX(c) || c.Accepts(fiber.MIMEApplicationJSON, fiber.MIMETextHTML) == fiber.MIMETextHTML
+}
+
 // SendTo tells htmx to load another page in place of the current one.
 //
 // Parameters:
@@ -49,9 +74,10 @@ func SendTo(c fiber.Ctx, page string) {
 
 // StartPrivatePage starts an HTML response that no cache keeps. A setup
 // link's page holds the link's secret in its address. A second factor's page
-// holds one-time codes. The site's referrer policy keeps such an address
-// from other sites. The page leaves that policy as it is, because the CSRF
-// check needs the origin it lets the browser send.
+// holds one-time codes. A notice page belongs to one request. The site's
+// referrer policy keeps such an address from other sites. The page leaves
+// that policy as it is, because the CSRF check needs the origin it lets the
+// browser send.
 //
 // Parameters:
 //   - c: the request.
@@ -60,6 +86,39 @@ func StartPrivatePage(c fiber.Ctx, status int) {
 	c.Status(status)
 	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
 	c.Set(fiber.HeaderCacheControl, "no-store")
+}
+
+// ShowNotice answers with a notice page that no cache keeps. The page
+// replaces anything the request already wrote to the body. htmx puts it in
+// place of the whole page rather than in the fragment it asked for. A page
+// without a link leads back to the page the request came from.
+//
+// Parameters:
+//   - c: the request.
+//   - status: the response's status code.
+//   - page: what the page says.
+//
+// Returns:
+//   - error: a failure to draw the page.
+func ShowNotice(c fiber.Ctx, status int, page layout.NoticePage) error {
+	if FromHTMX(c) {
+		c.Set(headerHXRetarget, "body")
+		c.Set(headerHXReswap, "outerHTML")
+	}
+
+	if page.Link == "" {
+		page.Link = CurrentPage(c)
+	}
+
+	StartPrivatePage(c, status)
+	c.Response().ResetBody()
+
+	err := layout.Notice(&page, version.Version).Render(c.Context(), c.Response().BodyWriter())
+	if err != nil {
+		return fmt.Errorf("render a notice: %w", err)
+	}
+
+	return nil
 }
 
 // CurrentPage returns the path of the page the browser shows the request

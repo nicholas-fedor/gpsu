@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/csrf"
@@ -16,7 +15,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
-	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
@@ -40,7 +38,10 @@ const (
 )
 
 // errNoLogin is a callback without a sign-in in progress.
-var errNoLogin = fiber.NewError(fiber.StatusBadRequest, "no sign-in in progress")
+var errNoLogin = browser.Refuse(fiber.StatusBadRequest, "no sign-in in progress", layout.NoticePage{
+	Title: "This sign-in expired", Message: "gpsu has no sign-in waiting for this answer. Sign in again.",
+	Link: layout.SignInPath, LinkLabel: "Sign in again",
+})
 
 // callback completes a browser sign-in and starts a fresh session for an
 // allowed user. It then sends the browser on.
@@ -183,18 +184,11 @@ func (s *Authn) logout(c fiber.Ctx) error {
 // Returns:
 //   - error: a failure to write the page.
 func signedOut(c fiber.Ctx) error {
-	if !strings.HasPrefix(c.Get(fiber.HeaderContentType), fiber.MIMEApplicationForm) {
+	if !browser.WantsPage(c) {
 		return c.SendStatus(fiber.StatusNoContent)
 	}
 
-	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
-
-	err := layout.SignedOut(version.Version).Render(c.Context(), c.Response().BodyWriter())
-	if err != nil {
-		return fmt.Errorf("render signed out: %w", err)
-	}
-
-	return nil
+	return browser.ShowNotice(c, fiber.StatusOK, layout.SignedOutPage())
 }
 
 // record appends a user's action to the audit log. It logs a failure.

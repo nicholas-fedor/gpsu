@@ -153,6 +153,7 @@ func TestShowLocal(t *testing.T) {
 
 	refused := h.page.Post(t, "/users/jordan/role", url.Values{"role": {""}})
 	assert.Equal(t, http.StatusBadRequest, refused.Status, "a local account keeps a role")
+	assert.Equal(t, "choose a role. A local account has no group role", refused.Body)
 
 	h.users.EXPECT().Change(mock.Anything, mock.Anything, "jordan", mock.Anything).
 		Return(users.User{}, nil).Once()

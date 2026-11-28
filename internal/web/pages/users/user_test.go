@@ -141,7 +141,9 @@ func TestSetRole(t *testing.T) {
 	assert.Equal(t, "/users/jordan?done=role", reply.Header.Get("Location"))
 
 	assert.Equal(t, http.StatusSeeOther, h.page.Post(t, "/users/jordan/role", url.Values{"role": {""}}).Status)
-	assert.Equal(t, http.StatusBadRequest, h.page.Post(t, "/users/jordan/role", url.Values{"role": {"owner"}}).Status)
+	unknown := h.page.Post(t, "/users/jordan/role", url.Values{"role": {"owner"}})
+	assert.Equal(t, http.StatusBadRequest, unknown.Status)
+	assert.Equal(t, "choose a role, or the group role", unknown.Body)
 
 	reply = h.page.Post(t, "/users/nick/role", url.Values{"role": {"viewer"}})
 	assert.Equal(t, http.StatusConflict, reply.Status)
