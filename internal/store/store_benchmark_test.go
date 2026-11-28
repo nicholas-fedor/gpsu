@@ -89,3 +89,58 @@ func BenchmarkBuckets(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkMaintain measures an hourly maintenance pass over two weeks of one
+// server's history. Readings come every 5 s for 20 series. Summaries stop an
+// hour before the end, as they do between passes. The cost of a pass should
+// not grow with the history it keeps.
+func BenchmarkMaintain(b *testing.B) {
+	store, err := Open(b.Context(), DriverSQLite, filepath.Join(b.TempDir(), "gpsu.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.Cleanup(func() { _ = store.Close() })
+
+	const (
+		interval = 5 * time.Second
+		history  = 14 * 24 * time.Hour
+		series   = 20
+	)
+
+	ticks := int64(history / interval)
+	step := interval.Milliseconds()
+	end := time.UnixMilli(ticks * step)
+	summarized := end.Add(-time.Hour).UnixMilli() / bucket.Milliseconds() * bucket.Milliseconds()
+
+	for _, query := range []string{
+		`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $1)
+		INSERT INTO series (id, server, metric, series_key, label)
+		SELECT i, 'r730xd', 'metric', 'key' || i, 'label' FROM n`,
+		`WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < $2 - 1)
+		INSERT INTO samples (server, time_ms, mode, reason, read_ok, send_ok, sent, passive)
+		SELECT 'r730xd', i * $3, 'manual', '', 1, 1, 1, 0 FROM n`,
+		`WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < $2 - 1)
+		INSERT INTO readings (series_id, time_ms, value)
+		SELECT series.id, n.i * $3, 40 FROM series CROSS JOIN n`,
+		`INSERT INTO sample_rollups (server, bucket_ms, samples, manual_ticks, failed_ticks)
+		SELECT server, time_ms, 60, 60, 0 FROM samples WHERE time_ms % $4 = 0 AND time_ms < $5`,
+		`INSERT INTO reading_rollups (series_id, bucket_ms, points, min_value, avg_value, max_value)
+		SELECT series_id, time_ms, 60, 40, 40, 40 FROM readings WHERE time_ms % $4 = 0 AND time_ms < $5`,
+	} {
+		_, err = store.db.ExecContext(b.Context(), store.dialect.rebind(query),
+			series, ticks, step, bucket.Milliseconds(), summarized)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+
+	retention := Retention{Raw: history, Rollup: 400 * 24 * time.Hour}
+
+	for b.Loop() {
+		err = store.Maintain(b.Context(), end, retention)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}

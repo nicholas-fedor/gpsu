@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"regexp"
 	"testing"
 	"time"
 
@@ -45,6 +46,41 @@ func count(t *testing.T, store *Store, table string) int {
 	require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM "+table).Scan(&rows))
 
 	return rows
+}
+
+// planOf returns the steps of a SQLite statement's query plan.
+//
+// Parameters:
+//   - t: the test.
+//   - store: a SQLite store.
+//   - query: the statement, with $1-style placeholders.
+//   - args: its arguments.
+//
+// Returns:
+//   - []string: each step's detail, in plan order.
+func planOf(t *testing.T, store *Store, query string, args ...any) []string {
+	t.Helper()
+
+	rows, err := store.db.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+store.dialect.rebind(query), args...)
+	require.NoError(t, err)
+
+	defer func() { assert.NoError(t, rows.Close()) }()
+
+	var steps []string
+
+	for rows.Next() {
+		var (
+			id, parent, unused int
+			detail             string
+		)
+
+		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+		steps = append(steps, detail)
+	}
+
+	require.NoError(t, rows.Err())
+
+	return steps
 }
 
 // TestMaintainRollsUp covers summaries. Only finished buckets are summarized.
@@ -96,9 +132,10 @@ func TestMaintainRollsUp(t *testing.T) {
 	}
 }
 
-// TestMaintainDeletesOld covers retention: samples and summaries older than
-// their retention are deleted. Notification history is kept as long as the
-// summaries.
+// TestMaintainDeletesOld covers retention: samples, readings, and summaries
+// older than their retention are deleted. Notification history is kept as
+// long as the summaries. A server whose reads all failed has samples and no
+// readings. Its samples and summaries expire too.
 func TestMaintainDeletesOld(t *testing.T) {
 	t.Parallel()
 
@@ -110,7 +147,11 @@ func TestMaintainDeletesOld(t *testing.T) {
 
 			retention := Retention{Raw: 10 * time.Minute, Rollup: 30 * time.Minute}
 
-			insert(t, store, rowOf("r730xd", manualSample(1*minute)), rowOf("r730xd", manualSample(21*minute)))
+			insert(t, store,
+				rowOf("r730xd", sensorSample(1*minute, 50)),
+				rowOf("r730xd", sensorSample(21*minute, 50)),
+				rowOf("r720", failedSample(1*minute)),
+			)
 
 			for i, at := range []int64{1 * minute, 21 * minute} {
 				require.NoError(t, store.SaveNotification(t.Context(), &NotificationRecord{
@@ -119,16 +160,65 @@ func TestMaintainDeletesOld(t *testing.T) {
 				}))
 			}
 
+			before := func(table, column string, at int64) int {
+				var rows int
+
+				require.NoError(t, store.db.QueryRowContext(t.Context(),
+					"SELECT count(*) FROM "+table+" WHERE "+column+" < $1", at).Scan(&rows))
+
+				return rows
+			}
+
+			require.Positive(t, before("readings", "time_ms", 10*minute))
+
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention))
 
-			assert.Equal(t, 1, count(t, store, "samples"))
-			assert.Equal(t, 2, count(t, store, "sample_rollups"))
+			assert.Equal(t, 1, count(t, store, "samples"), "the samples at 1 minute are past 10 minutes")
+			assert.Zero(t, before("readings", "time_ms", 10*minute))
+			assert.Positive(t, count(t, store, "readings"))
+			assert.Equal(t, 3, count(t, store, "sample_rollups"), "both servers' buckets at 0 and one at 20")
+			assert.Positive(t, before("reading_rollups", "bucket_ms", 10*minute))
 
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention))
 			assert.Equal(t, 0, count(t, store, "samples"))
-			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the bucket at 0 is past 30 minutes")
+			assert.Equal(t, 0, count(t, store, "readings"))
+			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the buckets at 0 are past 30 minutes")
+			assert.Zero(t, before("reading_rollups", "bucket_ms", 10*minute))
+			assert.Positive(t, count(t, store, "reading_rollups"))
 			assert.Equal(t, 1, count(t, store, "notification_history"))
 		})
+	}
+}
+
+// TestMaintainSeeksKeys covers the SQLite plan of every maintenance
+// statement. None scans a whole table of samples, readings, or summaries. A
+// pass then costs the same whatever the history holds. The statements alias
+// samples as s, readings as r, and summaries as r, u, or t.
+func TestMaintainSeeksKeys(t *testing.T) {
+	t.Parallel()
+
+	store := openStore(t, DriverSQLite, sqliteSource(t))
+	fullScan := regexp.MustCompile(`^SCAN (samples|readings|sample_rollups|reading_rollups|[srut])( |$)`)
+
+	for name, statement := range map[string]struct {
+		query string
+		args  []any
+	}{
+		"roll up samples":       {query: rollUpSamples, args: []any{5 * minute, 60 * minute}},
+		"roll up readings":      {query: rollUpReadings, args: []any{5 * minute, 60 * minute}},
+		"expire samples":        {query: expireSamples, args: []any{minute}},
+		"expire readings":       {query: expireReadings, args: []any{minute}},
+		"expire sample rollups": {query: expireSampleRollups, args: []any{minute}},
+		"expire reading rollups": {
+			query: expireReadingRollups, args: []any{minute},
+		},
+	} {
+		steps := planOf(t, store, statement.query, statement.args...)
+		require.NotEmpty(t, steps, name)
+
+		for _, step := range steps {
+			assert.NotRegexp(t, fullScan, step, "%s: %v", name, steps)
+		}
 	}
 }
 
