@@ -120,7 +120,7 @@ func TestLiveUpdate(t *testing.T) {
 
 	for _, want := range []string{
 		`<hx-partial hx-target="[data-nav-status=&#39;r730xd&#39;]"`, `[data-control=&#39;r730xd&#39;]`,
-		`[data-control-badge=&#39;r730xd&#39;]`, `[data-tiles=&#39;r730xd&#39;]`, "As of 14:30:05",
+		`[data-control-badge=&#39;r730xd&#39;]`, `[data-tiles=&#39;r730xd&#39;]`, `hx-target="[data-as-of]" hx-swap="innerHTML">14:30:05<`,
 	} {
 		assert.Contains(t, open, want)
 	}

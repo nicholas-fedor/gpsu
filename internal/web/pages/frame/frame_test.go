@@ -159,7 +159,7 @@ func TestAsOf(t *testing.T) {
 	preferences := users.DefaultPreferences()
 	preferences.TimeZone = "UTC"
 
-	assert.Equal(t, "As of 14:30:05", AsOf(time.Date(2026, time.October, 21, 14, 30, 5, 0, time.UTC), &preferences))
+	assert.Equal(t, "14:30:05", AsOf(time.Date(2026, time.October, 21, 14, 30, 5, 0, time.UTC), &preferences))
 }
 
 // TestTemperature covers a temperature in the viewer's unit. The unit never

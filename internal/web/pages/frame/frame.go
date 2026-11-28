@@ -152,16 +152,17 @@ func New(deps Deps) *Frame {
 	return &Frame{deps: deps}
 }
 
-// AsOf says when a page's readings are from in the caller's time zone.
+// AsOf formats when a page's readings are from in the caller's time zone.
+// The live bar shows it under its "As of" label.
 //
 // Parameters:
 //   - at: when the readings are from.
 //   - preferences: the caller's preferences.
 //
 // Returns:
-//   - string: the text, such as "As of 14:30:05".
+//   - string: the time, such as "14:30:05".
 func AsOf(at time.Time, preferences *users.Preferences) string {
-	return "As of " + at.In(preferences.Location()).Format(asOfLayout)
+	return at.In(preferences.Location()).Format(asOfLayout)
 }
 
 // Temperature formats a Celsius temperature in the viewer's unit.
