@@ -72,7 +72,7 @@ var (
 // Returns:
 //   - error: [ErrOwned], [ErrOwnerTarget], or a failed statement.
 func (s *Store) ClaimOwner(ctx context.Context, subject string, at time.Time) error {
-	return s.inTx(ctx, "claim owner", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "claim owner", func(tx *sql.Tx) error {
 		return s.claimOwnerIn(ctx, tx, subject, at)
 	})
 }
@@ -88,7 +88,7 @@ func (s *Store) ClaimOwner(ctx context.Context, subject string, at time.Time) er
 // Returns:
 //   - error: [ErrOwned], [ErrTaken], or a failed statement.
 func (s *Store) CreateOwner(ctx context.Context, account *NewOwner) error {
-	return s.inTx(ctx, "create owner", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "create owner", func(tx *sql.Tx) error {
 		err := s.lock(ctx, tx, usersLockKey)
 		if err != nil {
 			return err
@@ -199,7 +199,7 @@ func (s *Store) Owner(ctx context.Context) (string, error) {
 //   - error: [ErrNotOwner] for a user who does not own gpsu, [ErrOwnerTarget]
 //     for an owner without a local account, or a failed statement.
 func (s *Store) RestoreOwner(ctx context.Context, subject string) error {
-	return s.inTx(ctx, "restore owner", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "restore owner", func(tx *sql.Tx) error {
 		err := s.lock(ctx, tx, usersLockKey)
 		if err != nil {
 			return err
@@ -254,7 +254,7 @@ func (s *Store) RestoreOwner(ctx context.Context, subject string) error {
 // Returns:
 //   - error: [ErrNotOwner], [ErrOwnerTarget], or a failed statement.
 func (s *Store) TransferOwner(ctx context.Context, from, to string, at time.Time) error {
-	return s.inTx(ctx, "transfer owner", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "transfer owner", func(tx *sql.Tx) error {
 		err := s.lock(ctx, tx, usersLockKey)
 		if err != nil {
 			return err

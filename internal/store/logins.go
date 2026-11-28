@@ -241,7 +241,7 @@ func (s *Store) TouchLogin(ctx context.Context, id string, now, expires time.Tim
 // Returns:
 //   - error: a failed query or statement.
 func (s *Store) ExpireBrowserLogins(ctx context.Context, expiry func(created, lastSeen time.Time) time.Time) error {
-	return s.inTx(ctx, "expire browser logins", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "expire browser logins", func(tx *sql.Tx) error {
 		ends, err := s.browserLoginEnds(ctx, tx, expiry)
 		if err != nil {
 			return err

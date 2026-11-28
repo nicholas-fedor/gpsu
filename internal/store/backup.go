@@ -120,11 +120,6 @@ type Sections struct {
 //   - Snapshot: the state.
 //   - error: a failed query.
 func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true})
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("store: begin: %w", err)
-	}
-
 	snapshot := Snapshot{
 		Users: nil, Accounts: nil, TOTPFactors: nil, RecoveryCodes: nil, Passkeys: nil, PasskeyHandles: nil,
 		Preferences: nil, Settings: nil, Themes: nil, Dashboards: nil, Tokens: nil, Curves: nil, Inventory: nil,
@@ -144,19 +139,19 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 		reads = append(reads, readPasskeys)
 	}
 
-	for _, read := range reads {
-		err = read(ctx, tx, &snapshot)
-		if err != nil {
-			break
-		}
-	}
+	err := s.inTx(ctx, &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true}, "snapshot",
+		func(tx *sql.Tx) error {
+			for _, read := range reads {
+				err := read(ctx, tx, &snapshot)
+				if err != nil {
+					return err
+				}
+			}
 
-	if err == nil {
-		err = tx.Commit()
-	}
-
+			return nil
+		})
 	if err != nil {
-		return Snapshot{}, errors.Join(fmt.Errorf("store: snapshot: %w", err), tx.Rollback())
+		return Snapshot{}, err
 	}
 
 	return snapshot, nil
@@ -175,21 +170,9 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 // Returns:
 //   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sections) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
-
-	err = s.restoreIn(ctx, tx, snapshot, sections)
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: restore: %w", err), tx.Rollback())
-	}
-
-	return nil
+	return s.inTx(ctx, nil, "restore", func(tx *sql.Tx) error {
+		return s.restoreIn(ctx, tx, snapshot, sections)
+	})
 }
 
 // restoreIn applies sections of a snapshot within a transaction. It holds the

@@ -251,14 +251,17 @@ func (s *Store) exec(ctx context.Context, execer interface {
 // back otherwise.
 //
 // Parameters:
-//   - ctx: cancellation.
+//   - ctx: cancellation. When it ends, the transaction rolls back.
+//   - opts: the transaction's isolation and access mode, or nil for the
+//     database's defaults.
 //   - what: names the work in errors.
 //   - work: the work.
 //
 // Returns:
-//   - error: work's error or a failure to commit, prefixed with what.
-func (s *Store) inTx(ctx context.Context, what string, work func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+//   - error: work's error or a failure to commit, prefixed with what. A
+//     failed rollback joins it.
+func (s *Store) inTx(ctx context.Context, opts *sql.TxOptions, what string, work func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
 	}
@@ -268,11 +271,18 @@ func (s *Store) inTx(ctx context.Context, what string, work func(tx *sql.Tx) err
 		err = tx.Commit()
 	}
 
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: %s: %w", what, err), tx.Rollback())
+	if err == nil {
+		return nil
 	}
 
-	return nil
+	// A context that ended has rolled the transaction back already. A failed
+	// commit ends it too. Rollback then reports only that it is done.
+	rollbackErr := tx.Rollback()
+	if errors.Is(rollbackErr, sql.ErrTxDone) {
+		rollbackErr = nil
+	}
+
+	return errors.Join(fmt.Errorf("store: %s: %w", what, err), rollbackErr)
 }
 
 // lock takes an advisory lock for the rest of a transaction. It does so only
@@ -313,21 +323,9 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("migrate: begin: %w", err)
-	}
-
-	err = s.migrateIn(ctx, tx, migrations)
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("migrate: %w", err), tx.Rollback())
-	}
-
-	return nil
+	return s.inTx(ctx, nil, "migrate", func(tx *sql.Tx) error {
+		return s.migrateIn(ctx, tx, migrations)
+	})
 }
 
 // migrateIn applies the pending migrations within a transaction.

@@ -146,25 +146,14 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 //   - error: [ErrNotFound] for a user without a local account, or a failed
 //     statement.
 func (s *Store) ChangePassword(ctx context.Context, subject, passwordHash string, now time.Time, keep string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
+	return s.inTx(ctx, nil, "change password", func(tx *sql.Tx) error {
+		err := s.setPassword(ctx, tx, subject, passwordHash, now)
+		if err != nil {
+			return err
+		}
 
-	err = s.setPassword(ctx, tx, subject, passwordHash, now)
-	if err == nil {
-		err = s.exec(ctx, tx, "UPDATE logins SET revoked = TRUE WHERE subject = $1 AND id <> $2", subject, keep)
-	}
-
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: change password: %w", err), tx.Rollback())
-	}
-
-	return nil
+		return s.exec(ctx, tx, "UPDATE logins SET revoked = TRUE WHERE subject = $1 AND id <> $2", subject, keep)
+	})
 }
 
 // CreateAccount adds a local account with its user and its first setup link.
@@ -177,21 +166,9 @@ func (s *Store) ChangePassword(ctx context.Context, subject, passwordHash string
 //   - error: [ErrTaken] when the username or subject is in use, or a failed
 //     statement.
 func (s *Store) CreateAccount(ctx context.Context, account *NewAccount) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
-
-	err = s.createAccountIn(ctx, tx, account)
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: create account: %w", err), tx.Rollback())
-	}
-
-	return nil
+	return s.inTx(ctx, nil, "create account", func(tx *sql.Tx) error {
+		return s.createAccountIn(ctx, tx, account)
+	})
 }
 
 // SaveSetupLink stores a local account's setup link. It replaces the
@@ -272,18 +249,17 @@ func (s *Store) SetupLink(ctx context.Context, secretHash []byte, now time.Time)
 func (s *Store) UseSetupLink(
 	ctx context.Context, secretHash []byte, passwordHash string, now time.Time,
 ) (string, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return "", fmt.Errorf("store: begin: %w", err)
-	}
+	var subject string
 
-	subject, err := s.useSetupLinkIn(ctx, tx, secretHash, passwordHash, now)
-	if err == nil {
-		err = tx.Commit()
-	}
+	err := s.inTx(ctx, nil, "use setup link", func(tx *sql.Tx) error {
+		var err error
 
+		subject, err = s.useSetupLinkIn(ctx, tx, secretHash, passwordHash, now)
+
+		return err
+	})
 	if err != nil {
-		return "", errors.Join(fmt.Errorf("store: use setup link: %w", err), tx.Rollback())
+		return "", err
 	}
 
 	return subject, nil

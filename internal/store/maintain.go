@@ -6,8 +6,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
-	"fmt"
 	"time"
 )
 
@@ -27,25 +25,14 @@ const bucket = 5 * time.Minute
 // Returns:
 //   - error: a failed statement.
 func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
+	return s.inTx(ctx, nil, "maintain", func(tx *sql.Tx) error {
+		err := s.rollUp(ctx, tx, now)
+		if err != nil {
+			return err
+		}
 
-	err = s.rollUp(ctx, tx, now)
-	if err == nil {
-		err = s.expire(ctx, tx, now, retention)
-	}
-
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: maintain: %w", err), tx.Rollback())
-	}
-
-	return nil
+		return s.expire(ctx, tx, now, retention)
+	})
 }
 
 // rollUp summarizes the finished buckets of samples and readings after the

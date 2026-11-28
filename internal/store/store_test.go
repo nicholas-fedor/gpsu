@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -438,6 +440,66 @@ func TestPingAndSchema(t *testing.T) {
 
 			require.NoError(t, store.db.Close())
 			require.Error(t, store.Ping(t.Context()))
+		})
+	}
+}
+
+// TestInTx covers a transaction that commits, one whose work fails, and one
+// whose context ends. A context that ends rolls the transaction back before
+// inTx does, so the error must not carry [sql.ErrTxDone].
+func TestInTx(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			_, err := store.db.ExecContext(t.Context(), "CREATE TABLE tx_probe (n INTEGER)")
+			require.NoError(t, err)
+
+			count := func() int {
+				var n int
+
+				require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM tx_probe").Scan(&n))
+
+				return n
+			}
+
+			err = store.inTx(t.Context(), nil, "probe", func(tx *sql.Tx) error {
+				return store.exec(t.Context(), tx, "INSERT INTO tx_probe (n) VALUES ($1)", 1)
+			})
+			require.NoError(t, err)
+			assert.Equal(t, 1, count())
+
+			failed := errors.New("work failed")
+			err = store.inTx(t.Context(), nil, "probe", func(tx *sql.Tx) error {
+				require.NoError(t, store.exec(t.Context(), tx, "INSERT INTO tx_probe (n) VALUES ($1)", 2))
+
+				return failed
+			})
+			require.ErrorIs(t, err, failed)
+			require.EqualError(t, err, "store: probe: work failed")
+			assert.Equal(t, 1, count())
+
+			ctx, cancel := context.WithCancel(t.Context())
+			err = store.inTx(ctx, nil, "probe", func(tx *sql.Tx) error {
+				require.NoError(t, store.exec(ctx, tx, "INSERT INTO tx_probe (n) VALUES ($1)", 3))
+				cancel()
+
+				// database/sql rolls the transaction back once it sees the
+				// context end. A probe on a live context reports when it has.
+				require.Eventually(t, func() bool {
+					_, probeErr := tx.ExecContext(context.WithoutCancel(ctx), "SELECT 1")
+
+					return errors.Is(probeErr, sql.ErrTxDone)
+				}, 5*time.Second, time.Millisecond)
+
+				return ctx.Err()
+			})
+			require.ErrorIs(t, err, context.Canceled)
+			require.NotErrorIs(t, err, sql.ErrTxDone)
+			assert.Equal(t, 1, count())
 		})
 	}
 }

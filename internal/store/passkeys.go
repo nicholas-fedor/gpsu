@@ -87,7 +87,7 @@ func (s *Store) AccountPasskeys(ctx context.Context, subject string) ([]Passkey,
 // Returns:
 //   - error: a failed statement, such as a credential ID already added.
 func (s *Store) AddPasskey(ctx context.Context, passkey *Passkey, codes [][]byte) error {
-	return s.inTx(ctx, "add passkey", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "add passkey", func(tx *sql.Tx) error {
 		err := s.exec(ctx, tx, "INSERT INTO passkeys ("+passkeyColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7)",
 			passkey.ID, passkey.Subject, passkey.Name, passkey.KeyID, passkey.SealedCredential,
 			passkey.Created.UnixMilli(), unixMilliOrZero(passkey.LastUsed))
@@ -111,7 +111,7 @@ func (s *Store) AddPasskey(ctx context.Context, passkey *Passkey, codes [][]byte
 //   - error: [ErrNotFound] for a passkey the account lacks, or a failed
 //     statement.
 func (s *Store) DeletePasskey(ctx context.Context, subject string, id []byte) error {
-	return s.inTx(ctx, "delete passkey", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "delete passkey", func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, s.dialect.rebind("DELETE FROM passkeys WHERE subject = $1 AND id = $2"),
 			subject, id)
 		if err != nil {
@@ -137,7 +137,7 @@ func (s *Store) DeletePasskey(ctx context.Context, subject string, id []byte) er
 // Returns:
 //   - error: a failed statement.
 func (s *Store) DeleteTOTP(ctx context.Context, subject string) error {
-	return s.inTx(ctx, "delete totp", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "delete totp", func(tx *sql.Tx) error {
 		err := s.exec(ctx, tx, "DELETE FROM totp_factors WHERE subject = $1", subject)
 		if err != nil {
 			return err
@@ -186,7 +186,7 @@ func (s *Store) Passkey(ctx context.Context, id []byte) (Passkey, bool, error) {
 func (s *Store) PasskeyHandle(ctx context.Context, subject string, fresh []byte) ([]byte, error) {
 	var handle []byte
 
-	err := s.inTx(ctx, "passkey handle", func(tx *sql.Tx) error {
+	err := s.inTx(ctx, nil, "passkey handle", func(tx *sql.Tx) error {
 		err := s.exec(ctx, tx, `INSERT INTO passkey_handles (subject, handle) VALUES ($1, $2)
 			ON CONFLICT (subject) DO NOTHING`, subject, fresh)
 		if err != nil {

@@ -357,24 +357,18 @@ func (w *Writer) writeBatch(ctx context.Context, rows []sampleRow) error {
 // Returns:
 //   - error: a failed statement.
 func (s *Store) insertSamples(ctx context.Context, rows []sampleRow) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
-
 	added := map[seriesRef]seriesEntry{}
 
-	err = s.insertRows(ctx, tx, rows)
-	if err == nil {
-		err = s.insertReadings(ctx, tx, rows, added)
-	}
+	err := s.inTx(ctx, nil, "insert samples", func(tx *sql.Tx) error {
+		err := s.insertRows(ctx, tx, rows)
+		if err != nil {
+			return err
+		}
 
-	if err == nil {
-		err = tx.Commit()
-	}
-
+		return s.insertReadings(ctx, tx, rows, added)
+	})
 	if err != nil {
-		return errors.Join(fmt.Errorf("store: insert samples: %w", err), tx.Rollback())
+		return err
 	}
 
 	s.seriesMu.Lock()

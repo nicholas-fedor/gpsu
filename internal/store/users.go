@@ -113,18 +113,17 @@ func (u *User) Role() string {
 //   - User: the user after the change.
 //   - error: [ErrNotFound], [ErrLastAdmin], [ErrOwner], or a failed statement.
 func (s *Store) ChangeUser(ctx context.Context, subject string, change UserChange) (User, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return User{}, fmt.Errorf("store: begin: %w", err)
-	}
+	var user User
 
-	user, err := s.changeUserIn(ctx, tx, subject, change)
-	if err == nil {
-		err = tx.Commit()
-	}
+	err := s.inTx(ctx, nil, "change user", func(tx *sql.Tx) error {
+		var err error
 
+		user, err = s.changeUserIn(ctx, tx, subject, change)
+
+		return err
+	})
 	if err != nil {
-		return User{}, errors.Join(fmt.Errorf("store: change user: %w", err), tx.Rollback())
+		return User{}, err
 	}
 
 	return user, nil
@@ -185,7 +184,7 @@ func (s *Store) SeeUser(ctx context.Context, sighting Sighting, now time.Time) (
 // Returns:
 //   - error: a failed statement.
 func (s *Store) SignOutProviderUsers(ctx context.Context, now time.Time) error {
-	return s.inTx(ctx, "sign out provider users", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "sign out provider users", func(tx *sql.Tx) error {
 		err := s.exec(ctx, tx, "UPDATE users SET not_before_ms = $1 WHERE subject NOT LIKE 'local:%'", now.UnixMilli())
 		if err != nil {
 			return err
@@ -205,31 +204,20 @@ func (s *Store) SignOutProviderUsers(ctx context.Context, now time.Time) error {
 // Returns:
 //   - error: [ErrNotFound], or a failed statement.
 func (s *Store) SignOutEverywhere(ctx context.Context, subject string, now time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
+	return s.inTx(ctx, nil, "sign out everywhere", func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, s.dialect.rebind(
+			"UPDATE users SET not_before_ms = $2 WHERE subject = $1",
+		), subject, now.UnixMilli())
+		if err == nil {
+			err = requireRow(result)
+		}
 
-	result, err := tx.ExecContext(ctx, s.dialect.rebind(
-		"UPDATE users SET not_before_ms = $2 WHERE subject = $1",
-	), subject, now.UnixMilli())
-	if err == nil {
-		err = requireRow(result)
-	}
+		if err != nil {
+			return err
+		}
 
-	if err == nil {
-		err = s.exec(ctx, tx, "UPDATE logins SET revoked = TRUE WHERE subject = $1", subject)
-	}
-
-	if err == nil {
-		err = tx.Commit()
-	}
-
-	if err != nil {
-		return errors.Join(fmt.Errorf("store: sign out everywhere: %w", err), tx.Rollback())
-	}
-
-	return nil
+		return s.exec(ctx, tx, "UPDATE logins SET revoked = TRUE WHERE subject = $1", subject)
+	})
 }
 
 // User returns a user.

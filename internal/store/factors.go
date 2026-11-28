@@ -80,7 +80,7 @@ var ErrConfirmed = errors.New("store: the account already has an authenticator a
 //   - error: [ErrNotFound] without a secret waiting to be confirmed, or a
 //     failed statement.
 func (s *Store) ConfirmTOTP(ctx context.Context, subject string, step uint64, at time.Time, codes [][]byte) error {
-	return s.inTx(ctx, "confirm totp", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "confirm totp", func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, s.dialect.rebind(`UPDATE totp_factors SET confirmed_ms = $2,
 			last_step = $3, last_used_ms = $2 WHERE subject = $1 AND confirmed_ms = 0`),
 			subject, at.UnixMilli(), int64(step)) //nolint:gosec // A TOTP step fits in an int64.
@@ -107,7 +107,7 @@ func (s *Store) ConfirmTOTP(ctx context.Context, subject string, step uint64, at
 // Returns:
 //   - error: a failed statement.
 func (s *Store) DeleteSecondFactors(ctx context.Context, subject string) error {
-	return s.inTx(ctx, "delete second factors", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "delete second factors", func(tx *sql.Tx) error {
 		for _, statement := range deleteSecondFactors {
 			err := s.exec(ctx, tx, statement, subject)
 			if err != nil {
@@ -183,7 +183,7 @@ func (s *Store) RecoveryCodesLeft(ctx context.Context, subject string) (int, err
 // Returns:
 //   - error: a failed statement.
 func (s *Store) ReplaceRecoveryCodes(ctx context.Context, subject string, at time.Time, codes [][]byte) error {
-	return s.inTx(ctx, "replace recovery codes", func(tx *sql.Tx) error {
+	return s.inTx(ctx, nil, "replace recovery codes", func(tx *sql.Tx) error {
 		return s.replaceCodesIn(ctx, tx, subject, at, codes)
 	})
 }
