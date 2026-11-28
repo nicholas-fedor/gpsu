@@ -14,7 +14,7 @@ layout: hextra-home
 
 {{< hextra/hero-button text="Get Started" link="/getting-started/" style="margin-bottom: 2.5rem" >}}
 
-![A server's page in gpsu with its temperatures, fan speed, curve, and history](/images/screenshots/server.png)
+![A server's page in gpsu with its readings, curve, and revisions](/images/screenshots/server.png)
 
 {{< hextra/feature-grid cols="3" style="margin-top: 2.5rem" >}}
   {{< hextra/feature-card title="Getting Started" icon="play" link="/getting-started/" subtitle="Set up gpsu and hand it a server's fans" >}}
