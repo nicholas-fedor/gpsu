@@ -4,7 +4,17 @@ description: The gpsu container image and what it expects
 weight: 3
 ---
 
-The image is published for `linux/amd64` and `linux/arm64`:
+The image is published for these platforms:
+
+| Platform | Hardware |
+| --- | --- |
+| `linux/amd64` | 64-bit x86 |
+| `linux/arm64` | 64-bit ARM, such as a Raspberry Pi 4 or 5 |
+| `linux/arm/v6` | 32-bit ARM, such as a Raspberry Pi Zero |
+| `linux/386` | 32-bit x86 |
+| `linux/riscv64` | 64-bit RISC-V |
+
+Pull it from either registry:
 
 {{< tabs >}}
 {{< tab name="GitHub Container Registry" >}}

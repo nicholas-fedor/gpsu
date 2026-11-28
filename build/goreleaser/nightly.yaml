@@ -1,0 +1,141 @@
+################################################################################
+#                                                                              #
+#                 GoReleaser OSS Nightly Release Configuration                 #
+#                                                                              #
+# Project: gpsu                                                                #
+# Repository: https://github.com/nicholas-fedor/gpsu                          #
+#                                                                              #
+# GoReleaser URL: https://goreleaser.com/                                      #
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json      #
+# vim: set ts=2 sw=2 tw=0 fo=cnqoj                                             #
+#                                                                              #
+################################################################################
+
+################################################################################
+# Configuration Version
+version: 2
+################################################################################
+
+################################################################################
+# Project Configuration
+# https://goreleaser.com/customization/project/
+################################################################################
+project_name: "gpsu"
+
+################################################################################
+# Go Binary Build Configuration
+# https://goreleaser.com/customization/builds/go/
+################################################################################
+builds:
+  - id: "gpsu-binary"
+    main: "main.go"
+    binary: "gpsu"
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/nicholas-fedor/gpsu/internal/version.Version={{.Version}}
+      - -X github.com/nicholas-fedor/gpsu/internal/version.CommitSHA={{.Commit}}
+      - -X github.com/nicholas-fedor/gpsu/internal/version.BuildTime={{.Date}}
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - "386"
+      - arm
+      - arm64
+      - riscv64
+    ignore:
+      - goos: windows
+        goarch: riscv64
+      - goos: windows
+        goarch: arm
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: arm
+      - goos: darwin
+        goarch: riscv64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+################################################################################
+# Release Configuration (SCM)
+# https://goreleaser.com/customization/publish/scm/
+################################################################################
+# A nightly build publishes only its image, never a GitHub release.
+release:
+  disable: true
+
+################################################################################
+# Checksums Configuration
+# https://goreleaser.com/customization/package/checksum/
+################################################################################
+# A nightly build publishes no archives, so it has nothing to checksum.
+checksum:
+  disable: true
+
+################################################################################
+# Docker Digests Configuration
+# https://goreleaser.com/customization/package/docker_digests/
+################################################################################
+docker_digest:
+  name_template: "digests.txt"
+
+################################################################################
+# Docker Image Build Configuration
+# https://goreleaser.com/customization/package/dockers_v2/
+#
+# One multi-platform manifest of main that runs "gpsu serve" as nobody.
+################################################################################
+dockers_v2:
+  - id: "gpsu-manifest-nightly"
+    ids: ["gpsu-binary"]
+    images:
+      - "nickfedor/gpsu"
+      - "ghcr.io/nicholas-fedor/gpsu"
+    tags:
+      - "nightly"
+    dockerfile: build/docker/Dockerfile
+    extra_files:
+      - LICENSE.md
+      - THIRD_PARTY_NOTICES.md
+    platforms:
+      - linux/amd64
+      - linux/386
+      - linux/arm/v6
+      - linux/arm64
+      - linux/riscv64
+    labels:
+      org.opencontainers.image.title: "gpsu"
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.source: "{{ .GitURL }}"
+      org.opencontainers.image.description: "Fan control for Dell PowerEdge servers over IPMI."
+      org.opencontainers.image.licenses: "AGPL-3.0-or-later"
+      org.opencontainers.image.url: "https://github.com/nicholas-fedor/gpsu"
+      org.opencontainers.image.documentation: "https://gpsu.nickfedor.com"
+
+################################################################################
+# Docker Image Signing (Cosign - Keyless OIDC)
+# https://goreleaser.com/customization/sign/docker_sign/
+################################################################################
+docker_signs:
+  - id: cosign-images
+    cmd: cosign
+    args:
+      - "sign"
+      - "${artifact}@${digest}"
+      - "--yes"
+    output: true
+
+################################################################################
+# Changelog Configuration
+# https://goreleaser.com/customization/changelog/
+################################################################################
+changelog:
+  disable: true

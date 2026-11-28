@@ -7,10 +7,11 @@ Fan control for Dell PowerEdge servers over IPMI. It uses Go 1.27 and Cobra with
 Tasks run through Taskfile rather than Make. golangci config: `build/golangci-lint/golangci-lint.yaml`.
 
 ```bash
-task check          # generate, fmt, vet, modernize, test, lint, vuln: run before every commit
+task check          # generate, fmt, vet, modernize, test, test:386, lint, vuln: run before every commit
 task generate       # templ components, then the Tailwind stylesheet
 task build          # static binary in bin/gpsu
 task test           # -race over every package, then the 80% coverage gate
+task test:386       # every package as a 32-bit build, on amd64 hosts only
 task test:e2e       # in Docker: ipmitool against the fake BMC, PostgreSQL, Vault, and OpenBao
 task lint           # golangci-lint run, then the betteralign check
 task fmt            # golangci-lint fmt, then betteralign -apply
@@ -25,7 +26,9 @@ task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
 task changelog      # regenerate CHANGELOG.md with git-cliff
 task tag:bump-minor # sign and push the next vX.Y.0 tag on main (also tag:bump-patch and tag:bump-major)
-task release        # publish the release for the current tag with GoReleaser
+task release        # publish the release for the current tag with build/goreleaser/stable.yaml
+task release:nightly # publish the nightly image of HEAD with build/goreleaser/nightly.yaml
+task release:check  # validate both GoReleaser configs
 task dev:up         # gpsu in passive mode beside Alloy, Loki, Prometheus, and Grafana
 task dev:down       # stop that stack and keep its data
 ```

@@ -48,7 +48,7 @@ Pull the container image from GitHub Container Registry. It's also on Docker Hub
 docker pull ghcr.io/nicholas-fedor/gpsu
 ```
 
-Binaries and deb, rpm, apk, and Arch Linux packages are on the [releases page](https://github.com/nicholas-fedor/gpsu/releases/latest). [Installation](https://gpsu.nickfedor.com/installation/) covers every option.
+Binaries for Linux, macOS, and Windows are on the [releases page](https://github.com/nicholas-fedor/gpsu/releases/latest). [Installation](https://gpsu.nickfedor.com/installation/) covers every option.
 
 After you install gpsu, follow the [Quick Start](https://gpsu.nickfedor.com/getting-started/quick-start/).
 

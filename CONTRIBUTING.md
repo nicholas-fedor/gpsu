@@ -70,6 +70,7 @@ task check
 | `task vet` | Runs `go vet` |
 | `task modernize` | Fails when `go fix` would change the code |
 | `task test` | Runs every test with the race detector and requires at least 80 % coverage |
+| `task test:386` | Runs every test as a 32-bit build on an amd64 host |
 | `task lint` | Runs golangci-lint and the struct alignment check |
 | `task vuln` | Reports known vulnerabilities in the dependency graph |
 
@@ -289,7 +290,9 @@ task tag:bump-major # v1.2.3 to v2.0.0
 
 The task fetches origin first. It refuses unless HEAD is a clean `main` that matches `origin/main` and has no release tag. It asks for confirmation. Then it pushes a signed annotated `vX.Y.Z` tag. The first release counts up from `v0.0.0`, so `task tag:bump-minor` tags `v0.1.0`.
 
-`task release` publishes the release from that tag with GoReleaser. `task release:snapshot` builds every target locally first without publishing or signing anything.
+`task release` publishes the release from that tag with GoReleaser. It pushes the signed images and attaches the archives to a GitHub release. `task release:snapshot` builds every target locally first without publishing or signing anything. `task release:check` validates the GoReleaser configs.
+
+`task release:nightly` publishes the `nightly` image of the current commit. It makes no GitHub release.
 
 ## License
 

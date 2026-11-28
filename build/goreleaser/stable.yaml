@@ -55,7 +55,21 @@ builds:
       - darwin
     goarch:
       - amd64
+      - "386"
+      - arm
       - arm64
+      - riscv64
+    ignore:
+      - goos: windows
+        goarch: riscv64
+      - goos: windows
+        goarch: arm
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: arm
+      - goos: darwin
+        goarch: riscv64
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 ################################################################################
@@ -68,7 +82,11 @@ archives:
       {{- .ProjectName }}_
       {{- if eq .Os "darwin" }}macOS
       {{- else }}{{ .Os }}{{ end }}_
-      {{- if eq .Arch "arm64" }}arm64v8
+      {{- if eq .Arch "amd64" }}amd64
+      {{- else if eq .Arch "386" }}i386
+      {{- else if eq .Arch "arm" }}armhf
+      {{- else if eq .Arch "arm64" }}arm64v8
+      {{- else if eq .Arch "riscv64" }}riscv64
       {{- else }}{{ .Arch }}{{ end }}_
       {{- .Version -}}
     format_overrides:
@@ -81,7 +99,31 @@ archives:
       mtime: "{{ .CommitDate }}"
 
 ################################################################################
-# Container image: a multi-platform manifest running "gpsu serve" as nobody
+# Source Archive Configuration
+################################################################################
+source:
+  enabled: true
+  name_template: "gpsu.src"
+
+################################################################################
+# Checksums Configuration
+# https://goreleaser.com/customization/package/checksum/
+################################################################################
+checksum:
+  name_template: "checksums.txt"
+
+################################################################################
+# Docker Digests Configuration
+# https://goreleaser.com/customization/package/docker_digests/
+################################################################################
+docker_digest:
+  name_template: "digests.txt"
+
+################################################################################
+# Docker Image Build Configuration
+# https://goreleaser.com/customization/package/dockers_v2/
+#
+# One multi-platform manifest that runs "gpsu serve" as nobody.
 ################################################################################
 dockers_v2:
   - id: "gpsu-manifest"
@@ -100,7 +142,10 @@ dockers_v2:
       - THIRD_PARTY_NOTICES.md
     platforms:
       - linux/amd64
+      - linux/386
+      - linux/arm/v6
       - linux/arm64
+      - linux/riscv64
     labels:
       org.opencontainers.image.title: "gpsu"
       org.opencontainers.image.created: "{{ .Date }}"
@@ -109,62 +154,8 @@ dockers_v2:
       org.opencontainers.image.source: "{{ .GitURL }}"
       org.opencontainers.image.description: "Fan control for Dell PowerEdge servers over IPMI."
       org.opencontainers.image.licenses: "AGPL-3.0-or-later"
-      org.opencontainers.image.documentation: "https://github.com/nicholas-fedor/gpsu"
-
-################################################################################
-# Linux Distro Packages (nFPM)
-# https://goreleaser.com/customization/package/nfpm/
-#
-# Attaches .deb, .rpm, .apk, and Arch packages to the release.
-# File names match the archives. Every artifact follows one naming scheme.
-################################################################################
-nfpms:
-  - id: gpsu
-    package_name: gpsu
-    ids:
-      - gpsu-binary
-    vendor: Nicholas Fedor
-    homepage: https://github.com/nicholas-fedor/gpsu
-    maintainer: Nicholas Fedor <nick@nickfedor.com>
-    description: Fan control for Dell PowerEdge servers over IPMI.
-    license: AGPL-3.0-or-later
-    formats:
-      - deb
-      - rpm
-      - apk
-      - archlinux
-    bindir: /usr/bin
-    section: utils
-    priority: optional
-    mtime: "{{ .CommitDate }}"
-    archlinux:
-      packager: Nicholas Fedor <nick@nickfedor.com>
-
-    file_name_template: >-
-      {{- .PackageName }}_
-      {{- .Os }}_
-      {{- if eq .Arch "arm64" }}arm64v8
-      {{- else }}{{ .Arch }}{{ end }}_
-      {{- .Version }}
-    contents:
-      - src: LICENSE.md
-        dst: /usr/share/doc/gpsu/LICENSE
-      - src: THIRD_PARTY_NOTICES.md
-        dst: /usr/share/doc/gpsu/THIRD_PARTY_NOTICES.md
-
-################################################################################
-# Source Archive Configuration
-################################################################################
-source:
-  enabled: true
-  name_template: "gpsu.src"
-
-################################################################################
-# Checksums Configuration
-# https://goreleaser.com/customization/package/checksum/
-################################################################################
-checksum:
-  name_template: "checksums.txt"
+      org.opencontainers.image.url: "https://github.com/nicholas-fedor/gpsu"
+      org.opencontainers.image.documentation: "https://gpsu.nickfedor.com"
 
 ################################################################################
 # Software Bill of Materials (SBOM) Configuration
@@ -189,6 +180,19 @@ signs:
       - "${artifact}"
       - "--yes"
     artifacts: checksum
+    output: true
+
+################################################################################
+# Docker Image Signing (Cosign - Keyless OIDC)
+# https://goreleaser.com/customization/sign/docker_sign/
+################################################################################
+docker_signs:
+  - id: cosign-images
+    cmd: cosign
+    args:
+      - "sign"
+      - "${artifact}@${digest}"
+      - "--yes"
     output: true
 
 ################################################################################

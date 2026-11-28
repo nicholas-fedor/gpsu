@@ -20,6 +20,10 @@ vars:
     -X '{{.MODULE}}/internal/version.Version={{.VERSION}}'
     -X '{{.MODULE}}/internal/version.CommitSHA={{.COMMIT_SHA}}'
     -X '{{.MODULE}}/internal/version.BuildTime={{.BUILD_TIME}}'
+  # Releases publish from the stable config. Nightly builds publish only the
+  # nightly image of main.
+  GORELEASER_STABLE: build/goreleaser/stable.yaml
+  GORELEASER_NIGHTLY: build/goreleaser/nightly.yaml
   GOBIN:
     sh: go env GOBIN | grep . || echo "$(go env GOPATH)/bin"
   PKGS:
@@ -189,6 +193,18 @@ tasks:
               }
               printf "coverage %.1f%% meets the %s%% gate\n", $3, min }'
 
+  # test:386 runs the suite as a 32-bit build, which catches an int that
+  # overflows on the 386 and armhf releases. Only an amd64 host runs 386
+  # binaries, so other hosts skip it. The race detector needs 64 bits.
+  test:386:
+    desc: "Run the tests as a 32-bit 386 build"
+    platforms: [linux/amd64, windows/amd64]
+    env:
+      CGO_ENABLED: "0"
+      GOARCH: "386"
+    cmds:
+      - go test -count=1 {{.PKGS}}
+
   test:e2e:
     desc: "Run the e2e tests in Docker. ipmitool drives the fake BMC. The store and the Vault client run against PostgreSQL, Vault, and OpenBao"
     cmds:
@@ -255,12 +271,25 @@ tasks:
   release:
     desc: "Publish a release from the current tag"
     cmds:
-      - goreleaser release --clean --config build/goreleaser/goreleaser.yaml
+      - goreleaser release --clean --config {{.GORELEASER_STABLE}}
+
+  # release:nightly builds main whether or not HEAD carries a tag, so it skips
+  # the check that it does. It publishes no archives.
+  release:nightly:
+    desc: "Publish the nightly image of the current commit"
+    cmds:
+      - goreleaser release --clean --skip=validate,archive --config {{.GORELEASER_NIGHTLY}}
 
   release:snapshot:
     desc: "Build every target locally without publishing or signing anything"
     cmds:
-      - goreleaser release --snapshot --clean --skip=sign --config build/goreleaser/goreleaser.yaml
+      - goreleaser release --snapshot --clean --skip=sign --config {{.GORELEASER_STABLE}}
+
+  release:check:
+    desc: "Validate the stable and nightly GoReleaser configs"
+    cmds:
+      - goreleaser check --config {{.GORELEASER_STABLE}}
+      - goreleaser check --config {{.GORELEASER_NIGHTLY}}
 
   tag:bump-major:
     desc: "Tag the next major release on main, vX.0.0, and push it to origin"
@@ -321,13 +350,14 @@ tasks:
       - git push origin refs/tags/{{.NEXT}}
 
   check:
-    desc: "Run generate, fmt, vet, modernize, test, lint, then vuln"
+    desc: "Run generate, fmt, vet, modernize, test, test:386, lint, then vuln"
     cmds:
       - task: generate
       - task: fmt
       - task: vet
       - task: modernize
       - task: test
+      - task: test:386
       - task: lint
       - task: vuln
 
