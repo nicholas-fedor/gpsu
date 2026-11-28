@@ -1,7 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices", ":semanticCommits"],
-  "postUpdateOptions": ["gomodTidy"],
   "customManagers": [
     {
       "description": "The Hugo version the docs workflow installs.",
@@ -35,6 +34,12 @@
       "semanticCommitType": "chore"
     },
     {
+      "description": "Tidy only the root module after an update. docs/go.mod pins the Hextra theme as a Hugo module, which no Go code imports, so go mod tidy would remove it. Post-update options merge across rules, so tidying is enabled here instead of for every module.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["go.mod"],
+      "postUpdateOptions": ["gomodTidy"]
+    },
+    {
       "matchManagers": ["gomod"],
       "matchDepNames": ["go"],
       "matchDepTypes": ["golang"],
@@ -59,6 +64,12 @@
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "A Hextra update needs a person to recheck the copied navbar-title.html partial against the new theme before it merges. Later rules win, so this one follows the automerge rule.",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/imfing/hextra"],
+      "automerge": false
     }
   ],
   "vulnerabilityAlerts": {
