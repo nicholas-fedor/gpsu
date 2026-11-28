@@ -1,19 +1,21 @@
 {{- /*
   Redirect for a section that has no page of its own such as Installation. It
   sends visitors to the section's first page in the order of the sidebar. The
-  navbar link and the breadcrumbs then land there too.
+  navbar link and the breadcrumbs then land there too. The redirect and the
+  link stay on the host that served the page, such as a preview deployment.
+  Only the canonical link names the site's own host.
 */ -}}
-{{- $target := (index .Pages.ByWeight 0).Permalink -}}
+{{- $first := index .Pages.ByWeight 0 -}}
 <!doctype html>
 <html lang="{{ site.Language.Lang }}">
   <head>
     <title>{{ .Title }} – {{ site.Title }}</title>
-    <link rel="canonical" href="{{ $target }}">
+    <link rel="canonical" href="{{ $first.Permalink }}">
     <meta name="robots" content="noindex">
     <meta charset="utf-8">
-    <meta http-equiv="refresh" content="0; url={{ $target }}">
+    <meta http-equiv="refresh" content="0; url={{ $first.RelPermalink }}">
   </head>
   <body>
-    <p><a href="{{ $target }}">{{ (index .Pages.ByWeight 0).Title }}</a></p>
+    <p><a href="{{ $first.RelPermalink }}">{{ $first.Title }}</a></p>
   </body>
 </html>
