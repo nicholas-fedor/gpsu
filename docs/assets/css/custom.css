@@ -203,6 +203,21 @@ a[href="#content"]:focus-visible {
   color: var(--gpsu-on-accent);
 }
 
+/*
+ * The homepage's hero button. Hextra fills it with primary-600 and gives it
+ * white text. gpsu Dark points white at its near-white text color, which
+ * would put the label on a near-white fill. The button takes the accent and
+ * the accent's own text color in both modes instead.
+ */
+a[class~="hx:bg-primary-600"][class~="hx:text-white"] {
+  background-color: var(--gpsu-accent);
+  color: var(--gpsu-on-accent);
+}
+
+a[class~="hx:bg-primary-600"][class~="hx:text-white"]:hover {
+  background-color: var(--gpsu-accent-hover);
+}
+
 /* Code: blocks and inline code on the surface. Syntax colors come from the tokens. */
 .hextra-code-block pre,
 .content :where(pre):not(:where(.hextra-code-block pre, [class~="not-prose"], [class~="not-prose"] *)) {
