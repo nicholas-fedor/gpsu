@@ -111,6 +111,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.out
+          disable_search: true
 
       # A 32-bit build catches an int that overflows on the 386 and armhf
       # releases. The race detector needs 64 bits.
