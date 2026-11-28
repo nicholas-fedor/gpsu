@@ -4,6 +4,7 @@
 package forecast
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"sort"
@@ -91,7 +92,7 @@ func Find(readings []Reading) Forecast {
 		}
 	}
 
-	slices.SortFunc(events, func(a, b Event) int { return int(a.Start - b.Start) })
+	slices.SortFunc(events, func(a, b Event) int { return cmp.Compare(a.Start, b.Start) })
 
 	return Forecast{Events: events}
 }
@@ -254,7 +255,7 @@ func meanOver(readings []Reading, sums []float64, from int, span time.Duration) 
 //   - [][]start: the groups. Each holds its starts in time-of-day order.
 func groupsOf(starts []start) [][]start {
 	ordered := slices.Clone(starts)
-	slices.SortFunc(ordered, func(a, b start) int { return int(timeOfDay(a.at) - timeOfDay(b.at)) })
+	slices.SortFunc(ordered, func(a, b start) int { return cmp.Compare(timeOfDay(a.at), timeOfDay(b.at)) })
 
 	groups := [][]start{}
 
