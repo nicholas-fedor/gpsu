@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/signin"
 	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -116,7 +117,7 @@ func TestSetupLinkSignsIn(t *testing.T) {
 
 	done, _ := fix.postSetup(t, path, newPassword, newPassword)
 	require.Equal(t, http.StatusSeeOther, done.StatusCode)
-	assert.Equal(t, defaultNext, done.Header.Get("Location"))
+	assert.Equal(t, browser.Home, done.Header.Get("Location"))
 
 	status, caller := fix.me(t, nil)
 	require.Equal(t, http.StatusOK, status)

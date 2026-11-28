@@ -14,6 +14,8 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // bearerScheme is the Authorization header's scheme for bearer tokens
@@ -22,19 +24,6 @@ const bearerScheme = "bearer "
 
 // maxUserAgent is the most of a User-Agent header kept with a login.
 const maxUserAgent = 256
-
-// htmx headers.
-const (
-	// headerHXRequest marks a request htmx made.
-	headerHXRequest = "HX-Request"
-
-	// headerHXCurrentURL is the page htmx made the request from.
-	headerHXCurrentURL = "HX-Current-URL"
-
-	// headerHXRedirect tells htmx to load another page in place of the
-	// current one.
-	headerHXRedirect = "HX-Redirect"
-)
 
 // Responses of failed authentication and authorization.
 var (
@@ -199,18 +188,11 @@ func (s *Authn) SignedIn(c fiber.Ctx) error {
 // Returns:
 //   - error: a 401 for a request htmx made, or the redirect's failure.
 func signInFirst(c fiber.Ctx) error {
-	if c.Get(headerHXRequest) != "true" {
+	if !browser.FromHTMX(c) {
 		return c.Redirect().To(signInLink(c.OriginalURL()))
 	}
 
-	page := "/"
-
-	current, err := url.Parse(c.Get(headerHXCurrentURL))
-	if err == nil && current.Path != "" {
-		page = current.RequestURI()
-	}
-
-	c.Set(headerHXRedirect, signInLink(safeNext(page)))
+	browser.SendTo(c, signInLink(browser.CurrentPage(c)))
 
 	return errSignedOut
 }
@@ -223,7 +205,7 @@ func signInFirst(c fiber.Ctx) error {
 // Returns:
 //   - string: the link.
 func signInLink(next string) string {
-	return "/auth/login?next=" + url.QueryEscape(next)
+	return layout.SignInPath + "?next=" + url.QueryEscape(next)
 }
 
 // accessError maps an access decision to its response.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ceremony"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
@@ -128,7 +129,7 @@ func (s *Authn) beginPasskeyStep(c fiber.Ctx) error {
 //   - error: a 403 for a user without access, a failed query, or a failure
 //     to keep the session or draw the page.
 func (s *Authn) passkeySignIn(c fiber.Ctx) error {
-	next := safeNext(c.FormValue("next"))
+	next := browser.LocalPath(c.FormValue("next"))
 
 	identity, err := s.deps.Local.SignInWithPasskey(c.Context(), ceremony.Take(c, ceremony.SignIn),
 		[]byte(c.FormValue("response")))

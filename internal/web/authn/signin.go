@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -18,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -38,9 +38,6 @@ const (
 	actionSignIn  = "sign-in"
 	actionSignOut = "sign-out"
 )
-
-// defaultNext is where a sign-in lands without a valid next path.
-const defaultNext = "/"
 
 // errNoLogin is a callback without a sign-in in progress.
 var errNoLogin = fiber.NewError(fiber.StatusBadRequest, "no sign-in in progress")
@@ -111,7 +108,7 @@ func (s *Authn) signIn(c fiber.Ctx, identity *auth.Identity, next string) error 
 	sessions.Set(keyLoginID, caller.LoginID)
 	s.record(c.Context(), caller.User.Subject, actionSignIn, "", caller.User.Name)
 
-	return c.Redirect().To(safeNext(next))
+	return c.Redirect().To(browser.LocalPath(next))
 }
 
 // login starts a browser sign-in and sends the browser to the identity
@@ -133,7 +130,7 @@ func (s *Authn) login(c fiber.Ctx) error {
 	sessions.Set(keyLoginNonce, login.Nonce)
 	sessions.Set(keyLoginVerifier, login.Verifier)
 	sessions.Set(keyLoginIssuer, login.Issuer)
-	sessions.Set(keyLoginNext, safeNext(c.Query("next")))
+	sessions.Set(keyLoginNext, browser.LocalPath(c.Query("next")))
 
 	return c.Redirect().To(login.URL)
 }
@@ -215,27 +212,6 @@ func (s *Authn) record(ctx context.Context, actor, action, server, detail string
 	if err != nil {
 		s.deps.Log.Warn(ctx, "Recording an audit event failed", keyError, err)
 	}
-}
-
-// safeNext returns a sign-in's landing path when it is a path on this site.
-// Otherwise it returns the default. Sign-in then never redirects elsewhere.
-//
-// Parameters:
-//   - next: the requested path.
-//
-// Returns:
-//   - string: a path on this site.
-func safeNext(next string) string {
-	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\r\n\t") {
-		return defaultNext
-	}
-
-	parsed, err := url.Parse(next)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" {
-		return defaultNext
-	}
-
-	return next
 }
 
 // sessionString reads a string from the session.

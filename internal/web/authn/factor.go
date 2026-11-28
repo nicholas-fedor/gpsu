@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/factors"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -274,7 +275,7 @@ func (s *Authn) continueLocal(c fiber.Ctx, identity *auth.Identity, next string)
 
 	sessions.Set(keyPendingSubject, identity.Subject)
 	sessions.Set(keyPendingName, identity.Name)
-	sessions.Set(keyPendingNext, safeNext(next))
+	sessions.Set(keyPendingNext, browser.LocalPath(next))
 	sessions.Set(keyPendingStep, string(step))
 	sessions.Set(keyPendingUntil, strconv.FormatInt(s.now().Add(pendingFor).Unix(), 10))
 
@@ -355,7 +356,7 @@ func (s *Authn) drawAddApp(c fiber.Ctx, status int, waiting *pending, refusal st
 		return fmt.Errorf("add an authenticator app: %w", err)
 	}
 
-	setNoStore(c, status)
+	browser.StartPrivatePage(c, status)
 
 	err = layout.AddApp(&layout.AddAppPage{
 		URI: enrollment.URI.Reveal(), Key: enrollment.Secret.Reveal(), Error: refusal,
@@ -392,7 +393,7 @@ func (s *Authn) drawCode(c fiber.Ctx, status int, waiting *pending, page *layout
 	page.CSRFToken = csrf.TokenFromContext(c)
 	page.Version = version.Version
 
-	setNoStore(c, status)
+	browser.StartPrivatePage(c, status)
 
 	err := layout.Code(page).Render(c.Context(), c.Response().BodyWriter())
 	if err != nil {
@@ -419,7 +420,7 @@ func (s *Authn) drawSaveCodes(c fiber.Ctx, codes []secret.Secret) error {
 		shown = append(shown, code.Reveal())
 	}
 
-	setNoStore(c, fiber.StatusOK)
+	browser.StartPrivatePage(c, fiber.StatusOK)
 
 	err := layout.SaveCodes(&layout.SaveCodesPage{
 		Codes: shown, CSRFToken: csrf.TokenFromContext(c), Version: version.Version,
@@ -497,5 +498,5 @@ func forgetPending(sessions *session.Middleware) {
 // Returns:
 //   - error: a failure to redirect.
 func toSignIn(c fiber.Ctx) error {
-	return c.Redirect().Status(fiber.StatusSeeOther).To("/auth/login")
+	return c.Redirect().Status(fiber.StatusSeeOther).To(layout.SignInPath)
 }

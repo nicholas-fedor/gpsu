@@ -36,6 +36,9 @@ type SignInPage struct {
 	Passkeys bool
 }
 
+// SignInPath is the sign-in page's path. Its form posts there too.
+const SignInPath = "/auth/login"
+
 // ProviderURL is where the provider's button starts its sign-in.
 //
 // Returns:

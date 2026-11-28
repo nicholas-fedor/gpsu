@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -380,7 +381,7 @@ func (s *Page) testTarget(c fiber.Ctx) error {
 
 	status, text := testOutcome(shown, err)
 
-	if c.Get("HX-Request") == "true" {
+	if browser.FromHTMX(c) {
 		c.Status(status)
 		c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
 

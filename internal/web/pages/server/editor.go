@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
@@ -103,7 +104,7 @@ func (s *Page) editCurve(c fiber.Ctx) error {
 		if err == nil && index >= 0 && index < len(current.fields) {
 			current.fields = slices.Delete(current.fields, index, index+1)
 		}
-	case op == "" && c.Get("HX-Request") == "true":
+	case op == "" && browser.FromHTMX(c):
 		return s.drawPreview(c, &current)
 	default:
 	}
