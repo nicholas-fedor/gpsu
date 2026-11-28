@@ -73,7 +73,8 @@ gpsu backs up everything admins have set up once a day. Admins set when and how 
 
 - The time is in gpsu's local time zone. The `TZ` environment variable sets it.
 - A new time applies at once. The next backup runs at the new time.
-- Older backups past the number kept are deleted after the next backup.
+- Older backups past the number kept are deleted after the next backup. Every kind of backup counts.
+- The newest backup from before an upgrade and the newest from before a restore always stay. Manual and uploaded backups never push them out.
 
 `GPSU_BACKUP_DIR` sets where backups live. It defaults to `/var/lib/gpsu/backups`. Its flag is `--backup-dir`.
 

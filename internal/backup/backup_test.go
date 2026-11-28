@@ -144,6 +144,47 @@ func TestListAndPrune(t *testing.T) {
 	assert.Equal(t, "20261021T050000Z-scheduled", listed[2].ID)
 }
 
+// TestPruneKeepsWayBack covers manual backups past the number kept. They
+// never push out the newest backup from before an upgrade or a restore. An
+// older one of those kinds is pruned like any other.
+func TestPruneKeepsWayBack(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	for _, kind := range []Kind{KindBeforeUpgrade, KindBeforeRestore, KindManual, KindManual, KindManual, KindManual} {
+		h.now = h.now.Add(time.Hour)
+		_, err := h.service.Create(t.Context(), kind)
+		require.NoError(t, err)
+	}
+
+	ids := func() []string {
+		listed, err := h.service.List()
+		require.NoError(t, err)
+
+		names := make([]string, 0, len(listed))
+		for _, backup := range listed {
+			names = append(names, backup.ID)
+		}
+
+		return names
+	}
+
+	assert.Equal(t, []string{
+		"20261021T090000Z-manual", "20261021T080000Z-manual", "20261021T070000Z-manual",
+		"20261021T050000Z-before-restore", "20261021T040000Z-before-upgrade",
+	}, ids())
+
+	h.now = h.now.Add(time.Hour)
+	_, err := h.service.Create(t.Context(), KindBeforeUpgrade)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{
+		"20261021T100000Z-before-upgrade", "20261021T090000Z-manual", "20261021T080000Z-manual",
+		"20261021T050000Z-before-restore",
+	}, ids(), "the older backup from before an upgrade is pruned")
+}
+
 // TestLoad covers reading a backup by its ID. An ID that names no backup or
 // any other file is not found.
 func TestLoad(t *testing.T) {

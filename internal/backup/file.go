@@ -108,6 +108,16 @@ func Decode(reader io.Reader) (File, error) {
 	return File{header: stored.Header, snapshot: stored.snapshot()}, nil
 }
 
+// undoes reports whether a backup of this kind is the way back from a change
+// gpsu made. Those are the backups taken before an upgrade and before a
+// restore.
+//
+// Returns:
+//   - bool: true for [KindBeforeUpgrade] and [KindBeforeRestore].
+func (k Kind) undoes() bool {
+	return k == KindBeforeUpgrade || k == KindBeforeRestore
+}
+
 // Encode writes a backup.
 //
 // Parameters:

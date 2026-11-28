@@ -447,9 +447,11 @@ func (s *Service) path(id string) string {
 	return filepath.Join(s.cfg.Dir, id+extension)
 }
 
-// prune deletes the oldest backups past the number kept. A file it cannot
-// delete stays for the next time. So do all of them when the plan cannot be
-// read.
+// prune deletes the oldest backups past the number kept. Every kind counts
+// toward that number. The newest backup from before an upgrade and the newest
+// from before a restore stay even past it. Each is the way back from that
+// change, and manual backups must never push it out. A file it cannot delete
+// stays for the next time. So do all of them when the plan cannot be read.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -462,12 +464,25 @@ func (s *Service) prune(ctx context.Context) {
 	}
 
 	backups, err := s.List()
-	if err != nil || len(backups) <= plan.Keep {
+	if err != nil {
 		return
 	}
 
-	for _, old := range backups[plan.Keep:] {
-		_ = os.Remove(s.path(old.ID))
+	newest := make(map[Kind]bool)
+
+	for i, backup := range backups {
+		kind := backup.Header.Kind
+
+		way := kind.undoes() && !newest[kind]
+		if way {
+			newest[kind] = true
+		}
+
+		if i < plan.Keep || way {
+			continue
+		}
+
+		_ = os.Remove(s.path(backup.ID))
 	}
 }
 
