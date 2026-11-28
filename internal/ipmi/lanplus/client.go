@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"sync"
 	"time"
 
@@ -34,6 +35,13 @@ import (
 // password covers two cases. A source that fails falls back to it. One example
 // is a secret manager that is down. A new password the BMC refuses is tried
 // again with it. A file can change before the BMC does.
+//
+// The client also keeps the address where it last opened a session. The BMC's
+// name is resolved again at each login. When that lookup fails, the client
+// tries the kept address once. One example is a DNS server that is down. A
+// host now at that address learns nothing from the try. The client checks
+// the BMC's RAKP Message 2 against the password before it sends anything
+// derived from it. IPMI v2.0 rev 1.1 §13.31.
 type Client struct {
 	// log records the client's sessions and exchanges.
 	log Logger
@@ -49,6 +57,9 @@ type Client struct {
 
 	// accepted is the last password the BMC accepted, or "".
 	accepted secret.Secret
+
+	// reached is the address of the last session opened, or "" before any.
+	reached string
 
 	// cfg is the BMC configuration.
 	cfg Config
@@ -116,6 +127,7 @@ const (
 	keySuite     = "suite"
 	keyPrivilege = "privilege"
 	keyRetryAt   = "retry_at"
+	keyAddress   = "address"
 )
 
 // Waits between refused logins.
@@ -153,7 +165,7 @@ var _ ipmi.Sender = (*Client)(nil)
 //   - *Client: the client.
 func NewClient(cfg Config, log Logger) *Client {
 	return &Client{
-		log: log, retryAt: time.Time{}, refused: nil, session: nil, accepted: "", cfg: cfg,
+		log: log, retryAt: time.Time{}, refused: nil, session: nil, accepted: "", reached: "", cfg: cfg,
 		backoff: LoginBackoff, fallbackWait: FallbackWait, failing: false, mu: sync.Mutex{},
 	}
 }
@@ -275,7 +287,7 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 		return nil, err
 	}
 
-	c.accepted = password
+	c.accepted, c.reached = password, session.remote()
 
 	return session, nil
 }
@@ -337,7 +349,8 @@ func (c *Client) open(ctx context.Context) error {
 	return nil
 }
 
-// openWith opens a session with one password.
+// openWith opens a session with one password. When the BMC's name does not
+// resolve, it tries the address of the last session opened.
 //
 // Parameters:
 //   - ctx: cancellation and deadline for opening the session.
@@ -345,13 +358,34 @@ func (c *Client) open(ctx context.Context) error {
 //
 // Returns:
 //   - *Session: the session.
-//   - error: a failure to open the session.
+//   - error: a failure to open the session. When the kept address fails too,
+//     it is the failed lookup.
 func (c *Client) openWith(ctx context.Context, password secret.Secret) (*Session, error) {
 	cfg := c.cfg
 
 	cfg.Password = password
 
-	return Open(ctx, cfg)
+	session, err := Open(ctx, cfg)
+	if err == nil {
+		return session, nil
+	}
+
+	_, unresolved := errors.AsType[*net.DNSError](err)
+	if !unresolved || c.reached == "" || c.reached == cfg.Address {
+		return nil, err
+	}
+
+	cfg.Address = c.reached
+
+	session, fallbackErr := Open(ctx, cfg)
+	if fallbackErr != nil {
+		return nil, err
+	}
+
+	c.log.Warn(ctx, "BMC name did not resolve, the last address that answered worked",
+		keyBMC, c.cfg.Address, keyAddress, c.reached, keyError, err)
+
+	return session, nil
 }
 
 // refusedLogin reports whether the BMC refused a login. A login that failed

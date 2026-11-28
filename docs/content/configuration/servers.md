@@ -146,6 +146,10 @@ gpsu keeps the last password the iDRAC accepted. It falls back to that password:
 - when Vault can't be reached
 - for one login, when the iDRAC refuses a new password
 
+### Fallback address
+
+gpsu looks up the iDRAC's name again at every login. When the lookup fails, gpsu tries once more at the address where it last logged in. A host that has since taken that address learns nothing from the try. gpsu checks that the other end knows the password before it sends anything derived from it.
+
 ## Sensors
 
 By default gpsu reads every CPU temperature, `Inlet Temp`, and `Exhaust Temp`. These names match 13th-generation PowerEdge servers. Other generations may need their own selectors.

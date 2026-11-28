@@ -5,6 +5,7 @@ package lanplus
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -320,6 +321,55 @@ func TestClientFallbackRefused(t *testing.T) {
 	_, err = ipmi.GetDeviceID(t.Context(), client)
 	require.ErrorIs(t, err, ErrAuthentication)
 	assert.NotZero(t, client.retryAt)
+}
+
+// unresolvable is a BMC address whose name never resolves. The Go resolver
+// rejects a name with a space before it sends a query. No test then waits on
+// or reaches a DNS server.
+const unresolvable = "no such bmc:623"
+
+// TestClientFallsBackToAddress covers a BMC name that stops resolving, as in
+// a DNS outage. The client logs in at the address where it last opened a
+// session. gpsu can then still hand fan control back.
+func TestClientFallsBackToAddress(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, rotatedPassword)
+	client, server := fix.client, fix.server
+	log := logOf(t, client)
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Equal(t, server.Addr(), client.reached)
+	require.NoError(t, client.Close(t.Context()))
+
+	client.cfg.Address = unresolvable
+
+	_, err = ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+	assert.Equal(t, 2, server.Opened())
+	assert.Equal(t, server.Addr(), client.reached)
+	assert.Equal(t, []string{"BMC name did not resolve, the last address that answered worked"},
+		log.messages("warn"))
+}
+
+// TestClientUnresolvedFirst covers a BMC name that does not resolve before
+// any session opened. The client has no address to fall back to. The login
+// fails with the lookup's error.
+func TestClientUnresolvedFirst(t *testing.T) {
+	t.Parallel()
+
+	fix := fileClient(t, rotatedPassword)
+	client := fix.client
+
+	client.cfg.Address = unresolvable
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+
+	_, unresolved := errors.AsType[*net.DNSError](err)
+	assert.True(t, unresolved, "%v", err)
+	assert.Empty(t, client.reached)
+	assert.Zero(t, fix.server.Opened())
 }
 
 // TestClientLogs covers what a healthy client logs. Opening a session is info.

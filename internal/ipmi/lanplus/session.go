@@ -254,6 +254,14 @@ func (s *Session) nextSequence() uint32 {
 	return s.sequence
 }
 
+// remote returns the address the session's datagrams go to.
+//
+// Returns:
+//   - string: the BMC's IP address and port.
+func (s *Session) remote() string {
+	return s.transport.conn.RemoteAddr().String()
+}
+
 // roundTrip exchanges one request with the session locked.
 //
 // Every attempt gets a new session sequence number. The reply must be
