@@ -33,7 +33,8 @@ vars:
   COVERPKG:
     sh: go list ./... | grep -v /mocks$ | paste -sd, -
   # Front-end tools are pinned by version and SHA-256. Tailwind runs as its
-  # standalone binary. There is no Node toolchain.
+  # standalone binary. There is no Node toolchain. The test workflow pins the
+  # same Tailwind version and linux-x64 SHA-256. Change both together.
   TAILWIND_VERSION: 4.3.3
   TAILWIND: bin/tools/tailwindcss-v{{.TAILWIND_VERSION}}
   HTMX_VERSION: 4.0.0
@@ -175,6 +176,7 @@ tasks:
   test:
     desc: "Run tests with race detection and a coverage gate"
     vars:
+      # The test workflow checks the same threshold.
       COVERAGE_MIN: '80'
     env:
       CGO_ENABLED: "1"
@@ -263,8 +265,6 @@ tasks:
     cmds:
       - hugo server --source docs
 
-  changelog:
-    desc: "Regenerate CHANGELOG.md from the commit history with git-cliff"
   # docs:preview:build copies the published site from the cf-pages branch
   # into docs/public. It then builds this checkout over the nightly version
   # there. The version selector then lists every published version.
@@ -288,6 +288,8 @@ tasks:
     cmds:
       - python3 -m http.server 1314 --directory docs/public
 
+  changelog:
+    desc: "Regenerate CHANGELOG.md from the commit history with git-cliff"
     cmds:
       - git cliff --output CHANGELOG.md
 

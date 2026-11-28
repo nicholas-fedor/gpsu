@@ -286,6 +286,20 @@ Keep each pull request to one change. Before you open it, check that:
 
 In the description, say what problem the change solves and how. Link the issue it closes.
 
+### Continuous integration
+
+GitHub Actions runs these workflows on each pull request that touches their files, and again on `main`:
+
+| Workflow | What it checks |
+| --- | --- |
+| Run Tests | Generated files, every test tier, and the 80 % coverage gate. The tests also run as a 32-bit build and on macOS and Windows. |
+| Lint Go | golangci-lint, the struct alignment check, `go vet`, and `go fix` |
+| Run Security Checks | gosec and govulncheck, reported to code scanning |
+| Lint GitHub Actions Workflows | actionlint |
+| Build and Publish Docs | The documentation site builds |
+
+The workflows run the same commands as `task check`, without Task. [Renovate](https://docs.renovatebot.com/) opens a pull request for each dependency update.
+
 ## Releases
 
 gpsu follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A maintainer tags each release on `main` with one of these tasks:
@@ -298,9 +312,15 @@ task tag:bump-major # v1.2.3 to v2.0.0
 
 The task fetches origin first. It refuses unless HEAD is a clean `main` that matches `origin/main` and has no release tag. It asks for confirmation. Then it pushes a signed annotated `vX.Y.Z` tag. The first release counts up from `v0.0.0`, so `task tag:bump-minor` tags `v0.1.0`.
 
-`task release` publishes the release from that tag with GoReleaser. It pushes the signed images and attaches the archives to a GitHub release. `task release:snapshot` builds every target locally first without publishing or signing anything. `task release:check` validates the GoReleaser configs.
+The tag starts the Release Production workflow:
 
-`task release:nightly` publishes the `nightly` image of the current commit. It makes no GitHub release.
+1. It runs the tests.
+2. GoReleaser publishes the archives, checksums, SBOMs, and images. The images and the checksums are signed with cosign, and the archives get a build provenance attestation.
+3. The tag's documentation is published as its own version and becomes `latest`.
+
+The Release Nightly workflow publishes the `nightly` image of `main` each day that the code changed. It makes no GitHub release.
+
+`task release:snapshot` builds every target locally without publishing or signing anything. `task release:check` validates the GoReleaser configs. `task release` and `task release:nightly` publish the same way from a workstation. Use them only when the workflows can't run.
 
 ## License
 

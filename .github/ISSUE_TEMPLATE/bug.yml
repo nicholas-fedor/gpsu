@@ -1,0 +1,107 @@
+name: Bug report
+description: Report something gpsu does wrong.
+title: "[Bug]: "
+assignees: "nicholas-fedor"
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. Search the [existing issues](https://github.com/nicholas-fedor/gpsu/issues) first.
+
+        gpsu never logs passwords or keys. Its logs do name your hosts and users. Review a log before you share it.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched the existing issues and found no duplicate.
+          required: true
+        - label: I read the [documentation](https://gpsu.nickfedor.com/latest/) for the settings involved.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: Describe what gpsu did.
+      placeholder: The fans stayed at 100 % after the CPU temperature dropped.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Describe what you expected gpsu to do instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that lead to the problem.
+      placeholder: |
+        1. Add a server in passive mode.
+        2. Switch it to active mode.
+        3. Watch the fan speed on its page.
+    validations:
+      required: true
+
+  - type: textarea
+    id: version
+    attributes:
+      label: gpsu version
+      description: Paste the output of `gpsu version`.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Server and iDRAC
+      description: Name the server model with its iDRAC generation and firmware version.
+      placeholder: PowerEdge R730xd, iDRAC8 2.86.86.86
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How gpsu runs
+      options:
+        - Container image
+        - Release binary
+        - Built from source
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug log
+      description: Paste the log from around the time of the problem. Set `GPSU_LOG_LEVEL=debug` to get one.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: probe
+    attributes:
+      label: Probe output
+      description: For a server model nobody has tested yet, paste the output of `gpsu probe` for it.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Add anything else that helps, such as screenshots or the settings you changed.
+    validations:
+      required: false

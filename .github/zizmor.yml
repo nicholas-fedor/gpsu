@@ -1,0 +1,6 @@
+rules:
+  # The workflows refer to their own actions and reusable workflows with
+  # "./...". actionlint, which lints them in CI, rejects GitHub's "$/..."
+  # self-repository syntax. Switch to it once actionlint accepts it.
+  self-repository:
+    disable: true

@@ -1,0 +1,167 @@
+---
+name: Run Tests
+
+# The test job checks the generated files and runs the race detector with the
+# coverage gate. It then runs the suite as a 32-bit build. The platforms job runs
+# the suite on macOS and Windows, which the command line ships for. The e2e job
+# runs ipmitool against the fake BMC and the store against PostgreSQL, Vault,
+# and OpenBao in Docker.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/content/**
+      - internal/**
+      - testing/**
+      - tools/**
+      - go.mod
+      - go.sum
+      - main.go
+      - Taskfile.yml
+      - .github/workflows/test.yaml
+  pull_request:
+    paths:
+      - docs/content/**
+      - internal/**
+      - testing/**
+      - tools/**
+      - go.mod
+      - go.sum
+      - main.go
+      - Taskfile.yml
+      - .github/workflows/test.yaml
+
+permissions:
+  contents: read # Set default read-only permissions
+
+jobs:
+  test:
+    name: Run Tests with the Race Detector and Coverage Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: true
+          cache-dependency-path: "**/go.sum"
+          go-version-file: go.mod
+
+      # The Tailwind pin matches TAILWIND_VERSION and the linux-x64 SHA-256 in
+      # Taskfile.yml. Change both together.
+      - name: Check Generated Files
+        env:
+          TAILWIND_VERSION: 4.3.3
+          TAILWIND_SHA256: dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367360babc313a
+        run: |
+          go tool templ generate -path internal/web/ui -log-level warn
+          tailwind="${RUNNER_TEMP}/tailwindcss"
+          curl -fsSL -o "${tailwind}" \
+            "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  ${tailwind}" | sha256sum -c -
+          chmod +x "${tailwind}"
+          "${tailwind}" --input internal/web/ui/styles/app.css \
+            --output internal/web/assets/static/app.css --minify 2>/dev/null
+          if ! git diff --exit-code; then
+            echo "::error::Generated files are stale. Run 'task generate' and commit the result."
+            exit 1
+          fi
+
+      # Every package's tests count toward the coverage of the statements they
+      # run, so the web server's route tests count for the handlers they reach.
+      - name: Run Tests with the Race Detector
+        run: |
+          packages="$(go list ./... | grep -v '/mocks$')"
+          coverpkg="$(echo "${packages}" | paste -sd, -)"
+          # shellcheck disable=SC2086 # Each package is its own argument.
+          go test -race -count=1 -coverpkg="${coverpkg}" -coverprofile=coverage.out ${packages}
+
+      # Generated templ code is left out of the gate. Render tests cover the
+      # components. The threshold matches COVERAGE_MIN in Taskfile.yml.
+      - name: Check Coverage
+        env:
+          COVERAGE_MIN: "80"
+        run: |
+          grep -v '_templ\.go:' coverage.out > coverage.gate.out
+          go tool cover -func=coverage.gate.out | awk -v min="${COVERAGE_MIN}" '/^total:/ {
+            gsub(/%/, "", $3)
+            if ($3 + 0 < min + 0) {
+              printf "::error::coverage %.1f%% is below the %s%% gate\n", $3, min
+              exit 1
+            }
+            printf "coverage %.1f%% meets the %s%% gate\n", $3, min
+          }'
+
+      # A 32-bit build catches an int that overflows on the 386 and armhf
+      # releases. The race detector needs 64 bits.
+      - name: Run Tests as a 32-bit Build
+        env:
+          CGO_ENABLED: "0"
+          GOARCH: "386"
+        run: go test -count=1 ./...
+
+  platforms:
+    name: Run Tests on ${{ matrix.platform }}
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - macos-latest
+          - windows-2025
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: true
+          cache-dependency-path: "**/go.sum"
+          go-version-file: go.mod
+
+      - name: Run Tests
+        run: go test -count=1 ./...
+
+  e2e:
+    name: Run End-to-End Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: true
+          cache-dependency-path: "**/go.sum"
+          go-version-file: go.mod
+
+      - name: Run End-to-End Tests
+        run: go test -tags e2e -count=1 ./testing/e2e/... ./internal/store/...

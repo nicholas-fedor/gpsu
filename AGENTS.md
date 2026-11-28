@@ -132,6 +132,15 @@ The site is versioned in mike's layout on the `cf-pages` branch. Cloudflare Page
 
 `CONTRIBUTING.md` is the contributor guide for people. A change to the workflow it describes updates it too. That covers the tasks, the tools, the test tiers, and the development stack. `TestDocsNameEveryKey` and `TestDocsNameEveryVariable` in `internal/settings/config` fail when a server setting's key or a `GPSU_` variable appears on no page.
 
+## CI and releases
+
+The workflows in `.github/workflows` run the commands themselves. They never call Task, which is for local use. A change to a task's commands updates the workflow that runs them too.
+
+- `test.yaml` repeats the Tailwind pin and the 80 % coverage threshold from `Taskfile.yml`. Change both together.
+- `lint-go.yaml` pins golangci-lint and betteralign. The lint config enables every linter, so an unpinned release could add findings. Renovate raises both pins, the Hugo version in `docs.yaml`, and every action's commit SHA. Its config is `.github/renovate.json`.
+- `release-stable.yaml` runs on a `vX.Y.Z` tag. It runs `test.yaml`, then `build.yaml` with `build/goreleaser/stable.yaml`, then `docs.yaml` for the tag. `release-nightly.yaml` publishes the `nightly` image each day the code changed.
+- `build.yaml` reads the Docker Hub credentials from the `Release` environment. It signs keylessly with cosign through the workflow's OIDC token.
+
 ## Dependencies
 
 Prefer the standard library and small code written here over a dependency that does not fit. Before adding a module, review its whole module graph (`go mod graph`, `go mod why -m`) for who maintains each module. gpsu has no IPMI library dependency. The IPMI client is written here from the specifications.

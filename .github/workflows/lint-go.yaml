@@ -1,0 +1,96 @@
+---
+name: Lint Go
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - internal/**
+      - testing/**
+      - tools/**
+      - build/golangci-lint/**
+      - go.mod
+      - go.sum
+      - main.go
+      - Taskfile.yml
+      - .github/workflows/lint-go.yaml
+  pull_request:
+    paths:
+      - internal/**
+      - testing/**
+      - tools/**
+      - build/golangci-lint/**
+      - go.mod
+      - go.sum
+      - main.go
+      - Taskfile.yml
+      - .github/workflows/lint-go.yaml
+
+permissions:
+  contents: read # Set default read-only permissions
+
+jobs:
+  lint:
+    name: Run golangci-lint, betteralign, vet, and modernize
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: true
+          cache-dependency-path: "**/go.sum"
+          go-version-file: go.mod
+
+      # The config enables every linter, so a new release can add findings.
+      # The version is pinned and Renovate raises it.
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          install-only: true
+
+      - name: Install betteralign
+        env:
+          BETTERALIGN_VERSION: v0.16.1
+        run: go install "github.com/dkorunic/betteralign/cmd/betteralign@${BETTERALIGN_VERSION}"
+
+      - name: Run golangci-lint
+        run: |
+          golangci-lint run --config build/golangci-lint/golangci-lint.yaml ./...
+          golangci-lint run --build-tags e2e --config build/golangci-lint/golangci-lint.yaml \
+            ./testing/... ./internal/store/...
+
+      # The golangci-lint config fixes what it can. A fixed finding is not
+      # reported, so the run fails when it changed a file.
+      - name: Check golangci-lint Changed Nothing
+        run: |
+          if ! git diff --exit-code; then
+            echo "::error::golangci-lint fixed the files above. Run 'task lint' and commit the result."
+            exit 1
+          fi
+
+      - name: Run betteralign
+        run: betteralign ./...
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Check go fix Changes Nothing
+        run: |
+          diff="$(go fix -diff ./...)"
+          if [ -n "${diff}" ]; then
+            printf '%s\n' "${diff}"
+            echo "::error::go fix would change the code. Run 'task modernize FIX=true' and commit the result."
+            exit 1
+          fi
