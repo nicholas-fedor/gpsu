@@ -226,8 +226,9 @@ func TestSignInPagesNotLimited(t *testing.T) {
 		fix.passwordSignIn(t, "nobody-"+strconv.Itoa(attempt), "wrong horse battery staple", "/")
 	}
 
-	response, _ = fix.passwordSignIn(t, "nobody", "wrong horse battery staple", "/")
+	response, body := fix.passwordSignIn(t, "nobody", "wrong horse battery staple", "/")
 	assert.Equal(t, http.StatusTooManyRequests, response.StatusCode, "posting credentials stays limited")
+	assert.Equal(t, "too many sign-in requests. Wait a minute", body)
 }
 
 // TestClientOf covers a login's client: its User-Agent kept within bounds.

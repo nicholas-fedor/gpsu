@@ -6,9 +6,12 @@
 // first posts to its data-passkey-begin path for the ceremony's options. The
 // browser then makes or uses the passkey. Its answer goes in the form's
 // hidden response field, and the form submits as usual. The server decides
-// what the page shows next. A failed ceremony shows the form's element
-// marked data-passkey-error. A browser without WebAuthn hides every element
-// marked data-passkey-needs.
+// what the page shows next. When the server forbids the ceremony with 403,
+// the form submits without an answer. The server's page then says why. One
+// reason is a page that expired. Any other failure to begin shows the form's
+// element marked data-passkey-error. So does a ceremony that fails in the
+// browser. A browser without WebAuthn hides every element marked
+// data-passkey-needs.
 (function () {
   "use strict";
 
@@ -46,6 +49,12 @@
         credentials: "same-origin",
         headers: { "X-Csrf-Token": form.elements._csrf.value },
       });
+
+      if (begin.status === 403) {
+        form.submit();
+
+        return;
+      }
 
       if (!begin.ok) {
         throw new Error("begin: " + begin.status);

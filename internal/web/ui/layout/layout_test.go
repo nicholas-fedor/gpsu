@@ -215,7 +215,8 @@ func TestPageIcon(t *testing.T) {
 	assert.Contains(t, live, `<hx-partial hx-target="[data-favicon]" hx-swap="outerHTML">`)
 	assert.Contains(t, live, assets.Path("favicon-critical.svg"))
 
-	signedOut := uitest.Render(t, SignedOut("v0.4.0"))
+	page := SignedOutPage()
+	signedOut := uitest.Render(t, Notice(&page, "v0.4.0"))
 	assert.Contains(t, signedOut, `href="`+assets.Path("favicon.svg")+`" data-favicon>`)
 }
 

@@ -31,14 +31,3 @@ func TestSetup(t *testing.T) {
 		assert.Contains(t, html, want)
 	}
 }
-
-// TestSetupGone covers a link that no longer works. It says why and leads
-// to sign in.
-func TestSetupGone(t *testing.T) {
-	t.Parallel()
-
-	html := uitest.Render(t, SetupGone("v0.4.0"))
-	assert.Contains(t, html, "This link no longer works")
-	assert.Contains(t, html, "Ask an admin for a new one.")
-	assert.Contains(t, html, `href="/auth/login"`)
-}

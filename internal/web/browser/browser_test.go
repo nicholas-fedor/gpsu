@@ -15,31 +15,48 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
-// TestFromHTMX covers telling htmx's requests apart from a browser's own.
-func TestFromHTMX(t *testing.T) {
+// documentAccept is the Accept header of a browser's page load or form
+// submission (Fetch Standard, §2.2.2 "Headers").
+const documentAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
+// TestRequestKinds covers telling a browser's requests apart. htmx marks its
+// own. A page load and a form's submission prefer HTML. A script's fetch
+// accepts any type, so it gets no page. Neither does a script that ranks
+// HTML below JSON or refuses it.
+func TestRequestKinds(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct {
 		header http.Header
-		want   bool
+		htmx   bool
+		page   bool
 	}{
-		"htmx":      {header: http.Header{"Hx-Request": {"true"}}, want: true},
-		"page load": {header: http.Header{"Accept": {"text/html"}}, want: false},
-		"no header": {header: nil, want: false},
+		"page load": {header: http.Header{"Accept": {documentAccept}}, htmx: false, page: true},
+		"htmx":      {header: http.Header{"Hx-Request": {"true"}, "Accept": {"text/html"}}, htmx: true, page: true},
+		"fetch":     {header: http.Header{"Accept": {"*/*"}}, htmx: false, page: false},
+		"script":    {header: http.Header{"Accept": {"application/json"}}, htmx: false, page: false},
+		"no accept": {header: nil, htmx: false, page: false},
+		"json first": {
+			header: http.Header{"Accept": {"application/json, text/html;q=0.1"}}, htmx: false, page: false,
+		},
+		"html refused": {header: http.Header{"Accept": {"text/html;q=0, */*"}}, htmx: false, page: false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			var htmx bool
+			var htmx, page bool
 
 			serve(t, http.MethodGet, "/", test.header, func(c fiber.Ctx) error {
-				htmx = FromHTMX(c)
+				htmx, page = FromHTMX(c), WantsPage(c)
 
 				return nil
 			})
-			assert.Equal(t, test.want, htmx)
+			assert.Equal(t, test.htmx, htmx)
+			assert.Equal(t, test.page, page)
 		})
 	}
 }
@@ -54,6 +71,51 @@ func TestSendTo(t *testing.T) {
 		return nil
 	})
 	assert.Equal(t, "/auth/login", header.Get("Hx-Redirect"))
+}
+
+// TestShowNotice covers a notice page. No cache keeps it. It replaces what
+// the handler wrote before. A page without a link leads back to the page the
+// request came from. htmx swaps the page in for the whole page. A page load
+// gets it as it is.
+func TestShowNotice(t *testing.T) {
+	t.Parallel()
+
+	page := layout.NoticePage{
+		Title: "This page expired", Message: "Reload the page and try again.", Link: "", LinkLabel: "Reload the page",
+	}
+
+	for name, test := range map[string]struct {
+		header http.Header
+		htmx   bool
+	}{
+		"page load": {header: http.Header{"Referer": {"http://gpsu.example/servers/r730xd"}}, htmx: false},
+		"htmx": {
+			header: http.Header{"Hx-Request": {"true"}, "Hx-Current-Url": {"http://gpsu.example/servers/r730xd"}},
+			htmx:   true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			header, body := serve(t, http.MethodPost, "/servers/r730xd/curve", test.header, func(c fiber.Ctx) error {
+				c.Response().AppendBodyString("half a page")
+
+				return ShowNotice(c, fiber.StatusForbidden, page)
+			})
+			assert.NotContains(t, body, "half a page")
+			assert.Equal(t, fiber.MIMETextHTMLCharsetUTF8, header.Get("Content-Type"))
+			assert.Equal(t, "no-store", header.Get("Cache-Control"))
+			assert.Contains(t, body, "<title>This page expired · gpsu</title>")
+			assert.Contains(t, body, `href="/servers/r730xd"`)
+
+			if test.htmx {
+				assert.Equal(t, "body", header.Get("Hx-Retarget"))
+				assert.Equal(t, "outerHTML", header.Get("Hx-Reswap"))
+			} else {
+				assert.Empty(t, header.Get("Hx-Retarget"))
+			}
+		})
+	}
 }
 
 // TestStartPrivatePage covers starting an HTML page that no cache keeps.

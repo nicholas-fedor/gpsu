@@ -15,13 +15,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	accountUI "github.com/nicholas-fedor/gpsu/internal/web/ui/account"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // errNoTokens refuses a token to a role that may not create one.
-var errNoTokens = fiber.NewError(fiber.StatusForbidden, "your role may not create API tokens")
+var errNoTokens = browser.Refuse(fiber.StatusForbidden, "your role may not create API tokens", layout.NoticePage{
+	Title: "Your role can't create API tokens", Message: "Ask an admin for a role that may create them.",
+	Link: "/account", LinkLabel: "Go to My account",
+})
 
 // createToken creates a personal API token and shows its secret once. A name
 // or lifetime gpsu refuses is explained on the page.

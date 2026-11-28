@@ -64,7 +64,8 @@ func TestBrowserSession(t *testing.T) {
 }
 
 // TestSignOutForm covers the sidebar's sign-out form: it ends the session
-// and shows the signed-out page.
+// and shows the signed-out page. The form asks for HTML the way a browser's
+// form submission does.
 func TestSignOutForm(t *testing.T) {
 	t.Parallel()
 
@@ -73,7 +74,8 @@ func TestSignOutForm(t *testing.T) {
 
 	_, caller := fix.me(t, nil)
 
-	response, body := fix.do(t, http.MethodPost, "/auth/logout", http.Header{"Origin": {siteURL}},
+	response, body := fix.do(t, http.MethodPost, "/auth/logout",
+		http.Header{"Origin": {siteURL}, "Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}},
 		url.Values{ui.CSRFField: {caller.CSRFToken}})
 	require.Equal(t, http.StatusOK, response.StatusCode, body)
 	assert.Contains(t, body, "Signed out")

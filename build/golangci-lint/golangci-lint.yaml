@@ -3795,9 +3795,13 @@ linters:
       # logs and answers them. ceremony.Send is such a response. It wraps the
       # errors it does not answer. refusal.Newf and refusal.Wrap build a
       # package's own refusal the way fmt.Errorf builds its other errors.
+      # browser.Refuse builds an HTTP error the way fiber.NewError does.
+      # browser.ShowNotice is a response like ceremony.Send.
       extra-ignore-sigs:
         - refusal.Newf(
         - refusal.Wrap(
+        - browser.Refuse(
+        - browser.ShowNotice(
         - ceremony.Send(
         - .NewError(
         - .JSON(

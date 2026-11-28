@@ -64,7 +64,7 @@ Logs are set by environment variables only:
 | `GPSU_LOG_LEVEL` | `trace`, `debug`, `info`, `warn` | `info` |
 | `GPSU_LOG_FORMAT` | `text`, `json` | `text` |
 
-- `debug` adds each reading.
+- `debug` adds each reading. It also adds each form the CSRF check refuses for its origin or its `Sec-Fetch-Site` header.
 - `trace` also adds each IPMI exchange.
 - Text output is colored on a terminal.
 

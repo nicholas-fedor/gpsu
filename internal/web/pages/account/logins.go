@@ -4,11 +4,9 @@
 package account
 
 import (
-	"fmt"
-
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
@@ -50,12 +48,5 @@ func (s *Page) signOutEverywhere(c fiber.Ctx) error {
 
 	s.deps.Live.Disconnect(subject)
 
-	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
-
-	err = layout.SignedOut(version.Version).Render(c.Context(), c.Response().BodyWriter())
-	if err != nil {
-		return fmt.Errorf("render signed-out page: %w", err)
-	}
-
-	return nil
+	return browser.ShowNotice(c, fiber.StatusOK, layout.SignedOutPage())
 }

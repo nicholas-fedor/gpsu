@@ -28,6 +28,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // Client IDs and the site's URL.
@@ -105,6 +106,9 @@ type fixture struct {
 
 	// cookies are the browser's cookies by name.
 	cookies map[string]string
+
+	// authn is the authentication under test.
+	authn *Authn
 }
 
 // Debug discards a message.
@@ -238,6 +242,7 @@ func newFixtureLocal(
 
 	return &fixture{
 		app: app, provider: provider, live: live, store: database, users: service, cookies: make(map[string]string),
+		authn: signIn,
 	}
 }
 
@@ -397,4 +402,51 @@ func TestSecureCookies(t *testing.T) {
 //   - []*http.Cookie: the cookies.
 func (r reply) Cookies() []*http.Cookie {
 	return r.cookies
+}
+
+// TestTooManySignIns covers a client over the sign-in limit. A refused form
+// leads back to its page. A refused callback from the identity provider
+// leads to sign in, since its code was already used. A script reads the same
+// message either way.
+func TestTooManySignIns(t *testing.T) {
+	t.Parallel()
+
+	assert.Same(t, errTooManySignIns, explain(t, http.MethodPost, tooManySignIns))
+	assert.Same(t, errTooManyCallbacks, explain(t, http.MethodGet, tooManySignIns))
+	assert.Equal(t, errTooManySignIns.Error(), errTooManyCallbacks.Error())
+	assert.Equal(t, layout.SignInPath, errTooManyCallbacks.Page.Link)
+}
+
+// explain runs an explanation of a refused request for a form posted from a
+// server's page.
+//
+// Parameters:
+//   - t: the test.
+//   - method: the request's method.
+//   - explanation: explains the refusal.
+//
+// Returns:
+//   - error: what the explanation returned.
+func explain(t *testing.T, method string, explanation func(fiber.Ctx) error) error {
+	t.Helper()
+
+	var explained error
+
+	app := fiber.New()
+	app.Add([]string{method}, "/", func(c fiber.Ctx) error {
+		explained = explanation(c)
+
+		return c.SendStatus(fiber.StatusNoContent)
+	})
+
+	request := httptest.NewRequestWithContext(t.Context(), method, siteURL+"/",
+		strings.NewReader(url.Values{}.Encode()))
+	request.Header.Set("Content-Type", fiber.MIMEApplicationForm)
+	request.Header.Set("Referer", siteURL+"/servers/r730xd")
+
+	response, err := app.Test(request, fiber.TestConfig{Timeout: 10 * time.Second})
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+
+	return explained
 }

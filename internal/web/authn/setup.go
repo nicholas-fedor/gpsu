@@ -121,12 +121,8 @@ func (s *Authn) drawSetup(c fiber.Ctx, status int, link secret.Secret, refusal s
 // Returns:
 //   - error: a failure to draw the page.
 func drawGone(c fiber.Ctx) error {
-	browser.StartPrivatePage(c, fiber.StatusGone)
-
-	err := layout.SetupGone(version.Version).Render(c.Context(), c.Response().BodyWriter())
-	if err != nil {
-		return fmt.Errorf("render setup gone: %w", err)
-	}
-
-	return nil
+	return browser.ShowNotice(c, fiber.StatusGone, layout.NoticePage{
+		Title: "This link no longer works", Message: "It was used or it expired. Ask an admin for a new one.",
+		Link: layout.SignInPath, LinkLabel: "Go to sign in",
+	})
 }

@@ -126,16 +126,6 @@ templ OwnerSetup(page *OwnerSetupPage) {
 	}
 }
 
-// SetupGone is the page of a setup link that no longer works.
-templ SetupGone(version string) {
-	@card("Link no longer works") {
-		<h1 class="page-title">This link no longer works</h1>
-		<p class="text-text-muted">It was used or it expired. Ask an admin for a new one.</p>
-		<a href={ SignInPath } class="bg-accent px-3.5 py-2 text-center font-medium text-on-accent hover:bg-accent-hover">Go to sign in</a>
-		<span class="self-center font-mono text-xs text-text-subtle">gpsu { version }</span>
-	}
-}
-
 // card draws a signed-out page: one centered card under gpsu's mark. It
 // loads the passkey scripts for the sign-in steps.
 templ card(title string) {

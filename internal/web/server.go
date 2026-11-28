@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"github.com/nicholas-fedor/gpsu/internal/web/authn"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
@@ -267,17 +269,18 @@ const (
 	keyError     = "error"
 )
 
-// Errors a client sees.
+// What a client sees of a failure.
 var (
 	// errInternal is what a client sees of an unexpected failure.
 	errInternal = errors.New("internal error")
 
-	// errMisdirected refuses a request for a host other than the public URL's.
+	// misdirected refuses a request for a host other than the public URL's.
 	// RFC 9110 Section 15.5.20 defines 421 Misdirected Request for this. The
 	// message names neither gpsu nor its address. A page from another site can
-	// read it after a DNS rebinding attack.
-	errMisdirected = fiber.NewError(fiber.StatusMisdirectedRequest,
-		"This address isn't served here. Use the address this site was set up with.")
+	// read it after a DNS rebinding attack. The host check therefore answers
+	// with it as JSON itself. It never reaches the error page, which names
+	// gpsu.
+	misdirected = errorBody{Error: "This address isn't served here. Use the address this site was set up with."}
 )
 
 // New builds the API's routes and middleware.
@@ -382,9 +385,12 @@ func (s *App) Shutdown() error {
 	return nil
 }
 
-// handleError answers a failed request with a JSON error. A *fiber.Error
-// shows its message. Anything else is logged and shown only as an internal
-// error. That way failures never leak detail to clients.
+// handleError answers a failed request. A browser that shows the answer as
+// a page gets a page that says what went wrong and offers a way on. htmx
+// puts that page in place of the whole page. The API and scripts get a JSON
+// error instead. A *fiber.Error shows its message there. Anything else is
+// logged and shown only as an internal error. That way failures never leak
+// detail to clients.
 //
 // Parameters:
 //   - c: the request.
@@ -402,7 +408,15 @@ func (s *App) handleError(c fiber.Ctx, err error) error {
 			keyRequestID, requestid.FromContext(c), keyError, err)
 	}
 
-	return c.Status(code).JSON(errorBody{Error: message})
+	// Routes match without regard to case, so the API's prefix does too.
+	path := c.Path()
+	api := len(path) >= len(rest.Prefix) && strings.EqualFold(path[:len(rest.Prefix)], rest.Prefix)
+
+	if api || !browser.WantsPage(c) {
+		return c.Status(code).JSON(errorBody{Error: message})
+	}
+
+	return browser.ShowNotice(c, code, browser.PageOf(code, err))
 }
 
 // logPanic logs a recovered panic with its stack.
@@ -444,7 +458,9 @@ func (s *App) routes() {
 		helmet.New(helmet.Config{ContentSecurityPolicy: contentSecurityPolicy, ReferrerPolicy: referrerPolicy}),
 		hostauthorization.New(hostauthorization.Config{
 			AllowedHosts: []string{s.deps.PublicURL.Host},
-			ErrorHandler: func(fiber.Ctx, error) error { return errMisdirected },
+			ErrorHandler: func(c fiber.Ctx, _ error) error {
+				return c.Status(fiber.StatusMisdirectedRequest).JSON(misdirected)
+			},
 		}),
 		s.siteThemes,
 	)

@@ -20,8 +20,10 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
@@ -46,7 +48,12 @@ const (
 const confirmDelete = "\x00delete"
 
 // errBadDraft refuses a draft the form did not send intact.
-var errBadDraft = fiber.NewError(fiber.StatusBadRequest, "the dashboard being edited was not sent intact")
+var errBadDraft = browser.Refuse(fiber.StatusBadRequest, "the dashboard being edited was not sent intact",
+	layout.NoticePage{
+		Title:   "Your changes didn't arrive intact",
+		Message: "gpsu didn't save the dashboard. Reload it and make the changes again.",
+		Link:    "", LinkLabel: "Reload the dashboard",
+	})
 
 // create opens a new dashboard for editing. Nothing is stored until it is
 // saved. Leaving the editor then leaves no dashboard behind.

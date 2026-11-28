@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // Exported is one event as an export writes it.
@@ -41,7 +44,10 @@ type Exported struct {
 const maxExport = 10000
 
 // errBadFormat refuses an export format other than CSV or JSON.
-var errBadFormat = fiber.NewError(fiber.StatusBadRequest, "format must be csv or json")
+var errBadFormat = browser.Refuse(fiber.StatusBadRequest, "format must be csv or json", layout.NoticePage{
+	Title: "That export format isn't offered", Message: "Export the audit log as CSV or JSON.",
+	Link: "/audit", LinkLabel: "Go to the audit log",
+})
 
 // export downloads the filtered events as CSV or JSON. The newest come first.
 //

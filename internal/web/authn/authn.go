@@ -252,14 +252,18 @@ type Deps struct {
 // Authn authenticates requests. A browser is known by its session. A script
 // is known by its bearer token.
 type Authn struct {
+	// deps are what it needs.
+	deps Deps
+
 	// sessions is the session middleware.
 	sessions fiber.Handler
 
 	// forgery is the CSRF middleware.
 	forgery fiber.Handler
 
-	// deps are what it needs.
-	deps Deps
+	// origin is gpsu's public URL without a path, such as
+	// "https://gpsu.example". Forms come only from it.
+	origin string
 }
 
 // Cookie and header names.
@@ -310,18 +314,23 @@ func New(deps Deps) *Authn {
 		AbsoluteTimeout: signin.MaxSessionLength,
 	})
 
-	forgery := csrf.New(csrf.Config{
+	signIn := &Authn{
+		sessions: sessions, forgery: nil, origin: deps.PublicURL.Scheme + "://" + deps.PublicURL.Host, deps: deps,
+	}
+
+	signIn.forgery = csrf.New(csrf.Config{
 		Session:        sessionStore,
 		Next:           hasBearer,
 		Extractor:      extractors.Chain(extractors.FromHeader(csrfHeader), extractors.FromForm(ui.CSRFField)),
 		CookieSecure:   secure,
 		CookieHTTPOnly: true,
 		CookieSameSite: fiber.CookieSameSiteLaxMode,
-		TrustedOrigins: []string{deps.PublicURL.Scheme + "://" + deps.PublicURL.Host},
+		TrustedOrigins: []string{signIn.origin},
 		IdleTimeout:    signin.MaxIdleTimeout,
+		ErrorHandler:   signIn.refuseForgery,
 	})
 
-	return &Authn{sessions: sessions, forgery: forgery, deps: deps}
+	return signIn
 }
 
 // Forgery returns the CSRF middleware. It refuses a browser's change without
@@ -348,7 +357,10 @@ func (s *Authn) Register(router fiber.Router) {
 	router.Get("/cli", s.cli)
 	router.Use(refuseBearer, s.sessions, s.forgery)
 
-	limited := limiter.New(limiter.Config{Max: signInLimit, Expiration: signInWindow})
+	limited := limiter.New(limiter.Config{
+		Max: signInLimit, Expiration: signInWindow,
+		LimitReached: tooManySignIns,
+	})
 
 	if s.deps.Local != nil {
 		router.Get("/login", s.signInPage)
@@ -413,4 +425,22 @@ func (*Authn) now() time.Time {
 //   - bool: true with a provider.
 func (s *Authn) providerSet() bool {
 	return s.deps.Auth != nil && s.deps.Auth.Enabled()
+}
+
+// tooManySignIns refuses a client over the sign-in limit. A refused form
+// leads back to its page. The only limited page load is the identity
+// provider's callback. Its address holds a code that was already used, so
+// its page leads to sign in instead.
+//
+// Parameters:
+//   - c: the request.
+//
+// Returns:
+//   - error: a [browser.Error] with status 429.
+func tooManySignIns(c fiber.Ctx) error {
+	if c.Method() == fiber.MethodGet {
+		return errTooManyCallbacks
+	}
+
+	return errTooManySignIns
 }
