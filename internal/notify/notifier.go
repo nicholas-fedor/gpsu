@@ -48,14 +48,27 @@ type Notifier struct {
 	// dropped counts events dropped because a queue was full.
 	dropped atomic.Int64
 
-	// retryAfter is how long a failed send waits before its one retry.
-	retryAfter time.Duration
+	// retry is how a failed send is tried again.
+	retry backoff
 
 	// mu guards launch, workers, policy, and stopped.
 	mu sync.Mutex
 
 	// stopped reports that Run is ending. No worker may start then.
 	stopped bool
+}
+
+// backoff is how a failed send is tried again. Each wait doubles the one
+// before, up to the longest.
+type backoff struct {
+	// first is the wait before the first retry.
+	first time.Duration
+
+	// longest caps each wait.
+	longest time.Duration
+
+	// within is how long after its first try a send is still tried again.
+	within time.Duration
 }
 
 // worker sends to one target.
@@ -91,9 +104,23 @@ const (
 	// burst, a target gets at most 20 events an hour once a burst is spent.
 	refill = 3 * time.Minute
 
-	// defaultRetryAfter is how long a failed send waits before its one
-	// retry.
-	defaultRetryAfter = 5 * time.Second
+	// retryFirst is the wait before a failed send's first retry.
+	retryFirst = 5 * time.Second
+
+	// retryLongest caps the wait between retries.
+	retryLongest = 5 * time.Minute
+
+	// retryGrowth is how many times longer each wait between retries is
+	// than the one before.
+	retryGrowth = 2
+
+	// retryWithin is how long a failed send is tried again. An outage of the
+	// network that gpsu shares with a target can last that long.
+	retryWithin = time.Hour
+
+	// lateAfter is how long after it happened an event's message says when
+	// it happened.
+	lateAfter = time.Minute
 
 	// flushTimeout bounds sending what is queued when gpsu stops.
 	flushTimeout = 5 * time.Second
@@ -120,7 +147,8 @@ func New(targets []Target, policy Policy, log Logger, history History) (*Notifie
 	notifier := &Notifier{
 		log: log, launch: nil, history: newHistorian(history, log), workers: map[string]*worker{}, policy: policy,
 		running: sync.WaitGroup{},
-		dropped: atomic.Int64{}, retryAfter: defaultRetryAfter, mu: sync.Mutex{}, stopped: false,
+		dropped: atomic.Int64{}, retry: backoff{first: retryFirst, longest: retryLongest, within: retryWithin},
+		mu: sync.Mutex{}, stopped: false,
 	}
 
 	err := notifier.Set(targets, policy)
@@ -317,12 +345,15 @@ func (n *Notifier) Set(targets []Target, policy Policy) error {
 	return nil
 }
 
-// deliver sends one event within the target's rate limit. It retries once.
-// An event the rate limit holds back is counted. The next one sent says how
-// many were held.
+// deliver sends one event within the target's rate limit. An event the rate
+// limit holds back is counted. The next one sent says how many were held. A
+// failed send is tried again 5 s later, then after twice the wait before, up
+// to 5 minutes apart, for up to an hour. The events behind it wait, so a
+// target receives them in order. A message sent a minute or more after its
+// event says how long ago that happened.
 //
 // Parameters:
-//   - stopping: ends when the worker stops. That skips the retry.
+//   - stopping: ends when the worker stops. That ends the retries.
 //   - sending: bounds the send. A send already under way finishes even as
 //     the worker stops.
 //   - target: the target's worker.
@@ -345,18 +376,16 @@ func (n *Notifier) deliver(stopping, sending context.Context, target *worker, ev
 	}
 
 	err := target.sender.send(sending, event)
-	if err != nil && stopping.Err() == nil {
-		select {
-		case <-time.After(n.retryAfter):
-			err = target.sender.send(sending, event)
-		case <-stopping.Done():
-		}
+	if err != nil {
+		n.log.Warn(sending, "Sending a notification failed", keyTarget, name, keyError, err)
+
+		err = n.resend(stopping, sending, target.sender, event, err)
 	}
 
 	n.history.outcome(event.id, outcomeOf(name, err))
 
 	if err != nil {
-		n.log.Warn(sending, "Sending a notification failed", keyTarget, name, keyError, err)
+		n.log.Warn(sending, "A notification was not sent", keyTarget, name, keyError, err)
 	}
 }
 
@@ -383,6 +412,41 @@ func (n *Notifier) flush(ctx context.Context, target *worker, first *Event) {
 			return
 		}
 	}
+}
+
+// resend tries a failed send again on the notifier's schedule. It stops once
+// the send works, the schedule runs out, or the worker stops. A try a minute
+// or more after the event happened says how long ago that was.
+//
+// Parameters:
+//   - stopping: ends when the worker stops. That ends the retries.
+//   - sending: bounds each send.
+//   - sender: sends to the target.
+//   - event: the event.
+//   - err: the first send's failure.
+//
+// Returns:
+//   - error: the last try's failure, or nil once the event is sent.
+func (n *Notifier) resend(stopping, sending context.Context, sender *sender, event *Event, err error) error {
+	message, started := event.Message, time.Now()
+
+	for wait := n.retry.first; err != nil && time.Since(started)+wait <= n.retry.within; {
+		select {
+		case <-time.After(wait):
+		case <-stopping.Done():
+			return err
+		}
+
+		event.Message = message
+		if late := time.Since(event.Time); !event.Time.IsZero() && late >= lateAfter {
+			event.Message += "\n\nThis happened " + span(late) + " ago. gpsu could not send it sooner."
+		}
+
+		err = sender.send(sending, event)
+		wait = min(retryGrowth*wait, n.retry.longest)
+	}
+
+	return err
 }
 
 // serve sends one target's events until ctx ends. It then flushes its queue.

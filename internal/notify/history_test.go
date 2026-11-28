@@ -42,7 +42,7 @@ func recorded(t *testing.T, minimum Severity, setup func(*fakeGotify), queue fun
 	notifier, err := New([]Target{target}, testPolicy, log, memory)
 	require.NoError(t, err)
 
-	notifier.retryAfter = time.Millisecond
+	notifier.retry = shortRetry
 
 	queue(notifier)
 

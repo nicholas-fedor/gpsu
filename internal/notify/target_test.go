@@ -48,6 +48,10 @@ type fakeGotify struct {
 	// status is the code that answers every post when it is set.
 	status int
 
+	// failing is how many posts fail with 503 Service Unavailable before
+	// posts work again.
+	failing int
+
 	// mu guards the fields above.
 	mu sync.Mutex
 }
@@ -63,6 +67,13 @@ func (f *fakeGotify) ServeHTTP(writer http.ResponseWriter, request *http.Request
 
 	if f.status != 0 {
 		writer.WriteHeader(f.status)
+
+		return
+	}
+
+	if f.failing > 0 {
+		f.failing--
+		writer.WriteHeader(http.StatusServiceUnavailable)
 
 		return
 	}

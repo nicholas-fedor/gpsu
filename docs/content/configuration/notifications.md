@@ -128,6 +128,8 @@ gpsu never follows a redirect. These rules keep a target from reaching gpsu's ow
 | Queue | Each target has its own queue. A slow or broken target delays no other. |
 | Burst | A target sends up to 5 notifications in quick succession. |
 | After a burst | A target sends at most one notification every 3 minutes. The rate limit drops the rest. The next one sent says how many it dropped. |
-| Retry | A failed send is tried once more after 5 seconds. |
+| Retry | A failed send is tried again after 5 seconds. Each later wait doubles, up to 5 minutes. gpsu keeps trying for an hour. |
+| Order | Notifications behind a failed send wait for it. A target receives them in the order they happened. |
+| Late | A notification sent a minute or more after it happened says how long ago that was. |
 
 Notifications never slow fan control.
