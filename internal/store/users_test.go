@@ -54,7 +54,7 @@ func TestSeeUser(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			start := time.UnixMilli(1_000_000)
+			start := time.UnixMilli(clockMs + 1_000_000)
 
 			user, created, err := store.SeeUser(t.Context(),
 				Sighting{Subject: "u", Name: "Nick", Email: "n@example.com", GroupRole: "viewer"}, start)
@@ -103,7 +103,7 @@ func TestChangeUser(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "group-admin", "admin", now)
 			see(t, store, "viewer", "viewer", now)
 
@@ -167,7 +167,7 @@ func TestSignOutEverywhere(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			see(t, store, "u", "viewer", now)
 			require.NoError(t, store.CreateLogin(t.Context(), browserLogin("l1", "u", now)))
 
@@ -196,7 +196,7 @@ func TestSignOutProviderUsers(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-			now := time.UnixMilli(5_000_000)
+			now := time.UnixMilli(clockMs + 5_000_000)
 
 			see(t, store, "oidc-user", "viewer", now)
 			addLocal(t, store, "nick", "admin")

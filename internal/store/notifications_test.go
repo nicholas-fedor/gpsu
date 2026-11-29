@@ -25,7 +25,7 @@ func TestNotificationTargets(t *testing.T) {
 			ctx := t.Context()
 
 			phone := NotificationTarget{
-				Updated: time.UnixMilli(1000), ID: "id-phone", Name: "phone", Display: "gotify://gotify.lan",
+				Updated: time.UnixMilli(clockMs + 1000), ID: "id-phone", Name: "phone", Display: "gotify://gotify.lan",
 				KeyID: "k1", UpdatedBy: "sam", SealedURL: []byte{1, 2, 3}, MinSeverity: 2, Enabled: true,
 			}
 			team := phone
@@ -70,13 +70,13 @@ func TestNotificationHistory(t *testing.T) {
 
 			for i := range 3 {
 				require.NoError(t, store.SaveNotification(ctx, &NotificationRecord{
-					Time: time.UnixMilli(int64(1000 * (i + 1))), ID: string(rune('a' + i)), Server: "r730xd",
+					Time: time.UnixMilli(clockMs + int64(1000*(i+1))), ID: string(rune('a' + i)), Server: "r730xd",
 					Title: "t", Deliveries: `[]`, Severity: 2,
 				}))
 			}
 
 			require.NoError(t, store.SaveNotification(ctx, &NotificationRecord{
-				Time: time.UnixMilli(1000), ID: "a", Server: "r730xd", Title: "t",
+				Time: time.UnixMilli(clockMs + 1000), ID: "a", Server: "r730xd", Title: "t",
 				Deliveries: `[{"target":"phone","outcome":"sent"}]`, Severity: 2,
 			}))
 
@@ -89,7 +89,7 @@ func TestNotificationHistory(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, records, 1)
 			assert.JSONEq(t, `[{"target":"phone","outcome":"sent"}]`, records[0].Deliveries)
-			assert.Equal(t, time.UnixMilli(1000), records[0].Time)
+			assert.Equal(t, time.UnixMilli(clockMs+1000), records[0].Time)
 		})
 	}
 }

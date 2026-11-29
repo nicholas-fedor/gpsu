@@ -21,7 +21,7 @@ func TestSessions(t *testing.T) {
 			t.Parallel()
 
 			sessions := NewSessions(storeOf(t, database))
-			now := time.UnixMilli(1_000_000)
+			now := time.UnixMilli(clockMs + 1_000_000)
 			sessions.now = func() time.Time { return now }
 
 			value, err := sessions.Get("missing")

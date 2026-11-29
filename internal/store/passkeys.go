@@ -254,8 +254,12 @@ func (s *Store) RenamePasskey(ctx context.Context, subject string, id []byte, na
 // Returns:
 //   - error: a failed statement.
 func (s *Store) ResealPasskey(ctx context.Context, id []byte, keyID string, sealed []byte, used time.Time) error {
+	// PostgreSQL types a parameter compared with an integer literal as an
+	// integer of 32 bits (PostgreSQL 18, section 10.2, step 2.a). A sign-in
+	// time in milliseconds needs 64 bits. The cast gives $4 that type.
 	err := s.exec(ctx, s.db, `UPDATE passkeys SET key_id = $2, sealed_credential = $3,
-		last_used_ms = CASE WHEN $4 > 0 THEN $4 ELSE last_used_ms END WHERE id = $1`,
+		last_used_ms = CASE WHEN CAST($4 AS BIGINT) > 0 THEN CAST($4 AS BIGINT) ELSE last_used_ms END
+		WHERE id = $1`,
 		id, keyID, sealed, unixMilliOrZero(used))
 	if err != nil {
 		return fmt.Errorf("store: reseal passkey: %w", err)
