@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/gofiber/utils/v2 to v2.6.6 by @renovate[bot] in [#15](https://github.com/nicholas-fedor/gpsu/pull/15)
 - **deps:** Update module github.com/valyala/fasthttp to v1.81.0 by @renovate[bot] in [#35](https://github.com/nicholas-fedor/gpsu/pull/35)
 
 ## [0.1.2] - 2026-11-29
