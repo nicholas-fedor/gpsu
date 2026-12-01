@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update dependency hugo to v0.171.0 by @renovate[bot] in [#62](https://github.com/nicholas-fedor/gpsu/pull/62)
+- **deps:** Update module github.com/ncruces/go-strftime to v1.2.0 by @renovate[bot] in [#66](https://github.com/nicholas-fedor/gpsu/pull/66)
+- **deps:** Update module github.com/golang-jwt/jwt/v5 to v5.4.0 by @renovate[bot] in [#65](https://github.com/nicholas-fedor/gpsu/pull/65)
+- **deps:** Update dependency gohugoio/hugo to v0.171.0 by @renovate[bot] in [#61](https://github.com/nicholas-fedor/gpsu/pull/61)
+- **deps:** Update module github.com/gofiber/schema to v1.11.1 by @renovate[bot] in [#29](https://github.com/nicholas-fedor/gpsu/pull/29)
 - **deps:** Update module github.com/gofiber/utils/v2 to v2.6.6 by @renovate[bot] in [#15](https://github.com/nicholas-fedor/gpsu/pull/15)
 - **deps:** Update module github.com/valyala/fasthttp to v1.81.0 by @renovate[bot] in [#35](https://github.com/nicholas-fedor/gpsu/pull/35)
 
