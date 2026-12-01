@@ -42,7 +42,7 @@ require (
 	github.com/go-webauthn/x v0.4.1 // indirect
 	github.com/gofiber/schema v1.10.2 // indirect
 	github.com/gofiber/utils/v2 v2.6.6 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	// v1.5.3 masks client frames with math/rand (GO-2026-6278). No release has the fix yet.
