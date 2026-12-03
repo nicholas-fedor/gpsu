@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update step-security/harden-runner action to v2.24.0 by @renovate[bot] in [#69](https://github.com/nicholas-fedor/gpsu/pull/69)
 - **deps:** Update module modernc.org/sqlite to v1.64.0 by @renovate[bot] in [#47](https://github.com/nicholas-fedor/gpsu/pull/47)
 - **deps:** Update dependency hugo to v0.171.0 by @renovate[bot] in [#62](https://github.com/nicholas-fedor/gpsu/pull/62)
 - **deps:** Update module github.com/ncruces/go-strftime to v1.2.0 by @renovate[bot] in [#66](https://github.com/nicholas-fedor/gpsu/pull/66)
