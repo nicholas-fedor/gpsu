@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update alpine:3.25.0 docker digest to 6944791 by @renovate[bot] in [#75](https://github.com/nicholas-fedor/gpsu/pull/75)
 - **deps:** Update alpine docker tag to v3.25.0 by @renovate[bot] in [#72](https://github.com/nicholas-fedor/gpsu/pull/72)
 - **deps:** Update module github.com/coreos/go-oidc/v3 to v3.22.0 by @renovate[bot] in [#71](https://github.com/nicholas-fedor/gpsu/pull/71)
 - **deps:** Update step-security/harden-runner action to v2.24.0 by @renovate[bot] in [#69](https://github.com/nicholas-fedor/gpsu/pull/69)
