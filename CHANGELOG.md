@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module modernc.org/libc to v1.83.0 by @renovate[bot] in [#45](https://github.com/nicholas-fedor/gpsu/pull/45)
 - **deps:** Update alpine:3.25.0 docker digest to 6944791 by @renovate[bot] in [#75](https://github.com/nicholas-fedor/gpsu/pull/75)
 - **deps:** Update alpine docker tag to v3.25.0 by @renovate[bot] in [#72](https://github.com/nicholas-fedor/gpsu/pull/72)
 - **deps:** Update module github.com/coreos/go-oidc/v3 to v3.22.0 by @renovate[bot] in [#71](https://github.com/nicholas-fedor/gpsu/pull/71)
