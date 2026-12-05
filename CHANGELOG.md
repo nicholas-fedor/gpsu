@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module golang.org/x/crypto to v0.60.0 by @renovate[bot] in [#36](https://github.com/nicholas-fedor/gpsu/pull/36)
 - **deps:** Update module modernc.org/libc to v1.83.0 by @renovate[bot] in [#45](https://github.com/nicholas-fedor/gpsu/pull/45)
 - **deps:** Update alpine:3.25.0 docker digest to 6944791 by @renovate[bot] in [#75](https://github.com/nicholas-fedor/gpsu/pull/75)
 - **deps:** Update alpine docker tag to v3.25.0 by @renovate[bot] in [#72](https://github.com/nicholas-fedor/gpsu/pull/72)
