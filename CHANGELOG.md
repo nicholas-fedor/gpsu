@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/dkorunic/betteralign to v0.16.2 by @renovate[bot] in [#83](https://github.com/nicholas-fedor/gpsu/pull/83)
 - **deps:** Update dependency gohugoio/hugo to v0.171.2 by @renovate[bot] in [#82](https://github.com/nicholas-fedor/gpsu/pull/82)
 - **deps:** Update dependency gohugoio/hugo to v0.171.1 by @renovate[bot] in [#79](https://github.com/nicholas-fedor/gpsu/pull/79)
 - **deps:** Update module golang.org/x/crypto to v0.60.0 by @renovate[bot] in [#36](https://github.com/nicholas-fedor/gpsu/pull/36)
