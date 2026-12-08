@@ -62,7 +62,7 @@ jobs:
 
       - name: Install betteralign
         env:
-          BETTERALIGN_VERSION: v0.16.1
+          BETTERALIGN_VERSION: v0.16.2
         run: go install "github.com/dkorunic/betteralign/cmd/betteralign@${BETTERALIGN_VERSION}"
 
       - name: Run golangci-lint
