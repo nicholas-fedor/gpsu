@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update go module directive to v1.27.5 by @renovate[bot] in [#89](https://github.com/nicholas-fedor/gpsu/pull/89)
 - **deps:** Update grafana/grafana docker tag to v13.4.0 by @renovate[bot] in [#87](https://github.com/nicholas-fedor/gpsu/pull/87)
 - **deps:** Update module github.com/dkorunic/betteralign to v0.16.2 by @renovate[bot] in [#83](https://github.com/nicholas-fedor/gpsu/pull/83)
 - **deps:** Update dependency gohugoio/hugo to v0.171.2 by @renovate[bot] in [#82](https://github.com/nicholas-fedor/gpsu/pull/82)
