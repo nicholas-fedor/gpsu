@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/gofiber/schema to v1.11.2 by @renovate[bot] in [#93](https://github.com/nicholas-fedor/gpsu/pull/93)
 - **deps:** Update go module directive to v1.27.5 in the docs site by @renovate[bot] in [#90](https://github.com/nicholas-fedor/gpsu/pull/90)
 - **deps:** Update go module directive to v1.27.5 by @renovate[bot] in [#89](https://github.com/nicholas-fedor/gpsu/pull/89)
 - **deps:** Update grafana/grafana docker tag to v13.4.0 by @renovate[bot] in [#87](https://github.com/nicholas-fedor/gpsu/pull/87)
