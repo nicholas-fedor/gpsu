@@ -1,6 +1,6 @@
 module github.com/nicholas-fedor/gpsu
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/a-h/templ v0.3.1118
