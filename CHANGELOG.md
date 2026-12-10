@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update github/codeql-action action to v4.39.6 by @renovate[bot] in [#97](https://github.com/nicholas-fedor/gpsu/pull/97)
 - **deps:** Update module github.com/gofiber/schema to v1.11.2 by @renovate[bot] in [#93](https://github.com/nicholas-fedor/gpsu/pull/93)
 - **deps:** Update go module directive to v1.27.5 in the docs site by @renovate[bot] in [#90](https://github.com/nicholas-fedor/gpsu/pull/90)
 - **deps:** Update go module directive to v1.27.5 by @renovate[bot] in [#89](https://github.com/nicholas-fedor/gpsu/pull/89)
