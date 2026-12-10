@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module golang.org/x/net to v0.65.0 by @renovate[bot] in [#96](https://github.com/nicholas-fedor/gpsu/pull/96)
+- **deps:** Update dependency gohugoio/hugo to v0.172.0 by @renovate[bot] in [#94](https://github.com/nicholas-fedor/gpsu/pull/94)
+- **deps:** Update module github.com/valyala/fasthttp to v1.82.0 by @renovate[bot] in [#88](https://github.com/nicholas-fedor/gpsu/pull/88)
+- **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.26.0 by @renovate[bot] in [#85](https://github.com/nicholas-fedor/gpsu/pull/85)
+- **deps:** Update dependency hugo to v0.172.0 by @renovate[bot] in [#80](https://github.com/nicholas-fedor/gpsu/pull/80)
 - **deps:** Update github/codeql-action action to v4.39.6 by @renovate[bot] in [#97](https://github.com/nicholas-fedor/gpsu/pull/97)
 - **deps:** Update module github.com/gofiber/schema to v1.11.2 by @renovate[bot] in [#93](https://github.com/nicholas-fedor/gpsu/pull/93)
 - **deps:** Update go module directive to v1.27.5 in the docs site by @renovate[bot] in [#90](https://github.com/nicholas-fedor/gpsu/pull/90)
