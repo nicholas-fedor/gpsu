@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/ncruces/go-strftime to v1.2.1 by @renovate[bot] in [#107](https://github.com/nicholas-fedor/gpsu/pull/107)
 - **deps:** Update grafana/alloy docker tag to v1.22.1 by @renovate[bot] in [#100](https://github.com/nicholas-fedor/gpsu/pull/100)
 - **deps:** Update module golang.org/x/net to v0.65.0 by @renovate[bot] in [#96](https://github.com/nicholas-fedor/gpsu/pull/96)
 - **deps:** Update dependency gohugoio/hugo to v0.172.0 by @renovate[bot] in [#94](https://github.com/nicholas-fedor/gpsu/pull/94)
