@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update prom/prometheus docker tag to v3.17.0 by @renovate[bot] in [#111](https://github.com/nicholas-fedor/gpsu/pull/111)
 - **deps:** Update module golang.org/x/tools to v0.54.0 by @renovate[bot] in [#108](https://github.com/nicholas-fedor/gpsu/pull/108)
 - **deps:** Update module modernc.org/memory to v1.13.2 by @renovate[bot] in [#110](https://github.com/nicholas-fedor/gpsu/pull/110)
 - **deps:** Update dependency gohugoio/hugo to v0.172.1 by @renovate[bot] in [#112](https://github.com/nicholas-fedor/gpsu/pull/112)
