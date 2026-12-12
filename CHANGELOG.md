@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module modernc.org/memory to v1.13.2 by @renovate[bot] in [#110](https://github.com/nicholas-fedor/gpsu/pull/110)
 - **deps:** Update dependency gohugoio/hugo to v0.172.1 by @renovate[bot] in [#112](https://github.com/nicholas-fedor/gpsu/pull/112)
 - **deps:** Update module modernc.org/libc to v1.83.1 by @renovate[bot] in [#104](https://github.com/nicholas-fedor/gpsu/pull/104)
 - **deps:** Update module github.com/ncruces/go-strftime to v1.2.1 by @renovate[bot] in [#107](https://github.com/nicholas-fedor/gpsu/pull/107)
