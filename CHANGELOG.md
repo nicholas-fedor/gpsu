@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update dependency gohugoio/hugo to v0.172.3 by @renovate[bot] in [#123](https://github.com/nicholas-fedor/gpsu/pull/123)
 - **deps:** Update module modernc.org/libc to v1.83.2 by @renovate[bot] in [#120](https://github.com/nicholas-fedor/gpsu/pull/120)
 - **deps:** Update dependency gohugoio/hugo to v0.172.2 by @renovate[bot] in [#119](https://github.com/nicholas-fedor/gpsu/pull/119)
 - **deps:** Update prom/prometheus docker tag to v3.17.0 by @renovate[bot] in [#111](https://github.com/nicholas-fedor/gpsu/pull/111)
