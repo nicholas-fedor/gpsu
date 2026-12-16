@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/dkorunic/betteralign to v0.16.3 by @renovate[bot] in [#124](https://github.com/nicholas-fedor/gpsu/pull/124)
 - **deps:** Update github/codeql-action action to v4.39.7 by @renovate[bot] in [#125](https://github.com/nicholas-fedor/gpsu/pull/125)
 - **deps:** Update dependency gohugoio/hugo to v0.172.3 by @renovate[bot] in [#123](https://github.com/nicholas-fedor/gpsu/pull/123)
 - **deps:** Update module modernc.org/libc to v1.83.2 by @renovate[bot] in [#120](https://github.com/nicholas-fedor/gpsu/pull/120)
