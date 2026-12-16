@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module golang.org/x/crypto to v0.62.0 by @renovate[bot] in [#102](https://github.com/nicholas-fedor/gpsu/pull/102)
+- **deps:** Update module github.com/stretchr/objx to v0.9.0 by @renovate[bot] in [#141](https://github.com/nicholas-fedor/gpsu/pull/141)
+- **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.27.0 by @renovate[bot] in [#139](https://github.com/nicholas-fedor/gpsu/pull/139)
+- **deps:** Update module github.com/gofiber/schema to v1.11.3 by @renovate[bot] in [#135](https://github.com/nicholas-fedor/gpsu/pull/135)
 - **deps:** Update alpine docker tag to v3.25.1 by @renovate[bot] in [#134](https://github.com/nicholas-fedor/gpsu/pull/134)
 - **deps:** Update module github.com/klauspost/compress to v1.21.0 by @renovate[bot] in [#133](https://github.com/nicholas-fedor/gpsu/pull/133)
 - **deps:** Update module github.com/gofiber/fiber/v3 to v3.8.0 by @renovate[bot] in [#132](https://github.com/nicholas-fedor/gpsu/pull/132)
