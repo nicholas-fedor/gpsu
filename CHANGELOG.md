@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/klauspost/compress to v1.21.0 by @renovate[bot] in [#133](https://github.com/nicholas-fedor/gpsu/pull/133)
+- **deps:** Update module github.com/gofiber/fiber/v3 to v3.8.0 by @renovate[bot] in [#132](https://github.com/nicholas-fedor/gpsu/pull/132)
+- **deps:** Update grafana/alloy docker tag to v1.23.0 by @renovate[bot] in [#130](https://github.com/nicholas-fedor/gpsu/pull/130)
+- **deps:** Update peter-evans/create-pull-request action to v8.1.4 by @renovate[bot] in [#129](https://github.com/nicholas-fedor/gpsu/pull/129)
 - **deps:** Update nicholas-fedor/govulncheck-action action to v1.1.3 by @renovate[bot] in [#127](https://github.com/nicholas-fedor/gpsu/pull/127)
 - **deps:** Update module github.com/dkorunic/betteralign to v0.16.3 by @renovate[bot] in [#124](https://github.com/nicholas-fedor/gpsu/pull/124)
 - **deps:** Update github/codeql-action action to v4.39.7 by @renovate[bot] in [#125](https://github.com/nicholas-fedor/gpsu/pull/125)
