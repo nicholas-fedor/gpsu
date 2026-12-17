@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/boombuler/barcode to v1.2.0 by @renovate[bot] in [#138](https://github.com/nicholas-fedor/gpsu/pull/138)
 - **deps:** Update module golang.org/x/crypto to v0.62.0 by @renovate[bot] in [#102](https://github.com/nicholas-fedor/gpsu/pull/102)
 - **deps:** Update module github.com/stretchr/objx to v0.9.0 by @renovate[bot] in [#141](https://github.com/nicholas-fedor/gpsu/pull/141)
 - **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.27.0 by @renovate[bot] in [#139](https://github.com/nicholas-fedor/gpsu/pull/139)
