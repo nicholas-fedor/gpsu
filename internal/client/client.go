@@ -12,6 +12,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/secret"
@@ -85,6 +87,11 @@ var (
 
 	// ErrRefused reports any other request the server refused.
 	ErrRefused = errors.New("client: the server refused the request")
+
+	// ErrPath reports a path with a part that is empty, "." or "..". Joining
+	// it to the server's URL would drop that part and ask for a different
+	// path. The request is never sent.
+	ErrPath = errors.New(`client: a part of the path is empty, "." or ".."`)
 )
 
 // New returns a client.
@@ -109,12 +116,13 @@ func New(cfg Config, httpClient *http.Client) *Client {
 // Parameters:
 //   - ctx: cancellation.
 //   - method: the HTTP method.
-//   - path: the path under /api/v1 such as "/servers".
+//   - path: the path under /api/v1 such as "/servers". Each name in it is
+//     escaped.
 //   - body: the JSON request body, or nil for none.
 //   - into: where the response decodes, or nil to discard it.
 //
 // Returns:
-//   - error: [ErrUnreachable], [ErrUnauthorized], [ErrForbidden],
+//   - error: [ErrPath], [ErrUnreachable], [ErrUnauthorized], [ErrForbidden],
 //     [ErrNotFound], or [ErrRefused]. A token that cannot be had wraps
 //     [ErrUnauthorized].
 func (c *Client) Do(ctx context.Context, method, path string, body, into any) error {
@@ -178,9 +186,14 @@ func (c *Client) Server() *url.URL {
 //
 // Returns:
 //   - *[http.Request]: the request.
-//   - error: a body that does not encode, or [ErrUnauthorized] for a token
-//     that cannot be had.
+//   - error: [ErrPath], a body that does not encode, or [ErrUnauthorized]
+//     for a token that cannot be had.
 func (c *Client) request(ctx context.Context, method, path string, body any) (*http.Request, error) {
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	if slices.ContainsFunc(parts, func(part string) bool { return part == "" || part == "." || part == ".." }) {
+		return nil, fmt.Errorf("%w: %q", ErrPath, path)
+	}
+
 	var reader io.Reader = http.NoBody
 
 	if body != nil {
