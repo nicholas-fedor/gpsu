@@ -91,7 +91,7 @@ func newFixture(t *testing.T, provider *authtest.Provider, clients []authn.CLICl
 
 	gpsu := http.NewServeMux()
 	gpsu.HandleFunc("GET /auth/cli", func(writer http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(writer).Encode(authn.CLI{Clients: clients})
+		assert.NoError(t, json.NewEncoder(writer).Encode(authn.CLI{Clients: clients}))
 	})
 	gpsu.HandleFunc("GET /api/v1/me", func(writer http.ResponseWriter, request *http.Request) {
 		if !strings.HasPrefix(request.Header.Get("Authorization"), "Bearer ey") {
@@ -100,7 +100,7 @@ func newFixture(t *testing.T, provider *authtest.Provider, clients []authn.CLICl
 			return
 		}
 
-		_ = json.NewEncoder(writer).Encode(rest.Me{User: users.User{Name: "Nick", Role: auth.RoleAdmin}})
+		assert.NoError(t, json.NewEncoder(writer).Encode(rest.Me{User: users.User{Name: "Nick", Role: auth.RoleAdmin}}))
 	})
 
 	store := credentials.NewStore(filepath.Join(t.TempDir(), "credentials.json"))

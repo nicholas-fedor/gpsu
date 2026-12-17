@@ -192,6 +192,7 @@ func (c *Client) request(ctx context.Context, method, path string, body any) (*h
 		reader = bytes.NewReader(data)
 	}
 
+	//nolint:gosec // G125: each caller escapes the names it puts in the path.
 	request, err := http.NewRequestWithContext(ctx, method, c.cfg.Server.JoinPath(apiPath, path).String(), reader)
 	if err != nil {
 		return nil, fmt.Errorf("client: build the request: %w", err)

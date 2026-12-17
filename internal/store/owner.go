@@ -274,10 +274,7 @@ func (s *Store) TransferOwner(ctx context.Context, from, to string, at time.Time
 			return err
 		}
 
-		value, err := json.Marshal(owner{Subject: to})
-		if err != nil {
-			return fmt.Errorf("encode owner: %w", err)
-		}
+		value, _ := json.Marshal(owner{Subject: to})
 
 		return s.exec(ctx, tx, `UPDATE settings SET value = $2, updated_ms = $3, updated_by = $4 WHERE name = $1`,
 			ownerSetting, string(value), at.UnixMilli(), from)
@@ -330,10 +327,7 @@ func (s *Store) claimOwnerIn(ctx context.Context, tx *sql.Tx, subject string, at
 		return err
 	}
 
-	value, err := json.Marshal(owner{Subject: subject}) //nolint:errchkjson // owner only holds a string.
-	if err != nil {
-		return fmt.Errorf("encode owner: %w", err)
-	}
+	value, _ := json.Marshal(owner{Subject: subject})
 
 	result, err := tx.ExecContext(ctx, s.dialect.rebind(`INSERT INTO settings (name, value, updated_ms, updated_by)
 		VALUES ($1, $2, $3, $4) ON CONFLICT (name) DO NOTHING`), ownerSetting, string(value), at.UnixMilli(), subject)
