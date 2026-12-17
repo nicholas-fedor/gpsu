@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **client:** Refuse a path that joining to the server's URL would change by @nicholas-fedor in [#146](https://github.com/nicholas-fedor/gpsu/pull/146)
+
 ### Chores
 
 - **lint:** Update golangci-lint to v2.16.0 by @nicholas-fedor in [#144](https://github.com/nicholas-fedor/gpsu/pull/144)
