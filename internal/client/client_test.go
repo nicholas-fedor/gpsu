@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,6 +70,23 @@ func TestDo(t *testing.T) {
 
 	require.NoError(t, client.Do(t.Context(), http.MethodPut, "/servers/r730xd/override",
 		map[string]string{"kind": "auto"}, nil), "a response nobody reads is not decoded")
+}
+
+// TestDoPath covers a path with a part that joining it to the server's URL
+// would drop. An empty server name or one of ".." gives such a path. The
+// request is never sent.
+func TestDoPath(t *testing.T) {
+	t.Parallel()
+
+	client := serve(t, func(http.ResponseWriter, *http.Request) {
+		assert.Fail(t, "the request was sent")
+	})
+
+	for _, path := range []string{"/servers/../curve", "/servers/./curve", "/servers//curve", "/servers/", ""} {
+		err := client.Do(t.Context(), http.MethodGet, path, nil, nil)
+		require.ErrorIs(t, err, ErrPath, path)
+		assert.Contains(t, err.Error(), strconv.Quote(path))
+	}
 }
 
 // TestDoErrors covers each kind of error response. The API's own words
