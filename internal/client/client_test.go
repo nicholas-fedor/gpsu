@@ -83,7 +83,7 @@ func TestDoErrors(t *testing.T) {
 	} {
 		client := serve(t, func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(code)
-			_ = json.NewEncoder(writer).Encode(map[string]string{"error": "because"})
+			assert.NoError(t, json.NewEncoder(writer).Encode(map[string]string{"error": "because"}))
 		})
 
 		err := client.Do(t.Context(), http.MethodGet, "/servers", nil, nil)
