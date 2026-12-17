@@ -1,0 +1,50 @@
+# Overrides
+
+An override takes a server off its curve for a set time. Set one from the server's page, the [command line](/usage/command-line/#change-who-controls-the-fans), or the [API](/api/#overrides).
+
+| Override | Effect |
+| --- | --- |
+| **Fixed speed** | Holds the fans at one speed |
+| **Hand off to iDRAC** | The iDRAC runs the fans |
+| **Hand off all to iDRAC** | Hands off every server's fans to the iDRAC from the Overview |
+
+- Operators and admins can set overrides.
+- Admins can let viewers hand off to the iDRAC under **Settings › Access**.
+- **Hand off all to iDRAC** lasts for the **Hand off all duration** under **Settings › Defaults**. It's an hour by default.
+
+## Set an override
+
+{{% steps %}}
+
+### Open the server's page
+
+The override panel is on the server's page.
+
+### Pick the kind
+
+Pick **Fixed speed** and enter a **Fan speed (%)**. Or pick **Hand off to iDRAC**.
+
+### Pick a duration
+
+Choose how long it lasts under **For**. The list starts on the default from **Settings › Defaults**.
+
+### Confirm
+
+Choose **Review override**. Then confirm with **Set override**.
+
+{{% /steps %}}
+
+To end an override early, choose **End override** on the server's page.
+
+## Safety still applies
+
+- A fixed speed stays within the server's [hard limits](/configuration/limits/).
+- If a temperature passes its limit, gpsu still runs the fans at the server's maximum speed.
+
+## Expiry and records
+
+- An override lasts through a gpsu restart. It ends when its duration runs out.
+- gpsu sends a notification when an override expires.
+- The audit log records who set or ended each override.
+- **Maximum duration** under **Settings › Defaults** sets the [longest an override may last](/configuration/sign-in/#overrides). It is 24 hours by default.
+
