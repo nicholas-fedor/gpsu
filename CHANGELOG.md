@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **lint:** Update golangci-lint to v2.16.0 by @nicholas-fedor in [#144](https://github.com/nicholas-fedor/gpsu/pull/144)
 - **deps:** Update module github.com/boombuler/barcode to v1.2.0 by @renovate[bot] in [#138](https://github.com/nicholas-fedor/gpsu/pull/138)
 - **deps:** Update module golang.org/x/crypto to v0.62.0 by @renovate[bot] in [#102](https://github.com/nicholas-fedor/gpsu/pull/102)
 - **deps:** Update module github.com/stretchr/objx to v0.9.0 by @renovate[bot] in [#141](https://github.com/nicholas-fedor/gpsu/pull/141)
