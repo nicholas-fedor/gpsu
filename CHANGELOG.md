@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Chores
+
+- **deps:** Update dependency gohugoio/hugo to v0.172.4 by @renovate[bot] in [#148](https://github.com/nicholas-fedor/gpsu/pull/148)
+
+## [0.1.3] - 2026-12-17
+
 ### Fixed
 
 - **client:** Refuse a path that joining to the server's URL would change by @nicholas-fedor in [#146](https://github.com/nicholas-fedor/gpsu/pull/146)
@@ -390,7 +396,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compare Releases
 
-- [unreleased](https://github.com/nicholas-fedor/gpsu/compare/v0.1.2...HEAD)
+- [unreleased](https://github.com/nicholas-fedor/gpsu/compare/v0.1.3...HEAD)
+- [0.1.3](https://github.com/nicholas-fedor/gpsu/compare/v0.1.2...v0.1.3)
 - [0.1.2](https://github.com/nicholas-fedor/gpsu/compare/v0.1.1...v0.1.2)
 - [0.1.1](https://github.com/nicholas-fedor/gpsu/compare/v0.1.0...v0.1.1)
 
