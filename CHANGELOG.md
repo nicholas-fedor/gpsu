@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module modernc.org/libc to v1.83.3 by @renovate[bot] in [#151](https://github.com/nicholas-fedor/gpsu/pull/151)
 - **deps:** Update module github.com/ncruces/go-strftime to v1.2.2 by @renovate[bot] in [#149](https://github.com/nicholas-fedor/gpsu/pull/149)
 - **deps:** Update dependency gohugoio/hugo to v0.172.4 by @renovate[bot] in [#148](https://github.com/nicholas-fedor/gpsu/pull/148)
 
