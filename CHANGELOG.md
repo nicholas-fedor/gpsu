@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/go-viper/mapstructure/v2 to v2.6.0 by @renovate[bot] in [#158](https://github.com/nicholas-fedor/gpsu/pull/158)
 - **deps:** Update golangci/golangci-lint-action action to v10 by @renovate[bot] in [#155](https://github.com/nicholas-fedor/gpsu/pull/155)
 - **deps:** Update step-security/harden-runner action to v2.24.1 by @renovate[bot] in [#152](https://github.com/nicholas-fedor/gpsu/pull/152)
 - **deps:** Update module modernc.org/libc to v1.83.3 by @renovate[bot] in [#151](https://github.com/nicholas-fedor/gpsu/pull/151)
