@@ -69,12 +69,13 @@ type serverState struct {
 	// server, or the zero time while they take each one.
 	stuckSince time.Time
 
-	// autoSince is when the iDRAC took the fans, or the zero time while gpsu
-	// has them.
+	// autoSince is when the iDRAC last confirmed that it took the fans, or the
+	// zero time while gpsu has them.
 	autoSince time.Time
 
-	// override is the override in effect at the last tick that read, or nil.
-	override *control.Override
+	// unsettledSince is when a failed command first left the fans in doubt, or
+	// the zero time once a command reached the iDRAC.
+	unsettledSince time.Time
 
 	// reason is why the last reported handoff or maximum speed began.
 	reason control.Reason
@@ -110,10 +111,6 @@ type serverState struct {
 
 	// stuckSent reports that the stuck fans were reported.
 	stuckSent bool
-
-	// unsettled reports that a failed command may have taken the fans from the
-	// iDRAC.
-	unsettled bool
 }
 
 // How many ticks in a row change a condition.
@@ -171,20 +168,31 @@ func (s *serverState) limitSent() bool {
 	return !s.limitSince.IsZero()
 }
 
-// note keeps what runs the fans after a tick.
+// note keeps what runs the fans after a tick. The iDRAC's time with them
+// starts over once it confirms a handoff that ends a doubt.
 //
 // Parameters:
 //   - sample: the tick's sample.
 func (s *serverState) note(sample *control.Sample) {
+	confirmed := !sample.Unsettled && !s.unsettledSince.IsZero()
+
 	switch {
 	case sample.Mode != control.ModeAuto:
 		s.autoSince = time.Time{}
-	case s.autoSince.IsZero():
+	case s.autoSince.IsZero(), confirmed:
 		s.autoSince = sample.Time
 	default:
 	}
 
-	s.mode, s.percent, s.unsettled = sample.Mode, sample.Percent, sample.Unsettled
+	switch {
+	case !sample.Unsettled:
+		s.unsettledSince = time.Time{}
+	case s.unsettledSince.IsZero():
+		s.unsettledSince = sample.Time
+	default:
+	}
+
+	s.mode, s.percent = sample.Mode, sample.Percent
 }
 
 // onAuto reports whether the iDRAC surely runs the fans.
@@ -192,7 +200,7 @@ func (s *serverState) note(sample *control.Sample) {
 // Returns:
 //   - bool: false when gpsu has them or may have taken them.
 func (s *serverState) onAuto() bool {
-	return s.mode == control.ModeAuto && !s.unsettled
+	return s.mode == control.ModeAuto && s.unsettledSince.IsZero()
 }
 
 // BackupFailed says that a scheduled backup failed.
@@ -269,7 +277,11 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 	state := w.stateOf(server)
 
 	w.ticked(server, state, sample)
-	w.expired(server, state, sample)
+
+	if sample.Expired != nil {
+		w.tell(server, sample.Time, overrideEnded(server, sample))
+	}
+
 	w.readings(server, state, sample)
 	w.limits(server, state, sample)
 
@@ -343,31 +355,6 @@ func (w *Watch) expected() (active, passive []string) {
 	return active, passive
 }
 
-// expired reports an override that ran out. An override cleared early is
-// the user's own act. It is not reported. A failed read shows no override.
-// One that ends during an outage is therefore reported at the next good
-// read.
-//
-// Parameters:
-//   - server: the server's name.
-//   - state: what the watch remembers of it.
-//   - sample: the tick's sample.
-func (w *Watch) expired(server string, state *serverState, sample *control.Sample) {
-	if sample.ReadErr != nil {
-		return
-	}
-
-	ended := state.override
-
-	state.override = sample.Override
-
-	if ended == nil || sample.Override != nil || sample.Time.Before(ended.Expires) {
-		return
-	}
-
-	w.tell(server, sample.Time, overrideEnded(server, ended, sample))
-}
-
 // freed reports stuck fans that took a command. Fans that follow the curve
 // again during an outage are left to the notice that ends the outage.
 //
@@ -377,12 +364,6 @@ func (w *Watch) expired(server string, state *serverState, sample *control.Sampl
 //   - sample: the tick's sample. Its command is in effect.
 func (w *Watch) freed(server string, state *serverState, sample *control.Sample) {
 	if state.stuckSent && (sample.Command.Reason.Protects() || !state.unreadableSent) {
-		// A command for the speed the fans are stuck at isn't always sent. It
-		// then says nothing about whether they are still stuck.
-		if !sample.Sent {
-			return
-		}
-
 		w.tell(server, sample.Time, fansFreed(server, state, sample))
 
 		// The handoff or the maximum speed lasts from when it took effect.

@@ -35,6 +35,9 @@ type session struct {
 	// deaf fails each fan command.
 	deaf bool
 
+	// mute loses the answer to each fan command. The BMC still carries it out.
+	mute bool
+
 	// speedless fails each command that sets a speed. The BMC still takes the
 	// one before it that turns the iDRAC's own control off.
 	speedless bool
@@ -69,6 +72,10 @@ func (s *session) Send(ctx context.Context, request ipmi.Request) (ipmi.Response
 	response, err := s.Server.Send(ctx, request)
 	if err != nil {
 		return response, fmt.Errorf("fake BMC: %w", err)
+	}
+
+	if fans && s.mute {
+		return ipmi.Response{}, fmt.Errorf("command 0x%02x: %w", request.Command, lanplus.ErrTimeout)
 	}
 
 	return response, nil
@@ -132,7 +139,7 @@ func controlled(t *testing.T, maximum float64) (*control.Controller, *session, *
 
 	bmc := &session{
 		Server: fakebmc.New(fakebmc.Config{Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading()}),
-		unread: false, deaf: false, speedless: false,
+		unread: false, deaf: false, mute: false, speedless: false,
 	}
 	sent := &titles{}
 
@@ -354,5 +361,47 @@ func TestWatchHandoffFailsHot(t *testing.T) {
 		tick(t.Context(), controller, 20)
 		assert.False(t, bmc.Fans().Manual, "the iDRAC runs the fans")
 		assert.Equal(t, "warning: r730xd handed off to the iDRAC", (*sent)[len(*sent)-1])
+	})
+}
+
+// TestWatchLostAnswer covers a handoff the BMC carries out without answering
+// while a CPU keeps getting hotter. It uses the real controller. The governor
+// then asks for the maximum again. That speed is the last one confirmed, but
+// the iDRAC has the fans. The fans still count as stuck. The command goes out
+// at once.
+func TestWatchLostAnswer(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, bmc, sent := controlled(t, 80)
+
+		// heat sets both CPUs' temperature.
+		heat := func(temp uint8) {
+			bmc.SetReading(fakebmc.R730xdCPU1, temp, false)
+			bmc.SetReading(fakebmc.R730xdCPU2, temp, false)
+		}
+
+		tick(t.Context(), controller, 1)
+		heat(85)
+
+		// The maximum is sent again after a minute. The handoff below comes
+		// 30 seconds later. The next repeat isn't due for a while then.
+		tick(t.Context(), controller, 9)
+		heat(90)
+
+		bmc.mute = true
+
+		tick(t.Context(), controller, 1)
+		assert.False(t, bmc.Fans().Manual, "the BMC carried out the handoff")
+		assert.Equal(t, titles{
+			"critical: r730xd is too hot", "critical: r730xd is too hot and its fans are stuck at 80%",
+		}, *sent)
+
+		bmc.mute = false
+
+		tick(t.Context(), controller, 1)
+		assert.True(t, bmc.Fans().Manual, "the maximum is sent at once")
+		assert.EqualValues(t, 80, bmc.Fans().Speed)
+		assert.Equal(t, "warning: r730xd's fans are no longer stuck", (*sent)[len(*sent)-1])
 	})
 }

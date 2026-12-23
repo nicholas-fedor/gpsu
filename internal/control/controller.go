@@ -121,6 +121,10 @@ type Sample struct {
 	// Override is the override applied, or nil.
 	Override *Override
 
+	// Expired is the override that ran out since the last tick that read the
+	// sensors, or nil. One cleared before it ran out isn't kept here.
+	Expired *Override
+
 	// Trial is the policy's speed with every running trial applied, or nil
 	// when no trial runs or the policy handed off.
 	Trial *float64
@@ -165,8 +169,9 @@ type Sample struct {
 	// Passive reports a tick that sent nothing by design.
 	Passive bool
 
-	// Unsettled reports that a failed command may have taken the fans from the
-	// iDRAC. Mode is then still [ModeAuto].
+	// Unsettled reports that a failed command may have changed the fans. Mode
+	// and Percent are then the last ones the iDRAC confirmed. It lasts until a
+	// command reaches the iDRAC.
 	Unsettled bool
 
 	// Percent is the manual speed in effect after the tick. It is zero unless
@@ -318,13 +323,12 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-// InEffect reports whether the fans are under the tick's command. A command
-// that failed to send isn't in effect unless it repeats the one before it. A
-// handoff isn't in effect while the tick is [Sample.Unsettled]. In passive
-// mode it says so of the command gpsu would have sent.
+// InEffect reports whether the fans are surely under the tick's command. No
+// command is in effect while the tick is [Sample.Unsettled]. In passive mode
+// it says so of the command gpsu would have sent.
 //
 // Returns:
-//   - bool: true when the mode and the speed in effect are the command's.
+//   - bool: true when the iDRAC confirmed the command's mode and speed.
 func (s *Sample) InEffect() bool {
 	return s.Mode == s.Command.Mode && s.Percent == s.Command.Percent && !s.Unsettled
 }
@@ -478,7 +482,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil, Trial: nil,
-		Ramp: nil, Expected: nil,
+		Ramp: nil, Expected: nil, Expired: nil,
 		Sent: false, Passive: c.cfg.Passive, Unsettled: false, Percent: 0,
 	}
 
@@ -506,9 +510,9 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 		c.trials.apply(&c.cfg, &policy, c.expected.Load(), &sample, decision)
 
-		if override := c.activeOverride(ctx, sample.Time); override != nil {
-			sample.Decision = override.apply(sample.Decision)
-			sample.Override = override
+		sample.Override, sample.Expired = c.activeOverride(ctx, sample.Time)
+		if sample.Override != nil {
+			sample.Decision = sample.Override.apply(sample.Decision)
 		}
 
 		sample.Command = c.governor.Govern(sample.Decision, sample.Time)
@@ -568,22 +572,27 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 //   - now: the tick's time.
 //
 // Returns:
-//   - *Override: the override, or nil for none.
-func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Override {
+//   - active: the override, or nil for none.
+//   - expired: the override this call cleared, or nil for none.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func (c *Controller) activeOverride(ctx context.Context, now time.Time) (active, expired *Override) {
 	override := c.override.Load()
 	if override == nil {
-		return nil
+		return nil, nil
 	}
 
 	if now.Before(override.Expires) {
-		return override
+		return override, nil
 	}
 
-	if c.override.CompareAndSwap(override, nil) {
-		c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
+	if !c.override.CompareAndSwap(override, nil) {
+		return nil, nil
 	}
 
-	return nil
+	c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
+
+	return nil, override
 }
 
 // debugTick records what a tick read and decided. The record helps diagnose

@@ -235,6 +235,46 @@ func TestGovernUnsettled(t *testing.T) {
 	assert.False(t, governor.ReadFailed(start.Add(4*time.Second)).Send)
 }
 
+// TestGovernUnsettledSpeed covers a failed command while gpsu has the fans.
+// The BMC may have carried it out and lost its answer. The confirmed speed is
+// then sent again at once rather than at the next reassertion.
+func TestGovernUnsettledSpeed(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		// failed is the command that fails.
+		failed Command
+
+		// unsettled is whether it leaves the fans in doubt.
+		unsettled bool
+	}{
+		"handoff":        {failed: Command{Reason: ReasonNoCPU, Mode: ModeAuto}, unsettled: true},
+		"another speed":  {failed: Command{Mode: ModeManual, Percent: 60}, unsettled: true},
+		"the same speed": {failed: Command{Mode: ModeManual, Percent: 30}, unsettled: false},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			governor := NewGovernor(testLimits, 75)
+			governor.Sent(governor.Govern(speed(30, 60), start), start)
+			require.False(t, governor.Govern(speed(30, 60), start.Add(time.Second)).Send)
+
+			governor.Failed(test.failed)
+			assert.Equal(t, test.unsettled, governor.Unsettled())
+			assert.Equal(t, ModeManual, governor.Mode())
+			assert.Equal(t, uint8(30), governor.Percent(), "the last speed the BMC confirmed")
+
+			again := governor.Govern(speed(30, 60), start.Add(2*time.Second))
+			assert.Equal(t, test.unsettled, again.Send)
+
+			governor.Sent(again, start.Add(2*time.Second))
+			assert.False(t, governor.Unsettled())
+		})
+	}
+}
+
 // TestReadFailed covers a failed read handing control to the iDRAC.
 func TestReadFailed(t *testing.T) {
 	t.Parallel()

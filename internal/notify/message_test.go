@@ -178,7 +178,7 @@ func TestFansStuck(t *testing.T) {
 		"no readings": {
 			said:  fansStuck("r730xd", unsent(clockAt(100).unread())),
 			title: "r730xd's fans are stuck at 11%", severity: SeverityCritical,
-			message: wontHandOff + " The fans won't speed up if the server heats up.",
+			message: wontHandOff + " The fans were last set to 11% and may not speed up if the server heats up.",
 		},
 		"no readings since the start": {
 			said:  fansStuck("r730xd", changed(unsent(clockAt(100).unread()), unset)),
@@ -187,7 +187,7 @@ func TestFansStuck(t *testing.T) {
 		},
 		"no readings after the fans were half taken": {
 			said: fansStuck("r730xd", changed(unsent(clockAt(100).unread()), func(sample *control.Sample) {
-				sample.Mode, sample.Percent, sample.Unsettled = control.ModeAuto, 0, true
+				sample.Mode, sample.Percent = control.ModeAuto, 0
 			})),
 			title: "gpsu can't control r730xd's fans", severity: SeverityCritical,
 			message: wontHandOff + " The fans may still run at a fixed speed.",
@@ -207,7 +207,7 @@ func TestFansStuck(t *testing.T) {
 			title: "r730xd's fans are stuck at 11%", severity: SeverityCritical,
 			message: "r730xd's iDRAC reports no CPU temperature. gpsu couldn't hand off to the iDRAC. " +
 				"The iDRAC isn't answering. Check its network connection. " +
-				"The fans won't speed up if the server heats up.",
+				"The fans were last set to 11% and may not speed up if the server heats up.",
 		},
 	})
 }
@@ -242,7 +242,8 @@ func TestFansFreed(t *testing.T) {
 }
 
 // TestReturned covers a server back to normal. The message says for how long
-// the fans ran at their maximum, on iDRAC auto, or stuck.
+// the fans ran at their maximum, on iDRAC auto, or stuck. In passive mode it
+// says how long they would have.
 func TestReturned(t *testing.T) {
 	t.Parallel()
 
@@ -252,7 +253,7 @@ func TestReturned(t *testing.T) {
 	)
 
 	fixed := changed(clockAt(100).follows(), func(sample *control.Sample) {
-		sample.Override = &control.Override{Kind: control.OverrideFixed, Percent: 20}
+		sample.Override = &control.Override{Kind: control.OverrideFixed, Percent: 11}
 	})
 
 	check(t, map[string]noticeTest{
@@ -273,6 +274,13 @@ func TestReturned(t *testing.T) {
 				clockAt(100).follows()),
 			title: "r730xd is back on its curve", severity: SeverityInfo,
 			message: below + " The iDRAC ran the fans for 30s." + curve,
+		},
+		"handoff that a failed command put in doubt": {
+			said: returned("r730xd", &serverState{
+				reason: control.ReasonInlet, limitSince: at(40), autoSince: at(40), unsettledSince: at(90),
+			}, clockAt(100).follows()),
+			title: "r730xd is back on its curve", severity: SeverityInfo,
+			message: below + " The iDRAC ran the fans for 50s." + curve,
 		},
 		"stuck": {
 			said: returned("r730xd", &serverState{
@@ -298,13 +306,19 @@ func TestReturned(t *testing.T) {
 		"override": {
 			said:  returned("r730xd", &serverState{reason: control.ReasonInlet, limitSince: at(40)}, fixed),
 			title: "r730xd is back on its override", severity: SeverityInfo,
-			message: below + " The fans ran at their maximum for 1m 0s. r730xd follows its 20% override again.",
+			message: below + " The fans ran at their maximum for 1m 0s. r730xd follows its 11% override again.",
 		},
-		"passive": {
-			said: returned("r730xd", &serverState{reason: control.ReasonInlet, limitSince: at(40), handedOff: true},
+		"passive maximum": {
+			said: returned("r730xd", &serverState{reason: control.ReasonInlet, limitSince: at(40)},
 				changed(clockAt(100).follows(), passively)),
 			title: "r730xd would be back on its curve", severity: SeverityInfo,
-			message: below + " Passive mode sent no command.",
+			message: below + " The fans would have run at their maximum for 1m 0s. Passive mode sent no command.",
+		},
+		"passive handoff": {
+			said: returned("r730xd", &serverState{reason: control.ReasonInlet, limitSince: at(40), autoSince: at(40)},
+				changed(clockAt(100).follows(), passively)),
+			title: "r730xd would be back on its curve", severity: SeverityInfo,
+			message: below + " The iDRAC would have run the fans for 1m 0s. Passive mode sent no command.",
 		},
 	})
 }
@@ -377,17 +391,21 @@ func TestOverrideEnded(t *testing.T) {
 
 	const curve = " r730xd follows its curve again. Its fans run at 11% now."
 
+	// after returns a sample of the tick that found an override had run out.
+	after := func(expired *control.Override) *control.Sample {
+		return changed(clockAt(100).follows(), func(sample *control.Sample) { sample.Expired = expired })
+	}
+
 	check(t, map[string]noticeTest{
 		"fixed speed": {
 			said: overrideEnded("r730xd",
-				&control.Override{Kind: control.OverrideFixed, Percent: 40, Actor: "local:sam"}, clockAt(100).follows()),
+				after(&control.Override{Kind: control.OverrideFixed, Percent: 40, Actor: "local:sam"})),
 			title: "r730xd's override ended", severity: SeverityInfo,
 			message: "r730xd's 40% override ended. It was set by sam." + curve,
 		},
 		"iDRAC auto": {
 			said: overrideEnded("r730xd",
-				&control.Override{Kind: control.OverrideAuto, Actor: "8f3c1f0e-2b9a-4c57-9d5e-7a1f0c2b6d44"},
-				clockAt(100).follows()),
+				after(&control.Override{Kind: control.OverrideAuto, Actor: "8f3c1f0e-2b9a-4c57-9d5e-7a1f0c2b6d44"})),
 			title: "r730xd's override ended", severity: SeverityInfo,
 			message: "r730xd's override to iDRAC auto ended." + curve,
 		},
@@ -400,7 +418,7 @@ func TestRunningNow(t *testing.T) {
 
 	overridden := func(kind control.OverrideKind, mode control.Mode) *control.Sample {
 		return changed(clockAt(100).follows(), func(sample *control.Sample) {
-			sample.Override = &control.Override{Kind: kind, Percent: 20}
+			sample.Override = &control.Override{Kind: kind, Percent: 11}
 			sample.Command.Reason, sample.Command.Mode, sample.Mode = control.ReasonOverride, mode, mode
 		})
 	}
@@ -428,7 +446,17 @@ func TestRunningNow(t *testing.T) {
 				sample.Override = &control.Override{Kind: control.OverrideFixed, Percent: 20}
 			}), "The fans run at their 80% maximum for now.",
 		},
-		"fixed override":         {overridden(control.OverrideFixed, control.ModeManual), "r730xd follows its 20% override again."},
+		"fixed override": {
+			overridden(control.OverrideFixed, control.ModeManual), "r730xd follows its 11% override again.",
+		},
+		"fixed override while the fans still fall to its speed": {
+			changed(overridden(control.OverrideFixed, control.ModeManual), func(sample *control.Sample) {
+				sample.Percent, sample.Command.Percent = 75, 75
+			}), "r730xd follows its 11% override again. Its fans run at 75% now.",
+		},
+		"fixed override while the iDRAC keeps the fans": {
+			overridden(control.OverrideFixed, control.ModeAuto), "The iDRAC runs the fans for now.",
+		},
 		"override to iDRAC auto": {overridden(control.OverrideAuto, control.ModeAuto), "r730xd follows its override to iDRAC auto again."},
 	}
 
@@ -475,7 +503,7 @@ func TestLeftStuck(t *testing.T) {
 		"fans at a speed": {
 			said:  leftStuck("r730xd", &serverState{mode: control.ModeManual, percent: 11}, errSilentBMC),
 			title: "r730xd's fans are stuck at 11%", severity: SeverityCritical,
-			message: problem + " The fans won't speed up if the server heats up." + fix,
+			message: problem + " The fans were last set to 11% and may not speed up if the server heats up." + fix,
 		},
 		"unknown": {
 			said:  leftStuck("r730xd", &serverState{}, errSilentBMC),

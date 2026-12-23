@@ -69,17 +69,17 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 | An override expires | Info |
 | gpsu starts or stops | Info |
 
-- Fans are stuck when the iDRAC doesn't take gpsu's command. They stay at the last speed gpsu set.
+- Fans are stuck when the iDRAC doesn't confirm gpsu's command. The alert gives the last speed it confirmed, if there is one. The fans most likely still run at that speed.
 - Once stuck fans take the command, gpsu says how long they were stuck and what runs them now.
 - In passive mode, temperature alerts are warnings. They say what gpsu would have done.
-- When an alert clears, gpsu says how long it lasted and what runs the fans now.
+- When a temperature alert clears, gpsu says how long the fans ran at their maximum, ran on iDRAC auto, or were stuck. It also says what runs them now.
 - A single sensor failure that clears at the next reading sends nothing.
 - A server with no reading for three intervals clears after three readings in a row, each within two intervals of the last.
 - While a sensor failure is reported, a server's slow readings send no alert of their own.
 
 ## Messages
 
-Each message names its server, because some services don't show a notification's title.
+A message about a server names it, because some services don't show a notification's title.
 
 | Part | Example |
 | --- | --- |
@@ -87,7 +87,7 @@ Each message names its server, because some services don't show a notification's
 | What the fans do now | gpsu set the fans to their 80% maximum. |
 | What to check | The iDRAC isn't answering. Check its network connection. |
 
-- The control temperature combines the CPU and inlet temperatures. A message about it also gives the hottest CPU's own temperature.
+- The control temperature combines the CPU and inlet temperatures. A message about it also gives the hottest CPU's own temperature when the two differ.
 - A failure is described in plain words. gpsu's log has the full error.
 - An override's message names the local account that set it. It leaves out an identity provider's users, because gpsu knows them by ID.
 

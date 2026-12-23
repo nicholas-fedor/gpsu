@@ -84,8 +84,8 @@ type Governor struct {
 	// percent is the last manual speed sent.
 	percent uint8
 
-	// unsettled reports that a command to take the fans from the iDRAC
-	// failed. It may have worked in part.
+	// unsettled reports that a command for another mode or speed failed. The
+	// BMC may still have carried it out.
 	unsettled bool
 }
 
@@ -154,14 +154,15 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 	}
 }
 
-// Failed records that a command failed. Taking the fans from the iDRAC needs
-// two requests. The first may have worked. The next command is then due at
-// once, even a handoff that only repeats the last one sent.
+// Failed records that a command failed. The BMC may still have carried it out.
+// Its answer can get lost, and a manual speed needs two requests. The next
+// command is then due at once, even one that repeats the last one sent. A
+// failed command that asked for nothing new leaves no doubt.
 //
 // Parameters:
 //   - command: the command that failed.
 func (g *Governor) Failed(command Command) {
-	if command.Mode == ModeManual && g.mode == ModeAuto {
+	if command.Mode != g.mode || command.Percent != g.percent {
 		g.unsettled = true
 	}
 }
@@ -253,8 +254,8 @@ func (g *Governor) Sent(command Command, now time.Time) {
 	g.unsettled = false
 }
 
-// Unsettled reports whether a failed command may have taken the fans from
-// the iDRAC.
+// Unsettled reports whether a failed command may have changed the mode or the
+// speed.
 //
 // Returns:
 //   - bool: true until the next command that reaches the BMC.

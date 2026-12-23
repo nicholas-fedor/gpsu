@@ -182,7 +182,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		Decision:     control.Decision{Reason: "", ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: false},
 		Readings:     control.Readings{CPUs: nil, Inlet: 0, Exhaust: 0, HasInlet: false, HasExhaust: false},
 		ReadDuration: 0, Sent: false, Passive: false, Unsettled: false, Percent: latestPercent, Trial: nil, Ramp: nil,
-		Expected: nil,
+		Expected: nil, Expired: nil,
 	})
 	harness.App.Use(session.New(session.Config{Extractor: extractors.FromCookie(sessionCookie)}))
 

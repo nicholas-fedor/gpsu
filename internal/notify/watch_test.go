@@ -102,7 +102,8 @@ func (k *ticker) unread() *control.Sample {
 	return sample
 }
 
-// unsent makes a sample's command fail. The fans stay at the curve's speed.
+// unsent makes a sample's command fail. The last speed the iDRAC confirmed is
+// the curve's.
 //
 // Parameters:
 //   - sample: the sample.
@@ -111,7 +112,7 @@ func (k *ticker) unread() *control.Sample {
 //   - *control.Sample: the same sample.
 func unsent(sample *control.Sample) *control.Sample {
 	sample.SendErr, sample.Sent = errSilentBMC, false
-	sample.Mode, sample.Percent = control.ModeManual, curvePercent
+	sample.Mode, sample.Percent, sample.Unsettled = control.ModeManual, curvePercent, true
 
 	return sample
 }
@@ -264,25 +265,21 @@ func TestWatchStuckHandsOff(t *testing.T) {
 }
 
 // TestWatchStuckUnproven covers a command for the speed the fans are stuck
-// at. gpsu doesn't always send it. The fans count as stuck until the iDRAC
-// takes a command.
+// at. The fans count as stuck until the iDRAC takes it.
 func TestWatchStuckUnproven(t *testing.T) {
 	t.Parallel()
 
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
 
-	// unproven returns a sample at the maximum whose command wasn't sent.
-	unproven := func() *control.Sample {
-		return changed(clock.hot(control.ModeManual), func(sample *control.Sample) { sample.Sent = false })
+	// failed returns a sample whose command failed after the maximum speed was
+	// confirmed.
+	failed := func(mode control.Mode) *control.Sample {
+		return changed(unsent(clock.hot(mode)), func(sample *control.Sample) { sample.Percent = 80 })
 	}
 
-	// failed returns a sample whose handoff from the maximum failed.
-	failed := func() *control.Sample {
-		return changed(unsent(clock.hot(control.ModeAuto)), func(sample *control.Sample) { sample.Percent = 80 })
-	}
-
-	record(watch, clock.hot(control.ModeManual), failed(), unproven(), unproven())
+	record(watch, clock.hot(control.ModeManual), failed(control.ModeAuto), failed(control.ModeManual),
+		failed(control.ModeManual))
 	assert.Equal(t, []string{
 		"critical: r730xd is too hot", "critical: r730xd is too hot and its fans are stuck at 80%",
 	}, sent.titles())
@@ -351,6 +348,35 @@ func TestWatchStuckRecovers(t *testing.T) {
 	require.Len(t, *sent, 2)
 	assert.Contains(t, (*sent)[1].Message, "r730xd's fans were stuck at 11% for 10s.")
 	assert.NotContains(t, (*sent)[1].Message, "maximum")
+}
+
+// TestWatchHandoffRestarts covers a failed attempt to take the fans from the
+// iDRAC. The iDRAC may have lost them from then on. Its time with them counts
+// from the handoff that ends the doubt.
+func TestWatchHandoffRestarts(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	clock := &ticker{at: time.Unix(0, 0)}
+
+	// refused returns a sample whose command to take the fans failed.
+	refused := func() *control.Sample {
+		return changed(unsent(clock.follows()), func(sample *control.Sample) {
+			sample.Mode, sample.Percent = control.ModeAuto, 0
+		})
+	}
+
+	record(watch, clock.hot(control.ModeAuto), clock.hot(control.ModeAuto), refused(), refused(), refused(),
+		clock.hot(control.ModeAuto), clock.follows())
+
+	require.Len(t, *sent, 2)
+	assert.Contains(t, (*sent)[1].Message, "The iDRAC ran the fans for 10s.")
+
+	record(watch, clock.hot(control.ModeAuto), clock.hot(control.ModeAuto), refused(), refused(), refused(),
+		clock.follows())
+
+	require.Len(t, *sent, 4)
+	assert.Contains(t, (*sent)[3].Message, "The iDRAC ran the fans for 20s.", "the doubt that never ended isn't counted")
 }
 
 // TestWatchUnreadable covers sensors that fail to read. One failure is a
@@ -453,36 +479,40 @@ func TestWatchOverride(t *testing.T) {
 	}, sent.titles())
 }
 
-// TestWatchOverrideEnds covers an override that runs out. One cleared before
-// its expiry is not reported. One that runs out during an outage is reported
-// at the next good read.
+// TestWatchOverrideEnds covers an override that runs out. One the user cleared
+// is not reported, even when its expiry passed during an outage. One that runs
+// out during an outage is reported at the next good read.
 func TestWatchOverrideEnds(t *testing.T) {
 	t.Parallel()
 
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
 
-	// under returns a sample under an override that ends at a second.
-	under := func(ends int64) *control.Sample {
-		sample := clock.follows()
-		sample.Override = &control.Override{
-			Expires: time.Unix(ends, 0), Actor: "local:sam", Kind: control.OverrideFixed, Percent: 40,
-		}
-
-		return sample
+	override := &control.Override{
+		Expires: time.Unix(15, 0), Actor: "local:sam", Kind: control.OverrideFixed, Percent: 40,
 	}
 
-	record(watch, under(1000), clock.follows())
+	// under returns a sample under the override.
+	under := func() *control.Sample {
+		return changed(clock.follows(), func(sample *control.Sample) { sample.Override = override })
+	}
+
+	// expired returns a sample of the tick that found the override had run out.
+	expired := func() *control.Sample {
+		return changed(clock.follows(), func(sample *control.Sample) { sample.Expired = override })
+	}
+
+	record(watch, under(), clock.follows())
 	assert.Empty(t, *sent, "an override cleared early is the user's own act")
 
-	record(watch, under(45), clock.follows(), clock.follows())
-	assert.Empty(t, *sent, "cleared before it ended")
+	record(watch, under(), clock.unread(), clock.follows())
+	assert.Empty(t, *sent, "cleared during a failed read")
 
-	record(watch, under(65), clock.follows())
+	record(watch, under(), expired(), clock.follows())
 	assert.Equal(t, []string{"info: r730xd's override ended"}, sent.titles())
 
-	record(watch, under(85), clock.unread(), clock.follows())
-	assert.Len(t, *sent, 2, "it ended during a failed read")
+	record(watch, under(), clock.unread(), expired(), clock.follows())
+	assert.Len(t, *sent, 2, "it ran out during a failed read")
 }
 
 // TestWatchSilence covers a server that stops ticking. No sample shows that.
@@ -622,7 +652,7 @@ func TestWatchStoppedUnsettled(t *testing.T) {
 	// refused returns a sample whose command to take the fans failed.
 	refused := func() *control.Sample {
 		return changed(unsent(clock.follows()), func(sample *control.Sample) {
-			sample.Mode, sample.Percent, sample.Unsettled = control.ModeAuto, 0, true
+			sample.Mode, sample.Percent = control.ModeAuto, 0
 		})
 	}
 

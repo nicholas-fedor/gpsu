@@ -32,9 +32,6 @@ type notice struct {
 
 // Sentences several notices share.
 const (
-	// wontSpeedUp says why stuck fans matter.
-	wontSpeedUp = "The fans won't speed up if the server heats up."
-
 	// maybeFixed says what fans gpsu can't tell the speed of may do.
 	maybeFixed = "The fans may still run at a fixed speed."
 
@@ -123,12 +120,12 @@ func fansStuck(server string, sample *control.Sample) notice {
 	title, hotTitle := "gpsu can't control "+server+"'s fans", server+" is too hot and gpsu can't control its fans"
 	risk := "gpsu hasn't set the fans since it started."
 
-	switch {
-	case sample.Mode == control.ModeManual:
+	switch sample.Mode {
+	case control.ModeManual:
 		title = server + "'s fans are stuck at " + percent(sample.Percent)
 		hotTitle = server + " is too hot and its fans are stuck at " + percent(sample.Percent)
-		risk = wontSpeedUp
-	case sample.Unsettled:
+		risk = lastSet(sample.Percent)
+	case control.ModeAuto:
 		risk = maybeFixed
 	default:
 	}
@@ -202,7 +199,7 @@ func handedOff(server string, state *serverState, sample *control.Sample) notice
 func leftStuck(server string, state *serverState, err error) notice {
 	title, risk := server+"'s fans may be stuck", maybeFixed
 	if state.mode == control.ModeManual {
-		title, risk = server+"'s fans are stuck at "+percent(state.percent), wontSpeedUp
+		title, risk = server+"'s fans are stuck at "+percent(state.percent), lastSet(state.percent)
 	}
 
 	problem, _ := bmcProblem(err)
@@ -243,14 +240,13 @@ func limitReached(server string, state *serverState, sample *control.Sample) not
 //
 // Parameters:
 //   - server: the server's name.
-//   - ended: the override.
-//   - sample: the tick's sample.
+//   - sample: the sample of the tick that found it had run out.
 //
 // Returns:
 //   - notice: the notice.
-func overrideEnded(server string, ended *control.Override, sample *control.Sample) notice {
-	what, who := server+"'s "+overrideName(ended)+" ended.", ""
-	if person := personOf(ended.Actor); person != "" {
+func overrideEnded(server string, sample *control.Sample) notice {
+	what, who := server+"'s "+overrideName(sample.Expired)+" ended.", ""
+	if person := personOf(sample.Expired.Actor); person != "" {
 		who = "It was set by " + person + "."
 	}
 
@@ -287,29 +283,13 @@ func readable(server string, state *serverState, sample *control.Sample) notice 
 // Returns:
 //   - notice: the notice.
 func returned(server string, state *serverState, sample *control.Sample) notice {
-	cleared := clearedText(server, state.reason, sample)
+	cleared, ran := clearedText(server, state.reason, sample), ranText(server, state, sample)
 
-	var ran string
-
-	switch {
-	case sample.Passive:
+	if sample.Passive {
 		return notice{
-			title: server + " would be back on its curve", message: sentences(cleared, passiveSent),
+			title: server + " would be back on its curve", message: sentences(cleared, ran, passiveSent),
 			severity: SeverityInfo,
 		}
-	case state.stuckSent:
-		ran = wasStuck(server, state, sample)
-	case !state.autoSince.IsZero():
-		// A failed read can hand off after the limit was reported. An override
-		// can hand off before it.
-		since := state.limitSince
-		if state.autoSince.After(since) {
-			since = state.autoSince
-		}
-
-		ran = "The iDRAC ran the fans for " + span(sample.Time.Sub(since)) + "."
-	default:
-		ran = "The fans ran at their maximum for " + span(sample.Time.Sub(state.limitSince)) + "."
 	}
 
 	said := notice{
@@ -528,6 +508,19 @@ func clearedText(server string, reason control.Reason, sample *control.Sample) s
 	}
 }
 
+// lastSet says why stuck fans matter. The iDRAC may have carried out a later
+// command whose answer got lost. The speed is therefore only the last one it
+// confirmed.
+//
+// Parameters:
+//   - speed: the last speed the iDRAC confirmed.
+//
+// Returns:
+//   - string: the sentence.
+func lastSet(speed uint8) string {
+	return "The fans were last set to " + percent(speed) + " and may not speed up if the server heats up."
+}
+
 // limitText describes the temperature at its limit or the missing one. The
 // control temperature isn't a sensor's own reading. The hottest CPU follows
 // it when the two differ.
@@ -655,6 +648,70 @@ func plural(servers []string, one, several string) string {
 	return several
 }
 
+// ranText says what ran the fans while a reported limit lasted and for how
+// long. In passive mode it says what gpsu would have done.
+//
+// Parameters:
+//   - server: the server's name.
+//   - state: what the watch remembers of it.
+//   - sample: the sample of the tick that ends it.
+//
+// Returns:
+//   - string: the sentence.
+func ranText(server string, state *serverState, sample *control.Sample) string {
+	if state.stuckSent {
+		return wasStuck(server, state, sample)
+	}
+
+	since, until := state.limitSince, sample.Time
+	idrac, fans := "The iDRAC ran the fans for ", "The fans ran at their maximum for "
+
+	if sample.Passive {
+		idrac, fans = "The iDRAC would have run the fans for ", "The fans would have run at their maximum for "
+	}
+
+	if state.autoSince.IsZero() {
+		return fans + span(until.Sub(since)) + "."
+	}
+
+	// A failed read can hand off after the limit was reported. An override can
+	// hand off before it.
+	if state.autoSince.After(since) {
+		since = state.autoSince
+	}
+
+	// A failed attempt to take the fans may have ended the iDRAC's time.
+	if !state.unsettledSince.IsZero() {
+		until = state.unsettledSince
+	}
+
+	return idrac + span(until.Sub(since)) + "."
+}
+
+// resumed says that a server follows its override again. Fans on the way down
+// to its speed still run faster. The iDRAC can keep them for a while first.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample. Its override decided the command.
+//
+// Returns:
+//   - string: the sentences.
+func resumed(server string, sample *control.Sample) string {
+	follows := server + " follows its " + overrideName(sample.Override) + " again."
+
+	switch {
+	case sample.Override.Kind == control.OverrideAuto:
+		return follows
+	case sample.Mode == control.ModeAuto:
+		return "The iDRAC runs the fans for now."
+	case float64(sample.Percent) != sample.Override.Percent:
+		return follows + " Its fans run at " + percent(sample.Percent) + " now."
+	default:
+		return follows
+	}
+}
+
 // runningNow says what runs a server's fans now. The iDRAC keeps them for a
 // while after a handoff or an override to iDRAC auto. Fans fall slowly to a
 // lower speed. The speed they run at can therefore be above the curve's or the
@@ -677,7 +734,7 @@ func runningNow(server string, sample *control.Sample) string {
 	case sample.ReadErr != nil:
 		return "The fans stay on iDRAC auto until readings return."
 	case sample.Override != nil && !protected:
-		return server + " follows its " + overrideName(sample.Override) + " again."
+		return resumed(server, sample)
 	case sample.Mode == control.ModeAuto:
 		return "The iDRAC runs the fans for now."
 	case protected:
