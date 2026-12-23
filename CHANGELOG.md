@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/pandatix/go-abnf to v0.6.0 by @renovate[bot] in [#177](https://github.com/nicholas-fedor/gpsu/pull/177)
 - **deps:** Update codecov/codecov-action action to v7.2.0 by @renovate[bot] in [#173](https://github.com/nicholas-fedor/gpsu/pull/173)
 - **deps:** Update dependency gohugoio/hugo to v0.173.0 by @renovate[bot] in [#170](https://github.com/nicholas-fedor/gpsu/pull/170)
 - **deps:** Update dependency hugo to v0.173.0 by @renovate[bot] in [#113](https://github.com/nicholas-fedor/gpsu/pull/113)
