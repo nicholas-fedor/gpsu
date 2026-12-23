@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.28.0 by @renovate[bot] in [#176](https://github.com/nicholas-fedor/gpsu/pull/176)
+- **deps:** Update module modernc.org/libc to v1.83.4 by @renovate[bot] in [#171](https://github.com/nicholas-fedor/gpsu/pull/171)
 - **deps:** Update module github.com/pandatix/go-abnf to v0.6.0 by @renovate[bot] in [#177](https://github.com/nicholas-fedor/gpsu/pull/177)
 - **deps:** Update codecov/codecov-action action to v7.2.0 by @renovate[bot] in [#173](https://github.com/nicholas-fedor/gpsu/pull/173)
 - **deps:** Update dependency gohugoio/hugo to v0.173.0 by @renovate[bot] in [#170](https://github.com/nicholas-fedor/gpsu/pull/170)
