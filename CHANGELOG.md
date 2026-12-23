@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/gofiber/schema to v1.11.4 by @renovate[bot] in [#166](https://github.com/nicholas-fedor/gpsu/pull/166)
 - **deps:** Update securego/gosec action to v2.31.0 by @renovate[bot] in [#161](https://github.com/nicholas-fedor/gpsu/pull/161)
 - **deps:** Update module github.com/valyala/fasthttp to v1.84.0 by @renovate[bot] in [#160](https://github.com/nicholas-fedor/gpsu/pull/160)
 - **deps:** Update module github.com/go-viper/mapstructure/v2 to v2.6.0 by @renovate[bot] in [#158](https://github.com/nicholas-fedor/gpsu/pull/158)
