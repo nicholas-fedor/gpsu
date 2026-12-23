@@ -127,6 +127,7 @@ The site is versioned in mike's layout on the `cf-pages` branch. Cloudflare Page
 - A push to `main` publishes `nightly`. A release publishes its tag as its own version once the release builds. Each version is built once, from its own tag. Later layout changes never reach a published version.
 - `params.versioning.version` names the version a build is published as. It is empty by default, which hides the navbar's version selector. The build sets it through `HUGO_PARAMS_VERSIONING_VERSION`.
 - `layouts/_partials/navbar-title.html` copies Hextra's partial and adds the selector. The selector reuses Hextra's language-switcher classes, so the theme's `lang.js` drives the menu. Recheck both after a Hextra upgrade.
+- `layouts/_partials/toc.html` sets each page's edit link and renders Hextra's own partial. `hugo.yaml` mounts that one as `hextra/toc.html`. Hextra builds the link from metadata that Hugo 0.173.0 and later keep from templates. Delete the partial and its mount once a Hextra release stops reading it.
 - Each version is served under its own path, so no URL may point at the host root. Hextra's link hook resolves a Markdown link that starts with `/`. A shortcode's `link`, raw HTML, and templates are not resolved. Give them relative paths, and use `relURL` without a leading slash.
 - The `index.html` and `404.html` at the root of `cf-pages` live only on that branch. They read `versions.json` and open the newest release, or `nightly` before the first release. Each version serves its own 404 page for its missing pages.
 

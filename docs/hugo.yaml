@@ -61,6 +61,23 @@ menus:
 module:
   imports:
     - path: github.com/imfing/hextra
+      # A list of mounts replaces Hugo's default mounts. It therefore names every
+      # theme directory the site uses.
+      mounts:
+        - source: layouts
+          target: layouts
+        # The site's table of contents replaces the theme's. This mount keeps the
+        # theme's version under another name for the site's partial to render.
+        - source: layouts/_partials/toc.html
+          target: layouts/_partials/hextra/toc.html
+        - source: assets
+          target: assets
+        - source: data
+          target: data
+        - source: i18n
+          target: i18n
+        - source: static
+          target: static
   mounts:
     # The navbar logo and the favicon are the web UI's own icon. A mount for a
     # target replaces that target's default mount. docs/static and docs/assets
