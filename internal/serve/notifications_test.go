@@ -118,9 +118,9 @@ func TestServeNotifies(t *testing.T) {
 	assert.Equal(t, []string{"gpsu started", "gpsu stopped"}, titles())
 }
 
-// TestServeNotifiesHandbackFailure covers a BMC that stops answering before
-// gpsu stops. The failed handback is reported before gpsu says it stopped.
-func TestServeNotifiesHandbackFailure(t *testing.T) {
+// TestServeNotifiesHandoffFailure covers a BMC that stops answering before
+// gpsu stops. The failed handoff is reported before gpsu says it stopped.
+func TestServeNotifiesHandoffFailure(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
@@ -138,7 +138,11 @@ func TestServeNotifiesHandbackFailure(t *testing.T) {
 	cancel()
 	require.NoError(t, <-result)
 
-	assert.Equal(t, []string{"gpsu started", "a's fans were not handed back to the iDRAC", "gpsu stopped"}, titles())
+	sent := titles()
+	require.Len(t, sent, 3)
+	assert.Equal(t, "gpsu started", sent[0])
+	assert.Regexp(t, `^a's fans are stuck at \d+%$`, sent[1])
+	assert.Equal(t, "gpsu stopped", sent[2])
 }
 
 // TestStartNotificationsNone covers a daemon without targets. It still
@@ -157,8 +161,8 @@ func TestStartNotificationsNone(t *testing.T) {
 	assert.Empty(t, running.manager.List())
 	assert.False(t, running.manager.Editable(), "targets need the seal key")
 
-	running.sink.Notify(notify.Event{})
-	running.stop(nil, 0)
+	running.watch.BackupFailed(errAccept, time.Now())
+	running.stop()
 }
 
 // TestStartNotificationsFails covers a database that does not answer.
@@ -211,12 +215,14 @@ func TestStartNotificationsStored(t *testing.T) {
 	_, err = first.manager.Create(t.Context(), "sam",
 		&notify.Draft{URL: url, Name: "phone", MinSeverity: notify.SeverityInfo, Enabled: true})
 	require.NoError(t, err)
-	first.stop(nil, 0)
+	first.watch.Stopped(nil, time.Now())
+	first.stop()
 
 	second, err := fix.service.startNotifications(t.Context(), &cfg, keys, database)
 	require.NoError(t, err)
-	second.started(1)
-	second.stop(nil, 0)
+	second.watch.Started(time.Now())
+	second.watch.Stopped(nil, time.Now())
+	second.stop()
 
 	views := second.manager.List()
 	require.Len(t, views, 1)

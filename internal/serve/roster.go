@@ -233,20 +233,6 @@ func (r *roster) statuses() []status.Server {
 	return servers
 }
 
-// stopped tells the notifications which servers failed to hand their fans
-// back and how many servers gpsu stopped watching. It does nothing before the
-// fleet exists.
-//
-// Parameters:
-//   - notifications: the running notifications.
-func (r *roster) stopped(notifications alerts) {
-	if r.fleet == nil {
-		return
-	}
-
-	notifications.stop(r.fleet.Released(), len(r.fleet.Names()))
-}
-
 // Joined starts watching a server. It runs the server's chosen curve and
 // restores its stored override before its first tick. It asks for the
 // server's forecast.
@@ -259,7 +245,7 @@ func (m *members) Joined(spec *fleet.Spec) {
 	m.tracker.Watch(name, interval)
 
 	if m.watch != nil {
-		m.watch.Expect(name, interval, m.now())
+		m.watch.Expect(name, interval, spec.Control.Passive, m.now())
 	}
 
 	if m.hub != nil {

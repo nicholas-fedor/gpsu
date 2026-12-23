@@ -67,6 +67,8 @@ func TestControl(t *testing.T) {
 
 	assert.Equal(t, "The iDRAC runs the fans.", handoffDetail(""))
 	assert.Equal(t, "Handed off because the inlet temperature passed its limit.", handoffDetail(control.ReasonInlet))
+	assert.Equal(t, "Handed off because no CPU temperature was read.", handoffDetail(control.ReasonNoCPU))
+	assert.Equal(t, "Handed off because the sensors couldn't be read.", handoffDetail(control.ReasonReadFailed))
 	assert.Equal(t, "Full speed because the control temperature passed its limit.", hotDetail(control.ReasonControlTemp))
 }
 

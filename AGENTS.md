@@ -85,6 +85,7 @@ Text in the web UI follows common interface patterns. The sentence rules above s
 - A tooltip holds optional background. Anything needed to finish the task is on the page. A tooltip never repeats its label or explains how gpsu works inside.
 - Status is a label and a value or a badge such as "Current: Disabled". It uses the same words as the control that sets it. Status is never a sentence about a device.
 - An error says what did not happen and how to fix it. It never shows a package prefix, a Go value, or a raw error chain.
+- A notification's message names its server and makes sense without its title. Some services show no title. It says what happened, what the fans do now, and what to check. It never says a command worked before the iDRAC took it.
 - A success notice reads "<Thing> <past participle>." such as "Server saved." A second sentence names a consequence the user must know.
 - Edit forms save with "Save changes". Create forms use "Add <thing>". The curve editor uses "Save revision".
 - Page text may use contractions such as "doesn't". A middle dot separates metadata such as "3 servers · 2 running". It never joins clauses.

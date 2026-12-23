@@ -509,10 +509,9 @@ func (m *Manager) Test(ctx context.Context, actor, id string, draft *Draft) (str
 
 	shown := display(target.URL)
 
-	err = m.cfg.Notifier.Send(ctx, target, &Event{
-		id: "", Time: m.cfg.Now(), Server: "", Title: "gpsu test notification", Link: "", Severity: SeverityInfo,
-		Message: "Sent from the web UI by " + actor + ".",
-	})
+	event := tested(actor).event("", "", m.cfg.Now())
+
+	err = m.cfg.Notifier.Send(ctx, target, &event)
 
 	m.mu.Lock()
 	m.audit(ctx, actor, ActionTargetTested, target.Name+" ("+shown+")")

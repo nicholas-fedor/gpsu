@@ -412,6 +412,7 @@ func TestManagerTest(t *testing.T) {
 	assert.Equal(t, "gotify://127.0.0.1", shown)
 	require.Len(t, fix.gotify.received(), 1)
 	assert.Equal(t, "gpsu test notification", fix.gotify.received()[0].Title)
+	assert.Contains(t, fix.gotify.received()[0].Message, "gpsu can send notifications to this target.")
 
 	_, err = fix.manager.Test(t.Context(), "sam", view.ID, &Draft{})
 	require.ErrorIs(t, err, ErrTooSoon)

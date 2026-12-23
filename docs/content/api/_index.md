@@ -43,7 +43,7 @@ Paths are relative to `/api/v1`.
 | `/settings/history` | How long each reading and each five-minute summary stays | Admins |
 | `/settings/learning` | How curves learn from readings | Admins |
 | `/settings/sign-in-limits` | How long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor | Admins |
-| `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
+| `/notifications` | Notification targets | Admins |
 | `/audit` | The audit log | Admins |
 
 ### User routes

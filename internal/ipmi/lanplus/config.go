@@ -110,8 +110,8 @@ func (c Config) checkCredentials() error {
 //
 // Returns:
 //   - secret.Secret: the password.
-//   - error: a failure to resolve it, or [ErrInvalidConfig] for no password
-//     or one longer than 20 bytes.
+//   - error: [ErrPassword] when it can't be fetched, or [ErrInvalidConfig] for
+//     no password or one longer than 20 bytes.
 func (c Config) password(ctx context.Context) (secret.Secret, error) {
 	if c.Password == nil {
 		return "", fmt.Errorf("%w: no password", ErrInvalidConfig)
@@ -119,7 +119,7 @@ func (c Config) password(ctx context.Context) (secret.Secret, error) {
 
 	password, err := c.Password.Resolve(ctx)
 	if err != nil {
-		return "", fmt.Errorf("lanplus: password: %w", err)
+		return "", fmt.Errorf("%w: %w", ErrPassword, err)
 	}
 
 	if len(password.Reveal()) > rmcpplus.KeyLength {

@@ -145,16 +145,15 @@ var severityTones = map[notify.Severity]ui.Tone{
 
 // events are the events gpsu sends. The most urgent comes first.
 var events = []settingsUI.EventRow{
-	{Event: "A temperature limit hands a server's fans to the iDRAC", Severity: criticalLabel, Tone: ui.ToneCritical},
-	{Event: "A server's fan control stops responding", Severity: criticalLabel, Tone: ui.ToneCritical},
-	{
-		Event: "Sensors fail and the fans can't be handed back to the iDRAC", Severity: criticalLabel,
-		Tone: ui.ToneCritical,
-	},
-	{Event: "Fans not handed back when gpsu stops", Severity: criticalLabel, Tone: ui.ToneCritical},
-	{Event: "A server's sensors fail to read twice in a row", Severity: "Warning", Tone: ui.ToneWarn},
-	{Event: "A scheduled backup fails", Severity: "Warning", Tone: ui.ToneWarn},
-	{Event: "A recovery, an expired override, or gpsu starting or stopping", Severity: "Info", Tone: ui.ToneNormal},
+	eventRow("A server reaches a temperature limit", notify.SeverityCritical),
+	eventRow("The iDRAC stops reporting a temperature gpsu needs", notify.SeverityCritical),
+	eventRow("A server is hot or can't be read, and its fans are stuck", notify.SeverityCritical),
+	eventRow("A server has no reading for three intervals in a row", notify.SeverityCritical),
+	eventRow("gpsu stops without handing off a server's fans to the iDRAC", notify.SeverityCritical),
+	eventRow("A server's sensors fail twice in a row", notify.SeverityWarning),
+	eventRow("Stuck fans take gpsu's command again", notify.SeverityWarning),
+	eventRow("A scheduled backup fails", notify.SeverityWarning),
+	eventRow("A recovery, an expired override, or gpsu starting or stopping", notify.SeverityInfo),
 }
 
 // createTarget adds a target from the form.
@@ -553,6 +552,18 @@ func editorOf(id string, draft *notify.Draft, hasURL bool) *settingsUI.Editor {
 	}
 
 	return &settingsUI.Editor{ID: id, Name: draft.Name, Minimum: minimum, HasURL: hasURL, Enabled: draft.Enabled}
+}
+
+// eventRow describes one kind of event gpsu sends.
+//
+// Parameters:
+//   - event: what happens.
+//   - severity: how urgent it is.
+//
+// Returns:
+//   - settingsUI.EventRow: the row.
+func eventRow(event string, severity notify.Severity) settingsUI.EventRow {
+	return settingsUI.EventRow{Event: event, Severity: titled(severity.String()), Tone: severityTones[severity]}
 }
 
 // historyRowOf describes one notification for the page.

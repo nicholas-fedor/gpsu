@@ -5,10 +5,14 @@
 // shoutrrr. Any service shoutrrr supports works.
 //
 // A [Watch] reads each control tick's sample and turns changes into events.
-// It reports a handoff to the iDRAC and sensors that cannot be read. It also
-// reports the return from each. It waits out short blips before it reports
-// one. It pairs each alert with its recovery. A [Notifier] delivers each
-// event to the targets whose minimum severity it meets.
+// It reports a temperature at its limit and sensors that cannot be read. It
+// says whether the fans took the command that answers either. It waits out
+// short blips before it reports one. It pairs each alert with its recovery. A
+// [Notifier] delivers each event to the targets whose minimum severity it
+// meets.
+//
+// A message says what happened, what runs the fans now, and what to check. It
+// never carries an error's own text. The log has that.
 //
 // A [Manager] keeps the targets and the [Policy] in the database. Admins
 // change both while gpsu runs. A target's URL is encrypted with the seal key.

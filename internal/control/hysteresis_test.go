@@ -20,7 +20,7 @@ func TestHoldApply(t *testing.T) {
 
 	policy := &Policy{Curve: curve.Curve{{Temp: 50, Percent: 10}, {Temp: 70, Percent: 50}}, Hysteresis: 1}
 	decide := func(temp float64) Decision {
-		return Decision{Reason: "", ControlTemp: temp, Excess: 0, Percent: policy.Curve.Percent(temp), Handoff: false}
+		return Decision{Reason: "", ControlTemp: temp, Temp: 0, Limit: 0, Percent: policy.Curve.Percent(temp), Handoff: false}
 	}
 
 	var held hold
@@ -33,7 +33,7 @@ func TestHoldApply(t *testing.T) {
 
 	assert.InDelta(t, 33, held.apply(policy, decide(61.5), 0).Percent, 1e-9, "more than a degree moves it")
 
-	handoff := Decision{Reason: ReasonNoCPU, ControlTemp: 0, Excess: 0, Percent: 0, Handoff: true}
+	handoff := Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true}
 	assert.Equal(t, handoff, held.apply(policy, handoff, 0))
 	assert.InDelta(t, 32, held.apply(policy, decide(61), 0).Percent, 1e-9, "after a handoff it starts again")
 

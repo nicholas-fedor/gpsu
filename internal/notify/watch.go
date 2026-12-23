@@ -4,8 +4,8 @@
 package notify
 
 import (
-	"fmt"
-	"strconv"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,14 +21,20 @@ type Sink interface {
 	Notify(event Event)
 }
 
-// Watch turns each server's control ticks into events. It reports a handoff
-// to the iDRAC at once. A handoff matters for safety. It reports sensors that
-// cannot be read once they fail twice in a row. It reports an override that
-// expired. [Watch.Check] reports a server whose control loop stopped
-// ticking. No sample can show that. Each alert sent is paired with a
-// recovery once the server is back to normal. A stopped loop counts as
-// running again only once it ticks on time three times in a row. Slow ticks
-// during an outage then never alternate the two.
+// Watch turns each server's control ticks into events. It reports a
+// temperature at its limit and a handoff to the iDRAC at once. Both matter
+// for safety. It reports sensors that cannot be read once they fail twice in
+// a row. It reports an override that ended. [Watch.Check] reports a server
+// without a reading for a while. No sample can show that.
+//
+// An alert says whether the fan command behind it took effect. Fans that
+// ignore it are reported as stuck. They are reported again once they take
+// it.
+//
+// Each alert sent is paired with a recovery once the server is back to
+// normal. A server without readings counts as running again only once it
+// ticks on time three times in a row. Slow ticks during an outage then never
+// alternate the two.
 type Watch struct {
 	// sink takes the events.
 	sink Sink
@@ -52,24 +58,29 @@ type serverState struct {
 	// none.
 	silentSince time.Time
 
-	// handoffSince is when the handoff that was reported began, or the zero
-	// time for none.
-	handoffSince time.Time
+	// limitSince is when the reported handoff or maximum speed began, or the
+	// zero time for none.
+	limitSince time.Time
 
-	// maximumSince is when the reported maximum speed for a temperature at
-	// its limit began, or the zero time for none.
-	maximumSince time.Time
-
-	// unreadableSince is when the sensors stopped reading, or the zero time
-	// while they read.
+	// unreadableSince is when the first read of the last outage failed.
 	unreadableSince time.Time
 
-	// override is the override in effect at the last tick, or nil.
+	// stuckSince is when the fans first ignored a command that protects the
+	// server, or the zero time while they take each one.
+	stuckSince time.Time
+
+	// autoSince is when the iDRAC took the fans, or the zero time while gpsu
+	// has them.
+	autoSince time.Time
+
+	// override is the override in effect at the last tick that read, or nil.
 	override *control.Override
 
-	// handoffReason is why control was handed off or the fans went to their
-	// maximum.
-	handoffReason control.Reason
+	// reason is why the last reported handoff or maximum speed began.
+	reason control.Reason
+
+	// mode is the mode in effect after the last tick, or "" before any.
+	mode control.Mode
 
 	// interval is the server's tick interval, or zero when it is not
 	// expected.
@@ -85,11 +96,24 @@ type serverState struct {
 	// silence.
 	onTime int
 
-	// percent is the last manual speed sent, or 0 before any.
+	// percent is the manual speed in effect after the last tick.
 	percent uint8
+
+	// passive reports a server in passive mode.
+	passive bool
+
+	// handedOff reports that limitSince is about a handoff.
+	handedOff bool
 
 	// unreadableSent reports that the failed reads were reported.
 	unreadableSent bool
+
+	// stuckSent reports that the stuck fans were reported.
+	stuckSent bool
+
+	// unsettled reports that a failed command may have taken the fans from the
+	// iDRAC.
+	unsettled bool
 }
 
 // How many ticks in a row change a condition.
@@ -106,6 +130,10 @@ const (
 	// onTimeTicks is how many tick intervals after the last a tick may come
 	// and still be on time.
 	onTimeTicks = 2
+
+	// onTimeToRecover is how many ticks on time in a row end a reported
+	// silence.
+	onTimeToRecover = 3
 
 	// minSilence is the shortest silence reported.
 	minSilence = 30 * time.Second
@@ -125,10 +153,61 @@ func NewWatch(sink Sink, link func(server string) string) *Watch {
 	return &Watch{sink: sink, link: link, servers: map[string]*serverState{}, mu: sync.Mutex{}}
 }
 
-// Check reports each expected server whose control loop has not ticked for
-// three intervals, and at least 30 s. A server whose failed reads were
-// already reported is skipped. Its slow ticks are part of that outage. Call
-// it on a timer.
+// alerted reports whether an alert about the server's sensors or temperatures
+// waits for its recovery.
+//
+// Returns:
+//   - bool: true while the problem lasts.
+func (s *serverState) alerted() bool {
+	return s.unreadableSent || s.limitSent()
+}
+
+// limitSent reports whether an alert about a temperature at its limit or a
+// missing one waits for its recovery.
+//
+// Returns:
+//   - bool: true while the fans are at their maximum or on iDRAC auto for it.
+func (s *serverState) limitSent() bool {
+	return !s.limitSince.IsZero()
+}
+
+// note keeps what runs the fans after a tick.
+//
+// Parameters:
+//   - sample: the tick's sample.
+func (s *serverState) note(sample *control.Sample) {
+	switch {
+	case sample.Mode != control.ModeAuto:
+		s.autoSince = time.Time{}
+	case s.autoSince.IsZero():
+		s.autoSince = sample.Time
+	default:
+	}
+
+	s.mode, s.percent, s.unsettled = sample.Mode, sample.Percent, sample.Unsettled
+}
+
+// onAuto reports whether the iDRAC surely runs the fans.
+//
+// Returns:
+//   - bool: false when gpsu has them or may have taken them.
+func (s *serverState) onAuto() bool {
+	return s.mode == control.ModeAuto && !s.unsettled
+}
+
+// BackupFailed says that a scheduled backup failed.
+//
+// Parameters:
+//   - err: the failure.
+//   - now: when it failed.
+func (w *Watch) BackupFailed(err error, now time.Time) {
+	w.tell("", now, backupFailed(err))
+}
+
+// Check reports each expected server that has not ticked for three
+// intervals, and at least 30 s. A server whose failed reads were already
+// reported is skipped. Its slow ticks are part of that outage. Call it on a
+// timer.
 //
 // Parameters:
 //   - now: the current time.
@@ -144,11 +223,7 @@ func (w *Watch) Check(now time.Time) {
 
 		state.silentSince = state.lastTick
 
-		w.sink.Notify(Event{
-			id: "", Time: now, Server: server, Title: server + "'s control loop stopped", Link: w.link(server),
-			Severity: SeverityCritical,
-			Message:  "It has not ticked for " + span(silence) + ". The fans stay where they were until it runs again.",
-		})
+		w.tell(server, now, silent(server, state, silence))
 	}
 }
 
@@ -158,18 +233,15 @@ func (w *Watch) Check(now time.Time) {
 // Parameters:
 //   - server: the server's name.
 //   - interval: its tick interval.
+//   - passive: true for a server in passive mode.
 //   - now: the current time.
-func (w *Watch) Expect(server string, interval time.Duration, now time.Time) {
+func (w *Watch) Expect(server string, interval time.Duration, passive bool, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	state, ok := w.servers[server]
-	if !ok {
-		state = &serverState{}
-		w.servers[server] = state
-	}
+	state := w.stateOf(server)
 
-	state.interval, state.lastTick = interval, now
+	state.interval, state.passive, state.lastTick = interval, passive, now
 }
 
 // Forget stops watching a server. A server that left is then never
@@ -194,86 +266,97 @@ func (w *Watch) Record(server string, sample *control.Sample) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	state, ok := w.servers[server]
-	if !ok {
-		state = &serverState{}
-		w.servers[server] = state
-	}
-
-	if sample.Mode == control.ModeManual && sample.Sent {
-		state.percent = sample.Command.Percent
-	}
+	state := w.stateOf(server)
 
 	w.ticked(server, state, sample)
 	w.expired(server, state, sample)
 	w.readings(server, state, sample)
-	w.handoff(server, state, sample)
-}
+	w.limits(server, state, sample)
 
-// event builds an event about a server.
-//
-// Parameters:
-//   - server: the server's name.
-//   - sample: the tick's sample. The event takes its time.
-//   - severity: how urgent it is.
-//   - title: the summary.
-//   - message: what happened.
-//
-// Returns:
-// atMaximum describes the fans going to their maximum for a temperature at
-// its limit. In passive mode it is a warning that gpsu would have done it.
-//
-// Parameters:
-//   - server: the server's name.
-//   - sample: the tick's sample.
-//
-// Returns:
-//   - Event: the event.
-func (w *Watch) atMaximum(server string, sample *control.Sample) Event {
-	event := w.event(server, sample, SeverityCritical, server+" runs its fans at the maximum speed",
-		fmt.Sprintf("Reason: %s. Control temperature %s °C.",
-			reasonText(sample.Decision.Reason), strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
-
-	if sample.Passive {
-		event.Severity, event.Title = SeverityWarning, server+" would run its fans at the maximum speed"
-
-		event.Message += " Passive mode sent no command."
+	if sample.InEffect() {
+		w.freed(server, state, sample)
+	} else {
+		w.stuck(server, state, sample)
 	}
 
-	return event
+	// The notices above say at which speed the fans were stuck. That is the
+	// speed after the tick before.
+	state.note(sample)
 }
 
-// backOnCurve reports whether a reported handoff or maximum speed has ended
-// with the curve back in control.
+// Started says that gpsu started with the servers it expects.
 //
 // Parameters:
-//   - state: what the watch remembers of the server.
-//   - sample: the tick's sample.
-//
-// Returns:
-//   - bool: true when the curve sets the speed again.
-func (*Watch) backOnCurve(state *serverState, sample *control.Sample) bool {
-	reported := !state.handoffSince.IsZero() || !state.maximumSince.IsZero()
+//   - now: when it started.
+func (w *Watch) Started(now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 
-	return reported && sample.ReadErr == nil && sample.Mode == control.ModeManual && sample.Command.Reason == ""
+	w.tell("", now, started(w.expected()))
 }
 
-// - Event: the event.
-func (w *Watch) event(server string, sample *control.Sample, severity Severity, title, message string) Event {
-	return Event{
-		id: "", Time: sample.Time, Server: server, Title: title, Message: message, Link: w.link(server),
-		Severity: severity,
+// Stopped says that gpsu stopped. It first reports each server whose fans
+// stay at the speed gpsu set because the handoff to its iDRAC failed. A
+// failure doesn't matter for a server the iDRAC already controls.
+//
+// Parameters:
+//   - released: each failed handoff by server name.
+//   - now: when it stopped.
+func (w *Watch) Stopped(released map[string]error, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	active, passive := w.expected()
+	left := 0
+
+	for _, server := range active {
+		state, err := w.servers[server], released[server]
+		if err == nil || state.onAuto() {
+			continue
+		}
+
+		left++
+
+		w.tell(server, now, leftStuck(server, state, err))
 	}
+
+	w.tell("", now, stopped(active, passive, left))
+}
+
+// expected splits the servers by their mode in name order. The caller holds
+// the lock.
+//
+// Returns:
+//   - active: the servers whose fans gpsu controls.
+//   - passive: the servers in passive mode.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func (w *Watch) expected() (active, passive []string) {
+	for _, server := range slices.Sorted(maps.Keys(w.servers)) {
+		if w.servers[server].passive {
+			passive = append(passive, server)
+		} else {
+			active = append(active, server)
+		}
+	}
+
+	return active, passive
 }
 
 // expired reports an override that ran out. An override cleared early is
-// the user's own act. It is not reported.
+// the user's own act. It is not reported. A failed read shows no override.
+// One that ends during an outage is therefore reported at the next good
+// read.
 //
 // Parameters:
 //   - server: the server's name.
 //   - state: what the watch remembers of it.
 //   - sample: the tick's sample.
 func (w *Watch) expired(server string, state *serverState, sample *control.Sample) {
+	if sample.ReadErr != nil {
+		return
+	}
+
 	ended := state.override
 
 	state.override = sample.Override
@@ -282,73 +365,68 @@ func (w *Watch) expired(server string, state *serverState, sample *control.Sampl
 		return
 	}
 
-	what := "The override handing fan control to the iDRAC"
-	if ended.Kind == control.OverrideFixed {
-		what = "The fixed speed of " + strconv.FormatFloat(ended.Percent, 'f', 0, 64) + "%"
-	}
-
-	w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s override expired",
-		what+" set by "+ended.Actor+" ended. The curve is back in control."))
+	w.tell(server, sample.Time, overrideEnded(server, ended, sample))
 }
 
-// handedOff describes a handoff. In passive mode it is a warning that gpsu
-// would have handed off.
+// freed reports stuck fans that took a command. Fans that follow the curve
+// again during an outage are left to the notice that ends the outage.
 //
 // Parameters:
 //   - server: the server's name.
-//   - sample: the tick's sample.
-//
-// Returns:
-//   - Event: the event.
-func (w *Watch) handedOff(server string, sample *control.Sample) Event {
-	event := w.event(server, sample, SeverityCritical, server+" handed fan control to the iDRAC",
-		fmt.Sprintf("Reason: %s. Control temperature %s °C.", reasonText(sample.Decision.Reason),
-			strconv.FormatFloat(sample.Decision.ControlTemp, 'f', 1, 64)))
+//   - state: what the watch remembers of it.
+//   - sample: the tick's sample. Its command is in effect.
+func (w *Watch) freed(server string, state *serverState, sample *control.Sample) {
+	if state.stuckSent && (sample.Command.Reason.Protects() || !state.unreadableSent) {
+		// A command for the speed the fans are stuck at isn't always sent. It
+		// then says nothing about whether they are still stuck.
+		if !sample.Sent {
+			return
+		}
 
-	if sample.Passive {
-		event.Severity, event.Title = SeverityWarning, server+" would hand fan control to the iDRAC"
+		w.tell(server, sample.Time, fansFreed(server, state, sample))
 
-		event.Message += " Passive mode sent no command."
+		// The handoff or the maximum speed lasts from when it took effect.
+		if state.limitSent() {
+			state.limitSince, state.handedOff = sample.Time, sample.Mode == control.ModeAuto
+		}
 	}
 
-	return event
+	state.stuckSince, state.stuckSent = time.Time{}, false
 }
 
-// handoff reports a handoff to the iDRAC that the policy decided. One example
-// is a handoff for temperature. It reports the fans going to their maximum
-// for a temperature at its limit. It also reports the return to the curve.
-// The governor also holds the iDRAC in control for a while after failed
-// reads. That hold is part of the outage [Watch.readings] reports. It is not
-// a handoff here. An override that hands control back is the user's own
-// choice. It is not reported.
+// limits reports a temperature at its limit or a missing one. The fans then
+// go to their maximum or to the iDRAC. Fans that ignore the command are
+// reported as stuck instead. It also reports the return to the curve. The
+// governor keeps the iDRAC in control for a while after failed reads too. That
+// hold is part of the outage. It is not reported here.
 //
 // Parameters:
 //   - server: the server's name.
 //   - state: what the watch remembers of it.
 //   - sample: the tick's sample.
-func (w *Watch) handoff(server string, state *serverState, sample *control.Sample) {
-	handed, held := decidedBy(sample)
+func (w *Watch) limits(server string, state *serverState, sample *control.Sample) {
+	limited, reported := sample.Decision.Reason.Protects(), state.limitSent()
+	handoff := limited && sample.Command.Mode == control.ModeAuto
 
 	switch {
-	case handed && state.handoffSince.IsZero():
-		state.handoffSince, state.maximumSince = sample.Time, time.Time{}
-		state.handoffReason = sample.Decision.Reason
+	case handoff && !state.handedOff, limited && !reported:
+		if sample.InEffect() {
+			w.tell(server, sample.Time, limitReached(server, state, sample))
+		}
 
-		w.sink.Notify(w.handedOff(server, sample))
-	case held && state.maximumSince.IsZero() && state.handoffSince.IsZero():
-		state.maximumSince, state.handoffReason = sample.Time, sample.Decision.Reason
+		state.reason, state.stuckSent = sample.Decision.Reason, false
+		state.limitSince, state.handedOff = sample.Time, handoff
+	case reported && sample.InEffect() && !sample.Command.Reason.Protects():
+		w.tell(server, sample.Time, returned(server, state, sample))
 
-		w.sink.Notify(w.atMaximum(server, sample))
-	case w.backOnCurve(state, sample):
-		w.sink.Notify(w.returned(server, state, sample))
-
-		state.handoffSince, state.maximumSince = time.Time{}, time.Time{}
+		state.limitSince, state.handedOff, state.stuckSent = time.Time{}, false, false
 	default:
 	}
 }
 
-// readings reports sensors that fail to read twice in a row. It reports
-// their recovery after three good reads.
+// readings reports sensors that fail to read twice in a row. Fans that then
+// ignore the handoff are reported as stuck instead. It reports the sensors'
+// recovery after three good reads.
 //
 // Parameters:
 //   - server: the server's name.
@@ -358,14 +436,16 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 	if sample.ReadErr != nil {
 		state.failed, state.read = state.failed+1, 0
 
-		if state.failed == 1 {
+		if state.failed == 1 && !state.unreadableSent {
 			state.unreadableSince = sample.Time
 		}
 
 		if state.failed == failedToAlert && !state.unreadableSent {
-			state.unreadableSent = true
+			state.unreadableSent, state.stuckSent = true, false
 
-			w.sink.Notify(w.unreadable(server, state, sample))
+			if sample.InEffect() {
+				w.tell(server, sample.Time, unreadable(server, sample))
+			}
 		}
 
 		return
@@ -374,41 +454,72 @@ func (w *Watch) readings(server string, state *serverState, sample *control.Samp
 	state.failed, state.read = 0, state.read+1
 
 	if state.unreadableSent && state.read == readToRecover {
-		w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s sensors read again",
-			"After "+span(sample.Time.Sub(state.unreadableSince))+"."))
+		w.tell(server, sample.Time, readable(server, state, sample))
 
-		state.unreadableSent, state.unreadableSince = false, time.Time{}
+		state.unreadableSent = false
 	}
 }
 
-// returned describes the curve back in control after a reported handoff or
-// maximum speed.
+// stateOf returns what the watch remembers of a server. A new server starts
+// with nothing. The caller holds the lock.
+//
+// Parameters:
+//   - server: the server's name.
+//
+// Returns:
+//   - *serverState: the state.
+func (w *Watch) stateOf(server string) *serverState {
+	state, ok := w.servers[server]
+	if !ok {
+		state = &serverState{}
+		w.servers[server] = state
+	}
+
+	return state
+}
+
+// stuck reports fans that ignore a command that protects the server. It
+// reports them once for each problem behind the command. A first failed read
+// can be a blip. It is not reported.
 //
 // Parameters:
 //   - server: the server's name.
 //   - state: what the watch remembers of it.
-//   - sample: the tick's sample.
+//   - sample: the tick's sample. Its command isn't in effect.
+func (w *Watch) stuck(server string, state *serverState, sample *control.Sample) {
+	if !sample.Command.Reason.Protects() {
+		return
+	}
+
+	if state.stuckSince.IsZero() {
+		state.stuckSince = sample.Time
+	}
+
+	if state.alerted() && !state.stuckSent && state.failed != 1 {
+		state.stuckSent = true
+
+		w.tell(server, sample.Time, fansStuck(server, sample))
+	}
+}
+
+// tell sends an event.
 //
-// Returns:
-//   - Event: the event.
-func (w *Watch) returned(server string, state *serverState, sample *control.Sample) Event {
-	title := server + " is back on its curve"
-	if sample.Passive {
-		title = server + " would be back on its curve"
+// Parameters:
+//   - server: the server it concerns, or "" for gpsu itself.
+//   - at: when it happened.
+//   - said: what it says.
+func (w *Watch) tell(server string, at time.Time, said notice) {
+	link := ""
+	if server != "" {
+		link = w.link(server)
 	}
 
-	since, where := state.handoffSince, "under the iDRAC"
-	if since.IsZero() {
-		since, where = state.maximumSince, "at the maximum speed"
-	}
-
-	return w.event(server, sample, SeverityInfo, title, fmt.Sprintf("After %s %s (%s).",
-		span(sample.Time.Sub(since)), where, reasonText(state.handoffReason)))
+	w.sink.Notify(said.event(server, link, at))
 }
 
 // ticked notes a tick. After a reported silence it counts the ticks that
 // come within two intervals of the one before. The third in a row reports
-// the control loop running again. A late tick starts the count over.
+// fan control running again. A late tick starts the count over.
 //
 // Parameters:
 //   - server: the server's name.
@@ -430,140 +541,11 @@ func (w *Watch) ticked(server string, state *serverState, sample *control.Sample
 	}
 
 	state.onTime++
-	if state.onTime < readToRecover {
+	if state.onTime < onTimeToRecover {
 		return
 	}
 
-	w.sink.Notify(w.event(server, sample, SeverityInfo, server+"'s control loop runs again",
-		"After "+span(sample.Time.Sub(state.silentSince))+"."))
+	w.tell(server, sample.Time, runsAgain(server, state, sample))
 
 	state.silentSince, state.onTime = time.Time{}, 0
-}
-
-// unreadable describes sensors that cannot be read. gpsu then hands control
-// to the iDRAC. When that handback fails too, the fans stay at the last
-// speed gpsu set. That is critical.
-//
-// Parameters:
-//   - server: the server's name.
-//   - state: what the watch remembers of it.
-//   - sample: the tick's sample.
-//
-// Returns:
-//   - Event: the event.
-func (w *Watch) unreadable(server string, state *serverState, sample *control.Sample) Event {
-	switch {
-	case sample.Passive:
-		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read", sample.ReadErr.Error()+".")
-	case sample.SendErr != nil:
-		speed := "their last speed"
-		if state.percent > 0 {
-			speed = strconv.Itoa(int(state.percent)) + "%"
-		}
-
-		return w.event(server, sample, SeverityCritical, server+" cannot be read or handed back to the iDRAC",
-			sample.ReadErr.Error()+". gpsu could not reach the iDRAC to hand fan control back either. "+
-				"The fans stay at "+speed+" until it can.")
-	default:
-		return w.event(server, sample, SeverityWarning, server+"'s sensors cannot be read",
-			sample.ReadErr.Error()+". gpsu handed fan control to the iDRAC until they read again.")
-	}
-}
-
-// decidedBy reports what the governor did with a handoff the policy decided.
-// A failed read and an override are not the policy's decisions.
-//
-// Parameters:
-//   - sample: the tick's sample.
-//
-// Returns:
-//   - handed: control went to the iDRAC.
-//   - held: the fans run at their maximum for a temperature at its limit.
-func decidedBy(sample *control.Sample) (handed, held bool) { //nolint:nonamedreturns // Same-type returns need names.
-	decided := sample.ReadErr == nil && sample.Override == nil && sample.Decision.Handoff
-
-	return decided && sample.Command.Mode == control.ModeAuto, decided && sample.Command.Mode == control.ModeManual
-}
-
-// reasonText describes why control went to the iDRAC.
-//
-// Parameters:
-//   - reason: the reason.
-//
-// Returns:
-//   - string: the description.
-func reasonText(reason control.Reason) string {
-	switch reason {
-	case control.ReasonControlTemp:
-		return "the control temperature reached its limit"
-	case control.ReasonInlet:
-		return "the inlet temperature reached its limit"
-	case control.ReasonExhaust:
-		return "the exhaust temperature reached its limit"
-	case control.ReasonNoCPU:
-		return "no CPU temperature read"
-	case control.ReasonNoInlet:
-		return "no inlet temperature read"
-	default:
-		return string(reason)
-	}
-}
-
-// span describes a length of time in its two largest units such as "2h 5m"
-// or "45s".
-//
-// Parameters:
-//   - length: the length.
-//
-// Returns:
-//   - string: the description.
-func span(length time.Duration) string {
-	length = length.Round(time.Second)
-
-	hours := int(length / time.Hour)
-	minutes := int(length % time.Hour / time.Minute)
-	seconds := int(length % time.Minute / time.Second)
-
-	switch {
-	case hours > 0:
-		return fmt.Sprintf("%dh %dm", hours, minutes)
-	case minutes > 0:
-		return fmt.Sprintf("%dm %ds", minutes, seconds)
-	default:
-		return fmt.Sprintf("%ds", seconds)
-	}
-}
-
-// BackupFailed describes a scheduled backup that failed.
-//
-// Parameters:
-//   - err: the failure.
-//   - now: when it failed.
-//
-// Returns:
-//   - Event: the event.
-func BackupFailed(err error, now time.Time) Event {
-	return Event{
-		id: "", Time: now, Server: "", Title: "A scheduled backup failed", Link: "", Severity: SeverityWarning,
-		Message: err.Error() + ". gpsu tries again tomorrow.",
-	}
-}
-
-// NotHandedBack describes a server whose fan control was not handed back to
-// the iDRAC when gpsu stopped.
-//
-// Parameters:
-//   - server: the server's name.
-//   - err: the failure.
-//   - now: when gpsu stopped.
-//
-// Returns:
-//   - Event: the event.
-func NotHandedBack(server string, err error, now time.Time) Event {
-	return Event{
-		id: "", Time: now, Server: server, Title: server + "'s fans were not handed back to the iDRAC", Link: "",
-		Severity: SeverityCritical,
-		Message: err.Error() + ". The fans stay at their last speed until something hands them back, " +
-			"such as gpsu handoff.",
-	}
 }

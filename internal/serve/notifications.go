@@ -10,43 +10,30 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // alerts are the running notifications.
 type alerts struct {
-	// recorder reads each tick for events.
-	recorder control.Recorder
-
-	// sink takes events from elsewhere such as a failed backup.
-	sink notify.Sink
-
 	// manager keeps the targets and where they may send.
 	manager *notify.Manager
 
-	// watch reports servers that stop ticking.
+	// watch turns what happens to the servers and to gpsu into events.
 	watch *notify.Watch
 
-	// started says gpsu started watching some number of servers.
-	started func(servers int)
-
-	// stop says which servers failed to hand fan control back. It says gpsu
-	// stopped watching some number of servers. It sends what is queued and
-	// returns once done.
-	stop func(released map[string]error, servers int)
+	// stop ends the notifications. It sends what is queued and returns once
+	// done.
+	stop func()
 }
 
-// silenceCheck is how often the watch looks for control loops that stopped
-// ticking.
+// silenceCheck is how often the watch looks for servers without readings.
 const silenceCheck = 15 * time.Second
 
 // startNotifications starts sending notifications. It loads the targets and
-// where they may send. It watches each server for a control loop that stops.
+// where they may send. It watches each server for readings that stop.
 // Notifications run on their own context. The last ones then still go out
 // after the controllers stop.
 //
@@ -90,23 +77,16 @@ func (s *Service) startNotifications(
 	running.Go(func() { s.checkSilence(runCtx, watch) })
 
 	return alerts{
-		recorder: watch, sink: notifier, manager: manager, watch: watch,
-		started: func(servers int) {
-			notifier.Notify(s.lifecycle("gpsu started", "Watching "+util.Counted(servers, "server")+"."))
-		},
-		stop: func(released map[string]error, servers int) {
-			for name, err := range released {
-				notifier.Notify(notify.NotHandedBack(name, err, s.now()))
-			}
-
-			notifier.Notify(s.lifecycle("gpsu stopped", "It stopped watching "+util.Counted(servers, "server")+"."))
+		manager: manager, watch: watch,
+		stop: func() {
 			cancel()
 			running.Wait()
 		},
 	}, nil
 }
 
-// checkSilence has the watch look for stopped control loops until ctx ends.
+// checkSilence has the watch look for servers without readings until ctx
+// ends.
 //
 // Parameters:
 //   - ctx: ends the checks.
@@ -150,20 +130,6 @@ func keyringOf(keys []config.Secret) (*seal.Keyring, error) {
 	}
 
 	return seal.NewKeyring(derived[0], derived[1:]...), nil
-}
-
-// lifecycle describes gpsu starting or stopping.
-//
-// Parameters:
-//   - title: the summary.
-//   - message: the detail.
-//
-// Returns:
-//   - notify.Event: the event.
-func (s *Service) lifecycle(title, message string) notify.Event {
-	return notify.Event{
-		Time: s.now(), Server: "", Title: title, Message: message, Link: "", Severity: notify.SeverityInfo,
-	}
 }
 
 // linkTo returns each server's page when gpsu serves pages.

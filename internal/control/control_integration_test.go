@@ -811,6 +811,63 @@ func TestCPUOutageHandsOff(t *testing.T) {
 	})
 }
 
+// TestReadFailureLogged covers sensors that fail to read. The first failure
+// of several in a row is a warning. The next outage is one again.
+func TestReadFailureLogged(t *testing.T) {
+	t.Parallel()
+
+	controller, link, log := newLoggedController(t)
+
+	link.Drop(1 << 20)
+	controller.Tick(t.Context())
+	controller.Tick(t.Context())
+	assert.Equal(t, []string{"Reading the sensors failed"}, log.warnings)
+
+	link.Drop(0)
+	controller.Tick(t.Context())
+	assert.Len(t, log.warnings, 1)
+
+	link.Drop(1 << 20)
+	controller.Tick(t.Context())
+	assert.Len(t, log.warnings, 2)
+}
+
+// TestSampleInEffect covers whether the fans are under a tick's command. A
+// handoff the BMC never got isn't in effect. The fans keep their speed. One
+// that took effect stays in effect while the BMC doesn't answer.
+func TestSampleInEffect(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+	first := controller.Tick(t.Context())
+	assert.True(t, first.InEffect())
+	assert.Equal(t, first.Command.Percent, first.Percent)
+	assert.NotZero(t, first.Percent)
+
+	link.Drop(1 << 20)
+
+	unsent := controller.Tick(t.Context())
+	require.Error(t, unsent.SendErr)
+	assert.Equal(t, control.ModeAuto, unsent.Command.Mode)
+	assert.False(t, unsent.InEffect())
+	assert.Equal(t, control.ModeManual, unsent.Mode)
+	assert.Equal(t, first.Percent, unsent.Percent)
+
+	link.Drop(1)
+
+	handed := controller.Tick(t.Context())
+	require.Error(t, handed.ReadErr)
+	assert.True(t, handed.InEffect())
+	assert.Zero(t, handed.Percent, "the iDRAC sets the speed")
+
+	link.Drop(1 << 20)
+
+	repeated := controller.Tick(t.Context())
+	require.Error(t, repeated.ReadErr)
+	assert.True(t, repeated.InEffect())
+}
+
 // TestReadAgainStops covers a tick whose deadline ends while it waits to
 // read again. The read fails with the deadline's error.
 func TestReadAgainStops(t *testing.T) {

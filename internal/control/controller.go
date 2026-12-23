@@ -150,11 +150,11 @@ type Sample struct {
 	// Misses are the selected temperatures whose first read gave no value.
 	Misses []Miss
 
-	// Decision is the policy's decision.
-	Decision Decision
-
 	// Readings are the temperatures.
 	Readings Readings
+
+	// Decision is the policy's decision.
+	Decision Decision
 
 	// ReadDuration is how long reading the sensors took.
 	ReadDuration time.Duration
@@ -164,6 +164,14 @@ type Sample struct {
 
 	// Passive reports a tick that sent nothing by design.
 	Passive bool
+
+	// Unsettled reports that a failed command may have taken the fans from the
+	// iDRAC. Mode is then still [ModeAuto].
+	Unsettled bool
+
+	// Percent is the manual speed in effect after the tick. It is zero unless
+	// Mode is [ModeManual].
+	Percent uint8
 }
 
 // Controller runs one server's control loop.
@@ -213,6 +221,9 @@ type Controller struct {
 
 	// pcieWarned reports that a failure to set it was logged.
 	pcieWarned bool
+
+	// unread reports that the last tick failed to read the sensors.
+	unread bool
 }
 
 // Log keys.
@@ -272,7 +283,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
-		pcieDone: false, pcieWarned: false, pcie: atomic.Pointer[bool]{},
+		pcieDone: false, pcieWarned: false, unread: false, pcie: atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		expected: atomic.Pointer[forecast.Forecast]{},
@@ -305,6 +316,17 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// InEffect reports whether the fans are under the tick's command. A command
+// that failed to send isn't in effect unless it repeats the one before it. A
+// handoff isn't in effect while the tick is [Sample.Unsettled]. In passive
+// mode it says so of the command gpsu would have sent.
+//
+// Returns:
+//   - bool: true when the mode and the speed in effect are the command's.
+func (s *Sample) InEffect() bool {
+	return s.Mode == s.Command.Mode && s.Percent == s.Command.Percent && !s.Unsettled
 }
 
 // Curve returns the curve the controller runs.
@@ -457,7 +479,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil, Trial: nil,
 		Ramp: nil, Expected: nil,
-		Sent: false, Passive: c.cfg.Passive,
+		Sent: false, Passive: c.cfg.Passive, Unsettled: false, Percent: 0,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
@@ -467,6 +489,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if ctx.Err() != nil {
 		return sample
 	}
+
+	c.logUnread(ctx, sample.ReadErr)
 
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
@@ -492,7 +516,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 	c.act(ctx, &sample)
 
-	sample.Mode = c.governor.Mode()
+	sample.Mode, sample.Percent = c.governor.Mode(), c.governor.Percent()
+	sample.Unsettled = c.governor.Unsettled()
 	c.recorder.Record(c.cfg.Name, &sample)
 	c.debugTick(ctx, &sample)
 
@@ -517,6 +542,7 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 	}
 
 	if sample.SendErr != nil {
+		c.governor.Failed(command)
 		c.log.Warn(ctx, "Fan command failed",
 			keyServer, c.cfg.Name, keyMode, string(command.Mode), keyError, sample.SendErr)
 
@@ -618,6 +644,20 @@ func (c *Controller) logMisses(ctx context.Context, misses []Miss) {
 			c.log.Warn(ctx, "Temperature reading unavailable", args...)
 		}
 	}
+}
+
+// logUnread records a read that failed. It records only the first of several
+// in a row.
+//
+// Parameters:
+//   - ctx: the tick's context. Its values are kept.
+//   - err: the read failure, or nil.
+func (c *Controller) logUnread(ctx context.Context, err error) {
+	if err != nil && !c.unread {
+		c.log.Warn(ctx, "Reading the sensors failed", keyServer, c.cfg.Name, keyError, err)
+	}
+
+	c.unread = err != nil
 }
 
 // policy returns the policy with the curve the controller runs.
