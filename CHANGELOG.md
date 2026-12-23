@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update codecov/codecov-action action to v7.2.0 by @renovate[bot] in [#173](https://github.com/nicholas-fedor/gpsu/pull/173)
+- **deps:** Update dependency gohugoio/hugo to v0.173.0 by @renovate[bot] in [#170](https://github.com/nicholas-fedor/gpsu/pull/170)
+- **deps:** Update dependency hugo to v0.173.0 by @renovate[bot] in [#113](https://github.com/nicholas-fedor/gpsu/pull/113)
 - **deps:** Update nicholas-fedor/go-proxy-pull-action action to v1.1.53 by @renovate[bot] in [#169](https://github.com/nicholas-fedor/gpsu/pull/169)
 - **deps:** Update nicholas-fedor/actionlint-action action to v1.0.20 by @renovate[bot] in [#167](https://github.com/nicholas-fedor/gpsu/pull/167)
 - **deps:** Update grafana/grafana docker tag to v13.4.1 by @renovate[bot] in [#165](https://github.com/nicholas-fedor/gpsu/pull/165)
