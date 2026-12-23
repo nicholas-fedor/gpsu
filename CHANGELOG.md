@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Build the edit link without Hugo's internal metadata by @nicholas-fedor in [#174](https://github.com/nicholas-fedor/gpsu/pull/174)
+
 ### Chores
 
 - **deps:** Update nicholas-fedor/go-proxy-pull-action action to v1.1.53 by @renovate[bot] in [#169](https://github.com/nicholas-fedor/gpsu/pull/169)
