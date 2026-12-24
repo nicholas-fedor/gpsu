@@ -234,16 +234,10 @@ func (s *Page) previewOf(c fiber.Ctx, view *frame.Page, current *draft) (serverU
 		return serverUI.CurvePreview{}, parsed{}, fmt.Errorf("read the curve: %w", err)
 	}
 
-	var latest *live.Sample
-
-	if sample, read := s.deps.Live.Latest(config.Name); read {
-		latest = &sample
-	}
-
 	degrees, convert := view.Preferences.Degrees()
 	read := parse(current.fields, degrees)
 
-	drawn := editorChart(&config, &running, latest, degrees, convert)
+	drawn := editorChart(&config, &running, s.deps.Live.Latest(config.Name), degrees, convert)
 
 	drawn.Points = read.points
 

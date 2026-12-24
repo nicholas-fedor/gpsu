@@ -134,8 +134,7 @@ func TestServerPage(t *testing.T) {
 
 	h := newFixture(t, auth.RoleViewer)
 	h.page.Hub.Record("r730xd", &control.Sample{
-		Time: time.Unix(2000, 0), Mode: control.ModeManual, Power: &dcmi.PowerReading{Current: 112},
-		Command:  control.Command{Mode: control.ModeManual, Percent: 11, Send: true},
+		Time: time.Unix(2000, 0), Mode: control.ModeManual, Percent: 11, Power: &dcmi.PowerReading{Current: 112},
 		Decision: control.Decision{ControlTemp: 56, Percent: 11},
 		Readings: control.Readings{CPUs: []float64{40}, Inlet: 22, HasInlet: true},
 		Temperatures: []control.Temperature{

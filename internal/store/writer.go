@@ -558,8 +558,8 @@ func rowOf(server string, sample *control.Sample) sampleRow {
 		row.fanRPM = new(mean(rpm))
 	}
 
-	if sample.Mode == control.ModeManual {
-		row.commandPercent = new(int64(sample.Command.Percent))
+	if percent, manual := sample.ManualPercent(); manual {
+		row.commandPercent = new(int64(percent))
 	}
 
 	return row
@@ -631,8 +631,8 @@ func readingsOf(server string, sample *control.Sample) []reading {
 		add(MetricPower, "", "", float64(sample.Power.Current))
 	}
 
-	if sample.Mode == control.ModeManual {
-		add(MetricFanCommand, "", "", float64(sample.Command.Percent))
+	if percent, manual := sample.ManualPercent(); manual {
+		add(MetricFanCommand, "", "", float64(percent))
 	}
 
 	add(MetricReadDuration, "", "", sample.ReadDuration.Seconds())

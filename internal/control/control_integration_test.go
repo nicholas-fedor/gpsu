@@ -19,6 +19,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
@@ -30,6 +31,9 @@ type session struct {
 
 	// closed reports a closed session.
 	closed bool
+
+	// refuse makes every fan command fail while the sensors still read.
+	refuse bool
 }
 
 // Close records that the controller closed its session.
@@ -43,6 +47,23 @@ func (s *session) Close(context.Context) error {
 	s.closed = true
 
 	return nil
+}
+
+// Send answers a request, or refuses a fan command on demand.
+//
+// Parameters:
+//   - ctx: cancellation for the request.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response.
+//   - error: the fake BMC's error.
+func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	if s.refuse && req.NetFn == ipmi.NetFnOEM {
+		return ipmi.Response{Code: ipmi.CompletionInvalidCommand}, nil
+	}
+
+	return s.Server.Send(ctx, req)
 }
 
 // recorder keeps every sample. It panics on demand.
@@ -164,7 +185,7 @@ func newLimited(
 	policy, err := control.Template(control.TemplateLegacy)
 	require.NoError(t, err)
 
-	link := &session{Server: fakebmc.New(bmc), closed: false}
+	link := &session{Server: fakebmc.New(bmc), closed: false, refuse: false}
 	samples := &recorder{samples: nil, mu: sync.Mutex{}, panicAt: 0}
 
 	controller, err := control.New(&control.Config{
@@ -349,6 +370,41 @@ func TestRefusedCommand(t *testing.T) {
 
 	second := controller.Tick(t.Context())
 	assert.True(t, second.Command.Send, "a command that failed is sent again")
+}
+
+// TestRefusedResend covers a due resend that fails while the sensors read. The
+// confirmed speed stays and leaves no doubt. Every reading reports the failure
+// until a resend reaches the BMC.
+func TestRefusedResend(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+		first := controller.Tick(t.Context())
+		require.True(t, first.Sent)
+
+		time.Sleep(testLimits.ReassertEvery)
+
+		link.refuse = true
+
+		for range 2 {
+			resent := controller.Tick(t.Context())
+			require.NoError(t, resent.ReadErr)
+			require.Error(t, resent.SendErr)
+			assert.False(t, resent.Unsettled)
+			assert.Equal(t, control.ModeManual, resent.Mode)
+			assert.Equal(t, first.Percent, resent.Percent)
+
+			time.Sleep(time.Second)
+		}
+
+		link.refuse = false
+
+		settled := controller.Tick(t.Context())
+		require.NoError(t, settled.SendErr)
+		assert.True(t, settled.Sent)
+	})
 }
 
 // TestTickStopping covers a tick whose context ended. Nothing is sent or
@@ -929,8 +985,10 @@ func TestSampleInEffect(t *testing.T) {
 	assert.Equal(t, control.ModeAuto, unsent.Command.Mode)
 	assert.False(t, unsent.InEffect())
 	assert.True(t, unsent.Unsettled)
-	assert.Equal(t, control.ModeManual, unsent.Mode)
-	assert.Equal(t, first.Percent, unsent.Percent)
+
+	percent, manual := unsent.ManualPercent()
+	assert.True(t, manual, "gpsu still controls the fans")
+	assert.Equal(t, first.Percent, percent)
 
 	link.Drop(1)
 
@@ -938,7 +996,9 @@ func TestSampleInEffect(t *testing.T) {
 	require.Error(t, handed.ReadErr)
 	assert.True(t, handed.InEffect())
 	assert.False(t, handed.Unsettled)
-	assert.Zero(t, handed.Percent, "the iDRAC sets the speed")
+
+	_, manual = handed.ManualPercent()
+	assert.False(t, manual, "the iDRAC sets the speed")
 
 	link.Drop(1 << 20)
 

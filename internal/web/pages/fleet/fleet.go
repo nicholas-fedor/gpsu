@@ -191,13 +191,9 @@ func (s *Page) rowOf(server *frame.Server, preferences *users.Preferences) fleet
 		return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(nil, preferences), Running: false}
 	}
 
-	var latest *live.Sample
-
-	if sample, ok := s.deps.Live.Latest(server.Name); ok {
-		latest = &sample
+	return fleetUI.Row{
+		Control: s.controlOf(server), Readings: ReadingsOf(s.deps.Live.Latest(server.Name), preferences), Running: true,
 	}
-
-	return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(latest, preferences), Running: true}
 }
 
 // show draws the Servers page. ?q= searches the names. ?filter= picks a tab.

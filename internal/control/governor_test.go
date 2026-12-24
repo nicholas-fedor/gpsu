@@ -292,6 +292,15 @@ func TestGovernUnsettledSpeed(t *testing.T) {
 	}
 }
 
+// TestModeLastSet covers what each mode says the fans were last set to.
+func TestModeLastSet(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "The fans were last set to 25%.", ModeManual.LastSet(25))
+	assert.Equal(t, "The fans were last on iDRAC auto.", ModeAuto.LastSet(0))
+	assert.Empty(t, ModeUnknown.LastSet(0), "no command took effect")
+}
+
 // TestReadFailed covers a failed read handing control to the iDRAC.
 func TestReadFailed(t *testing.T) {
 	t.Parallel()

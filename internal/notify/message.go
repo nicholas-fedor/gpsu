@@ -335,10 +335,8 @@ func silent(server string, state *serverState, silence time.Duration) notice {
 
 	switch {
 	case state.passive:
-	case state.mode == control.ModeManual:
-		fans = "The fans were last set to " + percent(state.percent) + "."
-	case state.onAuto():
-		fans = "The fans were last on iDRAC auto."
+	case state.mode == control.ModeManual, state.onAuto():
+		fans = state.mode.LastSet(state.percent)
 	default:
 	}
 

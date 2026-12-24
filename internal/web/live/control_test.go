@@ -13,40 +13,75 @@ import (
 )
 
 // TestControlOf covers who controls the fans in each state. The failed read
-// and passive mode win over an override.
+// and passive mode win over a failed command. That wins over an override and
+// over the reason for the command.
 func TestControlOf(t *testing.T) {
 	t.Parallel()
 
 	percent := uint8(12)
 	curve := Sample{Mode: control.ModeManual, CommandPercent: &percent}
+	refused := Sample{
+		Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: &percent, SendError: "refused",
+		Unsettled: true,
+	}
+	unread := refused
+	unread.ReadError = "timeout"
+	resent := curve
+	resent.SendError = "refused"
 	override := &control.Override{Expires: time.Unix(60, 0), Actor: "a", Kind: control.OverrideFixed, Percent: 40}
 
 	for name, test := range map[string]struct {
-		latest   Sample
+		latest   *Sample
 		override *control.Override
 		want     Control
-		ok       bool
 	}{
-		"waiting":    {Sample{}, nil, Control{Controller: ControllerWaiting}, false},
-		"unreadable": {Sample{ReadError: "timeout"}, override, Control{Controller: ControllerUnreadable}, true},
-		"passive":    {Sample{Passive: true}, override, Control{Controller: ControllerPassive}, true},
-		"override": {curve, override, Control{
-			Expires: time.Unix(60, 0), Controller: ControllerOverride, Override: control.OverrideFixed, Percent: 40,
-		}, true},
-		"idrac": {
-			Sample{Mode: control.ModeAuto, Reason: "inlet"},
-			nil,
-			Control{Controller: ControllerIDRAC, Reason: "inlet"},
-			true,
+		"waiting": {nil, override, Control{Controller: ControllerWaiting, Mode: control.ModeUnknown}},
+		"unreadable": {
+			&Sample{Mode: control.ModeAuto, ReadError: "timeout"},
+			override,
+			Control{Controller: ControllerUnreadable, Mode: control.ModeAuto},
 		},
-		"curve": {curve, nil, Control{Controller: ControllerCurve, Percent: 12}, true},
-		"maximum": {
-			Sample{Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: new(uint8(100))},
+		"unreadable without a handoff": {
+			&unread,
+			override,
+			Control{Controller: ControllerUnreadable, Mode: control.ModeManual, Percent: 12, Unsettled: true},
+		},
+		"passive": {
+			&Sample{Mode: control.ModeManual, Passive: true},
+			override,
+			Control{Controller: ControllerPassive, Mode: control.ModeManual},
+		},
+		"failed": {
+			&refused,
+			override,
+			Control{Controller: ControllerFailed, Mode: control.ModeManual, Percent: 12, Unsettled: true},
+		},
+		"failed resend": {
+			&resent, override, Control{Controller: ControllerFailed, Mode: control.ModeManual, Percent: 12},
+		},
+		"unreadable after a handoff that can't be resent": {
+			&Sample{Mode: control.ModeAuto, ReadError: "timeout", SendError: "timeout"},
 			nil,
-			Control{Controller: ControllerMaximum, Reason: control.ReasonControlTemp, Percent: 100},
-			true,
+			Control{Controller: ControllerUnreadable, Mode: control.ModeAuto},
+		},
+		"override": {&curve, override, Control{
+			Expires: time.Unix(60, 0), Controller: ControllerOverride, Override: control.OverrideFixed,
+			Mode: control.ModeManual, Percent: 40,
+		}},
+		"idrac": {
+			&Sample{Mode: control.ModeAuto, Reason: "inlet"},
+			nil,
+			Control{Controller: ControllerIDRAC, Reason: "inlet", Mode: control.ModeAuto},
+		},
+		"curve": {&curve, nil, Control{Controller: ControllerCurve, Mode: control.ModeManual, Percent: 12}},
+		"maximum": {
+			&Sample{Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: new(uint8(100))},
+			nil,
+			Control{
+				Controller: ControllerMaximum, Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100,
+			},
 		},
 	} {
-		assert.Equal(t, test.want, ControlOf(&test.latest, test.ok, test.override), name)
+		assert.Equal(t, test.want, ControlOf(test.latest, test.override), name)
 	}
 }

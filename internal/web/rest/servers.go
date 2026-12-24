@@ -323,17 +323,15 @@ func (*API) now() time.Time {
 // Returns:
 //   - ServerStatus: its status.
 func (s *API) status(c fiber.Ctx, server live.Server) ServerStatus {
-	status := ServerStatus{Latest: nil, Override: s.deps.Overrides.Get(server.Name), Server: server}
+	status := ServerStatus{
+		Latest: s.deps.Live.Latest(server.Name), Override: s.deps.Overrides.Get(server.Name), Server: server,
+	}
 
 	if status.Override != nil && !authz.CallerOf(c).Access.Can(access.SeeOverrideActors) {
 		hidden := *status.Override
 
 		hidden.Actor = ""
 		status.Override = &hidden
-	}
-
-	if latest, ok := s.deps.Live.Latest(server.Name); ok {
-		status.Latest = &latest
 	}
 
 	return status

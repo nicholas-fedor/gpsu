@@ -21,8 +21,7 @@ func TestLive(t *testing.T) {
 
 	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Passive: true}})
 
-	_, ok := live.Latest("r730xd")
-	assert.False(t, ok)
+	assert.Nil(t, live.Latest("r730xd"))
 
 	samples, unsubscribe, ok := live.Subscribe("u")
 	require.True(t, ok)
@@ -31,8 +30,8 @@ func TestLive(t *testing.T) {
 		live.Record("r730xd", &control.Sample{Time: time.Unix(int64(i), 0), Mode: control.ModeAuto})
 	}
 
-	latest, ok := live.Latest("r730xd")
-	require.True(t, ok)
+	latest := live.Latest("r730xd")
+	require.NotNil(t, latest)
 	assert.Equal(t, time.Unix(subscriberBuffer+4, 0), latest.Time)
 	assert.Len(t, samples, subscriberBuffer, "the stream keeps what fits and drops the rest")
 
@@ -130,8 +129,7 @@ func TestLiveJoinLeave(t *testing.T) {
 	_, ok := live.Server("r720")
 	assert.False(t, ok)
 
-	_, ok = live.Latest("r720")
-	assert.False(t, ok)
+	assert.Nil(t, live.Latest("r720"))
 	assert.Len(t, live.Servers(), 1)
 }
 

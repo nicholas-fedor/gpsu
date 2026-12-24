@@ -500,8 +500,7 @@ func TestIntegrationOverview(t *testing.T) {
 
 	site := newSite(t)
 	site.hub.Record("r730xd", &control.Sample{
-		Time: time.Now(), Mode: control.ModeManual,
-		Command: control.Command{Reason: "", Mode: control.ModeManual, Percent: 12, Send: true},
+		Time: time.Now(), Mode: control.ModeManual, Percent: 12,
 	})
 
 	viewer := site.browserFor(t, "sam").signIn(t, "viewers")

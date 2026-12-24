@@ -117,7 +117,7 @@ func New(registerer prometheus.Registerer) *Recorder {
 		policyPercent: factory("policy_percent",
 			"Fan speed the policy's curve gives, before the hard limits.", labelServer),
 		targetPercent: factory("fan_target_percent",
-			"Fan speed gpsu sets while it controls the fans.", labelServer),
+			"Last fan speed gpsu set while it controls the fans. A failed command leaves it unchanged.", labelServer),
 		mode: factory("mode", "1 for who controls the fans: gpsu (manual), the iDRAC (auto), or unknown.",
 			labelServer, labelMode),
 		passive: factory("passive", "1 when the server is in passive mode and no fan command is sent.",
@@ -213,8 +213,8 @@ func (r *Recorder) recordMode(server string, sample *control.Sample) {
 		r.mode.WithLabelValues(server, string(mode)).Set(boolValue(mode == sample.Mode))
 	}
 
-	if sample.Mode == control.ModeManual {
-		r.targetPercent.With(labels).Set(float64(sample.Command.Percent))
+	if percent, manual := sample.ManualPercent(); manual {
+		r.targetPercent.With(labels).Set(float64(percent))
 	} else {
 		r.targetPercent.Delete(labels)
 	}

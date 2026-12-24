@@ -132,15 +132,17 @@ func (h *Hub) Join(server Server) {
 //   - server: the server's name.
 //
 // Returns:
-//   - Sample: the sample.
-//   - bool: false when the server has not ticked yet.
-func (h *Hub) Latest(server string) (Sample, bool) {
+//   - *Sample: a copy of the sample, or nil before the server's first tick.
+func (h *Hub) Latest(server string) *Sample {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
 	sample, ok := h.latest[server]
+	if !ok {
+		return nil
+	}
 
-	return sample, ok
+	return &sample
 }
 
 // Leave removes a server and its latest sample.

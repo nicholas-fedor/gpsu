@@ -40,7 +40,8 @@ Every page shows who controls each server's fans with one of these labels:
 | **iDRAC auto** | gpsu handed off the fans to the iDRAC for safety. The label's detail says why. |
 | **Override** | A user set an override. The label shows the fixed speed or **iDRAC auto**. |
 | **Passive** | gpsu records fan speeds but doesn't change them. |
-| **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. |
+| **Command failed** | The last fan command failed. The label's detail says what the fans were last set to. |
+| **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. If that handoff failed too, the label's detail says so. |
 | **Waiting** | gpsu has no reading yet. |
 
 **Curve**, **Maximum**, and **Override** also show the fan speed.
@@ -53,7 +54,7 @@ The browser tab's icon shows whether any server needs attention. It counts the s
 | --- | --- |
 | The gpsu mark alone | No server needs attention. |
 | A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans after a handoff. |
-| A square in the top right corner, in the critical color | A server is stopped, has no readings, or runs its fans at their maximum. |
+| A square in the top right corner, in the critical color | A server is stopped or has no readings. The square also shows when a fan command failed or the fans run at their maximum. |
 
 - The square wins when both apply.
 - The icon follows the browser's light or dark mode.
@@ -72,13 +73,13 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 | **Fan control** | Who controls the fans, with the labels above |
 | **Hottest CPU** | The highest CPU temperature in your temperature unit |
 | **Inlet** | The inlet temperature |
-| **Fans** | The fan speed gpsu set and the fans' average RPM |
+| **Fans** | The fan speed gpsu last set and the fans' average RPM. In passive mode, the fan speed is the one gpsu would have set. |
 | **Power** | The server's power draw |
 
 - The search box matches a server's name.
 - A server whose fan control didn't start shows **Stopped** with the reason. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
 - The tabs above the list show one kind of fan control.
-- **Needs attention** gathers **Stopped**, **No readings**, **Maximum**, and **iDRAC auto** after a handoff.
+- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Maximum**, and **iDRAC auto** after a handoff.
 - Each tab counts the servers that match the search.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
 

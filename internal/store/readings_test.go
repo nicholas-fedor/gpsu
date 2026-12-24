@@ -63,8 +63,9 @@ func seriesNamed(t *testing.T, list []Series, metric Metric, key string) int64 {
 // TestReadingsOf covers what a tick stores. A tick stores every sensor and
 // fan by number, the controller's values, and the read time. After a failed
 // read, it stores only what still read. A tick without a CPU reading stores
-// no control temperature. A hand-off stores no policy speed. A running trial
-// stores its speed and its ramp.
+// no control temperature. A hand-off stores no policy speed. A failed command
+// stores the last speed the iDRAC confirmed. A running trial stores its speed
+// and its ramp.
 func TestReadingsOf(t *testing.T) {
 	t.Parallel()
 
@@ -120,6 +121,15 @@ func TestReadingsOf(t *testing.T) {
 	row := rowOf("r730xd", blind)
 	assert.Nil(t, row.controlTemp, "the tick stores no control temperature")
 	assert.Nil(t, row.policyPercent, "the tick stores no policy speed")
+
+	refused := manualSample(minute)
+	refused.Command.Percent, refused.SendErr = 100, errRead
+
+	assert.Equal(t, int64(12), *rowOf("r730xd", refused).commandPercent, "a failed command changes no speed")
+
+	assert.Contains(t, readingsOf("r730xd", refused), reading{
+		ref: seriesRef{server: "r730xd", metric: MetricFanCommand, key: ""}, label: "", value: 12,
+	}, "a failed command changes no speed")
 
 	trial := sensorSample(minute, 44)
 	trial.Trial, trial.Ramp, trial.Expected = new(27.0), new(0.0), new(16.0)

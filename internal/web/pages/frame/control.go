@@ -40,15 +40,19 @@ type Control struct {
 // Returns:
 //   - Control: who controls its fans.
 func (f *Frame) Control(server string) Control {
-	latest, ok := f.deps.Live.Latest(server)
-	state := live.ControlOf(&latest, ok, f.deps.Overrides.Get(server))
+	state := live.ControlOf(f.deps.Live.Latest(server), f.deps.Overrides.Get(server))
 	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"
 
 	switch state.Controller {
 	case live.ControllerUnreadable:
 		return Control{
-			Short: "no data", Label: "No readings", Detail: "The iDRAC runs the fans until readings return.",
-			Kind: state.Controller, Tone: ui.ToneCritical,
+			Short: "no data", Label: "No readings", Detail: unreadDetail(&state), Kind: state.Controller,
+			Tone: ui.ToneCritical,
+		}
+	case live.ControllerFailed:
+		return Control{
+			Short: "failed", Label: "Command failed", Kind: state.Controller, Tone: ui.ToneCritical,
+			Detail: failedDetail("The last fan command failed.", &state),
 		}
 	case live.ControllerPassive:
 		return Control{
@@ -108,6 +112,33 @@ func (c Control) Nav(server string) layout.NavServer {
 //   - ui.ControlView: the view.
 func (c Control) View(server string) ui.ControlView {
 	return ui.ControlView{Server: server, Label: c.Label, Detail: c.Detail, Tone: c.Tone}
+}
+
+// unreadDetail says what runs the fans while the sensors can't be read.
+//
+// Parameters:
+//   - state: who controls the fans.
+//
+// Returns:
+//   - string: the explanation.
+func unreadDetail(state *live.Control) string {
+	if !state.Unsettled {
+		return "The iDRAC runs the fans until readings return."
+	}
+
+	return failedDetail("gpsu couldn't hand off to the iDRAC.", state)
+}
+
+// failedDetail says what failed and what the fans were last set to.
+//
+// Parameters:
+//   - problem: the sentence that says what failed.
+//   - state: who controls the fans.
+//
+// Returns:
+//   - string: the explanation.
+func failedDetail(problem string, state *live.Control) string {
+	return strings.TrimSpace(problem + " " + state.Mode.LastSet(uint8(state.Percent)))
 }
 
 // hotDetail says why the fans run at their maximum.

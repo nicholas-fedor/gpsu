@@ -102,6 +102,7 @@ func manualSample(timeMS int64) *control.Sample {
 			CPUs: []float64{40, 42}, Inlet: 22, Exhaust: 31, HasInlet: true, HasExhaust: true,
 		},
 		Mode:    control.ModeManual,
+		Percent: 12,
 		Sent:    true,
 		Passive: false,
 	}
