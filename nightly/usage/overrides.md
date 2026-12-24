@@ -47,6 +47,7 @@ To end an override early, choose **End override** on the server's page.
 ## Expiry and records
 
 - An override lasts through a gpsu restart. It ends when its duration runs out.
+- When **Hand off to iDRAC** ends, the server shows **iDRAC auto** until gpsu takes the fans back. That is usually at its next reading. The [hold time and margin](/getting-started/how-it-works/#at-a-temperature-limit) after a handoff can delay it.
 - gpsu sends a notification when an override expires.
 - The audit log records who set or ended each override.
 - **Maximum duration** under **Settings › Defaults** sets the [longest an override may last](/configuration/sign-in/#overrides). It is 24 hours by default.
