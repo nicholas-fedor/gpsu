@@ -57,22 +57,39 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 
 | Event | Severity |
 | --- | --- |
-| A temperature limit runs a server's fans at the maximum | Critical |
-| gpsu hands off to the iDRAC at a temperature limit | Critical |
+| A server reaches a temperature limit | Critical |
+| The iDRAC stops reporting a temperature gpsu needs | Critical |
+| A server is hot or can't be read, and its fans are stuck | Critical |
 | A server has no reading for three intervals in a row | Critical |
-| A server's sensors fail and gpsu can't hand off to the iDRAC | Critical |
 | gpsu stops without handing off a server's fans to the iDRAC | Critical |
 | A server's sensors fail twice in a row | Warning |
+| Stuck fans take gpsu's command again | Warning |
 | A scheduled backup fails | Warning |
 | A critical or warning alert clears | Info |
 | An override expires | Info |
 | gpsu starts or stops | Info |
 
-- In passive mode, handoff and maximum-speed alerts are warnings. They say what gpsu would have done.
-- When an alert clears, gpsu names the alert and says how long it lasted.
+- Fans are stuck when the iDRAC doesn't confirm gpsu's command. The alert gives the last speed it confirmed, if there is one. The fans most likely still run at that speed.
+- Once stuck fans take the command, gpsu says how long they were stuck and what runs them now.
+- In passive mode, temperature alerts are warnings. They say what gpsu would have done.
+- When a temperature alert clears, gpsu says how long the fans ran at their maximum, ran on iDRAC auto, or were stuck. It also says what runs them now.
 - A single sensor failure that clears at the next reading sends nothing.
 - A server with no reading for three intervals clears after three readings in a row, each within two intervals of the last.
 - While a sensor failure is reported, a server's slow readings send no alert of their own.
+
+## Messages
+
+A message about a server names it, because some services don't show a notification's title.
+
+| Part | Example |
+| --- | --- |
+| What happened | r730xd's inlet temperature reached 39 °C. Its limit is 38 °C. |
+| What the fans do now | gpsu set the fans to their 80% maximum. |
+| What to check | The iDRAC isn't answering. Check its network connection. |
+
+- The control temperature combines the CPU and inlet temperatures. A message about it also gives the hottest CPU's own temperature when the two differ.
+- A failure is described in plain words. gpsu's log has the full error.
+- An override's message names the local account that set it. It leaves out an identity provider's users, because gpsu knows them by ID.
 
 ## Targets
 
@@ -108,7 +125,7 @@ Gotify and ntfy accept a priority and a link to open. gpsu sets both:
 | Gotify | `2` | `5` | `8` | The server's page |
 | ntfy | `low` | `default` | `high` | The server's page |
 
-- Links need `api.publicURL`. Events that aren't about one server have no link.
+- Links open pages at the address in [`GPSU_PUBLIC_URL`](/configuration/sign-in/#web-ui-and-api). Events that aren't about one server have no link.
 - Other services receive the title and message only.
 
 ## Network safety

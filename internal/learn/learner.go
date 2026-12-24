@@ -478,7 +478,7 @@ func ReasonOf(proposal *Proposal, windows int) string {
 	}
 
 	if !math.IsInf(hottest, -1) {
-		sentences = append(sentences, "The hottest CPU is predicted at "+oneDecimal(hottest)+" °C or less.")
+		sentences = append(sentences, "The hottest CPU is predicted at "+util.OneDecimal(hottest)+" °C or less.")
 	}
 
 	return strings.Join(sentences, " ")
@@ -526,16 +526,5 @@ func points(count int) string {
 // Returns:
 //   - string: the text.
 func percent(value float64) string {
-	return oneDecimal(value) + "%"
-}
-
-// oneDecimal writes a number with at most one decimal.
-//
-// Parameters:
-//   - value: the number.
-//
-// Returns:
-//   - string: the text.
-func oneDecimal(value float64) string {
-	return strconv.FormatFloat(math.Round(value*10)/10, 'f', -1, 64)
+	return util.OneDecimal(value) + "%"
 }

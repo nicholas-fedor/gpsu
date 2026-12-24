@@ -64,6 +64,10 @@ var (
 	// The most common cause is a wrong password.
 	ErrAuthentication = errors.New("lanplus: authentication failed")
 
+	// ErrPassword reports a password that could not be fetched. The login then
+	// never reached the BMC.
+	ErrPassword = errors.New("lanplus: password unavailable")
+
 	// ErrUnsupportedBMC reports a BMC channel that does not accept RMCP+.
 	ErrUnsupportedBMC = errors.New("lanplus: BMC does not support IPMI v2.0 RMCP+")
 
@@ -83,10 +87,9 @@ var _ ipmi.Sender = (*Session)(nil)
 // Returns:
 //   - *Session: the active session. Close it when done. A BMC allows only a
 //     few sessions at a time.
-//   - error: [ErrInvalidConfig], a password that cannot be resolved,
-//     [ErrTimeout], [ErrUnsupportedBMC],
-//     [ErrAuthentication], [ErrPrivilege], an [rmcpplus.StatusError], or a
-//     socket failure.
+//   - error: [ErrInvalidConfig], [ErrPassword], [ErrTimeout],
+//     [ErrUnsupportedBMC], [ErrAuthentication], [ErrPrivilege], an
+//     [rmcpplus.StatusError], or a socket failure.
 func Open(ctx context.Context, cfg Config) (*Session, error) {
 	cfg, suites, err := cfg.withDefaults()
 	if err != nil {

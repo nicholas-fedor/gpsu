@@ -77,12 +77,16 @@ type Governor struct {
 	// went to their maximum.
 	hotExcess float64
 
-	// percent is the last manual speed sent.
-	percent float64
-
 	// level is the last manual speed decided before rounding. Falls are
 	// limited from it.
 	level float64
+
+	// percent is the last manual speed sent.
+	percent uint8
+
+	// unsettled reports that a command for another mode or speed failed. The
+	// BMC may still have carried it out.
+	unsettled bool
 }
 
 // Mode is who controls the fans.
@@ -146,6 +150,20 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 		percent:     0,
 		level:       0,
 		mode:        ModeUnknown,
+		unsettled:   false,
+	}
+}
+
+// Failed records that a command failed. The BMC may still have carried it out.
+// Its answer can get lost, and a manual speed needs two requests. The next
+// command is then due at once, even one that repeats the last one sent. A
+// failed command that asked for nothing new leaves no doubt.
+//
+// Parameters:
+//   - command: the command that failed.
+func (g *Governor) Failed(command Command) {
+	if command.Mode != g.mode || command.Percent != g.percent {
+		g.unsettled = true
 	}
 }
 
@@ -201,6 +219,14 @@ func (g *Governor) Mode() Mode {
 	return g.mode
 }
 
+// Percent returns the manual speed last sent.
+//
+// Returns:
+//   - uint8: the speed, or zero unless the mode last sent is [ModeManual].
+func (g *Governor) Percent() uint8 {
+	return g.percent
+}
+
 // ReadFailed returns the command for a tick whose sensors could not be read.
 // The command hands control to the iDRAC.
 //
@@ -210,7 +236,9 @@ func (g *Governor) Mode() Mode {
 // Returns:
 //   - Command: the handoff.
 func (g *Governor) ReadFailed(now time.Time) Command {
-	return g.Govern(Decision{Reason: ReasonReadFailed, ControlTemp: 0, Excess: 0, Percent: 0, Handoff: true}, now)
+	return g.Govern(Decision{
+		Reason: ReasonReadFailed, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+	}, now)
 }
 
 // Sent records that a command reached the BMC. The command is not resent
@@ -221,8 +249,18 @@ func (g *Governor) ReadFailed(now time.Time) Command {
 //   - now: when it was sent.
 func (g *Governor) Sent(command Command, now time.Time) {
 	g.mode = command.Mode
-	g.percent = float64(command.Percent)
+	g.percent = command.Percent
 	g.sentAt = now
+	g.unsettled = false
+}
+
+// Unsettled reports whether a failed command may have changed the mode or the
+// speed.
+//
+// Returns:
+//   - bool: true until the next command that reaches the BMC.
+func (g *Governor) Unsettled() bool {
+	return g.unsettled
 }
 
 // Validate checks the limits.
@@ -257,7 +295,7 @@ func (g *Governor) command(mode Mode, percent float64, now time.Time) Command {
 
 	g.governedAt, g.level = now, percent
 
-	due := mode != g.mode || (mode == ModeManual && float64(rounded) != g.percent) ||
+	due := mode != g.mode || g.unsettled || (mode == ModeManual && rounded != g.percent) ||
 		now.Sub(g.sentAt) >= g.limits.ReassertEvery
 
 	return Command{Reason: g.reason, Mode: mode, Percent: rounded, Send: due}
@@ -284,7 +322,7 @@ func (g *Governor) escalates(decision Decision, now time.Time) bool {
 	default:
 	}
 
-	return !g.hotSince.IsZero() && now.Sub(g.hotSince) >= g.limits.HandoffAfter && decision.Excess > g.hotExcess
+	return !g.hotSince.IsZero() && now.Sub(g.hotSince) >= g.limits.HandoffAfter && decision.Excess() > g.hotExcess
 }
 
 // handOff returns the command for a decision the policy could not set a
@@ -302,7 +340,7 @@ func (g *Governor) handOff(decision Decision, now time.Time) Command {
 
 	if decision.Reason.Hot() && g.mode != ModeAuto && !g.escalates(decision, now) {
 		if g.hotSince.IsZero() {
-			g.hotSince, g.hotExcess = now, decision.Excess
+			g.hotSince, g.hotExcess = now, decision.Excess()
 		}
 
 		return g.command(ModeManual, g.limits.MaxPercent, now)

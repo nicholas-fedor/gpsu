@@ -22,7 +22,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
-	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -304,7 +303,7 @@ func (s *Service) runAll(
 	running.Go(func() { servers.Run(ctx) })
 
 	backups := s.backups(cfg, past.store, past.plans, nil, func(err error) {
-		notifications.sink.Notify(notify.BackupFailed(err, s.now()))
+		notifications.watch.BackupFailed(err, s.now())
 	})
 
 	running.Go(func() { backups.Run(ctx, time.Local) })
@@ -341,9 +340,9 @@ func (s *Service) runDaemon(
 		return err
 	}
 
-	held := s.serversOf(cfg, past, keys, secrets)
+	defer notifications.stop()
 
-	defer held.running.stopped(notifications)
+	held := s.serversOf(cfg, past, keys, secrets)
 
 	site, err := s.openSite(ctx, cfg, past, notifications.manager, held)
 	if err != nil {
@@ -358,7 +357,7 @@ func (s *Service) runDaemon(
 	s.fleetOf(ctx, cancel, registry, held.running, &members{
 		ctx: ctx, log: s.log, now: s.now, tracker: held.tracker, watch: notifications.watch, meters: nil, ipmi: nil,
 		hub: site.live(), chosen: held.chosen, book: held.book, forecasts: held.forecasts,
-	}, site.recorders(recorders{held.tracker, past.writer, notifications.recorder}))
+	}, site.recorders(recorders{held.tracker, past.writer, notifications.watch}))
 
 	err = held.stock.Load(ctx)
 	if err != nil {
@@ -371,7 +370,7 @@ func (s *Service) runDaemon(
 	}
 
 	past.start(ctx, len(held.running.Names()))
-	notifications.started(len(held.running.Names()))
+	notifications.watch.Started(s.now())
 
 	stopListeners := s.serveListeners(ctx, bound, handler(registry, held.tracker), cancel)
 
@@ -383,6 +382,7 @@ func (s *Service) runDaemon(
 	<-runCtx.Done()
 	running.Wait()
 	stopListeners()
+	notifications.watch.Stopped(held.running.fleet.Released(), s.now())
 
 	return stopCause(runCtx)
 }

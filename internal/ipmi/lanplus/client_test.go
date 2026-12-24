@@ -255,6 +255,7 @@ func TestClientUnreadablePassword(t *testing.T) {
 	require.NoError(t, os.Remove(file))
 
 	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.ErrorIs(t, err, ErrPassword)
 	require.ErrorIs(t, err, os.ErrNotExist)
 	assert.Zero(t, client.retryAt)
 	assert.Zero(t, server.Opened())

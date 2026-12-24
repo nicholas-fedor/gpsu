@@ -227,7 +227,7 @@ func TestTrialsApply(t *testing.T) {
 		Curve:        curve.Curve{{Temp: 50, Percent: 10}, {Temp: 70, Percent: 50}},
 		InletOffsets: curve.Steps{{UpTo: 21, Add: 10}, {UpTo: 24, Add: 15}},
 	}
-	decision := Decision{Reason: "", ControlTemp: 60, Excess: 0, Percent: 30, Handoff: false}
+	decision := Decision{Reason: "", ControlTemp: 60, Temp: 0, Limit: 0, Percent: 30, Handoff: false}
 	sampleAt := func(at time.Time, inlet float64) *Sample {
 		return &Sample{
 			Time: at, Power: &dcmi.PowerReading{Current: 215}, Readings: Readings{CPUs: []float64{45}, Inlet: inlet, HasInlet: true},
@@ -242,7 +242,7 @@ func TestTrialsApply(t *testing.T) {
 		state.apply(&cfg, policy, noonJob, sampleAt(at.Add(-time.Minute), 21), decision)
 
 		sample := sampleAt(at, 22)
-		state.apply(&cfg, policy, noonJob, sample, Decision{Reason: "", ControlTemp: 65, Excess: 0, Percent: 40, Handoff: false})
+		state.apply(&cfg, policy, noonJob, sample, Decision{Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 40, Handoff: false})
 
 		return sample
 	}
@@ -280,7 +280,7 @@ func TestTrialsApply(t *testing.T) {
 	var state trials
 
 	handoff := sampleAt(noon, 22)
-	state.apply(&cfg, policy, noonJob, handoff, Decision{Reason: ReasonNoCPU, ControlTemp: 0, Excess: 0, Percent: 0, Handoff: true})
+	state.apply(&cfg, policy, noonJob, handoff, Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true})
 	assert.True(t, handoff.Decision.Handoff)
 	assert.Nil(t, handoff.Trial)
 	assert.Nil(t, handoff.Ramp)

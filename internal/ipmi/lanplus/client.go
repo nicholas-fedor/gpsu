@@ -170,6 +170,19 @@ func NewClient(cfg Config, log Logger) *Client {
 	}
 }
 
+// RefusedLogin reports whether the BMC refused a login. A request made while
+// the client waits after a refusal counts too. A login that failed before it
+// reached the BMC was not refused.
+//
+// Parameters:
+//   - err: the login's or the request's error.
+//
+// Returns:
+//   - bool: true for a refusal.
+func RefusedLogin(err error) bool {
+	return errors.Is(err, ErrAuthentication) || errors.Is(err, rmcpplus.ErrStatus)
+}
+
 // Close closes the current session if one is open. The client can still be
 // used. It opens a new session on the next request.
 //
@@ -247,8 +260,8 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 //
 // Returns:
 //   - *Session: the session.
-//   - error: a failure to resolve the password with none accepted before, or
-//     a failure to open the session.
+//   - error: [ErrPassword] with none accepted before, or a failure to open the
+//     session.
 func (c *Client) login(ctx context.Context) (*Session, error) {
 	resolveCtx := ctx
 
@@ -262,7 +275,7 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 	password, err := c.cfg.Password.Resolve(resolveCtx)
 	if err != nil {
 		if c.accepted == "" {
-			return nil, fmt.Errorf("lanplus: password: %w", err)
+			return nil, fmt.Errorf("%w: %w", ErrPassword, err)
 		}
 
 		c.log.Warn(ctx, "Password unavailable, using the last accepted one", keyBMC, c.cfg.Address, keyError, err)
@@ -271,7 +284,7 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 	}
 
 	session, err := c.openWith(ctx, password)
-	if refusedLogin(err) && c.accepted != "" && password != c.accepted {
+	if RefusedLogin(err) && c.accepted != "" && password != c.accepted {
 		var fallbackErr error
 
 		session, fallbackErr = c.openWith(ctx, c.accepted)
@@ -301,7 +314,7 @@ func (c *Client) login(ctx context.Context) (*Session, error) {
 //   - now: when the login started.
 //   - err: the login's error.
 func (c *Client) loginFailed(ctx context.Context, now time.Time, err error) {
-	if refusedLogin(err) {
+	if RefusedLogin(err) {
 		c.retryAt, c.refused = now.Add(c.backoff), err
 		c.backoff = min(loginBackoffGrowth*c.backoff, MaxLoginBackoff)
 		c.failing = true
@@ -386,16 +399,4 @@ func (c *Client) openWith(ctx context.Context, password secret.Secret) (*Session
 		keyBMC, c.cfg.Address, keyAddress, c.reached, keyError, err)
 
 	return session, nil
-}
-
-// refusedLogin reports whether the BMC refused a login. A login that failed
-// before it reached the BMC was not refused.
-//
-// Parameters:
-//   - err: the login's error.
-//
-// Returns:
-//   - bool: true for a refusal.
-func refusedLogin(err error) bool {
-	return errors.Is(err, ErrAuthentication) || errors.Is(err, rmcpplus.ErrStatus)
 }

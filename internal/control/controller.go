@@ -121,6 +121,10 @@ type Sample struct {
 	// Override is the override applied, or nil.
 	Override *Override
 
+	// Expired is the override that ran out since the last tick that read the
+	// sensors, or nil. One cleared before it ran out isn't kept here.
+	Expired *Override
+
 	// Trial is the policy's speed with every running trial applied, or nil
 	// when no trial runs or the policy handed off.
 	Trial *float64
@@ -150,11 +154,11 @@ type Sample struct {
 	// Misses are the selected temperatures whose first read gave no value.
 	Misses []Miss
 
-	// Decision is the policy's decision.
-	Decision Decision
-
 	// Readings are the temperatures.
 	Readings Readings
+
+	// Decision is the policy's decision.
+	Decision Decision
 
 	// ReadDuration is how long reading the sensors took.
 	ReadDuration time.Duration
@@ -164,6 +168,15 @@ type Sample struct {
 
 	// Passive reports a tick that sent nothing by design.
 	Passive bool
+
+	// Unsettled reports that a failed command may have changed the fans. Mode
+	// and Percent are then the last ones the iDRAC confirmed. It lasts until a
+	// command reaches the iDRAC.
+	Unsettled bool
+
+	// Percent is the manual speed in effect after the tick. It is zero unless
+	// Mode is [ModeManual].
+	Percent uint8
 }
 
 // Controller runs one server's control loop.
@@ -213,6 +226,9 @@ type Controller struct {
 
 	// pcieWarned reports that a failure to set it was logged.
 	pcieWarned bool
+
+	// unread reports that the last tick failed to read the sensors.
+	unread bool
 }
 
 // Log keys.
@@ -272,7 +288,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
-		pcieDone: false, pcieWarned: false, pcie: atomic.Pointer[bool]{},
+		pcieDone: false, pcieWarned: false, unread: false, pcie: atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		expected: atomic.Pointer[forecast.Forecast]{},
@@ -305,6 +321,16 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// InEffect reports whether the fans are surely under the tick's command. No
+// command is in effect while the tick is [Sample.Unsettled]. In passive mode
+// it says so of the command gpsu would have sent.
+//
+// Returns:
+//   - bool: true when the iDRAC confirmed the command's mode and speed.
+func (s *Sample) InEffect() bool {
+	return s.Mode == s.Command.Mode && s.Percent == s.Command.Percent && !s.Unsettled
 }
 
 // Curve returns the curve the controller runs.
@@ -456,8 +482,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		Time: time.Now(), ReadErr: nil, SendErr: nil, Power: nil, ReadDuration: 0, Fans: nil, Temperatures: nil,
 		Misses:   nil,
 		Readings: Readings{}, Decision: Decision{}, Command: Command{}, Mode: ModeUnknown, Override: nil, Trial: nil,
-		Ramp: nil, Expected: nil,
-		Sent: false, Passive: c.cfg.Passive,
+		Ramp: nil, Expected: nil, Expired: nil,
+		Sent: false, Passive: c.cfg.Passive, Unsettled: false, Percent: 0,
 	}
 
 	sample.ReadErr = c.read(ctx, &sample)
@@ -467,6 +493,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if ctx.Err() != nil {
 		return sample
 	}
+
+	c.logUnread(ctx, sample.ReadErr)
 
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
@@ -482,9 +510,9 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 		c.trials.apply(&c.cfg, &policy, c.expected.Load(), &sample, decision)
 
-		if override := c.activeOverride(ctx, sample.Time); override != nil {
-			sample.Decision = override.apply(sample.Decision)
-			sample.Override = override
+		sample.Override, sample.Expired = c.activeOverride(ctx, sample.Time)
+		if sample.Override != nil {
+			sample.Decision = sample.Override.apply(sample.Decision)
 		}
 
 		sample.Command = c.governor.Govern(sample.Decision, sample.Time)
@@ -492,7 +520,8 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 
 	c.act(ctx, &sample)
 
-	sample.Mode = c.governor.Mode()
+	sample.Mode, sample.Percent = c.governor.Mode(), c.governor.Percent()
+	sample.Unsettled = c.governor.Unsettled()
 	c.recorder.Record(c.cfg.Name, &sample)
 	c.debugTick(ctx, &sample)
 
@@ -517,6 +546,7 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 	}
 
 	if sample.SendErr != nil {
+		c.governor.Failed(command)
 		c.log.Warn(ctx, "Fan command failed",
 			keyServer, c.cfg.Name, keyMode, string(command.Mode), keyError, sample.SendErr)
 
@@ -542,22 +572,27 @@ func (c *Controller) act(ctx context.Context, sample *Sample) {
 //   - now: the tick's time.
 //
 // Returns:
-//   - *Override: the override, or nil for none.
-func (c *Controller) activeOverride(ctx context.Context, now time.Time) *Override {
+//   - active: the override, or nil for none.
+//   - expired: the override this call cleared, or nil for none.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func (c *Controller) activeOverride(ctx context.Context, now time.Time) (active, expired *Override) {
 	override := c.override.Load()
 	if override == nil {
-		return nil
+		return nil, nil
 	}
 
 	if now.Before(override.Expires) {
-		return override
+		return override, nil
 	}
 
-	if c.override.CompareAndSwap(override, nil) {
-		c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
+	if !c.override.CompareAndSwap(override, nil) {
+		return nil, nil
 	}
 
-	return nil
+	c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
+
+	return nil, override
 }
 
 // debugTick records what a tick read and decided. The record helps diagnose
@@ -618,6 +653,20 @@ func (c *Controller) logMisses(ctx context.Context, misses []Miss) {
 			c.log.Warn(ctx, "Temperature reading unavailable", args...)
 		}
 	}
+}
+
+// logUnread records a read that failed. It records only the first of several
+// in a row.
+//
+// Parameters:
+//   - ctx: the tick's context. Its values are kept.
+//   - err: the read failure, or nil.
+func (c *Controller) logUnread(ctx context.Context, err error) {
+	if err != nil && !c.unread {
+		c.log.Warn(ctx, "Reading the sensors failed", keyServer, c.cfg.Name, keyError, err)
+	}
+
+	c.unread = err != nil
 }
 
 // policy returns the policy with the curve the controller runs.

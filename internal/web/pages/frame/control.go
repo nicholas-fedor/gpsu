@@ -144,20 +144,14 @@ func handoffDetail(reason control.Reason) string {
 // Returns:
 //   - string: the reason, such as "the inlet temperature passed its limit".
 func reasonText(reason control.Reason) string {
-	switch reason {
-	case control.ReasonReadFailed:
+	switch {
+	case reason.Hot():
+		return "the " + reason.Temperature() + " passed its limit"
+	case reason.Temperature() != "":
+		return "no " + reason.Temperature() + " was read"
+	case reason == control.ReasonReadFailed:
 		return "the sensors couldn't be read"
-	case control.ReasonNoCPU:
-		return "no CPU temperature was read"
-	case control.ReasonNoInlet:
-		return "no inlet temperature was read"
-	case control.ReasonControlTemp:
-		return "the control temperature passed its limit"
-	case control.ReasonInlet:
-		return "the inlet temperature passed its limit"
-	case control.ReasonExhaust:
-		return "the exhaust temperature passed its limit"
-	case control.ReasonOverride:
+	case reason == control.ReasonOverride:
 		return "of an override"
 	default:
 		return strings.ReplaceAll(string(reason), "_", " ")

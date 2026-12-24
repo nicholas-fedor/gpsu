@@ -129,8 +129,9 @@ func TestLegacyMatchesScript(t *testing.T) {
 }
 
 // TestDecideReasons covers each handoff reason and a normal decision of a
-// template on the hottest CPU. A temperature at its limit says how far past
-// it the temperature is. A missing reading is not hot.
+// template on the hottest CPU. A temperature at its limit comes with the
+// reading and the limit. A missing reading is not hot. The control
+// temperature is kept whenever a CPU was read.
 func TestDecideReasons(t *testing.T) {
 	t.Parallel()
 
@@ -139,28 +140,73 @@ func TestDecideReasons(t *testing.T) {
 
 	tests := []struct {
 		readings Readings
-		want     Reason
-		excess   float64
+		want     Decision
 	}{
-		{readings: Readings{CPUs: nil, Inlet: 22, HasInlet: true}, want: ReasonNoCPU},
-		{readings: Readings{CPUs: []float64{50}, HasInlet: false}, want: ReasonNoInlet},
-		{readings: Readings{CPUs: []float64{50}, Inlet: 36, HasInlet: true}, want: ReasonInlet, excess: 1},
-		{readings: Readings{CPUs: []float64{50}, Inlet: 22, HasInlet: true, Exhaust: 72, HasExhaust: true}, want: ReasonExhaust, excess: 2},
-		{readings: Readings{CPUs: []float64{50, 86}, Inlet: 22, HasInlet: true}, want: ReasonControlTemp, excess: 1},
+		{
+			readings: Readings{CPUs: nil, Inlet: 22, HasInlet: true},
+			want:     Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+		},
+		{
+			readings: Readings{CPUs: []float64{50}, HasInlet: false},
+			want:     Decision{Reason: ReasonNoInlet, ControlTemp: 50, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+		},
+		{
+			readings: Readings{CPUs: []float64{50}, Inlet: 36, HasInlet: true},
+			want:     Decision{Reason: ReasonInlet, ControlTemp: 50, Temp: 36, Limit: 35, Percent: 0, Handoff: true},
+		},
+		{
+			readings: Readings{CPUs: []float64{50}, Inlet: 22, HasInlet: true, Exhaust: 72, HasExhaust: true},
+			want:     Decision{Reason: ReasonExhaust, ControlTemp: 50, Temp: 72, Limit: 70, Percent: 0, Handoff: true},
+		},
+		{
+			readings: Readings{CPUs: []float64{50, 86}, Inlet: 22, HasInlet: true},
+			want:     Decision{Reason: ReasonControlTemp, ControlTemp: 86, Temp: 86, Limit: 85, Percent: 0, Handoff: true},
+		},
 	}
 
 	for _, test := range tests {
 		decision := policy.Decide(test.readings)
 
-		assert.True(t, decision.Handoff, string(test.want))
-		assert.Equal(t, test.want, decision.Reason)
-		assert.Equal(t, test.excess != 0, decision.Reason.Hot(), string(test.want))
-		assert.InDelta(t, test.excess, decision.Excess, 1e-9, string(test.want))
+		assert.Equal(t, test.want, decision)
+		assert.Equal(t, test.want.Limit != 0, decision.Reason.Hot(), string(test.want.Reason))
+		assert.InDelta(t, test.want.Temp-test.want.Limit, decision.Excess(), 1e-9, string(test.want.Reason))
 	}
 
 	decision := policy.Decide(Readings{CPUs: []float64{40, 65}, Inlet: 22, HasInlet: true})
-	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Excess: 0, Percent: 35, Handoff: false}, decision,
+	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 35, Handoff: false}, decision,
 		"the hottest CPU sets the speed")
+}
+
+// TestReasons covers what each reason is about and which ones keep the server
+// safe.
+func TestReasons(t *testing.T) {
+	t.Parallel()
+
+	tests := map[Reason]struct {
+		// temperature is the temperature it is about.
+		temperature string
+
+		// hot reports a temperature at its limit.
+		hot bool
+
+		// protects reports a reason that keeps the server safe.
+		protects bool
+	}{
+		"":                {temperature: "", hot: false, protects: false},
+		ReasonOverride:    {temperature: "", hot: false, protects: false},
+		ReasonReadFailed:  {temperature: "", hot: false, protects: true},
+		ReasonNoCPU:       {temperature: "CPU temperature", hot: false, protects: true},
+		ReasonNoInlet:     {temperature: "inlet temperature", hot: false, protects: true},
+		ReasonInlet:       {temperature: "inlet temperature", hot: true, protects: true},
+		ReasonExhaust:     {temperature: "exhaust temperature", hot: true, protects: true},
+		ReasonControlTemp: {temperature: "control temperature", hot: true, protects: true},
+	}
+
+	for reason, test := range tests {
+		assert.Equal(t, test.temperature, reason.Temperature(), string(reason))
+		assert.Equal(t, test.hot, reason.Hot(), string(reason))
+		assert.Equal(t, test.protects, reason.Protects(), string(reason))
+	}
 }
 
 // TestAverage covers an untruncated average within the spread limit.

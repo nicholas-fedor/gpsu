@@ -114,7 +114,7 @@ func TestGovernHandoff(t *testing.T) {
 // Returns:
 //   - Decision: the decision.
 func hot(temp float64) Decision {
-	return Decision{Reason: ReasonControlTemp, ControlTemp: temp, Excess: temp - 75, Percent: 0, Handoff: true}
+	return Decision{Reason: ReasonControlTemp, ControlTemp: temp, Temp: temp, Limit: 75, Percent: 0, Handoff: true}
 }
 
 // TestGovernMaximum covers a temperature at its limit with a minute at the
@@ -204,6 +204,75 @@ func TestGovernResendsAfterFailure(t *testing.T) {
 
 	again := governor.Govern(speed(30, 60), start.Add(time.Second))
 	assert.True(t, again.Send, "nothing was recorded as sent")
+}
+
+// TestGovernUnsettled covers a failed command to take the fans from the
+// iDRAC. It may have worked in part. The next handoff is then sent at once
+// and again until it works.
+func TestGovernUnsettled(t *testing.T) {
+	t.Parallel()
+
+	governor := NewGovernor(testLimits, 75)
+	require.True(t, governor.ReadFailed(start).Send)
+
+	governor.Sent(Command{Reason: ReasonReadFailed, Mode: ModeAuto}, start)
+	assert.False(t, governor.ReadFailed(start.Add(time.Second)).Send, "the iDRAC has the fans")
+
+	governor.Failed(Command{Reason: ReasonReadFailed, Mode: ModeAuto})
+	assert.False(t, governor.Unsettled(), "a handoff that repeats takes nothing from the iDRAC")
+
+	governor.Failed(Command{Mode: ModeManual, Percent: 30})
+	assert.True(t, governor.Unsettled())
+
+	again := governor.ReadFailed(start.Add(2 * time.Second))
+	assert.True(t, again.Send)
+
+	governor.Failed(again)
+	assert.True(t, governor.Unsettled())
+
+	governor.Sent(again, start.Add(3*time.Second))
+	assert.False(t, governor.Unsettled())
+	assert.False(t, governor.ReadFailed(start.Add(4*time.Second)).Send)
+}
+
+// TestGovernUnsettledSpeed covers a failed command while gpsu has the fans.
+// The BMC may have carried it out and lost its answer. The confirmed speed is
+// then sent again at once rather than at the next reassertion.
+func TestGovernUnsettledSpeed(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		// failed is the command that fails.
+		failed Command
+
+		// unsettled is whether it leaves the fans in doubt.
+		unsettled bool
+	}{
+		"handoff":        {failed: Command{Reason: ReasonNoCPU, Mode: ModeAuto}, unsettled: true},
+		"another speed":  {failed: Command{Mode: ModeManual, Percent: 60}, unsettled: true},
+		"the same speed": {failed: Command{Mode: ModeManual, Percent: 30}, unsettled: false},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			governor := NewGovernor(testLimits, 75)
+			governor.Sent(governor.Govern(speed(30, 60), start), start)
+			require.False(t, governor.Govern(speed(30, 60), start.Add(time.Second)).Send)
+
+			governor.Failed(test.failed)
+			assert.Equal(t, test.unsettled, governor.Unsettled())
+			assert.Equal(t, ModeManual, governor.Mode())
+			assert.Equal(t, uint8(30), governor.Percent(), "the last speed the BMC confirmed")
+
+			again := governor.Govern(speed(30, 60), start.Add(2*time.Second))
+			assert.Equal(t, test.unsettled, again.Send)
+
+			governor.Sent(again, start.Add(2*time.Second))
+			assert.False(t, governor.Unsettled())
+		})
+	}
 }
 
 // TestReadFailed covers a failed read handing control to the iDRAC.

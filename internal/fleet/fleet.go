@@ -204,12 +204,15 @@ func (f *Fleet) Names() []string {
 }
 
 // Released returns each server's failure to hand its fans back when it
-// stopped. Read it once Run has returned.
+// stopped. Call it once Run has returned. It waits for a controller that
+// joined while the fleet stopped to hand its fans back too.
 //
 // Returns:
 //   - map[string]error: the failures by server name. A server that handed
 //     its fans back has none.
 func (f *Fleet) Released() map[string]error {
+	f.running.Wait()
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 

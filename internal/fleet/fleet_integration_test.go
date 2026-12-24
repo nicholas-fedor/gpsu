@@ -268,6 +268,24 @@ func TestFleetLifecycle(t *testing.T) {
 	})
 }
 
+// TestFleetJoinsLate covers a server that joins after the fleet stopped. A
+// request that adds one can still run then. Released waits until its
+// controller has handed its fans back and closed its session.
+func TestFleetJoinsLate(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+
+		run(h)()
+
+		require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+		assert.Empty(t, h.fleet.Released())
+		assert.False(t, h.session("r730xd").Fans().Manual)
+		assert.True(t, h.session("r730xd").closed)
+	})
+}
+
 // TestFleetReplace covers a server's new configuration. The old controller
 // hands its fans back before the new one starts. A configuration the
 // controller refuses leaves the old one running.

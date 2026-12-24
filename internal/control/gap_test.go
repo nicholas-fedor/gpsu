@@ -24,10 +24,10 @@ func TestCPUGapApply(t *testing.T) {
 		HandoffInlet: 35, HandoffExhaust: 70, RequireInlet: true,
 	}
 	start := time.Date(2026, time.October, 30, 18, 24, 47, 0, time.UTC)
-	cool := Decision{Reason: "", ControlTemp: 58, Excess: 0, Percent: 14, Handoff: false}
-	warm := Decision{Reason: "", ControlTemp: 66, Excess: 0, Percent: 32, Handoff: false}
-	noCPU := Decision{Reason: ReasonNoCPU, ControlTemp: 0, Excess: 0, Percent: 0, Handoff: true}
-	hot := Decision{Reason: ReasonExhaust, ControlTemp: 0, Excess: 1, Percent: 0, Handoff: true}
+	cool := Decision{Reason: "", ControlTemp: 58, Temp: 0, Limit: 0, Percent: 14, Handoff: false}
+	warm := Decision{Reason: "", ControlTemp: 66, Temp: 0, Limit: 0, Percent: 32, Handoff: false}
+	noCPU := Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true}
+	hot := Decision{Reason: ReasonExhaust, ControlTemp: 66, Temp: 71, Limit: 70, Percent: 0, Handoff: true}
 	fine := Readings{CPUs: nil, Inlet: 22, Exhaust: 37, HasInlet: true, HasExhaust: true}
 
 	var gap cpuGap

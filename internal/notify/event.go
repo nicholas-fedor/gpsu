@@ -24,7 +24,8 @@ type Event struct {
 	// Title is a short summary.
 	Title string
 
-	// Message says what happened.
+	// Message says what happened. It names the server and makes sense without
+	// the title, because some services show no title.
 	Message string
 
 	// Link is a page about it, or "" for none.

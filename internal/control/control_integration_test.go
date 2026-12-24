@@ -532,23 +532,37 @@ func TestOverrideAuto(t *testing.T) {
 }
 
 // TestOverrideExpires covers an override past its expiry: it is cleared and
-// the policy decides again.
+// the policy decides again. The first tick that reads the sensors reports it
+// once. One cleared before that tick is never reported.
 func TestOverrideExpires(t *testing.T) {
 	t.Parallel()
 
-	controller, _, _ := newController(t, fakebmc.Config{}, false)
-
-	require.NoError(t, controller.SetOverride(&control.Override{
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	past := &control.Override{
 		Expires: time.Now().Add(-time.Second), Actor: "admin", Kind: control.OverrideFixed, Percent: 50,
-	}))
+	}
+
+	require.NoError(t, controller.SetOverride(past))
 	require.NotNil(t, controller.Override())
+
+	link.Drop(1 << 20)
+	assert.Nil(t, controller.Tick(t.Context()).Expired, "a failed read looks at no override")
+
+	link.Drop(0)
 
 	sample := controller.Tick(t.Context())
 	assert.Nil(t, sample.Override)
-	assert.Equal(t, uint8(11), sample.Command.Percent)
+	assert.Equal(t, past, sample.Expired)
 	assert.Nil(t, controller.Override())
+	assert.Nil(t, controller.Tick(t.Context()).Expired)
 
+	require.NoError(t, controller.SetOverride(past))
 	require.NoError(t, controller.SetOverride(nil))
+	assert.Nil(t, controller.Tick(t.Context()).Expired, "it was cleared first")
+
+	fresh, _, _ := newController(t, fakebmc.Config{}, false)
+	require.NoError(t, fresh.SetOverride(past))
+	assert.Equal(t, uint8(11), fresh.Tick(t.Context()).Command.Percent, "the policy decides again")
 }
 
 // TestOverrideValidate covers each override refused.
@@ -809,6 +823,65 @@ func TestCPUOutageHandsOff(t *testing.T) {
 		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
 		assert.Len(t, log.warnings, 4)
 	})
+}
+
+// TestReadFailureLogged covers sensors that fail to read. The first failure
+// of several in a row is a warning. The next outage is one again.
+func TestReadFailureLogged(t *testing.T) {
+	t.Parallel()
+
+	controller, link, log := newLoggedController(t)
+
+	link.Drop(1 << 20)
+	controller.Tick(t.Context())
+	controller.Tick(t.Context())
+	assert.Equal(t, []string{"Reading the sensors failed"}, log.warnings)
+
+	link.Drop(0)
+	controller.Tick(t.Context())
+	assert.Len(t, log.warnings, 1)
+
+	link.Drop(1 << 20)
+	controller.Tick(t.Context())
+	assert.Len(t, log.warnings, 2)
+}
+
+// TestSampleInEffect covers whether the fans are under a tick's command. A
+// handoff the BMC never got isn't in effect. The fans keep their speed. One
+// that took effect stays in effect while the BMC doesn't answer.
+func TestSampleInEffect(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+	first := controller.Tick(t.Context())
+	assert.True(t, first.InEffect())
+	assert.Equal(t, first.Command.Percent, first.Percent)
+	assert.NotZero(t, first.Percent)
+
+	link.Drop(1 << 20)
+
+	unsent := controller.Tick(t.Context())
+	require.Error(t, unsent.SendErr)
+	assert.Equal(t, control.ModeAuto, unsent.Command.Mode)
+	assert.False(t, unsent.InEffect())
+	assert.True(t, unsent.Unsettled)
+	assert.Equal(t, control.ModeManual, unsent.Mode)
+	assert.Equal(t, first.Percent, unsent.Percent)
+
+	link.Drop(1)
+
+	handed := controller.Tick(t.Context())
+	require.Error(t, handed.ReadErr)
+	assert.True(t, handed.InEffect())
+	assert.False(t, handed.Unsettled)
+	assert.Zero(t, handed.Percent, "the iDRAC sets the speed")
+
+	link.Drop(1 << 20)
+
+	repeated := controller.Tick(t.Context())
+	require.Error(t, repeated.ReadErr)
+	assert.True(t, repeated.InEffect())
 }
 
 // TestReadAgainStops covers a tick whose deadline ends while it waits to
