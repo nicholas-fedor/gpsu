@@ -227,7 +227,7 @@ func (s *API) registerUsers(v1 fiber.Router) {
 //   - err: the error.
 //
 // Returns:
-//   - string: the message such as "template: missing".
+//   - string: the message such as "choose a template".
 func messageOf(err error) string {
 	if reason, ok := refusal.Reason(err); ok {
 		return reason

@@ -5,10 +5,10 @@ package control
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // PCIeCooling is what a controller does with the iDRAC's cooling response
@@ -32,19 +32,17 @@ const (
 // keyPCIe is the log key of the PCIe cooling response.
 const keyPCIe = "pcie_cooling"
 
-// errPCIeCooling reports a PCIe cooling choice that does not exist.
-var errPCIeCooling = errors.New("PCIe cooling is not enabled or disabled")
-
 // Validate checks a PCIe cooling choice.
 //
 // Returns:
-//   - error: [errPCIeCooling] for a choice that does not exist.
+//   - error: [ErrConfig] for a choice that does not exist.
 func (p PCIeCooling) Validate() error {
 	switch p {
 	case PCIeUnchanged, PCIeEnabled, PCIeDisabled:
 		return nil
 	default:
-		return fmt.Errorf("%w: %q", errPCIeCooling, string(p))
+		return refusal.Newf(ErrConfig,
+			"the third-party PCIe cooling response must be enabled or disabled, not %q", string(p))
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Error is a request refused for a reason its user can act on.
@@ -23,12 +25,13 @@ type Error struct {
 	detail error
 }
 
-// Newf refuses a request. The reason is formatted like [fmt.Errorf]. It
-// may wrap a more specific error with %w.
+// Newf refuses a request. The reason is formatted like [fmt.Errorf]. An error
+// it wraps with %w adds its whole text. That text must read as part of the
+// sentence. Pass another refusal on with [fmt.Errorf] instead.
 //
 // Parameters:
 //   - kind: the refusing package's sentinel.
-//   - format: the reason such as "template: %w".
+//   - format: the reason such as "no server is named %s".
 //   - args: the values the reason names.
 //
 // Returns:
@@ -53,51 +56,53 @@ func Wrap(kind error, reason string, detail error) error {
 	return &Error{kind: kind, cause: errors.New(reason), detail: detail} //nolint:err113 // The caller's reason.
 }
 
-// Reason returns the reason of the first refusal in an error's tree.
+// Reason returns why a request was refused. An error made with [errors.Join]
+// may hold several refusals. Each then reads as its own sentence.
 //
 // Parameters:
 //   - err: the error.
 //
 // Returns:
-//   - string: the reason such as "template: missing".
+//   - string: the reason such as "choose a template".
 //   - bool: false when the error holds no refusal.
 func Reason(err error) (string, bool) {
-	refused, ok := errors.AsType[*Error](err)
-	if !ok {
+	reasons := reasonsOf(err)
+
+	switch len(reasons) {
+	case 0:
 		return "", false
+	case 1:
+		return reasons[0], true
+	default:
 	}
 
-	return refused.cause.Error(), true
+	for i, reason := range reasons {
+		reasons[i] = sentenceOf(reason)
+	}
+
+	return strings.Join(reasons, " "), true
 }
 
-// Sentence returns the reason of the first refusal in an error's tree as a
-// sentence. It starts with a capital letter and ends with one period.
+// Sentence returns the reason as a sentence. It starts with a capital letter
+// and ends with one period.
 //
 // Parameters:
 //   - err: the error.
 //
 // Returns:
-//   - string: the sentence such as "Template: missing.", or "" when the
-//     error holds no refusal.
+//   - string: the sentence such as "Choose a template.", or "" when the error
+//     holds no refusal.
 func Sentence(err error) string {
-	reason, ok := Reason(err)
-	if !ok || reason == "" {
-		return ""
-	}
+	reason, _ := Reason(err)
 
-	reason = strings.ToUpper(reason[:1]) + reason[1:]
-	if !strings.HasSuffix(reason, ".") {
-		reason += "."
-	}
-
-	return reason
+	return sentenceOf(reason)
 }
 
 // Error returns the kind's text and the reason. A failure behind the
 // refusal follows. Each comes after a colon.
 //
 // Returns:
-//   - string: the text such as "invalid setting: template: missing".
+//   - string: the text such as "invalid setting: choose a template".
 func (e *Error) Error() string {
 	text := e.kind.Error() + ": " + e.cause.Error()
 	if e.detail != nil {
@@ -118,4 +123,47 @@ func (e *Error) Unwrap() []error {
 	}
 
 	return []error{e.kind, e.cause, e.detail}
+}
+
+// reasonsOf returns the reason of each refusal in an error's tree in order.
+//
+// Parameters:
+//   - err: the error.
+//
+// Returns:
+//   - []string: the reasons.
+func reasonsOf(err error) []string {
+	switch wrapper := err.(type) { //nolint:errorlint // The walk unwraps each error itself.
+	case *Error:
+		return []string{wrapper.cause.Error()}
+	case interface{ Unwrap() error }:
+		return reasonsOf(wrapper.Unwrap())
+	case interface{ Unwrap() []error }:
+		var reasons []string
+
+		for _, wrapped := range wrapper.Unwrap() {
+			reasons = append(reasons, reasonsOf(wrapped)...)
+		}
+
+		return reasons
+	default:
+		return nil
+	}
+}
+
+// sentenceOf turns a reason into a sentence.
+//
+// Parameters:
+//   - reason: the reason such as "choose a template".
+//
+// Returns:
+//   - string: the sentence such as "Choose a template.", or "" for no reason.
+func sentenceOf(reason string) string {
+	if reason == "" {
+		return ""
+	}
+
+	first, size := utf8.DecodeRuneInString(reason)
+
+	return string(unicode.ToUpper(first)) + strings.TrimSuffix(reason[size:], ".") + "."
 }

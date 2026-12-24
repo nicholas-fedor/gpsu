@@ -278,13 +278,17 @@ func (g *Governor) Unsettled() bool {
 func (l Limits) Validate() error {
 	switch {
 	case !util.Finite(l.MaxFallPerMinute, l.ReturnMargin):
-		return refusal.Newf(ErrLimits, "maxFallPerMinute and returnMargin must be finite numbers")
-	case !util.Within(l.MinPercent, 0, l.MaxPercent) || l.MaxPercent > maxPercent:
-		return refusal.Newf(ErrLimits, "speeds must satisfy 0 <= minPercent <= maxPercent <= 100")
+		return refusal.Newf(ErrLimits, "the maximum slowdown per minute and the resume margin must be finite numbers")
+	case !util.Within(l.MinPercent, 0, maxPercent) || !util.Within(l.MaxPercent, 0, maxPercent):
+		return refusal.Newf(ErrLimits, "the minimum and maximum fan speeds must be from 0 to 100%%")
+	case l.MinPercent > l.MaxPercent:
+		return refusal.Newf(ErrLimits, "the minimum fan speed can't be above the maximum fan speed")
 	case l.MaxFallPerMinute <= 0:
-		return refusal.Newf(ErrLimits, "maxFallPerMinute must be positive")
-	case l.ReassertEvery <= 0 || l.HandoffHold < 0 || l.HandoffAfter < 0 || l.ReturnMargin < 0:
-		return refusal.Newf(ErrLimits, "reassertEvery must be positive, and the holds and returnMargin not negative")
+		return refusal.Newf(ErrLimits, "the maximum slowdown per minute must be above 0%%")
+	case l.ReassertEvery <= 0:
+		return refusal.Newf(ErrLimits, "the time between resending the speed must be longer than zero")
+	case min(l.HandoffHold, l.HandoffAfter) < 0 || l.ReturnMargin < 0:
+		return refusal.Newf(ErrLimits, "the handoff times and the resume margin can't be negative")
 	default:
 		return nil
 	}

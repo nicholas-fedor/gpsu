@@ -5,6 +5,7 @@ package config
 
 import (
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +41,8 @@ func TestVault(t *testing.T) {
 	assert.Equal(t, &vault.Ref{Mount: "secret", Path: "gpsu/database", Key: "uri"}, serve.Store.URIRef)
 }
 
-// TestVaultRejects covers each invalid use of Vault.
+// TestVaultRejects covers each invalid use of Vault and of the database
+// settings. Each error says once that a setting is invalid.
 func TestVaultRejects(t *testing.T) {
 	t.Parallel()
 
@@ -82,6 +84,7 @@ func TestVaultRejects(t *testing.T) {
 
 		_, err := resolve(merged, map[string]string{"password": "p", "empty": "\n"})
 		require.ErrorIs(t, err, ErrInvalidSetting, name)
+		assert.Equal(t, 1, strings.Count(err.Error(), ErrInvalidSetting.Error()), "%s: %s", name, err)
 	}
 }
 

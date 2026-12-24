@@ -236,8 +236,10 @@ func (p Policy) Validate() error {
 	case p.HandoffControlTemp <= p.Curve[0].Temp:
 		return refusal.Newf(curve.ErrInvalid, "the handoff temperature %g is not above the curve's first point",
 			p.HandoffControlTemp)
-	case p.negative():
-		return refusal.Newf(curve.ErrInvalid, "limits cannot be negative")
+	case p.Hysteresis < 0:
+		return refusal.Newf(curve.ErrInvalid, "the hysteresis can't be negative")
+	case min(p.SpreadLimit, p.HandoffInlet, p.HandoffExhaust) < 0:
+		return refusal.Newf(curve.ErrInvalid, "the spread and handoff limits can't be negative")
 	default:
 		return nil
 	}
@@ -321,15 +323,6 @@ func (p Policy) cpuTemp(cpus []float64) float64 {
 	}
 
 	return average
-}
-
-// negative reports a limit or a margin below zero.
-//
-// Returns:
-//   - bool: true when the spread limit, a handoff limit, or the hysteresis is
-//     negative.
-func (p Policy) negative() bool {
-	return p.SpreadLimit < 0 || p.HandoffInlet < 0 || p.HandoffExhaust < 0 || p.Hysteresis < 0
 }
 
 // atLimit reports a valid reading at or above a limit. A zero limit never

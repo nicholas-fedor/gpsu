@@ -17,7 +17,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/store"
-	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
 
@@ -163,10 +162,6 @@ var serverName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 
 // Serve configuration errors.
 var (
-
-	// errServerName reports a server name gpsu cannot use.
-	errServerName = errors.New("use lowercase letters, digits, dots, dashes, and underscores")
-
 	// errQueryInPath reports a database path with a "?". The "?" would start
 	// the driver's connection parameters.
 	errQueryInPath = errors.New("path must not contain \"?\"")
@@ -177,10 +172,6 @@ var (
 	// errOtherDriver reports a store setting that belongs to the driver not
 	// selected.
 	errOtherDriver = errors.New("set for the other driver")
-
-	// errNoInletSensor reports a policy that requires an inlet sensor the
-	// selectors cannot find.
-	errNoInletSensor = errors.New("the policy requires an inlet temperature, but no inlet sensor is selected")
 )
 
 // DefaultLimits returns the hard limits a server has unless its configuration
@@ -225,11 +216,12 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 	case store.DriverPostgres:
 		resolved.URI, resolved.URIRef, err = postgresURI(s.Path, s.uri(), readFile, secrets)
 	default:
-		err = fmt.Errorf("%s: %w %q, want sqlite or postgres", envStoreDriver, errUnknownValue, s.Driver)
+		err = fmt.Errorf("%w: %s: %w %q, want sqlite or postgres",
+			ErrInvalidSetting, envStoreDriver, errUnknownValue, s.Driver)
 	}
 
 	if err != nil {
-		return Store{}, refusal.Newf(ErrInvalidSetting, "%w", err)
+		return Store{}, err
 	}
 
 	return resolved, nil
@@ -243,10 +235,11 @@ func (s StoreSettings) Resolve(readFile ReadFile, secrets *vault.Config) (Store,
 //
 // Returns:
 //   - Target: the server to control.
-//   - error: [ErrInvalidSetting] describing the first problem.
+//   - error: [ErrInvalidSetting] saying what to fix.
 func (s *Server) Resolve(password lanplus.Credential, passive bool) (Target, error) {
 	if !serverName.MatchString(s.Name) {
-		return Target{}, refusal.Newf(ErrInvalidSetting, "name: %w: %q", errServerName, s.Name)
+		return Target{}, refusal.Newf(ErrInvalidSetting, "%q can't be a server's name. Use up to 63 lowercase "+
+			"letters, digits, dots, dashes, and underscores. Start with a letter or a digit", s.Name)
 	}
 
 	session, err := s.session(password)
@@ -267,7 +260,7 @@ func (s *Server) Resolve(password lanplus.Credential, passive bool) (Target, err
 	cfg.Passive = cfg.Passive || passive
 
 	if session.Privilege < ipmi.PrivilegeAdministrator && !cfg.Passive {
-		return Target{}, refusal.Newf(ErrInvalidSetting, "privilege: %w", errPassivePrivilege)
+		return Target{}, refusal.Newf(ErrInvalidSetting, "a privilege below administrator needs passive mode")
 	}
 
 	return Target{Session: session, Control: cfg}, nil
@@ -318,15 +311,11 @@ func (o LimitOverrides) Apply(limits control.Limits) control.Limits {
 //
 // Returns:
 //   - control.Config: the controller configuration.
-//   - error: [ErrInvalidSetting] describing the first problem.
+//   - error: [ErrInvalidSetting] saying what to fix.
 func (s *Server) control(policy control.Policy) (control.Config, error) {
 	sensors := control.DefaultSensors()
 	if s.Sensors != nil {
 		sensors = *s.Sensors
-	}
-
-	if policy.RequireInlet && sensors.Inlet.IsZero() {
-		return control.Config{}, refusal.Newf(ErrInvalidSetting, "sensors: %w", errNoInletSensor)
 	}
 
 	interval := DefaultInterval
@@ -340,14 +329,9 @@ func (s *Server) control(policy control.Policy) (control.Config, error) {
 		Anticipation: s.Anticipation.resolve(), InletHold: s.InletHold.resolve(),
 	}
 
-	err := errors.Join(cfg.Sensors.Validate(), cfg.Limits.Validate(), cfg.PCIeCooling.Validate(),
-		cfg.Anticipation.Validate(), cfg.InletHold.Validate())
-	if err == nil && cfg.Interval <= 0 {
-		err = fmt.Errorf("interval: %w: %s", util.ErrNotPositiveDuration, cfg.Interval)
-	}
-
+	err := cfg.Validate()
 	if err != nil {
-		return control.Config{}, refusal.Newf(ErrInvalidSetting, "%w", err)
+		return control.Config{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
 	}
 
 	return cfg, nil
@@ -368,7 +352,7 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 
 	for _, suite := range suites {
 		if !slices.Contains(supportedSuites, suite) {
-			return nil, 0, refusal.Newf(ErrInvalidSetting, "cipherSuites: %w: %d", errUnsupportedSuite, suite)
+			return nil, 0, refusal.Newf(ErrInvalidSetting, "%w, not %d", errUnsupportedSuite, suite)
 		}
 	}
 
@@ -378,7 +362,7 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 	}
 
 	if timeout <= 0 {
-		return nil, 0, refusal.Newf(ErrInvalidSetting, "timeout: %w: %s", util.ErrNotPositiveDuration, timeout)
+		return nil, 0, refusal.Newf(ErrInvalidSetting, "the timeout must be longer than zero")
 	}
 
 	return suites, timeout, nil
@@ -388,24 +372,19 @@ func (s *Server) exchange() ([]uint8, time.Duration, error) {
 //
 // Returns:
 //   - control.Policy: the policy.
-//   - error: [ErrInvalidSetting] describing the first problem.
+//   - error: [ErrInvalidSetting] for a missing or unknown template.
 func (s *Server) policy() (control.Policy, error) {
 	if s.Template == "" {
-		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "template: %w", errMissing)
+		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "choose a template")
 	}
 
 	policy, err := control.Template(s.Template)
 	if err != nil {
-		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "template: %w", err)
+		return control.Policy{}, fmt.Errorf("%w: %w", ErrInvalidSetting, err)
 	}
 
 	if s.Hysteresis != nil {
 		policy.Hysteresis = *s.Hysteresis
-	}
-
-	err = policy.Validate()
-	if err != nil {
-		return control.Policy{}, refusal.Newf(ErrInvalidSetting, "policy: %w", err)
 	}
 
 	return policy, nil
@@ -433,14 +412,15 @@ func (s *Server) session(password lanplus.Credential) (lanplus.Config, error) {
 		{key: "username", value: s.Username},
 	} {
 		if required.value == "" {
-			return lanplus.Config{}, refusal.Newf(ErrInvalidSetting, "%s: %w", required.key, errMissing)
+			return lanplus.Config{}, refusal.Newf(ErrInvalidSetting, "enter a %s", required.key)
 		}
 	}
 
 	if s.PasswordVault != nil {
 		err = s.PasswordVault.Ref().Validate()
 		if err != nil {
-			return lanplus.Config{}, refusal.Newf(ErrInvalidSetting, "passwordVault: %w", err)
+			return lanplus.Config{}, refusal.Wrap(ErrInvalidSetting,
+				"the password in Vault must look like kv:gpsu/r730xd#password", err)
 		}
 	}
 
@@ -472,7 +452,7 @@ func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.C
 	secret.Secret, *vault.Ref, error,
 ) {
 	if path != "" {
-		return "", nil, fmt.Errorf("%s: %w", envStorePath, errOtherDriver)
+		return "", nil, fmt.Errorf("%w: %s: %w", ErrInvalidSetting, envStorePath, errOtherDriver)
 	}
 
 	resolved, err := uri.read(readFile, secrets)
@@ -495,11 +475,11 @@ func postgresURI(path string, uri secretRef, readFile ReadFile, secrets *vault.C
 func sqlitePath(path string, uri secretRef) (string, error) {
 	switch {
 	case uri.set():
-		return "", fmt.Errorf("%s or %s: %w", envStoreURIFile, envStoreURIVault, errOtherDriver)
+		return "", fmt.Errorf("%w: %s or %s: %w", ErrInvalidSetting, envStoreURIFile, envStoreURIVault, errOtherDriver)
 	case path == "":
 		return DefaultStorePath, nil
 	case strings.ContainsRune(path, '?'):
-		return "", fmt.Errorf("%s: %w: %q", envStorePath, errQueryInPath, path)
+		return "", fmt.Errorf("%w: %s: %w: %q", ErrInvalidSetting, envStorePath, errQueryInPath, path)
 	default:
 		return path, nil
 	}

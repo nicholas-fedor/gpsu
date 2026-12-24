@@ -76,6 +76,39 @@ func TestReason(t *testing.T) {
 	assert.Empty(t, Sentence(errMissing))
 }
 
+// TestReasonSeveral covers an error that joins refusals at several depths. Each
+// one reads as its own sentence without its kind. An error that is no refusal
+// isn't shown.
+func TestReasonSeveral(t *testing.T) {
+	t.Parallel()
+
+	first := fmt.Errorf("limits: %w", Newf(errInvalid, "the minimum is too high"))
+	nested := errors.Join(Newf(errInvalid, "pick a sensor."), Newf(errInvalid, "enter a host"))
+	err := fmt.Errorf("%w: %w", errOuter, errors.Join(first, errMissing, nil, nested))
+
+	reason, ok := Reason(err)
+	require.True(t, ok)
+	assert.Equal(t, "The minimum is too high. Pick a sensor. Enter a host.", reason)
+	assert.Equal(t, reason, Sentence(err))
+
+	one, ok := Reason(errors.Join(errMissing, first))
+	require.True(t, ok)
+	assert.Equal(t, "the minimum is too high", one, "one reason reads as it is")
+}
+
+// TestSentenceAccented covers a reason that starts with an accented letter. The
+// letter is capitalized whole, on its own and among several reasons.
+func TestSentenceAccented(t *testing.T) {
+	t.Parallel()
+
+	accented := Newf(errInvalid, "échec")
+	assert.Equal(t, "Échec.", Sentence(accented))
+
+	reason, ok := Reason(errors.Join(accented, Newf(errInvalid, "pick a sensor")))
+	require.True(t, ok)
+	assert.Equal(t, "Échec. Pick a sensor.", reason)
+}
+
 // TestSentenceEndsOnce covers a reason that already ends with a period. The
 // sentence keeps one.
 func TestSentenceEndsOnce(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Selector picks temperature sensors by any combination of name, number,
@@ -240,12 +241,12 @@ func (s Sensors) Roles(sensors []sdr.FullSensor) []Role {
 //   - error: [ErrSelector] describing the first problem.
 func (s Sensors) Validate() error {
 	if len(s.CPUs) == 0 {
-		return fmt.Errorf("%w: no CPU selector", ErrSelector)
+		return refusal.Newf(ErrSelector, "pick at least one CPU sensor")
 	}
 
 	for i, selector := range s.CPUs {
 		if selector.IsZero() {
-			return fmt.Errorf("%w: CPU selector %d sets no field", ErrSelector, i)
+			return refusal.Newf(ErrSelector, "CPU sensor %d needs a number, an entity, an instance, or a name", i+1)
 		}
 	}
 

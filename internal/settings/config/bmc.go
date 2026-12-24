@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -87,10 +88,7 @@ var (
 	errMissing = errors.New("missing")
 
 	// errUnsupportedSuite reports a cipher suite ID gpsu does not implement.
-	errUnsupportedSuite = errors.New("cipher suite is not one of 3 or 17")
-
-	// errUnknownPrivilege reports a privilege level gpsu does not request.
-	errUnknownPrivilege = errors.New("privilege is not one of user, operator, or administrator")
+	errUnsupportedSuite = errors.New("the cipher suite must be 3 or 17")
 )
 
 // defaultSuites are the cipher suites [DefaultCipherSuites] lists.
@@ -200,7 +198,7 @@ func ParseCipherSuites(list string) ([]uint8, error) {
 	for field := range strings.SplitSeq(list, ",") {
 		id, err := strconv.ParseUint(strings.TrimSpace(field), 10, 8)
 		if err != nil || !slices.Contains(supportedSuites, uint8(id)) {
-			return nil, fmt.Errorf("%w: %w: %q", ErrInvalidSetting, errUnsupportedSuite, strings.TrimSpace(field))
+			return nil, refusal.Newf(ErrInvalidSetting, "%w, not %q", errUnsupportedSuite, strings.TrimSpace(field))
 		}
 
 		suites = append(suites, uint8(id))
@@ -262,6 +260,7 @@ func sessionPrivilege(name string) (ipmi.Privilege, error) {
 	case "user":
 		return ipmi.PrivilegeUser, nil
 	default:
-		return 0, fmt.Errorf("%w: privilege: %w: %q", ErrInvalidSetting, errUnknownPrivilege, name)
+		return 0, refusal.Newf(ErrInvalidSetting,
+			"the privilege must be user, operator, or administrator, not %q", name)
 	}
 }

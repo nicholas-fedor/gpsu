@@ -21,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // session adapts an in-process fake BMC to [control.Session].
@@ -412,7 +413,7 @@ func TestRunReleasesOnPanic(t *testing.T) {
 }
 
 // TestNewRejectsInvalidConfig covers each part of the configuration New
-// checks.
+// checks. Every part with a problem gets its own sentence.
 func TestNewRejectsInvalidConfig(t *testing.T) {
 	t.Parallel()
 
@@ -424,17 +425,31 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 		Interval: time.Second, Passive: false,
 	}
 
-	for name, change := range map[string]func(*control.Config){
-		"policy":   func(c *control.Config) { c.Policy.Curve = nil },
-		"limits":   func(c *control.Config) { c.Limits.MaxFallPerMinute = 0 },
-		"sensors":  func(c *control.Config) { c.Sensors.CPUs = nil },
-		"interval": func(c *control.Config) { c.Interval = 0 },
+	for name, test := range map[string]struct {
+		change func(*control.Config)
+		want   string
+	}{
+		"policy":  {func(c *control.Config) { c.Policy.Hysteresis = -1 }, "The hysteresis can't be negative."},
+		"limits":  {func(c *control.Config) { c.Limits.MaxFallPerMinute = 0 }, "The maximum slowdown per minute must be above 0%."},
+		"sensors": {func(c *control.Config) { c.Sensors.CPUs = nil }, "Pick at least one CPU sensor."},
+		"interval": {
+			func(c *control.Config) { c.Interval = 0 }, "The reading interval must be longer than zero.",
+		},
+		"inlet": {
+			func(c *control.Config) { c.Policy.RequireInlet, c.Sensors.Inlet = true, control.Selector{} },
+			"This template needs an inlet sensor. Pick one.",
+		},
+		"two parts": {
+			func(c *control.Config) { c.Policy.Hysteresis, c.Interval = -1, 0 },
+			"The hysteresis can't be negative. The reading interval must be longer than zero.",
+		},
 	} {
 		cfg := valid
-		change(&cfg)
+		test.change(&cfg)
 
 		_, err := control.New(&cfg, &session{Server: fakebmc.New(fakebmc.Config{}), closed: false}, logger{}, &recorder{})
 		require.ErrorIs(t, err, control.ErrConfig, name)
+		assert.Equal(t, test.want, refusal.Sentence(err), name)
 	}
 }
 

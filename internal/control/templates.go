@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -85,7 +85,7 @@ var loadTemplates = sync.OnceValues(func() (map[string]Policy, error) {
 //
 // Returns:
 //   - Policy: a copy of the template.
-//   - error: [curve.ErrInvalid] for an unknown name.
+//   - error: [ErrUnknownTemplate] naming the templates there are.
 func Template(name string) (Policy, error) {
 	policies, err := loadTemplates()
 	if err != nil {
@@ -94,8 +94,8 @@ func Template(name string) (Policy, error) {
 
 	policy, ok := policies[name]
 	if !ok {
-		return Policy{}, fmt.Errorf("%w: %w %q, want one of %s",
-			curve.ErrInvalid, ErrUnknownTemplate, name, strings.Join(TemplateNames(), ", "))
+		return Policy{}, refusal.Newf(ErrUnknownTemplate, "no template is named %q. Choose one of %s",
+			name, strings.Join(TemplateNames(), ", "))
 	}
 
 	policy.Curve = slices.Clone(policy.Curve)

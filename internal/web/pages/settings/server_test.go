@@ -90,17 +90,18 @@ func TestAddServerRefused(t *testing.T) {
 
 	bad := url.Values{
 		"name": {"r740"}, "host": {"h"}, "interval": {"soon"}, "minPercent": {"low"}, "maxPercent": {"NaN"}, "cipherSuites": {"1"},
-		"passwordVault": {"nowhere"}, "timeout": {"later"},
+		"passwordVault": {"nowhere"}, "timeout": {"later"}, "sensors": {"picked"},
 	}
 
 	reply := h.page.Post(t, "/settings/servers", bad)
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
 
 	for _, part := range []string{
-		"Interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
+		"Reading interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
 		"Maximum fan speed &#34;NaN&#34; is not a number",
-		"Cipher suites &#34;1&#34; is not a list", "Password in Vault &#34;nowhere&#34; is not mount:path#key",
-		"Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "No seal key is configured.",
+		"The cipher suite must be 3 or 17, not &#34;1&#34;.",
+		"The password in Vault must look like kv:gpsu/r730xd#password, not &#34;nowhere&#34;.",
+		"Pick at least one CPU sensor.", "Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "No seal key is configured.",
 	} {
 		assert.Contains(t, reply.Body, part)
 	}

@@ -236,7 +236,6 @@ func TestValidateTemplates(t *testing.T) {
 	}
 
 	_, err := Template("loud")
-	require.ErrorIs(t, err, curve.ErrInvalid)
 	require.ErrorIs(t, err, ErrUnknownTemplate)
 
 	valid, err := Template(TemplateQuiet)
@@ -248,6 +247,8 @@ func TestValidateTemplates(t *testing.T) {
 		"aggregate": func(p *Policy) { p.Aggregate = "median" },
 		"handoff":   func(p *Policy) { p.HandoffControlTemp = 10 },
 		"negative":  func(p *Policy) { p.SpreadLimit = -1 },
+
+		"negative hysteresis": func(p *Policy) { p.Hysteresis = -1 },
 
 		"NaN control temperature": func(p *Policy) { p.HandoffControlTemp = math.NaN() },
 		"NaN inlet":               func(p *Policy) { p.HandoffInlet = math.NaN() },

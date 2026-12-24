@@ -303,34 +303,45 @@ func TestReadFailed(t *testing.T) {
 	assert.Equal(t, Command{Reason: ReasonReadFailed, Mode: ModeAuto, Send: true}, command)
 }
 
-// TestLimitsValidate covers valid limits and each rejection.
+// TestLimitsValidate covers valid limits and the sentence each rejection gives.
 func TestLimitsValidate(t *testing.T) {
 	t.Parallel()
 
 	require.NoError(t, testLimits.Validate())
 
-	for name, change := range map[string]func(*Limits){
-		"min above max":   func(l *Limits) { l.MinPercent = 95 },
-		"max above 100":   func(l *Limits) { l.MaxPercent = 101 },
-		"negative min":    func(l *Limits) { l.MinPercent = -1 },
-		"no step":         func(l *Limits) { l.MaxFallPerMinute = 0 },
-		"no reassert":     func(l *Limits) { l.ReassertEvery = 0 },
-		"negative hold":   func(l *Limits) { l.HandoffHold = -time.Second },
-		"negative after":  func(l *Limits) { l.HandoffAfter = -time.Second },
-		"negative margin": func(l *Limits) { l.ReturnMargin = -1 },
-		"NaN min":         func(l *Limits) { l.MinPercent = math.NaN() },
-		"NaN max":         func(l *Limits) { l.MaxPercent = math.NaN() },
-		"NaN step":        func(l *Limits) { l.MaxFallPerMinute = math.NaN() },
-		"infinite step":   func(l *Limits) { l.MaxFallPerMinute = math.Inf(1) },
-		"NaN margin":      func(l *Limits) { l.ReturnMargin = math.NaN() },
+	const (
+		speeds   = "The minimum and maximum fan speeds must be from 0 to 100%."
+		finite   = "The maximum slowdown per minute and the resume margin must be finite numbers."
+		handoffs = "The handoff times and the resume margin can't be negative."
+	)
+
+	for name, test := range map[string]struct {
+		change func(*Limits)
+		want   string
+	}{
+		"min above max": {
+			func(l *Limits) { l.MinPercent = 95 }, "The minimum fan speed can't be above the maximum fan speed.",
+		},
+		"max above 100":   {func(l *Limits) { l.MaxPercent = 101 }, speeds},
+		"negative min":    {func(l *Limits) { l.MinPercent = -1 }, speeds},
+		"NaN min":         {func(l *Limits) { l.MinPercent = math.NaN() }, speeds},
+		"NaN max":         {func(l *Limits) { l.MaxPercent = math.NaN() }, speeds},
+		"no step":         {func(l *Limits) { l.MaxFallPerMinute = 0 }, "The maximum slowdown per minute must be above 0%."},
+		"NaN step":        {func(l *Limits) { l.MaxFallPerMinute = math.NaN() }, finite},
+		"infinite step":   {func(l *Limits) { l.MaxFallPerMinute = math.Inf(1) }, finite},
+		"NaN margin":      {func(l *Limits) { l.ReturnMargin = math.NaN() }, finite},
+		"negative margin": {func(l *Limits) { l.ReturnMargin = -1 }, handoffs},
+		"negative hold":   {func(l *Limits) { l.HandoffHold = -time.Second }, handoffs},
+		"negative after":  {func(l *Limits) { l.HandoffAfter = -time.Second }, handoffs},
+		"no reassert": {
+			func(l *Limits) { l.ReassertEvery = 0 }, "The time between resending the speed must be longer than zero.",
+		},
 	} {
 		limits := testLimits
-		change(&limits)
+		test.change(&limits)
 
 		err := limits.Validate()
 		require.ErrorIs(t, err, ErrLimits, name)
-
-		_, refused := refusal.Reason(err)
-		assert.True(t, refused, name)
+		assert.Equal(t, test.want, refusal.Sentence(err), name)
 	}
 }

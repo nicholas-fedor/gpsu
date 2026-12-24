@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // TestPCIeCoolingValidate covers the PCIe cooling choices. Each one gpsu
@@ -19,5 +21,7 @@ func TestPCIeCoolingValidate(t *testing.T) {
 		require.NoError(t, cooling.Validate())
 	}
 
-	assert.ErrorIs(t, PCIeCooling("off").Validate(), errPCIeCooling)
+	err := PCIeCooling("off").Validate()
+	require.ErrorIs(t, err, ErrConfig)
+	assert.Equal(t, `The third-party PCIe cooling response must be enabled or disabled, not "off".`, refusal.Sentence(err))
 }

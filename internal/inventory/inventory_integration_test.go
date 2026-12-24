@@ -617,7 +617,7 @@ func TestInventoryRefusalReasons(t *testing.T) {
 
 				return err
 			},
-			want: "template: missing",
+			want: "choose a template",
 		},
 		"unknown": {
 			change: func() error {
