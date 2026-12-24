@@ -19,7 +19,7 @@ Reports from untested hardware are welcome too. Include the output of `gpsu prob
 
 ### Security issues
 
-Don't report a vulnerability in a public issue. Report it privately through [GitHub's security advisories](https://github.com/nicholas-fedor/gpsu/security/advisories/new) instead.
+Don't report a vulnerability in a public issue. The [security policy](SECURITY.md) explains how to report one privately.
 
 ## Before you start a change
 
