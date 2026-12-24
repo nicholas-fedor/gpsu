@@ -4,12 +4,11 @@
 package control
 
 import (
-	"errors"
-	"fmt"
 	"math"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -160,24 +159,6 @@ const (
 	halfRise = 2
 )
 
-// Trial errors.
-var (
-	// errTrial reports a trial that isn't off, record, alternate, or on.
-	errTrial = errors.New("must be off, record, alternate, or on")
-
-	// errAlternateHold reports an inlet hold set to alternate.
-	errAlternateHold = errors.New("the inlet hold can't alternate. It holds across loads")
-
-	// errRamp reports a ramp outside 0 to 10 points per 10 W.
-	errRamp = errors.New("the ramp must be above 0 and at most 10 points per 10 W")
-
-	// errLead reports a lead outside 0 to 30 minutes.
-	errLead = errors.New("the lead must be 0 to 30 minutes")
-
-	// errHold reports an inlet hold outside 0 to 24 hours.
-	errHold = errors.New("the hold must be above 0 and at most 24 hours")
-)
-
 // Validate checks anticipation's settings.
 //
 // Returns:
@@ -185,13 +166,13 @@ var (
 func (a Anticipation) Validate() error {
 	switch {
 	case !a.Trial.valid():
-		return fmt.Errorf("anticipation: %w", errTrial)
+		return refusal.Newf(ErrConfig, "anticipation must be off, record, alternate, or on")
 	case !a.Trial.Runs():
 		return nil
 	case a.Ramp <= 0 || !util.Within(a.Ramp, 0, rampWatts):
-		return fmt.Errorf("anticipation: %w", errRamp)
+		return refusal.Newf(ErrConfig, "the anticipation ramp must be above 0 and at most 10 points per 10 W")
 	case a.Lead < 0 || a.Lead > mostLead:
-		return fmt.Errorf("anticipation: %w", errLead)
+		return refusal.Newf(ErrConfig, "the anticipation lead time must be 0 to 30 minutes")
 	default:
 		return nil
 	}
@@ -204,13 +185,13 @@ func (a Anticipation) Validate() error {
 func (h InletHold) Validate() error {
 	switch {
 	case !h.Trial.valid():
-		return fmt.Errorf("inlet hold: %w", errTrial)
+		return refusal.Newf(ErrConfig, "the inlet hold must be off, record, or on")
 	case h.Trial == TrialAlternate:
-		return fmt.Errorf("inlet hold: %w", errAlternateHold)
+		return refusal.Newf(ErrConfig, "the inlet hold can't alternate. It holds across loads")
 	case !h.Trial.Runs():
 		return nil
 	case h.Hold <= 0 || h.Hold > mostHold:
-		return fmt.Errorf("inlet hold: %w", errHold)
+		return refusal.Newf(ErrConfig, "the inlet hold time must be above 0 and at most 24 hours")
 	default:
 		return nil
 	}

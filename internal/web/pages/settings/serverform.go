@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -81,24 +82,6 @@ var limitFields = []limitField{
 	},
 }
 
-// Form errors. Each one reads as the end of a sentence about its field.
-var (
-	// errNoCPU reports picked sensors without a processor temperature.
-	errNoCPU = errors.New("pick at least one CPU sensor")
-
-	// errNotDuration reports a value that is not a duration.
-	errNotDuration = errors.New("is not a duration such as 5s or 2m")
-
-	// errNotNumber reports a value that is not a number.
-	errNotNumber = errors.New("is not a number")
-
-	// errNotSuites reports a value that is not a list of cipher suites.
-	errNotSuites = errors.New("is not a list such as 17,3")
-
-	// errNotVaultKey reports a value that is not a key in Vault.
-	errNotVaultKey = errors.New("is not mount:path#key")
-)
-
 // serverSettingsOf reads a server's settings from the form.
 //
 // Parameters:
@@ -124,15 +107,17 @@ func serverSettingsOf(c fiber.Ctx, name string, current *control.Sensors) (confi
 
 	err := errors.Join(
 		readVault(c, &settings), readSuites(c, &settings), readDuration(c, "timeout", "Timeout", &settings.Timeout),
-		readDuration(c, "interval", "Interval", &settings.Interval),
+		readDuration(c, "interval", "Reading interval", &settings.Interval),
 		readNumber(c, "hysteresis", "Hysteresis", &settings.Hysteresis), readLimits(c, &settings.Limits),
-		readSensors(c, &settings), readNumber(c, "anticipationRamp", "Ramp", &settings.Anticipation.Ramp),
-		readDuration(c, "anticipationLead", "Lead time", &settings.Anticipation.Lead),
-		readDuration(c, "inletHoldTime", "Hold time", &settings.InletHold.Hold),
+		readNumber(c, "anticipationRamp", "Anticipation ramp", &settings.Anticipation.Ramp),
+		readDuration(c, "anticipationLead", "Anticipation lead time", &settings.Anticipation.Lead),
+		readDuration(c, "inletHoldTime", "Inlet hold time", &settings.InletHold.Hold),
 	)
 	if err != nil {
-		return config.Server{}, "", sentences(err)
+		return config.Server{}, "", refusal.Sentence(err)
 	}
+
+	readSensors(c, &settings)
 
 	return settings, secret.Secret(c.FormValue("password")), ""
 }
@@ -155,7 +140,7 @@ func readDuration(c fiber.Ctx, key, label string, target **time.Duration) error 
 
 	value, err := time.ParseDuration(text)
 	if err != nil {
-		return fmt.Errorf("%s %q %w", lower(label), text, errNotDuration)
+		return refusal.Newf(config.ErrInvalidSetting, "%s %q is not a duration such as 5s or 2m", label, text)
 	}
 
 	*target = &value
@@ -203,7 +188,7 @@ func readNumber(c fiber.Ctx, key, label string, target **float64) error {
 
 	value, err := util.ParseNumber(text)
 	if err != nil {
-		return fmt.Errorf("%s %q %w", lower(label), text, errNotNumber)
+		return refusal.Newf(config.ErrInvalidSetting, "%s %q is not a number", label, text)
 	}
 
 	*target = &value
@@ -217,24 +202,14 @@ func readNumber(c fiber.Ctx, key, label string, target **float64) error {
 // Parameters:
 //   - c: the request.
 //   - settings: where they go.
-//
-// Returns:
-//   - error: picked roles without a CPU.
-func readSensors(c fiber.Ctx, settings *config.Server) error {
+func readSensors(c fiber.Ctx, settings *config.Server) {
 	switch c.FormValue("sensors") {
 	case sensorsDefault:
 		settings.Sensors = nil
 	case sensorsPicked:
-		picked := pickedSensors(postedChoices(c))
-		if len(picked.CPUs) == 0 {
-			return errNoCPU
-		}
-
-		settings.Sensors = picked
+		settings.Sensors = pickedSensors(postedChoices(c))
 	default:
 	}
-
-	return nil
 }
 
 // pickedSensors names each sensor a role was picked for by number.
@@ -286,7 +261,7 @@ func readSuites(c fiber.Ctx, settings *config.Server) error {
 
 	suites, err := config.ParseCipherSuites(text)
 	if err != nil {
-		return fmt.Errorf("cipher suites %q %w", text, errNotSuites)
+		return fmt.Errorf("cipher suites: %w", err)
 	}
 
 	settings.CipherSuites = suites
@@ -311,40 +286,13 @@ func readVault(c fiber.Ctx, settings *config.Server) error {
 
 	key, err := config.ParseVaultSecret(text)
 	if err != nil {
-		return fmt.Errorf("password in Vault %q %w", text, errNotVaultKey)
+		return refusal.Newf(config.ErrInvalidSetting,
+			"the password in Vault must look like kv:gpsu/r730xd#password, not %q", text)
 	}
 
 	settings.PasswordVault = key
 
 	return nil
-}
-
-// lower starts a label with a lowercase letter for the middle of a sentence.
-//
-// Parameters:
-//   - label: the label.
-//
-// Returns:
-//   - string: the label.
-func lower(label string) string {
-	return strings.ToLower(label[:1]) + label[1:]
-}
-
-// sentences turns the errors a form gave into sentences for the page. Each
-// line of a joined error becomes its own sentence.
-//
-// Parameters:
-//   - err: the errors.
-//
-// Returns:
-//   - string: the sentences.
-func sentences(err error) string {
-	lines := strings.Split(err.Error(), "\n")
-	for i, line := range lines {
-		lines[i] = strings.ToUpper(line[:1]) + line[1:] + "."
-	}
-
-	return strings.Join(lines, " ")
 }
 
 // durationText writes a duration setting for its field.

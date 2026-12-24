@@ -97,9 +97,10 @@ func TestAddServerRefused(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
 
 	for _, part := range []string{
-		"Interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
+		"Reading interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
 		"Maximum fan speed &#34;NaN&#34; is not a number",
-		"Cipher suites &#34;1&#34; is not a list", "Password in Vault &#34;nowhere&#34; is not mount:path#key",
+		"The cipher suite must be 3 or 17, not &#34;1&#34;.",
+		"The password in Vault must look like kv:gpsu/r730xd#password, not &#34;nowhere&#34;.",
 		"Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "No seal key is configured.",
 	} {
 		assert.Contains(t, reply.Body, part)
@@ -172,8 +173,12 @@ func TestSaveServer(t *testing.T) {
 		RunAndReturn(func(_ context.Context, _ inventory.Actor, _ string, change *inventory.Change) (inventory.Server, error) {
 			sent = append(sent, change.Settings.Sensors)
 
+			if sensors := change.Settings.Sensors; sensors != nil && len(sensors.CPUs) == 0 {
+				return inventory.Server{}, refusal.Newf(inventory.ErrInvalid, "pick at least one CPU sensor")
+			}
+
 			return inventory.Server{}, nil
-		}).Times(3)
+		}).Times(4)
 
 	form := url.Values{"host": {"idrac.example"}, "username": {"gpsu"}, "template": {"quiet"}, "sensors": {"keep"}}
 
@@ -203,12 +208,12 @@ func TestSaveServer(t *testing.T) {
 
 	inlet, cpu := uint8(4), uint8(0x0E)
 
-	require.Len(t, sent, 3)
+	require.Len(t, sent, 4)
 	assert.Equal(t, stored.Settings.Sensors, sent[0])
 	assert.Equal(t, &control.Sensors{
 		CPUs: []control.Selector{{Number: &cpu}}, Inlet: control.Selector{Number: &inlet}, Exhaust: control.Selector{},
 	}, sent[1])
-	assert.Nil(t, sent[2])
+	assert.Nil(t, sent[3])
 }
 
 // TestSaveServerRefused covers a change the inventory refuses and any other

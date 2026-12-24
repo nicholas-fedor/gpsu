@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // TestSelectorMatches covers each field and their combination.
@@ -32,8 +33,15 @@ func TestSensorsValidate(t *testing.T) {
 	t.Parallel()
 
 	require.NoError(t, DefaultSensors().Validate())
-	require.ErrorIs(t, Sensors{}.Validate(), ErrSelector)
-	require.ErrorIs(t, Sensors{CPUs: []Selector{{}}}.Validate(), ErrSelector)
+
+	for want, sensors := range map[string]Sensors{
+		"Pick at least one CPU sensor.":                                   {},
+		"CPU sensor 1 needs a number, an entity, an instance, or a name.": {CPUs: []Selector{{}}},
+	} {
+		err := sensors.Validate()
+		require.ErrorIs(t, err, ErrSelector, want)
+		assert.Equal(t, want, refusal.Sentence(err))
+	}
 }
 
 // TestSensorsRoles covers the role each sensor gets. Only temperatures get

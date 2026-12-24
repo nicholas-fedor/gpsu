@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Session carries a controller's requests to one BMC and closes when the
@@ -265,9 +266,6 @@ var (
 
 	// ErrCurve reports a curve the policy cannot run.
 	ErrCurve = errors.New("control: invalid curve")
-
-	// errInterval reports a tick interval that is not positive.
-	errInterval = errors.New("interval is not positive")
 )
 
 // New returns a controller for one server.
@@ -304,18 +302,24 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}, nil
 }
 
-// Validate checks a controller configuration. Its policy, limits, sensors,
-// trials, and interval must all be usable.
+// Validate checks a controller configuration. Each part must be usable. A
+// policy that requires an inlet reading needs an inlet sensor.
 //
 // Returns:
-//   - error: [ErrConfig] naming the server and the first problems.
+//   - error: [ErrConfig] naming the server and each part's first problem.
 func (c *Config) Validate() error {
-	err := errors.Join(c.Policy.Validate(), c.Limits.Validate(), c.Sensors.Validate(), c.PCIeCooling.Validate(),
-		c.Anticipation.Validate(), c.InletHold.Validate())
-	if err == nil && c.Interval <= 0 {
-		err = fmt.Errorf("%w: %s", errInterval, c.Interval)
+	var interval, inlet error
+
+	if c.Interval <= 0 {
+		interval = refusal.Newf(ErrConfig, "the reading interval must be longer than zero")
 	}
 
+	if c.Policy.RequireInlet && c.Sensors.Inlet.IsZero() {
+		inlet = refusal.Newf(ErrConfig, "this template needs an inlet sensor. Pick one")
+	}
+
+	err := errors.Join(c.Policy.Validate(), interval, c.Limits.Validate(), c.Sensors.Validate(), inlet,
+		c.PCIeCooling.Validate(), c.Anticipation.Validate(), c.InletHold.Validate())
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrConfig, c.Name, err)
 	}

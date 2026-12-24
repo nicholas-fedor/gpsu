@@ -4,7 +4,6 @@
 package config
 
 import (
-	"errors"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
@@ -85,7 +84,3 @@ const (
 	// DefaultStorePath is the SQLite database file on the persistent volume.
 	DefaultStorePath = "/var/lib/gpsu/gpsu.db"
 )
-
-// errPassivePrivilege reports a server whose session cannot send fan
-// commands but is not in passive mode.
-var errPassivePrivilege = errors.New("a privilege below administrator needs passive mode")

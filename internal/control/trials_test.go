@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // noon is 2026-10-28 at noon UTC.
@@ -54,38 +55,56 @@ func testConfig() Config {
 func TestTrialValidate(t *testing.T) {
 	t.Parallel()
 
+	const ramp = "The anticipation ramp must be above 0 and at most 10 points per 10 W."
+
 	for _, tc := range []struct {
-		err  error
 		name string
+		want string
 		a    Anticipation
 		h    InletHold
 	}{
-		{name: "empty", a: Anticipation{}, h: InletHold{}, err: nil},
-		{name: "off", a: Anticipation{Trial: TrialOff}, h: InletHold{Trial: TrialOff}, err: nil},
+		{name: "empty", a: Anticipation{}, h: InletHold{}, want: ""},
+		{name: "off", a: Anticipation{Trial: TrialOff}, h: InletHold{Trial: TrialOff}, want: ""},
 		{
 			name: "running", a: Anticipation{Trial: TrialAlternate, Ramp: 4, Lead: time.Minute},
-			h: InletHold{Trial: TrialRecord, Hold: 30 * time.Minute}, err: nil,
+			h: InletHold{Trial: TrialRecord, Hold: 30 * time.Minute}, want: "",
 		},
-		{name: "unknown", a: Anticipation{Trial: "sometimes"}, h: InletHold{}, err: errTrial},
-		{name: "no ramp", a: Anticipation{Trial: TrialOn, Ramp: 0, Lead: time.Minute}, h: InletHold{}, err: errRamp},
-		{name: "NaN ramp", a: Anticipation{Trial: TrialOn, Ramp: math.NaN(), Lead: time.Minute}, h: InletHold{}, err: errRamp},
-		{name: "huge ramp", a: Anticipation{Trial: TrialOn, Ramp: 11, Lead: time.Minute}, h: InletHold{}, err: errRamp},
-		{name: "long lead", a: Anticipation{Trial: TrialOn, Ramp: 4, Lead: time.Hour}, h: InletHold{}, err: errLead},
-		{name: "alternate hold", a: Anticipation{}, h: InletHold{Trial: TrialAlternate, Hold: time.Minute}, err: errAlternateHold},
-		{name: "no hold", a: Anticipation{}, h: InletHold{Trial: TrialOn, Hold: 0}, err: errHold},
+		{
+			name: "unknown", a: Anticipation{Trial: "sometimes"}, h: InletHold{},
+			want: "Anticipation must be off, record, alternate, or on.",
+		},
+		{name: "no ramp", a: Anticipation{Trial: TrialOn, Ramp: 0, Lead: time.Minute}, h: InletHold{}, want: ramp},
+		{name: "NaN ramp", a: Anticipation{Trial: TrialOn, Ramp: math.NaN(), Lead: time.Minute}, h: InletHold{}, want: ramp},
+		{name: "huge ramp", a: Anticipation{Trial: TrialOn, Ramp: 11, Lead: time.Minute}, h: InletHold{}, want: ramp},
+		{
+			name: "long lead", a: Anticipation{Trial: TrialOn, Ramp: 4, Lead: time.Hour}, h: InletHold{},
+			want: "The anticipation lead time must be 0 to 30 minutes.",
+		},
+		{
+			name: "unknown hold", a: Anticipation{}, h: InletHold{Trial: "sometimes"},
+			want: "The inlet hold must be off, record, or on.",
+		},
+		{
+			name: "alternate hold", a: Anticipation{}, h: InletHold{Trial: TrialAlternate, Hold: time.Minute},
+			want: "The inlet hold can't alternate. It holds across loads.",
+		},
+		{
+			name: "no hold", a: Anticipation{}, h: InletHold{Trial: TrialOn, Hold: 0},
+			want: "The inlet hold time must be above 0 and at most 24 hours.",
+		},
 	} {
 		cfg := testConfig()
 		cfg.Anticipation, cfg.InletHold = tc.a, tc.h
 
 		err := cfg.Validate()
-		if tc.err == nil {
+		if tc.want == "" {
 			require.NoError(t, err, tc.name)
 
 			continue
 		}
 
 		require.ErrorIs(t, err, ErrConfig, tc.name)
-		require.ErrorIs(t, err, tc.err, tc.name)
+		assert.Equal(t, tc.want, refusal.Sentence(err), tc.name)
 	}
 }
 

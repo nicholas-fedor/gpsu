@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 )
 
@@ -107,6 +108,7 @@ func TestServerResolveFull(t *testing.T) {
 		Limits:       LimitOverrides{MinPercent: new(20.0), HandoffHold: new(5 * time.Minute), HandoffAfter: new(time.Duration(0))},
 		Anticipation: AnticipationSettings{Trial: "alternate", Ramp: new(6.0), Lead: new(2 * time.Minute)},
 		InletHold:    InletHoldSettings{Trial: "record", Hold: new(10 * time.Minute)},
+		PCIeCooling:  "disabled",
 	}
 
 	target, err := server.Resolve(fixedPassword("p"), false)
@@ -125,6 +127,7 @@ func TestServerResolveFull(t *testing.T) {
 	assert.Equal(t, control.Anticipation{Trial: control.TrialAlternate, Ramp: 6, Lead: 2 * time.Minute},
 		target.Control.Anticipation)
 	assert.Equal(t, control.InletHold{Trial: control.TrialRecord, Hold: 10 * time.Minute}, target.Control.InletHold)
+	assert.Equal(t, control.PCIeDisabled, target.Control.PCIeCooling)
 	assert.Equal(t, control.Sensors{
 		CPUs:    []control.Selector{{Number: &number, Entity: nil, Instance: nil, Name: ""}},
 		Inlet:   control.Selector{Number: nil, Entity: nil, Instance: nil, Name: "Ambient"},
@@ -142,6 +145,7 @@ func TestServerResolvePassive(t *testing.T) {
 
 	_, err := server.Resolve(fixedPassword("p"), false)
 	require.ErrorIs(t, err, ErrInvalidSetting, "an operator session cannot send fan commands")
+	assert.Equal(t, "A privilege below administrator needs passive mode.", refusal.Sentence(err))
 
 	target, err := server.Resolve(fixedPassword("p"), true)
 	require.NoError(t, err)
@@ -149,48 +153,66 @@ func TestServerResolvePassive(t *testing.T) {
 }
 
 // TestServerResolveRejects covers each invalid server. Every one is an
-// invalid setting.
+// invalid setting and says why in plain sentences. What the control package
+// refuses keeps its words.
 func TestServerResolveRejects(t *testing.T) {
 	t.Parallel()
 
-	tests := map[string]func(s *Server){
-		"no name":             func(s *Server) { s.Name = "" },
-		"uppercase name":      func(s *Server) { s.Name = "R730xd" },
-		"slash in name":       func(s *Server) { s.Name = "a/b" },
-		"no host":             func(s *Server) { s.Host = "" },
-		"no user":             func(s *Server) { s.Username = "" },
-		"no template":         func(s *Server) { s.Template = "" },
-		"unknown template":    func(s *Server) { s.Template = "loud" },
-		"negative hysteresis": func(s *Server) { s.Hysteresis = new(-1.0) },
-		"unsupported suite":   func(s *Server) { s.CipherSuites = []uint8{1} },
-		"zero timeout":        func(s *Server) { s.Timeout = new(time.Duration(0)) },
-		"negative interval":   func(s *Server) { s.Interval = new(-time.Second) },
-		"invalid limits": func(s *Server) {
-			s.Limits.MinPercent, s.Limits.MaxPercent = new(90.0), new(50.0)
+	const (
+		badName = "can't be a server's name. Use up to 63 lowercase letters, digits, dots, dashes, and underscores. " +
+			"Start with a letter or a digit."
+		vaultKey = "The password in Vault must look like kv:gpsu/r730xd#password."
+	)
+
+	tests := map[string]struct {
+		change func(s *Server)
+		want   string
+	}{
+		"no name":        {func(s *Server) { s.Name = "" }, `"" ` + badName},
+		"uppercase name": {func(s *Server) { s.Name = "R730xd" }, `"R730xd" ` + badName},
+		"slash in name":  {func(s *Server) { s.Name = "a/b" }, `"a/b" ` + badName},
+		"no host":        {func(s *Server) { s.Host = "" }, "Enter a host."},
+		"no user":        {func(s *Server) { s.Username = "" }, "Enter a username."},
+		"no template":    {func(s *Server) { s.Template = "" }, "Choose a template."},
+		"unknown template": {
+			func(s *Server) { s.Template = "loud" },
+			`No template is named "loud". Choose one of balanced, performance, quiet, r730xd-legacy.`,
 		},
-		"inlet required": func(s *Server) {
-			s.Template, s.Sensors = control.TemplateBalanced, &control.Sensors{CPUs: []control.Selector{{Entity: new(uint8(3))}}}
+		"unsupported suite": {
+			func(s *Server) { s.CipherSuites = []uint8{1} }, "The cipher suite must be 3 or 17, not 1.",
 		},
-		"invalid sensors":   func(s *Server) { s.Sensors = &control.Sensors{Inlet: control.Selector{Name: "x"}} },
-		"unknown privilege": func(s *Server) { s.Privilege = "root" },
-		"unknown cooling":   func(s *Server) { s.PCIeCooling = "off" },
-		"unsafe vault path": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "../p", Key: "k"} },
-		"vault key missing": func(s *Server) { s.PasswordVault = &VaultSecret{Path: "p"} },
-		"unknown trial":     func(s *Server) { s.Anticipation.Trial = "sometimes" },
-		"no ramp":           func(s *Server) { s.Anticipation = AnticipationSettings{Trial: "on", Ramp: new(0.0)} },
-		"alternate hold":    func(s *Server) { s.InletHold.Trial = "alternate" },
-		"long hold":         func(s *Server) { s.InletHold = InletHoldSettings{Trial: "on", Hold: new(48 * time.Hour)} },
+		"zero timeout": {func(s *Server) { s.Timeout = new(time.Duration(0)) }, "The timeout must be longer than zero."},
+		"minimum above maximum": {
+			func(s *Server) { s.Limits.MinPercent, s.Limits.MaxPercent = new(90.0), new(50.0) },
+			"The minimum fan speed can't be above the maximum fan speed.",
+		},
+		"inlet required": {
+			func(s *Server) {
+				s.Template, s.Sensors = control.TemplateBalanced, &control.Sensors{CPUs: []control.Selector{{Entity: new(uint8(3))}}}
+			},
+			"This template needs an inlet sensor. Pick one.",
+		},
+		"unknown privilege": {
+			func(s *Server) { s.Privilege = "root" }, `The privilege must be user, operator, or administrator, not "root".`,
+		},
+		"unsafe vault path": {func(s *Server) { s.PasswordVault = &VaultSecret{Path: "../p", Key: "k"} }, vaultKey},
+		"vault key missing": {func(s *Server) { s.PasswordVault = &VaultSecret{Path: "p"} }, vaultKey},
+		"two problems": {
+			func(s *Server) { s.Hysteresis, s.Limits.MaxFallPerMinute = new(-1.0), new(0.0) },
+			"The hysteresis can't be negative. The maximum slowdown per minute must be above 0%.",
+		},
 	}
 
-	for name, change := range tests {
+	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			server := minimalServer()
-			change(&server)
+			test.change(&server)
 
 			_, err := server.Resolve(fixedPassword("p"), false)
 			require.ErrorIs(t, err, ErrInvalidSetting)
+			assert.Equal(t, test.want, refusal.Sentence(err))
 		})
 	}
 }
