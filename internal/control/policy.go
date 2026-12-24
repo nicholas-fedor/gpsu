@@ -183,8 +183,8 @@ func (r Reason) Hot() bool {
 }
 
 // Protects reports whether the reason keeps the server safe. A failed read, a
-// missing temperature, and a temperature at its limit do. An override is a
-// person's own choice.
+// missing temperature, and a temperature at or near its limit do. An override
+// is a person's own choice.
 //
 // Returns:
 //   - bool: false for an override and for no reason.

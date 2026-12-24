@@ -11,7 +11,8 @@ import (
 
 // TestOverrideDecides covers whether the fans follow an override. A safety
 // reason overrules both kinds. A fixed speed waits while the iDRAC has the
-// fans.
+// fans. A new handoff decides at once on a server still too warm after an
+// earlier one.
 func TestOverrideDecides(t *testing.T) {
 	t.Parallel()
 
@@ -27,7 +28,9 @@ func TestOverrideDecides(t *testing.T) {
 		"fixed":                   {fixed, ModeManual, "", true},
 		"fixed at the maximum":    {fixed, ModeManual, ReasonControlTemp, false},
 		"fixed after an auto one": {fixed, ModeAuto, ReasonOverride, false},
+		"fixed while too warm":    {fixed, ModeAuto, ReasonTooWarm, false},
 		"auto":                    {auto, ModeAuto, ReasonOverride, true},
+		"auto while too warm":     {auto, ModeAuto, ReasonTooWarm, true},
 		"auto since the reading":  {auto, ModeManual, "", true},
 		"auto at the maximum":     {auto, ModeManual, ReasonInlet, false},
 	} {

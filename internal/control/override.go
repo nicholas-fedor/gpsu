@@ -51,7 +51,9 @@ var ErrOverride = errors.New("control: invalid override")
 
 // Decides reports whether the fans follow the override. A failed read, a
 // missing temperature, or a temperature at its limit overrules it. A fixed
-// speed also waits while the iDRAC keeps the fans after a handoff.
+// speed also waits while the iDRAC keeps the fans after a handoff. A server
+// still too warm after an earlier override to iDRAC auto doesn't overrule a
+// new one.
 //
 // Parameters:
 //   - mode: who controls the fans.
@@ -60,7 +62,14 @@ var ErrOverride = errors.New("control: invalid override")
 // Returns:
 //   - bool: false for a nil override.
 func (o *Override) Decides(mode Mode, reason Reason) bool {
-	return o != nil && !reason.Protects() && (o.Kind == OverrideAuto || mode != ModeAuto)
+	switch {
+	case o == nil:
+		return false
+	case o.Kind == OverrideAuto:
+		return !reason.Protects() || reason == ReasonTooWarm
+	default:
+		return !reason.Protects() && mode != ModeAuto
+	}
 }
 
 // Validate checks an override.

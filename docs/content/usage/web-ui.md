@@ -53,7 +53,7 @@ The browser tab's icon shows whether any server needs attention. It counts the s
 | Icon | Shown when |
 | --- | --- |
 | The gpsu mark alone | No server needs attention. |
-| A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans after a handoff. |
+| A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans for safety. |
 | A square in the top right corner, in the critical color | A server is stopped or has no readings. The square also shows when a fan command failed or the fans run at their maximum. |
 
 - The square wins when both apply.
@@ -79,7 +79,7 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 - The search box matches a server's name.
 - A server whose fan control didn't start shows **Stopped** with the reason. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
 - The tabs above the list show one kind of fan control.
-- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Maximum**, and **iDRAC auto** after a handoff.
+- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Maximum**, and **iDRAC auto** for safety. After an override to iDRAC auto, a server counts only if it stays too warm for gpsu to take the fans back.
 - Each tab counts the servers that match the search.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
 

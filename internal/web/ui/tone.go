@@ -15,7 +15,7 @@ const (
 	// ToneInfo is a person's override.
 	ToneInfo Tone = "info"
 
-	// ToneWarn is the iDRAC controlling the fans or passive mode.
+	// ToneWarn is passive mode or the iDRAC controlling the fans for safety.
 	ToneWarn Tone = "warn"
 
 	// ToneCritical is a server whose sensors cannot be read.

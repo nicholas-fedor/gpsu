@@ -47,11 +47,11 @@ const (
 )
 
 // filters are the list's tabs in order. Needs attention gathers the servers
-// an admin should look at, as [frame.Server.Attention] decides.
+// an admin should look at, as [frame.Control] says.
 var filters = []ui.Tab[*frame.Server]{
 	{Key: "", Label: "All", Match: func(*frame.Server) bool { return true }},
 	{Key: attention, Label: "Needs attention", Match: func(server *frame.Server) bool {
-		return server.Attention() != ui.ToneNormal
+		return server.Control.Attention != ui.ToneNormal
 	}},
 	{Key: "curve", Label: "Curve", Match: kindIs(live.ControllerCurve)},
 	{Key: "override", Label: "Override", Match: kindIs(live.ControllerOverride)},
@@ -131,7 +131,7 @@ func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
 	summary := fleetUI.Summary{Kinds: nil, Attention: nil, Total: len(all), Attending: 0, More: 0}
 
 	summary.Kinds, summary.Attending = kindsOf(ui.Tabs(filters, all))
-	summary.Attention, summary.More = s.attentionOf(all)
+	summary.Attention, summary.More = attentionOf(all)
 
 	return summary, nil
 }
@@ -145,7 +145,7 @@ func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
 // Returns:
 //   - []ui.ControlView: who runs the fans of the first five.
 //   - int: how many more need attention.
-func (s *Page) attentionOf(servers []*frame.Server) ([]ui.ControlView, int) {
+func attentionOf(servers []*frame.Server) ([]ui.ControlView, int) {
 	named, more := []ui.ControlView(nil), 0
 
 	for _, server := range servers {
@@ -154,27 +154,11 @@ func (s *Page) attentionOf(servers []*frame.Server) ([]ui.ControlView, int) {
 		case len(named) == attentionNamed:
 			more++
 		default:
-			named = append(named, s.controlOf(server))
+			named = append(named, server.Control.View(server.Name))
 		}
 	}
 
 	return named, more
-}
-
-// controlOf says who runs a server's fans. A stopped server says why it
-// stopped.
-//
-// Parameters:
-//   - server: the server.
-//
-// Returns:
-//   - ui.ControlView: the view.
-func (s *Page) controlOf(server *frame.Server) ui.ControlView {
-	if !server.Running {
-		return ui.ControlView{Server: server.Name, Label: "Stopped", Detail: server.Problem, Tone: server.Attention()}
-	}
-
-	return s.deps.Frame.Control(server.Name).View(server.Name)
 }
 
 // rowOf returns a server's row. A stopped server says why it stopped and
@@ -187,12 +171,14 @@ func (s *Page) controlOf(server *frame.Server) ui.ControlView {
 // Returns:
 //   - fleetUI.Row: the row.
 func (s *Page) rowOf(server *frame.Server, preferences *users.Preferences) fleetUI.Row {
-	if !server.Running {
-		return fleetUI.Row{Control: s.controlOf(server), Readings: ReadingsOf(nil, preferences), Running: false}
+	var latest *live.Sample
+
+	if server.Running {
+		latest = s.deps.Live.Latest(server.Name)
 	}
 
 	return fleetUI.Row{
-		Control: s.controlOf(server), Readings: ReadingsOf(s.deps.Live.Latest(server.Name), preferences), Running: true,
+		Control: server.Control.View(server.Name), Readings: ReadingsOf(latest, preferences), Running: server.Running,
 	}
 }
 
@@ -275,8 +261,8 @@ func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
 	return kinds, attending
 }
 
-// kindIs returns a match for running servers whose fans one kind of fan
-// control runs.
+// kindIs returns a match for servers whose fans one kind of fan control runs.
+// It never matches a stopped server.
 //
 // Parameters:
 //   - kind: the kind.
@@ -284,7 +270,7 @@ func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
 // Returns:
 //   - func(*frame.Server) bool: true for such a server.
 func kindIs(kind live.Controller) func(*frame.Server) bool {
-	return func(server *frame.Server) bool { return server.Running && server.Kind == kind }
+	return func(server *frame.Server) bool { return server.Control.Kind == kind }
 }
 
 // temperaturesOf returns the hottest CPU and the inlet in the viewer's unit.

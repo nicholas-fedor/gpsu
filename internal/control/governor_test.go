@@ -134,6 +134,41 @@ func hot(temp float64) Decision {
 	return Decision{Reason: ReasonControlTemp, ControlTemp: temp, Temp: temp, Limit: 75, Percent: 0, Handoff: true}
 }
 
+// TestGovernAfterOverride covers why the iDRAC keeps the fans once an override
+// to iDRAC auto has ended. The override explains it for the two minutes of the
+// hold. After that the temperature does, until it has fallen far enough. A new
+// override explains it again. A handoff for safety keeps its own reason.
+func TestGovernAfterOverride(t *testing.T) {
+	t.Parallel()
+
+	override := Decision{Reason: ReasonOverride, ControlTemp: 73, Percent: 0, Handoff: true}
+	governor := NewGovernor(testLimits, 75)
+
+	for _, step := range []struct {
+		decision Decision
+		reason   Reason
+		mode     Mode
+		at       int
+	}{
+		{override, ReasonOverride, ModeAuto, 0},
+		{speed(20, 73), ReasonOverride, ModeAuto, 119},
+		{speed(20, 73), ReasonTooWarm, ModeAuto, 120},
+		{speed(20, 73), ReasonTooWarm, ModeAuto, 3600},
+		{override, ReasonOverride, ModeAuto, 3610},
+		{speed(20, 73), ReasonTooWarm, ModeAuto, 3620},
+		{speed(20, 72), "", ModeManual, 3630},
+	} {
+		command := govern(governor, step.decision, step.at)
+		assert.Equal(t, step.reason, command.Reason, "%+v", step.at)
+		assert.Equal(t, step.mode, command.Mode, "%+v", step.at)
+	}
+
+	governor = NewGovernor(testLimits, 75)
+	governor.Sent(governor.ReadFailed(start), start)
+
+	assert.Equal(t, ReasonReadFailed, govern(governor, speed(20, 73), 120).Reason)
+}
+
 // TestGovernMaximum covers a temperature at its limit with a minute at the
 // maximum before a handoff. The fans go to the maximum at once. They stay
 // there through the hold and the margin. Then they fall by the step limit.

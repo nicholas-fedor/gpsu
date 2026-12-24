@@ -123,8 +123,16 @@ const (
 	ModeAuto Mode = "auto"
 )
 
-// ReasonReadFailed means the sensors could not be read.
-const ReasonReadFailed Reason = "read_failed"
+// The governor's own reasons.
+const (
+	// ReasonReadFailed means the sensors could not be read.
+	ReasonReadFailed Reason = "read_failed"
+
+	// ReasonTooWarm means an override to iDRAC auto has ended and the control
+	// temperature is still too close to its limit for gpsu to take the fans
+	// back. It never starts a handoff.
+	ReasonTooWarm Reason = "too_warm"
+)
 
 // maxPercent is the highest fan speed.
 const maxPercent = 100
@@ -212,7 +220,7 @@ func (g *Governor) Govern(decision Decision, now time.Time) Command {
 	}
 
 	if g.mode == ModeAuto && !g.mayReturn(g.handoffAt, decision, now) {
-		return g.command(ModeAuto, 0, now)
+		return g.holdAuto(now)
 	}
 
 	if !g.hotSince.IsZero() {
@@ -383,6 +391,23 @@ func (g *Governor) handOff(decision Decision, now time.Time) Command {
 	}
 
 	g.hotSince = time.Time{}
+
+	return g.command(ModeAuto, 0, now)
+}
+
+// holdAuto returns the command that keeps the fans with the iDRAC after a
+// handoff. An override explains that only until HandoffHold has passed. After
+// that the temperature does.
+//
+// Parameters:
+//   - now: the current time.
+//
+// Returns:
+//   - Command: the iDRAC's control.
+func (g *Governor) holdAuto(now time.Time) Command {
+	if g.reason == ReasonOverride && now.Sub(g.handoffAt) >= g.limits.HandoffHold {
+		g.reason = ReasonTooWarm
+	}
 
 	return g.command(ModeAuto, 0, now)
 }
