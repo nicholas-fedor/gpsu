@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **settings:** Say in plain words why a server setting is refused by @nicholas-fedor in [#189](https://github.com/nicholas-fedor/gpsu/pull/189)
 - **control:** Refuse numbers that aren't finite by @nicholas-fedor in [#187](https://github.com/nicholas-fedor/gpsu/pull/187)
 - **notify:** Say what the fans are doing in each notification by @nicholas-fedor in [#183](https://github.com/nicholas-fedor/gpsu/pull/183)
 
