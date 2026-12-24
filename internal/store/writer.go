@@ -287,10 +287,11 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 }
 
 // maintain rolls up finished buckets and deletes rows past their retention.
-// It writes queued samples between statements. The queue then stays short
-// during a long pass. It logs any failure. A retention it cannot read leaves
-// every row for the next hour. A stopped writer ends the pass early and leaves
-// the rest for the next start.
+// It writes the queue before each statement. The first summary then covers
+// every sample queued before the pass. The queue stays short during a long
+// one. It logs any failure while the writer runs. A retention it cannot read
+// leaves every row for the next hour. A stopped writer ends the pass early and
+// leaves the rest for the next start.
 //
 // Parameters:
 //   - ctx: the writer's context.
@@ -306,7 +307,9 @@ func (w *Writer) maintain(ctx context.Context) {
 	}
 
 	err = w.store.Maintain(ctx, w.now(), retention, func() {
-		w.report(ctx, w.writeBatch(ctx, w.drain(nil, batchSize)))
+		for rows := w.drain(nil, batchSize); len(rows) > 0; rows = w.drain(nil, batchSize) {
+			w.report(ctx, w.writeBatch(ctx, rows))
+		}
 	})
 	if err != nil && ctx.Err() == nil {
 		w.log.Warn(ctx, "Store maintenance failed", keyError, err)

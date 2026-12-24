@@ -87,8 +87,8 @@ func planOf(t *testing.T, store *Store, query string, args ...any) []string {
 	return steps
 }
 
-// TestMaintainRollsUp covers summaries. Only finished buckets are summarized.
-// A summary covers every sample in its bucket. NULLs are skipped. Each bucket
+// TestMaintainRollsUp covers summaries. A bucket is summarized once it ended
+// five minutes ago. A summary covers every sample in its bucket. NULLs are skipped. Each bucket
 // is summarized once.
 func TestMaintainRollsUp(t *testing.T) {
 	t.Parallel()
@@ -108,8 +108,8 @@ func TestMaintainRollsUp(t *testing.T) {
 				rowOf("r720", manualSample(1*minute)),
 			)
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(7*minute), retention, idle))
-			assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes is not finished")
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(14*minute), retention, idle))
+			assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes ended 4 minutes ago")
 
 			var (
 				samples, manual, failed int
@@ -125,8 +125,20 @@ func TestMaintainRollsUp(t *testing.T) {
 			assert.InDelta(t, 42, cpuMax.Float64, 0)
 			assert.InDelta(t, 12, command.Float64, 0, "the auto tick has no command")
 
+			newest := func() int64 {
+				var bucketMS int64
+
+				require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT max(bucket_ms) FROM reading_rollups").
+					Scan(&bucketMS))
+
+				return bucketMS
+			}
+
+			assert.Zero(t, newest(), "readings wait as long as samples")
+
 			insert(t, store, rowOf("r730xd", manualSample(3*minute)))
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(11*minute), retention, idle))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute), retention, idle))
+			assert.Equal(t, 5*minute, newest())
 
 			require.NoError(t, store.db.QueryRowContext(t.Context(),
 				"SELECT samples FROM sample_rollups WHERE server = 'r730xd' AND bucket_ms = 0").Scan(&samples))
@@ -175,7 +187,7 @@ func TestMaintainDeletesOld(t *testing.T) {
 
 			require.Positive(t, before("readings", "time_ms", 10*minute))
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention, idle))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(30*minute), retention, idle))
 
 			assert.Equal(t, 1, count(t, store, "samples"), "the samples at 1 minute are past 10 minutes")
 			assert.Zero(t, before("readings", "time_ms", 10*minute))

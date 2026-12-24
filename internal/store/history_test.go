@@ -28,7 +28,7 @@ func TestSamplesAndRollups(t *testing.T) {
 				rowOf("r730xd", manualSample(6*minute)),
 				rowOf("r720", manualSample(1*minute)),
 			)
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(11*minute),
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute),
 				Retention{Raw: time.Hour, Rollup: time.Hour}, idle))
 
 			samples, err := store.Samples(t.Context(), Span{

@@ -24,9 +24,8 @@ const (
 // due. A statement that joined every series to its readings would leave the
 // choice to the database. PostgreSQL would read the whole history.
 const (
-	// rollUpSamples summarizes a server's finished buckets after its newest
-	// summary. $2 is the bucket length in milliseconds. $3 is the start of the
-	// current, unfinished bucket.
+	// rollUpSamples summarizes a server's buckets after its newest summary. $2
+	// is the bucket length in milliseconds. $3 is the end of the last bucket.
 	rollUpSamples = `INSERT INTO sample_rollups (
 			server, bucket_ms, samples, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm,
 			command_percent, manual_ticks, failed_ticks
@@ -42,8 +41,8 @@ const (
 		GROUP BY server, bucket
 		ON CONFLICT DO NOTHING`
 
-	// rollUpReadings summarizes a series' finished buckets after its newest
-	// summary. Its other parameters are those of rollUpSamples.
+	// rollUpReadings summarizes a series' buckets after its newest summary. Its
+	// other parameters are those of rollUpSamples.
 	rollUpReadings = `INSERT INTO reading_rollups (series_id, bucket_ms, points, min_value, avg_value, max_value)
 		SELECT series_id, time_ms / $2 * $2 AS bucket, count(*), min(value), avg(value), max(value)
 		FROM readings
@@ -70,12 +69,12 @@ const (
 // one.
 const listSeries = "SELECT id FROM series"
 
-// Maintain rolls every finished five-minute bucket of samples and readings not
-// yet summarized up into a summary. It then deletes samples, readings, and
-// summaries past their retention. It also deletes sessions, logins, and
-// tokens past their expiry. A pass takes as long as it needs. Each statement
-// has up to one minute. A pass that fails or is canceled keeps what it
-// finished. The next one does the rest.
+// Maintain rolls samples and readings up into five-minute summaries. A bucket
+// is summarized once it ended at least five minutes ago. Maintain then deletes
+// samples, readings, and summaries past their retention. It also deletes
+// sessions, logins, and tokens past their expiry. A pass takes as long as it
+// needs. Each statement has up to one minute. A pass that fails or is canceled
+// keeps what it finished. The next one does the rest.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -100,9 +99,9 @@ func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention
 	return nil
 }
 
-// rollUp summarizes the finished buckets of samples and readings after the
-// newest summary and before the current, unfinished bucket. A summary already
-// written is kept.
+// rollUp summarizes the buckets of samples and readings after the newest
+// summary. It leaves out a bucket that ended less than five minutes ago. A
+// summary already written is kept.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -112,15 +111,17 @@ func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention
 // Returns:
 //   - error: a failed statement.
 func (s *Store) rollUp(ctx context.Context, now time.Time, between func()) error {
+	// A tick is stored under the time it began. It can reach the store after
+	// its bucket has ended. A summary written by then would leave it out.
 	bucketMS := bucket.Milliseconds()
-	current := now.UnixMilli() / bucketMS * bucketMS
+	end := now.Add(-bucket).UnixMilli() / bucketMS * bucketMS
 
-	err := s.execEach(ctx, between, listServers("samples"), rollUpSamples, bucketMS, current)
+	err := s.execEach(ctx, between, listServers("samples"), rollUpSamples, bucketMS, end)
 	if err != nil {
 		return err
 	}
 
-	return s.execEach(ctx, between, listSeries, rollUpReadings, bucketMS, current)
+	return s.execEach(ctx, between, listSeries, rollUpReadings, bucketMS, end)
 }
 
 // expire deletes samples, readings, and summaries past their retention. It

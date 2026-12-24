@@ -165,7 +165,7 @@ func TestReadingBuckets(t *testing.T) {
 				{Time: time.UnixMilli(5 * minute), Min: 60, Avg: 60, Max: 60, Count: 1},
 			}, raw)
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(10*minute),
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute),
 				Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}, idle))
 			insert(t, store, rowOf("r730xd", sensorSample(11*minute, 80)))
 
