@@ -9,6 +9,7 @@ Fan control for Dell PowerEdge servers over IPMI.
 
 [![Go 1.27+](https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![codecov](https://codecov.io/gh/nicholas-fedor/gpsu/branch/main/graph/badge.svg)](https://codecov.io/gh/nicholas-fedor/gpsu)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18643/badge)](https://www.bestpractices.dev/projects/18643)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE.md)
 [![Documentation](https://img.shields.io/badge/Docs-gpsu.nickfedor.com-0E7490.svg)](https://gpsu.nickfedor.com/)
 
@@ -64,7 +65,7 @@ After you install gpsu, follow the [Quick Start](https://gpsu.nickfedor.com/late
 
 ## Contributing
 
-Contributions are welcome. See the [contributing guide](CONTRIBUTING.md) to get started.
+Contributions are welcome. See the [contributing guide](CONTRIBUTING.md) to report a bug or prepare a change. To report a vulnerability, follow the [security policy](SECURITY.md).
 
 ## Acknowledgements
 
