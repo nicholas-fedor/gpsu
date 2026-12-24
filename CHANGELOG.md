@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Stop flagging a server after someone's iDRAC override by @nicholas-fedor in [#203](https://github.com/nicholas-fedor/gpsu/pull/203)
 - Stop showing an override that a safety limit overrules by @nicholas-fedor in [#200](https://github.com/nicholas-fedor/gpsu/pull/200)
 - Show the last confirmed fan speed after a failed command by @nicholas-fedor in [#198](https://github.com/nicholas-fedor/gpsu/pull/198)
 - **store:** Keep hourly maintenance from timing out on PostgreSQL by @nicholas-fedor in [#193](https://github.com/nicholas-fedor/gpsu/pull/193)
