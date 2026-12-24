@@ -26,8 +26,8 @@ import (
 )
 
 // TestShow covers the Servers page for a viewer. It lists the server with who
-// runs its fans. It follows the live stream for its rows. The tabs count each
-// kind of fan control. A tab or a search that matches nothing says so.
+// runs its fans. It follows the live stream with its search and its tab. The tabs
+// count each kind of fan control. A tab or a search that matches nothing says so.
 func TestShow(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +48,8 @@ func TestShow(t *testing.T) {
 	assert.Regexp(t, uitest.Tab("Curve", 1), reply.Body)
 	assert.Regexp(t, uitest.Tab("Needs attention", 0), reply.Body)
 
+	assert.Contains(t, h.Get(t, "/servers?filter=attention&q=r7").Body,
+		`hx-sse:connect="/live?fleet=on&amp;filter=attention&amp;q=r7"`)
 	assert.Contains(t, h.Get(t, "/servers?filter=attention").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=r999").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=R730").Body, `href="/servers/r730xd"`, "a search ignores case")
@@ -157,6 +159,28 @@ func TestSummaryFails(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestList covers the list the live stream keeps current. A server joins the
+// Needs attention tab once it needs some. Spaces around the search don't count.
+func TestList(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	page, preferences := New(Deps{Frame: h.Frame, Live: h.Hub}), users.DefaultPreferences()
+
+	list, err := page.List(t.Context(), " r7 ", "attention", &preferences)
+	require.NoError(t, err)
+	assert.Empty(t, list.Rows)
+
+	h.Hub.Record(pagetest.Server, &control.Sample{
+		Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonTooWarm},
+	})
+
+	list, err = page.List(t.Context(), " r7 ", "attention", &preferences)
+	require.NoError(t, err)
+	require.Len(t, list.Rows, 1)
+	assert.Equal(t, "iDRAC auto", list.Rows[0].Control.Label)
+}
+
 // TestReadingsOf covers a server's readings in the list. The hottest CPU is
 // the CPU that reads highest. Temperatures follow the viewer's unit. The fans
 // carry their average speed. A server without a sample reads nothing.
@@ -178,12 +202,12 @@ func TestReadingsOf(t *testing.T) {
 	celsius := users.DefaultPreferences()
 	assert.Equal(t, fleetUI.Readings{
 		CPU: "47 °C", Inlet: "22 °C", Fans: "10% · 3300 rpm", Power: "174 W",
-	}, ReadingsOf(sample, &celsius))
+	}, readingsOf(sample, &celsius))
 
 	fahrenheit := users.DefaultPreferences()
 	fahrenheit.Temperature = users.Fahrenheit
-	assert.Equal(t, "71.6 °F", ReadingsOf(sample, &fahrenheit).Inlet)
+	assert.Equal(t, "71.6 °F", readingsOf(sample, &fahrenheit).Inlet)
 
-	assert.Equal(t, fleetUI.Readings{CPU: "–", Inlet: "–", Fans: "–", Power: "–"}, ReadingsOf(nil, &celsius))
-	assert.Equal(t, "10%", ReadingsOf(&live.Sample{CommandPercent: &percent}, &celsius).Fans, "no fans read, no average")
+	assert.Equal(t, fleetUI.Readings{CPU: "–", Inlet: "–", Fans: "–", Power: "–"}, readingsOf(nil, &celsius))
+	assert.Equal(t, "10%", readingsOf(&live.Sample{CommandPercent: &percent}, &celsius).Fans, "no fans read, no average")
 }

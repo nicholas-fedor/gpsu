@@ -4,6 +4,7 @@
 package stream
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -68,8 +69,8 @@ func controlWidget(id, server string) dashboards.Widget {
 func openView(page string, span access.Range, board []dashboards.Widget) *view {
 	open := &view{
 		policy: access.DefaultPolicy(auth.RoleViewer), server: page, history: nil, drawn: map[string]time.Time{},
-		widgets: board, fleet: false, summary: false, summarized: "", preferences: users.DefaultPreferences(),
-		attention: ui.ToneNormal,
+		widgets: board, listed: nil, query: "", filter: "", fleet: false, summary: false, summarized: "",
+		preferences: users.DefaultPreferences(), attention: ui.ToneNormal,
 	}
 
 	if span != "" {
@@ -132,23 +133,51 @@ func TestLiveUpdate(t *testing.T) {
 	assert.NotContains(t, elsewhere, "data-tiles")
 }
 
-// TestLiveUpdateFleet covers the Servers page. A sample of any server
-// refreshes that server's readings in the list. Other pages get no readings.
+// TestLiveUpdateFleet covers the Servers page. The first sample sends the list
+// for the page's search and tab. Later samples send only what changed in it.
+// Other pages get none of it. A list that can't be read fails the update.
 func TestLiveUpdateFleet(t *testing.T) {
 	t.Parallel()
 
 	h := pagetest.New(t, auth.RoleViewer)
+	view := func(cpu string) fleetUI.View {
+		return fleetUI.View{HasServers: true, Rows: []fleetUI.Row{{
+			Control: ui.ControlView{Server: "r730xd"}, Readings: fleetUI.Readings{CPU: cpu}, Running: true,
+		}}}
+	}
+
+	lister := mocks.NewMockFleet(t)
+	list := func() *mocks.MockFleet_List_Call {
+		return lister.EXPECT().List(mock.Anything, "r7", "attention", mock.Anything)
+	}
+
+	list().Return(view("44 °C"), nil).Twice()
+	list().Return(view("45 °C"), nil).Once()
+	list().Return(fleetUI.View{}, errDown).Once()
+
 	pages := newStream(t, h, nil)
-	percent := uint8(14)
-	sample := live.Sample{Time: time.Unix(0, 0), Server: "r730xd", Mode: control.ModeManual, CommandPercent: &percent}
+	pages.deps.Fleet = lister
 
-	fleetView := openView("", "", nil)
-	fleetView.fleet = true
+	sample := live.Sample{Time: time.Unix(0, 0), Server: "r730xd", Mode: control.ModeManual}
+	open := openView("", "", nil)
+	open.fleet, open.query, open.filter = true, "r7", "attention"
 
-	update, err := pages.liveUpdate(t.Context(), &sample, fleetView)
+	update, err := pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
-	assert.Contains(t, update, `[data-fleet-fans=&#39;r730xd&#39;]" hx-swap="innerHTML">14%<`)
-	assert.Contains(t, update, `[data-fleet-cpu=&#39;r730xd&#39;]`)
+	assert.Contains(t, update, `hx-target="[data-fleet-list]"`)
+	assert.Contains(t, update, `href="/servers/r730xd"`)
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-fleet", "the list didn't change")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, `[data-fleet-cpu=&#39;r730xd&#39;]" hx-swap="innerHTML">45 °C<`)
+	assert.NotContains(t, update, "data-fleet-list")
+
+	_, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.ErrorIs(t, err, errDown)
 
 	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
 	require.NoError(t, err)
@@ -361,4 +390,26 @@ func TestLiveStream(t *testing.T) {
 	assert.Contains(t, string(body), "iDRAC")
 	assert.Contains(t, string(body), "data-tiles")
 	assert.NotContains(t, string(body), "data-history")
+}
+
+// TestLiveStreamFleet covers the Servers page's stream. It lists the servers for
+// the search and the tab in its request.
+func TestLiveStreamFleet(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	lister := mocks.NewMockFleet(t)
+	lister.EXPECT().List(mock.Anything, "r7", "attention", mock.Anything).
+		RunAndReturn(func(context.Context, string, string, *users.Preferences) (fleetUI.View, error) {
+			// The stream ends once it has sent this list.
+			go h.Hub.Close()
+
+			return fleetUI.View{HasServers: true}, nil
+		})
+
+	pages := newStream(t, h, nil)
+	pages.deps.Fleet = lister
+	pages.Register(h.Router())
+
+	assert.Contains(t, h.Get(t, "/live?fleet=on&filter=attention&q=r7").Body, "No servers match.")
 }

@@ -3,7 +3,11 @@
 
 package fleet
 
-import "github.com/nicholas-fedor/gpsu/internal/web/ui"
+import (
+	"slices"
+
+	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+)
 
 // View is the Servers page.
 type View struct {
@@ -68,4 +72,23 @@ type Summary struct {
 
 	// More is how many servers that need attention Attention leaves out.
 	More int
+}
+
+// sameServers reports whether two views show the same servers. A running
+// server's fan control and readings may differ. The live stream replaces those on
+// their own.
+//
+// Parameters:
+//   - other: the other view.
+//
+// Returns:
+//   - bool: false when a server joined, left, started, or stopped.
+func (v *View) sameServers(other *View) bool {
+	return v.HasServers == other.HasServers && slices.EqualFunc(v.Rows, other.Rows, func(a, b Row) bool {
+		if a.Running && b.Running {
+			return a.Control.Server == b.Control.Server
+		}
+
+		return a.Running == b.Running && a.Control == b.Control
+	})
 }

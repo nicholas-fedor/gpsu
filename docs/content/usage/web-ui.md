@@ -81,6 +81,7 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 - The tabs above the list show one kind of fan control.
 - **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Maximum**, and **iDRAC auto** for safety. After an override to iDRAC auto, a server counts only if it stays too warm for gpsu to take the fans back.
 - Each tab counts the servers that match the search.
+- The list and the counts follow each new reading. A server joins or leaves the open tab when its state changes.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
 
 ## Overview and dashboards

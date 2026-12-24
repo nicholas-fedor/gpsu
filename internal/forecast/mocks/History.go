@@ -9,8 +9,9 @@ package mocks
 
 import (
 	"context"
+	"time"
 
-	"github.com/nicholas-fedor/gpsu/internal/store"
+	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -50,70 +51,82 @@ func (_m *MockHistory) EXPECT() *MockHistory_Expecter {
 	return &MockHistory_Expecter{mock: &_m.Mock}
 }
 
-// Samples provides a mock function for the type MockHistory
-func (_mock *MockHistory) Samples(ctx context.Context, span store.Span) ([]store.Point, error) {
-	ret := _mock.Called(ctx, span)
+// Power provides a mock function for the type MockHistory
+func (_mock *MockHistory) Power(ctx context.Context, server string, from time.Time, to time.Time) ([]forecast.Reading, error) {
+	ret := _mock.Called(ctx, server, from, to)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Samples")
+		panic("no return value specified for Power")
 	}
 
-	var r0 []store.Point
+	var r0 []forecast.Reading
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, store.Span) ([]store.Point, error)); ok {
-		return returnFunc(ctx, span)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) ([]forecast.Reading, error)); ok {
+		return returnFunc(ctx, server, from, to)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, store.Span) []store.Point); ok {
-		r0 = returnFunc(ctx, span)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) []forecast.Reading); ok {
+		r0 = returnFunc(ctx, server, from, to)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]store.Point)
+			r0 = ret.Get(0).([]forecast.Reading)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, store.Span) error); ok {
-		r1 = returnFunc(ctx, span)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, server, from, to)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockHistory_Samples_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Samples'
-type MockHistory_Samples_Call struct {
+// MockHistory_Power_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Power'
+type MockHistory_Power_Call struct {
 	*mock.Call
 }
 
-// Samples is a helper method to define mock.On call
+// Power is a helper method to define mock.On call
 //   - ctx context.Context
-//   - span store.Span
-func (_e *MockHistory_Expecter) Samples(ctx any, span any) *MockHistory_Samples_Call {
-	return &MockHistory_Samples_Call{Call: _e.mock.On("Samples", ctx, span)}
+//   - server string
+//   - from time.Time
+//   - to time.Time
+func (_e *MockHistory_Expecter) Power(ctx any, server any, from any, to any) *MockHistory_Power_Call {
+	return &MockHistory_Power_Call{Call: _e.mock.On("Power", ctx, server, from, to)}
 }
 
-func (_c *MockHistory_Samples_Call) Run(run func(ctx context.Context, span store.Span)) *MockHistory_Samples_Call {
+func (_c *MockHistory_Power_Call) Run(run func(ctx context.Context, server string, from time.Time, to time.Time)) *MockHistory_Power_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 store.Span
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(store.Span)
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockHistory_Samples_Call) Return(points []store.Point, err error) *MockHistory_Samples_Call {
-	_c.Call.Return(points, err)
+func (_c *MockHistory_Power_Call) Return(readings []forecast.Reading, err error) *MockHistory_Power_Call {
+	_c.Call.Return(readings, err)
 	return _c
 }
 
-func (_c *MockHistory_Samples_Call) RunAndReturn(run func(ctx context.Context, span store.Span) ([]store.Point, error)) *MockHistory_Samples_Call {
+func (_c *MockHistory_Power_Call) RunAndReturn(run func(ctx context.Context, server string, from time.Time, to time.Time) ([]forecast.Reading, error)) *MockHistory_Power_Call {
 	_c.Call.Return(run)
 	return _c
 }
