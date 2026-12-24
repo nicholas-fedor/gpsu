@@ -3,7 +3,11 @@
 
 package sdr
 
-import "math"
+import (
+	"math"
+
+	"github.com/nicholas-fedor/gpsu/internal/util"
+)
 
 // Factors convert a sensor's raw readings to units.
 //
@@ -35,6 +39,23 @@ type Factors struct {
 // signBit8 is the sign bit of a raw 8-bit reading.
 const signBit8 = 0x80
 
+// linearizations are the functions L gpsu implements. IPMI v2.0 rev 1.1 Table
+// 43-1, byte 24.
+var linearizations = map[Linearization]func(float64) float64{
+	Linear:         func(v float64) float64 { return v },
+	LinearLn:       math.Log,
+	LinearLog10:    math.Log10,
+	LinearLog2:     math.Log2,
+	LinearExp:      math.Exp,
+	LinearExp10:    func(v float64) float64 { return math.Pow(10, v) },
+	LinearExp2:     math.Exp2,
+	LinearInverse:  func(v float64) float64 { return 1 / v },
+	LinearSquare:   func(v float64) float64 { return v * v },
+	LinearCube:     func(v float64) float64 { return v * v * v },
+	LinearSqrt:     math.Sqrt,
+	LinearCubeRoot: math.Cbrt,
+}
+
 // Convert returns a raw reading in the sensor's units.
 //
 // Parameters:
@@ -43,7 +64,8 @@ const signBit8 = 0x80
 // Returns:
 //   - float64: the converted value.
 //   - bool: false when the sensor has no analog reading or uses a
-//     linearization gpsu does not implement such as an OEM one.
+//     linearization gpsu does not implement such as an OEM one. It is also
+//     false for a result that isn't a finite number, such as 1/0.
 func (f Factors) Convert(raw uint8) (float64, bool) {
 	x, ok := f.decode(raw)
 	if !ok {
@@ -90,27 +112,18 @@ func (f Factors) decode(raw uint8) (float64, bool) {
 //
 // Returns:
 //   - float64: L(value).
-//   - bool: false for an OEM or reserved function.
+//   - bool: false for an OEM or reserved function, or a result that isn't a
+//     finite number.
 func (l Linearization) apply(value float64) (float64, bool) {
-	functions := map[Linearization]func(float64) float64{
-		Linear:         func(v float64) float64 { return v },
-		LinearLn:       math.Log,
-		LinearLog10:    math.Log10,
-		LinearLog2:     math.Log2,
-		LinearExp:      math.Exp,
-		LinearExp10:    func(v float64) float64 { return math.Pow(10, v) },
-		LinearExp2:     math.Exp2,
-		LinearInverse:  func(v float64) float64 { return 1 / v },
-		LinearSquare:   func(v float64) float64 { return v * v },
-		LinearCube:     func(v float64) float64 { return v * v * v },
-		LinearSqrt:     math.Sqrt,
-		LinearCubeRoot: math.Cbrt,
-	}
-
-	function, ok := functions[l]
+	function, ok := linearizations[l]
 	if !ok {
 		return 0, false
 	}
 
-	return function(value), true
+	result := function(value)
+	if !util.Finite(result) {
+		return 0, false
+	}
+
+	return result, true
 }

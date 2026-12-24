@@ -5,8 +5,10 @@ package curve
 
 import (
 	"errors"
+	"math"
 
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Point is one point of a curve.
@@ -80,8 +82,8 @@ func (c Curve) Percent(temp float64) float64 {
 }
 
 // Validate checks a curve. It needs at least two points and strictly
-// increasing temperatures. Its speeds lie from 0 to 100 percent and never fall
-// as the temperature rises.
+// increasing, finite temperatures. Its speeds lie from 0 to 100 percent and
+// never fall as the temperature rises.
 //
 // Returns:
 //   - error: [ErrInvalid] describing the first problem.
@@ -91,7 +93,11 @@ func (c Curve) Validate() error {
 	}
 
 	for i, point := range c {
-		if point.Percent < MinPercent || point.Percent > MaxPercent {
+		if !util.Finite(point.Temp) {
+			return refusal.Newf(ErrInvalid, "point %d needs a finite temperature", i+1)
+		}
+
+		if !util.Within(point.Percent, MinPercent, MaxPercent) {
 			return refusal.Newf(ErrInvalid, "point %d is %g percent, outside 0 to 100", i+1, point.Percent)
 		}
 
@@ -137,15 +143,24 @@ func (s Steps) Offset(value float64) float64 {
 	return s[len(s)-1].Add
 }
 
-// Validate checks a step list: strictly increasing bounds.
+// Validate checks a step list. It needs finite numbers and strictly increasing
+// bounds.
 //
 // Returns:
 //   - error: [ErrInvalid] describing the first problem.
 func (s Steps) Validate() error {
-	for i := 1; i < len(s); i++ {
-		if s[i].UpTo <= s[i-1].UpTo {
-			return refusal.Newf(ErrInvalid, "step %d at %g does not follow %g", i, s[i].UpTo, s[i-1].UpTo)
+	previous := math.Inf(-1)
+
+	for i, step := range s {
+		if !util.Finite(step.UpTo, step.Add) {
+			return refusal.Newf(ErrInvalid, "step %d needs a finite bound and offset", i+1)
 		}
+
+		if step.UpTo <= previous {
+			return refusal.Newf(ErrInvalid, "step %d at %g does not follow %g", i+1, step.UpTo, previous)
+		}
+
+		previous = step.UpTo
 	}
 
 	return nil

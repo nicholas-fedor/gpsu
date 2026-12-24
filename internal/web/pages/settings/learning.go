@@ -168,9 +168,9 @@ func learningOf(typed *settingsUI.LearningForm) (learn.Settings, error) {
 		return learn.Settings{}, fmt.Errorf("learning: %w", err)
 	}
 
-	target, targetErr := strconv.ParseFloat(typed.Target, 64)
-	margin, marginErr := strconv.ParseFloat(typed.Margin, 64)
-	step, stepErr := strconv.ParseFloat(typed.Step, 64)
+	target, targetErr := util.ParseNumber(typed.Target)
+	margin, marginErr := util.ParseNumber(typed.Margin)
+	step, stepErr := util.ParseNumber(typed.Step)
 	windowDays, windowErr := strconv.Atoi(typed.Window.Value)
 	minWindows, minErr := strconv.Atoi(typed.MinWindows)
 

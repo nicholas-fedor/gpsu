@@ -4,11 +4,14 @@
 package control
 
 import (
+	"math"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // testLimits keep speeds within 10 to 90 percent. A speed falls at most 30
@@ -70,6 +73,20 @@ func TestGovernSpeeds(t *testing.T) {
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 40), "rounded up")
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: false}, govern(governor, speed(80.2, 60), 50), "unchanged, not due")
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 81, Send: true}, govern(governor, speed(80.2, 60), 100), "reasserted after a minute")
+}
+
+// TestGovernNotFinite covers a speed that isn't a finite number. The fans run
+// at the maximum. The next good speed falls from there as usual.
+func TestGovernNotFinite(t *testing.T) {
+	t.Parallel()
+
+	for _, percent := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		governor := NewGovernor(testLimits, 75)
+
+		assert.Equal(t, Command{Mode: ModeManual, Percent: 20, Send: true}, govern(governor, speed(20, 50), 0))
+		assert.Equal(t, Command{Mode: ModeManual, Percent: 90, Send: true}, govern(governor, speed(percent, 50), 10), "%g", percent)
+		assert.Equal(t, Command{Mode: ModeManual, Percent: 85, Send: true}, govern(governor, speed(20, 50), 20), "%g", percent)
+	}
 }
 
 // TestGovernFallRate covers the fall limit at a shorter interval. Each tick
@@ -301,9 +318,19 @@ func TestLimitsValidate(t *testing.T) {
 		"negative hold":   func(l *Limits) { l.HandoffHold = -time.Second },
 		"negative after":  func(l *Limits) { l.HandoffAfter = -time.Second },
 		"negative margin": func(l *Limits) { l.ReturnMargin = -1 },
+		"NaN min":         func(l *Limits) { l.MinPercent = math.NaN() },
+		"NaN max":         func(l *Limits) { l.MaxPercent = math.NaN() },
+		"NaN step":        func(l *Limits) { l.MaxFallPerMinute = math.NaN() },
+		"infinite step":   func(l *Limits) { l.MaxFallPerMinute = math.Inf(1) },
+		"NaN margin":      func(l *Limits) { l.ReturnMargin = math.NaN() },
 	} {
 		limits := testLimits
 		change(&limits)
-		require.ErrorIs(t, limits.Validate(), ErrLimits, name)
+
+		err := limits.Validate()
+		require.ErrorIs(t, err, ErrLimits, name)
+
+		_, refused := refusal.Reason(err)
+		assert.True(t, refused, name)
 	}
 }

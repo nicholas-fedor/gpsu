@@ -5,6 +5,7 @@ package control
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -67,6 +68,7 @@ func TestTrialValidate(t *testing.T) {
 		},
 		{name: "unknown", a: Anticipation{Trial: "sometimes"}, h: InletHold{}, err: errTrial},
 		{name: "no ramp", a: Anticipation{Trial: TrialOn, Ramp: 0, Lead: time.Minute}, h: InletHold{}, err: errRamp},
+		{name: "NaN ramp", a: Anticipation{Trial: TrialOn, Ramp: math.NaN(), Lead: time.Minute}, h: InletHold{}, err: errRamp},
 		{name: "huge ramp", a: Anticipation{Trial: TrialOn, Ramp: 11, Lead: time.Minute}, h: InletHold{}, err: errRamp},
 		{name: "long lead", a: Anticipation{Trial: TrialOn, Ramp: 4, Lead: time.Hour}, h: InletHold{}, err: errLead},
 		{name: "alternate hold", a: Anticipation{}, h: InletHold{Trial: TrialAlternate, Hold: time.Minute}, err: errAlternateHold},

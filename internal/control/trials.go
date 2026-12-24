@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Trial is how a fan control trial runs beside the curve.
@@ -187,7 +188,7 @@ func (a Anticipation) Validate() error {
 		return fmt.Errorf("anticipation: %w", errTrial)
 	case !a.Trial.Runs():
 		return nil
-	case a.Ramp <= 0 || a.Ramp > rampWatts:
+	case a.Ramp <= 0 || !util.Within(a.Ramp, 0, rampWatts):
 		return fmt.Errorf("anticipation: %w", errRamp)
 	case a.Lead < 0 || a.Lead > mostLead:
 		return fmt.Errorf("anticipation: %w", errLead)

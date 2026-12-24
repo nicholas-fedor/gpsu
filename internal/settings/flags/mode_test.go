@@ -61,6 +61,7 @@ func TestModeResolveRefuses(t *testing.T) {
 
 	for _, line := range []string{
 		"r730xd", "r730xd fast", "r730xd fixed", "r730xd fixed loud", "r730xd fixed 101", "r730xd fixed -- -1",
+		"r730xd fixed NaN",
 		"r730xd idrac 40", "r730xd curve 40", "r730xd curve --for 1h", "r730xd idrac --for 0s",
 		"--all", "--all fixed", "--all r730xd idrac", "--all idrac --for 1h",
 	} {

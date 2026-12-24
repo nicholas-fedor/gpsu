@@ -10,6 +10,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Policy decides a fan speed from one set of readings.
@@ -227,6 +228,8 @@ func (p Policy) Validate() error {
 	}
 
 	switch {
+	case !util.Finite(p.HandoffControlTemp, p.HandoffInlet, p.HandoffExhaust, p.SpreadLimit, p.Hysteresis):
+		return refusal.Newf(curve.ErrInvalid, "every limit must be a finite number")
 	case p.Aggregate != AggregateMax && p.Aggregate != AggregateAverage:
 		return refusal.Newf(curve.ErrInvalid, "aggregate %q is not %q or %q",
 			p.Aggregate, AggregateMax, AggregateAverage)

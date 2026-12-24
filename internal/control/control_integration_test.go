@@ -5,6 +5,7 @@ package control_test
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 )
 
 // session adapts an in-process fake BMC to [control.Session].
@@ -576,6 +578,7 @@ func TestOverrideValidate(t *testing.T) {
 		{Expires: expires, Actor: "a", Kind: "loud", Percent: 0},
 		{Expires: expires, Actor: "a", Kind: control.OverrideFixed, Percent: 101},
 		{Expires: expires, Actor: "a", Kind: control.OverrideFixed, Percent: -1},
+		{Expires: expires, Actor: "a", Kind: control.OverrideFixed, Percent: math.NaN()},
 		{Expires: time.Time{}, Actor: "a", Kind: control.OverrideAuto, Percent: 0},
 	} {
 		require.ErrorIs(t, controller.SetOverride(&override), control.ErrOverride)
@@ -822,6 +825,51 @@ func TestCPUOutageHandsOff(t *testing.T) {
 		assert.Equal(t, control.ReasonNoCPU, sample.Command.Reason, "20 s is past the grace")
 		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
 		assert.Len(t, log.warnings, 4)
+	})
+}
+
+// TestCPUNotConverted covers CPU sensors that read 1/x and report zero. The BMC
+// calls the readings valid, but neither is a number. No earlier temperature
+// stands in for them. The last speed holds for up to 15 s before control goes
+// to the iDRAC.
+func TestCPUNotConverted(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		sensors := fakebmc.R730xdSensors()
+		for i := range sensors {
+			if sensors[i].Record.Entity == sdr.EntityProcessor {
+				// 1 / (25 * 10^-3) is 40 degrees.
+				sensors[i].Record.Factors.Linearization = sdr.LinearInverse
+				sensors[i].Record.Factors.RExp, sensors[i].Raw = -3, 25
+			}
+		}
+
+		controller, link, _ := newController(t, fakebmc.Config{Sensors: sensors}, false)
+
+		first := controller.Tick(t.Context())
+		assert.InDeltaSlice(t, []float64{40, 40}, first.Readings.CPUs, 1e-9)
+		assert.Equal(t, control.ModeManual, first.Command.Mode)
+
+		link.SetReading(fakebmc.R730xdCPU1, 0, false)
+		link.SetReading(fakebmc.R730xdCPU2, 0, false)
+
+		time.Sleep(10 * time.Second)
+
+		held := controller.Tick(t.Context())
+		require.NoError(t, held.ReadErr)
+		assert.Empty(t, held.Readings.CPUs)
+		require.Len(t, held.Misses, 2)
+		assert.False(t, held.Misses[0].Unavailable, "the BMC calls the reading valid")
+		assert.Equal(t, control.ModeManual, held.Command.Mode)
+		assert.Equal(t, first.Command.Percent, held.Command.Percent)
+
+		time.Sleep(10 * time.Second)
+
+		sample := controller.Tick(t.Context())
+		assert.Equal(t, control.ReasonNoCPU, sample.Command.Reason)
+		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
+		assert.False(t, link.Fans().Manual)
 	})
 }
 

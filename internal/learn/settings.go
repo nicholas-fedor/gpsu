@@ -126,7 +126,7 @@ func (s *Settings) check() error {
 	values := []float64{s.Target, s.Margin, s.Step, float64(s.MinWindows)}
 
 	for i, checked := range []bound{targetBound, marginBound, stepBound, minWindowsBound} {
-		if values[i] < checked.low || values[i] > checked.high {
+		if !util.Within(values[i], checked.low, checked.high) {
 			return refusal.Newf(ErrInvalidSettings, "%s must be from %g%s to %g%s", checked.name, checked.low,
 				checked.unit, checked.high, checked.unit)
 		}

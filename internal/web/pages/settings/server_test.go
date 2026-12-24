@@ -89,7 +89,7 @@ func TestAddServerRefused(t *testing.T) {
 	h.servers.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).Return(inventory.Server{}, errBroken).Once()
 
 	bad := url.Values{
-		"name": {"r740"}, "host": {"h"}, "interval": {"soon"}, "minPercent": {"low"}, "cipherSuites": {"1"},
+		"name": {"r740"}, "host": {"h"}, "interval": {"soon"}, "minPercent": {"low"}, "maxPercent": {"NaN"}, "cipherSuites": {"1"},
 		"passwordVault": {"nowhere"}, "timeout": {"later"},
 	}
 
@@ -98,6 +98,7 @@ func TestAddServerRefused(t *testing.T) {
 
 	for _, part := range []string{
 		"Interval &#34;soon&#34; is not a duration", "Minimum fan speed &#34;low&#34; is not a number",
+		"Maximum fan speed &#34;NaN&#34; is not a number",
 		"Cipher suites &#34;1&#34; is not a list", "Password in Vault &#34;nowhere&#34; is not mount:path#key",
 		"Timeout &#34;later&#34;", `value="r740"`, `value="soon"`, "No seal key is configured.",
 	} {

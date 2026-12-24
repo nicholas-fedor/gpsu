@@ -4,6 +4,7 @@
 package curve
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,6 +41,9 @@ func TestValidate(t *testing.T) {
 		"repeated temp":     {{Temp: 40, Percent: 20}, {Temp: 40, Percent: 30}},
 		"above 100 percent": {{Temp: 40, Percent: 20}, {Temp: 60, Percent: 120}},
 		"negative percent":  {{Temp: 40, Percent: -1}, {Temp: 60, Percent: 20}},
+		"NaN speed":         {{Temp: 40, Percent: 20}, {Temp: 60, Percent: math.NaN()}},
+		"NaN temperature":   {{Temp: math.NaN(), Percent: 20}, {Temp: 60, Percent: 30}},
+		"infinite top":      {{Temp: 40, Percent: 20}, {Temp: math.Inf(1), Percent: 30}},
 	} {
 		require.ErrorIs(t, invalid.Validate(), ErrInvalid, name)
 	}
@@ -58,5 +62,12 @@ func TestSteps(t *testing.T) {
 
 	assert.Zero(t, Steps(nil).Offset(30))
 	require.NoError(t, steps.Validate())
-	require.ErrorIs(t, Steps{{UpTo: 21, Add: 0}, {UpTo: 20, Add: 1}}.Validate(), ErrInvalid)
+
+	for name, invalid := range map[string]Steps{
+		"falling bound":  {{UpTo: 21, Add: 0}, {UpTo: 20, Add: 1}},
+		"NaN only bound": {{UpTo: math.NaN(), Add: 0}},
+		"NaN offset":     {{UpTo: 20, Add: 0}, {UpTo: 21, Add: math.NaN()}},
+	} {
+		require.ErrorIs(t, invalid.Validate(), ErrInvalid, name)
+	}
 }

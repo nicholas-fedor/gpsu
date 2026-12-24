@@ -34,6 +34,13 @@ func TestConvert(t *testing.T) {
 		{name: "inverse", factors: Factors{M: 1, Format: FormatUnsigned, Linearization: LinearInverse}, raw: 4, want: 0.25, ok: true},
 		{name: "exp10", factors: Factors{M: 1, Format: FormatUnsigned, Linearization: LinearExp10}, raw: 2, want: 100, ok: true},
 		{name: "no analog reading", factors: Factors{M: 1, Format: FormatNone}, raw: 1, ok: false},
+		{name: "one divided by zero", factors: Factors{M: 1, Format: FormatUnsigned, Linearization: LinearInverse}, raw: 0, ok: false},
+		{name: "logarithm of zero", factors: Factors{M: 1, Format: FormatUnsigned, Linearization: LinearLn}, raw: 0, ok: false},
+		{
+			name:    "root of a negative",
+			factors: Factors{M: 1, Format: FormatTwosComplement, Linearization: LinearSqrt},
+			raw:     0xF6, ok: false,
+		},
 		{name: "OEM linearization", factors: Factors{M: 1, Format: FormatUnsigned, Linearization: 0x70}, raw: 1, ok: false},
 	}
 

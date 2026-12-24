@@ -63,19 +63,21 @@ func TestSaveLearning(t *testing.T) {
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/learning?done=saved", reply.Header.Get("Location"))
 
-	for field, want := range map[string]string{
-		"target": "Nothing was saved. Enter a number in each field.",
-		"at":     "Nothing was saved. Enter a time such as 04:00.",
+	for _, test := range []struct{ field, sent, want string }{
+		{"target", "NaN", "Nothing was saved. Enter a number in each field."},
+		{"margin", "NaN", "Nothing was saved. Enter a number in each field."},
+		{"step", "Inf", "Nothing was saved. Enter a number in each field."},
+		{"at", "soon", "Nothing was saved. Enter a time such as 04:00."},
 	} {
 		form := url.Values{}
 		maps.Copy(form, learningForm)
 
-		form.Set(field, "soon")
+		form.Set(test.field, test.sent)
 
 		reply = h.page.Post(t, "/settings/learning", form)
-		assert.Equal(t, http.StatusBadRequest, reply.Status, field)
-		assert.Contains(t, reply.Body, want, field)
-		assert.Contains(t, reply.Body, `value="soon"`, "the page keeps what was sent")
+		assert.Equal(t, http.StatusBadRequest, reply.Status, "%+v", test)
+		assert.Contains(t, reply.Body, test.want, "%+v", test)
+		assert.Contains(t, reply.Body, `value="`+test.sent+`"`, "the page keeps what was sent")
 	}
 
 	h.learning.EXPECT().SaveSettings(mock.Anything, "admin", mock.Anything).

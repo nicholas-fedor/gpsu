@@ -426,6 +426,7 @@ func TestSettings(t *testing.T) {
 		"step":          func(s *Settings) { s.Step = 20 },
 		"no windows":    func(s *Settings) { s.MinWindows = 0 },
 		"window choice": func(s *Settings) { s.WindowDays = 5 },
+		"NaN target":    func(s *Settings) { s.Target = math.NaN() },
 	} {
 		refused := DefaultSettings()
 		change(&refused)

@@ -6,7 +6,6 @@ package flags
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	serverClient "github.com/nicholas-fedor/gpsu/internal/client/server"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Server holds the flags of one command that adds or changes a server.
@@ -291,8 +291,6 @@ func (s *Server) edits() (serverClient.Edits, error) {
 func (s *Server) numbers(edits *serverClient.Edits) error {
 	var errs []error
 
-	parse := func(text string) (float64, error) { return strconv.ParseFloat(text, 64) }
-
 	for name, target := range map[string]**serverClient.Value[float64]{
 		FlagHysteresis: &edits.Hysteresis, FlagMinPercent: &edits.Limits.MinPercent,
 		FlagMaxPercent: &edits.Limits.MaxPercent, FlagMaxFallPerMinute: &edits.Limits.MaxFallPerMinute,
@@ -302,7 +300,7 @@ func (s *Server) numbers(edits *serverClient.Edits) error {
 			continue
 		}
 
-		*target, errs = parseValue(name, *s.values[name], parse, errs)
+		*target, errs = parseValue(name, *s.values[name], util.ParseNumber, errs)
 	}
 
 	return errors.Join(errs...)
