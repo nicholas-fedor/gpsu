@@ -193,7 +193,7 @@ func Parse(encoded string) (Hash, error) {
 		return Hash{}, ErrMalformed
 	}
 
-	if !within(len(hash.salt), minBytes, maxBytes) || !within(len(hash.key), minBytes, maxBytes) {
+	if !validLength(hash.salt) || !validLength(hash.key) {
 		return Hash{}, ErrParameters
 	}
 
@@ -236,49 +236,65 @@ func (h Hash) Verify(password secret.Secret) bool {
 //
 // Returns:
 //   - Hash: a hash with the parameters set.
-//   - error: [ErrMalformed], or [ErrParameters] for values out of bounds.
+//   - error: each problem as [ErrMalformed], or as [ErrParameters] for a
+//     value out of bounds.
 func parseParameters(field string) (Hash, error) {
-	var values [3]uint64
+	memoryCost, rest, _ := strings.Cut(field, ",")
+	passCount, laneCount, _ := strings.Cut(rest, ",")
 
-	parts := strings.Split(field, ",")
-	if len(parts) != len(values) {
-		return Hash{}, ErrMalformed
+	var hash Hash
+
+	err := errors.Join(
+		parseNumber(&hash.memory, memoryCost, "m=", minMemory, maxMemory),
+		parseNumber(&hash.passes, passCount, "t=", 1, maxPasses),
+		parseNumber(&hash.lanes, laneCount, "p=", 1, maxLanes),
+	)
+	if err != nil {
+		return Hash{}, err
 	}
 
-	for i, name := range []string{"m=", "t=", "p="} {
-		raw, ok := strings.CutPrefix(parts[i], name)
-		if !ok {
-			return Hash{}, ErrMalformed
-		}
-
-		value, err := strconv.ParseUint(raw, 10, 32)
-		if err != nil {
-			return Hash{}, ErrMalformed
-		}
-
-		values[i] = value
-	}
-
-	memoryOK := within(values[0], minMemory, maxMemory)
-	if !memoryOK || !within(values[1], 1, maxPasses) || !within(values[2], 1, maxLanes) {
-		return Hash{}, ErrParameters
-	}
-
-	//nolint:gosec // G115: The bounds checked above fit each value's type.
-	return Hash{
-		salt: nil, key: nil, memory: uint32(values[0]), passes: uint32(values[1]), lanes: uint8(values[2]),
-	}, nil
+	return hash, nil
 }
 
-// within reports whether a value lies in a closed range.
+// parseNumber reads one parameter into its field. The bounds have the field's
+// type. A number within them therefore always fits the field.
 //
 // Parameters:
-//   - value: the value.
+//   - target: the field.
+//   - text: the parameter such as "m=65536".
+//   - name: the parameter's name with its equals sign.
 //   - low: the least allowed.
 //   - high: the most allowed.
 //
 // Returns:
-//   - bool: true when low <= value <= high.
-func within[T int | uint64](value, low, high T) bool {
-	return value >= low && value <= high
+//   - error: [ErrMalformed], or [ErrParameters] for a number out of bounds.
+func parseNumber[Number uint8 | uint32](target *Number, text, name string, low, high Number) error {
+	raw, ok := strings.CutPrefix(text, name)
+	if !ok {
+		return ErrMalformed
+	}
+
+	value, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return ErrMalformed
+	}
+
+	if value < uint64(low) || value > uint64(high) {
+		return ErrParameters
+	}
+
+	*target = Number(value)
+
+	return nil
+}
+
+// validLength reports whether a salt or a key is 16 to 64 bytes long.
+//
+// Parameters:
+//   - value: the salt or the key.
+//
+// Returns:
+//   - bool: true when its length is in bounds.
+func validLength(value []byte) bool {
+	return len(value) >= minBytes && len(value) <= maxBytes
 }
