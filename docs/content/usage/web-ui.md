@@ -38,13 +38,13 @@ Every page shows who controls each server's fans with one of these labels:
 | **Curve** | gpsu sets the fans from the server's curve. |
 | **Maximum** | A temperature passed its limit. gpsu runs the fans at the server's maximum speed. |
 | **iDRAC auto** | gpsu handed off the fans to the iDRAC. The label's detail says why. |
-| **Override** | The fans follow an [override](/usage/overrides/) a user set. The label shows the fixed speed or **iDRAC auto**. |
+| **Override** | The fans follow an [override](/usage/overrides/) a user set. The label shows **iDRAC auto** or the fixed speed the user set. The fans can run faster while they slow down to it. |
 | **Passive** | gpsu records fan speeds but doesn't change them. |
 | **Command failed** | The last fan command failed. The label's detail says what the fans were last set to. |
 | **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. If that handoff failed too, the label's detail says so. |
 | **Waiting** | gpsu has no reading yet. |
 
-**Curve**, **Maximum**, and **Override** also show the fan speed.
+**Curve** and **Maximum** also show the fan speed gpsu last set.
 
 ## Tab icon
 
