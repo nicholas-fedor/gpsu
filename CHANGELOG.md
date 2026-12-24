@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- Add a security policy and the OpenSSF badge by @nicholas-fedor in [#185](https://github.com/nicholas-fedor/gpsu/pull/185)
 - Build the edit link without Hugo's internal metadata by @nicholas-fedor in [#174](https://github.com/nicholas-fedor/gpsu/pull/174)
 
 ### Chores
