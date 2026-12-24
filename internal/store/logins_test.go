@@ -71,7 +71,7 @@ func TestLogins(t *testing.T) {
 			assert.Empty(t, logins, "expired")
 
 			require.NoError(t, store.Maintain(t.Context(), now.Add(48*time.Hour),
-				Retention{Raw: time.Hour, Rollup: time.Hour}))
+				Retention{Raw: time.Hour, Rollup: time.Hour}, idle))
 			assert.Equal(t, 0, count(t, store, "logins"))
 
 			_, found, err = store.Login(t.Context(), "old")

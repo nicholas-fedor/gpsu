@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -122,7 +123,8 @@ func failedSample(timeMS int64) *control.Sample {
 	}
 }
 
-// runWriter runs a writer until the test ends.
+// runWriter runs a writer until the test ends. Its time stands still in 1970.
+// Samples from then are therefore never expired.
 //
 // Parameters:
 //   - t: the test.
@@ -136,6 +138,7 @@ func runWriter(t *testing.T, store *Store) (*Writer, logger) {
 
 	log := logger{warnings: make(chan string, 16)}
 	writer := NewWriter(store, log, fixed{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
+	writer.now = func() time.Time { return time.UnixMilli(0) }
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -238,22 +241,122 @@ func TestWriterFails(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-
-			log := logger{warnings: make(chan string, 2)}
-			writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
-
 			require.NoError(t, store.db.Close())
+
+			writer, log := runWriter(t, store)
 			writer.Record("r730xd", manualSample(1000))
 
-			ctx, cancel := context.WithCancel(t.Context())
-			cancel()
-			writer.Run(ctx)
-
+			assert.ElementsMatch(t, []string{"Store maintenance failed", "Writing samples failed"},
+				[]string{<-log.warnings, <-log.warnings})
 			assert.Equal(t, uint64(1), writer.Failed())
-			assert.Equal(t, "Store maintenance failed", <-log.warnings)
-			assert.Equal(t, "Writing samples failed", <-log.warnings)
 		})
 	}
+}
+
+// TestWriterWritesBacklog covers samples queued before a maintenance pass. The
+// pass summarizes every one, however many batches they fill.
+func TestWriterWritesBacklog(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			log := logger{warnings: make(chan string, 1)}
+			writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
+			writer.now = func() time.Time { return time.UnixMilli(10 * minute) }
+
+			const backlog = 2*batchSize + 1
+
+			// A failed tick has one reading, which keeps the writes short.
+			for i := range backlog {
+				writer.Record("r730xd", failedSample(int64(i)))
+			}
+
+			writer.maintain(t.Context())
+
+			var samples, points int
+
+			require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT samples FROM sample_rollups").Scan(&samples))
+			require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT points FROM reading_rollups").Scan(&points))
+			assert.Equal(t, backlog, count(t, store, "samples"))
+			assert.Equal(t, backlog, samples)
+			assert.Equal(t, backlog, points)
+			assert.Empty(t, log.warnings)
+		})
+	}
+}
+
+// TestWriterWritesDuringMaintenance covers a sample queued during a
+// maintenance pass. It is written before the pass ends.
+func TestWriterWritesDuringMaintenance(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		store := storeOf(t, backends[0])
+
+		// SQLite has one connection. The pass waits for it.
+		held, err := store.db.Conn(t.Context())
+		require.NoError(t, err)
+
+		writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			writer.maintain(t.Context())
+		}()
+
+		synctest.Wait()
+		writer.Record("r730xd", manualSample(time.Now().UnixMilli()))
+		require.NoError(t, held.Close())
+		<-done
+
+		assert.Equal(t, 1, count(t, store, "samples"))
+	})
+}
+
+// TestWriterStopsMaintenance covers stopping during a maintenance pass. The
+// pass ends at once and logs nothing. The queue is still written.
+func TestWriterStopsMaintenance(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		store := storeOf(t, backends[0])
+
+		// SQLite has one connection. The pass waits for it.
+		held, err := store.db.Conn(t.Context())
+		require.NoError(t, err)
+
+		log := logger{warnings: make(chan string, 1)}
+		writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			writer.Run(ctx)
+		}()
+
+		synctest.Wait()
+		require.Equal(t, int64(1), store.db.Stats().WaitCount, "the pass waits")
+
+		writer.Record("r730xd", manualSample(1000))
+		cancel()
+		synctest.Wait()
+		assert.Equal(t, int64(2), store.db.Stats().WaitCount, "the pass has ended and the write waits")
+
+		require.NoError(t, held.Close())
+		<-done
+
+		assert.Empty(t, log.warnings)
+		assert.Equal(t, 1, count(t, store, "samples"))
+	})
 }
 
 // TestWriterKeepsUnreadRetention covers a retention that cannot be read.
@@ -312,9 +415,8 @@ func TestWriterFinalWrite(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
-			writer.now = func() time.Time { return time.UnixMilli(0) }
-
+			// Maintenance would write the queue first. It needs a retention.
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, unreadable{})
 			writer.Record("r730xd", manualSample(1000))
 
 			ctx, cancel := context.WithCancel(t.Context())

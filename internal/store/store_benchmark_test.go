@@ -45,7 +45,7 @@ func BenchmarkBuckets(b *testing.B) {
 
 	err = store.insertSamples(b.Context(), rows)
 	if err == nil {
-		err = store.Maintain(b.Context(), end, Retention{Raw: 2 * day, Rollup: 7 * day})
+		err = store.Maintain(b.Context(), end, Retention{Raw: 2 * day, Rollup: 7 * day}, idle)
 	}
 
 	if err != nil {
@@ -138,7 +138,7 @@ func BenchmarkMaintain(b *testing.B) {
 	retention := Retention{Raw: history, Rollup: 400 * 24 * time.Hour}
 
 	for b.Loop() {
-		err = store.Maintain(b.Context(), end, retention)
+		err = store.Maintain(b.Context(), end, retention, idle)
 		if err != nil {
 			b.Fatal(err)
 		}

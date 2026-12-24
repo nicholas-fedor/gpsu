@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"regexp"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -16,6 +17,9 @@ import (
 
 // minute is one minute in milliseconds.
 const minute = int64(time.Minute / time.Millisecond)
+
+// idle does nothing between maintenance statements.
+func idle() {}
 
 // insert stores samples directly.
 //
@@ -83,8 +87,8 @@ func planOf(t *testing.T, store *Store, query string, args ...any) []string {
 	return steps
 }
 
-// TestMaintainRollsUp covers summaries. Only finished buckets are summarized.
-// A summary covers every sample in its bucket. NULLs are skipped. Each bucket
+// TestMaintainRollsUp covers summaries. A bucket is summarized once it ended
+// five minutes ago. A summary covers every sample in its bucket. NULLs are skipped. Each bucket
 // is summarized once.
 func TestMaintainRollsUp(t *testing.T) {
 	t.Parallel()
@@ -104,8 +108,8 @@ func TestMaintainRollsUp(t *testing.T) {
 				rowOf("r720", manualSample(1*minute)),
 			)
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(7*minute), retention))
-			assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes is not finished")
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(14*minute), retention, idle))
+			assert.Equal(t, 2, count(t, store, "sample_rollups"), "the bucket from 5 to 10 minutes ended 4 minutes ago")
 
 			var (
 				samples, manual, failed int
@@ -121,8 +125,20 @@ func TestMaintainRollsUp(t *testing.T) {
 			assert.InDelta(t, 42, cpuMax.Float64, 0)
 			assert.InDelta(t, 12, command.Float64, 0, "the auto tick has no command")
 
+			newest := func() int64 {
+				var bucketMS int64
+
+				require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT max(bucket_ms) FROM reading_rollups").
+					Scan(&bucketMS))
+
+				return bucketMS
+			}
+
+			assert.Zero(t, newest(), "readings wait as long as samples")
+
 			insert(t, store, rowOf("r730xd", manualSample(3*minute)))
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(11*minute), retention))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute), retention, idle))
+			assert.Equal(t, 5*minute, newest())
 
 			require.NoError(t, store.db.QueryRowContext(t.Context(),
 				"SELECT samples FROM sample_rollups WHERE server = 'r730xd' AND bucket_ms = 0").Scan(&samples))
@@ -171,7 +187,7 @@ func TestMaintainDeletesOld(t *testing.T) {
 
 			require.Positive(t, before("readings", "time_ms", 10*minute))
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(25*minute), retention))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(30*minute), retention, idle))
 
 			assert.Equal(t, 1, count(t, store, "samples"), "the samples at 1 minute are past 10 minutes")
 			assert.Zero(t, before("readings", "time_ms", 10*minute))
@@ -179,7 +195,7 @@ func TestMaintainDeletesOld(t *testing.T) {
 			assert.Equal(t, 3, count(t, store, "sample_rollups"), "both servers' buckets at 0 and one at 20")
 			assert.Positive(t, before("reading_rollups", "bucket_ms", 10*minute))
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(40*minute), retention, idle))
 			assert.Equal(t, 0, count(t, store, "samples"))
 			assert.Equal(t, 0, count(t, store, "readings"))
 			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the buckets at 0 are past 30 minutes")
@@ -190,28 +206,27 @@ func TestMaintainDeletesOld(t *testing.T) {
 	}
 }
 
-// TestMaintainSeeksKeys covers the SQLite plan of every maintenance
+// TestMaintainSeeksKeys covers the SQLite plan of every maintenance query and
 // statement. None scans a whole table of samples, readings, or summaries. A
-// pass then costs the same whatever the history holds. The statements alias
-// samples as s, readings as r, and summaries as r, u, or t.
+// pass then costs the same whatever the history holds.
 func TestMaintainSeeksKeys(t *testing.T) {
 	t.Parallel()
 
 	store := openStore(t, DriverSQLite, sqliteSource(t))
-	fullScan := regexp.MustCompile(`^SCAN (samples|readings|sample_rollups|reading_rollups|[srut])( |$)`)
+	fullScan := regexp.MustCompile(`^SCAN (samples|readings|sample_rollups|reading_rollups)( |$)`)
 
 	for name, statement := range map[string]struct {
 		query string
 		args  []any
 	}{
-		"roll up samples":       {query: rollUpSamples, args: []any{5 * minute, 60 * minute}},
-		"roll up readings":      {query: rollUpReadings, args: []any{5 * minute, 60 * minute}},
-		"expire samples":        {query: expireSamples, args: []any{minute}},
-		"expire readings":       {query: expireReadings, args: []any{minute}},
-		"expire sample rollups": {query: expireSampleRollups, args: []any{minute}},
-		"expire reading rollups": {
-			query: expireReadingRollups, args: []any{minute},
-		},
+		"list servers":           {query: listServers("samples"), args: nil},
+		"list rolled up servers": {query: listServers("sample_rollups"), args: nil},
+		"roll up samples":        {query: rollUpSamples, args: []any{"r730xd", 5 * minute, 60 * minute}},
+		"roll up readings":       {query: rollUpReadings, args: []any{1, 5 * minute, 60 * minute}},
+		"expire samples":         {query: expireSamples, args: []any{"r730xd", minute}},
+		"expire readings":        {query: expireReadings, args: []any{1, minute}},
+		"expire sample rollups":  {query: expireSampleRollups, args: []any{"r730xd", minute}},
+		"expire reading rollups": {query: expireReadingRollups, args: []any{1, minute}},
 	} {
 		steps := planOf(t, store, statement.query, statement.args...)
 		require.NotEmpty(t, steps, name)
@@ -236,10 +251,96 @@ func TestMaintainFails(t *testing.T) {
 
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			require.Error(t, store.Maintain(ctx, time.UnixMilli(0), retention))
+			require.Error(t, store.Maintain(ctx, time.UnixMilli(0), retention, idle))
 
 			require.NoError(t, store.db.Close())
-			require.Error(t, store.Maintain(t.Context(), time.UnixMilli(0), retention))
+			require.Error(t, store.Maintain(t.Context(), time.UnixMilli(0), retention, idle))
+		})
+	}
+}
+
+// TestMaintainPauses covers the work done between statements. It runs before
+// each server's statement. It can use the store, which has one connection in
+// SQLite.
+func TestMaintainPauses(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			insert(t, store, rowOf("r730xd", manualSample(1*minute)), rowOf("r720", manualSample(1*minute)))
+
+			var summaries []int
+
+			between := func() { summaries = append(summaries, count(t, store, "sample_rollups")) }
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(10*minute),
+				Retention{Raw: time.Hour, Rollup: time.Hour}, between))
+			assert.Contains(t, summaries, 0)
+			assert.Contains(t, summaries, 1, "one server is summarized and the other is not")
+			assert.Contains(t, summaries, 2)
+		})
+	}
+}
+
+// TestMaintainBounds covers a statement that never ends. It fails after a
+// minute. The work done before it does not count.
+func TestMaintainBounds(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		store := storeOf(t, backends[0])
+
+		// SQLite has one connection. The statement waits for it.
+		held, err := store.db.Conn(t.Context())
+		require.NoError(t, err)
+
+		start := time.Now()
+		err = store.Maintain(t.Context(), start, Retention{Raw: time.Hour, Rollup: time.Hour},
+			func() { time.Sleep(time.Hour) })
+
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, time.Hour+time.Minute, time.Since(start))
+		require.NoError(t, held.Close())
+	})
+}
+
+// TestMaintainKeepsProgress covers passes that fail partway. Each keeps what it
+// finished. Nothing is deleted before every summary is written.
+func TestMaintainKeepsProgress(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			insert(t, store, rowOf("r730xd", sensorSample(1*minute, 50)))
+
+			readings := count(t, store, "readings")
+			require.Positive(t, readings)
+
+			// The sample is past its retention. Its summaries are not.
+			failWithout := func(table string) {
+				require.NoError(t, store.exec(t.Context(), store.db, "ALTER TABLE "+table+" RENAME TO missing"))
+				require.Error(t, store.Maintain(t.Context(), time.UnixMilli(120*minute),
+					Retention{Raw: time.Hour, Rollup: 24 * time.Hour}, idle))
+				require.NoError(t, store.exec(t.Context(), store.db, "ALTER TABLE missing RENAME TO "+table))
+			}
+
+			failWithout("reading_rollups")
+			assert.Equal(t, 1, count(t, store, "sample_rollups"), "the summary written stays")
+			assert.Equal(t, 1, count(t, store, "samples"))
+			assert.Equal(t, readings, count(t, store, "readings"), "readings without a summary stay")
+
+			failWithout("notification_history")
+			assert.Equal(t, readings, count(t, store, "reading_rollups"), "the next pass writes the rest")
+			assert.Zero(t, count(t, store, "samples"))
+			assert.Zero(t, count(t, store, "readings"), "readings deleted before the failure stay deleted")
 		})
 	}
 }

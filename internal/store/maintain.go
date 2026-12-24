@@ -6,118 +6,122 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 )
 
-// bucket is the length of a summary.
-const bucket = 5 * time.Minute
+// Maintenance times.
+const (
+	// bucket is the length of a summary.
+	bucket = 5 * time.Minute
 
-// Maintenance statements. Each one seeks the primary key once per series or
-// once per server. None scans a whole table of samples, readings, or
-// summaries, so a pass stays fast as history grows. SQLite keeps the left
-// table of a CROSS JOIN as the outer loop. PostgreSQL treats it as an inner
-// join. A MATERIALIZED CTE gives each series or server its start as a column.
-// The database then uses it to bound the key range it seeks.
-var (
-	// rollUpSamples summarizes each server's finished buckets after its newest
-	// summary. $1 is the bucket length in milliseconds. $2 is the start of the
-	// current, unfinished bucket.
-	rollUpSamples = serversIn("samples") + `, starts (server, start) AS MATERIALIZED (
-			SELECT v.name, coalesce(
-				(SELECT max(r.bucket_ms) + $1 FROM sample_rollups AS r WHERE r.server = v.name), 0)
-			FROM servers AS v WHERE v.name IS NOT NULL
-		)
-		INSERT INTO sample_rollups (
+	// maintainTimeout bounds one maintenance statement.
+	maintainTimeout = time.Minute
+)
+
+// Maintenance statements. Each one covers one server or one series, which is
+// $1. Both databases then seek the primary key straight to the rows that are
+// due. A statement that joined every series to its readings would leave the
+// choice to the database. PostgreSQL would read the whole history.
+const (
+	// rollUpSamples summarizes a server's buckets after its newest summary. $2
+	// is the bucket length in milliseconds. $3 is the end of the last bucket.
+	rollUpSamples = `INSERT INTO sample_rollups (
 			server, bucket_ms, samples, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm,
 			command_percent, manual_ticks, failed_ticks
 		)
-		SELECT s.server, s.time_ms / $1 * $1 AS bucket, count(*),
-			max(s.cpu_max), avg(s.cpu_avg), avg(s.inlet), avg(s.exhaust), avg(s.power_watts), avg(s.fan_rpm),
-			avg(s.command_percent), count(*) FILTER (WHERE s.mode = 'manual'),
-			count(*) FILTER (WHERE NOT s.read_ok OR NOT s.send_ok)
-		FROM starts AS p CROSS JOIN samples AS s
-		WHERE s.server = p.server AND s.time_ms >= p.start AND s.time_ms < $2
-		GROUP BY s.server, bucket
-		ON CONFLICT DO NOTHING`
-
-	// rollUpReadings summarizes each series' finished buckets after its newest
-	// summary. Its parameters are those of rollUpSamples.
-	rollUpReadings = `WITH starts (series_id, start) AS MATERIALIZED (
-			SELECT series.id, coalesce(
-				(SELECT max(u.bucket_ms) + $1 FROM reading_rollups AS u WHERE u.series_id = series.id), 0)
-			FROM series
+		SELECT server, time_ms / $2 * $2 AS bucket, count(*),
+			max(cpu_max), avg(cpu_avg), avg(inlet), avg(exhaust), avg(power_watts), avg(fan_rpm),
+			avg(command_percent), count(*) FILTER (WHERE mode = 'manual'),
+			count(*) FILTER (WHERE NOT read_ok OR NOT send_ok)
+		FROM samples
+		WHERE server = $1 AND time_ms < $3 AND time_ms >= (
+			SELECT coalesce(max(bucket_ms) + $2, 0) FROM sample_rollups WHERE server = $1
 		)
-		INSERT INTO reading_rollups (series_id, bucket_ms, points, min_value, avg_value, max_value)
-		SELECT r.series_id, r.time_ms / $1 * $1 AS bucket, count(*), min(r.value), avg(r.value), max(r.value)
-		FROM starts AS p CROSS JOIN readings AS r
-		WHERE r.series_id = p.series_id AND r.time_ms >= p.start AND r.time_ms < $2
-		GROUP BY r.series_id, bucket
+		GROUP BY server, bucket
 		ON CONFLICT DO NOTHING`
 
-	// expireSamples deletes samples before $1. A server whose reads all
-	// failed has samples and no series. The servers therefore come from the
-	// samples themselves.
-	expireSamples = serversIn("samples") +
-		" DELETE FROM samples WHERE server IN (SELECT name FROM servers) AND time_ms < $1"
+	// rollUpReadings summarizes a series' buckets after its newest summary. Its
+	// other parameters are those of rollUpSamples.
+	rollUpReadings = `INSERT INTO reading_rollups (series_id, bucket_ms, points, min_value, avg_value, max_value)
+		SELECT series_id, time_ms / $2 * $2 AS bucket, count(*), min(value), avg(value), max(value)
+		FROM readings
+		WHERE series_id = $1 AND time_ms < $3 AND time_ms >= (
+			SELECT coalesce(max(bucket_ms) + $2, 0) FROM reading_rollups WHERE series_id = $1
+		)
+		GROUP BY series_id, bucket
+		ON CONFLICT DO NOTHING`
 
-	// expireReadings deletes readings before $1. Every reading belongs to a
-	// series.
-	expireReadings = "DELETE FROM readings WHERE series_id IN (SELECT id FROM series) AND time_ms < $1"
+	// expireSamples deletes a server's samples before $2.
+	expireSamples = "DELETE FROM samples WHERE server = $1 AND time_ms < $2"
 
-	// expireSampleRollups deletes sample summaries before $1. A server's
-	// summaries outlive its samples. The servers therefore come from the
-	// summaries.
-	expireSampleRollups = serversIn("sample_rollups") +
-		" DELETE FROM sample_rollups WHERE server IN (SELECT name FROM servers) AND bucket_ms < $1"
+	// expireReadings deletes a series' readings before $2.
+	expireReadings = "DELETE FROM readings WHERE series_id = $1 AND time_ms < $2"
 
-	// expireReadingRollups deletes reading summaries before $1.
-	expireReadingRollups = "DELETE FROM reading_rollups WHERE series_id IN (SELECT id FROM series) AND bucket_ms < $1"
+	// expireSampleRollups deletes a server's sample summaries before $2.
+	expireSampleRollups = "DELETE FROM sample_rollups WHERE server = $1 AND bucket_ms < $2"
+
+	// expireReadingRollups deletes a series' reading summaries before $2.
+	expireReadingRollups = "DELETE FROM reading_rollups WHERE series_id = $1 AND bucket_ms < $2"
 )
 
-// Maintain rolls every finished five-minute bucket of samples and readings not
-// yet summarized up into a summary. It then deletes samples, readings, and
-// summaries past their retention. It also deletes sessions, logins, and
-// tokens past their expiry.
+// listSeries lists every series. Every reading and its summaries belong to
+// one.
+const listSeries = "SELECT id FROM series"
+
+// Maintain rolls samples and readings up into five-minute summaries. A bucket
+// is summarized once it ended at least five minutes ago. Maintain then deletes
+// samples, readings, and summaries past their retention. It also deletes
+// sessions, logins, and tokens past their expiry. A pass takes as long as it
+// needs. Each statement has up to one minute. A pass that fails or is canceled
+// keeps what it finished. The next one does the rest.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - now: the current time.
 //   - retention: how long samples and summaries are kept.
+//   - between: runs before each statement. It may use the store.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention) error {
-	return s.inTx(ctx, nil, "maintain", func(tx *sql.Tx) error {
-		err := s.rollUp(ctx, tx, now)
-		if err != nil {
-			return err
-		}
+func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention, between func()) error {
+	// Each statement commits on its own. Deleting a long history then never
+	// starts over. Nothing is deleted before every summary is written.
+	err := s.rollUp(ctx, now, between)
+	if err == nil {
+		err = s.expire(ctx, now, retention, between)
+	}
 
-		return s.expire(ctx, tx, now, retention)
-	})
+	if err != nil {
+		return fmt.Errorf("store: maintain: %w", err)
+	}
+
+	return nil
 }
 
-// rollUp summarizes the finished buckets of samples and readings after the
-// newest summary and before the current, unfinished bucket. A summary already
-// written is kept.
+// rollUp summarizes the buckets of samples and readings after the newest
+// summary. It leaves out a bucket that ended less than five minutes ago. A
+// summary already written is kept.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - tx: the transaction.
 //   - now: the current time.
+//   - between: runs before each statement.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) rollUp(ctx context.Context, tx *sql.Tx, now time.Time) error {
+func (s *Store) rollUp(ctx context.Context, now time.Time, between func()) error {
+	// A tick is stored under the time it began. It can reach the store after
+	// its bucket has ended. A summary written by then would leave it out.
 	bucketMS := bucket.Milliseconds()
-	current := now.UnixMilli() / bucketMS * bucketMS
+	end := now.Add(-bucket).UnixMilli() / bucketMS * bucketMS
 
-	err := s.exec(ctx, tx, rollUpSamples, bucketMS, current)
+	err := s.execEach(ctx, between, listServers("samples"), rollUpSamples, bucketMS, end)
 	if err != nil {
 		return err
 	}
 
-	return s.exec(ctx, tx, rollUpReadings, bucketMS, current)
+	return s.execEach(ctx, between, listSeries, rollUpReadings, bucketMS, end)
 }
 
 // expire deletes samples, readings, and summaries past their retention. It
@@ -125,27 +129,43 @@ func (s *Store) rollUp(ctx context.Context, tx *sql.Tx, now time.Time) error {
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - tx: the transaction.
 //   - now: the current time.
 //   - retention: how long samples and summaries are kept.
+//   - between: runs before each statement.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) expire(ctx context.Context, tx *sql.Tx, now time.Time, retention Retention) error {
+func (s *Store) expire(ctx context.Context, now time.Time, retention Retention, between func()) error {
+	// A server whose reads all failed has samples and no series. Its summaries
+	// outlive its samples. Each table therefore lists its own servers.
+	for _, expired := range []struct {
+		keys  string
+		query string
+		keep  time.Duration
+	}{
+		{listServers("samples"), expireSamples, retention.Raw},
+		{listSeries, expireReadings, retention.Raw},
+		{listServers("sample_rollups"), expireSampleRollups, retention.Rollup},
+		{listSeries, expireReadingRollups, retention.Rollup},
+	} {
+		err := s.execEach(ctx, between, expired.keys, expired.query, now.Add(-expired.keep).UnixMilli())
+		if err != nil {
+			return err
+		}
+	}
+
 	for _, expired := range []struct {
 		query string
 		keep  time.Duration
 	}{
-		{expireSamples, retention.Raw},
-		{expireReadings, retention.Raw},
-		{expireSampleRollups, retention.Rollup},
-		{expireReadingRollups, retention.Rollup},
 		{"DELETE FROM notification_history WHERE time_ms < $1", retention.Rollup},
 		{"DELETE FROM sessions WHERE expires_ms > 0 AND expires_ms <= $1", 0},
 		{"DELETE FROM logins WHERE expires_ms <= $1", 0},
 		{"DELETE FROM api_tokens WHERE expires_ms <= $1", 0},
 	} {
-		err := s.exec(ctx, tx, expired.query, now.Add(-expired.keep).UnixMilli())
+		err := bounded(ctx, between, func(ctx context.Context) error {
+			return s.exec(ctx, s.db, expired.query, now.Add(-expired.keep).UnixMilli())
+		})
 		if err != nil {
 			return err
 		}
@@ -154,21 +174,84 @@ func (s *Store) expire(ctx context.Context, tx *sql.Tx, now time.Time, retention
 	return nil
 }
 
-// serversIn returns a recursive CTE named servers. Its column name lists each
-// server with rows in table, then NULL. Each step seeks the primary key for
-// the next server. The list then costs one seek per server rather than a scan.
+// execEach runs a statement once for each server or series.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - between: runs before each statement.
+//   - keys: the query that lists them.
+//   - query: the statement. Its $1 is the server or series.
+//   - args: its other arguments from $2 on.
+//
+// Returns:
+//   - error: a failed query or statement.
+func (s *Store) execEach(ctx context.Context, between func(), keys, query string, args ...any) error {
+	var listed []any
+
+	err := bounded(ctx, between, func(ctx context.Context) error {
+		return readRows(ctx, s.db, keys, func(row *sql.Rows) error {
+			var key any
+
+			err := row.Scan(&key)
+			if err != nil {
+				return fmt.Errorf("key: %w", err)
+			}
+
+			listed = append(listed, key)
+
+			return nil
+		})
+	})
+	if err != nil {
+		return err
+	}
+
+	for _, key := range listed {
+		err = bounded(ctx, between, func(ctx context.Context) error {
+			return s.exec(ctx, s.db, query, append([]any{key}, args...)...)
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// bounded runs one maintenance statement for up to one minute.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - between: runs first. Its time does not count.
+//   - statement: runs the statement.
+//
+// Returns:
+//   - error: the statement's error.
+func bounded(ctx context.Context, between func(), statement func(ctx context.Context) error) error {
+	between()
+
+	ctx, cancel := context.WithTimeout(ctx, maintainTimeout)
+	defer cancel()
+
+	return statement(ctx)
+}
+
+// listServers returns a query for each server with rows in a table. Each step
+// seeks the primary key for the next server. The query then costs one seek
+// per server rather than a scan.
 //
 // Parameters:
 //   - table: samples or sample_rollups. Each one's primary key leads with
 //     server.
 //
 // Returns:
-//   - string: the WITH clause.
-func serversIn(table string) string {
+//   - string: the query.
+func listServers(table string) string {
 	return `WITH RECURSIVE servers (name) AS (
 			SELECT min(server) FROM ` + table + `
 			UNION ALL
-			SELECT (SELECT min(t.server) FROM ` + table + ` AS t WHERE t.server > servers.name)
+			SELECT (SELECT min(server) FROM ` + table + ` WHERE server > servers.name)
 			FROM servers WHERE servers.name IS NOT NULL
-		)`
+		)
+		SELECT name FROM servers WHERE name IS NOT NULL`
 }
