@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **notify:** Say what the fans are doing in each notification by @nicholas-fedor in [#183](https://github.com/nicholas-fedor/gpsu/pull/183)
+
 ### Documentation
 
 - Build the edit link without Hugo's internal metadata by @nicholas-fedor in [#174](https://github.com/nicholas-fedor/gpsu/pull/174)
