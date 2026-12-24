@@ -27,8 +27,9 @@ import (
 // errBadOverride says an override form cannot be read.
 var errBadOverride = errors.New("choose a fixed speed or a handoff and pick a duration from the list")
 
-// activeOverride describes a server's override in effect. It names who set it
-// for a role that may see that.
+// activeOverride describes a server's active override. It names who set it for
+// a role that may see that. The fans don't follow it while a safety limit
+// overrules it. The card therefore names the override and not what they do.
 //
 // Parameters:
 //   - view: the page.
@@ -43,13 +44,13 @@ func (s *Page) activeOverride(view *frame.Page, server string) *serverUI.ActiveO
 	}
 
 	active := &serverUI.ActiveOverride{
-		Label: "Fixed at " + strconv.FormatFloat(override.Percent, 'f', 0, 64) + "%",
+		Label: "Override · " + strconv.FormatFloat(override.Percent, 'f', 0, 64) + "%",
 		Ends:  "Ends at " + view.Preferences.ClockTime(override.Expires.In(view.Preferences.Location())) + ".",
 		By:    "", CanEnd: view.Caller.User.Role.Allows(auth.RoleOperator),
 	}
 
 	if override.Kind == control.OverrideAuto {
-		active.Label = "Handed to the iDRAC"
+		active.Label = "Override · iDRAC auto"
 	}
 
 	if view.Caller.Access.Can(access.SeeOverrideActors) {

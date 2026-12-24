@@ -36,9 +36,9 @@ type DurationOption struct {
 	Selected bool
 }
 
-// ActiveOverride is a server's override in effect.
+// ActiveOverride is a server's active override.
 type ActiveOverride struct {
-	// Label says what it does. An example is "Fixed at 40%".
+	// Label names it. An example is "Override · 40%".
 	Label string
 
 	// Ends says when it ends.

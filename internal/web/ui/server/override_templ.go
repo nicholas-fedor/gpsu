@@ -163,7 +163,7 @@ func overrideCard(form OverrideForm) templ.Component {
 	})
 }
 
-// activeCard is the override in effect and a way to end it early.
+// activeCard is the active override and a way to end it early.
 func activeCard(server string, active ActiveOverride, csrf string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

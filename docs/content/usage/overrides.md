@@ -43,7 +43,9 @@ To end an override early, choose **End override** on the server's page.
 ## Safety still applies
 
 - A fixed speed stays within the server's [hard limits](/configuration/limits/).
-- If a temperature passes its limit, gpsu still runs the fans at the server's maximum speed.
+- If a temperature passes its limit, gpsu still [protects the server](/configuration/limits/#at-a-temperature-limit). The server then shows **Maximum** or **iDRAC auto** in place of **Override**.
+- An override that hasn't ended applies again after that. A fixed speed waits until the curve would otherwise take over. **Hand off to iDRAC** applies as soon as the temperature is below its limit.
+- A fixed speed set while the iDRAC runs the fans waits until gpsu takes them back. The server shows **iDRAC auto** until then.
 
 ## Expiry and records
 

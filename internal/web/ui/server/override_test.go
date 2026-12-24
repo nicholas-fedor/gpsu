@@ -40,15 +40,15 @@ func TestOverrideCard(t *testing.T) {
 	assert.Contains(t, html, `value="auto" checked`)
 }
 
-// TestActiveCard covers the override in effect. It says who set it. It
+// TestActiveCard covers the active override. It says who set it. It
 // offers a way to end it only to a user who may.
 func TestActiveCard(t *testing.T) {
 	t.Parallel()
 
-	active := ActiveOverride{Label: "Fixed at 30%", Ends: "Ends at 13:00", By: "Sam Reyes", CanEnd: true}
+	active := ActiveOverride{Label: "Override · 30%", Ends: "Ends at 13:00", By: "Sam Reyes", CanEnd: true}
 
 	html := uitest.Render(t, activeCard("r730xd", active, "token"))
-	assert.Contains(t, html, "Fixed at 30%")
+	assert.Contains(t, html, "Override · 30%")
 	assert.Contains(t, html, "set by Sam Reyes")
 	assert.Contains(t, html, `action="/servers/r730xd/override/end"`)
 	assert.Contains(t, html, `name="_csrf" value="token"`)

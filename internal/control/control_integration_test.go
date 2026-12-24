@@ -604,6 +604,48 @@ func TestOverrideAuto(t *testing.T) {
 	assert.False(t, link.Fans().Manual)
 }
 
+// TestOverrideOverruled covers when the fans follow an override as the
+// temperature and the kind change. The maximum overrules a fixed speed until
+// the CPU has cooled for a minute. A fixed speed that replaces a handoff waits
+// just as long for the iDRAC to give the fans back.
+func TestOverrideOverruled(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+		expires := time.Now().Add(time.Hour)
+
+		for _, step := range []struct {
+			name    string
+			kind    control.OverrideKind
+			mode    control.Mode
+			cpu     uint8
+			percent uint8
+			decides bool
+		}{
+			{"cool", control.OverrideFixed, control.ModeManual, 40, 40, true},
+			{"hot", control.OverrideFixed, control.ModeManual, 80, 100, false},
+			{"held at the maximum", control.OverrideFixed, control.ModeManual, 40, 100, false},
+			{"cool again", control.OverrideFixed, control.ModeManual, 40, 85, true},
+			{"handed off", control.OverrideAuto, control.ModeAuto, 40, 0, true},
+			{"held by the iDRAC", control.OverrideFixed, control.ModeAuto, 40, 0, false},
+			{"taken back", control.OverrideFixed, control.ModeManual, 40, 40, true},
+		} {
+			require.NoError(t, controller.SetOverride(&control.Override{
+				Expires: expires, Actor: "admin", Kind: step.kind, Percent: 40,
+			}))
+			link.SetReading(fakebmc.R730xdCPU1, step.cpu, false)
+
+			sample := controller.Tick(t.Context())
+			assert.Equal(t, step.mode, sample.Mode, step.name)
+			assert.Equal(t, step.percent, sample.Percent, step.name)
+			assert.Equal(t, step.decides, sample.Override.Decides(sample.Mode, sample.Command.Reason), step.name)
+
+			time.Sleep(testLimits.HandoffHold / 2)
+		}
+	})
+}
+
 // TestOverrideExpires covers an override past its expiry: it is cleared and
 // the policy decides again. The first tick that reads the sensors reports it
 // once. One cleared before that tick is never reported.

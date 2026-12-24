@@ -28,6 +28,10 @@ func TestControlOf(t *testing.T) {
 	unread.ReadError = "timeout"
 	resent := curve
 	resent.SendError = "refused"
+	hot := Sample{Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: new(uint8(100))}
+	maximum := Control{
+		Controller: ControllerMaximum, Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100,
+	}
 	override := &control.Override{Expires: time.Unix(60, 0), Actor: "a", Kind: control.OverrideFixed, Percent: 40}
 
 	for name, test := range map[string]struct {
@@ -68,19 +72,19 @@ func TestControlOf(t *testing.T) {
 			Expires: time.Unix(60, 0), Controller: ControllerOverride, Override: control.OverrideFixed,
 			Mode: control.ModeManual, Percent: 40,
 		}},
+		"override at the maximum": {&hot, override, maximum},
+		"fixed override while the iDRAC keeps the fans": {
+			&Sample{Mode: control.ModeAuto, Reason: control.ReasonOverride},
+			override,
+			Control{Controller: ControllerIDRAC, Reason: control.ReasonOverride, Mode: control.ModeAuto},
+		},
 		"idrac": {
 			&Sample{Mode: control.ModeAuto, Reason: "inlet"},
 			nil,
 			Control{Controller: ControllerIDRAC, Reason: "inlet", Mode: control.ModeAuto},
 		},
-		"curve": {&curve, nil, Control{Controller: ControllerCurve, Mode: control.ModeManual, Percent: 12}},
-		"maximum": {
-			&Sample{Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: new(uint8(100))},
-			nil,
-			Control{
-				Controller: ControllerMaximum, Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100,
-			},
-		},
+		"curve":   {&curve, nil, Control{Controller: ControllerCurve, Mode: control.ModeManual, Percent: 12}},
+		"maximum": {&hot, nil, maximum},
 	} {
 		assert.Equal(t, test.want, ControlOf(test.latest, test.override), name)
 	}

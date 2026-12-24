@@ -47,9 +47,9 @@ func TestPage(t *testing.T) {
 			Running: "Current curve: template", Configured: true,
 		},
 		Override: &OverrideForm{Server: "r730xd", CanFixed: true, CanHandOff: true},
-		Active:   &ActiveOverride{Label: "Fixed at 30%", Ends: "Ends at 13:00"},
+		Active:   &ActiveOverride{Label: "Override · 30%", Ends: "Ends at 13:00"},
 		Confirm:  &OverrideConfirm{Question: "Set r730xd to 30% for 1 hour?", Kind: "fixed", Action: "Set 30%"},
-		Control:  ui.ControlView{Server: "r730xd", Label: "Override · 30%", Tone: ui.ToneInfo},
+		Control:  ui.ControlView{Server: "r730xd", Label: "Maximum · 100%", Tone: ui.ToneCritical},
 		Tiles:    []ui.Tile{{Label: "CPU", Value: "56", Unit: "°C"}},
 		Limits:   []Limit{{Label: "Maximum at control temperature", Value: "75 °C"}},
 		Ranges: []Range{
@@ -63,7 +63,7 @@ func TestPage(t *testing.T) {
 		"<h1", "r730xd", "Hand off to iDRAC", `role="alert"`, "the BMC refused the command", `role="alertdialog"`,
 		`data-control-badge="r730xd"`, `data-control="r730xd"`, `data-tiles="r730xd"`, page.Summary,
 		`aria-label="Fan speed for each control temperature"`, `aria-label="History"`,
-		`href="/servers/r730xd?range=1h"`, `aria-current="page"`, "Fixed at 30%", "Review override", "75 °C",
+		`href="/servers/r730xd?range=1h"`, `aria-current="page"`, "Override · 30%", "Review override", "75 °C",
 	} {
 		assert.Contains(t, html, part)
 	}
