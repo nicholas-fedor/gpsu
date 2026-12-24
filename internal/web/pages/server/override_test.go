@@ -171,7 +171,7 @@ func TestSetOverridePage(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 }
 
-// TestActiveOverride covers an override in effect. The page says what the
+// TestActiveOverride covers an active override. The page says what the
 // override does and until when. It names who set it for a role that may see
 // that. The override can be ended early.
 func TestActiveOverride(t *testing.T) {
@@ -190,13 +190,22 @@ func TestActiveOverride(t *testing.T) {
 
 		code, body := h.get(t, "/servers/r730xd")
 		require.Equal(t, http.StatusOK, code)
-		assert.Contains(t, body, "Fixed at 40%")
+		assert.Contains(t, body, `<h2 id="active-title" class="panel-title">Override · 40%</h2>`)
 		assert.Contains(t, body, "Ends at 14:30.")
 		assert.Equal(t, by, strings.Contains(body, "set by nick"), "%+v", role)
 		assert.Equal(t, by, strings.Contains(body, "End override"), "%+v", role)
 	}
 
+	override.Kind = control.OverrideAuto
 	h := newFixture(t, auth.RoleOperator)
+	quiet(h)
+	h.overrides.ExpectedCalls = nil
+	h.overrides.EXPECT().Get("r730xd").Return(override)
+
+	_, body := h.get(t, "/servers/r730xd")
+	assert.Contains(t, body, `<h2 id="active-title" class="panel-title">Override · iDRAC auto</h2>`)
+
+	h = newFixture(t, auth.RoleOperator)
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(nil).Once()
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(overrides.ErrForbidden).Once()
 	h.overrides.EXPECT().Clear(mock.Anything, mock.Anything, "r730xd").Return(errors.New("database gone")).Once()

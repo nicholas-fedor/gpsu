@@ -42,11 +42,26 @@ const (
 	OverrideAuto = OverrideKind(ModeAuto)
 )
 
-// ReasonOverride means an override decided the speed or the handoff.
+// ReasonOverride means an override decided the speed or the handoff. A command
+// carries it only for a handoff.
 const ReasonOverride Reason = "override"
 
 // ErrOverride reports an override that cannot be applied.
 var ErrOverride = errors.New("control: invalid override")
+
+// Decides reports whether the fans follow the override. A failed read, a
+// missing temperature, or a temperature at its limit overrules it. A fixed
+// speed also waits while the iDRAC keeps the fans after a handoff.
+//
+// Parameters:
+//   - mode: who controls the fans.
+//   - reason: why the last command was sent.
+//
+// Returns:
+//   - bool: false for a nil override.
+func (o *Override) Decides(mode Mode, reason Reason) bool {
+	return o != nil && !reason.Protects() && (o.Kind == OverrideAuto || mode != ModeAuto)
+}
 
 // Validate checks an override.
 //

@@ -145,8 +145,15 @@ func TestLimitReached(t *testing.T) {
 				"The iDRAC runs the fans until it returns.",
 		},
 		"override to iDRAC auto": {
-			said: limitReached("r730xd", &serverState{}, overridden), title: "r730xd is too hot",
-			message: inlet + " An override already keeps the fans on iDRAC auto.", severity: SeverityCritical,
+			said:  limitReached("r730xd", &serverState{mode: control.ModeAuto}, overridden),
+			title: "r730xd is too hot", severity: SeverityCritical,
+			message: inlet + " An override already keeps the fans on iDRAC auto.",
+		},
+		"override to iDRAC auto set at the maximum": {
+			said:  limitReached("r730xd", &serverState{mode: control.ModeManual, limitSince: at(40)}, overridden),
+			title: "r730xd handed off to the iDRAC", severity: SeverityCritical,
+			message: "r730xd's inlet temperature kept rising with the fans at their maximum. It is now 39 °C. " +
+				"Its limit is 38 °C. The iDRAC runs the fans until the server cools.",
 		},
 		"passive maximum": {
 			said:  limitReached("r730xd", &serverState{}, changed(clockAt(100).hot(control.ModeManual), passively)),

@@ -103,7 +103,7 @@ func ControlOf(latest *Sample, override *control.Override) Control {
 		state.Controller = ControllerPassive
 	case latest.SendError != "":
 		state.Controller = ControllerFailed
-	case override != nil:
+	case override.Decides(latest.Mode, latest.Reason):
 		state.Controller, state.Expires, state.Override = ControllerOverride, override.Expires, override.Kind
 		state.Percent = override.Percent
 	case latest.Mode != control.ModeManual:

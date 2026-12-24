@@ -172,7 +172,7 @@ func handedOff(server string, state *serverState, sample *control.Sample) notice
 	switch {
 	case !sample.Decision.Reason.Hot():
 		fans = "gpsu can't set a safe fan speed without it. The iDRAC runs the fans until it returns."
-	case sample.Override != nil && sample.Override.Kind == control.OverrideAuto:
+	case state.onAuto() && sample.Override != nil && sample.Override.Kind == control.OverrideAuto:
 		said.title, fans = server+" is too hot", "An override already keeps the fans on iDRAC auto."
 	case state.stuckSent:
 		cause = sentences(cause, wasStuck(server, state, sample))
@@ -687,7 +687,7 @@ func ranText(server string, state *serverState, sample *control.Sample) string {
 }
 
 // resumed says that a server follows its override again. Fans on the way down
-// to its speed still run faster. The iDRAC can keep them for a while first.
+// to its speed still run faster.
 //
 // Parameters:
 //   - server: the server's name.
@@ -698,16 +698,11 @@ func ranText(server string, state *serverState, sample *control.Sample) string {
 func resumed(server string, sample *control.Sample) string {
 	follows := server + " follows its " + overrideName(sample.Override) + " again."
 
-	switch {
-	case sample.Override.Kind == control.OverrideAuto:
-		return follows
-	case sample.Mode == control.ModeAuto:
-		return "The iDRAC runs the fans for now."
-	case float64(sample.Percent) != sample.Override.Percent:
+	if sample.Override.Kind == control.OverrideFixed && float64(sample.Percent) != sample.Override.Percent {
 		return follows + " Its fans run at " + percent(sample.Percent) + " now."
-	default:
-		return follows
 	}
+
+	return follows
 }
 
 // runningNow says what runs a server's fans now. The iDRAC keeps them for a
@@ -722,8 +717,6 @@ func resumed(server string, sample *control.Sample) string {
 // Returns:
 //   - string: the sentence.
 func runningNow(server string, sample *control.Sample) string {
-	protected := sample.Command.Reason.Protects()
-
 	switch {
 	case sample.Passive:
 		return "The server is in passive mode."
@@ -731,11 +724,11 @@ func runningNow(server string, sample *control.Sample) string {
 		return "gpsu can't control its fans right now."
 	case sample.ReadErr != nil:
 		return "The fans stay on iDRAC auto until readings return."
-	case sample.Override != nil && !protected:
+	case sample.Override.Decides(sample.Mode, sample.Command.Reason):
 		return resumed(server, sample)
 	case sample.Mode == control.ModeAuto:
 		return "The iDRAC runs the fans for now."
-	case protected:
+	case sample.Command.Reason.Protects():
 		return "The fans run at " + maximum(sample.Percent) + " for now."
 	default:
 		return server + " follows its curve again. Its fans run at " + percent(sample.Percent) + " now."

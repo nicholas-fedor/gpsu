@@ -56,7 +56,7 @@ templ overrideCard(form OverrideForm) {
 	</section>
 }
 
-// activeCard is the override in effect and a way to end it early.
+// activeCard is the active override and a way to end it early.
 templ activeCard(server string, active ActiveOverride, csrf string) {
 	<section class="flex flex-col gap-2 border border-border border-l-3 border-l-info bg-surface p-5 text-info-text" aria-labelledby="active-title">
 		<h2 id="active-title" class="panel-title">{ active.Label }</h2>
