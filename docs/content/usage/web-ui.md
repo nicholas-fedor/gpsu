@@ -73,7 +73,7 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 | **Fan control** | Who controls the fans, with the labels above |
 | **Hottest CPU** | The highest CPU temperature in your temperature unit |
 | **Inlet** | The inlet temperature |
-| **Fans** | The fan speed gpsu last set and the fans' average RPM |
+| **Fans** | The fan speed gpsu last set and the fans' average RPM. In passive mode, the fan speed is the one gpsu would have set. |
 | **Power** | The server's power draw |
 
 - The search box matches a server's name.

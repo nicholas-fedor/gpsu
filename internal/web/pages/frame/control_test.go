@@ -16,6 +16,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
+// errRefused is a request the iDRAC refused.
+var errRefused = errors.New("refused")
+
 // TestControl covers how the sidebar and the fan control widget say who
 // controls the fans in every state. After a failed command they name what the
 // fans were last set to. They never say that the command took effect.
@@ -37,7 +40,7 @@ func TestControl(t *testing.T) {
 			"no data", "The iDRAC runs the fans until readings return.", ui.ToneCritical,
 		},
 		"unreadable without a handoff": {
-			&control.Sample{Mode: control.ModeManual, Percent: 25, ReadErr: errors.New("timeout"), Unsettled: true}, nil,
+			&control.Sample{Mode: control.ModeManual, Percent: 25, ReadErr: errRefused, SendErr: errRefused, Unsettled: true}, nil,
 			"no data", "gpsu couldn't hand off to the iDRAC. The fans were last set to 25%.", ui.ToneCritical,
 		},
 		"passive": {
@@ -57,18 +60,22 @@ func TestControl(t *testing.T) {
 		},
 		"failed speed": {
 			&control.Sample{
-				Mode: control.ModeManual, Percent: 25, Unsettled: true,
+				Mode: control.ModeManual, Percent: 25, SendErr: errRefused, Unsettled: true,
 				Command: control.Command{Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100},
 			}, nil,
 			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical,
 		},
 		"failed return from the iDRAC": {
-			&control.Sample{Mode: control.ModeAuto, Unsettled: true}, nil,
+			&control.Sample{Mode: control.ModeAuto, SendErr: errRefused, Unsettled: true}, nil,
 			"failed", "The last fan command failed. The fans were last on iDRAC auto.", ui.ToneCritical,
 		},
 		"failed first command": {
-			&control.Sample{Mode: control.ModeUnknown, Unsettled: true}, nil,
+			&control.Sample{Mode: control.ModeUnknown, SendErr: errRefused, Unsettled: true}, nil,
 			"failed", "The last fan command failed.", ui.ToneCritical,
+		},
+		"failed resend": {
+			&control.Sample{Mode: control.ModeManual, Percent: 25, SendErr: errRefused}, nil,
+			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical,
 		},
 		"fixed override": {&control.Sample{Mode: control.ModeManual}, &control.Override{
 			Expires: expires, Kind: control.OverrideFixed, Percent: 40,

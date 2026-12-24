@@ -78,9 +78,9 @@ func controlOf(server *rest.ServerStatus) string {
 
 	switch state.Controller {
 	case live.ControllerUnreadable:
-		return "no readings" + ranBy(&state, percent)
+		return unreadOf(&state, percent)
 	case live.ControllerFailed:
-		return "command failed" + ranBy(&state, percent)
+		return "command failed" + lastOf(&state, percent)
 	case live.ControllerPassive:
 		return "passive"
 	case live.ControllerOverride:
@@ -118,22 +118,35 @@ func overrideOf(state *live.Control, percent string) string {
 	return "override " + percent + until
 }
 
-// ranBy names what runs the fans of a server without readings or whose fan
-// command failed. After a failed command, that is what they were last set to.
+// unreadOf says what runs the fans of a server without readings.
 //
 // Parameters:
 //   - state: who controls the fans.
 //   - percent: the fan speed gpsu last set.
 //
 // Returns:
-//   - string: a comma and the name, or "" before any command took effect.
-func ranBy(state *live.Control, percent string) string {
-	switch {
-	case !state.Unsettled:
-		return ", iDRAC"
-	case state.Mode == control.ModeManual:
+//   - string: the state such as "no readings, iDRAC".
+func unreadOf(state *live.Control, percent string) string {
+	if !state.Unsettled {
+		return "no readings, iDRAC"
+	}
+
+	return "no readings, handoff failed" + lastOf(state, percent)
+}
+
+// lastOf names what the fans were last set to.
+//
+// Parameters:
+//   - state: who controls the fans.
+//   - percent: the fan speed gpsu last set.
+//
+// Returns:
+//   - string: a comma and the setting, or "" before any command took effect.
+func lastOf(state *live.Control, percent string) string {
+	switch state.Mode {
+	case control.ModeManual:
 		return ", last " + percent
-	case state.Mode == control.ModeAuto:
+	case control.ModeAuto:
 		return ", last iDRAC"
 	default:
 		return ""

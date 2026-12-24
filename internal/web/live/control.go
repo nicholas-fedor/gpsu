@@ -33,8 +33,8 @@ type Control struct {
 	// Percent is the fan speed gpsu last set or an override's, or 0.
 	Percent float64
 
-	// Unsettled reports that the last command failed. Mode and Percent may
-	// then differ from what the fans do.
+	// Unsettled reports that a failed command may have changed the fans. Mode
+	// and Percent may then differ from what the fans do.
 	Unsettled bool
 }
 
@@ -47,8 +47,9 @@ const (
 	// has its fans unless the handoff failed too.
 	ControllerUnreadable Controller = "unreadable"
 
-	// ControllerFailed is a server whose last fan command failed. Nobody knows
-	// what its fans do.
+	// ControllerFailed is a server whose last fan command failed. That covers
+	// one that only repeats the setting the iDRAC last confirmed. An iDRAC that
+	// reset runs the fans itself until a repeated command reaches it.
 	ControllerFailed Controller = "failed"
 
 	// ControllerPassive is gpsu only watching a server.
@@ -100,7 +101,7 @@ func ControlOf(latest *Sample, override *control.Override) Control {
 		state.Controller = ControllerUnreadable
 	case latest.Passive:
 		state.Controller = ControllerPassive
-	case latest.Unsettled:
+	case latest.SendError != "":
 		state.Controller = ControllerFailed
 	case override != nil:
 		state.Controller, state.Expires, state.Override = ControllerOverride, override.Expires, override.Kind

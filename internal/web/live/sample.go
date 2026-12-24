@@ -34,8 +34,8 @@ type Sample struct {
 	// Mode is who controls the fans. A failed command leaves it unchanged.
 	Mode control.Mode `json:"mode"`
 
-	// Reason explains a handoff to the iDRAC or a maximum speed. While
-	// Unsettled is true, it explains the command that failed.
+	// Reason explains a handoff to the iDRAC or a maximum speed. With a
+	// SendError, it explains the command that failed.
 	Reason control.Reason `json:"reason,omitempty"`
 
 	// ReadError is why the sensors could not be read, or "".

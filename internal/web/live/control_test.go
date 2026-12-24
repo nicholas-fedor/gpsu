@@ -21,10 +21,13 @@ func TestControlOf(t *testing.T) {
 	percent := uint8(12)
 	curve := Sample{Mode: control.ModeManual, CommandPercent: &percent}
 	refused := Sample{
-		Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: &percent, Unsettled: true,
+		Mode: control.ModeManual, Reason: control.ReasonControlTemp, CommandPercent: &percent, SendError: "refused",
+		Unsettled: true,
 	}
 	unread := refused
 	unread.ReadError = "timeout"
+	resent := curve
+	resent.SendError = "refused"
 	override := &control.Override{Expires: time.Unix(60, 0), Actor: "a", Kind: control.OverrideFixed, Percent: 40}
 
 	for name, test := range map[string]struct {
@@ -52,6 +55,14 @@ func TestControlOf(t *testing.T) {
 			&refused,
 			override,
 			Control{Controller: ControllerFailed, Mode: control.ModeManual, Percent: 12, Unsettled: true},
+		},
+		"failed resend": {
+			&resent, override, Control{Controller: ControllerFailed, Mode: control.ModeManual, Percent: 12},
+		},
+		"unreadable after a handoff that can't be resent": {
+			&Sample{Mode: control.ModeAuto, ReadError: "timeout", SendError: "timeout"},
+			nil,
+			Control{Controller: ControllerUnreadable, Mode: control.ModeAuto},
 		},
 		"override": {&curve, override, Control{
 			Expires: time.Unix(60, 0), Controller: ControllerOverride, Override: control.OverrideFixed,
