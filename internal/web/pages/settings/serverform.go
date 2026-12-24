@@ -109,15 +109,13 @@ func serverSettingsOf(c fiber.Ctx, name string, current *control.Sensors) (confi
 		readVault(c, &settings), readSuites(c, &settings), readDuration(c, "timeout", "Timeout", &settings.Timeout),
 		readDuration(c, "interval", "Reading interval", &settings.Interval),
 		readNumber(c, "hysteresis", "Hysteresis", &settings.Hysteresis), readLimits(c, &settings.Limits),
-		readNumber(c, "anticipationRamp", "Anticipation ramp", &settings.Anticipation.Ramp),
+		readSensors(c, &settings), readNumber(c, "anticipationRamp", "Anticipation ramp", &settings.Anticipation.Ramp),
 		readDuration(c, "anticipationLead", "Anticipation lead time", &settings.Anticipation.Lead),
 		readDuration(c, "inletHoldTime", "Inlet hold time", &settings.InletHold.Hold),
 	)
 	if err != nil {
 		return config.Server{}, "", refusal.Sentence(err)
 	}
-
-	readSensors(c, &settings)
 
 	return settings, secret.Secret(c.FormValue("password")), ""
 }
@@ -202,14 +200,24 @@ func readNumber(c fiber.Ctx, key, label string, target **float64) error {
 // Parameters:
 //   - c: the request.
 //   - settings: where they go.
-func readSensors(c fiber.Ctx, settings *config.Server) {
+//
+// Returns:
+//   - error: picked roles that [control.Sensors.Validate] refuses.
+func readSensors(c fiber.Ctx, settings *config.Server) error {
 	switch c.FormValue("sensors") {
 	case sensorsDefault:
 		settings.Sensors = nil
 	case sensorsPicked:
 		settings.Sensors = pickedSensors(postedChoices(c))
+
+		err := settings.Sensors.Validate()
+		if err != nil {
+			return fmt.Errorf("sensors: %w", err)
+		}
 	default:
 	}
+
+	return nil
 }
 
 // pickedSensors names each sensor a role was picked for by number.
