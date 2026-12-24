@@ -6,6 +6,7 @@ package control
 import (
 	"errors"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
@@ -130,6 +131,24 @@ const maxPercent = 100
 
 // ErrLimits reports limits that cannot be used.
 var ErrLimits = errors.New("control: invalid limits")
+
+// LastSet says what the fans were last set to.
+//
+// Parameters:
+//   - percent: the fan speed. Only [ModeManual] names it.
+//
+// Returns:
+//   - string: the sentence, or "" for [ModeUnknown].
+func (m Mode) LastSet(percent uint8) string {
+	switch m {
+	case ModeManual:
+		return "The fans were last set to " + strconv.Itoa(int(percent)) + "%."
+	case ModeAuto:
+		return "The fans were last on iDRAC auto."
+	default:
+		return ""
+	}
+}
 
 // NewGovernor returns a governor that has sent nothing yet.
 //

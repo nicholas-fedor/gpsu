@@ -431,11 +431,7 @@ func (s *Page) serverView(c fiber.Ctx) (frame.Page, serverUI.View, error) {
 		return frame.Page{}, serverUI.View{}, err
 	}
 
-	var latest *live.Sample
-
-	if sample, read := s.deps.Live.Latest(name); read {
-		latest = &sample
-	}
+	latest := s.deps.Live.Latest(name)
 
 	choices, err := s.deps.Defaults.Overrides(c.Context())
 	if err != nil {

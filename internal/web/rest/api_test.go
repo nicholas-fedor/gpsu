@@ -114,8 +114,7 @@ func newHarness(t *testing.T, role auth.Role) *harness {
 	}
 
 	h.hub.Record("r730xd", &control.Sample{
-		Time: time.Unix(1000, 0), Mode: control.ModeManual,
-		Command: control.Command{Reason: "", Mode: control.ModeManual, Percent: 12, Send: true},
+		Time: time.Unix(1000, 0), Mode: control.ModeManual, Percent: 12,
 	})
 
 	v1 := h.app.Group("/api/v1", func(c fiber.Ctx) error {

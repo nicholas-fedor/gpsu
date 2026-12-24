@@ -58,6 +58,7 @@ func TestServerAttention(t *testing.T) {
 	}{
 		"stopped":    {Server{Name: "a", Problem: "No template.", Kind: "", Running: false}, ui.ToneCritical},
 		"unreadable": {Server{Name: "a", Problem: "", Kind: live.ControllerUnreadable, Running: true}, ui.ToneCritical},
+		"failed":     {Server{Name: "a", Problem: "", Kind: live.ControllerFailed, Running: true}, ui.ToneCritical},
 		"maximum":    {Server{Name: "a", Problem: "", Kind: live.ControllerMaximum, Running: true}, ui.ToneCritical},
 		"idrac":      {Server{Name: "a", Problem: "", Kind: live.ControllerIDRAC, Running: true}, ui.ToneWarn},
 		"passive":    {Server{Name: "a", Problem: "", Kind: live.ControllerPassive, Running: true}, ui.ToneNormal},

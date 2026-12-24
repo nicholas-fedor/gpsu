@@ -33,15 +33,17 @@ var urgency = []ui.Tone{ui.ToneNormal, ui.ToneWarn, ui.ToneCritical}
 
 // Attention returns how urgently a server needs an admin to look at it. A
 // stopped server is critical. So is one without readings or one whose fans
-// run at their maximum. The iDRAC running the fans after a handoff is a
-// warning. Any other server needs no attention. Passive mode and an
-// override are someone's choice, so they need none.
+// run at their maximum. A failed fan command is critical too. The iDRAC
+// running the fans after a handoff is a warning. Any other server needs no
+// attention. Passive mode and an override are someone's choice, so they need
+// none.
 //
 // Returns:
 //   - ui.Tone: critical, warn, or normal for none.
 func (s *Server) Attention() ui.Tone {
 	switch {
-	case !s.Running, s.Kind == live.ControllerUnreadable, s.Kind == live.ControllerMaximum:
+	case !s.Running, s.Kind == live.ControllerUnreadable, s.Kind == live.ControllerFailed,
+		s.Kind == live.ControllerMaximum:
 		return ui.ToneCritical
 	case s.Kind == live.ControllerIDRAC:
 		return ui.ToneWarn

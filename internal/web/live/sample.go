@@ -21,7 +21,8 @@ type Sample struct {
 	// PolicyPercent is the speed the curve gave before the hard limits.
 	PolicyPercent *float64 `json:"policyPercent"`
 
-	// CommandPercent is the speed gpsu set while it controls the fans.
+	// CommandPercent is the speed gpsu last set while it controls the fans. A
+	// failed command leaves it unchanged.
 	CommandPercent *uint8 `json:"commandPercent"`
 
 	// PowerWatts is the system power when the BMC reports it.
@@ -30,10 +31,11 @@ type Sample struct {
 	// Server is the server's name.
 	Server string `json:"server"`
 
-	// Mode is who controls the fans.
+	// Mode is who controls the fans. A failed command leaves it unchanged.
 	Mode control.Mode `json:"mode"`
 
-	// Reason explains a handoff to the iDRAC or a maximum speed.
+	// Reason explains a handoff to the iDRAC or a maximum speed. While
+	// Unsettled is true, it explains the command that failed.
 	Reason control.Reason `json:"reason,omitempty"`
 
 	// ReadError is why the sensors could not be read, or "".
@@ -53,6 +55,10 @@ type Sample struct {
 
 	// Passive reports a tick that sent nothing by design.
 	Passive bool `json:"passive"`
+
+	// Unsettled reports that a failed command may have changed the fans. It
+	// lasts until a command reaches the BMC.
+	Unsettled bool `json:"unsettled"`
 }
 
 // Temperature is one temperature reading.
@@ -114,7 +120,7 @@ func sampleOf(server string, sample *control.Sample) Sample {
 		Time: sample.Time, ControlTemp: nil, PolicyPercent: nil, CommandPercent: nil, PowerWatts: nil,
 		Server: server, Mode: sample.Mode, Reason: sample.Command.Reason, ReadError: "", SendError: "",
 		Temperatures: make([]Temperature, 0, len(sample.Temperatures)), Fans: make([]Fan, 0, len(sample.Fans)),
-		Sent: sample.Sent, Passive: sample.Passive,
+		Sent: sample.Sent, Passive: sample.Passive, Unsettled: sample.Unsettled,
 	}
 
 	if sample.ReadErr != nil {
@@ -128,8 +134,8 @@ func sampleOf(server string, sample *control.Sample) Sample {
 		converted.SendError = sample.SendErr.Error()
 	}
 
-	if sample.Mode == control.ModeManual {
-		converted.CommandPercent = new(sample.Command.Percent)
+	if percent, manual := sample.ManualPercent(); manual {
+		converted.CommandPercent = &percent
 	}
 
 	if sample.Power != nil {

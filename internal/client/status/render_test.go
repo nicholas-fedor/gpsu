@@ -105,11 +105,20 @@ func TestControlOf(t *testing.T) {
 	idrac := sampled("f", control.ModeAuto)
 	maximum := sampled("g", control.ModeManual)
 	maximum.Latest.Reason = control.ReasonControlTemp
+	refused := sampled("h", control.ModeManual)
+	refused.Latest.Unsettled = true
+	taken := sampled("i", control.ModeAuto)
+	taken.Latest.Unsettled = true
+	first := sampled("j", control.ModeUnknown)
+	first.Latest.Unsettled = true
+	unreachable := sampled("k", control.ModeManual)
+	unreachable.Latest.ReadError, unreachable.Latest.Unsettled = "timeout", true
 
 	for want, server := range map[string]rest.ServerStatus{
 		"override iDRAC until 13:00": auto, "override 40% until 13:00": fixed, "iDRAC, inlet too hot": handed,
 		"no readings, iDRAC": unread, "passive": watched, "iDRAC": idrac,
-		"maximum 12%, control_temperature": maximum,
+		"maximum 12%, control_temperature": maximum, "command failed, last 12%": refused,
+		"command failed, last iDRAC": taken, "command failed": first, "no readings, last 12%": unreachable,
 	} {
 		assert.Equal(t, want, controlOf(&server), want)
 	}

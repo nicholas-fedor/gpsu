@@ -929,8 +929,10 @@ func TestSampleInEffect(t *testing.T) {
 	assert.Equal(t, control.ModeAuto, unsent.Command.Mode)
 	assert.False(t, unsent.InEffect())
 	assert.True(t, unsent.Unsettled)
-	assert.Equal(t, control.ModeManual, unsent.Mode)
-	assert.Equal(t, first.Percent, unsent.Percent)
+
+	percent, manual := unsent.ManualPercent()
+	assert.True(t, manual, "gpsu still controls the fans")
+	assert.Equal(t, first.Percent, percent)
 
 	link.Drop(1)
 
@@ -938,7 +940,9 @@ func TestSampleInEffect(t *testing.T) {
 	require.Error(t, handed.ReadErr)
 	assert.True(t, handed.InEffect())
 	assert.False(t, handed.Unsettled)
-	assert.Zero(t, handed.Percent, "the iDRAC sets the speed")
+
+	_, manual = handed.ManualPercent()
+	assert.False(t, manual, "the iDRAC sets the speed")
 
 	link.Drop(1 << 20)
 

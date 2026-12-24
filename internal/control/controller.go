@@ -337,6 +337,17 @@ func (s *Sample) InEffect() bool {
 	return s.Mode == s.Command.Mode && s.Percent == s.Command.Percent && !s.Unsettled
 }
 
+// ManualPercent returns the fan speed gpsu last set while it controls the
+// fans. A failed command leaves it unchanged. In passive mode it is the speed
+// gpsu would have set.
+//
+// Returns:
+//   - uint8: the speed in percent.
+//   - bool: false when gpsu doesn't control the fans.
+func (s *Sample) ManualPercent() (uint8, bool) {
+	return s.Percent, s.Mode == ModeManual
+}
+
 // Curve returns the curve the controller runs.
 //
 // Returns:

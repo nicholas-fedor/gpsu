@@ -29,8 +29,8 @@ Every metric carries a `server` label.
 | `gpsu_power_watts` | | The system power from the DCMI power reading |
 | `gpsu_control_temperature_celsius` | | The control temperature. This is the CPU temperature the template picks plus any inlet offset. |
 | `gpsu_policy_percent` | | The fan speed the curve gives, before the hard limits |
-| `gpsu_fan_target_percent` | | The fan speed gpsu sets while it runs fan control |
-| `gpsu_mode` | `mode` | Who controls the fans. The series whose `mode` matches is 1. `manual` means gpsu, `auto` means iDRAC auto, and `unknown` means gpsu can't tell. |
+| `gpsu_fan_target_percent` | | The last fan speed gpsu set while it runs fan control. A failed command leaves it unchanged. |
+| `gpsu_mode` | `mode` | Who controls the fans. The series whose `mode` matches is 1. `manual` means gpsu, `auto` means iDRAC auto, and `unknown` means no fan command has taken effect yet. A failed command leaves the mode unchanged. |
 | `gpsu_passive` | | 1 when the server is in passive mode |
 | `gpsu_read_errors_total` | | Readings that failed because a sensor couldn't be read |
 | `gpsu_send_errors_total` | | Fan commands the iDRAC didn't accept |

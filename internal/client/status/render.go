@@ -73,21 +73,18 @@ func Write(w io.Writer, report Report) error {
 // Returns:
 //   - string: who controls them.
 func controlOf(server *rest.ServerStatus) string {
-	state := live.ControlOf(server.Latest, server.Latest != nil, server.Override)
+	state := live.ControlOf(server.Latest, server.Override)
 	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"
-	until := " until " + state.Expires.Local().Format("15:04")
 
 	switch state.Controller {
 	case live.ControllerUnreadable:
-		return "no readings, iDRAC"
+		return "no readings" + ranBy(&state, percent)
+	case live.ControllerFailed:
+		return "command failed" + ranBy(&state, percent)
 	case live.ControllerPassive:
 		return "passive"
 	case live.ControllerOverride:
-		if state.Override == control.OverrideAuto {
-			return "override iDRAC" + until
-		}
-
-		return "override " + percent + until
+		return overrideOf(&state, percent)
 	case live.ControllerIDRAC:
 		if state.Reason != "" {
 			return "iDRAC, " + string(state.Reason)
@@ -100,6 +97,46 @@ func controlOf(server *rest.ServerStatus) string {
 		return "maximum " + percent + ", " + string(state.Reason)
 	default:
 		return "waiting"
+	}
+}
+
+// overrideOf names an override and when it ends.
+//
+// Parameters:
+//   - state: who controls the fans.
+//   - percent: the override's fan speed.
+//
+// Returns:
+//   - string: the override such as "override 40% until 15:04".
+func overrideOf(state *live.Control, percent string) string {
+	until := " until " + state.Expires.Local().Format("15:04")
+
+	if state.Override == control.OverrideAuto {
+		return "override iDRAC" + until
+	}
+
+	return "override " + percent + until
+}
+
+// ranBy names what runs the fans of a server without readings or whose fan
+// command failed. After a failed command, that is what they were last set to.
+//
+// Parameters:
+//   - state: who controls the fans.
+//   - percent: the fan speed gpsu last set.
+//
+// Returns:
+//   - string: a comma and the name, or "" before any command took effect.
+func ranBy(state *live.Control, percent string) string {
+	switch {
+	case !state.Unsettled:
+		return ", iDRAC"
+	case state.Mode == control.ModeManual:
+		return ", last " + percent
+	case state.Mode == control.ModeAuto:
+		return ", last iDRAC"
+	default:
+		return ""
 	}
 }
 

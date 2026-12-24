@@ -43,6 +43,7 @@ func manualSample() control.Sample {
 		Decision: control.Decision{Reason: "", ControlTemp: 56, Percent: 11, Handoff: false},
 		Readings: control.Readings{},
 		Mode:     control.ModeManual,
+		Percent:  12,
 		Sent:     true,
 		Passive:  false,
 	}
@@ -70,7 +71,7 @@ gpsu_power_watts{server="r730xd"} 112
 # HELP gpsu_policy_percent Fan speed the policy's curve gives, before the hard limits.
 # TYPE gpsu_policy_percent gauge
 gpsu_policy_percent{server="r730xd"} 11
-# HELP gpsu_fan_target_percent Fan speed gpsu sets while it controls the fans.
+# HELP gpsu_fan_target_percent Last fan speed gpsu set while it controls the fans. A failed command leaves it unchanged.
 # TYPE gpsu_fan_target_percent gauge
 gpsu_fan_target_percent{server="r730xd"} 12
 # HELP gpsu_mode 1 for who controls the fans: gpsu (manual), the iDRAC (auto), or unknown.
@@ -119,6 +120,20 @@ func TestRecordHandoff(t *testing.T) {
 
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.controlTemp), "no CPU reading has no control temperature")
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a hand-off has no policy speed")
+}
+
+// TestRecordFailedCommand covers a fan command that fails. The target stays at
+// the speed the iDRAC last confirmed.
+func TestRecordFailedCommand(t *testing.T) {
+	t.Parallel()
+
+	recorder := New(prometheus.NewRegistry())
+
+	sample := manualSample()
+	sample.Command.Percent, sample.SendErr = 100, errRead
+	recorder.Record("r730xd", &sample)
+
+	assert.InDelta(t, 12, testutil.ToFloat64(recorder.targetPercent.WithLabelValues("r730xd")), 0)
 }
 
 // TestRecordDropsMissing covers a sensor, fan, or power reading that stops
