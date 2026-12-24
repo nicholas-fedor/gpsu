@@ -100,37 +100,67 @@ func TestVerifyLimits(t *testing.T) {
 	assert.False(t, hash.Verify(secret.Secret(strings.Repeat("x", MaxLength+1))))
 }
 
-// TestParseRejects covers each malformed hash and each parameter out of
-// bounds.
+// TestParseRejects covers each malformed hash. A parameter past 32 bits is
+// malformed too.
 func TestParseRejects(t *testing.T) {
 	t.Parallel()
 
 	const salt, key = "c2FsdHNhbHRzYWx0c2FsdA", "QKHrg5tayLGcN+Y0HVPNaBqykOVLUxlMkZycXE1uWRM"
 
-	for name, test := range map[string]struct {
-		want    error
-		encoded string
-	}{
-		"empty":          {encoded: "", want: ErrMalformed},
-		"argon2i":        {encoded: "$argon2i$v=19$m=19456,t=2,p=1$" + salt + "$" + key, want: ErrMalformed},
-		"bcrypt":         {encoded: "$2b$12$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234", want: ErrMalformed},
-		"old version":    {encoded: "$argon2id$v=16$m=19456,t=2,p=1$" + salt + "$" + key, want: ErrMalformed},
-		"no version":     {encoded: "$argon2id$m=19456,t=2,p=1$" + salt + "$" + key, want: ErrMalformed},
-		"reordered":      {encoded: "$argon2id$v=19$t=2,m=19456,p=1$" + salt + "$" + key, want: ErrMalformed},
-		"extra field":    {encoded: "$argon2id$v=19$m=19456,t=2,p=1,k=1$" + salt + "$" + key, want: ErrMalformed},
-		"bad number":     {encoded: "$argon2id$v=19$m=lots,t=2,p=1$" + salt + "$" + key, want: ErrMalformed},
-		"padded salt":    {encoded: "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "==$" + key, want: ErrMalformed},
-		"bad key":        {encoded: "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "$!!", want: ErrMalformed},
-		"weak memory":    {encoded: "$argon2id$v=19$m=4096,t=2,p=1$" + salt + "$" + key, want: ErrParameters},
-		"huge memory":    {encoded: "$argon2id$v=19$m=4194304,t=2,p=1$" + salt + "$" + key, want: ErrParameters},
-		"no passes":      {encoded: "$argon2id$v=19$m=19456,t=0,p=1$" + salt + "$" + key, want: ErrParameters},
-		"many passes":    {encoded: "$argon2id$v=19$m=19456,t=100,p=1$" + salt + "$" + key, want: ErrParameters},
-		"many lanes":     {encoded: "$argon2id$v=19$m=19456,t=2,p=64$" + salt + "$" + key, want: ErrParameters},
-		"short salt":     {encoded: "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$" + key, want: ErrParameters},
-		"short key":      {encoded: "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "$QKHrg5ta", want: ErrParameters},
-		"missing fields": {encoded: "$argon2id$v=19$m=19456,t=2,p=1$" + salt, want: ErrMalformed},
+	for name, encoded := range map[string]string{
+		"empty":             "",
+		"argon2i":           "$argon2i$v=19$m=19456,t=2,p=1$" + salt + "$" + key,
+		"bcrypt":            "$2b$12$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234",
+		"old version":       "$argon2id$v=16$m=19456,t=2,p=1$" + salt + "$" + key,
+		"no version":        "$argon2id$m=19456,t=2,p=1$" + salt + "$" + key,
+		"reordered":         "$argon2id$v=19$t=2,m=19456,p=1$" + salt + "$" + key,
+		"unnamed parameter": "$argon2id$v=19$19456,t=2,p=1$" + salt + "$" + key,
+		"missing parameter": "$argon2id$v=19$m=19456,t=2$" + salt + "$" + key,
+		"extra parameter":   "$argon2id$v=19$m=19456,t=2,p=1,k=1$" + salt + "$" + key,
+		"bad number":        "$argon2id$v=19$m=lots,t=2,p=1$" + salt + "$" + key,
+		"past 32 bits":      "$argon2id$v=19$m=19456,t=2,p=4294967297$" + salt + "$" + key,
+		"padded salt":       "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "==$" + key,
+		"bad key":           "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "$!!",
+		"missing fields":    "$argon2id$v=19$m=19456,t=2,p=1$" + salt,
 	} {
-		_, err := Parse(test.encoded)
-		require.ErrorIs(t, err, test.want, name)
+		_, err := Parse(encoded)
+		require.ErrorIs(t, err, ErrMalformed, name)
+	}
+}
+
+// TestParseBounds covers each parameter at its bounds and just past them. The
+// salt and the key are given by their length in bytes. A parallelism of 257
+// would read as 1 in 8 bits.
+func TestParseBounds(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		want       error
+		parameters string
+		salt, key  int
+	}{
+		{parameters: "m=19456,t=1,p=1", salt: 16, key: 16, want: nil},
+		{parameters: "m=1048576,t=16,p=16", salt: 64, key: 64, want: nil},
+		{parameters: "m=19455,t=1,p=1", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=1048577,t=1,p=1", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=0,p=1", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=17,p=1", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=0", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=17", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=257", salt: 16, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=1", salt: 15, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=1", salt: 65, key: 16, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=1", salt: 16, key: 15, want: ErrParameters},
+		{parameters: "m=19456,t=1,p=1", salt: 16, key: 65, want: ErrParameters},
+	} {
+		encoded := "$argon2id$v=19$" + test.parameters + "$" + encoding.EncodeToString(make([]byte, test.salt)) +
+			"$" + encoding.EncodeToString(make([]byte, test.key))
+
+		hash, err := Parse(encoded)
+		require.ErrorIs(t, err, test.want, encoded)
+
+		if err == nil {
+			assert.Equal(t, encoded, hash.String())
+		}
 	}
 }
