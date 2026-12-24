@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **control:** Refuse numbers that aren't finite by @nicholas-fedor in [#187](https://github.com/nicholas-fedor/gpsu/pull/187)
 - **notify:** Say what the fans are doing in each notification by @nicholas-fedor in [#183](https://github.com/nicholas-fedor/gpsu/pull/183)
 
+### Changed
+
+- **password:** Give argon2 limits the type of their field by @nicholas-fedor in [#191](https://github.com/nicholas-fedor/gpsu/pull/191)
+
 ### Documentation
 
 - Add a security policy and the OpenSSF badge by @nicholas-fedor in [#185](https://github.com/nicholas-fedor/gpsu/pull/185)
