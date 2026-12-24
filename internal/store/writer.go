@@ -138,7 +138,7 @@ const (
 	// serverReadings is the most readings of a whole server in one sample.
 	serverReadings = 11
 
-	// operationTimeout bounds one write or one maintenance pass.
+	// operationTimeout bounds one read or write.
 	operationTimeout = 5 * time.Second
 )
 
@@ -287,11 +287,13 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 }
 
 // maintain rolls up finished buckets and deletes rows past their retention.
-// It logs any failure. A retention it cannot read leaves every row for the
-// next hour.
+// It writes queued samples between statements. The queue then stays short
+// during a long pass. It logs any failure. A retention it cannot read leaves
+// every row for the next hour. A stopped writer ends the pass early and leaves
+// the rest for the next start.
 //
 // Parameters:
-//   - ctx: the writer's context. Its values are kept.
+//   - ctx: the writer's context.
 func (w *Writer) maintain(ctx context.Context) {
 	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operationTimeout)
 	defer cancel()
@@ -303,8 +305,10 @@ func (w *Writer) maintain(ctx context.Context) {
 		return
 	}
 
-	err = w.store.Maintain(opCtx, w.now(), retention)
-	if err != nil {
+	err = w.store.Maintain(ctx, w.now(), retention, func() {
+		w.report(ctx, w.writeBatch(ctx, w.drain(nil, batchSize)))
+	})
+	if err != nil && ctx.Err() == nil {
 		w.log.Warn(ctx, "Store maintenance failed", keyError, err)
 	}
 }

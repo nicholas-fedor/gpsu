@@ -24,7 +24,7 @@
 // unreachable database can therefore delay history but never a fan command.
 // One goroutine writes the queue in batches. It also rolls finished
 // five-minute buckets up into summaries and deletes what is past its
-// retention.
+// retention. It writes the queue between the statements of that work.
 //
 // SQLite's write-ahead log needs local block storage. It does not work on
 // network file systems.

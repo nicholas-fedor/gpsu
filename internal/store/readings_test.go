@@ -166,7 +166,7 @@ func TestReadingBuckets(t *testing.T) {
 			}, raw)
 
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(10*minute),
-				Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}))
+				Retention{Raw: 24 * time.Hour, Rollup: 48 * time.Hour}, idle))
 			insert(t, store, rowOf("r730xd", sensorSample(11*minute, 80)))
 
 			window.Step = 10 * time.Minute
@@ -244,11 +244,11 @@ func TestMaintainExpiresReadings(t *testing.T) {
 
 			retention := Retention{Raw: 10 * time.Minute, Rollup: 20 * time.Minute}
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute), retention))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(15*minute), retention, idle))
 			assert.Zero(t, count(t, store, "readings"))
 			assert.Equal(t, 12, count(t, store, "reading_rollups"))
 
-			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(30*minute), retention))
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(30*minute), retention, idle))
 			assert.Zero(t, count(t, store, "reading_rollups"))
 		})
 	}

@@ -83,7 +83,7 @@ func TestSessionsResetAndExpiry(t *testing.T) {
 			require.NoError(t, sessions.Set("a", []byte("a"), time.Minute))
 			require.NoError(t, sessions.Set("b", []byte("b"), 0))
 			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(2*minute),
-				Retention{Raw: time.Hour, Rollup: time.Hour}))
+				Retention{Raw: time.Hour, Rollup: time.Hour}, idle))
 			assert.Equal(t, 1, count(t, store, "sessions"), "the expired session is deleted")
 
 			require.NoError(t, sessions.Reset())

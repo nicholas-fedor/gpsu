@@ -15,6 +15,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // postgresImage is the PostgreSQL server the e2e store tests run against. It
@@ -141,4 +144,82 @@ func postgresSource(t *testing.T) string {
 //   - string: the URI.
 func adminURI(address, database string) string {
 	return "postgres://postgres:" + postgresPassword + "@" + address + "/" + database + "?sslmode=disable"
+}
+
+// TestMaintainReadsOnlyDue covers how many rows a maintenance pass reads in
+// PostgreSQL. It reads the rows it summarizes and the rows it deletes. It
+// skips the history between them. That holds for a plan made for the pass and
+// for the generic plan PostgreSQL may keep for a repeated statement.
+func TestMaintainReadsOnlyDue(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []string{"force_custom_plan", "force_generic_plan"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+
+			store := openStore(t, DriverPostgres, postgresSource(t)+"&plan_cache_mode="+mode)
+
+			// Each connection reports what it read on its own.
+			store.db.SetMaxOpenConns(1)
+
+			// Two servers with 10 series each have a sample every 5 s for 330 minutes.
+			for _, seed := range []string{
+				`INSERT INTO series (server, metric, series_key, label)
+				SELECT 'r7' || i % 2, 'metric', 'key' || i, '' FROM generate_series(1, 20) AS i`,
+				`INSERT INTO samples (server, time_ms, mode, reason, read_ok, send_ok, sent, passive)
+				SELECT 'r7' || server, i * 5000, 'manual', '', true, true, true, false
+				FROM generate_series(0, 3959) AS i CROSS JOIN generate_series(0, 1) AS server`,
+				`INSERT INTO readings (series_id, time_ms, value)
+				SELECT id, i * 5000, 40 FROM generate_series(0, 3959) AS i CROSS JOIN series`,
+			} {
+				require.NoError(t, store.exec(t.Context(), store.db, seed))
+			}
+
+			// The second pass summarizes the last 10 minutes. It deletes the first 10.
+			retention := Retention{Raw: 320 * time.Minute, Rollup: 320 * time.Minute}
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(320*minute), retention, idle))
+			require.NoError(t, store.exec(t.Context(), store.db, "ANALYZE"))
+
+			// The 128 sample summaries are left out. PostgreSQL scans so few at once.
+			due := map[string]int{"samples": 2 * 240, "readings": 20 * 240, "reading_rollups": 20 * 2}
+			before := map[string]int{}
+
+			for table := range due {
+				before[table] = rowsRead(t, store, table)
+			}
+
+			require.NoError(t, store.Maintain(t.Context(), time.UnixMilli(330*minute), retention, idle))
+
+			for table, rows := range due {
+				read := rowsRead(t, store, table) - before[table]
+				assert.GreaterOrEqual(t, read, rows, table)
+				assert.Less(t, read, 2*rows, table)
+			}
+		})
+	}
+}
+
+// rowsRead returns how many of a table's rows a store with one connection has
+// read.
+//
+// Parameters:
+//   - t: the test.
+//   - store: the store.
+//   - table: the table.
+//
+// Returns:
+//   - int: the rows read by scans and through indexes.
+func rowsRead(t *testing.T, store *Store, table string) int {
+	t.Helper()
+
+	// A connection reports what it read once a second unless told to.
+	require.NoError(t, store.exec(t.Context(), store.db, "SELECT pg_stat_force_next_flush()"))
+
+	var rows int
+
+	require.NoError(t, store.db.QueryRowContext(t.Context(), `SELECT seq_tup_read + idx_tup_fetch
+		FROM pg_stat_user_tables WHERE relname = $1`, table).Scan(&rows))
+
+	return rows
 }

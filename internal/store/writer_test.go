@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -122,7 +123,8 @@ func failedSample(timeMS int64) *control.Sample {
 	}
 }
 
-// runWriter runs a writer until the test ends.
+// runWriter runs a writer until the test ends. Its time stands still in 1970.
+// Samples from then are therefore never expired.
 //
 // Parameters:
 //   - t: the test.
@@ -136,6 +138,7 @@ func runWriter(t *testing.T, store *Store) (*Writer, logger) {
 
 	log := logger{warnings: make(chan string, 16)}
 	writer := NewWriter(store, log, fixed{Raw: 24 * time.Hour, Rollup: 48 * time.Hour})
+	writer.now = func() time.Time { return time.UnixMilli(0) }
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -238,22 +241,83 @@ func TestWriterFails(t *testing.T) {
 			t.Parallel()
 
 			store := storeOf(t, database)
-
-			log := logger{warnings: make(chan string, 2)}
-			writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
-
 			require.NoError(t, store.db.Close())
+
+			writer, log := runWriter(t, store)
 			writer.Record("r730xd", manualSample(1000))
 
-			ctx, cancel := context.WithCancel(t.Context())
-			cancel()
-			writer.Run(ctx)
-
+			assert.ElementsMatch(t, []string{"Store maintenance failed", "Writing samples failed"},
+				[]string{<-log.warnings, <-log.warnings})
 			assert.Equal(t, uint64(1), writer.Failed())
-			assert.Equal(t, "Store maintenance failed", <-log.warnings)
-			assert.Equal(t, "Writing samples failed", <-log.warnings)
 		})
 	}
+}
+
+// TestWriterWritesDuringMaintenance covers samples queued during a maintenance
+// pass. They are written before it ends, however many batches they fill.
+func TestWriterWritesDuringMaintenance(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+
+			log := logger{warnings: make(chan string, 1)}
+			writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
+			writer.now = func() time.Time { return time.UnixMilli(10 * minute) }
+
+			for i := range batchSize + 1 {
+				writer.Record("r730xd", manualSample(int64(i)))
+			}
+
+			writer.maintain(t.Context())
+
+			assert.Equal(t, batchSize+1, count(t, store, "samples"))
+			assert.Empty(t, log.warnings)
+		})
+	}
+}
+
+// TestWriterStopsMaintenance covers stopping during a maintenance pass. The
+// pass ends at once and logs nothing. The queue is still written.
+func TestWriterStopsMaintenance(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		store := storeOf(t, backends[0])
+
+		// SQLite has one connection. The pass waits for it.
+		held, err := store.db.Conn(t.Context())
+		require.NoError(t, err)
+
+		log := logger{warnings: make(chan string, 1)}
+		writer := NewWriter(store, log, fixed{Raw: time.Hour, Rollup: time.Hour})
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			writer.Run(ctx)
+		}()
+
+		synctest.Wait()
+		require.Equal(t, int64(1), store.db.Stats().WaitCount, "the pass waits")
+
+		writer.Record("r730xd", manualSample(1000))
+		cancel()
+		synctest.Wait()
+		assert.Equal(t, int64(2), store.db.Stats().WaitCount, "the pass has ended and the write waits")
+
+		require.NoError(t, held.Close())
+		<-done
+
+		assert.Empty(t, log.warnings)
+		assert.Equal(t, 1, count(t, store, "samples"))
+	})
 }
 
 // TestWriterKeepsUnreadRetention covers a retention that cannot be read.
@@ -312,9 +376,8 @@ func TestWriterFinalWrite(t *testing.T) {
 
 			store := storeOf(t, database)
 
-			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
-			writer.now = func() time.Time { return time.UnixMilli(0) }
-
+			// Maintenance would write the queue first. It needs a retention.
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, unreadable{})
 			writer.Record("r730xd", manualSample(1000))
 
 			ctx, cancel := context.WithCancel(t.Context())
