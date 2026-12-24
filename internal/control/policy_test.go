@@ -196,6 +196,7 @@ func TestReasons(t *testing.T) {
 		"":                {temperature: "", hot: false, protects: false},
 		ReasonOverride:    {temperature: "", hot: false, protects: false},
 		ReasonReadFailed:  {temperature: "", hot: false, protects: true},
+		ReasonTooWarm:     {temperature: "", hot: false, protects: true},
 		ReasonNoCPU:       {temperature: "CPU temperature", hot: false, protects: true},
 		ReasonNoInlet:     {temperature: "inlet temperature", hot: false, protects: true},
 		ReasonInlet:       {temperature: "inlet temperature", hot: true, protects: true},

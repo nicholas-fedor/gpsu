@@ -4,6 +4,7 @@
 package fleet
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -18,41 +19,49 @@ templ Page(view View) {
 	</header>
 	if view.HasServers {
 		@ui.ListToolbar(view.Controls)
+	} else {
+		<div data-fleet-toolbar></div>
 	}
-	<section class="min-w-0 overflow-hidden frame" aria-label="Servers">
-		switch {
-			case !view.HasServers:
-				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Admins add them under Settings › Servers.</p>
-			case len(view.Rows) == 0:
-				<p class="px-5 py-8 text-center text-text-muted">No servers match.</p>
-			default:
-				<div class="relative overflow-x-auto">
-					<table class="w-full text-left">
-						<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
-							<tr>
-								<th class="px-4 py-2">Server</th>
-								<th class="px-4 py-2">Fan control</th>
-								<th class="px-4 py-2">Hottest CPU</th>
-								<th class="px-4 py-2">Inlet</th>
-								<th class="px-4 py-2">Fans</th>
-								<th class="px-4 py-2">Power</th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, row := range view.Rows {
-								@serverRow(row)
-							}
-						</tbody>
-					</table>
-				</div>
-		}
+	<section data-fleet-list class="min-w-0 overflow-hidden frame" aria-label="Servers">
+		@list(view)
 	</section>
 }
 
+// list draws the servers a search and a tab show.
+templ list(view View) {
+	switch {
+		case !view.HasServers:
+			<p class="px-5 py-8 text-center text-text-muted">No servers yet. Admins add them under Settings › Servers.</p>
+		case len(view.Rows) == 0:
+			<p class="px-5 py-8 text-center text-text-muted">No servers match.</p>
+		default:
+			<div class="relative overflow-x-auto">
+				<table class="w-full text-left">
+					<thead class="border-b border-border text-xs uppercase tracking-wider text-text-muted">
+						<tr>
+							<th class="px-4 py-2">Server</th>
+							<th class="px-4 py-2">Fan control</th>
+							<th class="px-4 py-2">Hottest CPU</th>
+							<th class="px-4 py-2">Inlet</th>
+							<th class="px-4 py-2">Fans</th>
+							<th class="px-4 py-2">Power</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range view.Rows {
+							@serverRow(row)
+						}
+					</tbody>
+				</table>
+			</div>
+	}
+}
+
 // serverRow draws one server. The live stream replaces its badge and its
-// readings.
+// readings. Its ID keeps the keyboard focus on it when the stream adds or removes
+// other servers.
 templ serverRow(row Row) {
-	<tr class="border-t border-border">
+	<tr id={ "server-" + row.Control.Server } class="border-t border-border">
 		<td class="px-4 py-2.5">
 			if row.Running {
 				<a href={ templ.SafeURL("/servers/" + row.Control.Server) } class="whitespace-nowrap font-medium text-accent-text hover:underline">{ row.Control.Server }</a>
@@ -75,8 +84,38 @@ templ serverRow(row Row) {
 	</tr>
 }
 
-// LiveReadings replaces a server's readings in the list with its latest.
-templ LiveReadings(server string, readings Readings) {
+// LiveList brings an open list up to date. It sends the tabs when a count
+// changed and the rows when the servers changed. Otherwise it sends the readings
+// that changed. shown is the list the page has, or nil when that isn't known. The
+// page then gets the tabs and the rows. Tabs and rows change in place, which
+// keeps the keyboard focus. A page drawn without servers also gets the search box
+// once there is a server. A page that has one keeps it as it is.
+templ LiveList(shown *View, view View) {
+	if view.HasServers && (shown == nil || !shown.HasServers) {
+		<hx-partial hx-target="[data-fleet-toolbar]" hx-swap="outerHTML">
+			@ui.ListToolbar(view.Controls)
+		</hx-partial>
+	}
+	if shown == nil || !slices.Equal(shown.Controls.Filters, view.Controls.Filters) {
+		<hx-partial hx-target="[data-list-tabs]" hx-swap="innerMorph">
+			@ui.ListTabs(view.Controls)
+		</hx-partial>
+	}
+	if shown == nil || !view.sameServers(shown) {
+		<hx-partial hx-target="[data-fleet-list]" hx-swap="innerMorph">
+			@list(view)
+		</hx-partial>
+	} else {
+		for i, row := range view.Rows {
+			if row.Readings != shown.Rows[i].Readings {
+				@liveReadings(row.Control.Server, row.Readings)
+			}
+		}
+	}
+}
+
+// liveReadings replaces a server's readings in the list with its latest.
+templ liveReadings(server string, readings Readings) {
 	<hx-partial hx-target={ "[data-fleet-cpu='" + server + "']" } hx-swap="innerHTML">{ readings.CPU }</hx-partial>
 	<hx-partial hx-target={ "[data-fleet-inlet='" + server + "']" } hx-swap="innerHTML">{ readings.Inlet }</hx-partial>
 	<hx-partial hx-target={ "[data-fleet-fans='" + server + "']" } hx-swap="innerHTML">{ readings.Fans }</hx-partial>

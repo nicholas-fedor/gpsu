@@ -21,68 +21,79 @@ var errRefused = errors.New("refused")
 
 // TestControl covers how the sidebar and the fan control widget say who
 // controls the fans in every state. After a failed command they name what the
-// fans were last set to. They never say that the command took effect.
+// fans were last set to. They never say that the command took effect. It also
+// covers how urgently each state needs an admin.
 func TestControl(t *testing.T) {
 	t.Parallel()
 
 	expires := time.Date(2026, time.October, 21, 14, 30, 0, 0, time.Local)
 
 	for name, test := range map[string]struct {
-		sample   *control.Sample
-		override *control.Override
-		short    string
-		detail   string
-		tone     ui.Tone
+		sample    *control.Sample
+		override  *control.Override
+		short     string
+		detail    string
+		tone      ui.Tone
+		attention ui.Tone
 	}{
-		"waiting": {nil, nil, "…", "No readings yet.", ui.ToneNormal},
+		"waiting": {nil, nil, "…", "No readings yet.", ui.ToneNormal, ui.ToneNormal},
 		"unreadable": {
 			&control.Sample{Mode: control.ModeAuto, ReadErr: errors.New("timeout")}, nil,
-			"no data", "The iDRAC runs the fans until readings return.", ui.ToneCritical,
+			"no data", "The iDRAC runs the fans until readings return.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"unreadable without a handoff": {
 			&control.Sample{Mode: control.ModeManual, Percent: 25, ReadErr: errRefused, SendErr: errRefused, Unsettled: true}, nil,
-			"no data", "gpsu couldn't hand off to the iDRAC. The fans were last set to 25%.", ui.ToneCritical,
+			"no data", "gpsu couldn't hand off to the iDRAC. The fans were last set to 25%.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"passive": {
 			&control.Sample{Passive: true}, nil,
-			"passive", "gpsu records fan speeds but doesn't change them.", ui.ToneWarn,
+			"passive", "gpsu records fan speeds but doesn't change them.", ui.ToneWarn, ui.ToneNormal,
 		},
 		"idrac": {
 			&control.Sample{Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonInlet}}, nil,
-			"iDRAC", "Handed off because the inlet temperature passed its limit.", ui.ToneWarn,
+			"iDRAC", "Handed off because the inlet temperature passed its limit.", ui.ToneWarn, ui.ToneWarn,
 		},
-		"curve": {&control.Sample{Mode: control.ModeManual, Percent: 12}, nil, "12%", "", ui.ToneNormal},
+		"idrac after an override": {
+			&control.Sample{Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonOverride}}, nil,
+			"iDRAC", "Handed off because of an override.", ui.ToneInfo, ui.ToneNormal,
+		},
+		"idrac still too warm after an override": {
+			&control.Sample{Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonTooWarm}}, nil,
+			"iDRAC", "gpsu takes the fans back once the control temperature falls further below its limit.",
+			ui.ToneWarn, ui.ToneWarn,
+		},
+		"curve": {&control.Sample{Mode: control.ModeManual, Percent: 12}, nil, "12%", "", ui.ToneNormal, ui.ToneNormal},
 		"maximum": {
 			&control.Sample{
 				Mode: control.ModeManual, Percent: 100, Command: control.Command{Reason: control.ReasonControlTemp},
 			}, nil,
-			"max", "Full speed because the control temperature passed its limit.", ui.ToneCritical,
+			"max", "Full speed because the control temperature passed its limit.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"failed speed": {
 			&control.Sample{
 				Mode: control.ModeManual, Percent: 25, SendErr: errRefused, Unsettled: true,
 				Command: control.Command{Reason: control.ReasonControlTemp, Mode: control.ModeManual, Percent: 100},
 			}, nil,
-			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical,
+			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"failed return from the iDRAC": {
 			&control.Sample{Mode: control.ModeAuto, SendErr: errRefused, Unsettled: true}, nil,
-			"failed", "The last fan command failed. The fans were last on iDRAC auto.", ui.ToneCritical,
+			"failed", "The last fan command failed. The fans were last on iDRAC auto.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"failed first command": {
 			&control.Sample{Mode: control.ModeUnknown, SendErr: errRefused, Unsettled: true}, nil,
-			"failed", "The last fan command failed.", ui.ToneCritical,
+			"failed", "The last fan command failed.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"failed resend": {
 			&control.Sample{Mode: control.ModeManual, Percent: 25, SendErr: errRefused}, nil,
-			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical,
+			"failed", "The last fan command failed. The fans were last set to 25%.", ui.ToneCritical, ui.ToneCritical,
 		},
 		"fixed override": {&control.Sample{Mode: control.ModeManual}, &control.Override{
 			Expires: expires, Kind: control.OverrideFixed, Percent: 40,
-		}, "40% ovr", "Ends 14:30.", ui.ToneInfo},
+		}, "40% ovr", "Ends 14:30.", ui.ToneInfo, ui.ToneNormal},
 		"hand-off override": {&control.Sample{Mode: control.ModeAuto}, &control.Override{
 			Expires: expires, Kind: control.OverrideAuto,
-		}, "iDRAC", "Ends 14:30.", ui.ToneInfo},
+		}, "iDRAC", "Ends 14:30.", ui.ToneInfo, ui.ToneNormal},
 	} {
 		overrides := mocks.NewMockOverrides(t)
 		overrides.EXPECT().Get("r730xd").Return(test.override)
@@ -96,6 +107,7 @@ func TestControl(t *testing.T) {
 		assert.Equal(t, test.short, state.Short, name)
 		assert.Equal(t, test.detail, state.Detail, name)
 		assert.Equal(t, test.tone, state.Tone, name)
+		assert.Equal(t, test.attention, state.Attention, name)
 		assert.NotEmpty(t, state.Label, name)
 	}
 

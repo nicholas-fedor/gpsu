@@ -45,44 +45,22 @@ func testFrame(t *testing.T, stock Inventory) *Frame {
 	})
 }
 
-// TestServerAttention covers how urgently each kind of server needs an
-// admin. A stopped server, one without readings, and one at its maximum are
-// critical. The iDRAC after a handoff is a warning. Passive mode, an
-// override, a curve, and a server still waiting need none.
-func TestServerAttention(t *testing.T) {
-	t.Parallel()
-
-	for name, test := range map[string]struct {
-		server Server
-		want   ui.Tone
-	}{
-		"stopped":    {Server{Name: "a", Problem: "No template.", Kind: "", Running: false}, ui.ToneCritical},
-		"unreadable": {Server{Name: "a", Problem: "", Kind: live.ControllerUnreadable, Running: true}, ui.ToneCritical},
-		"failed":     {Server{Name: "a", Problem: "", Kind: live.ControllerFailed, Running: true}, ui.ToneCritical},
-		"maximum":    {Server{Name: "a", Problem: "", Kind: live.ControllerMaximum, Running: true}, ui.ToneCritical},
-		"idrac":      {Server{Name: "a", Problem: "", Kind: live.ControllerIDRAC, Running: true}, ui.ToneWarn},
-		"passive":    {Server{Name: "a", Problem: "", Kind: live.ControllerPassive, Running: true}, ui.ToneNormal},
-		"override":   {Server{Name: "a", Problem: "", Kind: live.ControllerOverride, Running: true}, ui.ToneNormal},
-		"curve":      {Server{Name: "a", Problem: "", Kind: live.ControllerCurve, Running: true}, ui.ToneNormal},
-		"waiting":    {Server{Name: "a", Problem: "", Kind: live.ControllerWaiting, Running: true}, ui.ToneNormal},
-	} {
-		assert.Equal(t, test.want, test.server.Attention(), name)
-	}
-}
-
 // TestServers covers the server list. Without an inventory it lists the
 // running servers in name order. With one it lists every server it keeps. A
-// stopped server keeps why it stopped and has no kind. A list that can't be
-// read is an error.
+// stopped server says why it stopped and is critical. A list that can't be read
+// is an error.
 func TestServers(t *testing.T) {
 	t.Parallel()
 
-	running, err := testFrame(t, nil).Servers(t.Context())
+	fleet := testFrame(t, nil)
+
+	running, err := fleet.Servers(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []Server{
-		{Name: "r720", Problem: "", Kind: live.ControllerUnreadable, Running: true},
-		{Name: "r730xd", Problem: "", Kind: live.ControllerWaiting, Running: true},
+		{Name: "r720", Control: fleet.Control("r720"), Running: true},
+		{Name: "r730xd", Control: fleet.Control("r730xd"), Running: true},
 	}, running)
+	assert.Equal(t, live.ControllerUnreadable, running[0].Control.Kind)
 
 	stock := mocks.NewMockInventory(t)
 	stock.EXPECT().List(mock.Anything).Return([]inventory.Server{
@@ -93,8 +71,10 @@ func TestServers(t *testing.T) {
 	kept, err := testFrame(t, stock).Servers(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []Server{
-		{Name: "r640", Problem: "No template.", Kind: "", Running: false},
-		{Name: "r730xd", Problem: "", Kind: live.ControllerWaiting, Running: true},
+		{Name: "r640", Control: Control{
+			Label: "Stopped", Detail: "No template.", Tone: ui.ToneCritical, Attention: ui.ToneCritical,
+		}, Running: false},
+		{Name: "r730xd", Control: fleet.Control("r730xd"), Running: true},
 	}, kept)
 
 	failing := mocks.NewMockInventory(t)
@@ -105,14 +85,23 @@ func TestServers(t *testing.T) {
 }
 
 // TestAttention covers the fleet's need for attention. It is the most urgent
-// of its servers' needs. A fleet that needs none is normal. A list that can't
-// be read is an error.
+// of its servers' needs. That is a warning after a handoff for safety. A fleet
+// that needs none is normal. A list that can't be read is an error.
 func TestAttention(t *testing.T) {
 	t.Parallel()
 
 	attention, err := testFrame(t, nil).Attention(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, ui.ToneCritical, attention, "r720 has no readings")
+
+	handed := testFrame(t, nil)
+	handed.deps.Live.Record("r720", &control.Sample{
+		Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonInlet},
+	})
+
+	attention, err = handed.Attention(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, ui.ToneWarn, attention)
 
 	calm := mocks.NewMockInventory(t)
 	calm.EXPECT().List(mock.Anything).Return([]inventory.Server{

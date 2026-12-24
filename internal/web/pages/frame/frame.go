@@ -279,13 +279,14 @@ func (*Frame) now() time.Time {
 
 // Follow tells the page's live stream about more that the page shows. The
 // stream then keeps that current too. The Overview passes its dashboard this
-// way. A paused page has no stream. Follow does nothing for it.
+// way. A paused page has no stream. Follow does nothing for it. It leaves out an
+// empty value.
 //
 // Parameters:
 //   - key: the stream's query parameter.
 //   - value: its value.
 func (p *Page) Follow(key, value string) {
-	if p.Shell.Stream == "" {
+	if p.Shell.Stream == "" || value == "" {
 		return
 	}
 

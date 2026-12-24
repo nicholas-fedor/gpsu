@@ -29,6 +29,11 @@ type Control struct {
 
 	// Tone is how it reads at a glance.
 	Tone ui.Tone
+
+	// Attention is how urgently an admin should look at the server. It is
+	// critical, warn, or normal for none. Passive mode and an override are
+	// someone's choice, so they need none.
+	Attention ui.Tone
 }
 
 // Control says who controls a server's fans now. It uses the words of the
@@ -47,47 +52,47 @@ func (f *Frame) Control(server string) Control {
 	case live.ControllerUnreadable:
 		return Control{
 			Short: "no data", Label: "No readings", Detail: unreadDetail(&state), Kind: state.Controller,
-			Tone: ui.ToneCritical,
+			Tone: ui.ToneCritical, Attention: ui.ToneCritical,
 		}
 	case live.ControllerFailed:
 		return Control{
 			Short: "failed", Label: "Command failed", Kind: state.Controller, Tone: ui.ToneCritical,
-			Detail: failedDetail("The last fan command failed.", &state),
+			Attention: ui.ToneCritical, Detail: failedDetail("The last fan command failed.", &state),
 		}
 	case live.ControllerPassive:
 		return Control{
 			Short: "passive", Label: "Passive", Detail: "gpsu records fan speeds but doesn't change them.",
-			Kind: state.Controller, Tone: ui.ToneWarn,
+			Kind: state.Controller, Tone: ui.ToneWarn, Attention: ui.ToneNormal,
 		}
 	case live.ControllerOverride:
 		ends := "Ends " + state.Expires.Format("15:04") + "."
 		if state.Override == control.OverrideAuto {
 			return Control{
-				Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Kind: state.Controller, Tone: ui.ToneInfo,
+				Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Kind: state.Controller,
+				Tone: ui.ToneInfo, Attention: ui.ToneNormal,
 			}
 		}
 
 		return Control{
 			Short: percent + " ovr", Label: "Override · " + percent, Detail: ends, Kind: state.Controller,
-			Tone: ui.ToneInfo,
+			Tone: ui.ToneInfo, Attention: ui.ToneNormal,
 		}
 	case live.ControllerIDRAC:
-		return Control{
-			Short: "iDRAC", Label: "iDRAC auto", Detail: handoffDetail(state.Reason), Kind: state.Controller,
-			Tone: ui.ToneWarn,
-		}
+		return handedOff(state.Reason)
 	case live.ControllerCurve:
 		return Control{
-			Short: percent, Label: "Curve · " + percent, Detail: "", Kind: state.Controller, Tone: ui.ToneNormal,
+			Short: percent, Label: "Curve · " + percent, Detail: "", Kind: state.Controller,
+			Tone: ui.ToneNormal, Attention: ui.ToneNormal,
 		}
 	case live.ControllerMaximum:
 		return Control{
 			Short: "max", Label: "Maximum · " + percent, Detail: hotDetail(state.Reason), Kind: state.Controller,
-			Tone: ui.ToneCritical,
+			Tone: ui.ToneCritical, Attention: ui.ToneCritical,
 		}
 	default:
 		return Control{
-			Short: "…", Label: "Waiting", Detail: "No readings yet.", Kind: state.Controller, Tone: ui.ToneNormal,
+			Short: "…", Label: "Waiting", Detail: "No readings yet.", Kind: state.Controller,
+			Tone: ui.ToneNormal, Attention: ui.ToneNormal,
 		}
 	}
 }
@@ -160,11 +165,36 @@ func hotDetail(reason control.Reason) string {
 // Returns:
 //   - string: the explanation.
 func handoffDetail(reason control.Reason) string {
-	if reason == "" {
+	switch reason {
+	case "":
 		return "The iDRAC runs the fans."
+	case control.ReasonTooWarm:
+		return "gpsu takes the fans back once the control temperature falls further below its limit."
+	default:
+		return "Handed off because " + reasonText(reason) + "."
+	}
+}
+
+// handedOff says that the iDRAC controls a server's fans after a handoff. The
+// iDRAC can keep them for a while after an override to iDRAC auto. That is
+// someone's choice, so it needs no attention. Any other handoff is a warning.
+//
+// Parameters:
+//   - reason: the governor's reason.
+//
+// Returns:
+//   - Control: the iDRAC's control.
+func handedOff(reason control.Reason) Control {
+	handoff := Control{
+		Short: "iDRAC", Label: "iDRAC auto", Detail: handoffDetail(reason), Kind: live.ControllerIDRAC,
+		Tone: ui.ToneWarn, Attention: ui.ToneWarn,
 	}
 
-	return "Handed off because " + reasonText(reason) + "."
+	if reason == control.ReasonOverride {
+		handoff.Tone, handoff.Attention = ui.ToneInfo, ui.ToneNormal
+	}
+
+	return handoff
 }
 
 // reasonText names why the governor acted in words for the page.

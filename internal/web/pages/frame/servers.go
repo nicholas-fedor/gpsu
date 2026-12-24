@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -18,11 +17,9 @@ type Server struct {
 	// Name is the server's name.
 	Name string
 
-	// Problem says why a stopped server did not start, or is "".
-	Problem string
-
-	// Kind is what runs a running server's fans, or "" for a stopped one.
-	Kind live.Controller
+	// Control says who controls the server's fans. A stopped server's says why
+	// it stopped and has no kind.
+	Control Control
 
 	// Running reports a server whose fan control runs.
 	Running bool
@@ -30,27 +27,6 @@ type Server struct {
 
 // urgency lists the tones of attention from none to the most urgent.
 var urgency = []ui.Tone{ui.ToneNormal, ui.ToneWarn, ui.ToneCritical}
-
-// Attention returns how urgently a server needs an admin to look at it. A
-// stopped server is critical. So is one without readings or one whose fans
-// run at their maximum. A failed fan command is critical too. The iDRAC
-// running the fans after a handoff is a warning. Any other server needs no
-// attention. Passive mode and an override are someone's choice, so they need
-// none.
-//
-// Returns:
-//   - ui.Tone: critical, warn, or normal for none.
-func (s *Server) Attention() ui.Tone {
-	switch {
-	case !s.Running, s.Kind == live.ControllerUnreadable, s.Kind == live.ControllerFailed,
-		s.Kind == live.ControllerMaximum:
-		return ui.ToneCritical
-	case s.Kind == live.ControllerIDRAC:
-		return ui.ToneWarn
-	default:
-		return ui.ToneNormal
-	}
-}
 
 // Servers lists every server in name order with what runs its fans. Without
 // an inventory it lists the running servers.
@@ -67,9 +43,7 @@ func (f *Frame) Servers(ctx context.Context) ([]Server, error) {
 		listed := make([]Server, 0, len(running))
 
 		for _, server := range running {
-			listed = append(listed, Server{
-				Name: server.Name, Problem: "", Kind: f.Control(server.Name).Kind, Running: true,
-			})
+			listed = append(listed, Server{Name: server.Name, Control: f.Control(server.Name), Running: true})
 		}
 
 		slices.SortFunc(listed, func(a, b Server) int { return strings.Compare(a.Name, b.Name) })
@@ -86,10 +60,16 @@ func (f *Frame) Servers(ctx context.Context) ([]Server, error) {
 
 	for i := range stored {
 		server := &stored[i]
-		entry := Server{Name: server.Settings.Name, Problem: server.Problem, Kind: "", Running: server.Running}
+		entry := Server{
+			Name: server.Settings.Name, Running: server.Running,
+			Control: Control{
+				Short: "", Label: "Stopped", Detail: server.Problem, Kind: "",
+				Tone: ui.ToneCritical, Attention: ui.ToneCritical,
+			},
+		}
 
 		if server.Running {
-			entry.Kind = f.Control(server.Settings.Name).Kind
+			entry.Control = f.Control(server.Settings.Name)
 		}
 
 		listed = append(listed, entry)
@@ -116,7 +96,7 @@ func (f *Frame) Attention(ctx context.Context) (ui.Tone, error) {
 	worst := ui.ToneNormal
 
 	for i := range servers {
-		if tone := servers[i].Attention(); slices.Index(urgency, tone) > slices.Index(urgency, worst) {
+		if tone := servers[i].Control.Attention; slices.Index(urgency, tone) > slices.Index(urgency, worst) {
 			worst = tone
 		}
 	}
