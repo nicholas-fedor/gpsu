@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Override replaces the policy's fan speed or hands control to the iDRAC
@@ -55,7 +56,7 @@ func (o *Override) Validate() error {
 	switch {
 	case o.Kind != OverrideFixed && o.Kind != OverrideAuto:
 		return refusal.Newf(ErrOverride, "kind %q, want fixed or auto", o.Kind)
-	case o.Kind == OverrideFixed && (o.Percent < 0 || o.Percent > maxPercent):
+	case o.Kind == OverrideFixed && !util.Within(o.Percent, 0, maxPercent):
 		return refusal.Newf(ErrOverride, "percent %g is outside 0 to 100", o.Percent)
 	case o.Expires.IsZero():
 		return refusal.Newf(ErrOverride, "no expiry")

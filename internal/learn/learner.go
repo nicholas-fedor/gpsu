@@ -299,7 +299,10 @@ func (l *Learner) SaveSettings(ctx context.Context, actor string, settings Setti
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	value, _ := json.Marshal(settings) //nolint:errchkjson // Settings hold only numbers and a time of day.
+	value, err := json.Marshal(settings)
+	if err != nil {
+		return fmt.Errorf("learn: %w", err)
+	}
 
 	err = l.cfg.Store.PutSetting(ctx, settingName, string(value), l.cfg.Now(), actor)
 	if err != nil {

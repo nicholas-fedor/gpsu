@@ -201,7 +201,7 @@ func readNumber(c fiber.Ctx, key, label string, target **float64) error {
 		return nil
 	}
 
-	value, err := strconv.ParseFloat(text, 64)
+	value, err := util.ParseNumber(text)
 	if err != nil {
 		return fmt.Errorf("%s %q %w", lower(label), text, errNotNumber)
 	}

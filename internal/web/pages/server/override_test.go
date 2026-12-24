@@ -249,7 +249,7 @@ func TestOverrideHelpers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, overrides.Request{Kind: control.OverrideAuto, Duration: 30 * time.Minute, Percent: 0}, request)
 
-	for _, form := range [][3]string{{"fixed", "40", "0s"}, {"fixed", "40", "x"}, {"fast", "40", "1h"}} {
+	for _, form := range [][3]string{{"fixed", "40", "0s"}, {"fixed", "40", "x"}, {"fast", "40", "1h"}, {"fixed", "NaN", "1h"}} {
 		_, err = requestOf(form[0], form[1], form[2])
 		require.ErrorIs(t, err, errBadOverride, "%+v", form)
 	}

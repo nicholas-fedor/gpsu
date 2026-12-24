@@ -16,6 +16,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
@@ -77,9 +78,6 @@ const (
 
 // editorID names the editor's chart within its page.
 const editorID = "editor"
-
-// errCurveForm reports a field that does not read as a number.
-var errCurveForm = errors.New("not a number")
 
 // editCurve applies one step to the draft a form sends. Saving stores it as
 // a new revision. Typing redraws the preview alone. Every other step draws
@@ -505,13 +503,13 @@ func pointProblem(before []chart.CurvePoint, temp, percent float64, unit string,
 //
 // Returns:
 //   - float64: the number.
-//   - error: [errCurveForm] for a field that is not a number.
+//   - error: [util.ErrNotNumber] for a field that is not a number.
 func readNumber(text string) (float64, error) {
 	text = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), "%°CFcf "))
 
-	value, err := strconv.ParseFloat(text, 64)
+	value, err := util.ParseNumber(text)
 	if err != nil {
-		return 0, fmt.Errorf("%q: %w", text, errCurveForm)
+		return 0, fmt.Errorf("curve point: %w", err)
 	}
 
 	return value, nil

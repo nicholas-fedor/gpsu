@@ -18,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	serverUI "github.com/nicholas-fedor/gpsu/internal/web/ui/server"
@@ -277,14 +278,14 @@ func requestOf(kind, percent, duration string) (overrides.Request, error) {
 
 	var err error
 
-	request.Duration, err = time.ParseDuration(duration)
-	if err != nil || request.Duration <= 0 {
+	request.Duration, err = util.ParsePositiveDuration(duration)
+	if err != nil {
 		return overrides.Request{}, errBadOverride
 	}
 
 	switch request.Kind {
 	case control.OverrideFixed:
-		request.Percent, err = strconv.ParseFloat(percent, 64)
+		request.Percent, err = util.ParseNumber(percent)
 		if err != nil {
 			return overrides.Request{}, errBadOverride
 		}

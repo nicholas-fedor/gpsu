@@ -5,9 +5,11 @@ package control
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Limits are the hard limits a [Governor] applies to every decision. They come
@@ -176,7 +178,8 @@ func (g *Governor) Failed(command Command) {
 // After either hold, the curve takes over again only when the control
 // temperature is at least ReturnMargin below the handoff temperature. A
 // manual speed is kept within MinPercent and MaxPercent. It rises at once. It
-// falls at most MaxFallPerMinute in a minute.
+// falls at most MaxFallPerMinute in a minute. A speed that isn't a finite
+// number runs the fans at MaxPercent.
 //
 // Parameters:
 //   - decision: the policy's decision.
@@ -199,6 +202,11 @@ func (g *Governor) Govern(decision Decision, now time.Time) Command {
 		}
 
 		g.hotSince = time.Time{}
+	}
+
+	// NaN would pass through the limits and become a speed of 0%.
+	if !util.Finite(decision.Percent) {
+		decision.Percent = g.limits.MaxPercent
 	}
 
 	target := min(max(decision.Percent, g.limits.MinPercent), g.limits.MaxPercent)
@@ -269,13 +277,14 @@ func (g *Governor) Unsettled() bool {
 //   - error: [ErrLimits] describing the first problem.
 func (l Limits) Validate() error {
 	switch {
-	case l.MinPercent < 0 || l.MaxPercent > maxPercent || l.MinPercent > l.MaxPercent:
-		return fmt.Errorf("%w: speeds must satisfy 0 <= minPercent <= maxPercent <= 100", ErrLimits)
+	case !util.Finite(l.MaxFallPerMinute, l.ReturnMargin):
+		return refusal.Newf(ErrLimits, "maxFallPerMinute and returnMargin must be finite numbers")
+	case !util.Within(l.MinPercent, 0, l.MaxPercent) || l.MaxPercent > maxPercent:
+		return refusal.Newf(ErrLimits, "speeds must satisfy 0 <= minPercent <= maxPercent <= 100")
 	case l.MaxFallPerMinute <= 0:
-		return fmt.Errorf("%w: maxFallPerMinute must be positive", ErrLimits)
+		return refusal.Newf(ErrLimits, "maxFallPerMinute must be positive")
 	case l.ReassertEvery <= 0 || l.HandoffHold < 0 || l.HandoffAfter < 0 || l.ReturnMargin < 0:
-		return fmt.Errorf("%w: reassertEvery must be positive, and the holds and returnMargin not negative",
-			ErrLimits)
+		return refusal.Newf(ErrLimits, "reassertEvery must be positive, and the holds and returnMargin not negative")
 	default:
 		return nil
 	}

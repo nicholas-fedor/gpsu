@@ -169,6 +169,7 @@ func TestParse(t *testing.T) {
 		{[]serverUI.PointField{field("40", "10"), field("40", "20")}, "Point 2 at 40 °F is not warmer than 40 °F.", 1},
 		{[]serverUI.PointField{field("40", "120"), field("50", "20")}, "Point 1 is 120 %. A speed is 0 to 100 %.", 0},
 		{[]serverUI.PointField{field("40", "10"), field("", "20")}, "Point 2 needs a temperature and a speed.", 1},
+		{[]serverUI.PointField{field("40", "10"), field("50", "NaN")}, "Point 2 needs a temperature and a speed.", 1},
 		{[]serverUI.PointField{field("40", "10")}, "A curve needs at least two points.", -1},
 	} {
 		read = parse(test.fields, "°F")

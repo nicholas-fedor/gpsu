@@ -4,6 +4,7 @@
 package control
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -247,6 +248,12 @@ func TestValidateTemplates(t *testing.T) {
 		"aggregate": func(p *Policy) { p.Aggregate = "median" },
 		"handoff":   func(p *Policy) { p.HandoffControlTemp = 10 },
 		"negative":  func(p *Policy) { p.SpreadLimit = -1 },
+
+		"NaN control temperature": func(p *Policy) { p.HandoffControlTemp = math.NaN() },
+		"NaN inlet":               func(p *Policy) { p.HandoffInlet = math.NaN() },
+		"NaN exhaust":             func(p *Policy) { p.HandoffExhaust = math.NaN() },
+		"NaN spread":              func(p *Policy) { p.SpreadLimit = math.NaN() },
+		"NaN hysteresis":          func(p *Policy) { p.Hysteresis = math.NaN() },
 	} {
 		policy := valid
 		change(&policy)

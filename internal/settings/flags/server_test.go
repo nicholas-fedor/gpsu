@@ -124,6 +124,7 @@ func TestServerResolveInvalid(t *testing.T) {
 		{"--password-vault", "kv:#password"},
 		{"--interval", "soon"},
 		{"--min-percent", "low"},
+		{"--min-percent", "NaN"},
 		{"--cipher-suites", "1"},
 		{"--cpu-sensor", "color=red"},
 		{"--inlet-sensor", "number=300"},

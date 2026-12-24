@@ -6,13 +6,13 @@ package flags
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/spf13/pflag"
 
 	"github.com/nicholas-fedor/gpsu/internal/client/mode"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
+	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
 // Mode holds the flags of one mode command.
@@ -164,7 +164,7 @@ func serverRequest(args []string, lasts time.Duration, passedFor bool) (mode.Req
 	case request.Mode != mode.ModeFixed:
 		return request, nil
 	default:
-		percent, err := strconv.ParseFloat(extra[0], 64)
+		percent, err := util.ParseNumber(extra[0])
 		if err != nil || percent < 0 || percent > maxPercent {
 			return mode.Request{}, errPercent
 		}
