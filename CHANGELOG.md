@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update dependency hugo to v0.173.1 by @renovate[bot] in [#195](https://github.com/nicholas-fedor/gpsu/pull/195)
+- **deps:** Update dependency gohugoio/hugo to v0.173.1 by @renovate[bot] in [#194](https://github.com/nicholas-fedor/gpsu/pull/194)
 - **deps:** Update module github.com/prometheus/common to v0.75.0 by @renovate[bot] in [#180](https://github.com/nicholas-fedor/gpsu/pull/180)
 - **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.28.0 by @renovate[bot] in [#176](https://github.com/nicholas-fedor/gpsu/pull/176)
 - **deps:** Update module modernc.org/libc to v1.83.4 by @renovate[bot] in [#171](https://github.com/nicholas-fedor/gpsu/pull/171)
