@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **fleet:** Retry a failed handoff until the iDRAC takes the fans by @nicholas-fedor in [#214](https://github.com/nicholas-fedor/gpsu/pull/214)
 - **web:** Start live updates on every page load by @nicholas-fedor in [#211](https://github.com/nicholas-fedor/gpsu/pull/211)
 - Keep the sidebar and Overview in step with the Servers page by @nicholas-fedor
 - Stop flagging a server after someone's iDRAC override by @nicholas-fedor in [#203](https://github.com/nicholas-fedor/gpsu/pull/203)
