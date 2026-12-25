@@ -13,8 +13,8 @@ import (
 )
 
 // Snapshot is the state a backup keeps. It holds what an admin set up and
-// nothing short-lived. Sessions, logins, overrides, readings, and the audit
-// log stay out.
+// nothing short-lived. Sessions, logins, overrides, due handoffs, readings, and
+// the audit log stay out.
 type Snapshot struct {
 	// Curves are the curve revisions and states, or nil for a backup made
 	// before gpsu kept curves.

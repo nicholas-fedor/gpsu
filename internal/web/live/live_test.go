@@ -19,7 +19,7 @@ import (
 func TestLive(t *testing.T) {
 	t.Parallel()
 
-	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Passive: true}})
+	live := New([]Server{{Name: "r730xd", IntervalSeconds: 10, Passive: true}}, nil)
 
 	assert.Nil(t, live.Latest("r730xd"))
 
@@ -59,7 +59,7 @@ func TestLive(t *testing.T) {
 func TestLiveDisconnect(t *testing.T) {
 	t.Parallel()
 
-	live := New(nil)
+	live := New(nil, nil)
 
 	mine, _, ok := live.Subscribe("u")
 	require.True(t, ok)
@@ -88,7 +88,7 @@ func TestLiveSubscribeCatchesUp(t *testing.T) {
 		{Name: "r730xd", IntervalSeconds: 10, Passive: false},
 		{Name: "r720", IntervalSeconds: 10, Passive: false},
 		{Name: "idle", IntervalSeconds: 10, Passive: false},
-	})
+	}, nil)
 
 	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
 	live.Record("r730xd", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
@@ -110,11 +110,13 @@ func TestLiveSubscribeCatchesUp(t *testing.T) {
 
 // TestLiveJoinLeave covers servers that join and leave while gpsu runs. They
 // stay in name order. A server that joins again replaces itself. A server
-// that leaves takes its latest sample with it.
+// that leaves takes its latest sample with it. Each server shows whether its
+// handoff is due now.
 func TestLiveJoinLeave(t *testing.T) {
 	t.Parallel()
 
-	live := New(nil)
+	due := ""
+	live := New(nil, func(name string) bool { return name == due })
 	live.Join(Server{Name: "r730xd", IntervalSeconds: 5, Passive: false})
 	live.Join(Server{Name: "r720", IntervalSeconds: 5, Passive: false})
 	live.Join(Server{Name: "r730xd", IntervalSeconds: 10, Passive: true})
@@ -123,10 +125,25 @@ func TestLiveJoinLeave(t *testing.T) {
 		{Name: "r720", IntervalSeconds: 5, Passive: false}, {Name: "r730xd", IntervalSeconds: 10, Passive: true},
 	}, live.Servers())
 
+	due = "r730xd"
+
+	assert.Equal(t, []Server{
+		{Name: "r720", IntervalSeconds: 5, Passive: false},
+		{Name: "r730xd", IntervalSeconds: 10, Passive: true, HandoffDue: true},
+	}, live.Servers())
+
+	listed, ok := live.Server("r730xd")
+	require.True(t, ok)
+	assert.True(t, listed.HandoffDue)
+
+	listed, ok = live.Server("r720")
+	require.True(t, ok)
+	assert.False(t, listed.HandoffDue)
+
 	live.Record("r720", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
 	live.Leave("r720")
 
-	_, ok := live.Server("r720")
+	_, ok = live.Server("r720")
 	assert.False(t, ok)
 
 	assert.Nil(t, live.Latest("r720"))

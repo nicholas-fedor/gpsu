@@ -6,6 +6,7 @@ package metrics
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -23,6 +24,10 @@ type Session struct {
 
 	// server is the server's name.
 	server string
+
+	// forgotten is how often the server's series had been deleted when the session
+	// was made. Its requests go unmeasured once that happens again.
+	forgotten int
 }
 
 // Instruments of the IPMI requests.
@@ -32,6 +37,13 @@ type Instruments struct {
 
 	// errors is gpsu_ipmi_errors_total.
 	errors *prometheus.CounterVec
+
+	// forgotten counts how often each server's series were deleted.
+	forgotten map[string]int
+
+	// mu guards forgotten. It is held while a request is recorded and while a
+	// server's series are deleted. An old session therefore never brings one back.
+	mu sync.Mutex
 }
 
 // IPMI error kinds. They are metric label values. The set must stay fixed.
@@ -78,14 +90,22 @@ func NewInstruments(registerer prometheus.Registerer) *Instruments {
 
 	registerer.MustRegister(duration, errorCount)
 
-	return &Instruments{duration: duration, errors: errorCount}
+	return &Instruments{
+		duration: duration, errors: errorCount, forgotten: map[string]int{}, mu: sync.Mutex{},
+	}
 }
 
-// Forget deletes every IPMI series of a server.
+// Forget deletes every IPMI series of a server. It stops measuring the server's
+// sessions so far. One may still hand its fans off.
 //
 // Parameters:
 //   - server: the server's name.
 func (i *Instruments) Forget(server string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
+	i.forgotten[server]++
+
 	labels := prometheus.Labels{labelServer: server}
 	i.duration.DeletePartialMatch(labels)
 	i.errors.DeletePartialMatch(labels)
@@ -100,7 +120,10 @@ func (i *Instruments) Forget(server string) {
 // Returns:
 //   - *Session: the measured session.
 func (i *Instruments) Instrument(server string, session control.Session) *Session {
-	return &Session{Session: session, instruments: i, server: server}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
+	return &Session{Session: session, instruments: i, server: server, forgotten: i.forgotten[server]}
 }
 
 // Send sends a request through the wrapped session and measures it.
@@ -115,9 +138,18 @@ func (i *Instruments) Instrument(server string, session control.Session) *Sessio
 func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	start := time.Now()
 	resp, err := s.Session.Send(ctx, req)
+	took := time.Since(start)
+
+	s.instruments.mu.Lock()
+	defer s.instruments.mu.Unlock()
+
+	if s.forgotten != s.instruments.forgotten[s.server] {
+		return resp, err //nolint:wrapcheck // The decorator passes the session's result through unchanged.
+	}
+
 	command := fmt.Sprintf("0x%02X/0x%02X", uint8(req.NetFn), req.Command)
 
-	s.instruments.duration.WithLabelValues(s.server, command).Observe(time.Since(start).Seconds())
+	s.instruments.duration.WithLabelValues(s.server, command).Observe(took.Seconds())
 
 	switch {
 	case err != nil:

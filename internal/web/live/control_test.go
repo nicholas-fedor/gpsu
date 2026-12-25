@@ -14,7 +14,7 @@ import (
 
 // TestControlOf covers who controls the fans in each state. The failed read
 // and passive mode win over a failed command. That wins over an override and
-// over the reason for the command.
+// over the reason for the command. A handoff that is due wins over them all.
 func TestControlOf(t *testing.T) {
 	t.Parallel()
 
@@ -86,6 +86,10 @@ func TestControlOf(t *testing.T) {
 		"curve":   {&curve, nil, Control{Controller: ControllerCurve, Mode: control.ModeManual, Percent: 12}},
 		"maximum": {&hot, nil, maximum},
 	} {
-		assert.Equal(t, test.want, ControlOf(test.latest, test.override), name)
+		assert.Equal(t, test.want, ControlOf(Server{}, test.latest, test.override), name)
+
+		// A passive server's mode and speed are what gpsu would have set.
+		assert.Equal(t, Control{Controller: ControllerHandoffDue, Mode: control.ModeUnknown},
+			ControlOf(Server{Passive: true, HandoffDue: true}, test.latest, test.override), name)
 	}
 }

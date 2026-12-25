@@ -93,7 +93,7 @@ func TestRegister(t *testing.T) {
 	themes.EXPECT().Catalog(mock.Anything).Return(nil, nil)
 	themes.EXPECT().Defaults(mock.Anything).Return(theme.DefaultChoice(), nil)
 
-	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}})
+	hub := live.New([]live.Server{{Name: pagetest.Server, IntervalSeconds: 10}}, func(string) bool { return false })
 	deps := Deps{
 		Users: people, Access: mocks.NewMockAccess(t), Status: mocks.NewMockStatus(t), Dashboards: boards, Charts: series, History: mocks.NewMockHistory(t), Overrides: overrides,
 		Live: hub, Configs: control.Configs{pagetest.Server: pagetest.Config()}, Defaults: choices,

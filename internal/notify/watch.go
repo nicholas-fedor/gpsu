@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 )
 
 // Sink takes events. [Notifier] implements it.
@@ -307,29 +308,26 @@ func (w *Watch) Started(now time.Time) {
 	w.tell("", now, started(w.expected()))
 }
 
-// Stopped says that gpsu stopped. It first reports each server whose fans
-// stay at the speed gpsu set because the handoff to its iDRAC failed. A
-// failure doesn't matter for a server the iDRAC already controls.
+// Stopped says that gpsu stopped. It first reports each iDRAC that hasn't taken
+// the fans back. Its server can also be in passive mode, use another iDRAC now,
+// or be removed.
 //
 // Parameters:
-//   - released: each failed handoff by server name.
+//   - due: the handoffs that failed.
 //   - now: when it stopped.
-func (w *Watch) Stopped(released map[string]error, now time.Time) {
+func (w *Watch) Stopped(due []*fleet.HandoffError, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	active, passive := w.expected()
 	left := 0
 
-	for _, server := range active {
-		state, err := w.servers[server], released[server]
-		if err == nil || state.onAuto() {
-			continue
+	for _, handoff := range due {
+		if handoff.InUse && slices.Contains(active, handoff.Server) {
+			left++
 		}
 
-		left++
-
-		w.tell(server, now, leftStuck(server, state, err))
+		w.tell(handoff.Server, now, leftStuck(handoff, w.servers[handoff.Server]))
 	}
 
 	w.tell("", now, stopped(active, passive, left))

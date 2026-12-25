@@ -34,6 +34,24 @@ func TestWithDefaults(t *testing.T) {
 	assert.Zero(t, cfg.Retries, "a negative retry count means none")
 }
 
+// TestCanonicalAddress covers the spellings of one address. Another port is
+// another BMC. The shortened IPv6 address still gets its port at the login.
+func TestCanonicalAddress(t *testing.T) {
+	t.Parallel()
+
+	for address, want := range map[string]string{
+		"idrac.example": "idrac.example", "iDRAC.example": "idrac.example", "idrac.example:623": "idrac.example",
+		"idrac.example:6230": "idrac.example:6230", "192.0.2.1:623": "192.0.2.1", "[FD00::1]:623": "fd00::1",
+		"fd00::1": "fd00::1", "[fe80::1%Eth0]:623": "fe80::1%Eth0", ":623": ":623", "": "",
+	} {
+		assert.Equal(t, want, CanonicalAddress(address), address)
+	}
+
+	cfg, _, err := Config{Address: CanonicalAddress("[fd00::1]:623")}.withDefaults()
+	require.NoError(t, err)
+	assert.Equal(t, "[fd00::1]:623", cfg.Address)
+}
+
 // TestNextSequenceSkipsZero covers the wrap of the session sequence number.
 // Zero marks a packet outside any session.
 func TestNextSequenceSkipsZero(t *testing.T) {

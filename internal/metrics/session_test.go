@@ -5,6 +5,7 @@ package metrics
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -55,19 +56,54 @@ func TestSessionMeasures(t *testing.T) {
 		testutil.ToFloat64(instruments.errors.WithLabelValues("r730xd", "0x30/0x30", kindTransport)), 0)
 }
 
-// TestInstrumentsForget covers a server that left. Its IPMI series go.
+// TestInstrumentsForgetDuringSend covers a server that leaves while its session
+// sends a request. The request never brings its series back.
+func TestInstrumentsForgetDuringSend(t *testing.T) {
+	t.Parallel()
+
+	for range 100 {
+		inner := mocks.NewMockSession(t)
+		inner.EXPECT().Send(mock.Anything, mock.Anything).Return(ipmi.Response{}, errTimeout)
+
+		instruments := NewInstruments(prometheus.NewRegistry())
+		left := instruments.Instrument("r730xd", inner)
+
+		var sending sync.WaitGroup
+
+		sending.Go(func() { _, _ = left.Send(t.Context(), ipmi.Request{Command: 0x30}) })
+		instruments.Forget("r730xd")
+		sending.Wait()
+
+		assert.Zero(t, testutil.CollectAndCount(instruments.duration))
+		assert.Zero(t, testutil.CollectAndCount(instruments.errors))
+	}
+}
+
+// TestInstrumentsForget covers a server that left. Its IPMI series go. Its
+// session may still hand the fans off. Those requests go unmeasured. A server
+// that joins again under the same name is measured.
 func TestInstrumentsForget(t *testing.T) {
 	t.Parallel()
 
 	inner := mocks.NewMockSession(t)
-	inner.EXPECT().Send(mock.Anything, mock.Anything).Return(ipmi.Response{}, errTimeout).Once()
+	inner.EXPECT().Send(mock.Anything, mock.Anything).Return(ipmi.Response{}, errTimeout)
 
 	instruments := NewInstruments(prometheus.NewRegistry())
-	_, err := instruments.Instrument("r730xd", inner).Send(t.Context(), ipmi.Request{Command: 0x30})
+	left := instruments.Instrument("r730xd", inner)
+
+	_, err := left.Send(t.Context(), ipmi.Request{Command: 0x30})
 	require.ErrorIs(t, err, errTimeout)
+	require.Equal(t, 1, testutil.CollectAndCount(instruments.errors))
 
 	instruments.Forget("r730xd")
 
+	_, err = left.Send(t.Context(), ipmi.Request{Command: 0x30})
+	require.ErrorIs(t, err, errTimeout)
 	assert.Zero(t, testutil.CollectAndCount(instruments.duration))
 	assert.Zero(t, testutil.CollectAndCount(instruments.errors))
+
+	_, err = instruments.Instrument("r730xd", inner).Send(t.Context(), ipmi.Request{Command: 0x30})
+	require.ErrorIs(t, err, errTimeout)
+	assert.Equal(t, 1, testutil.CollectAndCount(instruments.duration))
+	assert.Equal(t, 1, testutil.CollectAndCount(instruments.errors))
 }

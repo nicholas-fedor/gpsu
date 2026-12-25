@@ -18,13 +18,14 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
-	"github.com/nicholas-fedor/gpsu/internal/status"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // TestMembers covers keeping per-server state in step with the fleet. A
 // server that joins shows in the live state and the tracker. Its stored
-// override is restored. A server that leaves is dropped from both.
+// override is restored. A handoff that is due shows in the live state and is
+// stored until it settles. A server that leaves is dropped from both.
 func TestMembers(t *testing.T) {
 	t.Parallel()
 
@@ -38,35 +39,65 @@ func TestMembers(t *testing.T) {
 		Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideFixed, Percent: 40,
 	}))
 
-	servers := rosterOf(t, controlOf(t, "a"))
-	registry := prometheus.NewRegistry()
-	tracker, hub := status.NewTracker(time.Now), live.New(nil)
-	observer := &members{
-		ctx: t.Context(), log: logger{}, now: time.Now, tracker: tracker, watch: nil,
-		meters: metrics.New(registry), ipmi: metrics.NewInstruments(registry), hub: hub,
-		chosen: fix.service.curves(past, servers),
-		book:   &overrideBook{store: past.store, now: time.Now, servers: servers},
-		forecasts: forecast.New(forecast.Config{
-			History: powerHistory{store: past.store}, Servers: servers, Log: logger{}, Now: time.Now,
-		}),
-	}
+	passive := controlOf(t, "a")
+	passive.Passive = true
 
-	observer.Joined(&fleet.Spec{Session: lanplus.Config{Address: "a"}, Control: controlOf(t, "a")})
+	registry := prometheus.NewRegistry()
+	held := fix.service.serversOf(&cfg, past, nil, nil)
+	hub := live.New(nil, held.running.HandoffDue)
+	held.running.fleet = rosterOf(t, passive).fleet
+
+	observer := &members{
+		serverState: held, ctx: t.Context(), log: logger{}, now: time.Now, watch: nil,
+		meters: metrics.New(registry), ipmi: metrics.NewInstruments(registry), hub: hub,
+	}
+	joined := &fleet.Spec{Session: lanplus.Config{Address: "a.example"}, Control: passive}
+
+	observer.Joined(joined)
 
 	_, ok := hub.Server("a")
 	assert.True(t, ok)
-	assert.Equal(t, []string{"a"}, tracker.Stale())
+	assert.Equal(t, []string{"a"}, held.tracker.Stale())
 
-	controller, ok := servers.Controller("a")
+	controller, ok := held.running.Controller("a")
 	require.True(t, ok)
 	require.NotNil(t, controller.Override())
 	assert.InDelta(t, 40, controller.Override().Percent, 0)
+
+	require.NoError(t, held.running.fleet.ResumeHandoff("a.example"))
+	observer.HandoffDue(joined)
+
+	listed, ok := hub.Server("a")
+	require.True(t, ok)
+	assert.True(t, listed.HandoffDue)
+
+	due, err := past.store.Handoffs(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []store.Handoff{{Address: "a.example", Server: "a"}}, due)
+
+	observer.Left("a")
+	observer.Joined(joined)
+
+	listed, ok = hub.Server("a")
+	require.True(t, ok)
+	assert.True(t, listed.HandoffDue, "a restarted server's handoff is still due")
+
+	require.NoError(t, held.running.fleet.Replace(&fleet.Spec{Session: joined.Session, Control: controlOf(t, "a")}))
+	observer.HandoffSettled(joined)
+
+	listed, ok = hub.Server("a")
+	require.True(t, ok)
+	assert.False(t, listed.HandoffDue)
+
+	due, err = past.store.Handoffs(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, due)
 
 	observer.Left("a")
 
 	_, ok = hub.Server("a")
 	assert.False(t, ok)
-	assert.Empty(t, tracker.Stale())
+	assert.Empty(t, held.tracker.Stale())
 }
 
 // TestForecastWiring covers what the forecasts read and who they reach. The

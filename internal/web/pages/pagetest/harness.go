@@ -60,6 +60,9 @@ type Harness struct {
 
 	// mu guards cookies.
 	mu sync.Mutex
+
+	// HandoffDue reports that Server's iDRAC still has to take the fans.
+	HandoffDue bool
 }
 
 // Reply is a response with its body read.
@@ -163,8 +166,7 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 	harness := &Harness{
 		App: fiber.New(), Users: mocks.NewMockUsers(t), cookies: map[string]string{}, mu: sync.Mutex{},
 		frameDeps: frame.Deps{},
-		Hub:       live.New([]live.Server{{Name: Server, IntervalSeconds: intervalSeconds, Passive: false}}),
-		Frame:     nil, Configs: control.Configs{Server: Config()},
+		Hub:       nil, HandoffDue: false, Frame: nil, Configs: control.Configs{Server: Config()},
 		Caller: users.Caller{
 			Access: access.DefaultPolicy(role), Via: users.ViaBrowser, LoginID: "login", TokenID: "",
 			User: users.User{
@@ -175,6 +177,9 @@ func NewWith(t *testing.T, role auth.Role, overrides frame.Overrides) *Harness {
 		},
 	}
 
+	harness.Hub = live.New([]live.Server{
+		{Name: Server, IntervalSeconds: intervalSeconds, Passive: false, HandoffDue: false},
+	}, func(string) bool { return harness.HandoffDue })
 	harness.Hub.Record(Server, &control.Sample{
 		Time: time.Unix(latestUnix, 0), ReadErr: nil, SendErr: nil, Power: nil, Override: nil, Mode: control.ModeManual,
 		Command: control.Command{Reason: "", Mode: control.ModeManual, Percent: latestPercent, Send: true},

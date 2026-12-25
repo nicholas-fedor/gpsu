@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 )
 
@@ -612,13 +613,21 @@ func TestWatchForget(t *testing.T) {
 
 // TestWatchStopped covers gpsu starting and stopping with the servers it
 // expects. A failed handoff leaves fans stuck. It is reported before gpsu says
-// it stopped. It doesn't matter for a server the iDRAC already controls.
+// it stopped. A passive server's, a moved server's, and a removed server's are
+// reported too. gpsu didn't control those fans when it stopped. The count of
+// servers handed off leaves them out.
 func TestWatchStopped(t *testing.T) {
 	t.Parallel()
 
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
-	failed := map[string]error{"r720": errSilentBMC, "r730xd": errSilentBMC, "new": errSilentBMC}
+	failed := []*fleet.HandoffError{
+		{Err: errSilentBMC, Server: "new", Address: "new.example", InUse: true},
+		{Err: errSilentBMC, Server: "r620", Address: "r620.example", InUse: true},
+		{Err: errSilentBMC, Server: "r720", Address: "old.example", InUse: false},
+		{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true},
+		{Err: errSilentBMC, Server: "removed", Address: "removed.example", InUse: false},
+	}
 
 	for _, server := range []string{"r730xd", "r720", "new"} {
 		watch.Expect(server, 10*time.Second, false, clock.at)
@@ -631,23 +640,24 @@ func TestWatchStopped(t *testing.T) {
 	watch.Stopped(failed, clock.at)
 
 	assert.Equal(t, []string{
-		"info: gpsu started", "critical: new's fans may be stuck", "critical: r730xd's fans are stuck at 11%",
-		"info: gpsu stopped",
+		"info: gpsu started", "critical: new's fans may be stuck", "critical: r620's fans may be stuck",
+		"critical: r720's fans may be stuck", "critical: r730xd's fans are stuck at 11%",
+		"critical: removed's fans may be stuck", "info: gpsu stopped",
 	}, sent.titles())
 	assert.Equal(t, "Fan control is starting for 3 servers. r620 is in passive mode.", (*sent)[0].Message)
-	assert.Equal(t, "gpsu handed off 1 of 3 servers to their iDRACs. r620 was in passive mode.", (*sent)[3].Message)
-	assert.Empty(t, (*sent)[3].Link, "it isn't about one server")
+	assert.Equal(t, "gpsu handed off 1 of 3 servers to their iDRACs. r620 was in passive mode.", (*sent)[6].Message)
+	assert.Empty(t, (*sent)[6].Link, "it isn't about one server")
 }
 
 // TestWatchStoppedUnsettled covers gpsu stopping after it failed to take the
 // fans back from the iDRAC. That command may have worked in part. The fans
-// may then be stuck. A later handoff that works settles it.
+// may then be stuck.
 func TestWatchStoppedUnsettled(t *testing.T) {
 	t.Parallel()
 
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
-	failed := map[string]error{"r730xd": errSilentBMC}
+	failed := []*fleet.HandoffError{{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true}}
 
 	// refused returns a sample whose command to take the fans failed.
 	refused := func() *control.Sample {
@@ -662,11 +672,4 @@ func TestWatchStoppedUnsettled(t *testing.T) {
 
 	watch.Stopped(failed, clock.at)
 	assert.Equal(t, []string{"critical: r730xd's fans may be stuck", "info: gpsu stopped"}, sent.titles())
-	*sent = nil
-
-	record(watch, clock.unread())
-	*sent = nil
-
-	watch.Stopped(failed, clock.at)
-	assert.Equal(t, []string{"info: gpsu stopped"}, sent.titles())
 }

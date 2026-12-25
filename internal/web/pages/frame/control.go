@@ -45,7 +45,8 @@ type Control struct {
 // Returns:
 //   - Control: who controls its fans.
 func (f *Frame) Control(server string) Control {
-	state := live.ControlOf(f.deps.Live.Latest(server), f.deps.Overrides.Get(server))
+	listed, _ := f.deps.Live.Server(server)
+	state := live.ControlOf(listed, f.deps.Live.Latest(server), f.deps.Overrides.Get(server))
 	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"
 
 	switch state.Controller {
@@ -59,24 +60,20 @@ func (f *Frame) Control(server string) Control {
 			Short: "failed", Label: "Command failed", Kind: state.Controller, Tone: ui.ToneCritical,
 			Attention: ui.ToneCritical, Detail: failedDetail("The last fan command failed.", &state),
 		}
+	case live.ControllerHandoffDue:
+		return Control{
+			Short: "failed", Label: "Handoff failed", Kind: state.Controller, Tone: ui.ToneCritical,
+			Attention: ui.ToneCritical,
+			Detail: "The iDRAC hasn't taken the fans back. They may still run at the last speed gpsu set. " +
+				"gpsu keeps trying.",
+		}
 	case live.ControllerPassive:
 		return Control{
 			Short: "passive", Label: "Passive", Detail: "gpsu records fan speeds but doesn't change them.",
 			Kind: state.Controller, Tone: ui.ToneWarn, Attention: ui.ToneNormal,
 		}
 	case live.ControllerOverride:
-		ends := "Ends " + state.Expires.Format("15:04") + "."
-		if state.Override == control.OverrideAuto {
-			return Control{
-				Short: "iDRAC", Label: "Override · iDRAC auto", Detail: ends, Kind: state.Controller,
-				Tone: ui.ToneInfo, Attention: ui.ToneNormal,
-			}
-		}
-
-		return Control{
-			Short: percent + " ovr", Label: "Override · " + percent, Detail: ends, Kind: state.Controller,
-			Tone: ui.ToneInfo, Attention: ui.ToneNormal,
-		}
+		return overridden(&state, percent)
 	case live.ControllerIDRAC:
 		return handedOff(state.Reason)
 	case live.ControllerCurve:
@@ -195,6 +192,28 @@ func handedOff(reason control.Reason) Control {
 	}
 
 	return handoff
+}
+
+// overridden says that someone's override controls a server's fans. That is
+// their choice, so it needs no attention.
+//
+// Parameters:
+//   - state: who controls the fans.
+//   - percent: the override's fan speed.
+//
+// Returns:
+//   - Control: the override's control.
+func overridden(state *live.Control, percent string) Control {
+	override := Control{
+		Short: percent + " ovr", Label: "Override · " + percent, Detail: "Ends " + state.Expires.Format("15:04") + ".",
+		Kind: live.ControllerOverride, Tone: ui.ToneInfo, Attention: ui.ToneNormal,
+	}
+
+	if state.Override == control.OverrideAuto {
+		override.Short, override.Label = "iDRAC", "Override · iDRAC auto"
+	}
+
+	return override
 }
 
 // reasonText names why the governor acted in words for the page.

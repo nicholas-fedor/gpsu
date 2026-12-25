@@ -33,6 +33,9 @@ type roster struct {
 // members keeps what other parts of gpsu hold for each server in step with
 // the fleet.
 type members struct {
+	// serverState is what the daemon keeps for its servers.
+	*serverState
+
 	// ctx carries values for applying curves and logging.
 	ctx context.Context //nolint:containedctx // Observer calls carry no context of their own.
 
@@ -41,9 +44,6 @@ type members struct {
 
 	// now returns the current time.
 	now func() time.Time
-
-	// tracker records each server's ticks for the Status page.
-	tracker *status.Tracker
 
 	// watch reports servers that stop ticking, or is nil without
 	// notifications.
@@ -57,15 +57,6 @@ type members struct {
 
 	// hub is the live state of the API, or nil without an API.
 	hub *live.Hub
-
-	// chosen runs each server's chosen curve.
-	chosen *revisions.Service
-
-	// book restores each server's stored override.
-	book *overrideBook
-
-	// forecasts find the load each anticipating server expects.
-	forecasts *forecast.Service
 }
 
 var (
@@ -142,6 +133,18 @@ func (r *roster) Configured(server string) (curve.Curve, bool) {
 //   - bool: false for a server gpsu does not run.
 func (r *roster) Controller(name string) (*control.Controller, bool) {
 	return r.fleet.Controller(name)
+}
+
+// HandoffDue reports whether the iDRAC of a server in passive mode hasn't taken
+// the fans back yet.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - bool: true while the fleet keeps handing them off.
+func (r *roster) HandoffDue(name string) bool {
+	return r.fleet.HandoffDue(name)
 }
 
 // Names returns every server's name in order.
@@ -233,9 +236,25 @@ func (r *roster) statuses() []status.Server {
 	return servers
 }
 
-// Joined starts watching a server. It runs the server's chosen curve and
-// restores its stored override before its first tick. It asks for the
-// server's forecast.
+// HandoffDue keeps a handoff that is due over a restart.
+//
+// Parameters:
+//   - spec: the server as it ran.
+func (m *members) HandoffDue(spec *fleet.Spec) {
+	m.handoffs.save(m.ctx, spec)
+}
+
+// HandoffSettled forgets a handoff that is no longer due.
+//
+// Parameters:
+//   - spec: the server as it ran when the handoff failed.
+func (m *members) HandoffSettled(spec *fleet.Spec) {
+	m.handoffs.clear(m.ctx, spec.Session.Address)
+}
+
+// Joined starts watching a server. It picks up a stored handoff that waited for a
+// server at this iDRAC. It runs the server's chosen curve and restores its stored
+// override before its first tick. It asks for the server's forecast.
 //
 // Parameters:
 //   - spec: the server.
@@ -249,9 +268,12 @@ func (m *members) Joined(spec *fleet.Spec) {
 	}
 
 	if m.hub != nil {
-		m.hub.Join(live.Server{Name: name, IntervalSeconds: interval.Seconds(), Passive: spec.Control.Passive})
+		m.hub.Join(live.Server{
+			Name: name, IntervalSeconds: interval.Seconds(), Passive: spec.Control.Passive, HandoffDue: false,
+		})
 	}
 
+	m.handoffs.resume(m.ctx)
 	m.chosen.ApplyTo(m.ctx, name)
 	m.book.restore(m.ctx, m.log, name)
 	m.forecasts.Wake()

@@ -96,6 +96,8 @@ func TestControlOf(t *testing.T) {
 	auto.Override = &control.Override{Expires: expires, Actor: "nick", Kind: control.OverrideAuto, Percent: 0}
 	fixed := sampled("b", control.ModeManual)
 	fixed.Override = &control.Override{Expires: expires, Actor: "nick", Kind: control.OverrideFixed, Percent: 40}
+	due := sampled("due", control.ModeManual)
+	due.Server.Passive, due.Server.HandoffDue = true, true
 	handed := sampled("c", control.ModeAuto)
 	handed.Latest.Reason = "inlet too hot"
 	unread := sampled("d", control.ModeAuto)
@@ -121,7 +123,7 @@ func TestControlOf(t *testing.T) {
 		"no readings, iDRAC": unread, "passive": watched, "iDRAC": idrac,
 		"maximum 12%, control_temperature": maximum, "command failed, last 12%": refused,
 		"command failed, last iDRAC": taken, "command failed": first, "no readings, handoff failed, last 12%": unreachable,
-		"no readings, handoff failed": never,
+		"no readings, handoff failed": never, "passive, handoff failed": due,
 	} {
 		assert.Equal(t, want, controlOf(&server), want)
 	}

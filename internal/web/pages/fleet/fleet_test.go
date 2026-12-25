@@ -88,7 +88,8 @@ func TestShowStopped(t *testing.T) {
 }
 
 // TestShowPassive covers a server in passive mode. Its label warns, but it needs
-// no attention. Passive mode is someone's choice.
+// no attention. Passive mode is someone's choice. It needs attention while its
+// iDRAC hasn't taken the fans back.
 func TestShowPassive(t *testing.T) {
 	t.Parallel()
 
@@ -96,10 +97,14 @@ func TestShowPassive(t *testing.T) {
 	h.Hub.Record(pagetest.Server, &control.Sample{Passive: true})
 	New(Deps{Frame: h.Frame, Live: h.Hub}).Register(h.Router())
 
-	reply := h.Get(t, "/servers")
-	require.Equal(t, http.StatusOK, reply.Status)
-	assert.Regexp(t, uitest.Tab("Passive", 1), reply.Body)
-	assert.Regexp(t, uitest.Tab("Needs attention", 0), reply.Body)
+	for due, attending := range map[bool]int{false: 0, true: 1} {
+		h.HandoffDue = due
+
+		reply := h.Get(t, "/servers")
+		require.Equal(t, http.StatusOK, reply.Status)
+		assert.Regexp(t, uitest.Tab("Passive", 1), reply.Body)
+		assert.Regexp(t, uitest.Tab("Needs attention", attending), reply.Body)
+	}
 }
 
 // TestShowListFails covers a server list that can't be read.

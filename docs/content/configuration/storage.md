@@ -95,6 +95,7 @@ A backup leaves out:
 - readings
 - sessions and logins
 - overrides
+- handoffs an iDRAC still has to take
 - the audit log
 
 gpsu also backs up before every restore and before every upgrade that changes the database.

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 )
 
 // noticeTest is one notice and the text it must have.
@@ -497,25 +498,46 @@ func TestLimitText(t *testing.T) {
 	assert.Empty(t, limitText("r730xd", clockAt(100).follows(), justReached), "no limit was reached")
 }
 
-// TestLeftStuck covers a server gpsu stopped controlling without a handoff.
+// TestLeftStuck covers a server gpsu stopped controlling without a handoff. The
+// speed kept for a passive server is one gpsu never set. A restart doesn't help
+// with an iDRAC the server doesn't use now. The message then gives its address
+// and leaves out what the server's new iDRAC does.
 func TestLeftStuck(t *testing.T) {
 	t.Parallel()
 
 	const (
 		problem = "gpsu stopped before it could hand off r730xd to its iDRAC. The iDRAC isn't answering."
 		fix     = " Start gpsu again or run \"gpsu handoff\"."
+		gone    = "gpsu stopped before it could hand off r730xd to the iDRAC at r730xd.example. The iDRAC isn't " +
+			"answering. The fans may still run at a fixed speed. Run \"gpsu handoff\" against it."
 	)
+
+	used := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true}
+	unused := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: false}
 
 	check(t, map[string]noticeTest{
 		"fans at a speed": {
-			said:  leftStuck("r730xd", &serverState{mode: control.ModeManual, percent: 11}, errSilentBMC),
+			said:  leftStuck(used, &serverState{mode: control.ModeManual, percent: 11}),
 			title: "r730xd's fans are stuck at 11%", severity: SeverityCritical,
 			message: problem + " The fans were last set to 11% and may not speed up if the server heats up." + fix,
 		},
 		"unknown": {
-			said:  leftStuck("r730xd", &serverState{}, errSilentBMC),
+			said:  leftStuck(used, &serverState{}),
 			title: "r730xd's fans may be stuck", severity: SeverityCritical,
 			message: problem + " The fans may still run at a fixed speed." + fix,
+		},
+		"passive": {
+			said:  leftStuck(used, &serverState{passive: true, mode: control.ModeManual, percent: 11}),
+			title: "r730xd's fans may be stuck", severity: SeverityCritical,
+			message: problem + " The fans may still run at a fixed speed." + fix,
+		},
+		"removed": {
+			said:  leftStuck(unused, nil),
+			title: "r730xd's fans may be stuck", severity: SeverityCritical, message: gone,
+		},
+		"moved": {
+			said:  leftStuck(unused, &serverState{mode: control.ModeManual, percent: 11}),
+			title: "r730xd's fans may be stuck", severity: SeverityCritical, message: gone,
 		},
 	})
 }

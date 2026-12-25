@@ -14,6 +14,9 @@ import (
 // Hub keeps each server's latest sample and passes every sample on to the
 // event streams. It never blocks the controller that records.
 type Hub struct {
+	// handoffDue reports whether a server's handoff is due.
+	handoffDue func(name string) bool
+
 	// latest is each server's latest sample.
 	latest map[string]Sample
 
@@ -39,8 +42,12 @@ type Server struct {
 	// IntervalSeconds is the time between control ticks.
 	IntervalSeconds float64 `json:"intervalSeconds"`
 
-	// Passive reports a server whose fans gpsu never commands.
+	// Passive reports a server whose fans gpsu doesn't control.
 	Passive bool `json:"passive"`
+
+	// HandoffDue reports a passive server whose iDRAC hasn't taken the fans
+	// back yet. They may keep the last speed gpsu set.
+	HandoffDue bool `json:"handoffDue"`
 }
 
 // subscriberBuffer is how many samples wait for a slow event stream before
@@ -53,11 +60,13 @@ var _ control.Recorder = (*Hub)(nil)
 //
 // Parameters:
 //   - servers: the controlled servers.
+//   - handoffDue: reports whether a server's handoff is due.
 //
 // Returns:
 //   - *Hub: the live state.
-func New(servers []Server) *Hub {
+func New(servers []Server, handoffDue func(name string) bool) *Hub {
 	return &Hub{
+		handoffDue:  handoffDue,
 		latest:      make(map[string]Sample, len(servers)),
 		subscribers: make(map[chan Sample]string),
 		servers:     servers,
@@ -193,6 +202,8 @@ func (h *Hub) Server(name string) (Server, bool) {
 
 	for _, server := range h.servers {
 		if server.Name == name {
+			server.HandoffDue = h.handoffDue(name)
+
 			return server, true
 		}
 	}
@@ -208,7 +219,13 @@ func (h *Hub) Servers() []Server {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
-	return slices.Clone(h.servers)
+	servers := slices.Clone(h.servers)
+
+	for i := range servers {
+		servers[i].HandoffDue = h.handoffDue(servers[i].Name)
+	}
+
+	return servers
 }
 
 // Subscribe opens an event stream's channel of samples. It starts with each

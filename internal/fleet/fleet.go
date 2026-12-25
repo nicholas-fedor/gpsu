@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 )
 
@@ -25,8 +26,9 @@ type Spec struct {
 	Control control.Config
 }
 
-// Observer hears of servers joining and leaving the fleet. A call never runs
-// while the fleet holds its lock. An observer may therefore look servers up.
+// Observer hears of servers joining and leaving the fleet. An observer may look
+// servers up. It never adds, replaces, or removes one, because the fleet makes one
+// change at a time and waits for its observers.
 type Observer interface {
 	// Joined hears of a server that joined. Its controller has not ticked
 	// yet.
@@ -40,6 +42,21 @@ type Observer interface {
 	// Parameters:
 	//   - name: the server's name.
 	Left(name string)
+
+	// HandoffDue hears of a server that stopped without handing its fans back.
+	// The fleet keeps handing them off. An observer hears of an iDRAC's handoffs
+	// in the order they changed.
+	//
+	// Parameters:
+	//   - spec: the server as it ran.
+	HandoffDue(spec *Spec)
+
+	// HandoffSettled hears that a handoff is no longer due. The iDRAC took the
+	// fans, or gpsu controls them again.
+	//
+	// Parameters:
+	//   - spec: the server as it ran when the handoff failed.
+	HandoffSettled(spec *Spec)
 }
 
 // Config is what a [Fleet] needs.
@@ -72,25 +89,32 @@ type Fleet struct {
 	// members are the servers by name.
 	members map[string]*member
 
+	// handoffs are the iDRACs that haven't taken their fans back by address.
+	handoffs map[string]*handoff
+
+	// used are the addresses of the iDRACs whose fans gpsu may have set, in this
+	// run or an earlier one. An iDRAC that took its fans back isn't one of them.
+	used map[string]bool
+
+	// changes are what the observers haven't heard yet of each iDRAC's handoffs
+	// by address.
+	changes map[string][]change
+
 	// cfg is the configuration.
 	cfg Config
 
 	// running waits for every controller.
 	running sync.WaitGroup
 
-	// mu guards ctx, cancel, and members.
+	// changing lets one change of the servers run at a time. It is held while a
+	// controller stops. Nothing a controller calls may therefore take it. It is
+	// locked before mu.
+	changing sync.Mutex
+
+	// mu guards every other field but the configuration, and each handoff's fields.
+	// The context and the members change only while changing is held too. Holding
+	// changing is therefore enough to read them.
 	mu sync.Mutex
-}
-
-// HandoffError reports a controller that stopped without handing its fans
-// back. They may keep the last speed gpsu set.
-type HandoffError struct {
-	// Err is why the iDRAC didn't take the fans.
-	Err error
-
-	// Address is where the controller reached the iDRAC. A replaced server's new
-	// settings may name another.
-	Address string
 }
 
 // member is one server and its controller.
@@ -101,16 +125,30 @@ type member struct {
 	// session is the controller's session with the BMC.
 	session control.Session
 
-	// cancel stops the controller. It is nil until the controller starts.
-	cancel context.CancelFunc
-
-	// done closes once the controller has stopped. It is nil until the
-	// controller starts.
-	done chan struct{}
+	// worker runs the controller. It is nil until the controller starts.
+	worker *worker
 
 	// spec describes the server.
 	spec Spec
 }
+
+// worker is work that runs until it ends or is stopped.
+type worker struct {
+	// cancel stops the work.
+	cancel context.CancelFunc
+
+	// done closes once the work has ended.
+	done chan struct{}
+}
+
+// Log keys.
+const (
+	// keyServer names a server.
+	keyServer = "server"
+
+	// keyBMC names an iDRAC by its address.
+	keyBMC = "bmc"
+)
 
 // Errors.
 var (
@@ -124,22 +162,6 @@ var (
 	ErrPanic = errors.New("fleet: a controller panicked")
 )
 
-// Error names the iDRAC and why the handoff failed.
-//
-// Returns:
-//   - string: the text.
-func (e *HandoffError) Error() string {
-	return "fleet: the iDRAC at " + e.Address + " did not take its fans back: " + e.Err.Error()
-}
-
-// Unwrap returns why the iDRAC didn't take the fans.
-//
-// Returns:
-//   - error: the failure.
-func (e *HandoffError) Unwrap() error {
-	return e.Err
-}
-
 // New returns a fleet with no servers.
 //
 // Parameters:
@@ -149,13 +171,16 @@ func (e *HandoffError) Unwrap() error {
 //   - *Fleet: the fleet.
 func New(cfg Config) *Fleet {
 	return &Fleet{
-		ctx: nil, cancel: nil, members: map[string]*member{}, cfg: cfg, running: sync.WaitGroup{},
-		mu: sync.Mutex{},
+		ctx: nil, cancel: nil, members: map[string]*member{}, handoffs: map[string]*handoff{},
+		used: map[string]bool{}, changes: map[string][]change{}, cfg: cfg, running: sync.WaitGroup{},
+		changing: sync.Mutex{}, mu: sync.Mutex{},
 	}
 }
 
 // Add builds a server's controller and adds it. Its observers hear of it
-// before it ticks. Once the fleet runs, the controller starts at once.
+// before it ticks. Once the fleet runs, the controller starts at once. An
+// active server's controller takes over a handoff that is due at its iDRAC when
+// it starts.
 //
 // Parameters:
 //   - spec: the server.
@@ -163,40 +188,10 @@ func New(cfg Config) *Fleet {
 // Returns:
 //   - error: [ErrExists], or a configuration the controller refuses.
 func (f *Fleet) Add(spec *Spec) error {
-	name := spec.Control.Name
+	f.changing.Lock()
+	defer f.changing.Unlock()
 
-	session := f.cfg.Connect(spec)
-
-	controller, err := control.New(&spec.Control, session, f.cfg.Log, f.cfg.Recorder)
-	if err != nil {
-		return fmt.Errorf("server %s: %w", name, err)
-	}
-
-	added := &member{controller: controller, session: session, cancel: nil, done: nil, spec: *spec}
-
-	f.mu.Lock()
-
-	if _, ok := f.members[name]; ok {
-		f.mu.Unlock()
-
-		return fmt.Errorf("%w: %s", ErrExists, name)
-	}
-
-	f.members[name] = added
-	f.mu.Unlock()
-
-	for _, observer := range f.cfg.Observers {
-		observer.Joined(&added.spec)
-	}
-
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	if f.ctx != nil && f.members[name] == added {
-		f.start(f.ctx, added)
-	}
-
-	return nil
+	return f.join(spec)
 }
 
 // Controller returns a server's controller.
@@ -230,69 +225,27 @@ func (f *Fleet) Names() []string {
 	return slices.Sorted(maps.Keys(f.members))
 }
 
-// Released returns each server's failure to hand its fans back when it
-// stopped. Call it once Run has returned. It waits for a controller that
-// joined while the fleet stopped to hand its fans back too.
-//
-// Returns:
-//   - map[string]error: the failures by server name. A server that handed
-//     its fans back has none.
-func (f *Fleet) Released() map[string]error {
-	f.running.Wait()
-
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	failed := map[string]error{}
-
-	for name, found := range f.members {
-		err := found.controller.ReleaseErr()
-		if err != nil {
-			failed[name] = err
-		}
-	}
-
-	return failed
-}
-
 // Remove stops a server's controller and removes the server. The controller
 // hands the fans back to the iDRAC and closes its session first. Its
-// observers then hear of it.
+// observers then hear of it. The fleet keeps handing the fans off when the
+// iDRAC doesn't take them.
 //
 // Parameters:
 //   - name: the server's name.
 //
 // Returns:
-//   - error: [ErrUnknown], or a [*HandoffError] for a server that left without
-//     handing its fans back.
+//   - error: [ErrUnknown], or a [*HandoffError] while the iDRAC hasn't taken
+//     the fans.
 func (f *Fleet) Remove(name string) error {
-	f.mu.Lock()
+	f.changing.Lock()
+	defer f.changing.Unlock()
 
-	found, ok := f.members[name]
-	if !ok {
-		f.mu.Unlock()
-
-		return fmt.Errorf("%w: %s", ErrUnknown, name)
-	}
-
-	delete(f.members, name)
-	f.mu.Unlock()
-
-	if found.cancel != nil {
-		found.cancel()
-		<-found.done
-	}
-
-	for _, observer := range f.cfg.Observers {
-		observer.Left(name)
-	}
-
-	err := found.controller.ReleaseErr()
+	left, err := f.leave(name)
 	if err != nil {
-		return &HandoffError{Err: err, Address: found.spec.Session.Address}
+		return err
 	}
 
-	return nil
+	return f.due(left.spec.Session.Address)
 }
 
 // Replace stops a server's controller and starts one for its new
@@ -304,12 +257,12 @@ func (f *Fleet) Remove(name string) error {
 //
 // Returns:
 //   - error: [ErrUnknown], or a configuration the controller refuses. The old
-//     controller then keeps running. A [*HandoffError] is the old
-//     controller's failure. The new one then runs all the same.
+//     controller then keeps running. A [*HandoffError] says that the old
+//     iDRAC hasn't taken the fans and that gpsu doesn't control them. The new
+//     controller then runs all the same.
 func (f *Fleet) Replace(spec *Spec) error {
-	if _, ok := f.Spec(spec.Control.Name); !ok {
-		return fmt.Errorf("%w: %s", ErrUnknown, spec.Control.Name)
-	}
+	f.changing.Lock()
+	defer f.changing.Unlock()
 
 	// A configuration the controller would refuse leaves the old one running.
 	err := spec.Control.Validate()
@@ -317,14 +270,17 @@ func (f *Fleet) Replace(spec *Spec) error {
 		return fmt.Errorf("server %s: %w", spec.Control.Name, err)
 	}
 
-	released := f.Remove(spec.Control.Name)
-
-	err = f.Add(spec)
+	old, err := f.leave(spec.Control.Name)
 	if err != nil {
 		return err
 	}
 
-	return released
+	err = f.join(spec)
+	if err != nil {
+		return err
+	}
+
+	return f.due(old.spec.Session.Address)
 }
 
 // Run starts every controller and waits until ctx ends. Every controller
@@ -335,15 +291,26 @@ func (f *Fleet) Replace(spec *Spec) error {
 func (f *Fleet) Run(ctx context.Context) {
 	runCtx, cancel := context.WithCancel(ctx)
 
+	f.changing.Lock()
 	f.mu.Lock()
 
 	f.ctx, f.cancel = runCtx, cancel //nolint:fatcontext // Controllers that join later run under it.
 
+	for _, due := range f.handoffs {
+		due.worker = f.launch(runCtx, due.server, func(ctx context.Context) { f.retry(ctx, due) })
+	}
+
 	for _, found := range f.members {
-		f.start(runCtx, found)
+		f.used[found.spec.Session.Address] = true
 	}
 
 	f.mu.Unlock()
+
+	for _, found := range f.members {
+		f.start(found)
+	}
+
+	f.changing.Unlock()
 
 	<-runCtx.Done()
 	f.running.Wait()
@@ -410,38 +377,194 @@ func (f *Fleet) Specs() []Spec {
 	return specs
 }
 
-// drive runs one controller. A panic is recovered once the controller has
-// handed its fans back. The panic then stops every controller. A crash
-// therefore leaves none in manual mode.
+// connect builds a server's controller and its session. Neither runs yet. The
+// server gets one spelling of its address. Every server at an iDRAC is therefore
+// found under the same address.
 //
 // Parameters:
-//   - ctx: ends the controller.
-//   - found: the server.
-func (f *Fleet) drive(ctx context.Context, found *member) {
-	defer close(found.done)
+//   - spec: the server.
+//
+// Returns:
+//   - *member: the server.
+//   - error: a configuration the controller refuses.
+func (f *Fleet) connect(spec *Spec) (*member, error) {
+	named := *spec
 
-	defer func() {
-		recovered := recover()
-		if recovered == nil {
-			return
-		}
+	named.Session.Address = lanplus.CanonicalAddress(spec.Session.Address)
 
-		f.cfg.Panicked(fmt.Errorf("%w: %s: %v", ErrPanic, found.spec.Control.Name, recovered))
-		f.cancel()
-	}()
+	session := f.cfg.Connect(&named)
 
-	found.controller.Run(ctx)
+	controller, err := control.New(&named.Control, session, f.cfg.Log, f.cfg.Recorder)
+	if err != nil {
+		return nil, fmt.Errorf("server %s: %w", named.Control.Name, err)
+	}
+
+	return &member{controller: controller, session: session, worker: nil, spec: named}, nil
 }
 
-// start starts a member's controller. The caller holds the lock.
+// join builds a server's controller, adds it, and starts it once the fleet runs.
+// The caller keeps other servers from joining or leaving.
+//
+// Parameters:
+//   - spec: the server.
+//
+// Returns:
+//   - error: [ErrExists], or a configuration the controller refuses.
+func (f *Fleet) join(spec *Spec) error {
+	name := spec.Control.Name
+
+	added, err := f.connect(spec)
+	if err != nil {
+		return err
+	}
+
+	f.mu.Lock()
+
+	if _, ok := f.members[name]; ok {
+		f.mu.Unlock()
+
+		return fmt.Errorf("%w: %s", ErrExists, name)
+	}
+
+	f.members[name] = added
+	f.mu.Unlock()
+
+	for _, observer := range f.cfg.Observers {
+		observer.Joined(&added.spec)
+	}
+
+	if f.ctx != nil {
+		f.start(added)
+	}
+
+	return nil
+}
+
+// launch starts a server's work. A panic is recovered once the work has cleaned
+// up. A controller has then handed its fans back. The panic stops every
+// controller. A crash therefore leaves none in manual mode. The caller holds
+// the lock.
 //
 // Parameters:
 //   - parent: the fleet's running context.
-//   - found: the server.
-func (f *Fleet) start(parent context.Context, found *member) {
+//   - server: the server.
+//   - work: the work. Its context ends when the worker is stopped.
+//
+// Returns:
+//   - *worker: stops the work.
+func (f *Fleet) launch(parent context.Context, server *member, work func(context.Context)) *worker {
 	ctx, cancel := context.WithCancel(parent)
+	launched := &worker{cancel: cancel, done: make(chan struct{})}
 
-	found.cancel, found.done = cancel, make(chan struct{})
+	f.running.Go(func() {
+		defer close(launched.done)
+		defer cancel()
 
-	f.running.Go(func() { f.drive(ctx, found) })
+		defer func() {
+			recovered := recover()
+			if recovered == nil {
+				return
+			}
+
+			f.cfg.Panicked(fmt.Errorf("%w: %s: %v", ErrPanic, server.spec.Control.Name, recovered))
+			f.cancel()
+		}()
+
+		work(ctx)
+	})
+
+	return launched
+}
+
+// leave stops a server's controller and removes the server. The caller keeps
+// other servers from joining or leaving.
+//
+// Parameters:
+//   - name: the server's name.
+//
+// Returns:
+//   - *member: the server as it ran.
+//   - error: [ErrUnknown].
+func (f *Fleet) leave(name string) (*member, error) {
+	f.mu.Lock()
+
+	found, ok := f.members[name]
+	if !ok {
+		f.mu.Unlock()
+
+		return nil, fmt.Errorf("%w: %s", ErrUnknown, name)
+	}
+
+	delete(f.members, name)
+	f.mu.Unlock()
+
+	found.worker.stop()
+
+	for _, observer := range f.cfg.Observers {
+		observer.Left(name)
+	}
+
+	return found, nil
+}
+
+// start runs a server's controller. One in active mode first takes over a handoff
+// that is due at its iDRAC. The handoff therefore stays due for a server that
+// leaves before the fleet runs. The caller keeps servers from joining or leaving.
+//
+// Parameters:
+//   - found: the server.
+func (f *Fleet) start(found *member) {
+	if !found.spec.Control.Passive {
+		f.takeOver(found.spec.Session.Address)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	found.worker = f.launch(f.ctx, found, func(ctx context.Context) {
+		defer f.stopped(found)
+
+		found.controller.Run(ctx)
+	})
+}
+
+// stopped notes a handoff that is due once a controller has stopped. An iDRAC
+// whose fans gpsu never set has nothing to take back. One example is a mistyped
+// address that an admin corrects. Nothing is due either for a server that left
+// while another one in active mode controls the same fans.
+//
+// Parameters:
+//   - found: the server.
+func (f *Fleet) stopped(found *member) {
+	address, err := found.spec.Session.Address, found.controller.ReleaseErr()
+
+	f.mu.Lock()
+
+	// An earlier run can't have set a speed on firmware that rejects the fan
+	// commands.
+	used := found.controller.SentSpeed() || f.used[address] && !dell.Rejected(err)
+
+	// A controller in active mode that stops without a failure leaves the fans
+	// with the iDRAC. One in passive mode can't tell who has them.
+	f.used[address] = used && (err != nil || found.spec.Control.Passive)
+
+	left, user := f.members[found.spec.Control.Name] != found, f.user(address)
+	controlled := left && user != nil && !user.spec.Control.Passive
+
+	f.mu.Unlock()
+
+	if err != nil && used && !controlled {
+		f.owe(found, err)
+	}
+}
+
+// stop stops the work and waits until it has ended. It does nothing for work
+// that never started.
+func (w *worker) stop() {
+	if w == nil {
+		return
+	}
+
+	w.cancel()
+	<-w.done
 }

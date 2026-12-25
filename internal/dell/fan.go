@@ -39,6 +39,22 @@ const (
 // ErrPercent reports a fan speed above [MaxPercent].
 var ErrPercent = errors.New("dell: fan speed above 100 percent")
 
+// Rejected reports whether the iDRAC rejected a fan command without carrying it
+// out. It then doesn't know the command, or a security restriction blocks it.
+// Those are completion codes C1h and D4h of IPMI v2.0 rev 1.1 §5.2, Table 5-2.
+// Other codes leave open whether the command took effect.
+//
+// Parameters:
+//   - err: the command's error, or nil.
+//
+// Returns:
+//   - bool: true for one of the two codes.
+func Rejected(err error) bool {
+	failed, ok := errors.AsType[*ipmi.CompletionError](err)
+
+	return ok && (failed.Code == ipmi.CompletionInvalidCommand || failed.Code == ipmi.CompletionInsufficientPrivilege)
+}
+
 // SetManual takes fan control from the iDRAC. The speed set by [SetSpeed]
 // then holds. The request is NetFn 30h, command 30h, data 01h 00h.
 //

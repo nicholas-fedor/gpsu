@@ -97,11 +97,15 @@ func TestFanControlRefusals(t *testing.T) {
 
 	var completion *ipmi.CompletionError
 
-	require.ErrorAs(t, dell.SetManual(t.Context(), operator), &completion)
+	err := dell.SetManual(t.Context(), operator)
+	require.ErrorAs(t, err, &completion)
 	assert.Equal(t, ipmi.CompletionInsufficientPrivilege, completion.Code)
+	assert.True(t, dell.Rejected(err))
 
 	rejecting, server := open(t, fakebmc.Config{RejectDellCommands: true}, ipmi.PrivilegeAdministrator)
 
-	require.ErrorIs(t, dell.SetManual(t.Context(), rejecting), ipmi.ErrCompletionCode)
+	err = dell.SetManual(t.Context(), rejecting)
+	require.ErrorIs(t, err, ipmi.ErrCompletionCode)
+	assert.True(t, dell.Rejected(err))
 	assert.False(t, server.Fans().Manual)
 }

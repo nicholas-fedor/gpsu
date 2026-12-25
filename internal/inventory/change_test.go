@@ -66,7 +66,9 @@ func TestUpdateNotHandedBack(t *testing.T) {
 	add(t, f, "r730xd")
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
-	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"}).Once()
+	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: false,
+	}).Once()
 
 	changed := settings("r730xd")
 	changed.Host = "new.example"
@@ -75,8 +77,9 @@ func TestUpdateNotHandedBack(t *testing.T) {
 	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
 	require.ErrorIs(t, err, ErrNotHandedBack)
 	require.ErrorIs(t, err, errBroken)
-	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back before "+
-		"the change. Run gpsu handoff against it if gpsu doesn't control its fans now.", refusal.Sentence(err))
+	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. gpsu "+
+		"keeps trying until it does or gpsu stops. You can also run gpsu handoff against it. Use its new address if "+
+		"it has one.", refusal.Sentence(err))
 
 	f.service.Sync(t.Context())
 	assert.Empty(t, f.log.logged())
@@ -94,6 +97,28 @@ func TestUpdateNotHandedBack(t *testing.T) {
 	assert.Equal(t, ActionChange, events[0].Action)
 	assert.Equal(t, "Changed host, passive, but the iDRAC at r730xd.example didn't take its fans back",
 		events[0].Detail)
+}
+
+// TestUpdateHandoffDue covers a server switched to passive mode whose iDRAC
+// didn't take the fans. gpsu keeps trying over a restart too.
+func TestUpdateHandoffDue(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
+	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: true,
+	}).Once()
+
+	changed := settings("r730xd")
+	changed.Passive = true
+
+	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
+	require.ErrorIs(t, err, ErrNotHandedBack)
+	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. gpsu "+
+		"keeps trying until it does.", refusal.Sentence(err))
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not
@@ -120,13 +145,15 @@ func TestDeleteReleaseFails(t *testing.T) {
 	f := newFixture(t)
 	add(t, f, "r730xd")
 
-	f.fleet.EXPECT().Remove("r730xd").Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"})
+	f.fleet.EXPECT().Remove("r730xd").Return(&fleet.HandoffError{
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: false,
+	})
 
 	err := f.service.Delete(t.Context(), admin, "r730xd")
 	require.ErrorIs(t, err, ErrNotHandedBack)
 	require.ErrorIs(t, err, errBroken)
-	assert.Equal(t, "The iDRAC at r730xd.example didn't take its fans back. Run gpsu handoff against it.",
-		refusal.Sentence(err))
+	assert.Equal(t, "The iDRAC at r730xd.example didn't take its fans back. gpsu keeps trying until it does or "+
+		"gpsu stops. You can also run gpsu handoff against it. Use its new address if it has one.", refusal.Sentence(err))
 
 	_, err = f.database.Server(t.Context(), "r730xd")
 	require.ErrorIs(t, err, store.ErrNotFound)
@@ -170,7 +197,9 @@ func TestSyncNotHandedBack(t *testing.T) {
 	require.NoError(t, f.database.UpdateServer(t.Context(), &stored))
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
-	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"}).Once()
+	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: true,
+	}).Once()
 
 	f.service.Sync(t.Context())
 	assert.Equal(t, []string{"A server restarted without handing its fans back first"}, f.log.logged())

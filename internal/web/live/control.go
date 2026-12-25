@@ -55,6 +55,10 @@ const (
 	// ControllerPassive is gpsu only watching a server.
 	ControllerPassive Controller = "passive"
 
+	// ControllerHandoffDue is a passive server whose iDRAC hasn't taken the fans
+	// back yet. They may keep the last speed gpsu set.
+	ControllerHandoffDue Controller = "handoff_due"
+
 	// ControllerOverride is a person's override.
 	ControllerOverride Controller = "override"
 
@@ -73,28 +77,33 @@ const (
 // first tick or after a failed command. After a failed read or a hand-off, the
 // iDRAC has them unless the hand-off failed. Otherwise a person's override or
 // gpsu has them. gpsu follows its curve or holds the maximum for a temperature
-// at its limit. In passive mode, gpsu only watches.
+// at its limit. In passive mode, gpsu only watches. A handoff that is due comes
+// before everything else.
 //
 // Parameters:
+//   - server: the server.
 //   - latest: the server's latest sample, or nil before its first.
 //   - override: its active override, or nil.
 //
 // Returns:
 //   - Control: who controls its fans.
-func ControlOf(latest *Sample, override *control.Override) Control {
+func ControlOf(server Server, latest *Sample, override *control.Override) Control {
 	state := Control{
 		Expires: time.Time{}, Controller: ControllerWaiting, Reason: "", Override: "", Mode: control.ModeUnknown,
 		Percent: 0, Unsettled: false,
+	}
+
+	if server.HandoffDue {
+		state.Controller = ControllerHandoffDue
+
+		return state
 	}
 
 	if latest == nil {
 		return state
 	}
 
-	state.Mode, state.Unsettled = latest.Mode, latest.Unsettled
-	if latest.CommandPercent != nil {
-		state.Percent = float64(*latest.CommandPercent)
-	}
+	state.Mode, state.Unsettled, state.Percent = latest.Mode, latest.Unsettled, latest.lastPercent()
 
 	switch {
 	case latest.ReadError != "":

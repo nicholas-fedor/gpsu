@@ -269,21 +269,11 @@ func newFixture(t *testing.T, names ...string) (*fixture, config.Serve) {
 func seed(t *testing.T, cfg *config.Serve, names ...string) {
 	t.Helper()
 
-	database, err := store.Open(t.Context(), cfg.Store.Driver, cfg.Store.Path)
-	require.NoError(t, err)
-
-	defer func() { require.NoError(t, database.Close()) }()
-
-	keys, err := keyringOf(cfg.Seal)
-	require.NoError(t, err)
-
-	stock := inventory.New(inventory.Config{
-		Store: database, Fleet: idleFleet{}, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Passive: false,
-	})
+	_, stock := stockOf(t, cfg)
 	hourly := time.Hour
 
 	for _, name := range names {
-		_, err = stock.Create(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin}, &inventory.Change{
+		_, err := stock.Create(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin}, &inventory.Change{
 			Password: "calvin",
 			Settings: config.Server{
 				Name: name, Host: name, Username: "root", Template: control.TemplateLegacy, Interval: &hourly,
@@ -291,6 +281,31 @@ func seed(t *testing.T, cfg *config.Serve, names ...string) {
 		})
 		require.NoError(t, err)
 	}
+}
+
+// stockOf returns the inventory over a configuration's database. Its fleet runs
+// nothing. The database closes when the test ends.
+//
+// Parameters:
+//   - t: the test.
+//   - cfg: the configuration whose database and seal key keep the servers.
+//
+// Returns:
+//   - *store.Store: the database.
+//   - *inventory.Service: the inventory.
+func stockOf(t *testing.T, cfg *config.Serve) (*store.Store, *inventory.Service) {
+	t.Helper()
+
+	database, err := store.Open(t.Context(), cfg.Store.Driver, cfg.Store.Path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+
+	keys, err := keyringOf(cfg.Seal)
+	require.NoError(t, err)
+
+	return database, inventory.New(inventory.Config{
+		Store: database, Fleet: idleFleet{}, Keys: keys, Secrets: nil, Log: logger{}, Now: time.Now, Passive: false,
+	})
 }
 
 // controlOf returns a server's controller configuration as the fixture
