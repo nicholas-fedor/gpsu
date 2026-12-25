@@ -132,7 +132,9 @@ func TestServeNotifiesHandoffFailure(t *testing.T) {
 	<-fix.address
 	<-fix.address
 
-	require.Eventually(t, func() bool { return fix.manual("a") }, 5*time.Second, time.Millisecond)
+	// gpsu takes the fans before it sets their speed. The notice about stuck fans
+	// can't name a speed when the BMC stops answering between the two.
+	require.Eventually(t, func() bool { return fix.sessions["a"].Fans().Speed > 0 }, 5*time.Second, time.Millisecond)
 
 	fix.sessions["a"].Drop(1 << 20)
 	cancel()
