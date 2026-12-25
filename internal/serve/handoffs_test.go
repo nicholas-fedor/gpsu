@@ -171,16 +171,25 @@ func TestHandoffStoredWhileStopping(t *testing.T) {
 }
 
 // TestHandoffStoredLast covers a handoff that fails just before gpsu has stopped.
-// The last write stores it.
+// The last write stores it. A warning names its iDRAC. Another names the iDRAC of a
+// handoff that never resumed.
 func TestHandoffStoredLast(t *testing.T) {
 	t.Parallel()
 
-	database, servers := openStore(t), rosterOf(t, controlOf(t, "a"))
-	stop := newHandoffBook(database, logger{}, servers).start(t.Context())
+	database, servers, log := openStore(t), rosterOf(t, controlOf(t, "a")), &warnings{}
+	book := newHandoffBook(database, log, servers)
+	stop := book.start(t.Context())
+
+	book.mu.Lock()
+
+	book.waiting = []store.Handoff{{Address: "stopped.example", Server: "stopped"}}
+
+	book.mu.Unlock()
 
 	require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
 	stop()
-	assert.Len(t, handoffsIn(t, database), 1)
+	assert.Len(t, handoffsIn(t, database), 2)
+	assert.ElementsMatch(t, []string{"a.example", "stopped.example"}, log.named())
 }
 
 // TestServeResumesHandoff covers a BMC that stops answering before gpsu stops. It

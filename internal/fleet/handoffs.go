@@ -310,7 +310,9 @@ func (f *Fleet) pursue(due *handoff) {
 		return
 	}
 
-	due.worker = f.launch(f.ctx, due.server, func(ctx context.Context) { f.retry(ctx, due) })
+	spec := &due.server.spec
+
+	due.worker = f.launch(f.ctx, due.server, func(ctx context.Context) { f.retry(ctx, due, spec) })
 }
 
 // release hands the fans off once. The passive server that uses the iDRAC now has the
@@ -325,10 +327,9 @@ func (f *Fleet) pursue(due *handoff) {
 // Returns:
 //   - error: why the first of them failed, or nil once the iDRAC took the fans.
 func (f *Fleet) release(ctx context.Context, due *handoff) error {
-	controllers := []*control.Controller{due.server.controller}
-
 	f.mu.Lock()
 
+	controllers := []*control.Controller{due.server.controller}
 	user := f.user(due.server.spec.Session.Address)
 	other := user != nil && user != due.server && user.spec.Control.Passive
 
@@ -354,14 +355,30 @@ func (f *Fleet) release(ctx context.Context, due *handoff) error {
 	return failed
 }
 
+// retain keeps the login of a server in passive mode that leaves while a handoff is
+// due at its iDRAC. The handoff then uses it when it is known to work for fan
+// commands. Otherwise the handoff keeps the login it had.
+//
+// Parameters:
+//   - left: the server. Its controller has stopped.
+func (f *Fleet) retain(left *member) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	due, ok := f.handoffs[left.spec.Session.Address]
+	if ok && left.proven() {
+		due.server = left
+	}
+}
+
 // retry hands the fans off until the iDRAC takes them. It first waits for one
 // reading interval. Each later wait is twice as long, up to a minute.
 //
 // Parameters:
 //   - ctx: ends the retries.
 //   - due: the handoff.
-func (f *Fleet) retry(ctx context.Context, due *handoff) {
-	spec := &due.server.spec
+//   - spec: the server whose handoff failed.
+func (f *Fleet) retry(ctx context.Context, due *handoff, spec *Spec) {
 	wait := spec.Control.Interval
 	longest := max(wait, longestWait)
 

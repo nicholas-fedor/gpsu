@@ -230,8 +230,8 @@ The login decides whether gpsu can hand off:
 
 | The server's `privilege` | Login gpsu uses |
 | --- | --- |
-| `administrator` | The server's current one. A corrected username or password is used at the next try. If that login fails, gpsu also tries the one that set the fans. It doesn't have that one after a restart. |
-| `user` or `operator` | The one the server had in active mode. A new password you enter with the lower privilege is never used for it. gpsu doesn't have this login after a restart. Give the server an administrator login until the iDRAC takes the fans. |
+| `administrator` | The server's current one. A corrected username or password is used at the next try. If that login fails, gpsu also tries the last earlier one that worked. It doesn't have that one after a restart. |
+| `user` or `operator` | The last administrator login that worked. A new password you enter with the lower privilege is never used for it. gpsu doesn't have this login after a restart. Give the server an administrator login until the iDRAC takes the fans. |
 
 ## Trials
 

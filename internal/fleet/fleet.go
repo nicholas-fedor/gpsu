@@ -124,13 +124,13 @@ type member struct {
 }
 
 // session is a server's session with its BMC. It remembers whether the server's
-// login worked.
+// login works.
 type session struct {
 	control.Session
 
-	// answered reports that the BMC answered a request. It does so only after a
-	// login.
-	answered atomic.Bool
+	// works reports that the BMC answered a request. It does so only after a login. A
+	// wrong password since then clears it.
+	works atomic.Bool
 }
 
 // worker is work that runs until it ends or is stopped.
@@ -393,7 +393,7 @@ func (f *Fleet) connect(spec *Spec) (*member, error) {
 	named.Session.Address = lanplus.CanonicalAddress(spec.Session.Address)
 
 	added := &member{
-		controller: nil, session: &session{Session: f.cfg.Connect(&named), answered: atomic.Bool{}}, worker: nil,
+		controller: nil, session: &session{Session: f.cfg.Connect(&named), works: atomic.Bool{}}, worker: nil,
 		spec: named,
 	}
 
@@ -545,7 +545,9 @@ func (f *Fleet) stopped(found *member) {
 	address, err := found.spec.Session.Address, found.controller.ReleaseErr()
 	if err == nil {
 		// A controller in passive mode can't tell who has the fans.
-		if !found.spec.Control.Passive {
+		if found.spec.Control.Passive {
+			f.retain(found)
+		} else {
 			f.settle(address)
 		}
 
@@ -579,15 +581,16 @@ func (m *member) administers() bool {
 	return m.spec.Session.Privilege == ipmi.PrivilegeAdministrator
 }
 
-// proven reports whether the server's login worked and can send fan commands.
+// proven reports whether the server's login is known to work for fan commands.
 //
 // Returns:
-//   - bool: false until the iDRAC answered.
+//   - bool: false until the iDRAC answered, and after it refused the password.
 func (m *member) proven() bool {
-	return m.administers() && m.session.answered.Load()
+	return m.administers() && m.session.works.Load()
 }
 
-// Send sends a request and notes an answer.
+// Send sends a request and notes whether the login works. Failures other than a
+// wrong password can pass, such as an iDRAC with no free session. They change nothing.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -598,8 +601,13 @@ func (m *member) proven() bool {
 //   - error: a failed login or exchange.
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	resp, err := s.Session.Send(ctx, req)
-	if err == nil {
-		s.answered.Store(true)
+
+	switch {
+	case err == nil:
+		s.works.Store(true)
+	case errors.Is(err, lanplus.ErrAuthentication):
+		s.works.Store(false)
+	default:
 	}
 
 	return resp, err //nolint:wrapcheck // The session's own error reaches the controller.

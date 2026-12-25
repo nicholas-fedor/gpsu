@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -50,7 +51,7 @@ type session struct {
 	slow time.Duration
 
 	// refused reports a login the BMC refuses.
-	refused bool
+	refused atomic.Bool
 
 	// speedless loses the BMC's answer to each command that sets a speed.
 	speedless bool
@@ -69,7 +70,7 @@ type session struct {
 //   - ipmi.Response: the response.
 //   - error: the fake BMC's error or the refusal.
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
-	if s.refused {
+	if s.refused.Load() {
 		return ipmi.Response{}, lanplus.ErrAuthentication
 	}
 
@@ -255,9 +256,9 @@ func newHarness() *harness {
 	h.fleet = fleet.New(fleet.Config{
 		Connect: func(spec *fleet.Spec) control.Session {
 			link := &session{
-				Server:  h.bmc(spec.Session.Address),
-				refused: spec.Session.Username == mistyped, speedless: spec.Session.Username == speedless,
+				Server: h.bmc(spec.Session.Address), speedless: spec.Session.Username == speedless,
 			}
+			link.refused.Store(spec.Session.Username == mistyped)
 
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -836,6 +837,70 @@ func TestHandoffLoginHalfWay(t *testing.T) {
 				assert.Empty(t, h.fleet.Handoffs())
 				assert.Equal(t, test.newer, len(second.closings()) > tries)
 				assert.Equal(t, !test.newer, len(first.closings()) > 1)
+			})
+		})
+	}
+}
+
+// TestHandoffLoginPassive covers a server in passive mode that leaves while a handoff
+// is due at its iDRAC. It is removed or gets a mistyped login. Its own login hands the
+// fans off when that one worked, even once the iDRAC refuses the login that set them.
+// The login that set them stays when the passive one never worked. It also stays when
+// the passive one's password stopped working.
+func TestHandoffLoginPassive(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		username string
+		removed  bool
+		changed  bool
+	}{
+		"removed": {username: "corrected", removed: true}, "edited": {username: "corrected"},
+		"never worked":     {username: mistyped, removed: true},
+		"password changed": {username: "corrected", removed: true, changed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness()
+				defer run(h)()
+
+				first := strand(t, h, "r730xd")
+				server := passiveSpec(t, "r730xd")
+				server.Session.Username = test.username
+				require.Error(t, h.fleet.Replace(server))
+
+				// The retries run 5 and 15 seconds after the failure. The iDRAC answers
+				// only the reading after 10 seconds.
+				time.Sleep(8 * time.Second)
+				first.Drop(0)
+				time.Sleep(3 * time.Second)
+				synctest.Wait()
+				first.Drop(1 << 20)
+				require.True(t, first.Fans().Manual)
+
+				if test.changed {
+					h.session("r730xd").refused.Store(true)
+				}
+
+				first.refused.Store(!h.session("r730xd").refused.Load())
+
+				time.Sleep(interval)
+				synctest.Wait()
+
+				if test.removed {
+					require.Error(t, h.fleet.Remove("r730xd"))
+				} else {
+					server.Session.Username = mistyped
+					require.Error(t, h.fleet.Replace(server))
+				}
+
+				first.Drop(0)
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				assert.False(t, first.Fans().Manual)
+				assert.Empty(t, h.fleet.Handoffs())
 			})
 		})
 	}

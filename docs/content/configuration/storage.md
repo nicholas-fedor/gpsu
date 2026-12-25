@@ -139,13 +139,20 @@ An earlier gpsu doesn't start on a database that a newer one has upgraded. The b
 
 {{% steps %}}
 
-### Clear failed handoffs
+### Stop gpsu
 
-If a server shows **Handoff failed**, run [`gpsu handoff`](/usage/command-line/) against its iDRAC. The backup doesn't hold these handoffs, so the earlier version doesn't retry them.
+Read the warnings in its log. Each names an iDRAC that hasn't taken its fans back. That includes the iDRAC of a server you moved or removed.
+
+- The warnings at the end cover every handoff gpsu was still trying.
+- A warning at the start covers a handoff gpsu couldn't resume.
+
+### Hand off the fans it named
+
+Run [`gpsu handoff`](/usage/command-line/) against each of those iDRACs. The backup doesn't hold these handoffs, so the earlier version doesn't retry them.
 
 ### Start on an empty database
 
-Stop gpsu. Start the earlier version with a new, empty database and the same backup directory and seal key. Keep the upgraded database until everything works.
+Start the earlier version with a new, empty database and the same backup directory and seal key. Keep the upgraded database until everything works.
 
 ### Restore the backup
 

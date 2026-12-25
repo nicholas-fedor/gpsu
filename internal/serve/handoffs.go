@@ -179,8 +179,9 @@ func (b *handoffBook) run(ctx context.Context) {
 //   - ctx: carries values.
 //
 // Returns:
-//   - func(): writes the handoffs a last time and stops. Call it once every
-//     controller has stopped. It takes at most 5 seconds.
+//   - func(): writes the handoffs a last time and stops. A warning then names each
+//     iDRAC that hasn't taken its fans back. Call it once every controller has
+//     stopped. It takes at most 5 seconds.
 func (b *handoffBook) start(ctx context.Context) func() {
 	ctx = context.WithoutCancel(ctx)
 
@@ -196,6 +197,11 @@ func (b *handoffBook) start(ctx context.Context) func() {
 		cancel()
 		running.Wait()
 		b.write(ctx)
+
+		for _, handoff := range b.due() {
+			b.log.Warn(ctx, "gpsu stopped before an iDRAC took its fans back", keyServer, handoff.Server,
+				keyBMC, handoff.Address)
+		}
 	}
 }
 
