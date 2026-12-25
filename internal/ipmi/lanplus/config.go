@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
@@ -101,6 +102,28 @@ func (c Config) checkCredentials() error {
 	}
 
 	return nil
+}
+
+// CanonicalAddress returns one spelling for every way to write a BMC's address.
+// A hostname's case and the default port don't change which BMC answers.
+//
+// Parameters:
+//   - address: the address, with or without a port.
+//
+// Returns:
+//   - string: the address in lowercase without the default port. An IPv6 zone
+//     keeps its case.
+func CanonicalAddress(address string) string {
+	host, port, err := net.SplitHostPort(address)
+	if err == nil && host != "" && port == strconv.Itoa(DefaultPort) {
+		address = host
+	}
+
+	if strings.Contains(address, "%") {
+		return address
+	}
+
+	return strings.ToLower(address)
 }
 
 // password resolves the password for one login.

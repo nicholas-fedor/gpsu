@@ -396,9 +396,13 @@ func TestInventoryLifecycle(t *testing.T) {
 	assert.InDelta(t, 1, h.fleet.spec("r730xd").Control.Policy.Hysteresis, 0)
 	assert.Equal(t, secret.Secret("calvin"), password(t, h.fleet.spec("r730xd")), "the sealed password stays")
 
+	before := h.fleet.spec("r730xd")
+	changed.Privilege = "user"
+
 	_, err = h.stock.Update(t.Context(), admin, "r730xd", &inventory.Change{Password: "hunter2", Settings: changed})
 	require.NoError(t, err)
 	assert.Equal(t, secret.Secret("hunter2"), password(t, h.fleet.spec("r730xd")))
+	assert.Equal(t, secret.Secret("calvin"), password(t, before), "the earlier login never gets the new password")
 
 	listed, err := h.stock.List(t.Context())
 	require.NoError(t, err)
@@ -427,7 +431,7 @@ func TestInventoryLifecycle(t *testing.T) {
 	assert.Equal(t, []string{
 		"server-add: Added at r730xd.example on the quiet template",
 		"server-change: Changed hysteresis, passive",
-		"server-change: Changed password",
+		"server-change: Changed password, privilege",
 		"server-remove: Removed",
 	}, details)
 }

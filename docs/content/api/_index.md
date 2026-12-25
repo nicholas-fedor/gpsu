@@ -31,7 +31,7 @@ Paths are relative to `/api/v1`.
 | `/servers/{name}/history` | A server's readings over a time range. The default range is the last hour. | Anyone signed in |
 | `/servers/{name}/series` | The series a server can chart | Anyone signed in |
 | `/readings?series=1,2&from=…&to=…&points=300` | Readings for the series you name | Anyone signed in |
-| `/events` | The live event stream | Anyone signed in |
+| `/events` | The live event stream. Each reading is an event named `sample`. The latest one can come again when the server's `handoffDue` changes. | Anyone signed in |
 | `/dashboards` | The dashboards the caller may see | Anyone signed in |
 | `/users` | Every user | Admins |
 | `/users/{subject}` | One user. `me` stands for the caller. | That user and admins |

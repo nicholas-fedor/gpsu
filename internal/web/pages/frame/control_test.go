@@ -22,11 +22,21 @@ var errRefused = errors.New("refused")
 // TestControl covers how the sidebar and the fan control widget say who
 // controls the fans in every state. After a failed command they name what the
 // fans were last set to. They never say that the command took effect. It also
-// covers how urgently each state needs an admin.
+// covers how urgently each state needs an admin. A passive server whose handoff
+// is due needs one at once.
 func TestControl(t *testing.T) {
 	t.Parallel()
 
 	expires := time.Date(2026, time.October, 21, 14, 30, 0, 0, time.Local)
+
+	due := testFrame(t, nil)
+	due.deps.Live = live.New([]live.Server{{Name: "r730xd"}}, func(string) bool { return true })
+
+	assert.Equal(t, Control{
+		Short: "failed", Label: "Handoff failed", Kind: live.ControllerHandoffDue, Tone: ui.ToneCritical,
+		Attention: ui.ToneCritical, Detail: "The iDRAC hasn't taken the fans back. They may still run at the last " +
+			"speed gpsu set. gpsu keeps trying.",
+	}, due.Control("r730xd"))
 
 	for name, test := range map[string]struct {
 		sample    *control.Sample
@@ -98,7 +108,7 @@ func TestControl(t *testing.T) {
 		overrides := mocks.NewMockOverrides(t)
 		overrides.EXPECT().Get("r730xd").Return(test.override)
 
-		hub := live.New([]live.Server{{Name: "r730xd"}})
+		hub := live.New([]live.Server{{Name: "r730xd"}}, func(string) bool { return false })
 		if test.sample != nil {
 			hub.Record("r730xd", test.sample)
 		}

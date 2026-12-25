@@ -230,6 +230,11 @@ type Controller struct {
 
 	// unread reports that the last tick failed to read the sensors.
 	unread bool
+
+	// sentSpeed reports that a fan speed was sent since the iDRAC last took the
+	// fans. The iDRAC may not have confirmed it. One that rejected the command
+	// doesn't count.
+	sentSpeed bool
 }
 
 // Log keys.
@@ -256,7 +261,7 @@ const (
 	keyUnavail = "unavailable"
 )
 
-// releaseTimeout bounds the handoff sent when the controller stops.
+// releaseTimeout bounds a handoff and closing the session after it.
 const releaseTimeout = 10 * time.Second
 
 // Controller errors.
@@ -286,7 +291,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
-		pcieDone: false, pcieWarned: false, unread: false, pcie: atomic.Pointer[bool]{},
+		pcieDone: false, pcieWarned: false, unread: false, sentSpeed: false, pcie: atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		expected: atomic.Pointer[forecast.Forecast]{},
@@ -375,12 +380,34 @@ func (c *Controller) Override() *Override {
 	return &copied
 }
 
-// ReleaseErr returns the failure to hand fan control back when the controller
-// stopped. Read it once Run has returned. The fans then stay at the last
-// speed set until something hands them back.
+// Release hands the fans to the iDRAC and closes the session. It waits at most
+// 10 seconds for the iDRAC to take them. [Controller.Run] does so itself when it
+// stops. Never call Release while a controller in active mode runs. One in
+// passive mode opens a new session for its next request.
+//
+// Parameters:
+//   - ctx: cancellation. The session closes even after it ends.
 //
 // Returns:
-//   - error: the failure, or nil when control went back or was never taken.
+//   - error: the failure. The fans then stay as they were.
+func (c *Controller) Release(ctx context.Context) error {
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+	defer c.closeSession(closeCtx)
+
+	releaseCtx, cancelRelease := context.WithTimeout(ctx, releaseTimeout)
+	defer cancelRelease()
+
+	return c.send(releaseCtx, Command{Reason: "", Mode: ModeAuto, Percent: 0, Send: true})
+}
+
+// ReleaseErr returns the failure to hand fan control back when the controller
+// stopped. Read it once Run has returned. The iDRAC may have had the fans
+// already. [Controller.SentSpeed] tells whether this controller set them since.
+//
+// Returns:
+//   - error: the failure, or nil when the iDRAC took the fans. It is always nil in
+//     passive mode.
 func (c *Controller) ReleaseErr() error {
 	return c.released
 }
@@ -395,7 +422,7 @@ func (c *Controller) Run(ctx context.Context) {
 	defer func() {
 		recovered := recover()
 
-		c.release(ctx)
+		c.stop(ctx)
 
 		if recovered != nil {
 			panic(recovered)
@@ -414,6 +441,17 @@ func (c *Controller) Run(ctx context.Context) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// SentSpeed reports whether the controller sent a fan speed since the iDRAC last
+// took the fans from it. The iDRAC may not have confirmed the speed. Read it once
+// Run has returned.
+//
+// Returns:
+//   - bool: false for a controller that never took the fans. That includes one
+//     whose iDRAC rejected every try.
+func (c *Controller) SentSpeed() bool {
+	return c.sentSpeed
 }
 
 // SetCurve replaces the curve. The new curve takes effect at the next tick.
@@ -610,6 +648,17 @@ func (c *Controller) activeOverride(ctx context.Context, now time.Time) (active,
 	return nil, override
 }
 
+// closeSession closes the session with the BMC. A failure is logged.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+func (c *Controller) closeSession(ctx context.Context) {
+	err := c.session.Close(ctx)
+	if err != nil {
+		c.log.Warn(ctx, "Closing the session failed", keyServer, c.cfg.Name, keyError, err)
+	}
+}
+
 // debugTick records what a tick read and decided. The record helps diagnose
 // the control loop. Each reading is keyed by its sensor's name and number.
 // Sensors can share a name. It holds no secret. The governed percent beside
@@ -726,32 +775,6 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 	return nil
 }
 
-// release gives fan control back to the iDRAC unless in passive mode. It then
-// closes the session. It runs with its own deadline. By then ctx has usually
-// ended.
-//
-// Parameters:
-//   - ctx: the loop's context. Its values are kept.
-func (c *Controller) release(ctx context.Context) {
-	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
-	defer cancel()
-
-	if !c.cfg.Passive {
-		err := dell.SetAuto(releaseCtx, c.session)
-		if err != nil {
-			c.released = err
-			c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, err)
-		} else {
-			c.log.Info(ctx, "Fan control handed back on stop", keyServer, c.cfg.Name)
-		}
-	}
-
-	err := c.session.Close(releaseCtx)
-	if err != nil {
-		c.log.Warn(ctx, "Closing the session failed", keyServer, c.cfg.Name, keyError, err)
-	}
-}
-
 // send gives fan control to the iDRAC or takes it and sets the speed.
 // Taking control is sent with every speed. That way a BMC that reset is taken
 // over again.
@@ -769,10 +792,16 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 			return fmt.Errorf("set auto mode: %w", err)
 		}
 
+		c.sentSpeed = false
+
 		return nil
 	}
 
 	err := dell.SetManual(ctx, c.session)
+
+	// An iDRAC that rejects manual mode still runs the fans itself.
+	c.sentSpeed = c.sentSpeed || !dell.Rejected(err)
+
 	if err != nil {
 		return fmt.Errorf("set manual mode: %w", err)
 	}
@@ -783,6 +812,36 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 	}
 
 	return nil
+}
+
+// stop gives fan control back to the iDRAC unless in passive mode. It then
+// closes the session. A failure is no warning when the controller's last command
+// already gave the iDRAC the fans.
+//
+// Parameters:
+//   - ctx: the loop's context. It has usually ended. Its values are kept.
+func (c *Controller) stop(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx)
+
+	if c.cfg.Passive {
+		closeCtx, cancel := context.WithTimeout(ctx, releaseTimeout)
+		defer cancel()
+
+		c.closeSession(closeCtx)
+
+		return
+	}
+
+	c.released = c.Release(ctx)
+
+	switch {
+	case c.released == nil:
+		c.log.Info(ctx, "Fan control handed back on stop", keyServer, c.cfg.Name)
+	case c.governor.Mode() == ModeAuto && !c.governor.Unsettled():
+		c.log.Info(ctx, "The iDRAC already had the fans on stop", keyServer, c.cfg.Name, keyError, c.released)
+	default:
+		c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, c.released)
+	}
 }
 
 // sensorKey names a sensor by its name and number such as "Temp #14".

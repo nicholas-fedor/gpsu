@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
 
@@ -187,27 +188,33 @@ func handedOff(server string, state *serverState, sample *control.Sample) notice
 }
 
 // leftStuck describes a server gpsu stopped controlling without a handoff to
-// its iDRAC.
+// its iDRAC. The speed is known only for a server gpsu controlled until it
+// stopped. A restart doesn't help with an iDRAC the server doesn't use now. The
+// message then gives its address.
 //
 // Parameters:
-//   - server: the server's name.
-//   - state: what the watch remembers of it.
-//   - err: the failed handoff.
+//   - due: the handoff that failed.
+//   - state: what the watch remembers of the server, or nil for a removed one.
 //
 // Returns:
 //   - notice: the notice.
-func leftStuck(server string, state *serverState, err error) notice {
-	title, risk := server+"'s fans may be stuck", maybeFixed
-	if state.mode == control.ModeManual {
-		title, risk = server+"'s fans are stuck at "+percent(state.percent), lastSet(state.percent)
+func leftStuck(due *fleet.HandoffError, state *serverState) notice {
+	idrac, next := "its iDRAC", "Start gpsu again or run \"gpsu handoff\"."
+	title, risk := due.Server+"'s fans may be stuck", maybeFixed
+
+	switch {
+	case !due.InUse():
+		idrac, next = "the iDRAC at "+due.Address, "Run \"gpsu handoff\" against it."
+	case state != nil && !state.passive && state.mode == control.ModeManual:
+		title, risk = due.Server+"'s fans are stuck at "+percent(state.percent), lastSet(state.percent)
+	default:
 	}
 
-	problem, _ := bmcProblem(err)
+	problem, _ := bmcProblem(due.Err)
 
 	return notice{
 		title: title, severity: SeverityCritical,
-		message: sentences("gpsu stopped before it could hand off "+server+" to its iDRAC.", problem, risk,
-			"Start gpsu again or run \"gpsu handoff\"."),
+		message: sentences("gpsu stopped before it could hand off "+due.Server+" to "+idrac+".", problem, risk, next),
 	}
 }
 

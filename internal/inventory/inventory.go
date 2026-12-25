@@ -107,7 +107,7 @@ type Fleet interface {
 	// Returns:
 	//   - error: a server the fleet does not have or refuses.
 	//     A [*fleet.HandoffError] says that the new controller runs, but the
-	//     old one couldn't hand its fans back.
+	//     old iDRAC hasn't taken its fans back.
 	Replace(spec *fleet.Spec) error
 
 	// Remove stops a server's controller. It hands the fans back first.
@@ -520,7 +520,7 @@ func (s *Service) spec(row *store.Server) (*fleet.Spec, error) {
 		return nil, err
 	}
 
-	credential, err := s.credential(&server.Settings, row.Name)
+	credential, err := s.credential(&server.Settings, row)
 	if err != nil {
 		return nil, err
 	}

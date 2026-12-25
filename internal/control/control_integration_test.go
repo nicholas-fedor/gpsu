@@ -34,22 +34,25 @@ type session struct {
 
 	// refuse makes every fan command fail while the sensors still read.
 	refuse bool
+
+	// silent drops every fan command while the sensors still read.
+	silent bool
 }
 
 // Close records that the controller closed its session.
 //
 // Parameters:
-//   - ctx: unused.
+//   - ctx: cancellation.
 //
 // Returns:
-//   - error: always nil.
-func (s *session) Close(context.Context) error {
-	s.closed = true
+//   - error: the reason ctx ended, or nil.
+func (s *session) Close(ctx context.Context) error {
+	s.closed = ctx.Err() == nil
 
-	return nil
+	return ctx.Err()
 }
 
-// Send answers a request, or refuses a fan command on demand.
+// Send answers a request. It refuses or drops a fan command on demand.
 //
 // Parameters:
 //   - ctx: cancellation for the request.
@@ -61,6 +64,10 @@ func (s *session) Close(context.Context) error {
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	if s.refuse && req.NetFn == ipmi.NetFnOEM {
 		return ipmi.Response{Code: ipmi.CompletionInvalidCommand}, nil
+	}
+
+	if s.silent && req.NetFn == ipmi.NetFnOEM {
+		return ipmi.Response{}, fakebmc.ErrDropped
 	}
 
 	return s.Server.Send(ctx, req)
@@ -801,6 +808,82 @@ func TestRunReleaseFails(t *testing.T) {
 		require.ErrorIs(t, controller.ReleaseErr(), fakebmc.ErrDropped)
 		assert.True(t, link.Fans().Manual, "the fans stay where they were")
 	})
+}
+
+// TestRunReleaseAfterHandoff covers a BMC that stops answering once the iDRAC
+// has the fans. The handback on stop fails. The controller says whether it set a
+// speed since the handoff. One that the BMC didn't confirm counts. One that the
+// BMC rejected doesn't.
+func TestRunReleaseAfterHandoff(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		handedOff, retaken, rejected bool
+	}{
+		"never reached": {}, "handed off": {handedOff: true},
+		"taken again": {handedOff: true, retaken: true},
+		"rejected":    {handedOff: true, retaken: true, rejected: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+				if test.handedOff {
+					require.NoError(t, controller.Tick(t.Context()).SendErr)
+					require.True(t, controller.SentSpeed())
+					require.NoError(t, controller.SetOverride(&control.Override{
+						Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
+					}))
+					require.NoError(t, controller.Tick(t.Context()).SendErr)
+				}
+
+				if test.retaken {
+					time.Sleep(testLimits.HandoffHold)
+
+					link.refuse, link.silent = test.rejected, !test.rejected
+
+					require.NoError(t, controller.SetOverride(nil))
+					require.Error(t, controller.Tick(t.Context()).SendErr)
+				}
+
+				link.Drop(1 << 20)
+
+				link.refuse, link.silent = false, false
+				stopped, cancel := context.WithCancel(t.Context())
+				cancel()
+				controller.Run(stopped)
+
+				require.ErrorIs(t, controller.ReleaseErr(), fakebmc.ErrDropped)
+				assert.Equal(t, test.retaken && !test.rejected, controller.SentSpeed())
+				assert.True(t, link.closed)
+			})
+		})
+	}
+}
+
+// TestRelease covers handing the fans back again after a try that failed. Each
+// try closes the session, even once its context has ended.
+func TestRelease(t *testing.T) {
+	t.Parallel()
+
+	controller, link, _ := newController(t, fakebmc.Config{}, false)
+	controller.Tick(t.Context())
+	require.True(t, link.Fans().Manual)
+
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	link.Drop(1)
+	require.ErrorIs(t, controller.Release(ended), fakebmc.ErrDropped)
+	assert.True(t, link.closed)
+	assert.True(t, link.Fans().Manual)
+
+	link.closed = false
+	require.NoError(t, controller.Release(t.Context()))
+	assert.True(t, link.closed)
+	assert.False(t, link.Fans().Manual)
 }
 
 // levelLog keeps the messages of information and warning records.

@@ -4,6 +4,7 @@
 package fleet
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,7 +52,7 @@ var filters = []ui.Tab[*frame.Server]{
 	}},
 	{Key: "curve", Label: "Curve", Match: kindIs(live.ControllerCurve)},
 	{Key: "override", Label: "Override", Match: kindIs(live.ControllerOverride)},
-	{Key: "passive", Label: "Passive", Match: kindIs(live.ControllerPassive)},
+	{Key: "passive", Label: "Passive", Match: kindIs(live.ControllerPassive, live.ControllerHandoffDue)},
 }
 
 // New returns the page.
@@ -268,16 +269,16 @@ func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
 	return kinds, attending
 }
 
-// kindIs returns a match for servers whose fans one kind of fan control runs.
-// It never matches a stopped server.
+// kindIs returns a match for servers whose fans one of some kinds of fan
+// control runs. It never matches a stopped server.
 //
 // Parameters:
-//   - kind: the kind.
+//   - kinds: the kinds.
 //
 // Returns:
 //   - func(*frame.Server) bool: true for such a server.
-func kindIs(kind live.Controller) func(*frame.Server) bool {
-	return func(server *frame.Server) bool { return server.Control.Kind == kind }
+func kindIs(kinds ...live.Controller) func(*frame.Server) bool {
+	return func(server *frame.Server) bool { return slices.Contains(kinds, server.Control.Kind) }
 }
 
 // temperaturesOf returns the hottest CPU and the inlet in the viewer's unit.

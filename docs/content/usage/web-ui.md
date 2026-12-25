@@ -40,6 +40,7 @@ Every page shows who controls each server's fans with one of these labels:
 | **iDRAC auto** | gpsu handed off the fans to the iDRAC. The label's detail says why. |
 | **Override** | The fans follow an [override](/usage/overrides/) a user set. The label shows **iDRAC auto** or the fixed speed the user set. The fans can run faster while they slow down to it. |
 | **Passive** | gpsu records fan speeds but doesn't change them. |
+| **Handoff failed** | The server is in passive mode, but its iDRAC hasn't taken the fans back. They may still run at the last speed gpsu set. [gpsu keeps trying](/configuration/servers/#if-the-idrac-doesnt-take-the-fans). |
 | **Command failed** | The last fan command failed. The label's detail says what the fans were last set to. |
 | **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. If that handoff failed too, the label's detail says so. |
 | **Waiting** | gpsu has no reading yet. |
@@ -54,7 +55,7 @@ The browser tab's icon shows whether any server needs attention. It counts the s
 | --- | --- |
 | The gpsu mark alone | No server needs attention. |
 | A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans for safety. |
-| A square in the top right corner, in the critical color | A server is stopped or has no readings. The square also shows when a fan command failed or the fans run at their maximum. |
+| A square in the top right corner, in the critical color | A server is stopped or has no readings. The square also shows when a fan command or a handoff failed, or the fans run at their maximum. |
 
 - The square wins when both apply.
 - The icon follows the browser's light or dark mode.
@@ -79,7 +80,7 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 - The search box matches a server's name.
 - A server whose fan control didn't start shows **Stopped** with the reason. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
 - The tabs above the list show one kind of fan control.
-- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Maximum**, and **iDRAC auto** for safety. After an override to iDRAC auto, a server counts only if it stays too warm for gpsu to take the fans back.
+- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Handoff failed**, **Maximum**, and **iDRAC auto** for safety. After an override to iDRAC auto, a server counts only if it stays too warm for gpsu to take the fans back.
 - Each tab counts the servers that match the search.
 - The list and the counts follow each new reading. A server joins or leaves the open tab when its state changes.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.

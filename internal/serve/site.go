@@ -105,7 +105,7 @@ func (s *Service) openSite(
 		return nil, fmt.Errorf("listen for the API on %s: %w", cfg.API.Listen, err)
 	}
 
-	hub := live.New(nil)
+	hub := live.New(nil, held.running.HandoffDue)
 	roles := access.New(access.Config{Store: past.store, Now: s.now, Log: s.log})
 	choices := defaults.New(defaults.Config{
 		Store: past.store, Now: s.now, Log: s.log,

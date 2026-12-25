@@ -70,7 +70,7 @@ func serve(t *testing.T, preferences *users.Preferences, target string) (int, st
 	).Maybe()
 
 	shared := New(Deps{
-		Users: people, Overrides: overrides, Themes: themes, Live: live.New([]live.Server{{Name: "r730xd"}}),
+		Users: people, Overrides: overrides, Themes: themes, Live: live.New([]live.Server{{Name: "r730xd"}}, func(string) bool { return false }),
 		Configs: control.Configs{"r730xd": {Name: "r730xd"}},
 	})
 	caller := users.Caller{

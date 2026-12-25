@@ -22,12 +22,14 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/learn"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
 	"github.com/nicholas-fedor/gpsu/internal/revisions"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/status"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/version"
+	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // Daemon runs the controllers and the metrics listener until the context ends.
@@ -86,6 +88,9 @@ type serverState struct {
 
 	// book keeps the overrides and applies them to the controllers.
 	book *overrideBook
+
+	// handoffs keeps the handoffs that are due over a restart.
+	handoffs *handoffBook
 
 	// chosen runs each server's chosen curve.
 	chosen *revisions.Service
@@ -247,26 +252,29 @@ func (s *Service) beforeUpgrade(cfg *config.Serve) store.BeforeMigrate {
 }
 
 // fleetOf gives the roster the fleet that runs every server's controller.
-// The roster then answers before the first server joins. Each server's
-// session is measured. Each controller's samples
-// reach the recorders and the server's metrics. A panic stops the daemon.
+// The roster then answers before the first server joins. Each server's session
+// is measured. Each controller's samples reach the recorders and the server's
+// metrics. A panic stops the daemon.
 //
 // Parameters:
 //   - ctx: carries values for logging a panic.
 //   - stop: stops the daemon with a cause.
 //   - registry: holds the metrics.
-//   - servers: the roster that gets the fleet.
-//   - observer: keeps what is held for each server in step.
+//   - held: what is kept for each server. Its roster gets the fleet.
+//   - hub: the live state of the API, or nil without an API.
+//   - watch: reports servers that stop ticking, or is nil without
+//     notifications.
 //   - record: the other recorders.
 func (s *Service) fleetOf(
-	ctx context.Context, stop context.CancelCauseFunc, registry *prometheus.Registry, servers *roster,
-	observer *members, record recorders,
+	ctx context.Context, stop context.CancelCauseFunc, registry *prometheus.Registry, held *serverState,
+	hub *live.Hub, watch *notify.Watch, record recorders,
 ) {
 	meters, ipmi := metrics.New(registry), metrics.NewInstruments(registry)
+	observer := &members{
+		serverState: held, ctx: ctx, log: s.log, now: s.now, watch: watch, meters: meters, ipmi: ipmi, hub: hub,
+	}
 
-	observer.meters, observer.ipmi = meters, ipmi
-
-	servers.fleet = fleet.New(fleet.Config{
+	held.running.fleet = fleet.New(fleet.Config{
 		Connect: func(spec *fleet.Spec) control.Session {
 			return ipmi.Instrument(spec.Control.Name, s.dial(spec.Session))
 		},
@@ -279,7 +287,7 @@ func (s *Service) fleetOf(
 }
 
 // runAll runs the fleet, the daily backup, daily learning, and the hourly
-// forecasts.
+// forecasts. It returns once ctx has ended and every one has stopped.
 //
 // Parameters:
 //   - ctx: ends them.
@@ -289,13 +297,10 @@ func (s *Service) fleetOf(
 //   - learner: proposes curves for the servers that learn.
 //   - forecasts: find the load each anticipating server expects.
 //   - notifications: hear of a scheduled backup that failed.
-//
-// Returns:
-//   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
 	ctx context.Context, servers *fleet.Fleet, cfg *config.Serve, past *history, learner *learn.Learner,
 	forecasts *forecast.Service, notifications alerts,
-) *sync.WaitGroup {
+) {
 	var running sync.WaitGroup
 
 	running.Go(func() { learner.Run(ctx, time.Local) })
@@ -307,8 +312,7 @@ func (s *Service) runAll(
 	})
 
 	running.Go(func() { backups.Run(ctx, time.Local) })
-
-	return &running
+	running.Wait()
 }
 
 // runDaemon runs the daemon once its secrets are read. It opens the database,
@@ -354,20 +358,21 @@ func (s *Service) runDaemon(
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	s.fleetOf(ctx, cancel, registry, held.running, &members{
-		ctx: ctx, log: s.log, now: s.now, tracker: held.tracker, watch: notifications.watch, meters: nil, ipmi: nil,
-		hub: site.live(), chosen: held.chosen, book: held.book, forecasts: held.forecasts,
-	}, site.recorders(recorders{held.tracker, past.writer, notifications.watch}))
+	s.fleetOf(ctx, cancel, registry, held, site.live(), notifications.watch,
+		site.recorders(recorders{held.tracker, past.writer, notifications.watch}))
 
-	err = held.stock.Load(ctx)
+	err = held.load(ctx)
 	if err != nil {
-		return err //nolint:wrapcheck // The inventory's error names the inventory.
+		return err
 	}
 
 	bound, err := s.openListeners(ctx, cfg)
 	if err != nil {
 		return err
 	}
+
+	stopHandoffs := held.handoffs.start(ctx)
+	defer stopHandoffs()
 
 	past.start(ctx, len(held.running.Names()))
 	notifications.watch.Started(s.now())
@@ -377,10 +382,7 @@ func (s *Service) runDaemon(
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(held.running.Names()))
 
-	running := s.runAll(runCtx, held.running.fleet, cfg, past, held.learner, held.forecasts, notifications)
-
-	<-runCtx.Done()
-	running.Wait()
+	s.runAll(runCtx, held.running.fleet, cfg, past, held.learner, held.forecasts, notifications)
 	stopListeners()
 	notifications.watch.Stopped(held.running.fleet.Released(), s.now())
 
@@ -410,9 +412,10 @@ func (s *Service) serversOf(
 			Store: past.store, Fleet: running, Keys: keys, Secrets: secrets, Log: s.log, Now: s.now,
 			Passive: cfg.Passive,
 		}),
-		book:    &overrideBook{store: past.store, now: s.now, servers: running},
-		chosen:  chosen,
-		tracker: status.NewTracker(s.now),
+		book:     &overrideBook{store: past.store, now: s.now, servers: running},
+		handoffs: newHandoffBook(past.store, s.log, running),
+		chosen:   chosen,
+		tracker:  status.NewTracker(s.now),
 		learner: learn.New(learn.Config{
 			Ticks: past.store, Curves: chosen, Log: s.log, Now: s.now, Servers: running, Store: past.store,
 		}),
@@ -432,6 +435,24 @@ func (r recorders) Record(server string, sample *control.Sample) {
 	for _, recorder := range r {
 		recorder.Record(server, sample)
 	}
+}
+
+// load adds the stored servers to the fleet and reads the handoffs left from the
+// last run. gpsu doesn't start without either. Fans could otherwise stay at a
+// speed without anyone knowing.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - error: a failed query.
+func (h *serverState) load(ctx context.Context) error {
+	err := h.stock.Load(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // The inventory's error names the inventory.
+	}
+
+	return h.handoffs.load(ctx)
 }
 
 // newRegistry returns a metrics registry with the Go runtime and process

@@ -15,17 +15,21 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// sealedPassword reads a server's sealed password from the store at each
-// login. A password changed in gpsu therefore reaches the next login.
+// sealedPassword opens a server's sealed password at each login. It stays the one
+// the login was made with. A changed server gets a new login. The earlier one may
+// still have to hand the fans back. It never uses a password entered for the new one.
 type sealedPassword struct {
-	// store keeps the server.
-	store Store
-
 	// keys open the password.
 	keys *seal.Keyring
 
-	// name is the server's name.
-	name string
+	// server is the server's name.
+	server string
+
+	// keyID is the key that sealed the password.
+	keyID string
+
+	// sealed is the sealed password.
+	sealed []byte
 }
 
 // sealPrefix starts the label each sealed password is bound to. The label
@@ -35,21 +39,13 @@ const sealPrefix = "server:"
 
 var _ lanplus.Credential = sealedPassword{}
 
-// Resolve reads and opens the password.
-//
-// Parameters:
-//   - ctx: cancellation.
+// Resolve opens the password.
 //
 // Returns:
 //   - secret.Secret: the password.
-//   - error: a failed query, or a password its key cannot open.
-func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
-	row, err := p.store.Server(ctx, p.name)
-	if err != nil {
-		return "", fmt.Errorf("inventory: read the password: %w", err)
-	}
-
-	password, err := p.keys.Open(row.KeyID, row.SealedPassword, sealPrefix+p.name)
+//   - error: a password its key cannot open.
+func (p sealedPassword) Resolve(context.Context) (secret.Secret, error) {
+	password, err := p.keys.Open(p.keyID, p.sealed, sealPrefix+p.server)
 	if err != nil {
 		return "", fmt.Errorf("inventory: open the password: %w", err)
 	}
@@ -61,14 +57,14 @@ func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
 //
 // Parameters:
 //   - settings: the server's settings.
-//   - name: the server's name.
+//   - row: the stored server.
 //
 // Returns:
 //   - lanplus.Credential: the credential.
 //   - error: [ErrPassword] when gpsu cannot reach the password.
 //
-//nolint:ireturn // The password comes from Vault or from the store.
-func (s *Service) credential(settings *config.Server, name string) (lanplus.Credential, error) {
+//nolint:ireturn // The password comes from Vault or from the stored server.
+func (s *Service) credential(settings *config.Server, row *store.Server) (lanplus.Credential, error) {
 	if settings.PasswordVault != nil {
 		if s.cfg.Secrets == nil {
 			return nil, refusal.Newf(ErrPassword, "%w", errNoVault)
@@ -81,7 +77,7 @@ func (s *Service) credential(settings *config.Server, name string) (lanplus.Cred
 		return nil, refusal.Newf(ErrPassword, "%w", errNoSealKey)
 	}
 
-	return sealedPassword{store: s.cfg.Store, keys: s.cfg.Keys, name: name}, nil
+	return sealedPassword{keys: s.cfg.Keys, server: row.Name, keyID: row.KeyID, sealed: row.SealedPassword}, nil
 }
 
 // passwordOf decides where a server's password lives. A password in Vault

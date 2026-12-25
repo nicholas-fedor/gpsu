@@ -85,6 +85,18 @@ type Fan struct {
 	RPM float64 `json:"rpm"`
 }
 
+// lastPercent returns the fan speed gpsu last set.
+//
+// Returns:
+//   - float64: the speed, or 0 while gpsu doesn't control the fans.
+func (s *Sample) lastPercent() float64 {
+	if s.CommandPercent == nil {
+		return 0
+	}
+
+	return float64(*s.CommandPercent)
+}
+
 // AverageRPM returns the fans' average speed.
 //
 // Parameters:

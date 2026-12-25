@@ -118,7 +118,7 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 
 	s.stopped(name)
 
-	failure, failed := handoffFailure(released)
+	failure, next, failed := handoffFailure(released)
 	if !failed {
 		s.audit(ctx, actor, ActionRemove, name, "Removed")
 
@@ -127,7 +127,7 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 
 	s.audit(ctx, actor, ActionRemove, name, "Removed, but "+failure)
 
-	return refusal.Wrap(ErrNotHandedBack, failure+". Run gpsu handoff against it", released)
+	return refusal.Wrap(ErrNotHandedBack, failure+". "+next, released)
 }
 
 // Forget makes the fleet run what the store holds. A restore that replaces
@@ -265,7 +265,7 @@ func (s *Service) apply(
 	}
 
 	detail := "Changed " + strings.Join(changed(existing, row, password), ", ")
-	if failure, failed := handoffFailure(err); failed {
+	if failure, _, failed := handoffFailure(err); failed {
 		detail += ", but " + failure
 	}
 
@@ -317,9 +317,8 @@ func (s *Service) restart(row *store.Server) error {
 	s.noteStart(row, nil)
 
 	err = s.cfg.Fleet.Replace(spec)
-	if failure, failed := handoffFailure(err); failed {
-		return refusal.Wrap(ErrNotHandedBack, "the settings were saved, but "+failure+" before the change. "+
-			"Run gpsu handoff against it if gpsu doesn't control its fans now", err)
+	if failure, next, failed := handoffFailure(err); failed {
+		return refusal.Wrap(ErrNotHandedBack, "the settings were saved, but "+failure+". "+next, err)
 	}
 
 	if err != nil {
@@ -419,16 +418,25 @@ func changed(before, after *store.Server, password secret.Secret) []string {
 //   - err: the change's or removal's failure, or nil.
 //
 // Returns:
-//   - string: the clause such as "the iDRAC at idrac.example didn't take its
+//   - failure: the clause such as "the iDRAC at idrac.example didn't take its
 //     fans back".
-//   - bool: false for any other outcome.
-func handoffFailure(err error) (string, bool) {
-	failed, ok := errors.AsType[*fleet.HandoffError](err)
+//   - next: what gpsu does about it. gpsu has no login after a restart for an
+//     iDRAC that its server doesn't use now.
+//   - failed: false for any other outcome.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func handoffFailure(err error) (failure, next string, failed bool) {
+	due, ok := errors.AsType[*fleet.HandoffError](err)
 	if !ok {
-		return "", false
+		return "", "", false
 	}
 
-	return "the iDRAC at " + failed.Address + " didn't take its fans back", true
+	next = "gpsu keeps trying until it does"
+	if !due.InUse() {
+		next += " or gpsu stops. You can also run gpsu handoff against it. Use its new address if it has one"
+	}
+
+	return "the iDRAC at " + due.Address + " didn't take its fans back", next, true
 }
 
 // fields reads stored settings as a map for comparing.

@@ -48,6 +48,46 @@ func (_m *MockObserver) EXPECT() *MockObserver_Expecter {
 	return &MockObserver_Expecter{mock: &_m.Mock}
 }
 
+// HandoffChanged provides a mock function for the type MockObserver
+func (_mock *MockObserver) HandoffChanged(servers []string) {
+	_mock.Called(servers)
+	return
+}
+
+// MockObserver_HandoffChanged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HandoffChanged'
+type MockObserver_HandoffChanged_Call struct {
+	*mock.Call
+}
+
+// HandoffChanged is a helper method to define mock.On call
+//   - servers []string
+func (_e *MockObserver_Expecter) HandoffChanged(servers any) *MockObserver_HandoffChanged_Call {
+	return &MockObserver_HandoffChanged_Call{Call: _e.mock.On("HandoffChanged", servers)}
+}
+
+func (_c *MockObserver_HandoffChanged_Call) Run(run func(servers []string)) *MockObserver_HandoffChanged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 []string
+		if args[0] != nil {
+			arg0 = args[0].([]string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockObserver_HandoffChanged_Call) Return() *MockObserver_HandoffChanged_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockObserver_HandoffChanged_Call) RunAndReturn(run func(servers []string)) *MockObserver_HandoffChanged_Call {
+	_c.Run(run)
+	return _c
+}
+
 // Joined provides a mock function for the type MockObserver
 func (_mock *MockObserver) Joined(spec *fleet.Spec) {
 	_mock.Called(spec)

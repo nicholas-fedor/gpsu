@@ -71,6 +71,7 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 
 - Fans are stuck when the iDRAC doesn't confirm gpsu's command. The alert gives the last speed it confirmed, if there is one. The fans most likely still run at that speed.
 - Once stuck fans take the command, gpsu says how long they were stuck and what runs them now.
+- When gpsu stops, it also reports each iDRAC that still [hasn't taken the fans](/configuration/servers/#if-the-idrac-doesnt-take-the-fans). That includes the iDRAC of a server you moved or removed.
 - In passive mode, temperature alerts are warnings. They say what gpsu would have done.
 - When a temperature alert clears, gpsu says how long the fans ran at their maximum, ran on iDRAC auto, or were stuck. It also says what runs them now.
 - A single sensor failure that clears at the next reading sends nothing.

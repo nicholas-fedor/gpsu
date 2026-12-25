@@ -126,7 +126,7 @@ func newApp(t *testing.T, public string, proxies []string, setup authn.Owner) (*
 			Access: roles, Store: database, Now: time.Now, Log: log,
 			Limits: signin.New(signin.Config{Store: database, Log: log, Now: nil}),
 		}),
-		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil), Configs: control.Configs{}, PublicURL: publicURL,
+		Sessions: store.NewSessions(database), Log: log, Live: live.New(nil, nil), Configs: control.Configs{}, PublicURL: publicURL,
 		TrustedProxies: proxies, Themes: theme.New(theme.Config{Store: database, Log: log, Now: time.Now}),
 	}), log
 }

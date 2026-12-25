@@ -73,7 +73,7 @@ func Write(w io.Writer, report Report) error {
 // Returns:
 //   - string: who controls them.
 func controlOf(server *rest.ServerStatus) string {
-	state := live.ControlOf(server.Latest, server.Override)
+	state := live.ControlOf(server.Server, server.Latest, server.Override)
 	percent := strconv.FormatFloat(state.Percent, 'f', 0, 64) + "%"
 
 	switch state.Controller {
@@ -81,16 +81,14 @@ func controlOf(server *rest.ServerStatus) string {
 		return unreadOf(&state, percent)
 	case live.ControllerFailed:
 		return "command failed" + lastOf(&state, percent)
+	case live.ControllerHandoffDue:
+		return "passive, handoff failed"
 	case live.ControllerPassive:
 		return "passive"
 	case live.ControllerOverride:
 		return overrideOf(&state, percent)
 	case live.ControllerIDRAC:
-		if state.Reason != "" {
-			return "iDRAC, " + string(state.Reason)
-		}
-
-		return "iDRAC"
+		return handedOff(state.Reason)
 	case live.ControllerCurve:
 		return "curve " + percent
 	case live.ControllerMaximum:
@@ -98,6 +96,21 @@ func controlOf(server *rest.ServerStatus) string {
 	default:
 		return "waiting"
 	}
+}
+
+// handedOff names the iDRAC and why it has the fans.
+//
+// Parameters:
+//   - reason: the governor's reason, or "".
+//
+// Returns:
+//   - string: the state such as "iDRAC, read_failed".
+func handedOff(reason control.Reason) string {
+	if reason == "" {
+		return "iDRAC"
+	}
+
+	return "iDRAC, " + string(reason)
 }
 
 // overrideOf names an override and when it ends.

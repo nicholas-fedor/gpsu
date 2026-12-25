@@ -4,6 +4,7 @@
 package inventory
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -13,10 +14,32 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
+	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/vault"
 )
+
+// sealedRow returns a stored server with a sealed password.
+//
+// Parameters:
+//   - t: the test.
+//   - keys: seal the password.
+//   - server: the server's settings.
+//   - password: the password.
+//
+// Returns:
+//   - store.Server: the stored server.
+func sealedRow(t *testing.T, keys *seal.Keyring, server config.Server, password secret.Secret) store.Server {
+	t.Helper()
+
+	document, err := json.Marshal(&server)
+	require.NoError(t, err)
+
+	sealed, keyID := keys.Seal(password, sealPrefix+server.Name)
+
+	return store.Server{Name: server.Name, Settings: string(document), KeyID: keyID, SealedPassword: sealed}
+}
 
 // TestCredentialInVault covers a password named in Vault. It is read from
 // Vault at each login. Nothing is sealed.
@@ -38,7 +61,7 @@ func TestCredentialInVault(t *testing.T) {
 	assert.Empty(t, keyID)
 	assert.Nil(t, sealed)
 
-	credential, err := service.credential(&server, "r730xd")
+	credential, err := service.credential(&server, &store.Server{Name: "r730xd"})
 	require.NoError(t, err)
 	assert.Equal(t, vault.Secret{}, credential)
 }
@@ -55,51 +78,44 @@ func TestCredentialUnreachable(t *testing.T) {
 
 	server := settings("r730xd")
 
-	_, err := service.credential(&server, "r730xd")
+	_, err := service.credential(&server, &store.Server{Name: "r730xd"})
 	require.ErrorIs(t, err, ErrPassword)
 	require.ErrorIs(t, err, errNoSealKey)
 
 	server.PasswordVault = &config.VaultSecret{Mount: "", Path: "gpsu/r730xd", Key: "password"}
 
-	_, err = service.credential(&server, "r730xd")
+	_, err = service.credential(&server, &store.Server{Name: "r730xd"})
 	require.ErrorIs(t, err, ErrPassword)
 	require.ErrorIs(t, err, errNoVault)
 }
 
-// TestSealedPasswordFails covers a sealed password that cannot be read. The
-// store may fail. The key that sealed it may be gone. Either fails the
-// login.
-func TestSealedPasswordFails(t *testing.T) {
-	t.Parallel()
-
-	database := mocks.NewMockStore(t)
-	database.EXPECT().Server(mock.Anything, "r730xd").Return(store.Server{}, errBroken).Once()
-
-	password := sealedPassword{store: database, keys: keyring(t, "a"), name: "r730xd"}
-
-	_, err := password.Resolve(t.Context())
-	require.ErrorIs(t, err, errBroken)
-
-	sealed, keyID := keyring(t, "b").Seal("calvin", sealPrefix+"r730xd")
-	database.EXPECT().Server(mock.Anything, "r730xd").Return(store.Server{KeyID: keyID, SealedPassword: sealed}, nil)
-
-	_, err = password.Resolve(t.Context())
-	require.Error(t, err)
-}
-
-// TestSealedPasswordBoundToServer covers a sealed password copied to another
-// server. It does not open there.
-func TestSealedPasswordBoundToServer(t *testing.T) {
+// TestSealedPassword covers the password a login opens. One whose key is gone fails
+// the login. So does one copied from another server.
+func TestSealedPassword(t *testing.T) {
 	t.Parallel()
 
 	keys := keyring(t, "a")
-	sealed, keyID := keys.Seal("calvin", sealPrefix+"r730xd")
+	row := sealedRow(t, keys, settings("r730xd"), "calvin")
 
-	database := mocks.NewMockStore(t)
-	database.EXPECT().Server(mock.Anything, "r720").Return(store.Server{KeyID: keyID, SealedPassword: sealed}, nil)
+	for name, test := range map[string]struct {
+		keys   *seal.Keyring
+		server string
+		want   secret.Secret
+	}{
+		"opened":              {keys: keys, server: "r730xd", want: "calvin"},
+		"key gone":            {keys: keyring(t, "b"), server: "r730xd"},
+		"from another server": {keys: keys, server: "r720"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	_, err := sealedPassword{store: database, keys: keys, name: "r720"}.Resolve(t.Context())
-	require.Error(t, err)
+			password, err := sealedPassword{
+				keys: test.keys, server: test.server, keyID: row.KeyID, sealed: row.SealedPassword,
+			}.Resolve(t.Context())
+			assert.Equal(t, test.want, password)
+			assert.Equal(t, test.want == "", err != nil)
+		})
+	}
 }
 
 // TestResealFails covers a password sealed again that cannot be stored. The

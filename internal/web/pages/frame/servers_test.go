@@ -38,7 +38,7 @@ func testFrame(t *testing.T, stock Inventory) *Frame {
 	overrides := mocks.NewMockOverrides(t)
 	overrides.EXPECT().Get(mock.Anything).Return(nil).Maybe()
 
-	hub := live.New([]live.Server{{Name: "r730xd"}, {Name: "r720"}})
+	hub := live.New([]live.Server{{Name: "r730xd"}, {Name: "r720"}}, func(string) bool { return false })
 	hub.Record("r720", &control.Sample{ReadErr: errors.New("timeout")})
 
 	return New(Deps{

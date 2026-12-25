@@ -68,7 +68,7 @@ gpsu server test r730xd  # the firmware and every sensor
 | `gpsu server remove r730xd` | Hands off the fans to the iDRAC and removes the server |
 
 - Saving an edit restarts fan control for that server. Its fans run in iDRAC auto for a moment.
-- An edit or a removal stands even when the iDRAC doesn't take its fans back. A message then names that iDRAC and says what to do. The audit log names it too.
+- An edit or a removal stands even when the iDRAC doesn't take its fans back. A message and the audit log then name that iDRAC. [gpsu keeps trying](#if-the-idrac-doesnt-take-the-fans).
 - An edit with an invalid value changes nothing.
 - A removed server's readings stay until [retention](/configuration/storage/#retention) removes them. Its curve revisions stay in the database.
 
@@ -206,6 +206,32 @@ In passive mode gpsu decides and records a fan speed at every reading. It sends 
 
 > [!IMPORTANT]
 > A server whose `privilege` is `user` or `operator` can't send fan commands. Set `--passive` on that server itself. If it relies on `gpsu serve --passive`, it won't start once gpsu runs without that flag.
+
+### If the iDRAC doesn't take the fans
+
+A server you switch to passive mode is handed off to its iDRAC first. If that fails, the fans may still run at the last speed gpsu set. gpsu then keeps trying until the iDRAC takes them.
+
+| Change | How long gpsu tries |
+| --- | --- |
+| The server switches to passive mode | Until the iDRAC takes the fans, even after a restart. The server shows **Handoff failed** and needs attention. |
+| The server moves to another iDRAC address | Until the old iDRAC takes the fans or gpsu stops |
+| The server is removed | Until the iDRAC takes the fans or gpsu stops |
+
+- The first new try comes after one reading interval. Each later wait is twice as long, up to a minute. With a reading interval over a minute, every wait is one interval.
+- This handoff is the only fan command gpsu sends for a server in passive mode.
+- Switching the server back to active mode pauses the tries. The handoff is over once a fan command reaches the iDRAC. If none does, the tries go on when the server leaves active mode.
+- A server you add again at the same address takes over the tries, even under another name.
+- You can also hand off the fans yourself with [`gpsu handoff`](/usage/command-line/). gpsu can't tell that you did. **Handoff failed** stays until gpsu's own handoff succeeds.
+- After a restart, gpsu can't resume the tries at an iDRAC that no server uses. It logs a warning that names the iDRAC and forgets the handoff.
+- If an iDRAC got a new address, run `gpsu handoff` against the new one. gpsu can't tell that it is the same iDRAC.
+- If another iDRAC took over the address, gpsu hands off that one instead. gpsu can't tell the two apart.
+
+The login decides whether gpsu can hand off:
+
+| The server's `privilege` | Login gpsu uses |
+| --- | --- |
+| `administrator` | The server's current one. A corrected username or password is used at the next try. If that login fails, gpsu also tries the last earlier one that worked. It doesn't have that one after a restart. |
+| `user` or `operator` | The last administrator login that worked. A new password you enter with the lower privilege is never used for it. gpsu doesn't have this login after a restart. Give the server an administrator login until the iDRAC takes the fans. |
 
 ## Trials
 
