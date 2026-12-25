@@ -106,6 +106,8 @@ gpsu didn't start fan control for the server. The iDRAC keeps running its fans. 
 | Its settings aren't valid | A stored setting doesn't hold in this version of gpsu | Edit the server and save. The form names the setting to fix. |
 | Fan control didn't start | Anything else | Read the log line "A server did not start" |
 
+A server that runs can show a reason too, such as after you restore a backup. It starts with **Fan control still uses the earlier settings**. The server uses its stored settings once you fix the cause.
+
 ## The database is on a network file system
 
 **Cause:** SQLite's write-ahead log doesn't work on network file systems.
