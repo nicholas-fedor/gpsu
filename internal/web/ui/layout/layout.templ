@@ -30,10 +30,12 @@ templ Page(shell Shell) {
 }
 
 // scripts loads htmx with its configuration and its SSE extension. It also
-// loads the passkey scripts.
+// loads the passkey scripts. htmx loads without defer. It then waits for the
+// deferred scripts before it starts. A deferred htmx can start before its
+// extension registers. The page then gets no live updates.
 templ scripts() {
 	<meta name="htmx-config" content={ htmxConfig }/>
-	<script src={ assets.Path("htmx.min.js") } defer></script>
+	<script src={ assets.Path("htmx.min.js") }></script>
 	<script src={ assets.Path("hx-sse.min.js") } defer></script>
 	@passkeyScripts()
 }
