@@ -123,7 +123,7 @@ func TestRAKP2Error(t *testing.T) {
 	failed := RAKP2{
 		AuthCode:         nil,
 		BMCRandom:        [RandomLength]byte{},
-		BMCGUID:          [GUIDLength]byte{},
+		BMCGUID:          ipmi.GUID{},
 		ConsoleSessionID: 9,
 		Tag:              4,
 		Status:           StatusUnauthorizedName,

@@ -265,6 +265,20 @@ func (w *Watch) Forget(server string) {
 	delete(w.servers, server)
 }
 
+// HandoffLost says that another iDRAC took over the address of one that hadn't taken
+// its fans back.
+//
+// Parameters:
+//   - server: the server gpsu ran at the earlier iDRAC.
+//   - address: where gpsu reached it.
+//   - now: when gpsu found out.
+func (w *Watch) HandoffLost(server, address string, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.tell(server, now, handoffLost(server, address))
+}
+
 // Record reads one tick's sample. It only compares and queues. It never
 // slows the tick.
 //

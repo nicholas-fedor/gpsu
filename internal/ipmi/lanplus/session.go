@@ -45,6 +45,9 @@ type Session struct {
 	// tag is the last session setup message tag sent.
 	tag uint8
 
+	// guid is the BMC's managed system GUID.
+	guid ipmi.GUID
+
 	// privilege is the session's current privilege level.
 	privilege ipmi.Privilege
 
@@ -116,6 +119,7 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 		sequence:        0,
 		requestSequence: 0,
 		tag:             0,
+		guid:            ipmi.GUID{},
 		privilege:       ipmi.PrivilegeUser,
 		closed:          false,
 	}
@@ -179,19 +183,20 @@ func (s *Session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 	defer s.mu.Unlock()
 
 	if s.closed {
-		return ipmi.Response{}, ErrSessionClosed
+		return ipmi.Response{Data: nil, GUID: s.guid, Code: 0}, ErrSessionClosed
 	}
 
 	resp, err := s.roundTrip(ctx, req)
+
+	resp.GUID = s.guid
+
 	if err != nil {
 		// The BMC may still hold the session. An iDRAC holds only a few. The
 		// session is closed there even when ctx ended.
 		_ = s.closeLocked(context.WithoutCancel(ctx)) //nolint:errcheck // Best effort, the request's error matters.
-
-		return ipmi.Response{}, err
 	}
 
-	return resp, nil
+	return resp, err
 }
 
 // Suite returns the negotiated cipher suite.

@@ -187,6 +187,23 @@ func handedOff(server string, state *serverState, sample *control.Sample) notice
 	return said
 }
 
+// handoffLost describes an iDRAC that gpsu can't hand off to because another one has
+// its address now.
+//
+// Parameters:
+//   - server: the server gpsu ran at the earlier iDRAC.
+//   - address: where gpsu reached it.
+//
+// Returns:
+//   - notice: the notice.
+func handoffLost(server, address string) notice {
+	return notice{
+		title: server + "'s fans may be stuck", severity: SeverityCritical,
+		message: sentences("Another iDRAC took over "+address+" before gpsu could hand off "+server+".",
+			maybeFixed, "Run \"gpsu handoff\" against the new address of "+server+"'s iDRAC."),
+	}
+}
+
 // leftStuck describes a server gpsu stopped controlling without a handoff to
 // its iDRAC. The speed is known only for a server gpsu controlled until it
 // stopped. A restart doesn't help with an iDRAC the server doesn't use now. The

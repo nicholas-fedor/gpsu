@@ -649,6 +649,20 @@ func TestWatchStopped(t *testing.T) {
 	assert.Empty(t, (*sent)[6].Link, "it isn't about one server")
 }
 
+// TestWatchHandoffLost covers an iDRAC whose address another one took over. The notice
+// goes out at once.
+func TestWatchHandoffLost(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+
+	watch.HandoffLost("r730xd", "bmc.example", time.Unix(5, 0))
+
+	assert.Equal(t, []string{"critical: r730xd's fans may be stuck"}, sent.titles())
+	assert.Equal(t, "r730xd", (*sent)[0].Server)
+	assert.Equal(t, time.Unix(5, 0), (*sent)[0].Time)
+}
+
 // TestWatchStoppedShared covers gpsu stopping while the iDRAC that three servers use
 // didn't take its fans back. One notification names it. The count of servers handed
 // off leaves out both servers in active mode.

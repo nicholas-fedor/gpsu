@@ -10,14 +10,18 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
+	"github.com/nicholas-fedor/gpsu/internal/notify"
+	notifyMocks "github.com/nicholas-fedor/gpsu/internal/notify/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
@@ -71,7 +75,7 @@ func TestMembers(t *testing.T) {
 
 	<-samples
 
-	require.NoError(t, held.running.fleet.ResumeHandoff("a.example"))
+	require.NoError(t, held.running.fleet.ResumeHandoff("a", "a.example", ipmi.GUID{}))
 	observer.HandoffChanged([]string{"a"})
 	assert.Len(t, samples, 1)
 	assert.Len(t, held.handoffs.changed, 1, "the store takes the change")
@@ -104,6 +108,27 @@ func TestMembers(t *testing.T) {
 	_, ok = hub.Server("a")
 	assert.False(t, ok)
 	assert.Empty(t, held.tracker.Stale())
+}
+
+// TestHandoffLost covers an iDRAC whose address another one took over. A warning in the
+// log and a notification name it. Without notifications the warning remains.
+func TestHandoffLost(t *testing.T) {
+	t.Parallel()
+
+	log, sink := &warnings{}, notifyMocks.NewMockSink(t)
+	sink.EXPECT().Notify(mock.MatchedBy(func(event notify.Event) bool { return event.Server == "a" })).Once()
+
+	observer := &members{
+		serverState: nil, ctx: t.Context(), log: log, now: time.Now, watch: notify.NewWatch(sink, func(string) string { return "" }),
+		meters: nil, ipmi: nil, hub: nil,
+	}
+
+	observer.HandoffLost("a", "a.example")
+
+	observer.watch = nil
+	observer.HandoffLost("a", "a.example")
+
+	assert.Equal(t, []string{"a.example", "a.example"}, log.named())
 }
 
 // TestForecastWiring covers what the forecasts read and who they reach. The

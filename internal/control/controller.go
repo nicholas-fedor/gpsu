@@ -235,6 +235,28 @@ type Controller struct {
 	// fans. The iDRAC may not have confirmed it. One that rejected the command
 	// doesn't count.
 	sentSpeed bool
+
+	// speedGUID is the GUID of the iDRAC that speed was sent to.
+	speedGUID ipmi.GUID
+
+	// lostGUID is the GUID of an iDRAC that had such a speed when another one answered.
+	// It is zeros for none.
+	lostGUID ipmi.GUID
+
+	// commanded is the GUID of the iDRAC that answered the last fan command.
+	commanded ipmi.GUID
+}
+
+// recipient passes one fan command's requests on. It notes which iDRAC each one went to.
+// Other requests on the session can reach another iDRAC right after it.
+type recipient struct {
+	ipmi.Sender
+
+	// guid is the GUID of the iDRAC the last request went to.
+	guid ipmi.GUID
+
+	// answered reports that the iDRAC answered that request.
+	answered bool
 }
 
 // Log keys.
@@ -291,7 +313,9 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 	}
 
 	return &Controller{
-		pcieDone: false, pcieWarned: false, unread: false, sentSpeed: false, pcie: atomic.Pointer[bool]{},
+		pcieDone: false, pcieWarned: false, unread: false, sentSpeed: false,
+		speedGUID: ipmi.GUID{}, lostGUID: ipmi.GUID{}, commanded: ipmi.GUID{},
+		pcie:     atomic.Pointer[bool]{},
 		override: atomic.Pointer[Override]{},
 		curve:    atomic.Pointer[curve.Curve]{},
 		expected: atomic.Pointer[forecast.Forecast]{},
@@ -351,6 +375,17 @@ func (s *Sample) InEffect() bool {
 //   - bool: false when gpsu doesn't control the fans.
 func (s *Sample) ManualPercent() (uint8, bool) {
 	return s.Percent, s.Mode == ModeManual
+}
+
+// Commanded returns the managed system GUID of the iDRAC that answered the last fan
+// command. One that rejected the command counts. Call it from the recorder, after
+// [Controller.Release], or once Run has returned.
+//
+// Returns:
+//   - ipmi.GUID: the GUID as the iDRAC sent it. It is zeros when none answered and
+//     before any command.
+func (c *Controller) Commanded() ipmi.GUID {
+	return c.commanded
 }
 
 // Curve returns the curve the controller runs.
@@ -448,10 +483,11 @@ func (c *Controller) Run(ctx context.Context) {
 // Run has returned.
 //
 // Returns:
+//   - ipmi.GUID: the GUID of the iDRAC the last speed was sent to.
 //   - bool: false for a controller that never took the fans. That includes one
 //     whose iDRAC rejected every try.
-func (c *Controller) SentSpeed() bool {
-	return c.sentSpeed
+func (c *Controller) SentSpeed() (ipmi.GUID, bool) {
+	return c.speedGUID, c.sentSpeed
 }
 
 // SetCurve replaces the curve. The new curve takes effect at the next tick.
@@ -516,6 +552,21 @@ func (c *Controller) SetOverride(override *Override) error {
 	c.override.Store(&copied)
 
 	return nil
+}
+
+// SpeedLost reports whether another iDRAC answered at the address while an earlier one
+// still had a speed from this controller. The controller can't hand that one off
+// anymore. It says so once. Call it from the recorder or once Run has returned.
+//
+// Returns:
+//   - ipmi.GUID: the GUID of the earlier iDRAC.
+//   - bool: true at the first call after it happened.
+func (c *Controller) SpeedLost() (ipmi.GUID, bool) {
+	lost := c.lostGUID
+
+	c.lostGUID = ipmi.GUID{}
+
+	return lost, lost != ipmi.GUID{}
 }
 
 // Tick runs one control step. It reads the sensors and decides a speed. It
@@ -646,6 +697,22 @@ func (c *Controller) activeOverride(ctx context.Context, now time.Time) (active,
 	c.log.Info(ctx, "Override expired", keyServer, c.cfg.Name, keyActor, override.Actor)
 
 	return nil, override
+}
+
+// checkReplaced notes which iDRAC a request of a fan command went to. It forgets the last
+// speed sent when another iDRAC got that one.
+//
+// Parameters:
+//   - link: carried the request.
+func (c *Controller) checkReplaced(link *recipient) {
+	if link.answered {
+		c.commanded = link.guid
+	}
+
+	// A different GUID comes from a login after the last speed, even without an answer.
+	if c.speedGUID.Differs(link.guid) {
+		c.sentSpeed, c.lostGUID, c.speedGUID = false, c.speedGUID, ipmi.GUID{}
+	}
 }
 
 // closeSession closes the session with the BMC. A failure is logged.
@@ -786,27 +853,36 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 // Returns:
 //   - error: a send or completion code error.
 func (c *Controller) send(ctx context.Context, command Command) error {
+	link := &recipient{Sender: c.session, guid: ipmi.GUID{}, answered: false}
+
+	c.commanded = ipmi.GUID{}
+
 	if command.Mode == ModeAuto {
-		err := dell.SetAuto(ctx, c.session)
+		err := dell.SetAuto(ctx, link)
+
+		c.checkReplaced(link)
+
 		if err != nil {
 			return fmt.Errorf("set auto mode: %w", err)
 		}
 
-		c.sentSpeed = false
+		c.sentSpeed, c.speedGUID = false, ipmi.GUID{}
 
 		return nil
 	}
 
-	err := dell.SetManual(ctx, c.session)
+	err := dell.SetManual(ctx, link)
 
-	// An iDRAC that rejects manual mode still runs the fans itself.
-	c.sentSpeed = c.sentSpeed || !dell.Rejected(err)
+	c.tookFans(link, err)
 
 	if err != nil {
 		return fmt.Errorf("set manual mode: %w", err)
 	}
 
-	err = dell.SetSpeed(ctx, c.session, command.Percent)
+	err = dell.SetSpeed(ctx, link, command.Percent)
+
+	c.tookFans(link, err)
+
 	if err != nil {
 		return fmt.Errorf("set fan speed: %w", err)
 	}
@@ -842,6 +918,38 @@ func (c *Controller) stop(ctx context.Context) {
 	default:
 		c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, c.released)
 	}
+}
+
+// tookFans notes that an iDRAC may have the controller's speed after a request that takes
+// the fans or sets their speed. One that rejects the request stays as it was. A failed
+// login leaves the earlier speed where it was.
+//
+// Parameters:
+//   - link: carried the request.
+//   - err: the request's error, or nil.
+func (c *Controller) tookFans(link *recipient, err error) {
+	c.checkReplaced(link)
+
+	if !dell.Rejected(err) {
+		c.sentSpeed, c.speedGUID = true, link.guid.Or(c.speedGUID)
+	}
+}
+
+// Send passes a request on and notes which iDRAC it went to.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response for any completion code.
+//   - error: a failed login or exchange.
+func (r *recipient) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	resp, err := r.Sender.Send(ctx, req)
+
+	r.guid, r.answered = resp.GUID, err == nil
+
+	return resp, err //nolint:wrapcheck // The session's own error reaches the caller.
 }
 
 // sensorKey names a sensor by its name and number such as "Temp #14".

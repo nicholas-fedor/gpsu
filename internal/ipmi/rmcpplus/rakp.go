@@ -7,6 +7,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // RAKP1 is RAKP Message 1. The remote console sends it.
@@ -43,7 +45,7 @@ type RAKP2 struct {
 	BMCRandom [RandomLength]byte
 
 	// BMCGUID is the managed system GUID.
-	BMCGUID [GUIDLength]byte
+	BMCGUID ipmi.GUID
 
 	// ConsoleSessionID is the remote console session ID.
 	ConsoleSessionID uint32
@@ -208,7 +210,7 @@ func UnmarshalRAKP2(payload []byte) (RAKP2, error) {
 	msg := RAKP2{
 		AuthCode:         nil,
 		BMCRandom:        [RandomLength]byte{},
-		BMCGUID:          [GUIDLength]byte{},
+		BMCGUID:          ipmi.GUID{},
 		ConsoleSessionID: binary.LittleEndian.Uint32(payload[sessionIDOffset:]),
 		Tag:              payload[0],
 		Status:           StatusCode(payload[1]),

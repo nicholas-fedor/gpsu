@@ -223,8 +223,11 @@ A server you switch to passive mode is handed off to its iDRAC first. If that fa
 - A server you add again at the same address takes over the tries, even under another name.
 - You can also hand off the fans yourself with [`gpsu handoff`](/usage/command-line/). gpsu can't tell that you did. **Handoff failed** stays until gpsu's own handoff succeeds.
 - After a restart, gpsu can't resume the tries at an iDRAC that no server uses. It logs a warning that names the iDRAC and forgets the handoff.
-- If an iDRAC got a new address, run `gpsu handoff` against the new one. gpsu can't tell that it is the same iDRAC.
-- If another iDRAC took over the address, gpsu hands off that one instead. gpsu can't tell the two apart.
+- If an iDRAC got a new address, run `gpsu handoff` against the new one. gpsu keeps trying the old one. Fan control at the new address ends those tries only when the iDRAC takes a fan command there and gpsu recognizes its system GUID.
+- If another iDRAC took over the address, gpsu can't hand off the first one. Once the new one answers a request, gpsu stops trying and sends a critical [notification](/configuration/notifications/#events). A login alone isn't enough. If the request times out, gpsu keeps trying.
+- The new iDRAC may get one handoff command. If it was running its own fans, nothing changes there.
+- The same notification comes when another iDRAC takes over the address of a server in active mode. gpsu then controls the fans of the new one if that iDRAC takes fan commands. If that isn't the server you meant, correct the address.
+- gpsu tells two iDRACs apart by the system GUID they send at login. If either one sends no GUID, gpsu treats them as the same iDRAC.
 
 The login decides whether gpsu can hand off:
 

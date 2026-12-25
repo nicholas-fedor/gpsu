@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // TestHandoffs covers the handoffs that are due. Each save replaces them. One that
@@ -25,7 +27,9 @@ func TestHandoffs(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, due)
 
-			first := []Handoff{{Address: "a.example", Server: "r640"}, {Address: "b.example", Server: "r720"}}
+			first := []Handoff{
+				{Address: "a.example", Server: "r640", GUID: ipmi.GUID{1, 2}}, {Address: "b.example", Server: "r720"},
+			}
 			second := []Handoff{{Address: "a.example", Server: "r730xd"}, {Address: "c.example", Server: "r620"}}
 
 			for _, saved := range [][]Handoff{first, second} {
@@ -37,6 +41,13 @@ func TestHandoffs(t *testing.T) {
 			}
 
 			require.Error(t, store.SaveHandoffs(t.Context(), []Handoff{first[1], first[1]}))
+
+			due, err = store.Handoffs(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, second, due)
+
+			// A stored handoff can lack a GUID.
+			require.NoError(t, store.exec(t.Context(), store.db, "UPDATE handoffs SET guid = NULL"))
 
 			due, err = store.Handoffs(t.Context())
 			require.NoError(t, err)

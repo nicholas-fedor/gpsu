@@ -23,7 +23,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
-	"github.com/nicholas-fedor/gpsu/internal/ipmi/rmcpplus"
 	"github.com/nicholas-fedor/gpsu/internal/seal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
@@ -134,7 +133,7 @@ func startBMC(t *testing.T) *fakebmc.Server {
 	server, err := fakebmc.Start(fakebmc.Config{
 		Handler: nil, ListenAddress: "", BMCKey: "",
 		Users:  []fakebmc.User{{Name: "gpsu", Password: "calvin", Privilege: ipmi.PrivilegeAdministrator}},
-		Suites: nil, GUID: [rmcpplus.GUIDLength]byte{}, DisableRMCPPlus: false,
+		Suites: nil, GUID: ipmi.GUID{}, DisableRMCPPlus: false,
 		Power: fakebmc.R730xdPowerReading(), Sensors: fakebmc.R730xdSensors(),
 	})
 	require.NoError(t, err)

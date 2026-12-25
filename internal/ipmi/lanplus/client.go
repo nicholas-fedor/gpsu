@@ -240,7 +240,7 @@ func (c *Client) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, err
 		c.log.Info(ctx, "BMC session dropped", keyBMC, c.cfg.Address, keyNetFn, uint8(req.NetFn),
 			keyCommand, req.Command, keyError, err)
 
-		return ipmi.Response{}, err
+		return resp, err
 	}
 
 	c.log.Trace(ctx, "IPMI exchange", keyBMC, c.cfg.Address, keyNetFn, uint8(req.NetFn), keyCommand, req.Command,

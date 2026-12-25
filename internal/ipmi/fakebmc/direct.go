@@ -34,18 +34,21 @@ func (s *Server) Send(_ context.Context, req ipmi.Request) (ipmi.Response, error
 	if s.drop > 0 {
 		s.drop--
 
-		return ipmi.Response{}, ErrDropped
+		return ipmi.Response{Data: nil, GUID: s.cfg.GUID, Code: 0}, ErrDropped
 	}
 
-	if req.NetFn == ipmi.NetFnOEM {
-		return s.dell(req, ipmi.PrivilegeAdministrator), nil
+	resp, ok := s.builtin(req)
+
+	switch {
+	case req.NetFn == ipmi.NetFnOEM:
+		resp = s.dell(req, ipmi.PrivilegeAdministrator)
+	case !ok:
+		s.handled = append(s.handled, req)
+		resp = s.cfg.Handler(req, ipmi.PrivilegeAdministrator)
+	default:
 	}
 
-	if resp, ok := s.builtin(req); ok {
-		return resp, nil
-	}
+	resp.GUID = s.cfg.GUID
 
-	s.handled = append(s.handled, req)
-
-	return s.cfg.Handler(req, ipmi.PrivilegeAdministrator), nil
+	return resp, nil
 }

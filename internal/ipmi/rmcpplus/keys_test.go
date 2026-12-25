@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // rakpVector is the expected output of every RAKP computation for one suite.
@@ -62,7 +64,7 @@ func vectorHandshake(suite CipherSuite) Handshake {
 		Suite:            suite,
 		ConsoleRandom:    [RandomLength]byte{},
 		BMCRandom:        [RandomLength]byte{},
-		BMCGUID:          [GUIDLength]byte{},
+		BMCGUID:          ipmi.GUID{},
 		ConsoleSessionID: 0x11223344,
 		BMCSessionID:     0xA1B2C3D4,
 		Role:             0x14,

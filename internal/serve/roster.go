@@ -253,6 +253,21 @@ func (m *members) HandoffChanged(servers []string) {
 	}
 }
 
+// HandoffLost warns that another iDRAC took over the address of one that hadn't taken
+// its fans back.
+//
+// Parameters:
+//   - server: the server gpsu ran at the earlier iDRAC.
+//   - address: where gpsu reached it.
+func (m *members) HandoffLost(server, address string) {
+	m.log.Warn(m.ctx, "Another iDRAC took over the address of one whose fans may be stuck. Run gpsu handoff "+
+		"against its new address", keyServer, server, keyBMC, address)
+
+	if m.watch != nil {
+		m.watch.HandoffLost(server, address, m.now())
+	}
+}
+
 // Joined starts watching a server. It picks up a stored handoff that waited for a
 // server at this iDRAC. It runs the server's chosen curve and restores its stored
 // override before its first tick. It asks for the server's forecast.

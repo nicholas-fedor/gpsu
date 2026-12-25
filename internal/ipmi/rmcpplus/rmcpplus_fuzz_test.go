@@ -80,7 +80,7 @@ func FuzzSetupMessages(f *testing.F) {
 		MaxPrivilege: ipmi.PrivilegeAdministrator,
 	}.Marshal())
 	f.Add(RAKP2{
-		AuthCode: []byte{1}, BMCRandom: [RandomLength]byte{}, BMCGUID: [GUIDLength]byte{},
+		AuthCode: []byte{1}, BMCRandom: [RandomLength]byte{}, BMCGUID: ipmi.GUID{},
 		ConsoleSessionID: 1, Tag: 1, Status: StatusOK,
 	}.Marshal())
 

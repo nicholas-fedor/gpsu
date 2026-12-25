@@ -7,6 +7,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // Handoff is an iDRAC that hasn't taken its fans back.
@@ -14,8 +16,11 @@ type Handoff struct {
 	// Address is where gpsu reached the iDRAC.
 	Address string
 
-	// Server is the server that uses the iDRAC, or the one gpsu ran there.
+	// Server is the server gpsu ran when it last set the fans.
 	Server string
+
+	// GUID is the iDRAC's managed system GUID, or zeros when gpsu doesn't know it.
+	GUID ipmi.GUID
 }
 
 // Handoffs returns every handoff that is due sorted by address.
@@ -29,13 +34,20 @@ type Handoff struct {
 func (s *Store) Handoffs(ctx context.Context) ([]Handoff, error) {
 	var due []Handoff
 
-	err := readRows(ctx, s.db, "SELECT address, server FROM handoffs ORDER BY address", func(rows *sql.Rows) error {
-		var handoff Handoff
+	const query = "SELECT address, server, guid FROM handoffs ORDER BY address"
 
-		err := rows.Scan(&handoff.Address, &handoff.Server)
+	err := readRows(ctx, s.db, query, func(rows *sql.Rows) error {
+		var (
+			handoff Handoff
+			guid    []byte
+		)
+
+		err := rows.Scan(&handoff.Address, &handoff.Server, &guid)
 		if err != nil {
 			return fmt.Errorf("handoff: %w", err)
 		}
+
+		copy(handoff.GUID[:], guid)
 
 		due = append(due, handoff)
 
@@ -64,8 +76,8 @@ func (s *Store) SaveHandoffs(ctx context.Context, due []Handoff) error {
 		}
 
 		for _, handoff := range due {
-			err = s.exec(ctx, tx, "INSERT INTO handoffs (address, server) VALUES ($1, $2)",
-				handoff.Address, handoff.Server)
+			err = s.exec(ctx, tx, "INSERT INTO handoffs (address, server, guid) VALUES ($1, $2, $3)",
+				handoff.Address, handoff.Server, handoff.GUID[:])
 			if err != nil {
 				return err
 			}

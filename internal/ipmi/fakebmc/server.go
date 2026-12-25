@@ -320,9 +320,9 @@ func (s *Server) handleV15(datagram []byte) []byte {
 		return nil
 	}
 
-	resp := ipmi.Response{Data: nil, Code: ipmi.CompletionInvalidCommand}
+	resp := ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionInvalidCommand}
 	if req.NetFn == ipmi.NetFnApp && req.Command == ipmi.CmdGetChannelAuthCapabilities {
-		resp = ipmi.Response{Data: s.authCapabilities(), Code: ipmi.CompletionOK}
+		resp = ipmi.Response{Data: s.authCapabilities(), GUID: ipmi.GUID{}, Code: ipmi.CompletionOK}
 	}
 
 	reply, err := rmcpplus.EncodeV15(ipmi.EncodeResponse(header, resp))

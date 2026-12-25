@@ -269,7 +269,7 @@ func (s *Server) sensorReading(data []byte) ipmi.Response {
 // Returns:
 //   - ipmi.Response: the response.
 func ok(data []byte) ipmi.Response {
-	return ipmi.Response{Data: data, Code: ipmi.CompletionOK}
+	return ipmi.Response{Data: data, GUID: ipmi.GUID{}, Code: ipmi.CompletionOK}
 }
 
 // fail returns a failed response.
@@ -280,5 +280,5 @@ func ok(data []byte) ipmi.Response {
 // Returns:
 //   - ipmi.Response: the response.
 func fail(code ipmi.CompletionCode) ipmi.Response {
-	return ipmi.Response{Data: nil, Code: code}
+	return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: code}
 }
