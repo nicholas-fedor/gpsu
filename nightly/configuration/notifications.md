@@ -58,6 +58,7 @@ Select **Save**. gpsu encrypts the URL and starts sending to the target.
 | A server is hot or can't be read, and its fans are stuck | Critical |
 | A server has no reading for three intervals in a row | Critical |
 | gpsu stops without handing off a server's fans to the iDRAC | Critical |
+| Another iDRAC takes over the address of one that hasn't taken its fans | Critical |
 | A server's sensors fail twice in a row | Warning |
 | Stuck fans take gpsu's command again | Warning |
 | A scheduled backup fails | Warning |
