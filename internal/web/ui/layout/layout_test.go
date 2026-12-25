@@ -51,7 +51,9 @@ func TestPage(t *testing.T) {
 		"a theme loads after the built-in stylesheet")
 	assert.Contains(t, admin, `<title>Overview · gpsu</title>`)
 	assert.Contains(t, admin, assets.Path("app.css"))
-	assert.Contains(t, admin, assets.Path("htmx.min.js"))
+	assert.Contains(t, admin, `<script src="`+assets.Path("htmx.min.js")+`"></script>`,
+		"a deferred htmx can start before its SSE extension registers")
+	assert.Contains(t, admin, `<script src="`+assets.Path("hx-sse.min.js")+`" defer></script>`)
 	assert.Contains(t, admin, `href="/servers/r720"`)
 	assert.Contains(t, admin, `aria-current="page"`)
 	assert.Contains(t, admin, `name="_csrf" value="token"`)
