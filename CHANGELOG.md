@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **web:** Start live updates on every page load by @nicholas-fedor in [#211](https://github.com/nicholas-fedor/gpsu/pull/211)
 - Keep the sidebar and Overview in step with the Servers page by @nicholas-fedor
 - Stop flagging a server after someone's iDRAC override by @nicholas-fedor in [#203](https://github.com/nicholas-fedor/gpsu/pull/203)
 - Stop showing an override that a safety limit overrules by @nicholas-fedor in [#200](https://github.com/nicholas-fedor/gpsu/pull/200)
@@ -34,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/jackc/pgx/v5 to v5.14.0 by @renovate[bot] in [#212](https://github.com/nicholas-fedor/gpsu/pull/212)
 - **deps:** Update module modernc.org/libc to v1.83.5 by @renovate[bot] in [#202](https://github.com/nicholas-fedor/gpsu/pull/202)
 - **deps:** Update dependency hugo to v0.173.1 by @renovate[bot] in [#195](https://github.com/nicholas-fedor/gpsu/pull/195)
 - **deps:** Update dependency gohugoio/hugo to v0.173.1 by @renovate[bot] in [#194](https://github.com/nicholas-fedor/gpsu/pull/194)
