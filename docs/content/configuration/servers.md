@@ -224,13 +224,14 @@ A server you switch to passive mode is handed off to its iDRAC first. If that fa
 - You can also hand off the fans yourself with [`gpsu handoff`](/usage/command-line/). gpsu can't tell that you did. **Handoff failed** stays until gpsu's own handoff succeeds.
 - After a restart, gpsu can't resume the tries at an iDRAC that no server uses. It logs a warning that names the iDRAC and forgets the handoff.
 - If an iDRAC got a new address, run `gpsu handoff` against the new one. gpsu can't tell that it is the same iDRAC.
+- If another iDRAC took over the address, gpsu hands off that one instead. gpsu can't tell the two apart.
 
 The login decides whether gpsu can hand off:
 
 | The server's `privilege` | Login gpsu uses |
 | --- | --- |
 | `administrator` | The server's current one. A corrected username or password is used at the next try. If that login fails, gpsu also tries the one that set the fans. It doesn't have that one after a restart. |
-| `user` or `operator` | The one the server had in active mode. gpsu doesn't have it after a restart. Give the server an administrator login until the iDRAC takes the fans. |
+| `user` or `operator` | The one the server had in active mode. A new password you enter with the lower privilege is never used for it. gpsu doesn't have this login after a restart. Give the server an administrator login until the iDRAC takes the fans. |
 
 ## Trials
 

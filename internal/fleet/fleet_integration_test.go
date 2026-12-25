@@ -4,6 +4,7 @@
 package fleet_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
@@ -25,8 +27,17 @@ import (
 // interval is the time between the test controllers' ticks.
 const interval = 5 * time.Second
 
-// mistyped is a username that the test BMCs refuse.
-const mistyped = "mistyped"
+// Usernames that change how a test BMC answers.
+const (
+	// mistyped is refused.
+	mistyped = "mistyped"
+
+	// speedless can take the fans. The BMC never answers its speeds.
+	speedless = "speedless"
+)
+
+// setSpeed is the first data byte of Dell's command that sets a speed.
+const setSpeed = 0x02
 
 // session is a fake BMC as a controller's session. It remembers closing.
 type session struct {
@@ -40,6 +51,9 @@ type session struct {
 
 	// refused reports a login the BMC refuses.
 	refused bool
+
+	// speedless loses the BMC's answer to each command that sets a speed.
+	speedless bool
 
 	// mu guards closed.
 	mu sync.Mutex
@@ -57,6 +71,11 @@ type session struct {
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	if s.refused {
 		return ipmi.Response{}, lanplus.ErrAuthentication
+	}
+
+	if s.speedless && req.NetFn == ipmi.NetFnOEM && req.Command == dell.CmdFanControl &&
+		bytes.HasPrefix(req.Data, []byte{setSpeed}) {
+		return ipmi.Response{}, fakebmc.ErrDropped
 	}
 
 	return s.Server.Send(ctx, req)
@@ -235,7 +254,10 @@ func newHarness() *harness {
 	}
 	h.fleet = fleet.New(fleet.Config{
 		Connect: func(spec *fleet.Spec) control.Session {
-			link := &session{Server: h.bmc(spec.Session.Address), refused: spec.Session.Username == mistyped}
+			link := &session{
+				Server:  h.bmc(spec.Session.Address),
+				refused: spec.Session.Username == mistyped, speedless: spec.Session.Username == speedless,
+			}
 
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -740,11 +762,44 @@ func TestHandoffLogin(t *testing.T) {
 
 // TestHandoffLoginMistyped covers an admin who mistypes the login of a server in
 // active mode while its iDRAC doesn't answer. The server then switches to passive
-// mode or is removed. The login that set the fans still hands them off.
+// mode. The login that set the fans still hands them off.
 func TestHandoffLoginMistyped(t *testing.T) {
 	t.Parallel()
 
-	for name, removed := range map[string]bool{"passive": false, "removed": true} {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		defer run(h)()
+
+		link := strand(t, h, "r730xd")
+		active, passive := spec(t, "r730xd"), passiveSpec(t, "r730xd")
+		active.Session.Username, passive.Session.Username = mistyped, mistyped
+
+		require.NoError(t, h.fleet.Replace(active))
+		time.Sleep(interval)
+		synctest.Wait()
+		require.Error(t, h.fleet.Replace(passive))
+
+		link.Drop(0)
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.False(t, link.Fans().Manual)
+		assert.Empty(t, h.fleet.Handoffs())
+	})
+}
+
+// TestHandoffLoginHalfWay covers a login that took the fans although its iDRAC never
+// confirmed a speed. An admin then edits the server's login while the iDRAC doesn't
+// answer and removes the server. A mistyped login never replaces the one that worked.
+// A newer one that worked too does.
+func TestHandoffLoginHalfWay(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		username string
+		newer    bool
+	}{
+		"mistyped": {username: mistyped}, "worked too": {username: speedless, newer: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -752,28 +807,75 @@ func TestHandoffLoginMistyped(t *testing.T) {
 				h := newHarness()
 				defer run(h)()
 
-				link := strand(t, h, "r730xd")
-				active, passive := spec(t, "r730xd"), passiveSpec(t, "r730xd")
-				active.Session.Username, passive.Session.Username = mistyped, mistyped
-
-				require.NoError(t, h.fleet.Replace(active))
+				server := spec(t, "r730xd")
+				server.Session.Username = speedless
+				require.NoError(t, h.fleet.Add(server))
 				time.Sleep(interval)
 				synctest.Wait()
 
-				if removed {
-					require.Error(t, h.fleet.Remove("r730xd"))
-				} else {
-					require.Error(t, h.fleet.Replace(passive))
-				}
+				bmc, first := h.bmc("r730xd.example"), h.session("r730xd")
+				require.True(t, bmc.Fans().Manual)
+				bmc.Drop(1 << 20)
 
-				link.Drop(0)
+				server.Session.Username = test.username
+				require.NoError(t, h.fleet.Replace(server))
+				bmc.Drop(0)
 				time.Sleep(interval)
 				synctest.Wait()
-				assert.False(t, link.Fans().Manual)
+				bmc.Drop(1 << 20)
+				assert.NotContains(t, h.heard.events(), "settled r730xd.example")
+				require.Error(t, h.fleet.Remove("r730xd"))
+
+				second := h.session("r730xd")
+				tries := len(second.closings())
+
+				bmc.Drop(0)
+				time.Sleep(interval)
+				synctest.Wait()
+				assert.False(t, bmc.Fans().Manual)
 				assert.Empty(t, h.fleet.Handoffs())
+				assert.Equal(t, test.newer, len(second.closings()) > tries)
+				assert.Equal(t, !test.newer, len(first.closings()) > 1)
 			})
 		})
 	}
+}
+
+// TestHandoffLoginReadsOnly covers a handoff resumed for a server whose login can
+// only read. The server then switches to active mode with an administrator login and
+// is removed while its iDRAC doesn't answer. The administrator login hands the fans
+// off.
+func TestHandoffLoginReadsOnly(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		reader := passiveSpec(t, "r730xd")
+		reader.Session.Privilege = ipmi.PrivilegeUser
+
+		require.NoError(t, h.fleet.Add(reader))
+		require.NoError(t, h.fleet.ResumeHandoff("r730xd.example"))
+
+		defer run(h)()
+
+		synctest.Wait()
+
+		bmc, first := h.bmc("r730xd.example"), h.session("r730xd")
+		bmc.Drop(1 << 20)
+
+		require.NoError(t, h.fleet.Replace(spec(t, "r730xd")))
+		require.Error(t, h.fleet.Remove("r730xd"))
+
+		second := h.session("r730xd")
+		reads, tries := len(first.closings()), len(second.closings())
+
+		bmc.Drop(0)
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.Empty(t, h.fleet.Handoffs())
+		assert.Len(t, first.closings(), reads)
+		assert.Greater(t, len(second.closings()), tries)
+	})
 }
 
 // TestHandoffNeverUsed covers a server at an address that never answered. gpsu

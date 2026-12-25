@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 )
 
@@ -113,17 +114,23 @@ type member struct {
 	controller *control.Controller
 
 	// session is the controller's session with the BMC.
-	session control.Session
+	session *session
 
 	// worker runs the controller. It is nil until the controller starts.
 	worker *worker
 
 	// spec describes the server.
 	spec Spec
+}
 
-	// reached reports that a command of the controller reached the iDRAC. The
-	// server's login therefore worked.
-	reached atomic.Bool
+// session is a server's session with its BMC. It remembers whether the server's
+// login worked.
+type session struct {
+	control.Session
+
+	// answered reports that the BMC answered a request. It does so only after a
+	// login.
+	answered atomic.Bool
 }
 
 // worker is work that runs until it ends or is stopped.
@@ -330,7 +337,7 @@ func (f *Fleet) Session(name string) (control.Session, bool) {
 		return nil, false
 	}
 
-	return found.session, true
+	return found.session.Session, true
 }
 
 // Spec returns a server's configuration.
@@ -386,10 +393,13 @@ func (f *Fleet) connect(spec *Spec) (*member, error) {
 	named.Session.Address = lanplus.CanonicalAddress(spec.Session.Address)
 
 	added := &member{
-		controller: nil, session: f.cfg.Connect(&named), worker: nil, spec: named, reached: atomic.Bool{},
+		controller: nil, session: &session{Session: f.cfg.Connect(&named), answered: atomic.Bool{}}, worker: nil,
+		spec: named,
 	}
 
-	controller, err := control.New(&named.Control, added.session, f.cfg.Log, settler{fleet: f, server: added})
+	recorder := settler{fleet: f, address: named.Session.Address}
+
+	controller, err := control.New(&named.Control, added.session, f.cfg.Log, recorder)
 	if err != nil {
 		return nil, fmt.Errorf("server %s: %w", named.Control.Name, err)
 	}
@@ -546,9 +556,9 @@ func (f *Fleet) stopped(found *member) {
 
 	_, due := f.handoffs[address]
 
-	// An earlier run can't have set a speed on firmware that rejects the fan
-	// commands. An iDRAC also rejects them for a login that lost its privilege. A
-	// handoff that is due therefore stays due.
+	// Active mode needs an administrator login. A rejected command therefore means that
+	// the firmware blocks fan commands. An earlier run then set no speed either. A
+	// handoff that is due shows that the firmware once took them.
 	used := due || found.controller.SentSpeed() || f.used[address] && !dell.Rejected(err)
 
 	f.used[address] = used
@@ -558,6 +568,41 @@ func (f *Fleet) stopped(found *member) {
 	if used {
 		f.owe(found, err)
 	}
+}
+
+// administers reports whether the server logs in with the privilege that fan commands
+// need. The login may never have worked.
+//
+// Returns:
+//   - bool: false for a privilege below administrator.
+func (m *member) administers() bool {
+	return m.spec.Session.Privilege == ipmi.PrivilegeAdministrator
+}
+
+// proven reports whether the server's login worked and can send fan commands.
+//
+// Returns:
+//   - bool: false until the iDRAC answered.
+func (m *member) proven() bool {
+	return m.administers() && m.session.answered.Load()
+}
+
+// Send sends a request and notes an answer.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response for any completion code.
+//   - error: a failed login or exchange.
+func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	resp, err := s.Session.Send(ctx, req)
+	if err == nil {
+		s.answered.Store(true)
+	}
+
+	return resp, err //nolint:wrapcheck // The session's own error reaches the controller.
 }
 
 // stop stops the work and waits until it has ended. It does nothing for work

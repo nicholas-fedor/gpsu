@@ -5,7 +5,6 @@ package inventory
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
@@ -16,25 +15,21 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// sealedPassword reads a server's sealed password from the store at each
-// login. A password changed in gpsu therefore reaches the next login. It uses
-// the password it was made with once the server was removed or logs in elsewhere.
-// gpsu may still have to hand the fans back to the iDRAC it logged in to before.
+// sealedPassword opens a server's sealed password at each login. It stays the one
+// the login was made with. A changed server gets a new login. The earlier one may
+// still have to hand the fans back. It never uses a password entered for the new one.
 type sealedPassword struct {
-	// store keeps the server.
-	store Store
-
 	// keys open the password.
 	keys *seal.Keyring
 
-	// host is the iDRAC the password is for.
-	host string
+	// server is the server's name.
+	server string
 
-	// username is the user it is for.
-	username string
+	// keyID is the key that sealed the password.
+	keyID string
 
-	// made is the stored server the password was made with.
-	made store.Server
+	// sealed is the sealed password.
+	sealed []byte
 }
 
 // sealPrefix starts the label each sealed password is bound to. The label
@@ -44,44 +39,18 @@ const sealPrefix = "server:"
 
 var _ lanplus.Credential = sealedPassword{}
 
-// Resolve reads and opens the password.
-//
-// Parameters:
-//   - ctx: cancellation.
+// Resolve opens the password.
 //
 // Returns:
 //   - secret.Secret: the password.
-//   - error: a failed query, or a password its key cannot open.
-func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
-	row, err := p.store.Server(ctx, p.made.Name)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return "", fmt.Errorf("inventory: read the password: %w", err)
-	}
-
-	if err != nil || !p.isFor(&row) {
-		row = p.made
-	}
-
-	password, err := p.keys.Open(row.KeyID, row.SealedPassword, sealPrefix+row.Name)
+//   - error: a password its key cannot open.
+func (p sealedPassword) Resolve(context.Context) (secret.Secret, error) {
+	password, err := p.keys.Open(p.keyID, p.sealed, sealPrefix+p.server)
 	if err != nil {
 		return "", fmt.Errorf("inventory: open the password: %w", err)
 	}
 
 	return password, nil
-}
-
-// isFor reports whether a stored server's password is for the same login.
-//
-// Parameters:
-//   - row: the stored server.
-//
-// Returns:
-//   - bool: false for another iDRAC or user, or for a password in Vault.
-func (p sealedPassword) isFor(row *store.Server) bool {
-	server, err := serverOf(row)
-
-	return err == nil && row.SealedPassword != nil && server.Settings.Username == p.username &&
-		lanplus.CanonicalAddress(server.Settings.Host) == lanplus.CanonicalAddress(p.host)
 }
 
 // credential returns what resolves a server's password at each login.
@@ -94,7 +63,7 @@ func (p sealedPassword) isFor(row *store.Server) bool {
 //   - lanplus.Credential: the credential.
 //   - error: [ErrPassword] when gpsu cannot reach the password.
 //
-//nolint:ireturn // The password comes from Vault or from the store.
+//nolint:ireturn // The password comes from Vault or from the stored server.
 func (s *Service) credential(settings *config.Server, row *store.Server) (lanplus.Credential, error) {
 	if settings.PasswordVault != nil {
 		if s.cfg.Secrets == nil {
@@ -108,9 +77,7 @@ func (s *Service) credential(settings *config.Server, row *store.Server) (lanplu
 		return nil, refusal.Newf(ErrPassword, "%w", errNoSealKey)
 	}
 
-	return sealedPassword{
-		store: s.cfg.Store, keys: s.cfg.Keys, host: settings.Host, username: settings.Username, made: *row,
-	}, nil
+	return sealedPassword{keys: s.cfg.Keys, server: row.Name, keyID: row.KeyID, sealed: row.SealedPassword}, nil
 }
 
 // passwordOf decides where a server's password lives. A password in Vault

@@ -132,3 +132,26 @@ gpsu backs up the current state first. It then restores what you chose.
 
 > [!TIP]
 > If the key that encrypted a server's password is gone, enter the password again. Use `gpsu server edit r730xd --password` or **Settings › Servers**.
+
+## Go back to an earlier version
+
+An earlier gpsu doesn't start on a database that a newer one has upgraded. The backup from before the upgrade brings your setup back.
+
+{{% steps %}}
+
+### Clear failed handoffs
+
+If a server shows **Handoff failed**, run [`gpsu handoff`](/usage/command-line/) against its iDRAC. The backup doesn't hold these handoffs, so the earlier version doesn't retry them.
+
+### Start on an empty database
+
+Stop gpsu. Start the earlier version with a new, empty database and the same backup directory and seal key. Keep the upgraded database until everything works.
+
+### Restore the backup
+
+Set up the owner. Then [restore](#restore) the newest backup from before the upgrade.
+
+{{% /steps %}}
+
+> [!NOTE]
+> Changes made after the upgrade aren't in that backup. Neither is anything a backup leaves out, such as readings.

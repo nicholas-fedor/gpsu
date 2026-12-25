@@ -5,7 +5,6 @@ package inventory
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -90,87 +89,31 @@ func TestCredentialUnreachable(t *testing.T) {
 	require.ErrorIs(t, err, errNoVault)
 }
 
-// TestSealedPasswordFails covers a sealed password that cannot be read. The
-// store may fail. The key that sealed it may be gone. Either fails the
-// login.
-func TestSealedPasswordFails(t *testing.T) {
-	t.Parallel()
-
-	database := mocks.NewMockStore(t)
-	database.EXPECT().Server(mock.Anything, "r730xd").Return(store.Server{}, errBroken).Once()
-
-	row := sealedRow(t, keyring(t, "b"), settings("r730xd"), "calvin")
-	password := sealedPassword{
-		store: database, keys: keyring(t, "a"), host: "r730xd.example", username: "gpsu", made: row,
-	}
-
-	_, err := password.Resolve(t.Context())
-	require.ErrorIs(t, err, errBroken)
-
-	database.EXPECT().Server(mock.Anything, "r730xd").Return(row, nil)
-
-	_, err = password.Resolve(t.Context())
-	require.Error(t, err)
-}
-
-// TestSealedPasswordBoundToServer covers a sealed password copied to another
-// server. It does not open there.
-func TestSealedPasswordBoundToServer(t *testing.T) {
+// TestSealedPassword covers the password a login opens. One whose key is gone fails
+// the login. So does one copied from another server.
+func TestSealedPassword(t *testing.T) {
 	t.Parallel()
 
 	keys := keyring(t, "a")
-	copied, other := sealedRow(t, keys, settings("r720"), "root"), sealedRow(t, keys, settings("r730xd"), "calvin")
-
-	copied.KeyID, copied.SealedPassword = other.KeyID, other.SealedPassword
-
-	database := mocks.NewMockStore(t)
-	database.EXPECT().Server(mock.Anything, "r720").Return(copied, nil)
-
-	_, err := sealedPassword{
-		store: database, keys: keys, host: "r720.example", username: "gpsu", made: copied,
-	}.Resolve(t.Context())
-	require.Error(t, err)
-}
-
-// TestSealedPasswordKept covers which password a login uses once the server
-// changed. A new password for the same login is used at once. The old one stays
-// for an iDRAC the server no longer logs in to.
-func TestSealedPasswordKept(t *testing.T) {
-	t.Parallel()
-
-	keys, server := keyring(t, "a"), settings("r730xd")
-	made := sealedRow(t, keys, server, "calvin")
-
-	moved, respelled, otherUser := server, server, server
-	moved.Host, respelled.Host, otherUser.Username = "new.example", strings.ToUpper(server.Host)+":623", "root"
-
-	inVault := sealedRow(t, keys, server, "")
-	inVault.KeyID, inVault.SealedPassword = "", nil
+	row := sealedRow(t, keys, settings("r730xd"), "calvin")
 
 	for name, test := range map[string]struct {
-		failure error
-		want    secret.Secret
-		row     store.Server
+		keys   *seal.Keyring
+		server string
+		want   secret.Secret
 	}{
-		"same login":        {row: sealedRow(t, keys, server, "hobbes"), want: "hobbes"},
-		"same iDRAC":        {row: sealedRow(t, keys, respelled, "hobbes"), want: "hobbes"},
-		"another iDRAC":     {row: sealedRow(t, keys, moved, "hobbes"), want: "calvin"},
-		"another user":      {row: sealedRow(t, keys, otherUser, "hobbes"), want: "calvin"},
-		"password in Vault": {row: inVault, want: "calvin"},
-		"unreadable server": {row: store.Server{Name: "r730xd", Settings: "{"}, want: "calvin"},
-		"removed server":    {failure: store.ErrNotFound, want: "calvin"},
+		"opened":              {keys: keys, server: "r730xd", want: "calvin"},
+		"key gone":            {keys: keyring(t, "b"), server: "r730xd"},
+		"from another server": {keys: keys, server: "r720"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			database := mocks.NewMockStore(t)
-			database.EXPECT().Server(mock.Anything, "r730xd").Return(test.row, test.failure)
-
 			password, err := sealedPassword{
-				store: database, keys: keys, host: server.Host, username: server.Username, made: made,
+				keys: test.keys, server: test.server, keyID: row.KeyID, sealed: row.SealedPassword,
 			}.Resolve(t.Context())
-			require.NoError(t, err)
 			assert.Equal(t, test.want, password)
+			assert.Equal(t, test.want == "", err != nil)
 		})
 	}
 }

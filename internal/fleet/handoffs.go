@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // HandoffError reports an iDRAC that hasn't taken its fans back. They may keep
@@ -52,8 +51,8 @@ type settler struct {
 	// fleet holds the handoff.
 	fleet *Fleet
 
-	// server is the controller's server.
-	server *member
+	// address is the iDRAC's address.
+	address string
 }
 
 // The waits between the retries.
@@ -104,8 +103,7 @@ func (e *HandoffError) Unwrap() error {
 //   - sample: the tick's sample.
 func (s settler) Record(server string, sample *control.Sample) {
 	if sample.Sent {
-		s.server.reached.Store(true)
-		s.fleet.settle(s.server.spec.Session.Address)
+		s.fleet.settle(s.address)
 	}
 
 	s.fleet.cfg.Recorder.Record(server, sample)
@@ -249,8 +247,8 @@ func (f *Fleet) failure(due *handoff) *HandoffError {
 
 // owe notes a handoff that is due and starts its retries. The observers then hear
 // of it. An iDRAC has one handoff at a time. One whose retries already run stays as
-// it is. One that paused goes on. It keeps its earlier server when that one's login
-// worked. The login of the server that left meanwhile never did.
+// it is. One that paused goes on. It keeps its earlier server when only that one's
+// login is known to work for fan commands.
 //
 // Parameters:
 //   - left: the server that hands the fans off.
@@ -267,7 +265,7 @@ func (f *Fleet) owe(left *member, reason error) {
 		return
 	}
 
-	if ok && known.server.reached.Load() {
+	if ok && known.server.proven() && !left.proven() {
 		left = known.server
 	}
 
@@ -334,7 +332,7 @@ func (f *Fleet) release(ctx context.Context, due *handoff) error {
 	user := f.user(due.server.spec.Session.Address)
 	other := user != nil && user != due.server && user.spec.Control.Passive
 
-	if other && user.spec.Session.Privilege == ipmi.PrivilegeAdministrator {
+	if other && user.administers() {
 		controllers = slices.Insert(controllers, 0, user.controller)
 	}
 
