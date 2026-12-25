@@ -180,11 +180,20 @@ func (h *Hub) Record(server string, sample *control.Sample) {
 
 	h.latest[server] = converted
 
-	for subscriber := range h.subscribers {
-		select {
-		case subscriber <- converted:
-		default:
-		}
+	h.offer(&converted)
+}
+
+// Refresh offers a server's latest sample to every event stream once more. Open pages
+// then show what changed beside it, such as whether its handoff is due.
+//
+// Parameters:
+//   - server: the server's name. One without a sample is ignored.
+func (h *Hub) Refresh(server string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if latest, ok := h.latest[server]; ok {
+		h.offer(&latest)
 	}
 }
 
@@ -267,4 +276,18 @@ func (h *Hub) Subscribe(subject string) (<-chan Sample, func(), bool) {
 			close(subscriber)
 		}
 	}, true
+}
+
+// offer passes a sample on to every event stream. A stream whose buffer is full misses
+// it. The caller holds the lock.
+//
+// Parameters:
+//   - sample: the sample.
+func (h *Hub) offer(sample *Sample) {
+	for subscriber := range h.subscribers {
+		select {
+		case subscriber <- *sample:
+		default:
+		}
+	}
 }

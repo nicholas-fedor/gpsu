@@ -18,14 +18,13 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/metrics"
-	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 )
 
 // TestMembers covers keeping per-server state in step with the fleet. A
 // server that joins shows in the live state and the tracker. Its stored
-// override is restored. A handoff that is due shows in the live state and is
-// stored until it settles. A server that leaves is dropped from both.
+// override is restored. A handoff that is due shows in the live state. Its changes
+// reach the store and each open page. A server that leaves is dropped from both.
 func TestMembers(t *testing.T) {
 	t.Parallel()
 
@@ -64,16 +63,22 @@ func TestMembers(t *testing.T) {
 	require.NotNil(t, controller.Override())
 	assert.InDelta(t, 40, controller.Override().Percent, 0)
 
+	hub.Record("a", &control.Sample{Time: time.Unix(1, 0)})
+
+	samples, unsubscribe, ok := hub.Subscribe("u")
+	require.True(t, ok)
+	t.Cleanup(unsubscribe)
+
+	<-samples
+
 	require.NoError(t, held.running.fleet.ResumeHandoff("a.example"))
-	observer.HandoffDue(joined)
+	observer.HandoffChanged([]string{"a"})
+	assert.Len(t, samples, 1)
+	assert.Len(t, held.handoffs.changed, 1, "the store takes the change")
 
 	listed, ok := hub.Server("a")
 	require.True(t, ok)
 	assert.True(t, listed.HandoffDue)
-
-	due, err := past.store.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []store.Handoff{{Address: "a.example", Server: "a"}}, due)
 
 	observer.Left("a")
 	observer.Joined(joined)
@@ -83,15 +88,16 @@ func TestMembers(t *testing.T) {
 	assert.True(t, listed.HandoffDue, "a restarted server's handoff is still due")
 
 	require.NoError(t, held.running.fleet.Replace(&fleet.Spec{Session: joined.Session, Control: controlOf(t, "a")}))
-	observer.HandoffSettled(joined)
+	hub.Record("a", &control.Sample{Time: time.Unix(2, 0)})
+
+	before := len(samples)
+
+	observer.HandoffChanged([]string{"a"})
+	assert.Len(t, samples, before+1)
 
 	listed, ok = hub.Server("a")
 	require.True(t, ok)
 	assert.False(t, listed.HandoffDue)
-
-	due, err = past.store.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, due)
 
 	observer.Left("a")
 

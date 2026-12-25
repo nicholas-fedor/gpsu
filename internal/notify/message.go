@@ -203,7 +203,7 @@ func leftStuck(due *fleet.HandoffError, state *serverState) notice {
 	title, risk := due.Server+"'s fans may be stuck", maybeFixed
 
 	switch {
-	case !due.InUse:
+	case !due.InUse():
 		idrac, next = "the iDRAC at "+due.Address, "Run \"gpsu handoff\" against it."
 	case state != nil && !state.passive && state.mode == control.ModeManual:
 		title, risk = due.Server+"'s fans are stuck at "+percent(state.percent), lastSet(state.percent)

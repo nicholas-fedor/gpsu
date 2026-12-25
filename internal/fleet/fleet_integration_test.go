@@ -6,7 +6,7 @@ package fleet_test
 import (
 	"context"
 	"errors"
-	"strings"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -25,6 +25,9 @@ import (
 // interval is the time between the test controllers' ticks.
 const interval = 5 * time.Second
 
+// mistyped is a username that the test BMCs refuse.
+const mistyped = "mistyped"
+
 // session is a fake BMC as a controller's session. It remembers closing.
 type session struct {
 	*fakebmc.Server
@@ -35,8 +38,28 @@ type session struct {
 	// slow is how long closing takes.
 	slow time.Duration
 
+	// refused reports a login the BMC refuses.
+	refused bool
+
 	// mu guards closed.
 	mu sync.Mutex
+}
+
+// Send passes a request to the fake BMC unless the BMC refuses the login.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response.
+//   - error: the fake BMC's error or the refusal.
+func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	if s.refused {
+		return ipmi.Response{}, lanplus.ErrAuthentication
+	}
+
+	return s.Server.Send(ctx, req)
 }
 
 // Close records when the session closed.
@@ -105,9 +128,14 @@ type observer struct {
 	// joining runs when a server joins, unless it is nil.
 	joining func()
 
-	// slow is the kind of handoff event whose first delivery takes a minute, or
-	// empty for none.
-	slow string
+	// due returns the iDRACs whose handoffs are due now.
+	due func() []string
+
+	// told are the servers that the latest change of a handoff named.
+	told []string
+
+	// known are the iDRACs whose handoffs were due at the last change.
+	known []string
 
 	// heard lists "+name" for each join and "-name" for each leave. It lists
 	// "due address" and "settled address" for each handoff.
@@ -134,45 +162,31 @@ func (o *observer) Left(name string) {
 	o.heard = append(o.heard, "-"+name)
 }
 
-// HandoffDue records a handoff that is due.
+// HandoffChanged records how the handoffs that are due changed.
 //
 // Parameters:
-//   - spec: the server as it ran.
-func (o *observer) HandoffDue(spec *fleet.Spec) {
-	o.handoff("due", spec)
-}
-
-// HandoffSettled records a handoff that is no longer due.
-//
-// Parameters:
-//   - spec: the server as it ran when the handoff failed.
-func (o *observer) HandoffSettled(spec *fleet.Spec) {
-	o.handoff("settled", spec)
-}
-
-// handoff records a handoff event. A slow one is recorded a minute later.
-//
-// Parameters:
-//   - kind: the kind of event.
-//   - spec: the server.
-func (o *observer) handoff(kind string, spec *fleet.Spec) {
-	o.mu.Lock()
-
-	slow := o.slow == kind
-	if slow {
-		o.slow = ""
-	}
-
-	o.mu.Unlock()
-
-	if slow {
-		time.Sleep(time.Minute)
-	}
-
+//   - servers: the servers that use the iDRAC.
+func (o *observer) HandoffChanged(servers []string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
-	o.heard = append(o.heard, kind+" "+spec.Session.Address)
+	o.told = servers
+
+	due := o.due()
+
+	for _, address := range due {
+		if !slices.Contains(o.known, address) {
+			o.heard = append(o.heard, "due "+address)
+		}
+	}
+
+	for _, address := range o.known {
+		if !slices.Contains(due, address) {
+			o.heard = append(o.heard, "settled "+address)
+		}
+	}
+
+	o.known = due
 }
 
 // events returns what the observer heard.
@@ -221,7 +235,7 @@ func newHarness() *harness {
 	}
 	h.fleet = fleet.New(fleet.Config{
 		Connect: func(spec *fleet.Spec) control.Session {
-			link := &session{Server: h.bmc(spec.Session.Address)}
+			link := &session{Server: h.bmc(spec.Session.Address), refused: spec.Session.Username == mistyped}
 
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -238,6 +252,16 @@ func newHarness() *harness {
 			h.panics = append(h.panics, err)
 		},
 	})
+	h.heard.due = func() []string {
+		due := h.fleet.Handoffs()
+		addresses := make([]string, 0, len(due))
+
+		for _, handoff := range due {
+			addresses = append(addresses, handoff.Address)
+		}
+
+		return addresses
+	}
 
 	return h
 }
@@ -366,7 +390,7 @@ func strand(t *testing.T, h *harness, name string) *session {
 	failed, ok := errors.AsType[*fleet.HandoffError](h.fleet.Replace(passiveSpec(t, name)))
 	require.True(t, ok)
 	require.ErrorIs(t, failed, fakebmc.ErrDropped)
-	assert.True(t, failed.InUse)
+	assert.Contains(t, failed.Users, name)
 	assert.True(t, h.fleet.HandoffDue(name))
 
 	return link
@@ -506,7 +530,7 @@ func TestFleetNotHandedBack(t *testing.T) {
 		failed, ok := errors.AsType[*fleet.HandoffError](err)
 		require.True(t, ok)
 		assert.Equal(t, "r730xd.example", failed.Address, "the old iDRAC, not the new one")
-		assert.False(t, failed.InUse)
+		assert.Empty(t, failed.Users)
 
 		replaced, ok := h.fleet.Spec("r730xd")
 		require.True(t, ok)
@@ -669,17 +693,23 @@ func TestHandoffWaits(t *testing.T) {
 	}
 }
 
-// TestHandoffLogin covers whose login hands the fans off. The passive server that
-// uses the iDRAC now has the current one. An admin who corrects its username
-// therefore ends a handoff that the old login couldn't. A server whose login
-// can't send fan commands leaves it to the login gpsu had before.
+// TestHandoffLogin covers whose login hands the fans off once the iDRAC answers. The
+// passive server that uses the iDRAC now has the current one. The login gpsu had
+// before comes in when the current one is refused or can't send fan commands.
 func TestHandoffLogin(t *testing.T) {
 	t.Parallel()
 
-	for privilege, current := range map[ipmi.Privilege]bool{
-		ipmi.PrivilegeAdministrator: true, ipmi.PrivilegeOperator: false, ipmi.PrivilegeUser: false,
+	for name, test := range map[string]struct {
+		username  string
+		privilege ipmi.Privilege
+		earlier   bool
+	}{
+		"corrected": {username: "corrected", privilege: ipmi.PrivilegeAdministrator},
+		"mistyped":  {username: mistyped, privilege: ipmi.PrivilegeAdministrator, earlier: true},
+		"operator":  {username: "corrected", privilege: ipmi.PrivilegeOperator, earlier: true},
+		"user":      {username: "corrected", privilege: ipmi.PrivilegeUser, earlier: true},
 	} {
-		t.Run(privilege.String(), func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			synctest.Test(t, func(t *testing.T) {
@@ -689,15 +719,58 @@ func TestHandoffLogin(t *testing.T) {
 				old := strand(t, h, "r730xd")
 
 				server := passiveSpec(t, "r730xd")
-				server.Session.Username, server.Session.Privilege = "corrected", privilege
+				server.Session.Username, server.Session.Privilege = test.username, test.privilege
 				require.Error(t, h.fleet.Replace(server), "the handoff is still due")
-
-				corrected, tries := h.session("r730xd"), len(old.closings())
 
 				time.Sleep(10 * time.Minute)
 				synctest.Wait()
-				assert.Equal(t, current, len(corrected.closings()) > 0)
-				assert.Equal(t, !current, len(old.closings()) > tries)
+
+				tries := len(old.closings())
+
+				old.Drop(0)
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				assert.False(t, old.Fans().Manual)
+				assert.Empty(t, h.fleet.Handoffs())
+				assert.Equal(t, test.earlier, len(old.closings()) > tries)
+			})
+		})
+	}
+}
+
+// TestHandoffLoginMistyped covers an admin who mistypes the login of a server in
+// active mode while its iDRAC doesn't answer. The server then switches to passive
+// mode or is removed. The login that set the fans still hands them off.
+func TestHandoffLoginMistyped(t *testing.T) {
+	t.Parallel()
+
+	for name, removed := range map[string]bool{"passive": false, "removed": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness()
+				defer run(h)()
+
+				link := strand(t, h, "r730xd")
+				active, passive := spec(t, "r730xd"), passiveSpec(t, "r730xd")
+				active.Session.Username, passive.Session.Username = mistyped, mistyped
+
+				require.NoError(t, h.fleet.Replace(active))
+				time.Sleep(interval)
+				synctest.Wait()
+
+				if removed {
+					require.Error(t, h.fleet.Remove("r730xd"))
+				} else {
+					require.Error(t, h.fleet.Replace(passive))
+				}
+
+				link.Drop(0)
+				time.Sleep(interval)
+				synctest.Wait()
+				assert.False(t, link.Fans().Manual)
+				assert.Empty(t, h.fleet.Handoffs())
 			})
 		})
 	}
@@ -743,7 +816,7 @@ func TestHandoffNeverUsed(t *testing.T) {
 				}
 
 				if test.kept {
-					require.ErrorIs(t, h.fleet.ResumeHandoff("r730xd.example"), fleet.ErrNotDue)
+					require.NoError(t, h.fleet.ResumeHandoff("r730xd.example"))
 				}
 
 				time.Sleep(10 * interval)
@@ -829,7 +902,7 @@ func TestHandoffSameAddress(t *testing.T) {
 
 				failed, ok := errors.AsType[*fleet.HandoffError](h.fleet.Replace(same))
 				require.True(t, ok)
-				assert.True(t, failed.InUse)
+				assert.Equal(t, []string{"r730xd"}, failed.Users)
 				assert.True(t, h.fleet.HandoffDue("r730xd"))
 
 				same.Control.Passive = false
@@ -892,9 +965,44 @@ func TestHandoffRejected(t *testing.T) {
 	}
 }
 
+// TestHandoffRejectedLater covers an iDRAC that starts to reject the fan commands
+// while a handoff is due. The login may have lost its privilege. The handoff stays
+// due when the server switches to active mode and back. Its retries go on.
+func TestHandoffRejectedLater(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		defer run(h)()
+
+		strand(t, h, "r730xd")
+
+		h.mu.Lock()
+		h.bmcs["r730xd.example"] = fakebmc.New(fakebmc.Config{
+			Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(), RejectDellCommands: true,
+		})
+		h.mu.Unlock()
+
+		require.NoError(t, h.fleet.Replace(spec(t, "r730xd")))
+		time.Sleep(3 * interval)
+		synctest.Wait()
+		require.Error(t, h.fleet.Replace(passiveSpec(t, "r730xd")))
+		assert.True(t, h.fleet.HandoffDue("r730xd"))
+		assert.NotContains(t, h.heard.events(), "settled r730xd.example")
+
+		passive := h.session("r730xd")
+		tries := len(passive.closings())
+
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.Greater(t, len(passive.closings()), tries, "the retries go on")
+	})
+}
+
 // TestHandoffOtherActive covers a server removed while its BMC doesn't answer.
 // Another one in active mode uses the same iDRAC. No retry takes the fans from
-// it. A handoff that then fails for that server too is due.
+// it. The handoff settles once that server's command reaches the iDRAC. One that
+// then fails for that server too is due.
 func TestHandoffOtherActive(t *testing.T) {
 	t.Parallel()
 
@@ -913,12 +1021,15 @@ func TestHandoffOtherActive(t *testing.T) {
 		link := h.bmc("r730xd.example")
 		link.Drop(1 << 20)
 		require.NoError(t, h.fleet.Remove("r730xd"), "gpsu still controls the fans")
+		assert.Equal(t, []string{"+r730xd", "+twin", "due r730xd.example", "-r730xd"}, h.heard.events())
 
 		link.Drop(0)
 		time.Sleep(10 * time.Minute)
 		synctest.Wait()
 		assert.True(t, link.Fans().Manual)
-		assert.Equal(t, []string{"+r730xd", "+twin", "-r730xd"}, h.heard.events())
+		assert.Equal(t, []string{
+			"+r730xd", "+twin", "due r730xd.example", "-r730xd", "settled r730xd.example",
+		}, h.heard.events())
 
 		link.Drop(1 << 20)
 		require.Error(t, h.fleet.Remove("twin"))
@@ -948,13 +1059,129 @@ func TestHandoffOtherActiveStops(t *testing.T) {
 
 		h.bmc("r730xd.example").Drop(1 << 20)
 		stop()
-		assert.Len(t, h.fleet.Released(), 1)
+
+		released := h.fleet.Released()
+		require.Len(t, released, 1)
+		assert.Equal(t, []string{"r730xd", "twin"}, released[0].Users)
 	})
+}
+
+// TestHandoffOtherOnAuto covers two servers in active mode at one iDRAC. One gave
+// it the fans. The other then set a speed and left while the iDRAC didn't answer.
+// The first one has nothing of its own to hand off when it leaves or gpsu stops.
+// The other one's handoff still stays due.
+func TestHandoffOtherOnAuto(t *testing.T) {
+	t.Parallel()
+
+	for name, stops := range map[string]bool{"removed": false, "stopped": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness()
+				twin := spec(t, "twin")
+				twin.Session.Address = "r730xd.example"
+
+				stop := run(h)
+				defer stop()
+
+				require.NoError(t, h.fleet.Add(twin))
+
+				controller, ok := h.fleet.Controller("twin")
+				require.True(t, ok)
+				require.NoError(t, controller.SetOverride(&control.Override{
+					Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
+				}))
+				time.Sleep(interval)
+				synctest.Wait()
+
+				link := h.bmc("r730xd.example")
+				require.False(t, link.Fans().Manual)
+
+				require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+				time.Sleep(interval)
+				synctest.Wait()
+				require.True(t, link.Fans().Manual)
+
+				link.Drop(1 << 20)
+				require.NoError(t, h.fleet.Remove("r730xd"), "the other server is in active mode")
+
+				if stops {
+					stop()
+					assert.Len(t, h.fleet.Released(), 1)
+
+					return
+				}
+
+				require.Error(t, h.fleet.Remove("twin"))
+				link.Drop(0)
+				time.Sleep(interval)
+				synctest.Wait()
+				assert.False(t, link.Fans().Manual)
+				assert.Empty(t, h.fleet.Handoffs())
+			})
+		})
+	}
+}
+
+// TestHandoffActiveUnreachable covers a server that switches back to active mode
+// while its iDRAC still doesn't answer. Its commands never reach the iDRAC, so the
+// handoff stays due. The retries go on once the server switches to passive mode or
+// is removed. An iDRAC that answers again just then takes the fans at once. A fleet
+// that stops first reports the handoff.
+func TestHandoffActiveUnreachable(t *testing.T) {
+	t.Parallel()
+
+	for _, then := range []string{"switched", "removed", "answers", "stopped"} {
+		t.Run(then, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness()
+				stop := run(h)
+
+				defer stop()
+
+				link := strand(t, h, "r730xd")
+
+				require.NoError(t, h.fleet.Replace(spec(t, "r730xd")))
+				time.Sleep(10 * interval)
+				synctest.Wait()
+				assert.NotContains(t, h.heard.events(), "settled r730xd.example")
+
+				switch then {
+				case "switched":
+					require.Error(t, h.fleet.Replace(passiveSpec(t, "r730xd")))
+				case "removed":
+					require.Error(t, h.fleet.Remove("r730xd"))
+				case "answers":
+					link.Drop(0)
+					require.NoError(t, h.fleet.Replace(passiveSpec(t, "r730xd")))
+					assert.False(t, link.Fans().Manual)
+					assert.Contains(t, h.heard.events(), "settled r730xd.example")
+
+					return
+				default:
+					stop()
+					assert.Len(t, h.fleet.Released(), 1)
+
+					return
+				}
+
+				link.Drop(0)
+				time.Sleep(interval)
+				synctest.Wait()
+				assert.False(t, link.Fans().Manual)
+				assert.Contains(t, h.heard.events(), "settled r730xd.example")
+			})
+		})
+	}
 }
 
 // TestHandoffTakenOver covers a server that gpsu controls again before its
 // iDRAC took the fans. The retries end. They never take the fans from the new
-// controller.
+// controller. The handoff settles once that controller's command reaches the
+// iDRAC.
 func TestHandoffTakenOver(t *testing.T) {
 	t.Parallel()
 
@@ -1030,7 +1257,7 @@ func TestHandoffRemoved(t *testing.T) {
 		failed, ok := errors.AsType[*fleet.HandoffError](h.fleet.Remove("r730xd"))
 		require.True(t, ok)
 		assert.Equal(t, "r730xd.example", failed.Address)
-		assert.False(t, failed.InUse)
+		assert.Empty(t, failed.Users)
 		assert.False(t, h.fleet.HandoffDue("r730xd"), "the fleet doesn't have the server")
 
 		_, ok = errors.AsType[*fleet.HandoffError](h.fleet.Remove("r720"))
@@ -1048,9 +1275,9 @@ func TestHandoffRemoved(t *testing.T) {
 		released := h.fleet.Released()
 		require.Len(t, released, 2)
 		assert.Equal(t, "r620.example", released[0].Address)
-		assert.True(t, released[0].InUse)
+		assert.Equal(t, []string{"r620"}, released[0].Users)
 		assert.Equal(t, "r720.example", released[1].Address)
-		assert.False(t, released[1].InUse)
+		assert.Empty(t, released[1].Users)
 		require.ErrorIs(t, released[1], fakebmc.ErrDropped)
 	})
 }
@@ -1075,13 +1302,13 @@ func TestHandoffOtherName(t *testing.T) {
 		failed, ok := errors.AsType[*fleet.HandoffError](h.fleet.Remove("r730xd"))
 		require.True(t, ok)
 		assert.Equal(t, "twin", failed.Server)
-		assert.True(t, failed.InUse)
+		assert.Equal(t, []string{"twin"}, failed.Users)
 		stop()
 
 		released := h.fleet.Released()
 		require.Len(t, released, 1)
 		assert.Equal(t, "twin", released[0].Server)
-		assert.True(t, released[0].InUse)
+		assert.Equal(t, []string{"twin"}, released[0].Users)
 
 		restarted := newHarness()
 		restarted.bmcs = h.bmcs
@@ -1100,8 +1327,8 @@ func TestHandoffOtherName(t *testing.T) {
 }
 
 // TestHandoffSharedIDRAC covers several servers at the iDRAC of a stored handoff.
-// One in active mode ends the handoff, because gpsu then controls the fans. The
-// login of an administrator comes before another one.
+// The login of an administrator comes before another one. The handoff waits while
+// a server in active mode uses the iDRAC. No server then shows it as due.
 func TestHandoffSharedIDRAC(t *testing.T) {
 	t.Parallel()
 
@@ -1121,69 +1348,83 @@ func TestHandoffSharedIDRAC(t *testing.T) {
 	}
 
 	require.NoError(t, h.fleet.ResumeHandoff(address))
+	assert.True(t, h.fleet.HandoffDue("operator"))
 
 	released := h.fleet.Released()
 	require.Len(t, released, 1)
 	assert.Equal(t, "root", released[0].Server)
+	assert.Equal(t, []string{"operator", "root"}, released[0].Users)
 
 	active := spec(t, "running")
 	active.Session.Address = address
 	require.NoError(t, h.fleet.Add(active))
-	require.ErrorIs(t, h.fleet.ResumeHandoff(address), fleet.ErrNotDue)
+	assert.False(t, h.fleet.HandoffDue("operator"))
+	assert.False(t, h.fleet.HandoffDue("running"))
+	assert.Len(t, h.fleet.Released(), 1, "no command reached the iDRAC yet")
 }
 
-// TestHandoffOrder covers an observer that takes longer to hear of a handoff than
-// the next change takes. It still hears of each change in order. A slow store
-// therefore never forgets a newer handoff.
-func TestHandoffOrder(t *testing.T) {
+// TestHandoffResumedAgain covers a handoff that is resumed while its retries already
+// run. The retries go on as before. No second round of them starts.
+func TestHandoffResumedAgain(t *testing.T) {
 	t.Parallel()
 
-	for _, slow := range []string{"due", "settled"} {
-		t.Run(slow, func(t *testing.T) {
-			t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		defer run(h)()
 
-			synctest.Test(t, func(t *testing.T) {
-				h := newHarness()
-				h.heard.slow = slow
+		strand(t, h, "r730xd")
+		require.NoError(t, h.fleet.ResumeHandoff("r730xd.example"))
 
-				require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.Len(t, h.session("r730xd").closings(), 1)
+	})
+}
 
-				defer run(h)()
+// TestHandoffPaused covers a server in passive mode whose handoff is due. Another one
+// in active mode joins at its iDRAC, sends no command that arrives, and leaves. The
+// first server doesn't show the handoff meanwhile. The observers hear of both changes.
+func TestHandoffPaused(t *testing.T) {
+	t.Parallel()
 
-				for range 2 {
-					time.Sleep(interval)
-					synctest.Wait()
-					h.session("r730xd").Drop(1)
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		defer run(h)()
 
-					// The retry can succeed before Replace returns.
-					err := h.fleet.Replace(passiveSpec(t, "r730xd"))
-					if err != nil {
-						require.ErrorIs(t, err, fakebmc.ErrDropped)
-					}
+		strand(t, h, "r730xd")
 
-					time.Sleep(interval)
-					synctest.Wait()
-					assert.False(t, h.fleet.HandoffDue("r730xd"))
-					require.NoError(t, h.fleet.Replace(spec(t, "r730xd")))
-				}
+		active := spec(t, "active")
+		active.Session.Address = "r730xd.example"
 
-				time.Sleep(10 * time.Minute)
-				synctest.Wait()
+		require.NoError(t, h.fleet.Add(active))
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.Equal(t, []string{"active", "r730xd"}, h.heard.told)
+		assert.False(t, h.fleet.HandoffDue("r730xd"))
 
-				var handoffs []string
+		require.Error(t, h.fleet.Remove("active"))
+		assert.Equal(t, []string{"r730xd"}, h.heard.told)
+		assert.True(t, h.fleet.HandoffDue("r730xd"))
+	})
+}
 
-				for _, event := range h.heard.events() {
-					if strings.HasSuffix(event, ".example") {
-						handoffs = append(handoffs, event)
-					}
-				}
+// TestHandoffConfiguredLogin covers a stored handoff at the iDRAC of a server whose
+// login can't send fan commands. The fleet hands off through the server's own
+// session. It opens none with a higher privilege.
+func TestHandoffConfiguredLogin(t *testing.T) {
+	t.Parallel()
 
-				assert.Equal(t, []string{
-					"due r730xd.example", "settled r730xd.example", "due r730xd.example", "settled r730xd.example",
-				}, handoffs)
-			})
-		})
-	}
+	h := newHarness()
+	server := passiveSpec(t, "r730xd")
+	server.Session.Privilege = ipmi.PrivilegeUser
+
+	require.NoError(t, h.fleet.Add(server))
+
+	joined := h.session("r730xd")
+
+	require.NoError(t, h.fleet.ResumeHandoff("r730xd.example"))
+	assert.True(t, h.fleet.HandoffDue("r730xd"))
+	assert.Same(t, joined, h.session("r730xd"))
 }
 
 // TestHandoffKeptWhenReplacementLeaves covers a server that would take a handoff
@@ -1291,8 +1532,8 @@ func TestFleetStartsOnce(t *testing.T) {
 
 // TestHandoffResumed covers a handoff that was due before the fleet ran. The
 // fleet hands the fans off once it runs. It refuses one at an iDRAC that no
-// server uses. It also refuses one that ended meanwhile, because gpsu controls
-// the fans again.
+// server uses. One at the iDRAC of a server in active mode settles once that
+// server commands the fans.
 func TestHandoffResumed(t *testing.T) {
 	t.Parallel()
 
@@ -1306,8 +1547,8 @@ func TestHandoffResumed(t *testing.T) {
 
 		require.ErrorIs(t, h.fleet.ResumeHandoff("old.example"), fleet.ErrUnknown)
 
-		// A server gpsu controls again ends its handoff once the fleet runs. One
-		// that leaves before that doesn't.
+		// A server that leaves before the fleet runs commanded nothing. Its handoff
+		// stays due.
 		require.NoError(t, h.fleet.Add(passiveSpec(t, "r650")))
 		require.NoError(t, h.fleet.ResumeHandoff("r650.example"))
 		require.NoError(t, h.fleet.Replace(spec(t, "r650")))
@@ -1317,7 +1558,7 @@ func TestHandoffResumed(t *testing.T) {
 		require.NoError(t, h.fleet.ResumeHandoff("r640.example"))
 		require.NoError(t, h.fleet.Replace(spec(t, "r640")))
 		assert.False(t, h.fleet.HandoffDue("r640"))
-		require.ErrorIs(t, h.fleet.ResumeHandoff("r640.example"), fleet.ErrNotDue)
+		require.NoError(t, h.fleet.ResumeHandoff("r640.example"), "it is still the same handoff")
 
 		stop := run(h)
 

@@ -287,7 +287,7 @@ func (s *Service) fleetOf(
 }
 
 // runAll runs the fleet, the daily backup, daily learning, and the hourly
-// forecasts.
+// forecasts. It returns once ctx has ended and every one has stopped.
 //
 // Parameters:
 //   - ctx: ends them.
@@ -297,13 +297,10 @@ func (s *Service) fleetOf(
 //   - learner: proposes curves for the servers that learn.
 //   - forecasts: find the load each anticipating server expects.
 //   - notifications: hear of a scheduled backup that failed.
-//
-// Returns:
-//   - *[sync.WaitGroup]: done when every one has stopped.
 func (s *Service) runAll(
 	ctx context.Context, servers *fleet.Fleet, cfg *config.Serve, past *history, learner *learn.Learner,
 	forecasts *forecast.Service, notifications alerts,
-) *sync.WaitGroup {
+) {
 	var running sync.WaitGroup
 
 	running.Go(func() { learner.Run(ctx, time.Local) })
@@ -315,8 +312,7 @@ func (s *Service) runAll(
 	})
 
 	running.Go(func() { backups.Run(ctx, time.Local) })
-
-	return &running
+	running.Wait()
 }
 
 // runDaemon runs the daemon once its secrets are read. It opens the database,
@@ -375,9 +371,9 @@ func (s *Service) runDaemon(
 		return err
 	}
 
-	// This forgets each handoff whose server gpsu controls again. It therefore
-	// comes after every step that can still keep the controllers from running.
-	held.handoffs.resume(ctx)
+	stopHandoffs := held.handoffs.start(ctx)
+	defer stopHandoffs()
+
 	past.start(ctx, len(held.running.Names()))
 	notifications.watch.Started(s.now())
 
@@ -386,10 +382,7 @@ func (s *Service) runDaemon(
 	site.start(cancel)
 	s.log.Info(ctx, "Serving", keyListen, bound.metrics.Addr().String(), keyServers, len(held.running.Names()))
 
-	running := s.runAll(runCtx, held.running.fleet, cfg, past, held.learner, held.forecasts, notifications)
-
-	<-runCtx.Done()
-	running.Wait()
+	s.runAll(runCtx, held.running.fleet, cfg, past, held.learner, held.forecasts, notifications)
 	stopListeners()
 	notifications.watch.Stopped(held.running.fleet.Released(), s.now())
 
@@ -420,7 +413,7 @@ func (s *Service) serversOf(
 			Passive: cfg.Passive,
 		}),
 		book:     &overrideBook{store: past.store, now: s.now, servers: running},
-		handoffs: &handoffBook{store: past.store, log: s.log, servers: running, waiting: nil},
+		handoffs: newHandoffBook(past.store, s.log, running),
 		chosen:   chosen,
 		tracker:  status.NewTracker(s.now),
 		learner: learn.New(learn.Config{

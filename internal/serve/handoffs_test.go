@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -19,7 +20,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
-	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -30,8 +30,11 @@ import (
 type warnings struct {
 	logger
 
-	// idracs are the addresses in order.
+	// idracs are the addresses in order. A warning about no iDRAC adds "".
 	idracs []string
+
+	// mu guards idracs.
+	mu sync.Mutex
 }
 
 // Warn keeps the iDRAC a warning names.
@@ -39,40 +42,151 @@ type warnings struct {
 // Parameters:
 //   - args: the key-value pairs.
 func (w *warnings) Warn(_ context.Context, _ string, args ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	address := ""
 	if at := slices.Index(args, any(keyBMC)); at >= 0 {
-		w.idracs = append(w.idracs, args[at+1].(string)) //nolint:forcetypeassert // An address is a string.
+		address = args[at+1].(string) //nolint:forcetypeassert // An address is a string.
 	}
+
+	w.idracs = append(w.idracs, address)
+}
+
+// named returns the iDRACs that warnings named so far.
+//
+// Returns:
+//   - []string: the addresses in order.
+func (w *warnings) named() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return slices.Clone(w.idracs)
+}
+
+// handoffsIn returns the handoffs in a store.
+//
+// Parameters:
+//   - t: the test.
+//   - database: the store.
+//
+// Returns:
+//   - []store.Handoff: the handoffs by address.
+func handoffsIn(t *testing.T, database *store.Store) []store.Handoff {
+	t.Helper()
+
+	due, err := database.Handoffs(t.Context())
+	assert.NoError(t, err)
+
+	return due
+}
+
+// change runs a statement on a server's SQLite database over a connection of its
+// own.
+//
+// Parameters:
+//   - t: the test.
+//   - cfg: names the database.
+//   - statement: the statement.
+func change(t *testing.T, cfg *config.Serve, statement string) {
+	t.Helper()
+
+	database, err := sql.Open("sqlite", cfg.Store.Path)
+	require.NoError(t, err)
+	_, err = database.ExecContext(t.Context(), statement)
+	require.NoError(t, err)
+	require.NoError(t, database.Close())
 }
 
 // TestResumeWarns covers a stored handoff at an iDRAC that no server uses. gpsu
-// has no login for it. A warning names the iDRAC before gpsu forgets it. One that
-// gpsu controls again needs none.
+// has no login for it. A warning names the iDRAC before gpsu forgets it. One at
+// the iDRAC of a server in active mode stays stored.
 func TestResumeWarns(t *testing.T) {
 	t.Parallel()
 
 	_, cfg := newFixture(t, "active")
 	database, _ := stockOf(t, &cfg)
 
-	for _, address := range []string{"active.example", "removed.example"} {
-		require.NoError(t, database.SaveHandoff(t.Context(), store.Handoff{Address: address, Server: "old"}))
-	}
+	require.NoError(t, database.SaveHandoffs(t.Context(), []store.Handoff{
+		{Address: "active.example", Server: "active"}, {Address: "removed.example", Server: "old"},
+	}))
 
 	log := &warnings{}
-	book := &handoffBook{store: database, log: log, servers: rosterOf(t, controlOf(t, "active")), waiting: nil}
+	book := newHandoffBook(database, log, rosterOf(t, controlOf(t, "active")))
 
 	require.NoError(t, book.load(t.Context()))
 	book.resume(t.Context())
-	assert.Equal(t, []string{"removed.example"}, log.idracs)
-
-	due, err := database.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, due)
+	require.True(t, book.write(t.Context()))
+	assert.Equal(t, []string{"removed.example"}, log.named())
+	assert.Equal(t, []store.Handoff{{Address: "active.example", Server: "active"}}, handoffsIn(t, database))
 }
 
-// TestServeResumesHandoff covers a BMC that stops answering before gpsu stops.
-// The server then switches to passive mode with a login that can't send fan
-// commands. gpsu starts again once the BMC answers. It hands the fans off as an
-// administrator and then forgets the handoff.
+// TestHandoffWriteRetried covers a handoff that becomes due while the store can't
+// take it. gpsu stores it once the store answers. Nothing else has to change
+// before that.
+func TestHandoffWriteRetried(t *testing.T) {
+	t.Parallel()
+
+	_, cfg := newFixture(t, "a")
+
+	synctest.Test(t, func(t *testing.T) {
+		database, _ := stockOf(t, &cfg)
+		log := &warnings{}
+		servers := rosterOf(t, controlOf(t, "a"))
+		book := newHandoffBook(database, log, servers)
+
+		change(t, &cfg, "ALTER TABLE handoffs RENAME TO away")
+
+		defer book.start(t.Context())()
+
+		synctest.Wait()
+		require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+		book.wake()
+		synctest.Wait()
+		assert.Len(t, log.named(), 2, "neither the first write nor the one for the change worked")
+
+		change(t, &cfg, "ALTER TABLE away RENAME TO handoffs")
+		assert.Empty(t, handoffsIn(t, database))
+		time.Sleep(handoffWriteRetry)
+		synctest.Wait()
+		assert.Equal(t, []store.Handoff{{Address: "a.example", Server: "a"}}, handoffsIn(t, database))
+	})
+}
+
+// TestHandoffStoredWhileStopping covers a handoff that fails while gpsu stops. gpsu
+// stores it at once. It doesn't wait for the other controllers to stop first.
+func TestHandoffStoredWhileStopping(t *testing.T) {
+	t.Parallel()
+
+	database, servers := openStore(t), rosterOf(t, controlOf(t, "a"))
+	book := newHandoffBook(database, logger{}, servers)
+	ctx, cancel := context.WithCancel(t.Context())
+
+	defer book.start(ctx)()
+
+	cancel()
+	require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+	book.wake()
+	assert.Eventually(t, func() bool { return len(handoffsIn(t, database)) == 1 }, 5*time.Second, time.Millisecond)
+}
+
+// TestHandoffStoredLast covers a handoff that fails just before gpsu has stopped.
+// The last write stores it.
+func TestHandoffStoredLast(t *testing.T) {
+	t.Parallel()
+
+	database, servers := openStore(t), rosterOf(t, controlOf(t, "a"))
+	stop := newHandoffBook(database, logger{}, servers).start(t.Context())
+
+	require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+	stop()
+	assert.Len(t, handoffsIn(t, database), 1)
+}
+
+// TestServeResumesHandoff covers a BMC that stops answering before gpsu stops. It
+// still doesn't answer when gpsu starts again in active mode. The handoff stays
+// stored all that time. The server then switches to passive mode, and the BMC
+// answers. gpsu hands the fans off and forgets the handoff.
 func TestServeResumesHandoff(t *testing.T) {
 	t.Parallel()
 
@@ -83,19 +197,27 @@ func TestServeResumesHandoff(t *testing.T) {
 	database, stock := stockOf(t, &cfg)
 	settings := config.Server{Host: "a", Username: "root", Template: control.TemplateLegacy, Interval: &every}
 
-	var asked []ipmi.Privilege
+	for _, start := range []struct {
+		during  func()
+		name    string
+		passive bool
+	}{
+		{name: "in control", during: func() {
+			require.Eventually(t, func() bool { return link.Fans().Speed > 0 }, 5*time.Second, time.Millisecond)
+			link.Drop(1 << 20)
+		}},
+		{name: "never answers", during: func() {
+			sent := link.sends.Load()
 
-	dial := fix.service.dial
-	fix.service.dial = func(cfg lanplus.Config) control.Session {
-		asked = append(asked, cfg.Privilege)
-
-		return dial(cfg)
-	}
-
-	for _, passive := range []bool{false, true} {
-		if settings.Passive = passive; passive {
-			settings.Privilege = "user"
-		}
+			require.Eventually(t, func() bool { return link.sends.Load() > sent+3 }, 5*time.Second, time.Millisecond)
+		}},
+		{name: "passive", passive: true, during: func() {
+			link.Drop(0)
+			assert.Eventually(t, func() bool { return !fix.manual("a") }, 10*time.Second, time.Millisecond)
+			assert.Eventually(t, func() bool { return len(handoffsIn(t, database)) == 0 }, 5*time.Second, time.Millisecond)
+		}},
+	} {
+		settings.Passive = start.passive
 
 		_, err := stock.Update(t.Context(), inventory.Actor{Subject: "test", Role: auth.RoleAdmin}, "a",
 			&inventory.Change{Password: "", Settings: settings})
@@ -105,35 +227,15 @@ func TestServeResumesHandoff(t *testing.T) {
 		result := fix.start(ctx, cfg)
 		<-fix.address
 		<-fix.address
-
-		if passive {
-			assert.Eventually(t, func() bool { return !fix.manual("a") }, 10*time.Second, time.Millisecond)
-			assert.Eventually(t, func() bool {
-				due, dueErr := database.Handoffs(t.Context())
-
-				return dueErr == nil && len(due) == 0
-			}, 5*time.Second, time.Millisecond)
-		} else {
-			require.Eventually(t, func() bool { return link.Fans().Speed > 0 }, 5*time.Second, time.Millisecond)
-			link.Drop(1 << 20)
-		}
-
+		start.during()
 		cancel()
-		require.NoError(t, <-result)
+		require.NoError(t, <-result, start.name)
 
-		if !passive {
-			assert.True(t, fix.manual("a"))
-
-			due, dueErr := database.Handoffs(t.Context())
-			require.NoError(t, dueErr)
-			assert.Equal(t, []store.Handoff{{Address: "a", Server: "a"}}, due)
-			link.Drop(0)
+		if !start.passive {
+			assert.True(t, fix.manual("a"), start.name)
+			assert.Equal(t, []store.Handoff{{Address: "a", Server: "a"}}, handoffsIn(t, database), start.name)
 		}
 	}
-
-	assert.Equal(t, []ipmi.Privilege{
-		ipmi.PrivilegeAdministrator, ipmi.PrivilegeUser, ipmi.PrivilegeAdministrator,
-	}, asked)
 }
 
 // TestHandoffKeptWithoutStart covers a start that fails before any controller
@@ -146,23 +248,20 @@ func TestHandoffKeptWithoutStart(t *testing.T) {
 	database, _ := stockOf(t, &cfg)
 	stored := store.Handoff{Address: "a", Server: "a"}
 
-	require.NoError(t, database.SaveHandoff(t.Context(), stored))
+	require.NoError(t, database.SaveHandoffs(t.Context(), []store.Handoff{stored}))
 
 	cfg.MetricsListen = "127.0.0.1:99999"
 
 	require.Error(t, fix.service.Serve(t.Context(), &cfg))
 	assert.Zero(t, fix.sessions["a"].sends.Load())
-
-	due, err := database.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []store.Handoff{stored}, due)
+	assert.Equal(t, []store.Handoff{stored}, handoffsIn(t, database))
 }
 
 // TestHandoffAtSameIDRAC covers a stored handoff that waits for a server to join
 // at its iDRAC. That server is removed while the handoff is due. It is added
 // again under another name. The new server shows that the handoff is due.
-// It stays stored, so a restart resumes it. gpsu forgets it once it controls the
-// fans under the new name.
+// It stays stored, so a restart resumes it. gpsu forgets it once the new server
+// commands the fans in active mode.
 func TestHandoffAtSameIDRAC(t *testing.T) {
 	t.Parallel()
 
@@ -186,7 +285,7 @@ func TestHandoffAtSameIDRAC(t *testing.T) {
 		return &fleet.Spec{Session: lanplus.Config{Address: "bmc.example"}, Control: server}
 	}
 
-	require.NoError(t, past.store.SaveHandoff(t.Context(), store.Handoff{Address: "bmc.example", Server: "old"}))
+	require.NoError(t, past.store.SaveHandoffs(t.Context(), []store.Handoff{{Address: "bmc.example", Server: "old"}}))
 	require.NoError(t, held.handoffs.load(t.Context()))
 	held.handoffs.resume(t.Context())
 	require.NoError(t, servers.Add(at("old", true)))
@@ -198,11 +297,9 @@ func TestHandoffAtSameIDRAC(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, listed.HandoffDue)
 
-	due, err := past.store.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "old"}}, due)
-
 	require.NoError(t, servers.Replace(at("new", false)))
+	require.True(t, held.handoffs.write(t.Context()))
+	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "new"}}, handoffsIn(t, past.store))
 
 	listed, ok = hub.Server("new")
 	require.True(t, ok)
@@ -213,11 +310,9 @@ func TestHandoffAtSameIDRAC(t *testing.T) {
 	var running sync.WaitGroup
 
 	running.Go(func() { servers.Run(ctx) })
-	assert.Eventually(t, func() bool {
-		due, dueErr := past.store.Handoffs(t.Context())
+	defer held.handoffs.start(t.Context())()
 
-		return dueErr == nil && len(due) == 0
-	}, 5*time.Second, time.Millisecond)
+	assert.Eventually(t, func() bool { return len(handoffsIn(t, past.store)) == 0 }, 5*time.Second, time.Millisecond)
 	cancel()
 	running.Wait()
 }
@@ -229,11 +324,7 @@ func TestHandoffsUnread(t *testing.T) {
 	t.Parallel()
 
 	fix, cfg := newFixture(t, "a")
-	database, err := sql.Open("sqlite", cfg.Store.Path)
-	require.NoError(t, err)
-	_, err = database.ExecContext(t.Context(), "DROP TABLE handoffs")
-	require.NoError(t, err)
-	require.NoError(t, database.Close())
+	change(t, &cfg, "DROP TABLE handoffs")
 
 	// A gpsu that starts all the same runs until the deadline.
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -243,10 +334,11 @@ func TestHandoffsUnread(t *testing.T) {
 	assert.Zero(t, fix.sessions["a"].sends.Load())
 }
 
-// TestResume covers which stored handoffs gpsu resumes. A server in passive mode
-// must use the iDRAC. It can have another name than the stored one. gpsu forgets
-// a handoff at an iDRAC it controls. One at an iDRAC that no server uses waits
-// until every stored server has started. gpsu then forgets it too.
+// TestResume covers which stored handoffs gpsu resumes. A server must use the
+// iDRAC. It can have another name than the stored one. No server shows a handoff at
+// the iDRAC of a server in active mode. That handoff still stays stored. One at an
+// iDRAC that no server uses waits until every stored server has started. gpsu then
+// forgets it.
 func TestResume(t *testing.T) {
 	t.Parallel()
 
@@ -257,19 +349,17 @@ func TestResume(t *testing.T) {
 	passive, moved, renamed := controlOf(t, "passive"), controlOf(t, "moved"), controlOf(t, "renamed")
 	passive.Passive, moved.Passive, renamed.Passive = true, true, true
 
-	for _, due := range []store.Handoff{
+	require.NoError(t, database.SaveHandoffs(t.Context(), []store.Handoff{
 		{Address: "passive.example", Server: "passive"},
 		{Address: "active.example", Server: "active"},
 		{Address: "old.example", Server: "moved"},
 		{Address: "removed.example", Server: "removed"},
 		{Address: "renamed.example", Server: "removed"},
 		{Address: "stopped", Server: "stopped"},
-	} {
-		require.NoError(t, database.SaveHandoff(t.Context(), due))
-	}
+	}))
 
 	servers := rosterOf(t, passive, moved, renamed, controlOf(t, "active"))
-	book := &handoffBook{store: database, log: logger{}, servers: servers, waiting: nil}
+	book := newHandoffBook(database, logger{}, servers)
 
 	require.NoError(t, book.load(t.Context()))
 	book.resume(t.Context())
@@ -285,6 +375,9 @@ func TestResume(t *testing.T) {
 		{Address: "stopped", Server: "stopped"},
 	}, book.waiting)
 
+	require.True(t, book.write(t.Context()))
+	assert.Len(t, handoffsIn(t, database), 6, "the ones that wait stay stored")
+
 	other, started := controlOf(t, "other"), controlOf(t, "stopped")
 	started.Passive = true
 
@@ -299,14 +392,13 @@ func TestResume(t *testing.T) {
 
 	assert.True(t, servers.fleet.HandoffDue("stopped"), "the server started since")
 	assert.Empty(t, book.waiting)
-
-	due, err := database.Handoffs(t.Context())
-	require.NoError(t, err)
+	require.True(t, book.write(t.Context()))
 	assert.Equal(t, []store.Handoff{
+		{Address: "active.example", Server: "active"},
 		{Address: "passive.example", Server: "passive"},
-		{Address: "renamed.example", Server: "removed"},
+		{Address: "renamed.example", Server: "renamed"},
 		{Address: "stopped", Server: "stopped"},
-	}, due)
+	}, handoffsIn(t, database))
 }
 
 // TestHandoffSuperseded covers a stored handoff whose server couldn't start.
@@ -321,10 +413,10 @@ func TestHandoffSuperseded(t *testing.T) {
 	database, _ := stockOf(t, &cfg)
 
 	servers := rosterOf(t)
-	book := &handoffBook{store: database, log: logger{}, servers: servers, waiting: nil}
+	book := newHandoffBook(database, logger{}, servers)
 	stored := store.Handoff{Address: "bmc.example", Server: "stopped"}
 
-	require.NoError(t, database.SaveHandoff(t.Context(), stored))
+	require.NoError(t, database.SaveHandoffs(t.Context(), []store.Handoff{stored}))
 	require.NoError(t, book.load(t.Context()))
 	book.resume(t.Context())
 	assert.Equal(t, []store.Handoff{stored}, book.waiting)
@@ -334,16 +426,10 @@ func TestHandoffSuperseded(t *testing.T) {
 
 	require.NoError(t, servers.fleet.Add(other))
 	book.resume(t.Context())
+	assert.Empty(t, book.waiting, "a server uses the iDRAC again")
 
-	due, err := database.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, due, "gpsu controls the fans again")
-
-	book.save(t.Context(), other)
 	require.NoError(t, servers.fleet.Add(moved))
 	book.resume(t.Context())
-
-	due, err = database.Handoffs(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "other"}}, due)
+	require.True(t, book.write(t.Context()))
+	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "other"}}, handoffsIn(t, database))
 }

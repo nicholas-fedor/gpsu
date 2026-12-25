@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestHandoffs covers a due handoff's life. An address holds one. It is saved,
-// replaced, and cleared.
+// TestHandoffs covers the handoffs that are due. Each save replaces them. One that
+// fails partway leaves them as they were.
 func TestHandoffs(t *testing.T) {
 	t.Parallel()
 
@@ -25,26 +25,31 @@ func TestHandoffs(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, due)
 
-			require.NoError(t, store.SaveHandoff(t.Context(), Handoff{Address: "b.example", Server: "r720"}))
-			require.NoError(t, store.SaveHandoff(t.Context(), Handoff{Address: "a.example", Server: "r640"}))
-			require.NoError(t, store.SaveHandoff(t.Context(), Handoff{Address: "a.example", Server: "r730xd"}))
+			first := []Handoff{{Address: "a.example", Server: "r640"}, {Address: "b.example", Server: "r720"}}
+			second := []Handoff{{Address: "a.example", Server: "r730xd"}, {Address: "c.example", Server: "r620"}}
+
+			for _, saved := range [][]Handoff{first, second} {
+				require.NoError(t, store.SaveHandoffs(t.Context(), []Handoff{saved[1], saved[0]}))
+
+				due, err = store.Handoffs(t.Context())
+				require.NoError(t, err)
+				assert.Equal(t, saved, due)
+			}
+
+			require.Error(t, store.SaveHandoffs(t.Context(), []Handoff{first[1], first[1]}))
 
 			due, err = store.Handoffs(t.Context())
 			require.NoError(t, err)
-			assert.Equal(t, []Handoff{
-				{Address: "a.example", Server: "r730xd"}, {Address: "b.example", Server: "r720"},
-			}, due)
+			assert.Equal(t, second, due)
 
-			require.NoError(t, store.ClearHandoff(t.Context(), "a.example"))
-			require.NoError(t, store.ClearHandoff(t.Context(), "a.example"), "nothing is due there")
+			require.NoError(t, store.SaveHandoffs(t.Context(), nil))
 
 			due, err = store.Handoffs(t.Context())
 			require.NoError(t, err)
-			assert.Equal(t, []Handoff{{Address: "b.example", Server: "r720"}}, due)
+			assert.Empty(t, due)
 
 			require.NoError(t, store.db.Close())
-			require.Error(t, store.SaveHandoff(t.Context(), Handoff{Address: "a.example", Server: "r730xd"}))
-			require.Error(t, store.ClearHandoff(t.Context(), "b.example"))
+			require.Error(t, store.SaveHandoffs(t.Context(), first))
 
 			_, err = store.Handoffs(t.Context())
 			require.Error(t, err)

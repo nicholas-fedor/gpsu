@@ -4,6 +4,7 @@
 package metrics
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -57,25 +58,46 @@ func TestSessionMeasures(t *testing.T) {
 }
 
 // TestInstrumentsForgetDuringSend covers a server that leaves while its session
-// sends a request. The request never brings its series back.
+// waits for a response. The response comes after the server left or at the same
+// moment. The request never brings the server's series back.
 func TestInstrumentsForgetDuringSend(t *testing.T) {
 	t.Parallel()
 
-	for range 100 {
-		inner := mocks.NewMockSession(t)
-		inner.EXPECT().Send(mock.Anything, mock.Anything).Return(ipmi.Response{}, errTimeout)
+	for name, together := range map[string]bool{"response after": false, "response meanwhile": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-		instruments := NewInstruments(prometheus.NewRegistry())
-		left := instruments.Instrument("r730xd", inner)
+			for range 100 {
+				waiting, answer := make(chan struct{}), make(chan struct{})
 
-		var sending sync.WaitGroup
+				inner := mocks.NewMockSession(t)
+				inner.EXPECT().Send(mock.Anything, mock.Anything).Run(func(context.Context, ipmi.Request) {
+					close(waiting)
+					<-answer
+				}).Return(ipmi.Response{}, errTimeout)
 
-		sending.Go(func() { _, _ = left.Send(t.Context(), ipmi.Request{Command: 0x30}) })
-		instruments.Forget("r730xd")
-		sending.Wait()
+				instruments := NewInstruments(prometheus.NewRegistry())
+				left := instruments.Instrument("r730xd", inner)
 
-		assert.Zero(t, testutil.CollectAndCount(instruments.duration))
-		assert.Zero(t, testutil.CollectAndCount(instruments.errors))
+				var sending sync.WaitGroup
+
+				sending.Go(func() { _, _ = left.Send(t.Context(), ipmi.Request{Command: 0x30}) })
+				<-waiting
+
+				if together {
+					close(answer)
+					instruments.Forget("r730xd")
+				} else {
+					instruments.Forget("r730xd")
+					close(answer)
+				}
+
+				sending.Wait()
+
+				assert.Zero(t, testutil.CollectAndCount(instruments.duration))
+				assert.Zero(t, testutil.CollectAndCount(instruments.errors))
+			}
+		})
 	}
 }
 

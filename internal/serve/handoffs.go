@@ -5,12 +5,12 @@ package serve
 
 import (
 	"context"
-	"errors"
+	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
-	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -26,29 +26,66 @@ type handoffBook struct {
 	// servers hand the fans off.
 	servers *roster
 
+	// changed asks run for another write.
+	changed chan struct{}
+
 	// waiting are the stored handoffs at an iDRAC that no running server uses.
 	waiting []store.Handoff
+
+	// mu guards waiting.
+	mu sync.Mutex
 }
 
 // keyBMC is the log key of an iDRAC's address.
 const keyBMC = "bmc"
 
-// handoffSaveTimeout bounds storing a handoff. gpsu may be stopping then.
-const handoffSaveTimeout = 5 * time.Second
+// Writing the handoffs.
+const (
+	// handoffWriteTimeout bounds one write. gpsu may be stopping then.
+	handoffWriteTimeout = 5 * time.Second
 
-// clear forgets a handoff that is no longer due.
+	// handoffWriteRetry is the wait after a write that failed.
+	handoffWriteRetry = 30 * time.Second
+)
+
+// newHandoffBook returns a book with no handoff that waits.
 //
 // Parameters:
-//   - ctx: carries values. Its end doesn't stop the statement.
-//   - address: the iDRAC's address.
-func (b *handoffBook) clear(ctx context.Context, address string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), handoffSaveTimeout)
-	defer cancel()
-
-	err := b.store.ClearHandoff(ctx, address)
-	if err != nil {
-		b.log.Warn(ctx, "Forgetting a handoff failed", keyBMC, address, keyError, err)
+//   - stored: keeps the handoffs.
+//   - log: records the handoffs resumed and what fails.
+//   - servers: hand the fans off.
+//
+// Returns:
+//   - *handoffBook: the book.
+func newHandoffBook(stored *store.Store, log control.Logger, servers *roster) *handoffBook {
+	return &handoffBook{
+		store: stored, log: log, servers: servers, changed: make(chan struct{}, 1), waiting: nil, mu: sync.Mutex{},
 	}
+}
+
+// due returns the handoffs to store. Those are the ones the fleet keeps trying and
+// the ones that wait.
+//
+// Returns:
+//   - []store.Handoff: one handoff for each iDRAC.
+func (b *handoffBook) due() []store.Handoff {
+	due := map[string]store.Handoff{}
+
+	b.mu.Lock()
+
+	for _, handoff := range b.waiting {
+		due[handoff.Address] = handoff
+	}
+
+	b.mu.Unlock()
+
+	// A handoff stops waiting only once the fleet has it. Asking the fleet second
+	// therefore never misses one that resumes meanwhile.
+	for _, handoff := range b.servers.fleet.Handoffs() {
+		due[handoff.Address] = store.Handoff{Address: handoff.Address, Server: handoff.Server}
+	}
+
+	return slices.Collect(maps.Values(due))
 }
 
 // load reads the handoffs that were due when gpsu last stopped. They then wait
@@ -70,55 +107,95 @@ func (b *handoffBook) load(ctx context.Context) error {
 	return nil
 }
 
-// resume hands off the handoffs that wait with the login of the server that uses
-// each iDRAC now. It forgets those that are no longer due. One at an iDRAC that no
-// server uses waits while a stored server is stopped. That server may use the
-// iDRAC. A warning then names the iDRAC before gpsu forgets it. Call it once the
-// stored servers have joined and again after each later join. Calls must not
-// overlap.
+// resume resumes the handoffs that wait with the login of the server that uses each
+// iDRAC now. One at an iDRAC that no server uses waits while a stored server is
+// stopped. That server may use the iDRAC. Otherwise a warning names the iDRAC, and
+// gpsu forgets the handoff. It is for the start and for each server that joins
+// later. Calls must not overlap.
 //
 // Parameters:
 //   - ctx: cancellation.
 func (b *handoffBook) resume(ctx context.Context) {
-	waiting := b.waiting
+	if len(b.waiting) == 0 {
+		return
+	}
 
-	b.waiting = nil
+	var waiting []store.Handoff
 
-	for _, handoff := range waiting {
+	for _, handoff := range b.waiting {
 		err := b.servers.fleet.ResumeHandoff(handoff.Address)
 
 		switch {
 		case err == nil:
-			b.log.Info(ctx, "Resuming a handoff that was still due", keyServer, handoff.Server,
+			b.log.Info(ctx, "Picked up a handoff that was still due", keyServer, handoff.Server,
 				keyBMC, handoff.Address)
-		case errors.Is(err, fleet.ErrNotDue):
-			b.clear(ctx, handoff.Address)
-		case errors.Is(err, fleet.ErrUnknown) && !b.stopped(ctx):
+		case b.stopped(ctx):
+			waiting = append(waiting, handoff)
+			b.log.Warn(ctx, "A handoff that was still due didn't resume", keyServer, handoff.Server,
+				keyBMC, handoff.Address, keyError, err)
+		default:
 			// Nothing else says so after a crash. gpsu then sent no notification.
 			b.log.Warn(ctx, "Fans may be stuck at an iDRAC that no server uses. Run gpsu handoff against it",
 				keyServer, handoff.Server, keyBMC, handoff.Address)
-			b.clear(ctx, handoff.Address)
-		default:
-			b.waiting = append(b.waiting, handoff)
-			b.log.Warn(ctx, "A handoff that was still due didn't resume", keyServer, handoff.Server,
-				keyBMC, handoff.Address, keyError, err)
+		}
+	}
+
+	b.mu.Lock()
+
+	b.waiting = waiting
+
+	b.mu.Unlock()
+	b.wake()
+}
+
+// run writes the handoffs now and after each change until ctx ends. It tries again
+// after a write that failed.
+//
+// Parameters:
+//   - ctx: ends the writes.
+func (b *handoffBook) run(ctx context.Context) {
+	for {
+		var again <-chan time.Time
+
+		if !b.write(ctx) {
+			again = time.After(handoffWriteRetry)
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-b.changed:
+		case <-again:
 		}
 	}
 }
 
-// save keeps a handoff that is due.
+// start resumes the stored handoffs. It then keeps the store current in the
+// background. It forgets each handoff at an iDRAC that no server uses. Every step
+// that can still keep the controllers from running therefore comes first. It goes on
+// when ctx ends, because a handoff can still fail while the controllers stop.
 //
 // Parameters:
-//   - ctx: carries values. Its end doesn't stop the statement.
-//   - spec: the server as it ran.
-func (b *handoffBook) save(ctx context.Context, spec *fleet.Spec) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), handoffSaveTimeout)
-	defer cancel()
+//   - ctx: carries values.
+//
+// Returns:
+//   - func(): writes the handoffs a last time and stops. Call it once every
+//     controller has stopped. It takes at most 5 seconds.
+func (b *handoffBook) start(ctx context.Context) func() {
+	ctx = context.WithoutCancel(ctx)
 
-	err := b.store.SaveHandoff(ctx, store.Handoff{Address: spec.Session.Address, Server: spec.Control.Name})
-	if err != nil {
-		b.log.Warn(ctx, "Keeping a handoff that is due failed", keyServer, spec.Control.Name, keyBMC,
-			spec.Session.Address, keyError, err)
+	b.resume(ctx)
+
+	var running sync.WaitGroup
+
+	runCtx, cancel := context.WithCancel(ctx)
+
+	running.Go(func() { b.run(runCtx) })
+
+	return func() {
+		cancel()
+		running.Wait()
+		b.write(ctx)
 	}
 }
 
@@ -139,4 +216,33 @@ func (b *handoffBook) stopped(ctx context.Context) bool {
 
 		return !runs
 	})
+}
+
+// wake asks for the handoffs to be written again. It doesn't wait for the store.
+func (b *handoffBook) wake() {
+	select {
+	case b.changed <- struct{}{}:
+	default:
+	}
+}
+
+// write stores which handoffs are due now. It takes at most 5 seconds.
+//
+// Parameters:
+//   - ctx: ends the write.
+//
+// Returns:
+//   - bool: false when the write failed.
+func (b *handoffBook) write(ctx context.Context) bool {
+	limited, cancel := context.WithTimeout(ctx, handoffWriteTimeout)
+	defer cancel()
+
+	err := b.store.SaveHandoffs(limited, b.due())
+
+	// One that ctx ended isn't a failure of the store.
+	if err != nil && ctx.Err() == nil {
+		b.log.Warn(ctx, "Storing which handoffs are due failed", keyError, err)
+	}
+
+	return err == nil
 }

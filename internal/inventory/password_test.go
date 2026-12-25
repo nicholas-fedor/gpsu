@@ -5,6 +5,7 @@ package inventory
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,8 +141,8 @@ func TestSealedPasswordKept(t *testing.T) {
 	keys, server := keyring(t, "a"), settings("r730xd")
 	made := sealedRow(t, keys, server, "calvin")
 
-	moved, otherUser := server, server
-	moved.Host, otherUser.Username = "new.example", "root"
+	moved, respelled, otherUser := server, server, server
+	moved.Host, respelled.Host, otherUser.Username = "new.example", strings.ToUpper(server.Host)+":623", "root"
 
 	inVault := sealedRow(t, keys, server, "")
 	inVault.KeyID, inVault.SealedPassword = "", nil
@@ -152,6 +153,7 @@ func TestSealedPasswordKept(t *testing.T) {
 		row     store.Server
 	}{
 		"same login":        {row: sealedRow(t, keys, server, "hobbes"), want: "hobbes"},
+		"same iDRAC":        {row: sealedRow(t, keys, respelled, "hobbes"), want: "hobbes"},
 		"another iDRAC":     {row: sealedRow(t, keys, moved, "hobbes"), want: "calvin"},
 		"another user":      {row: sealedRow(t, keys, otherUser, "hobbes"), want: "calvin"},
 		"password in Vault": {row: inVault, want: "calvin"},

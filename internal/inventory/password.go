@@ -80,8 +80,8 @@ func (p sealedPassword) Resolve(ctx context.Context) (secret.Secret, error) {
 func (p sealedPassword) isFor(row *store.Server) bool {
 	server, err := serverOf(row)
 
-	return err == nil && row.SealedPassword != nil && server.Settings.Host == p.host &&
-		server.Settings.Username == p.username
+	return err == nil && row.SealedPassword != nil && server.Settings.Username == p.username &&
+		lanplus.CanonicalAddress(server.Settings.Host) == lanplus.CanonicalAddress(p.host)
 }
 
 // credential returns what resolves a server's password at each login.

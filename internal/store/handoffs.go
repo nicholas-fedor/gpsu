@@ -14,25 +14,8 @@ type Handoff struct {
 	// Address is where gpsu reached the iDRAC.
 	Address string
 
-	// Server is the server gpsu ran there.
+	// Server is the server that uses the iDRAC, or the one gpsu ran there.
 	Server string
-}
-
-// ClearHandoff deletes the handoff that is due at an address, if any.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - address: the iDRAC's address.
-//
-// Returns:
-//   - error: a failed statement.
-func (s *Store) ClearHandoff(ctx context.Context, address string) error {
-	err := s.exec(ctx, s.db, "DELETE FROM handoffs WHERE address = $1", address)
-	if err != nil {
-		return fmt.Errorf("store: clear handoff: %w", err)
-	}
-
-	return nil
 }
 
 // Handoffs returns every handoff that is due sorted by address.
@@ -65,20 +48,29 @@ func (s *Store) Handoffs(ctx context.Context) ([]Handoff, error) {
 	return due, nil
 }
 
-// SaveHandoff keeps a handoff that is due. It replaces any at its address.
+// SaveHandoffs replaces the stored handoffs with those that are due now.
 //
 // Parameters:
 //   - ctx: cancellation.
-//   - handoff: the handoff.
+//   - due: the handoffs. No two share an address.
 //
 // Returns:
-//   - error: a failed statement.
-func (s *Store) SaveHandoff(ctx context.Context, handoff Handoff) error {
-	err := s.exec(ctx, s.db, `INSERT INTO handoffs (address, server) VALUES ($1, $2)
-		ON CONFLICT (address) DO UPDATE SET server = excluded.server`, handoff.Address, handoff.Server)
-	if err != nil {
-		return fmt.Errorf("store: save handoff: %w", err)
-	}
+//   - error: a failed statement. The stored handoffs then stay as they were.
+func (s *Store) SaveHandoffs(ctx context.Context, due []Handoff) error {
+	return s.inTx(ctx, nil, "save handoffs", func(tx *sql.Tx) error {
+		err := s.exec(ctx, tx, "DELETE FROM handoffs")
+		if err != nil {
+			return err
+		}
 
-	return nil
+		for _, handoff := range due {
+			err = s.exec(ctx, tx, "INSERT INTO handoffs (address, server) VALUES ($1, $2)",
+				handoff.Address, handoff.Server)
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }

@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
@@ -28,30 +27,33 @@ type HandoffError struct {
 	// Address is where gpsu reached the iDRAC.
 	Address string
 
-	// InUse reports that a server uses this iDRAC. It is false once gpsu has none
-	// there. gpsu then has no login for this iDRAC after a restart.
-	InUse bool
+	// Users are the servers that use the iDRAC now in name order.
+	Users []string
 }
 
-// handoff is an iDRAC that hasn't taken its fans back.
+// handoff is an iDRAC that hasn't taken its fans back. It lasts until the iDRAC
+// takes them or a controller in active mode commands them.
 type handoff struct {
-	// err is why it didn't at the last try.
+	// err is why the iDRAC didn't take them at the last try.
 	err error
 
-	// server is the server as its stopped controller ran it.
+	// server is the server that hands the fans off when the one that uses the iDRAC
+	// now can't. While the retries run, its controller has stopped or runs in
+	// passive mode.
 	server *member
 
-	// worker runs the retries. It is nil until they start.
+	// worker runs the retries. It is nil while they don't run.
 	worker *worker
 }
 
-// change is a handoff that became due or was settled.
-type change struct {
-	// spec is the server as it ran when the handoff failed.
-	spec *Spec
+// settler settles the handoff at an iDRAC once a controller's command reaches it.
+// It passes each sample on.
+type settler struct {
+	// fleet holds the handoff.
+	fleet *Fleet
 
-	// due is false for a handoff that was settled.
-	due bool
+	// server is the controller's server.
+	server *member
 }
 
 // The waits between the retries.
@@ -64,14 +66,10 @@ const (
 	longestWait = time.Minute
 )
 
-var (
-	// ErrNotDue reports a handoff that ended while gpsu was stopped. gpsu
-	// controls the fans of that iDRAC again.
-	ErrNotDue = errors.New("fleet: the handoff is no longer due")
+var _ control.Recorder = settler{}
 
-	// errLeftOver is why gpsu hands a server's fans off right after it starts.
-	errLeftOver = errors.New("fleet: the iDRAC had not taken its fans when gpsu last stopped")
-)
+// errLeftOver is why gpsu hands a server's fans off right after it starts.
+var errLeftOver = errors.New("fleet: the iDRAC had not taken its fans when gpsu last stopped")
 
 // Error names the iDRAC and why the handoff failed.
 //
@@ -79,6 +77,15 @@ var (
 //   - string: the text.
 func (e *HandoffError) Error() string {
 	return "fleet: the iDRAC at " + e.Address + " did not take its fans back: " + e.Err.Error()
+}
+
+// InUse reports whether a server uses the iDRAC now. Without one, gpsu has no login
+// for the iDRAC after a restart. The handoff then ends when gpsu stops.
+//
+// Returns:
+//   - bool: false after the last server there was removed or got another address.
+func (e *HandoffError) InUse() bool {
+	return len(e.Users) > 0
 }
 
 // Unwrap returns why the iDRAC didn't take the fans.
@@ -89,6 +96,21 @@ func (e *HandoffError) Unwrap() error {
 	return e.Err
 }
 
+// Record settles the handoff once the iDRAC took a command. In passive mode none
+// is sent.
+//
+// Parameters:
+//   - server: the server's name.
+//   - sample: the tick's sample.
+func (s settler) Record(server string, sample *control.Sample) {
+	if sample.Sent {
+		s.server.reached.Store(true)
+		s.fleet.settle(s.server.spec.Session.Address)
+	}
+
+	s.fleet.cfg.Recorder.Record(server, sample)
+}
+
 // HandoffDue reports whether the iDRAC of a server in passive mode hasn't taken
 // the fans back yet.
 //
@@ -96,29 +118,23 @@ func (e *HandoffError) Unwrap() error {
 //   - name: the server's name.
 //
 // Returns:
-//   - bool: true while the fleet keeps handing them off. It is false for a
-//     server in active mode and for one the fleet does not have.
+//   - bool: true while the fleet keeps handing them off. It is false while a
+//     server in active mode uses the iDRAC and for a server the fleet does not
+//     have.
 func (f *Fleet) HandoffDue(name string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	found, ok := f.members[name]
 
-	return ok && found.spec.Control.Passive && f.handoffs[found.spec.Session.Address] != nil
+	return ok && f.owed(found.spec.Session.Address) != nil
 }
 
-// Released returns every handoff that is still due. Call it once Run has
-// returned. It waits for a server that joins or leaves while the fleet stops.
-// Its controller then hands its fans back too.
+// Handoffs returns every handoff that is due now.
 //
 // Returns:
 //   - []*HandoffError: the handoffs by server and address.
-func (f *Fleet) Released() []*HandoffError {
-	f.changing.Lock()
-	defer f.changing.Unlock()
-
-	f.running.Wait()
-
+func (f *Fleet) Handoffs() []*HandoffError {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -135,17 +151,32 @@ func (f *Fleet) Released() []*HandoffError {
 	return failed
 }
 
+// Released returns every handoff that is still due. Call it once Run has
+// returned. It waits for a server that joins or leaves while the fleet stops.
+// Its controller then hands its fans back too.
+//
+// Returns:
+//   - []*HandoffError: the handoffs by server and address.
+func (f *Fleet) Released() []*HandoffError {
+	f.changing.Lock()
+	defer f.changing.Unlock()
+
+	f.running.Wait()
+
+	return f.Handoffs()
+}
+
 // ResumeHandoff keeps handing an iDRAC its fans until it takes them. It is for a
-// handoff that was still due when gpsu last stopped. It logs in as the passive
-// server that uses the iDRAC now. That server can have another name than the one
-// whose handoff failed.
+// handoff that was still due when gpsu last stopped. It logs in as the server that
+// uses the iDRAC now. That server can have another name than the one whose handoff
+// failed. The iDRAC refuses the handoff when that login can't send fan commands.
+// One in active mode keeps the handoff waiting until it commands the fans.
 //
 // Parameters:
 //   - address: where gpsu reached the iDRAC.
 //
 // Returns:
-//   - error: [ErrUnknown] when no server uses the iDRAC, [ErrNotDue], or a
-//     configuration the controller refuses.
+//   - error: [ErrUnknown] when no server uses the iDRAC.
 func (f *Fleet) ResumeHandoff(address string) error {
 	f.mu.Lock()
 
@@ -159,24 +190,25 @@ func (f *Fleet) ResumeHandoff(address string) error {
 		return fmt.Errorf("%w at %s", ErrUnknown, address)
 	}
 
-	if !user.spec.Control.Passive {
-		return fmt.Errorf("%w: %s", ErrNotDue, address)
-	}
-
-	// A passive server may log in with a lower privilege. The iDRAC takes a fan
-	// command only from an administrator.
-	spec := user.spec
-
-	spec.Session.Privilege = ipmi.PrivilegeAdministrator
-
-	left, err := f.connect(&spec)
-	if err != nil {
-		return err
-	}
-
-	f.owe(left, errLeftOver)
+	f.owe(user, errLeftOver)
 
 	return nil
+}
+
+// changed tells the observers that the handoff at an iDRAC changed.
+//
+// Parameters:
+//   - address: the iDRAC's address.
+func (f *Fleet) changed(address string) {
+	f.mu.Lock()
+
+	servers := f.users(address)
+
+	f.mu.Unlock()
+
+	for _, observer := range f.cfg.Observers {
+		observer.HandoffChanged(servers)
+	}
 }
 
 // due returns the handoff an iDRAC still hasn't taken.
@@ -186,13 +218,13 @@ func (f *Fleet) ResumeHandoff(address string) error {
 //
 // Returns:
 //   - error: a [*HandoffError]. It is nil for an iDRAC that took its fans back
-//     and for one whose fans gpsu controls again.
+//     and for one that a server in active mode uses.
 func (f *Fleet) due(address string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	found, ok := f.handoffs[address]
-	if user := f.user(address); !ok || user != nil && !user.spec.Control.Passive {
+	found := f.owed(address)
+	if found == nil {
 		return nil
 	}
 
@@ -207,88 +239,121 @@ func (f *Fleet) due(address string) error {
 // Returns:
 //   - *HandoffError: the handoff.
 func (f *Fleet) failure(due *handoff) *HandoffError {
-	spec := &due.server.spec
-
-	user := f.user(spec.Session.Address)
-	if user != nil {
-		spec = &user.spec
-	}
+	address := due.server.spec.Session.Address
 
 	return &HandoffError{
-		Err: due.err, Server: spec.Control.Name, Address: spec.Session.Address, InUse: user != nil,
+		Err: due.err, Server: cmp.Or(f.user(address), due.server).spec.Control.Name, Address: address,
+		Users: f.users(address),
 	}
 }
 
-// note queues a change for the observers. The caller holds the lock.
+// owe notes a handoff that is due and starts its retries. The observers then hear
+// of it. An iDRAC has one handoff at a time. One whose retries already run stays as
+// it is. One that paused goes on. It keeps its earlier server when that one's login
+// worked. The login of the server that left meanwhile never did.
 //
 // Parameters:
-//   - news: the change.
-//
-// Returns:
-//   - bool: true when the caller must call tell once it has released the lock.
-//     Otherwise a call that already tells them gets to this change too.
-func (f *Fleet) note(news change) bool {
-	address := news.spec.Session.Address
-
-	f.changes[address] = append(f.changes[address], news)
-
-	return len(f.changes[address]) == 1
-}
-
-// owe notes a handoff that is due and starts its retries. Its observers then
-// hear of it. An iDRAC has one handoff at a time.
-//
-// Parameters:
-//   - left: the server as its stopped controller ran it.
+//   - left: the server that hands the fans off.
 //   - reason: why the iDRAC didn't take the fans.
 func (f *Fleet) owe(left *member, reason error) {
 	address := left.spec.Session.Address
 
 	f.mu.Lock()
 
-	if f.handoffs[address] != nil {
+	known, ok := f.handoffs[address]
+	if ok && known.worker != nil {
 		f.mu.Unlock()
 
 		return
+	}
+
+	if ok && known.server.reached.Load() {
+		left = known.server
 	}
 
 	due := &handoff{err: reason, server: left, worker: nil}
 
 	f.handoffs[address] = due
 
-	if f.ctx != nil {
-		due.worker = f.launch(f.ctx, left, func(ctx context.Context) { f.retry(ctx, due) })
-	}
-
-	tells := f.note(change{spec: &left.spec, due: true})
-
+	f.pursue(due)
 	f.mu.Unlock()
-
-	if tells {
-		f.tell(address)
-	}
+	f.changed(address)
 }
 
-// releaser returns the controller that hands the fans off. A passive server that
-// uses the iDRAC now has the current login. Its client also knows when the iDRAC
-// last refused that login and waits. Its login must be able to send fan
-// commands. The controller that stopped does it otherwise.
+// owed returns the handoff that the fleet retries at an iDRAC. The caller holds the
+// lock.
+//
+// Parameters:
+//   - address: the iDRAC's address.
+//
+// Returns:
+//   - *handoff: the handoff. It is nil for none and while a server in active mode
+//     uses the iDRAC. A retry would take the fans from that server.
+func (f *Fleet) owed(address string) *handoff {
+	due, ok := f.handoffs[address]
+	if !ok {
+		return nil
+	}
+
+	if user := f.user(address); user != nil && !user.spec.Control.Passive {
+		return nil
+	}
+
+	return due
+}
+
+// pursue starts the retries of a handoff once the fleet runs. They wait while a
+// server in active mode uses the iDRAC. The caller holds the lock.
 //
 // Parameters:
 //   - due: the handoff.
-//
-// Returns:
-//   - *control.Controller: the controller.
-func (f *Fleet) releaser(due *handoff) *control.Controller {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	user := f.user(due.server.spec.Session.Address)
-	if user != nil && user.spec.Control.Passive && user.spec.Session.Privilege == ipmi.PrivilegeAdministrator {
-		return user.controller
+func (f *Fleet) pursue(due *handoff) {
+	if f.ctx == nil || f.owed(due.server.spec.Session.Address) == nil {
+		return
 	}
 
-	return due.server.controller
+	due.worker = f.launch(f.ctx, due.server, func(ctx context.Context) { f.retry(ctx, due) })
+}
+
+// release hands the fans off once. The passive server that uses the iDRAC now has the
+// current login. Its client also knows when the iDRAC last refused that login and
+// waits. It comes first when that login can send fan commands. The handoff's own
+// server comes next. Its login still works when the current one is mistyped.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - due: the handoff.
+//
+// Returns:
+//   - error: why the first of them failed, or nil once the iDRAC took the fans.
+func (f *Fleet) release(ctx context.Context, due *handoff) error {
+	controllers := []*control.Controller{due.server.controller}
+
+	f.mu.Lock()
+
+	user := f.user(due.server.spec.Session.Address)
+	other := user != nil && user != due.server && user.spec.Control.Passive
+
+	if other && user.spec.Session.Privilege == ipmi.PrivilegeAdministrator {
+		controllers = slices.Insert(controllers, 0, user.controller)
+	}
+
+	f.mu.Unlock()
+
+	var failed error
+
+	for _, controller := range controllers {
+		err := controller.Release(ctx)
+		if err == nil {
+			return nil
+		}
+
+		if failed == nil {
+			failed = err
+		}
+	}
+
+	return failed
 }
 
 // retry hands the fans off until the iDRAC takes them. It first waits for one
@@ -309,7 +374,7 @@ func (f *Fleet) retry(ctx context.Context, due *handoff) {
 		case <-time.After(wait):
 		}
 
-		err := f.releaser(due).Release(ctx)
+		err := f.release(ctx, due)
 		if err == nil {
 			break
 		}
@@ -328,95 +393,55 @@ func (f *Fleet) retry(ctx context.Context, due *handoff) {
 		wait = min(waitGrowth*wait, longest)
 	}
 
-	f.mu.Lock()
-
-	f.used[spec.Session.Address] = false
-
-	f.mu.Unlock()
-
-	if f.settle(due) {
-		f.cfg.Log.Info(ctx, "Fan control handed back after a failed handoff", keyServer, spec.Control.Name,
-			keyBMC, spec.Session.Address)
-	}
+	f.settle(spec.Session.Address)
+	f.cfg.Log.Info(ctx, "Fan control handed back after a failed handoff", keyServer, spec.Control.Name,
+		keyBMC, spec.Session.Address)
 }
 
-// settle ends a handoff. The observers then hear of it.
+// settle notes that the iDRAC took the fans or that a controller's command reached
+// it. A handoff that was due there has ended. The observers then hear of it.
 //
 // Parameters:
-//   - due: the handoff.
-//
-// Returns:
-//   - bool: false for a handoff that had already ended.
-func (f *Fleet) settle(due *handoff) bool {
-	spec := &due.server.spec
-	address := spec.Session.Address
-
+//   - address: the iDRAC's address.
+func (f *Fleet) settle(address string) {
 	f.mu.Lock()
 
-	if f.handoffs[address] != due {
-		f.mu.Unlock()
-
-		return false
-	}
+	_, due := f.handoffs[address]
 
 	delete(f.handoffs, address)
 
-	tells := f.note(change{spec: spec, due: false})
+	// Whether gpsu set the fans now depends only on what the current controllers
+	// send.
+	f.used[address] = false
 
 	f.mu.Unlock()
 
-	if tells {
-		f.tell(address)
+	if due {
+		f.changed(address)
 	}
-
-	return true
 }
 
-// takeOver ends the retries for an iDRAC whose fans gpsu controls again. They
-// have stopped once it returns. They therefore never undo the new
-// controller's first command.
+// suspend stops the retries at an iDRAC. They have ended once it returns. They
+// therefore never undo the first command of a controller that starts then. The
+// handoff stays due until that command reaches the iDRAC.
 //
 // Parameters:
 //   - address: the iDRAC's address.
-func (f *Fleet) takeOver(address string) {
+func (f *Fleet) suspend(address string) {
+	var retries *worker
+
 	f.mu.Lock()
 
-	due := f.handoffs[address]
+	due, ok := f.handoffs[address]
+	if ok {
+		retries, due.worker = due.worker, nil
+	}
 
 	f.mu.Unlock()
 
-	if due != nil && f.settle(due) {
-		due.worker.stop()
-	}
-}
-
-// tell tells the observers how an iDRAC's handoffs changed, in order. It goes on
-// until they have heard every change, including those that come meanwhile.
-//
-// Parameters:
-//   - address: the iDRAC's address.
-func (f *Fleet) tell(address string) {
-	for told := 0; ; told++ {
-		f.mu.Lock()
-
-		if told == len(f.changes[address]) {
-			delete(f.changes, address)
-			f.mu.Unlock()
-
-			return
-		}
-
-		news := f.changes[address][told]
-
-		f.mu.Unlock()
-
-		for _, observer := range f.cfg.Observers {
-			if news.due {
-				observer.HandoffDue(news.spec)
-			} else {
-				observer.HandoffSettled(news.spec)
-			}
-		}
+	if ok {
+		retries.stop()
+		f.changed(address)
 	}
 }
 
@@ -432,11 +457,10 @@ func (f *Fleet) tell(address string) {
 func (f *Fleet) user(address string) *member {
 	var user *member
 
-	for _, name := range slices.Sorted(maps.Keys(f.members)) {
+	for _, name := range f.users(address) {
 		found := f.members[name]
 
 		switch {
-		case found.spec.Session.Address != address:
 		case !found.spec.Control.Passive:
 			return found
 		case user == nil, found.spec.Session.Privilege > user.spec.Session.Privilege:
@@ -446,4 +470,25 @@ func (f *Fleet) user(address string) *member {
 	}
 
 	return user
+}
+
+// users returns the servers that use an iDRAC now. The caller holds the lock.
+//
+// Parameters:
+//   - address: the iDRAC's address.
+//
+// Returns:
+//   - []string: their names in order.
+func (f *Fleet) users(address string) []string {
+	var names []string
+
+	for name, found := range f.members {
+		if found.spec.Session.Address == address {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return names
 }

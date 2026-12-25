@@ -231,8 +231,9 @@ type Controller struct {
 	// unread reports that the last tick failed to read the sensors.
 	unread bool
 
-	// sentSpeed reports that a fan speed was sent. The iDRAC may not have
-	// confirmed it. One that rejected the command doesn't count.
+	// sentSpeed reports that a fan speed was sent since the iDRAC last took the
+	// fans. The iDRAC may not have confirmed it. One that rejected the command
+	// doesn't count.
 	sentSpeed bool
 }
 
@@ -401,11 +402,12 @@ func (c *Controller) Release(ctx context.Context) error {
 }
 
 // ReleaseErr returns the failure to hand fan control back when the controller
-// stopped. Read it once Run has returned. The fans then stay at the last
-// speed set until something hands them back.
+// stopped. Read it once Run has returned. The iDRAC may have had the fans
+// already. [Controller.SentSpeed] tells whether this controller set them since.
 //
 // Returns:
-//   - error: the failure, or nil when the iDRAC has the fans.
+//   - error: the failure, or nil when the iDRAC took the fans. It is always nil in
+//     passive mode.
 func (c *Controller) ReleaseErr() error {
 	return c.released
 }
@@ -441,8 +443,9 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
-// SentSpeed reports whether the controller sent a fan speed. The iDRAC may not
-// have confirmed it. Read it once Run has returned.
+// SentSpeed reports whether the controller sent a fan speed since the iDRAC last
+// took the fans from it. The iDRAC may not have confirmed the speed. Read it once
+// Run has returned.
 //
 // Returns:
 //   - bool: false for a controller that never took the fans. That includes one
@@ -789,6 +792,8 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 			return fmt.Errorf("set auto mode: %w", err)
 		}
 
+		c.sentSpeed = false
+
 		return nil
 	}
 
@@ -810,8 +815,8 @@ func (c *Controller) send(ctx context.Context, command Command) error {
 }
 
 // stop gives fan control back to the iDRAC unless in passive mode. It then
-// closes the session. A failure doesn't matter when the iDRAC already has the
-// fans.
+// closes the session. A failure is no warning when the controller's last command
+// already gave the iDRAC the fans.
 //
 // Parameters:
 //   - ctx: the loop's context. It has usually ended. Its values are kept.
@@ -827,16 +832,15 @@ func (c *Controller) stop(ctx context.Context) {
 		return
 	}
 
-	err := c.Release(ctx)
+	c.released = c.Release(ctx)
 
 	switch {
-	case err == nil:
+	case c.released == nil:
 		c.log.Info(ctx, "Fan control handed back on stop", keyServer, c.cfg.Name)
 	case c.governor.Mode() == ModeAuto && !c.governor.Unsettled():
-		c.log.Info(ctx, "The iDRAC already had the fans on stop", keyServer, c.cfg.Name, keyError, err)
+		c.log.Info(ctx, "The iDRAC already had the fans on stop", keyServer, c.cfg.Name, keyError, c.released)
 	default:
-		c.released = err
-		c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, err)
+		c.log.Warn(ctx, "Handing fan control back on stop failed", keyServer, c.cfg.Name, keyError, c.released)
 	}
 }
 

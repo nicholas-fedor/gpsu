@@ -34,6 +34,9 @@ type session struct {
 
 	// refuse makes every fan command fail while the sensors still read.
 	refuse bool
+
+	// silent drops every fan command while the sensors still read.
+	silent bool
 }
 
 // Close records that the controller closed its session.
@@ -49,7 +52,7 @@ func (s *session) Close(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// Send answers a request, or refuses a fan command on demand.
+// Send answers a request. It refuses or drops a fan command on demand.
 //
 // Parameters:
 //   - ctx: cancellation for the request.
@@ -61,6 +64,10 @@ func (s *session) Close(ctx context.Context) error {
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	if s.refuse && req.NetFn == ipmi.NetFnOEM {
 		return ipmi.Response{Code: ipmi.CompletionInvalidCommand}, nil
+	}
+
+	if s.silent && req.NetFn == ipmi.NetFnOEM {
+		return ipmi.Response{}, fakebmc.ErrDropped
 	}
 
 	return s.Server.Send(ctx, req)
@@ -804,19 +811,18 @@ func TestRunReleaseFails(t *testing.T) {
 }
 
 // TestRunReleaseAfterHandoff covers a BMC that stops answering once the iDRAC
-// has the fans. The handback on stop fails, but it isn't needed. It is needed
-// once gpsu tried to take the fans back, even when the BMC didn't confirm that.
-// A controller that never reached its BMC can't know who has the fans. An
-// earlier run of gpsu may have left them at a speed.
+// has the fans. The handback on stop fails. The controller says whether it set a
+// speed since the handoff. One that the BMC didn't confirm counts. One that the
+// BMC rejected doesn't.
 func TestRunReleaseAfterHandoff(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct {
-		handedOff, retaken bool
-		want               error
+		handedOff, retaken, rejected bool
 	}{
-		"handed off": {true, false, nil}, "taken again": {true, true, fakebmc.ErrDropped},
-		"never reached": {false, false, fakebmc.ErrDropped},
+		"never reached": {}, "handed off": {handedOff: true},
+		"taken again": {handedOff: true, retaken: true},
+		"rejected":    {handedOff: true, retaken: true, rejected: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -825,6 +831,8 @@ func TestRunReleaseAfterHandoff(t *testing.T) {
 				controller, link, _ := newController(t, fakebmc.Config{}, false)
 
 				if test.handedOff {
+					require.NoError(t, controller.Tick(t.Context()).SendErr)
+					require.True(t, controller.SentSpeed())
 					require.NoError(t, controller.SetOverride(&control.Override{
 						Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
 					}))
@@ -834,7 +842,7 @@ func TestRunReleaseAfterHandoff(t *testing.T) {
 				if test.retaken {
 					time.Sleep(testLimits.HandoffHold)
 
-					link.refuse = true
+					link.refuse, link.silent = test.rejected, !test.rejected
 
 					require.NoError(t, controller.SetOverride(nil))
 					require.Error(t, controller.Tick(t.Context()).SendErr)
@@ -842,12 +850,13 @@ func TestRunReleaseAfterHandoff(t *testing.T) {
 
 				link.Drop(1 << 20)
 
-				link.refuse = false
+				link.refuse, link.silent = false, false
 				stopped, cancel := context.WithCancel(t.Context())
 				cancel()
 				controller.Run(stopped)
 
-				require.ErrorIs(t, controller.ReleaseErr(), test.want)
+				require.ErrorIs(t, controller.ReleaseErr(), fakebmc.ErrDropped)
+				assert.Equal(t, test.retaken && !test.rejected, controller.SentSpeed())
 				assert.True(t, link.closed)
 			})
 		})

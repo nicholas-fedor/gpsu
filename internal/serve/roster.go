@@ -236,20 +236,21 @@ func (r *roster) statuses() []status.Server {
 	return servers
 }
 
-// HandoffDue keeps a handoff that is due over a restart.
+// HandoffChanged keeps the handoffs that are due over a restart. Open pages show the
+// change.
 //
 // Parameters:
-//   - spec: the server as it ran.
-func (m *members) HandoffDue(spec *fleet.Spec) {
-	m.handoffs.save(m.ctx, spec)
-}
+//   - servers: the servers that use the iDRAC.
+func (m *members) HandoffChanged(servers []string) {
+	m.handoffs.wake()
 
-// HandoffSettled forgets a handoff that is no longer due.
-//
-// Parameters:
-//   - spec: the server as it ran when the handoff failed.
-func (m *members) HandoffSettled(spec *fleet.Spec) {
-	m.handoffs.clear(m.ctx, spec.Session.Address)
+	if m.hub == nil {
+		return
+	}
+
+	for _, server := range servers {
+		m.hub.Refresh(server)
+	}
 }
 
 // Joined starts watching a server. It picks up a stored handoff that waited for a

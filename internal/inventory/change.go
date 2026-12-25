@@ -432,7 +432,7 @@ func handoffFailure(err error) (failure, next string, failed bool) {
 	}
 
 	next = "gpsu keeps trying until it does"
-	if !due.InUse {
+	if !due.InUse() {
 		next += " or gpsu stops. You can also run gpsu handoff against it. Use its new address if it has one"
 	}
 

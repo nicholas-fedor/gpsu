@@ -67,7 +67,7 @@ func TestUpdateNotHandedBack(t *testing.T) {
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
 	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: false,
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: nil,
 	}).Once()
 
 	changed := settings("r730xd")
@@ -109,7 +109,7 @@ func TestUpdateHandoffDue(t *testing.T) {
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
 	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: true,
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: []string{"r730xd"},
 	}).Once()
 
 	changed := settings("r730xd")
@@ -146,7 +146,7 @@ func TestDeleteReleaseFails(t *testing.T) {
 	add(t, f, "r730xd")
 
 	f.fleet.EXPECT().Remove("r730xd").Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: false,
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: nil,
 	})
 
 	err := f.service.Delete(t.Context(), admin, "r730xd")
@@ -198,7 +198,7 @@ func TestSyncNotHandedBack(t *testing.T) {
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
 	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", InUse: true,
+		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: []string{"r730xd"},
 	}).Once()
 
 	f.service.Sync(t.Context())

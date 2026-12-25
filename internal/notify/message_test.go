@@ -512,8 +512,8 @@ func TestLeftStuck(t *testing.T) {
 			"answering. The fans may still run at a fixed speed. Run \"gpsu handoff\" against it."
 	)
 
-	used := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true}
-	unused := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: false}
+	used := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", Users: []string{"r730xd"}}
+	unused := &fleet.HandoffError{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", Users: nil}
 
 	check(t, map[string]noticeTest{
 		"fans at a speed": {

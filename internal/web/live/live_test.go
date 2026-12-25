@@ -108,6 +108,29 @@ func TestLiveSubscribeCatchesUp(t *testing.T) {
 	assert.Equal(t, "r720", second.Server)
 }
 
+// TestLiveRefresh covers something beside a server's samples that changed. Every
+// stream gets the server's latest sample again. A server without a sample sends
+// nothing.
+func TestLiveRefresh(t *testing.T) {
+	t.Parallel()
+
+	live := New([]Server{{Name: "idle"}, {Name: "r730xd"}}, nil)
+	live.Record("r730xd", &control.Sample{Time: time.Unix(1, 0), Mode: control.ModeAuto})
+
+	samples, unsubscribe, ok := live.Subscribe("u")
+	require.True(t, ok)
+	t.Cleanup(unsubscribe)
+
+	first := <-samples
+
+	live.Refresh("idle")
+	assert.Empty(t, samples)
+
+	live.Refresh("r730xd")
+	require.Len(t, samples, 1)
+	assert.Equal(t, first, <-samples)
+}
+
 // TestLiveJoinLeave covers servers that join and leave while gpsu runs. They
 // stay in name order. A server that joins again replaces itself. A server
 // that leaves takes its latest sample with it. Each server shows whether its

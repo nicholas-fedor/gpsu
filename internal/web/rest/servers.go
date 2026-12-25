@@ -131,7 +131,8 @@ func (s *API) auditLog(c fiber.Ctx) error {
 }
 
 // events returns the handler of the live event stream. Every sample goes out
-// as an event named "sample". The caller is read before the stream starts.
+// as an event named "sample". The latest one can go out again when its server's
+// handoff changes. The caller is read before the stream starts.
 // The stream then runs on its own while the middleware around the handler
 // finishes with the request.
 //

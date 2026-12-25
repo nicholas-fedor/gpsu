@@ -323,8 +323,10 @@ func (w *Watch) Stopped(due []*fleet.HandoffError, now time.Time) {
 	left := 0
 
 	for _, handoff := range due {
-		if handoff.InUse && slices.Contains(active, handoff.Server) {
-			left++
+		for _, server := range handoff.Users {
+			if slices.Contains(active, server) {
+				left++
+			}
 		}
 
 		w.tell(handoff.Server, now, leftStuck(handoff, w.servers[handoff.Server]))

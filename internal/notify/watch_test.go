@@ -622,11 +622,11 @@ func TestWatchStopped(t *testing.T) {
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
 	failed := []*fleet.HandoffError{
-		{Err: errSilentBMC, Server: "new", Address: "new.example", InUse: true},
-		{Err: errSilentBMC, Server: "r620", Address: "r620.example", InUse: true},
-		{Err: errSilentBMC, Server: "r720", Address: "old.example", InUse: false},
-		{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true},
-		{Err: errSilentBMC, Server: "removed", Address: "removed.example", InUse: false},
+		{Err: errSilentBMC, Server: "new", Address: "new.example", Users: []string{"new"}},
+		{Err: errSilentBMC, Server: "r620", Address: "r620.example", Users: []string{"r620"}},
+		{Err: errSilentBMC, Server: "r720", Address: "old.example", Users: nil},
+		{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", Users: []string{"r730xd"}},
+		{Err: errSilentBMC, Server: "removed", Address: "removed.example", Users: nil},
 	}
 
 	for _, server := range []string{"r730xd", "r720", "new"} {
@@ -649,6 +649,27 @@ func TestWatchStopped(t *testing.T) {
 	assert.Empty(t, (*sent)[6].Link, "it isn't about one server")
 }
 
+// TestWatchStoppedShared covers gpsu stopping while the iDRAC that three servers use
+// didn't take its fans back. One notification names it. The count of servers handed
+// off leaves out both servers in active mode.
+func TestWatchStoppedShared(t *testing.T) {
+	t.Parallel()
+
+	watch, sent := watchOf()
+	now := time.Unix(0, 0)
+
+	for server, passive := range map[string]bool{"r720": false, "r730xd": false, "twin": false, "watched": true} {
+		watch.Expect(server, 10*time.Second, passive, now)
+	}
+
+	watch.Stopped([]*fleet.HandoffError{{
+		Err: errSilentBMC, Server: "r730xd", Address: "bmc.example", Users: []string{"r730xd", "twin", "watched"},
+	}}, now)
+
+	assert.Equal(t, []string{"critical: r730xd's fans may be stuck", "info: gpsu stopped"}, sent.titles())
+	assert.Equal(t, "gpsu handed off 1 of 3 servers to their iDRACs. watched was in passive mode.", (*sent)[1].Message)
+}
+
 // TestWatchStoppedUnsettled covers gpsu stopping after it failed to take the
 // fans back from the iDRAC. That command may have worked in part. The fans
 // may then be stuck.
@@ -657,7 +678,9 @@ func TestWatchStoppedUnsettled(t *testing.T) {
 
 	watch, sent := watchOf()
 	clock := &ticker{at: time.Unix(0, 0)}
-	failed := []*fleet.HandoffError{{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", InUse: true}}
+	failed := []*fleet.HandoffError{
+		{Err: errSilentBMC, Server: "r730xd", Address: "r730xd.example", Users: []string{"r730xd"}},
+	}
 
 	// refused returns a sample whose command to take the fans failed.
 	refused := func() *control.Sample {

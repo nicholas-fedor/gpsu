@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
@@ -43,20 +44,13 @@ type Observer interface {
 	//   - name: the server's name.
 	Left(name string)
 
-	// HandoffDue hears of a server that stopped without handing its fans back.
-	// The fleet keeps handing them off. An observer hears of an iDRAC's handoffs
-	// in the order they changed.
+	// HandoffChanged hears that an iDRAC's handoff became due, paused, went on, or
+	// settled. Two calls can overlap or change places. An observer therefore reads
+	// what is due now with [Fleet.Handoffs] or [Fleet.HandoffDue].
 	//
 	// Parameters:
-	//   - spec: the server as it ran.
-	HandoffDue(spec *Spec)
-
-	// HandoffSettled hears that a handoff is no longer due. The iDRAC took the
-	// fans, or gpsu controls them again.
-	//
-	// Parameters:
-	//   - spec: the server as it ran when the handoff failed.
-	HandoffSettled(spec *Spec)
+	//   - servers: the servers that use the iDRAC now in name order.
+	HandoffChanged(servers []string)
 }
 
 // Config is what a [Fleet] needs.
@@ -74,7 +68,7 @@ type Config struct {
 	// controller.
 	Panicked func(err error)
 
-	// Observers hear of servers joining and leaving.
+	// Observers hear of servers joining and leaving and of handoffs.
 	Observers []Observer
 }
 
@@ -95,10 +89,6 @@ type Fleet struct {
 	// used are the addresses of the iDRACs whose fans gpsu may have set, in this
 	// run or an earlier one. An iDRAC that took its fans back isn't one of them.
 	used map[string]bool
-
-	// changes are what the observers haven't heard yet of each iDRAC's handoffs
-	// by address.
-	changes map[string][]change
 
 	// cfg is the configuration.
 	cfg Config
@@ -130,6 +120,10 @@ type member struct {
 
 	// spec describes the server.
 	spec Spec
+
+	// reached reports that a command of the controller reached the iDRAC. The
+	// server's login therefore worked.
+	reached atomic.Bool
 }
 
 // worker is work that runs until it ends or is stopped.
@@ -172,15 +166,14 @@ var (
 func New(cfg Config) *Fleet {
 	return &Fleet{
 		ctx: nil, cancel: nil, members: map[string]*member{}, handoffs: map[string]*handoff{},
-		used: map[string]bool{}, changes: map[string][]change{}, cfg: cfg, running: sync.WaitGroup{},
-		changing: sync.Mutex{}, mu: sync.Mutex{},
+		used: map[string]bool{}, cfg: cfg, running: sync.WaitGroup{}, changing: sync.Mutex{}, mu: sync.Mutex{},
 	}
 }
 
 // Add builds a server's controller and adds it. Its observers hear of it
-// before it ticks. Once the fleet runs, the controller starts at once. An
-// active server's controller takes over a handoff that is due at its iDRAC when
-// it starts.
+// before it ticks. Once the fleet runs, the controller starts at once. A server in
+// active mode pauses the retries of a handoff at its iDRAC. The handoff settles
+// once the server's first command reaches the iDRAC.
 //
 // Parameters:
 //   - spec: the server.
@@ -297,7 +290,7 @@ func (f *Fleet) Run(ctx context.Context) {
 	f.ctx, f.cancel = runCtx, cancel //nolint:fatcontext // Controllers that join later run under it.
 
 	for _, due := range f.handoffs {
-		due.worker = f.launch(runCtx, due.server, func(ctx context.Context) { f.retry(ctx, due) })
+		f.pursue(due)
 	}
 
 	for _, found := range f.members {
@@ -392,14 +385,18 @@ func (f *Fleet) connect(spec *Spec) (*member, error) {
 
 	named.Session.Address = lanplus.CanonicalAddress(spec.Session.Address)
 
-	session := f.cfg.Connect(&named)
+	added := &member{
+		controller: nil, session: f.cfg.Connect(&named), worker: nil, spec: named, reached: atomic.Bool{},
+	}
 
-	controller, err := control.New(&named.Control, session, f.cfg.Log, f.cfg.Recorder)
+	controller, err := control.New(&named.Control, added.session, f.cfg.Log, settler{fleet: f, server: added})
 	if err != nil {
 		return nil, fmt.Errorf("server %s: %w", named.Control.Name, err)
 	}
 
-	return &member{controller: controller, session: session, worker: nil, spec: named}, nil
+	added.controller = controller
+
+	return added, nil
 }
 
 // join builds a server's controller, adds it, and starts it once the fleet runs.
@@ -507,15 +504,14 @@ func (f *Fleet) leave(name string) (*member, error) {
 	return found, nil
 }
 
-// start runs a server's controller. One in active mode first takes over a handoff
-// that is due at its iDRAC. The handoff therefore stays due for a server that
-// leaves before the fleet runs. The caller keeps servers from joining or leaving.
+// start runs a server's controller. One in active mode first suspends a handoff
+// that is due at its iDRAC. The caller keeps servers from joining or leaving.
 //
 // Parameters:
 //   - found: the server.
 func (f *Fleet) start(found *member) {
 	if !found.spec.Control.Passive {
-		f.takeOver(found.spec.Session.Address)
+		f.suspend(found.spec.Session.Address)
 	}
 
 	f.mu.Lock()
@@ -528,32 +524,38 @@ func (f *Fleet) start(found *member) {
 	})
 }
 
-// stopped notes a handoff that is due once a controller has stopped. An iDRAC
+// stopped notes whether a handoff is due once a controller has stopped. An iDRAC
 // whose fans gpsu never set has nothing to take back. One example is a mistyped
-// address that an admin corrects. Nothing is due either for a server that left
-// while another one in active mode controls the same fans.
+// address that an admin corrects. An iDRAC that already took its fans has nothing
+// to take back either, unless another server there left a handoff.
 //
 // Parameters:
 //   - found: the server.
 func (f *Fleet) stopped(found *member) {
 	address, err := found.spec.Session.Address, found.controller.ReleaseErr()
+	if err == nil {
+		// A controller in passive mode can't tell who has the fans.
+		if !found.spec.Control.Passive {
+			f.settle(address)
+		}
+
+		return
+	}
 
 	f.mu.Lock()
 
+	_, due := f.handoffs[address]
+
 	// An earlier run can't have set a speed on firmware that rejects the fan
-	// commands.
-	used := found.controller.SentSpeed() || f.used[address] && !dell.Rejected(err)
+	// commands. An iDRAC also rejects them for a login that lost its privilege. A
+	// handoff that is due therefore stays due.
+	used := due || found.controller.SentSpeed() || f.used[address] && !dell.Rejected(err)
 
-	// A controller in active mode that stops without a failure leaves the fans
-	// with the iDRAC. One in passive mode can't tell who has them.
-	f.used[address] = used && (err != nil || found.spec.Control.Passive)
-
-	left, user := f.members[found.spec.Control.Name] != found, f.user(address)
-	controlled := left && user != nil && !user.spec.Control.Passive
+	f.used[address] = used
 
 	f.mu.Unlock()
 
-	if err != nil && used && !controlled {
+	if used {
 		f.owe(found, err)
 	}
 }
