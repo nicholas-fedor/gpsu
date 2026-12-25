@@ -91,6 +91,7 @@ A backup leaves out:
 - readings
 - sessions and logins
 - overrides
+- handoffs an iDRAC still has to take
 - the audit log
 
 gpsu also backs up before every restore and before every upgrade that changes the database.
@@ -127,4 +128,34 @@ gpsu backs up the current state first. It then restores what you chose.
 
 > [!TIP]
 > If the key that encrypted a server's password is gone, enter the password again. Use `gpsu server edit r730xd --password` or **Settings › Servers**.
+
+## Go back to an earlier version
+
+An earlier gpsu doesn't start on a database that a newer one has upgraded. The backup from before the upgrade brings your setup back.
+
+{{% steps %}}
+
+### Stop gpsu
+
+Read the warnings in its log. Each names an iDRAC that hasn't taken its fans back. That includes the iDRAC of a server you moved or removed.
+
+- The warnings at the end cover every handoff gpsu was still trying.
+- A warning at the start covers a handoff gpsu couldn't resume.
+
+### Hand off the fans it named
+
+Run [`gpsu handoff`](/usage/command-line/) against each of those iDRACs. The backup doesn't hold these handoffs, so the earlier version doesn't retry them.
+
+### Start on an empty database
+
+Start the earlier version with a new, empty database and the same backup directory and seal key. Keep the upgraded database until everything works.
+
+### Restore the backup
+
+Set up the owner. Then [restore](#restore) the newest backup from before the upgrade.
+
+{{% /steps %}}
+
+> [!NOTE]
+> Changes made after the upgrade aren't in that backup. Neither is anything a backup leaves out, such as readings.
 

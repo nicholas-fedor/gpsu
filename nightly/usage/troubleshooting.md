@@ -65,7 +65,7 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 
 **Cause:** gpsu can't reach the iDRAC over the network. A handoff needs gpsu to log in to the iDRAC. Until it can, the fans stay at the last speed gpsu set.
 
-**Fix:** Restore the network path to the iDRAC on UDP port 623.
+**Fix:** Restore the network path to the iDRAC on UDP port 623. gpsu hands off the fans once it can log in again. That covers a server that shows **Handoff failed** too.
 
 > [!TIP]
 > Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. [Monitoring](/configuration/monitoring/) lists the metrics.
