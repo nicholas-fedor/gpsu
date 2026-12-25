@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a security policy and the OpenSSF badge by @nicholas-fedor in [#185](https://github.com/nicholas-fedor/gpsu/pull/185)
 - Build the edit link without Hugo's internal metadata by @nicholas-fedor in [#174](https://github.com/nicholas-fedor/gpsu/pull/174)
 
+### Tests
+
+- **serve:** Wait for the fan speed before the BMC stops answering by @nicholas-fedor in [#209](https://github.com/nicholas-fedor/gpsu/pull/209)
+
 ### Chores
 
 - **deps:** Update module modernc.org/libc to v1.83.5 by @renovate[bot] in [#202](https://github.com/nicholas-fedor/gpsu/pull/202)
