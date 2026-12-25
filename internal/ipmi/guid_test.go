@@ -51,3 +51,18 @@ func TestGUID(t *testing.T) {
 		})
 	}
 }
+
+// TestGUIDOr covers merging what is known of one system's GUID. A value that identifies no
+// system never replaces one that does.
+func TestGUIDOr(t *testing.T) {
+	t.Parallel()
+
+	known, other := GUID{1}, GUID{2}
+	filled := GUID(bytes.Repeat([]byte{0xFF}, len(known)))
+
+	assert.Equal(t, known, known.Or(other))
+	assert.Equal(t, known, known.Or(filled))
+	assert.Equal(t, known, GUID{}.Or(known))
+	assert.Equal(t, known, filled.Or(known))
+	assert.Equal(t, GUID{}, filled.Or(GUID{}))
+}

@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -903,8 +904,11 @@ func TestHandoffLoginHalfWay(t *testing.T) {
 				bmc.Drop(1 << 20)
 
 				server.Session.Username = test.username
-				require.NoError(t, h.fleet.Replace(server))
+				require.Error(t, h.fleet.Remove("r730xd"))
+
+				// The iDRAC answers again before the new login's first reading.
 				bmc.Drop(0)
+				require.NoError(t, h.fleet.Add(server))
 				time.Sleep(interval)
 				synctest.Wait()
 				bmc.Drop(1 << 20)
@@ -1932,6 +1936,47 @@ func TestHandoffReplacedUnreached(t *testing.T) {
 		require.Len(t, due, 1)
 		assert.Equal(t, ipmi.GUID([]byte(firstGUID)), due[0].GUID)
 	})
+}
+
+// TestHandoffKeepsKnownGUID covers a server in active mode whose iDRAC sends no GUID while
+// a handoff is due there. The handoff keeps the GUID it had. It is therefore still lost
+// when another iDRAC answers later.
+func TestHandoffKeepsKnownGUID(t *testing.T) {
+	t.Parallel()
+
+	for name, unknown := range map[string]string{"zeros": "", "a run of FFh": strings.Repeat("\xFF", len(firstGUID))} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness()
+				h.install("r730xd.example", firstGUID, false)
+
+				defer run(h)()
+
+				strand(t, h, "r730xd")
+				h.install("r730xd.example", unknown, false)
+
+				unconfirmed := spec(t, "r730xd")
+				unconfirmed.Session.Username = speedless
+				_ = h.fleet.Replace(unconfirmed)
+
+				synctest.Wait()
+				h.bmc("r730xd.example").Drop(1 << 20)
+				h.install("r730xd.example", secondGUID, false)
+				require.Error(t, h.fleet.Replace(passiveSpec(t, "r730xd")))
+
+				due := h.fleet.Handoffs()
+				require.Len(t, due, 1)
+				assert.Equal(t, ipmi.GUID([]byte(firstGUID)), due[0].GUID)
+
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				assert.Empty(t, h.fleet.Handoffs())
+				assert.Equal(t, 1, count(h.heard.events(), "lost r730xd"))
+			})
+		})
+	}
 }
 
 // TestHandoffReplacedOtherServer covers a removed server whose iDRAC another server's

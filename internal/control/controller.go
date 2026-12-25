@@ -4,7 +4,6 @@
 package control
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -932,7 +931,7 @@ func (c *Controller) tookFans(link *recipient, err error) {
 	c.checkReplaced(link)
 
 	if !dell.Rejected(err) {
-		c.sentSpeed, c.speedGUID = true, cmp.Or(link.guid, c.speedGUID)
+		c.sentSpeed, c.speedGUID = true, link.guid.Or(c.speedGUID)
 	}
 }
 

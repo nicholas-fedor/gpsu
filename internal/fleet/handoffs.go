@@ -431,7 +431,7 @@ func (f *Fleet) owe(due *handoff) {
 			due.origin = known.origin
 		}
 
-		due.guid = cmp.Or(due.guid, known.guid)
+		due.guid = due.guid.Or(known.guid)
 
 		if known.server.proven() && !due.server.proven() {
 			due.server = known.server

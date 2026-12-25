@@ -26,6 +26,22 @@ func (g GUID) Differs(other GUID) bool {
 	return g != other && g.identifies() && other.identifies()
 }
 
+// Or returns the GUID, or another one when it identifies no system.
+//
+// Parameters:
+//   - other: the other GUID.
+//
+// Returns:
+//   - GUID: the first of the two that identifies a system. It is the other one when
+//     neither does.
+func (g GUID) Or(other GUID) GUID {
+	if g.identifies() {
+		return g
+	}
+
+	return other
+}
+
 // Same reports whether two GUIDs belong to one system.
 //
 // Parameters:

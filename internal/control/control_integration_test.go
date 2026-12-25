@@ -4,6 +4,7 @@
 package control_test
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"math"
@@ -938,6 +939,42 @@ func TestCommandRecipient(t *testing.T) {
 				sentTo, sent := controller.SentSpeed()
 				assert.Equal(t, test.sent, sent)
 				assert.Equal(t, test.sent, sentTo == second)
+			})
+		})
+	}
+}
+
+// TestSpeedLostLater covers an iDRAC that sends no GUID at one login. The controller keeps
+// the GUID it knew. It therefore still notices another iDRAC after that.
+func TestSpeedLostLater(t *testing.T) {
+	t.Parallel()
+
+	first, second := ipmi.GUID{1}, ipmi.GUID{2}
+
+	for name, unknown := range map[string]ipmi.GUID{
+		"zeros": {}, "a run of FFh": ipmi.GUID(bytes.Repeat([]byte{0xFF}, len(first))),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				controller, link, _ := newController(t, fakebmc.Config{GUID: first}, false)
+
+				for _, guid := range []ipmi.GUID{first, unknown, second} {
+					_, lost := controller.SpeedLost()
+					require.False(t, lost)
+
+					link.Server = fakebmc.New(fakebmc.Config{
+						Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(), GUID: guid,
+					})
+
+					require.True(t, controller.Tick(t.Context()).Sent)
+					time.Sleep(testLimits.ReassertEvery)
+				}
+
+				lostGUID, lost := controller.SpeedLost()
+				assert.True(t, lost)
+				assert.Equal(t, first, lostGUID)
 			})
 		})
 	}
