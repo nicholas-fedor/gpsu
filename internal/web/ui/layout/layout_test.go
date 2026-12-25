@@ -30,7 +30,9 @@ func shellFor(role auth.Role) Shell {
 	return Shell{
 		Title: "Overview", Version: "v0.4.0", Active: "r730xd", UserName: "Sam Reyes",
 		CSRFToken: "token", Role: role,
-		Servers: []NavServer{{Name: "r730xd", Status: "11%", Tone: ui.ToneNormal}, {Name: "r720", Status: "iDRAC", Tone: ui.ToneWarn}},
+		Servers: []NavServer{
+			{Name: "r730xd", Status: "11%", Attention: ui.ToneNormal}, {Name: "r720", Status: "iDRAC", Attention: ui.ToneWarn},
+		},
 	}
 }
 
@@ -102,6 +104,8 @@ func TestPagePhone(t *testing.T) {
 	assert.Contains(t, html, `aria-label="Menu"`)
 	assert.Contains(t, html, `aria-label="Tabs"`)
 	assert.Equal(t, 2, strings.Count(html, `data-nav-status="r730xd"`), "live updates reach both sidebars")
+	assert.Equal(t, 1, strings.Count(html, `id="nav-Main-r730xd"`), "an ID is on the page once")
+	assert.Equal(t, 1, strings.Count(html, `id="nav-Menu-r730xd"`), "an ID is on the page once")
 	assert.Regexp(t, `href="/account" class="[^"]*bg-nav-text-strong font-medium text-nav-bg" aria-current="page"`, html)
 }
 
@@ -124,14 +128,18 @@ func TestPageChildren(t *testing.T) {
 }
 
 // TestNavStatus covers a server's sidebar entry with its name and status. A
-// dot shows its tone.
+// server that needs attention has a mark. Another has none.
 func TestNavStatus(t *testing.T) {
 	t.Parallel()
 
-	html := uitest.Render(t, NavStatus(NavServer{Name: "r730xd", Status: "iDRAC", Tone: ui.ToneWarn}))
+	html := uitest.Render(t, NavStatus(NavServer{Name: "r730xd", Status: "iDRAC", Attention: ui.ToneWarn}))
 	assert.Contains(t, html, "r730xd")
 	assert.Contains(t, html, ">iDRAC<")
 	assert.Contains(t, html, dotClass(ui.ToneWarn))
+
+	html = uitest.Render(t, NavStatus(NavServer{Name: "r730xd", Status: "passive", Attention: ui.ToneNormal}))
+	assert.Contains(t, html, ">passive<")
+	assert.NotContains(t, html, "size-1.5")
 }
 
 // TestLiveBar covers the live bar. A live page follows the stream. A paused

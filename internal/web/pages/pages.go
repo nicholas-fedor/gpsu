@@ -252,7 +252,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 	servers.Register(routes)
 	overview.New(overview.Deps{
 		Frame: shared, Users: s.deps.Users, Dashboards: s.deps.Dashboards, Widgets: drawn, Defaults: s.deps.Defaults,
-		Servers: s.deps.Configs.Names, Fleet: servers,
+		Servers: s.deps.Configs.Names,
 	}).Register(routes)
 	server.New(server.Deps{
 		Frame: shared, Overrides: s.deps.Overrides, Defaults: s.deps.Defaults, Curves: s.deps.Curves,

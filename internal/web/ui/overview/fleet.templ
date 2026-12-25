@@ -8,25 +8,15 @@ import (
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 )
 
-// fleet draws who controls each server's fans. A small fleet shows each
-// server's badge. A larger one shows the summary. Both follow the live
-// stream. A user who may hand off can hand every server to the iDRAC after
-// confirming.
+// fleet draws who controls each server's fans. A user who may hand off can hand
+// every server to the iDRAC after confirming.
 templ fleet(view Fleet, csrf string) {
 	<section class="mb-5 flex flex-wrap items-center justify-between gap-3 frame py-1.5 pr-1.5 pl-4" aria-labelledby="fleet-title">
 		<div class="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2">
 			<h2 id="fleet-title" class="text-xs tracking-widest text-text-muted uppercase">Fan control</h2>
-			if view.Summary != nil {
-				@fleetUI.SummaryBar(*view.Summary)
-			}
-			for _, server := range view.Servers {
-				<a href={ templ.SafeURL("/servers/" + server.Server) } class="flex items-center gap-2.5 hover:underline">
-					<span class="whitespace-nowrap">{ server.Server }</span>
-					<span data-control-badge={ server.Server }>
-						@ui.ControlBadge(server)
-					</span>
-				</a>
-			}
+			<div data-fan-control class="contents">
+				@fanControl(view.FanControl)
+			</div>
 		</div>
 		if view.HandAll != "" {
 			<button type="button" popovertarget="hand-all" class="btn-critical h-11 px-4">Hand off all to iDRAC</button>
@@ -43,4 +33,28 @@ templ fleet(view Fleet, csrf string) {
 			</div>
 		}
 	</section>
+}
+
+// fanControl draws each server's badge or the summary. A running server's badge
+// opens its page. A stopped server has none, so its badge opens the tab that says
+// why it stopped. An entry's ID keeps the keyboard focus on it when the live
+// stream adds or removes others.
+templ fanControl(view FanControl) {
+	if view.Summary != nil {
+		@fleetUI.SummaryBar(*view.Summary)
+	}
+	for _, server := range view.Servers {
+		<a id={ "fans-" + server.Control.Server } href={ server.href() } class="flex items-center gap-2.5 hover:underline">
+			<span class="whitespace-nowrap">{ server.Control.Server }</span>
+			@ui.ControlBadge(server.Control)
+		</a>
+	}
+}
+
+// LiveFanControl brings who controls the servers' fans up to date on an open
+// Overview. It changes in place, which keeps the keyboard focus.
+templ LiveFanControl(view FanControl) {
+	<hx-partial hx-target="[data-fan-control]" hx-swap="innerMorph">
+		@fanControl(view)
+	</hx-partial>
 }

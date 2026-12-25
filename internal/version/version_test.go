@@ -63,6 +63,16 @@ func TestCurrent(t *testing.T) {
 	assert.Equal(t, Info{Version: "v9.9.9", CommitSHA: "abc1234", BuildTime: "2026-01-01T00:00:00Z"}, Current())
 }
 
+// TestBuild covers naming a build. A build without link-time metadata still names
+// its module version.
+func TestBuild(t *testing.T) {
+	stampForTest(t, "v9.9.9", "abc1234", unknown)
+	assert.Equal(t, "v9.9.9-abc1234", Build())
+
+	stampForTest(t, devVersion, unknown, unknown)
+	assert.Equal(t, GetVersion()+"-unknown", Build())
+}
+
 // TestUnstampedDefaultsAreVisible checks an unstamped build says so.
 //
 // Printing empty fields would look like a bug. "unknown" tells the reader the

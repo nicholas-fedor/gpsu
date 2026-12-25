@@ -105,7 +105,7 @@ func (f *Frame) Control(server string) Control {
 // Returns:
 //   - layout.NavServer: the entry.
 func (c Control) Nav(server string) layout.NavServer {
-	return layout.NavServer{Name: server, Status: c.Short, Tone: c.Tone}
+	return layout.NavServer{Name: server, Status: c.Short, Attention: c.Attention}
 }
 
 // View returns who controls a server's fans as the pages draw it.

@@ -82,6 +82,17 @@ type Fleet struct {
 	mu sync.Mutex
 }
 
+// HandoffError reports a controller that stopped without handing its fans
+// back. They may keep the last speed gpsu set.
+type HandoffError struct {
+	// Err is why the iDRAC didn't take the fans.
+	Err error
+
+	// Address is where the controller reached the iDRAC. A replaced server's new
+	// settings may name another.
+	Address string
+}
+
 // member is one server and its controller.
 type member struct {
 	// controller runs the server's fans.
@@ -112,6 +123,22 @@ var (
 	// ErrPanic reports a controller that panicked.
 	ErrPanic = errors.New("fleet: a controller panicked")
 )
+
+// Error names the iDRAC and why the handoff failed.
+//
+// Returns:
+//   - string: the text.
+func (e *HandoffError) Error() string {
+	return "fleet: the iDRAC at " + e.Address + " did not take its fans back: " + e.Err.Error()
+}
+
+// Unwrap returns why the iDRAC didn't take the fans.
+//
+// Returns:
+//   - error: the failure.
+func (e *HandoffError) Unwrap() error {
+	return e.Err
+}
 
 // New returns a fleet with no servers.
 //
@@ -236,7 +263,8 @@ func (f *Fleet) Released() map[string]error {
 //   - name: the server's name.
 //
 // Returns:
-//   - error: [ErrUnknown], or the failure to hand the fans back.
+//   - error: [ErrUnknown], or a [*HandoffError] for a server that left without
+//     handing its fans back.
 func (f *Fleet) Remove(name string) error {
 	f.mu.Lock()
 
@@ -261,7 +289,7 @@ func (f *Fleet) Remove(name string) error {
 
 	err := found.controller.ReleaseErr()
 	if err != nil {
-		return fmt.Errorf("server %s: hand the fans back: %w", name, err)
+		return &HandoffError{Err: err, Address: found.spec.Session.Address}
 	}
 
 	return nil
@@ -276,8 +304,8 @@ func (f *Fleet) Remove(name string) error {
 //
 // Returns:
 //   - error: [ErrUnknown], or a configuration the controller refuses. The old
-//     controller then keeps running. Otherwise the old controller's failure
-//     to hand the fans back.
+//     controller then keeps running. A [*HandoffError] is the old
+//     controller's failure. The new one then runs all the same.
 func (f *Fleet) Replace(spec *Spec) error {
 	if _, ok := f.Spec(spec.Control.Name); !ok {
 		return fmt.Errorf("%w: %s", ErrUnknown, spec.Control.Name)

@@ -6,6 +6,8 @@ package fleet
 import (
 	"slices"
 
+	"github.com/a-h/templ"
+
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
 
@@ -73,6 +75,15 @@ type Summary struct {
 	// More is how many servers that need attention Attention leaves out.
 	More int
 }
+
+// The tab of the servers that need attention.
+const (
+	// AttentionTab is the tab's key.
+	AttentionTab = "attention"
+
+	// AttentionHref links to the tab.
+	AttentionHref templ.SafeURL = "/servers?filter=" + AttentionTab
+)
 
 // sameServers reports whether two views show the same servers. A running
 // server's fan control and readings may differ. The live stream replaces those on

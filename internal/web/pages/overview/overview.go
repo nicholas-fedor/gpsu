@@ -18,10 +18,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
-	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
@@ -130,19 +129,6 @@ type Defaults interface {
 	Overrides(ctx context.Context) (defaults.Overrides, error)
 }
 
-// Fleet summarizes who runs the servers' fans.
-type Fleet interface {
-	// Summary counts the servers by who runs their fans.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//
-	// Returns:
-	//   - fleetUI.Summary: the summary.
-	//   - error: a failed query.
-	Summary(ctx context.Context) (fleetUI.Summary, error)
-}
-
 // Deps are what the Overview draws from.
 type Deps struct {
 	// Frame builds the page's shell.
@@ -162,10 +148,6 @@ type Deps struct {
 
 	// Servers returns the names of the servers gpsu controls in order.
 	Servers func() []string
-
-	// Fleet summarizes who runs the servers' fans, or is nil to always show
-	// each server.
-	Fleet Fleet
 }
 
 // Page serves the Overview.
@@ -189,6 +171,32 @@ func New(deps Deps) *Page {
 	return &Page{deps: deps}
 }
 
+// FanControl says who controls the servers' fans. Up to six servers each show
+// their own badge. More show a summary. A stopped server counts too.
+//
+// Parameters:
+//   - servers: every server.
+//
+// Returns:
+//   - overviewUI.FanControl: who controls the fans.
+func FanControl(servers []frame.Server) overviewUI.FanControl {
+	if len(servers) > badgesUpTo {
+		return overviewUI.FanControl{Summary: new(fleet.Summary(servers)), Servers: nil}
+	}
+
+	fans := overviewUI.FanControl{Summary: nil, Servers: make([]overviewUI.Server, 0, len(servers))}
+
+	for i := range servers {
+		server := &servers[i]
+
+		fans.Servers = append(fans.Servers, overviewUI.Server{
+			Control: server.Control.View(server.Name), Running: server.Running,
+		})
+	}
+
+	return fans
+}
+
 // Register installs the page's routes.
 //
 // Parameters:
@@ -201,6 +209,33 @@ func (s *Page) Register(router frame.Router) {
 	router.Post("/dashboards/:id/edit", s.step)
 }
 
+// bar says who controls each server's fans. It offers handing them all to
+// the iDRAC when the caller's role may.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - view: the page.
+//
+// Returns:
+//   - overviewUI.Fleet: the bar above the dashboard.
+//   - error: a failed query.
+func (s *Page) bar(ctx context.Context, view *frame.Page) (overviewUI.Fleet, error) {
+	bar := overviewUI.Fleet{FanControl: FanControl(view.Servers), HandAll: ""}
+
+	if !view.Caller.Access.Can(access.HandToIDRAC) {
+		return bar, nil
+	}
+
+	choices, err := s.deps.Defaults.Overrides(ctx)
+	if err != nil {
+		return overviewUI.Fleet{}, fmt.Errorf("read override choices: %w", err)
+	}
+
+	bar.HandAll = defaults.Label(choices.HandAll)
+
+	return bar, nil
+}
+
 // board builds the drawn dashboard with its tabs and the widgets the caller
 // may see. It names the owner when the dashboard is someone else's shared one.
 //
@@ -209,18 +244,19 @@ func (s *Page) Register(router frame.Router) {
 //   - view: the page.
 //   - list: the dashboards the caller may see.
 //   - current: the dashboard to draw.
+//   - bar: who controls the servers' fans.
 //
 // Returns:
 //   - overviewUI.View: the dashboard.
 //   - error: a failed query.
 func (s *Page) board(
-	c fiber.Ctx, view *frame.Page, list []dashboards.Dashboard, current *dashboards.Dashboard,
+	c fiber.Ctx, view *frame.Page, list []dashboards.Dashboard, current *dashboards.Dashboard, bar overviewUI.Fleet,
 ) (overviewUI.View, error) {
 	board := overviewUI.View{
 		Name: current.Name, SharedBy: "", Tabs: make([]overviewUI.Tab, 0, len(list)),
 		Widgets: make([]overviewUI.Widget, 0, len(current.Layout.Widgets)), EditHref: editLink(current),
 		CSRFToken: view.Shell.CSRFToken, Hidden: 0, CanCreate: view.Caller.Access.Can(access.BuildDashboards),
-		Fleet: overviewUI.Fleet{Summary: nil, HandAll: "", Servers: nil}, DuplicateHref: duplicateLink(view, current),
+		Fleet: bar, DuplicateHref: duplicateLink(view, current),
 		ManageHref: manageLink(view, current),
 	}
 
@@ -256,71 +292,6 @@ func (s *Page) board(
 	}
 
 	return board, nil
-}
-
-// fleet says who controls each server's fans. It offers handing them all to
-// the iDRAC when the caller's role may.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - view: the page.
-//
-// Returns:
-//   - overviewUI.Fleet: the fleet.
-//   - error: a failed query.
-func (s *Page) fleet(ctx context.Context, view *frame.Page) (overviewUI.Fleet, error) {
-	fleet, err := s.fleetControl(ctx, view)
-	if err != nil {
-		return overviewUI.Fleet{}, err
-	}
-
-	if !view.Caller.Access.Can(access.HandToIDRAC) {
-		return fleet, nil
-	}
-
-	choices, err := s.deps.Defaults.Overrides(ctx)
-	if err != nil {
-		return overviewUI.Fleet{}, fmt.Errorf("read override choices: %w", err)
-	}
-
-	fleet.HandAll = defaults.Label(choices.HandAll)
-
-	return fleet, nil
-}
-
-// fleetControl says who controls each server's fans. Up to six servers each
-// show their own badge. More show a summary that the live stream keeps
-// current.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - view: the page. A summary asks its stream to follow it.
-//
-// Returns:
-//   - overviewUI.Fleet: the fleet without the handoff.
-//   - error: a failed query.
-func (s *Page) fleetControl(ctx context.Context, view *frame.Page) (overviewUI.Fleet, error) {
-	if s.deps.Fleet != nil {
-		summary, err := s.deps.Fleet.Summary(ctx)
-		if err != nil {
-			return overviewUI.Fleet{}, fmt.Errorf("summarize the servers: %w", err)
-		}
-
-		if summary.Total > badgesUpTo {
-			view.Follow("summary", "on")
-
-			return overviewUI.Fleet{Summary: &summary, HandAll: "", Servers: nil}, nil
-		}
-	}
-
-	servers := s.deps.Servers()
-	fleet := overviewUI.Fleet{Summary: nil, HandAll: "", Servers: make([]ui.ControlView, 0, len(servers))}
-
-	for _, server := range servers {
-		fleet.Servers = append(fleet.Servers, s.deps.Frame.Control(server).View(server))
-	}
-
-	return fleet, nil
 }
 
 // now returns the current time.
@@ -364,7 +335,12 @@ func (s *Page) overview(c fiber.Ctx) error {
 		return boardError(err)
 	}
 
-	board, err := s.board(c, &view, list, &current)
+	bar, err := s.bar(c.Context(), &view)
+	if err != nil {
+		return err
+	}
+
+	board, err := s.board(c, &view, list, &current, bar)
 	if err != nil {
 		return err
 	}
@@ -372,11 +348,6 @@ func (s *Page) overview(c fiber.Ctx) error {
 	view.Follow("dashboard", current.ID)
 
 	view.Shell.Readouts = append(view.Shell.Readouts, layout.Readout{Label: "Dashboard", Value: current.Name})
-
-	board.Fleet, err = s.fleet(c.Context(), &view)
-	if err != nil {
-		return err
-	}
 
 	return frame.Render(c, view.Shell, overviewUI.Page(board))
 }

@@ -121,14 +121,17 @@ func TestControl(t *testing.T) {
 func TestControlViews(t *testing.T) {
 	t.Parallel()
 
-	state := Control{Short: "12%", Label: "Curve · 12%", Detail: "", Tone: ui.ToneNormal}
+	state := Control{
+		Short: "passive", Label: "Passive · 12%", Detail: "", Kind: "", Tone: ui.ToneWarn, Attention: ui.ToneNormal,
+	}
 
 	nav := state.Nav("r730xd")
 	assert.Equal(t, "r730xd", nav.Name)
-	assert.Equal(t, "12%", nav.Status)
+	assert.Equal(t, "passive", nav.Status)
+	assert.Equal(t, ui.ToneNormal, nav.Attention, "the sidebar marks what needs attention")
 
 	view := state.View("r730xd")
 	assert.Equal(t, "r730xd", view.Server)
-	assert.Equal(t, "Curve · 12%", view.Label)
-	assert.Equal(t, ui.ToneNormal, view.Tone)
+	assert.Equal(t, "Passive · 12%", view.Label)
+	assert.Equal(t, ui.ToneWarn, view.Tone)
 }

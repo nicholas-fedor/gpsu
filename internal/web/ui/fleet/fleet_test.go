@@ -143,8 +143,7 @@ func TestSameServers(t *testing.T) {
 
 // TestSummaryBar covers the summary. The total opens the Servers page. Each
 // kind of fan control opens its tab. The servers that need attention show
-// by name with their badges. Those left out are counted. The live stream can
-// replace it.
+// by name with their badges. Those left out are counted.
 func TestSummaryBar(t *testing.T) {
 	t.Parallel()
 
@@ -160,7 +159,7 @@ func TestSummaryBar(t *testing.T) {
 	html := uitest.Render(t, SummaryBar(summary))
 
 	for _, part := range []string{
-		"data-fleet-summary", `href="/servers"`, ">24 servers<", `href="/servers?filter=curve"`,
+		`href="/servers"`, ">24 servers<", `id="fans-curve" href="/servers?filter=curve"`,
 		`href="/servers?filter=passive"`, `href="/servers?filter=attention"`, ">r640-nas<", ">Stopped<",
 		">iDRAC auto<", "+1 more",
 	} {
@@ -169,6 +168,4 @@ func TestSummaryBar(t *testing.T) {
 
 	calm := uitest.Render(t, SummaryBar(Summary{Kinds: summary.Kinds[:1], Total: 20}))
 	assert.NotContains(t, calm, "Needs attention", "nothing needs attention, so nothing says so")
-
-	assert.Contains(t, uitest.Render(t, LiveSummary(summary)), `hx-target="[data-fleet-summary]"`)
 }

@@ -3,8 +3,8 @@
 
 package ui
 
-// Tone is how a state reads at a glance. A normal state is neutral. Only a
-// state that needs attention is colored.
+// Tone is how a state reads at a glance. A normal state is neutral. Any other is
+// colored, whether or not it needs attention.
 type Tone string
 
 // Tones.

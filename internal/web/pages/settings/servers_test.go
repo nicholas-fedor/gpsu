@@ -165,8 +165,8 @@ func TestRemoveServer(t *testing.T) {
 	h.servers.EXPECT().Delete(mock.Anything, inventory.Actor{Subject: "admin", Role: auth.RoleAdmin}, "r730xd").
 		Return(nil).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r730xd").
-		Return(refusal.Wrap(inventory.ErrNotHandedBack, "the iDRAC didn't take its fans back. Run gpsu handoff against its iDRAC",
-			errBroken)).Once()
+		Return(refusal.Wrap(inventory.ErrNotHandedBack,
+			"the iDRAC at r730xd.example didn't take its fans back. Run gpsu handoff against it", errBroken)).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r720").Return(inventory.ErrUnknown).Once()
 	h.servers.EXPECT().Delete(mock.Anything, mock.Anything, "r740").Return(errBroken).Once()
 
@@ -181,7 +181,8 @@ func TestRemoveServer(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/remove", url.Values{"confirm": {"r730xd"}})
 	assert.Equal(t, http.StatusOK, reply.Status)
-	assert.Contains(t, reply.Body, "Removed r730xd. The iDRAC didn&#39;t take its fans back. Run gpsu handoff against its iDRAC.")
+	assert.Contains(t, reply.Body, "Removed r730xd. The iDRAC at r730xd.example didn&#39;t take its fans back. "+
+		"Run gpsu handoff against it.")
 
 	assert.Equal(t, http.StatusNotFound,
 		h.page.Post(t, "/settings/servers/r720/remove", url.Values{"confirm": {"r720"}}).Status)

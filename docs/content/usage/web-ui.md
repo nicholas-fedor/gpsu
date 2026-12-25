@@ -83,12 +83,15 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 - Each tab counts the servers that match the search.
 - The list and the counts follow each new reading. A server joins or leaves the open tab when its state changes.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
+- A small square in the sidebar marks a server that **Needs attention** counts.
+- The sidebar follows servers that join or leave while a page is open. The change shows with the next reading of any server.
+- An open Overview or Servers page loads again on its own after you update gpsu.
 
 ## Overview and dashboards
 
 The **Fan control** bar above the dashboard says who controls each server's fans.
 
-- With up to six servers, it shows each server with its label.
+- With up to six servers, it shows each server with its label. A stopped server links to the **Needs attention** tab, which says why it stopped.
 - With more, it shows how many servers each kind of fan control has. Each count opens its tab on the [Servers page](#servers-page).
 - It names up to five servers that need attention and counts the rest.
 - Users who may hand off see **Hand off all to iDRAC**.
@@ -101,7 +104,7 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 | Chart | Readings over time |
 | Value | The latest value of one series |
 | Fan control | Who controls the fans |
-| Events | Recent handoffs, overrides, and other events |
+| Events | A server's recent overrides and those ended early |
 
 Hover over a chart to see each series' value at that time.
 

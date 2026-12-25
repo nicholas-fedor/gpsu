@@ -25,6 +25,20 @@ templ Live(update LiveUpdate) {
 	<hx-partial hx-target="[data-as-of]" hx-swap="innerHTML">{ update.AsOf }</hx-partial>
 }
 
+// LiveServers brings the servers in both sidebars up to date when one joined or
+// left. shown is the servers the page has, or nil when that isn't known. active
+// is the server whose page is open, or "". The entries change in place, which
+// keeps the keyboard focus.
+templ LiveServers(shown, servers []NavServer, active string) {
+	if shown == nil || !sameServers(shown, servers) {
+		for _, label := range []string{mainSidebar, menuSidebar} {
+			<hx-partial hx-target={ "[data-nav-servers='" + label + "']" } hx-swap="innerMorph">
+				@navServers(servers, active, label)
+			</hx-partial>
+		}
+	}
+}
+
 // LiveIcon replaces the tab's icon with the one for how urgently the fleet
 // needs attention. A browser may keep showing the old icon until the page
 // loads again. The page's first load always shows the right one.

@@ -34,7 +34,8 @@ func (failingWriter) Write([]byte) (int, error) {
 
 // TestWriteList covers the table of servers. Each row says how the server is
 // controlled, where its password lives, and whether it runs. A server that
-// did not start says why. No servers says how to add one.
+// did not start says why. So does one that runs from its earlier settings. No
+// servers says how to add one.
 func TestWriteList(t *testing.T) {
 	t.Parallel()
 
@@ -44,11 +45,13 @@ func TestWriteList(t *testing.T) {
 		{Settings: config.Server{Name: "r720", Host: "192.0.2.11", Template: "quiet", Passive: true}, Problem: "boom"},
 		{Settings: current, Sealed: true, Running: true},
 		{Settings: config.Server{Name: "r740", Host: "192.0.2.12", Template: "balanced"}, Sealed: true},
+		{Settings: config.Server{Name: "r750", Host: "192.0.2.13", Template: "quiet"}, Running: true, Problem: "earlier"},
 	}))
 	assert.Equal(t, `NAME    HOST           TEMPLATE  MODE     PASSWORD  STATE
 r720    192.0.2.11     quiet     passive  vault     stopped: boom
 r730xd  idrac.example  quiet     active   seal key  running
 r740    192.0.2.12     balanced  active   seal key  stopped
+r750    192.0.2.13     quiet     active   vault     running: earlier
 `, out.String())
 
 	out.Reset()

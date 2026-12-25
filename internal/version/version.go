@@ -61,6 +61,17 @@ func Current() Info {
 	}
 }
 
+// Build names this build by its version and its revision. Pages carry the name to
+// tell whether another build drew them.
+//
+// Returns:
+//   - string: the name, such as "v1.2.3-5bae666".
+func Build() string {
+	current := Current()
+
+	return current.Version + "-" + current.CommitSHA
+}
+
 // GetVersion returns the current version string.
 //
 // When Version is dev, the module version from build info is returned and

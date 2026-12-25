@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/theme"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
@@ -132,19 +134,20 @@ func TestPage(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
-// TestPageLive covers the live bar. A page follows the stream. A server's
-// page also asks for its tiles. A paused page offers to resume.
+// TestPageLive covers the live bar. A page follows the stream and names the
+// build that drew it. A server's page also asks for its tiles. A paused page
+// offers to resume.
 func TestPageLive(t *testing.T) {
 	t.Parallel()
 
 	preferences := users.DefaultPreferences()
 
 	_, body := serve(t, &preferences, "/r730xd")
-	assert.Contains(t, body, `hx-sse:connect="/live?server=r730xd"`)
+	assert.Contains(t, body, `hx-sse:connect="/live?build=`+url.QueryEscape(version.Build())+`&amp;server=r730xd"`)
 	assert.Contains(t, body, `href="/r730xd?live=off"`)
 
 	_, body = serve(t, &preferences, "/overview")
-	assert.Contains(t, body, `hx-sse:connect="/live"`)
+	assert.Contains(t, body, `hx-sse:connect="/live?build=`+url.QueryEscape(version.Build())+`"`)
 
 	_, body = serve(t, &preferences, "/r730xd?live=off")
 	assert.NotContains(t, body, "hx-sse:connect")
