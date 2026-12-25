@@ -106,7 +106,7 @@ type Fleet interface {
 	//
 	// Returns:
 	//   - error: a server the fleet does not have or refuses.
-	//     [fleet.ErrNotHandedBack] says that the new controller runs, but the
+	//     A [*fleet.HandoffError] says that the new controller runs, but the
 	//     old one couldn't hand its fans back.
 	Replace(spec *fleet.Spec) error
 
@@ -116,8 +116,8 @@ type Fleet interface {
 	//   - name: the server's name.
 	//
 	// Returns:
-	//   - error: a server the fleet does not have, or the failure to hand
-	//     the fans back.
+	//   - error: a server the fleet does not have, or a
+	//     [*fleet.HandoffError] for one that left without handing its fans back.
 	Remove(name string) error
 
 	// Names returns every running server's name in order.

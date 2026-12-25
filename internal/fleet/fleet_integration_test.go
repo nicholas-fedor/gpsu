@@ -5,6 +5,7 @@ package fleet_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -331,7 +332,8 @@ func TestFleetReplace(t *testing.T) {
 // TestFleetNotHandedBack covers a BMC that stops answering before its server
 // restarts and before it leaves. The new controller runs with its new
 // configuration all the same. The server that leaves is gone. Both say that the
-// fans were not handed back.
+// fans were not handed back. The restart moves the server to another iDRAC. Its
+// failure names the old one, which may still hold the last speed.
 func TestFleetNotHandedBack(t *testing.T) {
 	t.Parallel()
 
@@ -347,11 +349,16 @@ func TestFleetNotHandedBack(t *testing.T) {
 		h.session("r730xd").Drop(1 << 20)
 
 		passive := spec(t, "r730xd")
+		passive.Session.Address = "new.example"
 		passive.Control.Passive = true
 
 		err := h.fleet.Replace(passive)
-		require.ErrorIs(t, err, fleet.ErrNotHandedBack)
 		require.ErrorIs(t, err, fakebmc.ErrDropped)
+		require.ErrorContains(t, err, "the iDRAC at r730xd.example did not take its fans back")
+
+		failed, ok := errors.AsType[*fleet.HandoffError](err)
+		require.True(t, ok)
+		assert.Equal(t, "r730xd.example", failed.Address, "the old iDRAC, not the new one")
 
 		replaced, ok := h.fleet.Spec("r730xd")
 		require.True(t, ok)
@@ -364,7 +371,8 @@ func TestFleetNotHandedBack(t *testing.T) {
 		synctest.Wait()
 		h.session("r730xd").Drop(1 << 20)
 
-		require.ErrorIs(t, h.fleet.Remove("r730xd"), fleet.ErrNotHandedBack)
+		_, ok = errors.AsType[*fleet.HandoffError](h.fleet.Remove("r730xd"))
+		assert.True(t, ok)
 		assert.Empty(t, h.fleet.Names())
 	})
 }

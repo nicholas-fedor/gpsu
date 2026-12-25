@@ -117,14 +117,17 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	}
 
 	s.stopped(name)
-	s.audit(ctx, actor, ActionRemove, name, "Removed")
 
-	if errors.Is(released, fleet.ErrNotHandedBack) {
-		return refusal.Wrap(ErrNotHandedBack,
-			"the iDRAC didn't take its fans back. Run gpsu handoff against its iDRAC", released)
+	failure, failed := handoffFailure(released)
+	if !failed {
+		s.audit(ctx, actor, ActionRemove, name, "Removed")
+
+		return nil
 	}
 
-	return nil
+	s.audit(ctx, actor, ActionRemove, name, "Removed, but "+failure)
+
+	return refusal.Wrap(ErrNotHandedBack, failure+". Run gpsu handoff against it", released)
 }
 
 // Forget makes the fleet run what the store holds. A restore that replaces
@@ -261,7 +264,12 @@ func (s *Service) apply(
 		return errors.Join(err, s.cfg.Store.UpdateServer(ctx, existing))
 	}
 
-	s.audit(ctx, actor, ActionChange, row.Name, "Changed "+strings.Join(changed(existing, row, password), ", "))
+	detail := "Changed " + strings.Join(changed(existing, row, password), ", ")
+	if failure, failed := handoffFailure(err); failed {
+		detail += ", but " + failure
+	}
+
+	s.audit(ctx, actor, ActionChange, row.Name, detail)
 
 	return err
 }
@@ -309,9 +317,9 @@ func (s *Service) restart(row *store.Server) error {
 	s.noteStart(row, nil)
 
 	err = s.cfg.Fleet.Replace(spec)
-	if errors.Is(err, fleet.ErrNotHandedBack) {
-		return refusal.Wrap(ErrNotHandedBack, "the settings were saved, but the iDRAC didn't take its fans back "+
-			"before the change. Run gpsu handoff against that iDRAC if gpsu doesn't control its fans now", err)
+	if failure, failed := handoffFailure(err); failed {
+		return refusal.Wrap(ErrNotHandedBack, "the settings were saved, but "+failure+" before the change. "+
+			"Run gpsu handoff against it if gpsu doesn't control its fans now", err)
 	}
 
 	if err != nil {
@@ -401,6 +409,26 @@ func changed(before, after *store.Server, password secret.Secret) []string {
 	}
 
 	return slices.Sorted(maps.Keys(names))
+}
+
+// handoffFailure names the iDRAC that didn't take its fans back. The stored
+// server doesn't hold that address after a removal or a change of address. The
+// message and the audit log therefore both say it.
+//
+// Parameters:
+//   - err: the change's or removal's failure, or nil.
+//
+// Returns:
+//   - string: the clause such as "the iDRAC at idrac.example didn't take its
+//     fans back".
+//   - bool: false for any other outcome.
+func handoffFailure(err error) (string, bool) {
+	failed, ok := errors.AsType[*fleet.HandoffError](err)
+	if !ok {
+		return "", false
+	}
+
+	return "the iDRAC at " + failed.Address + " didn't take its fans back", true
 }
 
 // fields reads stored settings as a map for comparing.

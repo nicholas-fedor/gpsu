@@ -4,7 +4,6 @@
 package inventory
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -58,7 +57,8 @@ func TestUpdateRestartFails(t *testing.T) {
 // TestUpdateNotHandedBack covers an old controller that couldn't hand its fans
 // back when the new one replaced it. The new one runs, so the change stands. The
 // server runs from its new settings and has no problem. A later sync leaves it
-// alone.
+// alone. The change moved the server to another iDRAC. The message and the audit
+// log name the one that didn't take its fans back.
 func TestUpdateNotHandedBack(t *testing.T) {
 	t.Parallel()
 
@@ -66,15 +66,17 @@ func TestUpdateNotHandedBack(t *testing.T) {
 	add(t, f, "r730xd")
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
-	f.fleet.EXPECT().Replace(mock.Anything).Return(fmt.Errorf("%w: r730xd: %w", fleet.ErrNotHandedBack, errBroken)).Once()
+	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"}).Once()
 
 	changed := settings("r730xd")
+	changed.Host = "new.example"
 	changed.Passive = true
 
 	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
 	require.ErrorIs(t, err, ErrNotHandedBack)
 	require.ErrorIs(t, err, errBroken)
-	assert.Contains(t, refusal.Sentence(err), "The settings were saved, but the iDRAC didn't take its fans back")
+	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back before "+
+		"the change. Run gpsu handoff against it if gpsu doesn't control its fans now.", refusal.Sentence(err))
 
 	f.service.Sync(t.Context())
 	assert.Empty(t, f.log.logged())
@@ -90,7 +92,8 @@ func TestUpdateNotHandedBack(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, events, 1)
 	assert.Equal(t, ActionChange, events[0].Action)
-	assert.Equal(t, "Changed passive", events[0].Detail)
+	assert.Equal(t, "Changed host, passive, but the iDRAC at r730xd.example didn't take its fans back",
+		events[0].Detail)
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not
@@ -109,21 +112,30 @@ func TestUpdateStartsStoppedServer(t *testing.T) {
 }
 
 // TestDeleteReleaseFails covers a controller that cannot hand its fans
-// back. The server is removed anyway. The failure is reported.
+// back. The server is removed anyway. The message and the audit log name its
+// iDRAC, because the server's settings are gone.
 func TestDeleteReleaseFails(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
 	add(t, f, "r730xd")
 
-	f.fleet.EXPECT().Remove("r730xd").Return(fmt.Errorf("%w: r730xd: %w", fleet.ErrNotHandedBack, errBroken))
+	f.fleet.EXPECT().Remove("r730xd").Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"})
 
 	err := f.service.Delete(t.Context(), admin, "r730xd")
 	require.ErrorIs(t, err, ErrNotHandedBack)
 	require.ErrorIs(t, err, errBroken)
+	assert.Equal(t, "The iDRAC at r730xd.example didn't take its fans back. Run gpsu handoff against it.",
+		refusal.Sentence(err))
 
 	_, err = f.database.Server(t.Context(), "r730xd")
 	require.ErrorIs(t, err, store.ErrNotFound)
+
+	events, err := f.database.Events(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, ActionRemove, events[0].Action)
+	assert.Equal(t, "Removed, but the iDRAC at r730xd.example didn't take its fans back", events[0].Detail)
 }
 
 // TestSyncLogsFailures covers a server that does not stop and one that does
@@ -158,7 +170,7 @@ func TestSyncNotHandedBack(t *testing.T) {
 	require.NoError(t, f.database.UpdateServer(t.Context(), &stored))
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
-	f.fleet.EXPECT().Replace(mock.Anything).Return(fleet.ErrNotHandedBack).Once()
+	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{Err: errBroken, Address: "r730xd.example"}).Once()
 
 	f.service.Sync(t.Context())
 	assert.Equal(t, []string{"A server restarted without handing its fans back first"}, f.log.logged())
