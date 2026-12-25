@@ -85,6 +85,7 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
 - A small square in the sidebar marks a server that **Needs attention** counts.
 - The sidebar follows servers that join or leave while a page is open. The change shows with the next reading of any server.
+- An open Overview or Servers page loads again on its own after you update gpsu.
 
 ## Overview and dashboards
 

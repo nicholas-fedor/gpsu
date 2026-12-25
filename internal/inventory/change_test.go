@@ -4,6 +4,7 @@
 package inventory
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -12,7 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -52,30 +55,42 @@ func TestUpdateRestartFails(t *testing.T) {
 	assert.False(t, kept.Settings.Passive)
 }
 
-// TestUpdateHandoffFails covers an old controller that couldn't hand its fans
-// back when the new one replaced it. The update fails. The new controller runs
-// all the same, so the server counts as running and has no problem.
-func TestUpdateHandoffFails(t *testing.T) {
+// TestUpdateNotHandedBack covers an old controller that couldn't hand its fans
+// back when the new one replaced it. The new one runs, so the change stands. The
+// server runs from its new settings and has no problem. A later sync leaves it
+// alone.
+func TestUpdateNotHandedBack(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
 	add(t, f, "r730xd")
 
-	replaced := mocks.NewMockFleet(t)
-	replaced.EXPECT().Names().Return([]string{"r730xd"})
-	replaced.EXPECT().Replace(mock.Anything).Return(errBroken)
-	replaced.EXPECT().Controller("r730xd").Return(new(control.Controller), true)
+	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
+	f.fleet.EXPECT().Replace(mock.Anything).Return(fmt.Errorf("%w: r730xd: %w", fleet.ErrNotHandedBack, errBroken)).Once()
 
-	f.service.cfg.Fleet = replaced
+	changed := settings("r730xd")
+	changed.Passive = true
 
-	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: settings("r730xd")})
+	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
+	require.ErrorIs(t, err, ErrNotHandedBack)
 	require.ErrorIs(t, err, errBroken)
+	assert.Contains(t, refusal.Sentence(err), "The settings were saved, but the iDRAC didn't take its fans back")
+
+	f.service.Sync(t.Context())
+	assert.Empty(t, f.log.logged())
 
 	servers, err := f.service.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, servers, 1)
+	assert.True(t, servers[0].Settings.Passive)
 	assert.True(t, servers[0].Running)
 	assert.Empty(t, servers[0].Problem)
+
+	events, err := f.database.Events(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, ActionChange, events[0].Action)
+	assert.Equal(t, "Changed passive", events[0].Detail)
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not
@@ -101,7 +116,7 @@ func TestDeleteReleaseFails(t *testing.T) {
 	f := newFixture(t)
 	add(t, f, "r730xd")
 
-	f.fleet.EXPECT().Remove("r730xd").Return(errBroken)
+	f.fleet.EXPECT().Remove("r730xd").Return(fmt.Errorf("%w: r730xd: %w", fleet.ErrNotHandedBack, errBroken))
 
 	err := f.service.Delete(t.Context(), admin, "r730xd")
 	require.ErrorIs(t, err, ErrNotHandedBack)
@@ -125,6 +140,110 @@ func TestSyncLogsFailures(t *testing.T) {
 
 	f.service.Sync(t.Context())
 	assert.Equal(t, []string{"Stopping a server failed", "A server did not start"}, f.log.logged())
+}
+
+// TestSyncNotHandedBack covers a stored server that changed while its old
+// controller can't hand its fans back. It restarts all the same. The log says
+// what went wrong.
+func TestSyncNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	stored, err := f.database.Server(t.Context(), "r730xd")
+	require.NoError(t, err)
+
+	stored.Updated = stored.Updated.Add(time.Minute)
+	require.NoError(t, f.database.UpdateServer(t.Context(), &stored))
+
+	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
+	f.fleet.EXPECT().Replace(mock.Anything).Return(fleet.ErrNotHandedBack).Once()
+
+	f.service.Sync(t.Context())
+	assert.Equal(t, []string{"A server restarted without handing its fans back first"}, f.log.logged())
+
+	found, err := f.service.Get(t.Context(), "r730xd")
+	require.NoError(t, err)
+	assert.True(t, found.Running)
+}
+
+// TestSyncKeepsEarlierController covers stored settings that don't resolve, such as
+// ones a restore brought back. The server keeps running from the settings it had.
+// The list says so and why.
+func TestSyncKeepsEarlierController(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		settings string
+		want     string
+	}{
+		"no Vault": {
+			settings: `{"host": "idrac.example", "passive": true, "passwordVault": {"path": "lab", "key": "password"}}`,
+			want:     problemEarlier + problemNoVault,
+		},
+		"unreadable": {settings: "{", want: problemEarlier + problemUnreadable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			add(t, f, "r730xd")
+
+			stored, err := f.database.Server(t.Context(), "r730xd")
+			require.NoError(t, err)
+
+			stored.Settings = test.settings
+			require.NoError(t, f.database.UpdateServer(t.Context(), &stored))
+
+			running := mocks.NewMockFleet(t)
+			running.EXPECT().Names().Return([]string{"r730xd"})
+			running.EXPECT().Controller("r730xd").Return(new(control.Controller), true)
+
+			f.service.cfg.Fleet = running
+
+			f.service.Sync(t.Context())
+			assert.Equal(t, []string{"A server did not start"}, f.log.logged())
+
+			servers, err := f.service.List(t.Context())
+			require.NoError(t, err)
+			require.Len(t, servers, 1)
+			assert.True(t, servers[0].Running)
+			assert.Equal(t, test.want, servers[0].Problem)
+		})
+	}
+}
+
+// TestUpdateRunsWhileRestarting covers an admin who fixes stored settings that
+// didn't resolve. The server ran from its earlier settings until then. The fleet
+// has no controller for it while it restarts. It counts as running all the same.
+func TestUpdateRunsWhileRestarting(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	stored, err := f.database.Server(t.Context(), "r730xd")
+	require.NoError(t, err)
+
+	stored.Settings = `{"host": "idrac.example", "passwordVault": {"path": "lab", "key": "password"}}`
+	require.NoError(t, f.database.UpdateServer(t.Context(), &stored))
+
+	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
+	f.service.Sync(t.Context())
+
+	f.fleet.EXPECT().Replace(mock.Anything).RunAndReturn(func(*fleet.Spec) error {
+		servers, listErr := f.service.List(t.Context())
+		require.NoError(t, listErr)
+		require.Len(t, servers, 1)
+		assert.True(t, servers[0].Running)
+		assert.Empty(t, servers[0].Problem)
+
+		return nil
+	}).Once()
+
+	_, err = f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "calvin", Settings: settings("r730xd")})
+	require.NoError(t, err)
 }
 
 // TestAuditFails covers an audit log that cannot be written. The change

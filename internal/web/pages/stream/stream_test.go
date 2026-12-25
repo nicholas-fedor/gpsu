@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	frameMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
@@ -456,7 +459,7 @@ func TestLiveStreamFleet(t *testing.T) {
 	pages.deps.Fleet = lister
 	pages.Register(h.Router())
 
-	assert.Contains(t, h.Get(t, "/live?fleet=on&filter=attention&q=r7").Body, "No servers match.")
+	assert.Contains(t, h.Get(t, "/live?build="+url.QueryEscape(version.Build())+"&fleet=on&filter=attention&q=r7").Body, "No servers match.")
 }
 
 // TestLiveStreamOverview covers the Overview's stream. The dashboard in its
@@ -479,5 +482,92 @@ func TestLiveStreamOverview(t *testing.T) {
 
 	newStream(t, h, boards).Register(h.Router())
 
-	assert.Contains(t, h.Get(t, "/live?dashboard=first").Body, `id="fans-r740"`)
+	assert.Contains(t, h.Get(t, "/live?build="+url.QueryEscape(version.Build())+"&dashboard=first").Body, `id="fans-r740"`)
+}
+
+// TestLiveStreamWithoutSamples covers a page that connects when no server has a
+// sample, such as after the last one left. It still gets the sidebar's servers and
+// the tab's icon.
+func TestLiveStreamWithoutSamples(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	h.Hub.Leave(pagetest.Server)
+
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).RunAndReturn(func(context.Context) ([]inventory.Server, error) {
+		// The stream ends once it has sent that there are no servers.
+		go h.Hub.Close()
+
+		return nil, nil
+	}).Once()
+	h.UseInventory(stock)
+
+	newStream(t, h, nil).Register(h.Router())
+
+	body := h.Get(t, "/live?build="+url.QueryEscape(version.Build())).Body
+	assert.Contains(t, body, `hx-target="[data-nav-servers=&#39;Main&#39;]"`)
+	assert.Contains(t, body, `hx-target="[data-favicon]"`)
+	assert.NotContains(t, body, "data-as-of", "there is no reading")
+}
+
+// TestLiveStreamFails covers a server list that can't be read when a page
+// connects. The stream ends.
+func TestLiveStreamFails(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).Return(nil, errDown).Once()
+	h.UseInventory(stock)
+
+	newStream(t, h, nil).Register(h.Router())
+
+	assert.NotContains(t, h.Get(t, "/live?build="+url.QueryEscape(version.Build())).Body, "data: ")
+}
+
+// TestLiveStreamOutdated covers pages that another gpsu build drew, such as after
+// an update. An Overview and a Servers page load again. So does one from a build
+// that didn't name itself. Their stream stays open while they load. Any other page
+// may hold a form, so it follows the stream as it is.
+func TestLiveStreamOutdated(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		target  string
+		reloads bool
+	}{
+		"overview":        {target: "/live?build=old&dashboard=first", reloads: true},
+		"servers page":    {target: "/live?build=old&fleet=on", reloads: true},
+		"unnamed build":   {target: "/live?dashboard=first&summary=on", reloads: true},
+		"server's page":   {target: "/live?build=old&server=r730xd&range=1h", reloads: false},
+		"any other page":  {target: "/live?build=old", reloads: false},
+		"unnamed, a form": {target: "/live", reloads: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			h := pagetest.New(t, auth.RoleViewer)
+			newStream(t, h, nil).Register(h.Router())
+
+			var closed atomic.Bool
+
+			// Each stream ends with the live state.
+			time.AfterFunc(100*time.Millisecond, func() {
+				closed.Store(true)
+				h.Hub.Close()
+			})
+
+			body := h.Get(t, test.target).Body
+			assert.True(t, closed.Load(), "a browser that connects again would cancel the page it loads")
+
+			if test.reloads {
+				assert.Contains(t, body, `data: <meta http-equiv="refresh" content="0">`)
+				assert.NotContains(t, body, "data-nav-servers")
+			} else {
+				assert.NotContains(t, body, "http-equiv")
+				assert.Contains(t, body, "data-nav-servers")
+			}
+		})
+	}
 }

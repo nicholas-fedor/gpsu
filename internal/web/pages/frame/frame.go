@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -240,13 +239,16 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 	if c.Query("live") == "off" {
 		shell.Resume = c.Path()
 	} else {
-		shell.Stream = "/live"
-		if _, ok := f.deps.Configs.Config(active); ok {
-			shell.Stream += "?server=" + url.QueryEscape(active)
-		}
+		shell.Stream = "/live?build=" + url.QueryEscape(version.Build())
 	}
 
-	return Page{Preferences: preferences, Shell: shell, Caller: caller, Servers: servers}, nil
+	page := Page{Preferences: preferences, Shell: shell, Caller: caller, Servers: servers}
+
+	if _, ok := f.deps.Configs.Config(active); ok {
+		page.Follow("server", active)
+	}
+
+	return page, nil
 }
 
 // Preferences returns a user's preferences.
@@ -288,10 +290,5 @@ func (p *Page) Follow(key, value string) {
 		return
 	}
 
-	separator := "?"
-	if strings.Contains(p.Shell.Stream, "?") {
-		separator = "&"
-	}
-
-	p.Shell.Stream += separator + key + "=" + url.QueryEscape(value)
+	p.Shell.Stream += "&" + key + "=" + url.QueryEscape(value)
 }

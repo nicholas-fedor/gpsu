@@ -110,9 +110,6 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	}
 
 	released := s.cfg.Fleet.Remove(name)
-	if errors.Is(released, fleet.ErrUnknown) {
-		released = nil
-	}
 
 	err = s.cfg.Store.DeleteServer(ctx, name)
 	if err != nil {
@@ -122,7 +119,7 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	s.stopped(name)
 	s.audit(ctx, actor, ActionRemove, name, "Removed")
 
-	if released != nil {
+	if errors.Is(released, fleet.ErrNotHandedBack) {
 		return refusal.Wrap(ErrNotHandedBack,
 			"the iDRAC didn't take its fans back. Run gpsu handoff against its iDRAC", released)
 	}
@@ -180,16 +177,14 @@ func (s *Service) Sync(ctx context.Context) {
 			continue
 		}
 
-		err = s.restart(stored[name])
-		if err != nil {
-			s.cfg.Log.Warn(ctx, "A server did not start", keyServer, name, keyError, err)
-		}
+		s.warnStart(ctx, name, s.restart(stored[name]))
 	}
 }
 
 // Update changes a server's settings and restarts its controller. The old
-// controller hands its fans back first. Settings the controller would refuse
-// change nothing.
+// controller hands its fans back first. The change stands even when that
+// fails, because the new controller already runs. Settings the controller would
+// refuse change nothing.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -199,8 +194,8 @@ func (s *Service) Sync(ctx context.Context) {
 //
 // Returns:
 //   - Server: the server changed.
-//   - error: [ErrForbidden], [ErrUnknown], [ErrInvalid], [ErrPassword], or a
-//     failed statement.
+//   - error: [ErrForbidden], [ErrUnknown], [ErrInvalid], [ErrPassword], a
+//     failed statement, or [ErrNotHandedBack].
 func (s *Service) Update(ctx context.Context, actor Actor, name string, change *Change) (Server, error) {
 	if !actor.Role.Allows(auth.RoleAdmin) {
 		return Server{}, ErrForbidden
@@ -230,21 +225,45 @@ func (s *Service) Update(ctx context.Context, actor Actor, name string, change *
 		return Server{}, err
 	}
 
-	err = s.cfg.Store.UpdateServer(ctx, row)
+	err = s.apply(ctx, actor, &existing, row, change.Password)
 	if err != nil {
-		return Server{}, fmt.Errorf("inventory: %w", err)
+		return Server{}, err
 	}
-
-	err = s.restart(row)
-	if err != nil {
-		return Server{}, errors.Join(err, s.cfg.Store.UpdateServer(ctx, &existing))
-	}
-
-	s.audit(ctx, actor, ActionChange, name, "Changed "+strings.Join(changed(&existing, row, change.Password), ", "))
 
 	read := listingOf(row)
 
 	return s.stateOf(&read), nil
+}
+
+// apply stores a changed server, restarts it, and records the change. A server
+// that doesn't start gets its stored settings back.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - actor: the admin.
+//   - existing: the stored server before the change.
+//   - row: the stored server after it.
+//   - password: the typed password, or "".
+//
+// Returns:
+//   - error: a failed statement, a server the fleet refuses, or
+//     [ErrNotHandedBack] for a change that stands.
+func (s *Service) apply(
+	ctx context.Context, actor Actor, existing, row *store.Server, password secret.Secret,
+) error {
+	err := s.cfg.Store.UpdateServer(ctx, row)
+	if err != nil {
+		return fmt.Errorf("inventory: %w", err)
+	}
+
+	err = s.restart(row)
+	if err != nil && !errors.Is(err, ErrNotHandedBack) {
+		return errors.Join(err, s.cfg.Store.UpdateServer(ctx, existing))
+	}
+
+	s.audit(ctx, actor, ActionChange, row.Name, "Changed "+strings.Join(changed(existing, row, password), ", "))
+
+	return err
 }
 
 // audit records a change. A failure to record it is logged.
@@ -271,6 +290,8 @@ func (s *Service) audit(ctx context.Context, actor Actor, action, name, detail s
 //
 // Returns:
 //   - error: settings that do not resolve, or a server the fleet refuses.
+//     [ErrNotHandedBack] is a server that runs from its stored settings after
+//     its old controller couldn't hand the fans back.
 func (s *Service) restart(row *store.Server) error {
 	if !slices.Contains(s.cfg.Fleet.Names(), row.Name) {
 		return s.start(row)
@@ -278,15 +299,27 @@ func (s *Service) restart(row *store.Server) error {
 
 	spec, err := s.spec(row)
 	if err != nil {
+		s.noteStart(row, err)
+
 		return err
 	}
 
+	// The fleet has no controller while the old one hands its fans back. This note
+	// keeps the server counted as running then.
+	s.noteStart(row, nil)
+
 	err = s.cfg.Fleet.Replace(spec)
-	if err != nil {
-		return s.noteStart(row, fmt.Errorf("inventory: %w", err))
+	if errors.Is(err, fleet.ErrNotHandedBack) {
+		return refusal.Wrap(ErrNotHandedBack, "the settings were saved, but the iDRAC didn't take its fans back "+
+			"before the change. Run gpsu handoff against that iDRAC if gpsu doesn't control its fans now", err)
 	}
 
-	return s.noteStart(row, nil)
+	if err != nil {
+		err = fmt.Errorf("inventory: %w", err)
+		s.noteStart(row, err)
+	}
+
+	return err
 }
 
 // rowOf validates new settings and builds the stored server. Its password is

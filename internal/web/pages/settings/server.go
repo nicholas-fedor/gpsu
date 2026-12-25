@@ -199,6 +199,10 @@ func (s *Page) saveServer(c fiber.Ctx) error {
 			return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/servers?done=changed")
 		}
 
+		if errors.Is(err, inventory.ErrNotHandedBack) {
+			return s.drawServers(c, fiber.StatusOK, "", refusal.Sentence(err), nil)
+		}
+
 		problem, err = changeProblem(err)
 		if err != nil {
 			return err

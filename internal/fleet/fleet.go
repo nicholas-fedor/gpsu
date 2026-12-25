@@ -109,6 +109,10 @@ var (
 	// ErrUnknown reports a server the fleet does not have.
 	ErrUnknown = errors.New("fleet: unknown server")
 
+	// ErrNotHandedBack reports a controller that stopped without handing its
+	// fans back.
+	ErrNotHandedBack = errors.New("fleet: the fans were not handed back")
+
 	// ErrPanic reports a controller that panicked.
 	ErrPanic = errors.New("fleet: a controller panicked")
 )
@@ -236,7 +240,8 @@ func (f *Fleet) Released() map[string]error {
 //   - name: the server's name.
 //
 // Returns:
-//   - error: [ErrUnknown], or the failure to hand the fans back.
+//   - error: [ErrUnknown], or [ErrNotHandedBack] for a server that left without
+//     handing its fans back.
 func (f *Fleet) Remove(name string) error {
 	f.mu.Lock()
 
@@ -261,7 +266,7 @@ func (f *Fleet) Remove(name string) error {
 
 	err := found.controller.ReleaseErr()
 	if err != nil {
-		return fmt.Errorf("server %s: hand the fans back: %w", name, err)
+		return fmt.Errorf("%w: %s: %w", ErrNotHandedBack, name, err)
 	}
 
 	return nil
@@ -276,8 +281,8 @@ func (f *Fleet) Remove(name string) error {
 //
 // Returns:
 //   - error: [ErrUnknown], or a configuration the controller refuses. The old
-//     controller then keeps running. Otherwise the old controller's failure
-//     to hand the fans back.
+//     controller then keeps running. [ErrNotHandedBack] is the old
+//     controller's failure. The new one then runs all the same.
 func (f *Fleet) Replace(spec *Spec) error {
 	if _, ok := f.Spec(spec.Control.Name); !ok {
 		return fmt.Errorf("%w: %s", ErrUnknown, spec.Control.Name)

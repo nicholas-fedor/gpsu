@@ -328,6 +328,47 @@ func TestFleetReplace(t *testing.T) {
 	})
 }
 
+// TestFleetNotHandedBack covers a BMC that stops answering before its server
+// restarts and before it leaves. The new controller runs with its new
+// configuration all the same. The server that leaves is gone. Both say that the
+// fans were not handed back.
+func TestFleetNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+
+		stop := run(h)
+		defer stop()
+
+		time.Sleep(interval)
+		synctest.Wait()
+		h.session("r730xd").Drop(1 << 20)
+
+		passive := spec(t, "r730xd")
+		passive.Control.Passive = true
+
+		err := h.fleet.Replace(passive)
+		require.ErrorIs(t, err, fleet.ErrNotHandedBack)
+		require.ErrorIs(t, err, fakebmc.ErrDropped)
+
+		replaced, ok := h.fleet.Spec("r730xd")
+		require.True(t, ok)
+		assert.True(t, replaced.Control.Passive)
+
+		active := spec(t, "r730xd")
+		require.NoError(t, h.fleet.Replace(active), "a passive controller has no fans to hand back")
+
+		time.Sleep(interval)
+		synctest.Wait()
+		h.session("r730xd").Drop(1 << 20)
+
+		require.ErrorIs(t, h.fleet.Remove("r730xd"), fleet.ErrNotHandedBack)
+		assert.Empty(t, h.fleet.Names())
+	})
+}
+
 // TestFleetErrors covers a duplicate name, an unknown server, and a
 // configuration the controller refuses.
 func TestFleetErrors(t *testing.T) {

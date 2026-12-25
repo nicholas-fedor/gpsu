@@ -91,7 +91,8 @@ type Inventory interface {
 	// Returns:
 	//   - inventory.Server: the server changed.
 	//   - error: [inventory.ErrUnknown], [inventory.ErrInvalid],
-	//     [inventory.ErrPassword], or a failed statement.
+	//     [inventory.ErrPassword], a failed statement, or
+	//     [inventory.ErrNotHandedBack] for a change that stands.
 	Update(ctx context.Context, actor inventory.Actor, name string, change *inventory.Change) (inventory.Server, error)
 }
 
@@ -117,7 +118,8 @@ type ServerSettings struct {
 	// UpdatedBy is who last changed it.
 	UpdatedBy string `json:"updatedBy"`
 
-	// Problem says why the server did not start, or is "".
+	// Problem says why the server did not start from its settings, or is "". A
+	// server that runs all the same still uses its earlier settings.
 	Problem string `json:"problem,omitempty"`
 
 	// Settings are its settings.
@@ -405,9 +407,9 @@ func settingsOf(server *inventory.Server) ServerSettings {
 //   - err: the failure.
 //
 // Returns:
-//   - error: a 403, 404, 409, or 400 for the caller's mistakes, a 503 while
-//     the BMC waits after a refused login, a 502 for a BMC that failed, or
-//     err otherwise.
+//   - error: a 403, 404, 409, or 400 for the caller's mistakes, a 503 for a
+//     test while gpsu waits after a refused login, a 502 for a BMC that failed,
+//     or err otherwise.
 func inventoryError(err error) error {
 	switch {
 	case errors.Is(err, inventory.ErrForbidden):
@@ -418,9 +420,13 @@ func inventoryError(err error) error {
 		return fiber.NewError(fiber.StatusConflict, messageOf(err))
 	case errors.Is(err, inventory.ErrInvalid), errors.Is(err, inventory.ErrPassword):
 		return fiber.NewError(fiber.StatusBadRequest, messageOf(err))
+	case errors.Is(err, inventory.ErrNotHandedBack):
+		// The change stands even when a refused login caused this. A 503 would ask
+		// the caller to send it again.
+		return fiber.NewError(fiber.StatusBadGateway, messageOf(err))
 	case errors.Is(err, lanplus.ErrLoginBackoff):
 		return fiber.NewError(fiber.StatusServiceUnavailable, messageOf(err))
-	case errors.Is(err, inventory.ErrNotHandedBack), errors.Is(err, inventory.ErrTest):
+	case errors.Is(err, inventory.ErrTest):
 		return fiber.NewError(fiber.StatusBadGateway, messageOf(err))
 	default:
 		return fmt.Errorf("servers: %w", err)

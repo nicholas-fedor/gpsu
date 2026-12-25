@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	frameMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
@@ -175,7 +177,7 @@ func TestFleetStopped(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, `id="fans-r730xd" href="/servers/r730xd"`)
 	assert.Contains(t, body, `id="fans-r740" href="/servers?filter=attention"`)
-	assert.Contains(t, body, `hx-sse:connect="/live?dashboard=first"`)
+	assert.Contains(t, body, `hx-sse:connect="/live?build=`+url.QueryEscape(version.Build())+`&amp;dashboard=first"`)
 }
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the

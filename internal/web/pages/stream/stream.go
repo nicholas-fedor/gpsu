@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
@@ -209,8 +210,9 @@ func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]
 	return board.Layout.Widgets, nil
 }
 
-// follow sends each new sample's partials until the stream or the samples
-// end.
+// follow sends the fleet's state at once and then each new sample's partials
+// until the stream or the samples end. No sample may follow a page's connection,
+// such as when the last server left while the page loaded.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -221,6 +223,18 @@ func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]
 // Returns:
 //   - error: a failure to draw or send an update.
 func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan live.Sample, open *view) error {
+	var state strings.Builder
+
+	err := s.renderFleet(ctx, &state, open)
+	if err != nil {
+		return err
+	}
+
+	err = send(stream, state.String())
+	if err != nil {
+		return err
+	}
+
 	for {
 		select {
 		case sample, more := <-samples:
@@ -233,7 +247,7 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 				return err
 			}
 
-			err = stream.Event(sse.Event{Name: "", Data: update, ID: "", Retry: 0})
+			err = send(stream, update)
 			if err != nil {
 				return err
 			}
@@ -252,6 +266,9 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 //     who controls the servers' fans.
 //   - fleet marks the Servers page. Its list updates too. filter names its tab
 //     and q its search.
+//   - build names the gpsu build that drew the page. An Overview or a Servers page
+//     from another build may lack the parts this one updates. It loads again
+//     instead. Any other page may hold a form someone is filling in, so it stays.
 //
 // The request is read before the stream starts. The stream then runs on its
 // own while the middleware around the handler finishes with the request.
@@ -263,16 +280,10 @@ func (s *Stream) handler() fiber.Handler {
 		caller := authz.CallerOf(c)
 		page, asked, dashboard := c.Query("server"), c.Query("range"), c.Query("dashboard")
 		fleetOpen, filter, query := c.Query("fleet") != "", c.Query("filter"), c.Query("q")
+		outdated := c.Query("build") != version.Build() && (fleetOpen || dashboard != "")
 
 		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
-
-			open, err := s.open(ctx, &caller, page, asked, dashboard)
-			if err != nil {
-				return err
-			}
-
-			open.fleet, open.filter, open.query = fleetOpen, filter, query
 
 			samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
 			if !ok {
@@ -280,6 +291,17 @@ func (s *Stream) handler() fiber.Handler {
 			}
 
 			defer unsubscribe()
+
+			if outdated {
+				return reload(stream, samples)
+			}
+
+			open, err := s.open(ctx, &caller, page, asked, dashboard)
+			if err != nil {
+				return err
+			}
+
+			open.fleet, open.filter, open.query = fleetOpen, filter, query
 
 			return s.follow(ctx, stream, samples, open)
 		}})(c)
@@ -537,6 +559,34 @@ func (*Stream) renderWidgets(
 	return nil
 }
 
+// reload makes the browser load the page again. The stream stays open until the
+// browser leaves the page or the samples end. A browser whose stream ends connects
+// again within a second. A second reload would then cancel a slow page's first one.
+//
+// Parameters:
+//   - stream: the event stream.
+//   - samples: the new samples. The page gets none of them.
+//
+// Returns:
+//   - error: a failure to send the reload.
+func reload(stream *sse.Stream, samples <-chan live.Sample) error {
+	err := send(stream, layout.LiveReload)
+	if err != nil {
+		return err
+	}
+
+	for {
+		select {
+		case _, more := <-samples:
+			if !more {
+				return nil
+			}
+		case <-stream.Done():
+			return nil
+		}
+	}
+}
+
 // renderFanControl renders who controls the servers' fans on an Overview when
 // that changed since the stream last sent it.
 //
@@ -601,4 +651,16 @@ func renderShell(ctx context.Context, html *strings.Builder, servers []frame.Ser
 	}
 
 	return nil
+}
+
+// send sends a live update to the page.
+//
+// Parameters:
+//   - stream: the event stream.
+//   - update: the update's HTML.
+//
+// Returns:
+//   - error: a failure to send it.
+func send(stream *sse.Stream, update string) error {
+	return stream.Event(sse.Event{Name: "", Data: update, ID: "", Retry: 0})
 }

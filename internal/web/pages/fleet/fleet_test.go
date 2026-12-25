@@ -6,6 +6,7 @@ package fleet
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -39,7 +41,7 @@ func TestShow(t *testing.T) {
 
 	for _, part := range []string{
 		"<title>Servers · gpsu</title>", `href="/servers/r730xd"`, `data-control-badge="r730xd"`, "Curve · 12%",
-		`data-fleet-fans="r730xd">12%<`, `hx-sse:connect="/live?fleet=on"`,
+		`data-fleet-fans="r730xd">12%<`, `hx-sse:connect="/live?build=` + url.QueryEscape(version.Build()) + `&amp;fleet=on"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -49,7 +51,7 @@ func TestShow(t *testing.T) {
 	assert.Regexp(t, uitest.Tab("Needs attention", 0), reply.Body)
 
 	assert.Contains(t, h.Get(t, "/servers?filter=attention&q=r7").Body,
-		`hx-sse:connect="/live?fleet=on&amp;filter=attention&amp;q=r7"`)
+		`hx-sse:connect="/live?build=`+url.QueryEscape(version.Build())+`&amp;fleet=on&amp;filter=attention&amp;q=r7"`)
 	assert.Contains(t, h.Get(t, "/servers?filter=attention").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=r999").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=R730").Body, `href="/servers/r730xd"`, "a search ignores case")

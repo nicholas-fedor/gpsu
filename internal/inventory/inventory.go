@@ -106,6 +106,8 @@ type Fleet interface {
 	//
 	// Returns:
 	//   - error: a server the fleet does not have or refuses.
+	//     [fleet.ErrNotHandedBack] says that the new controller runs, but the
+	//     old one couldn't hand its fans back.
 	Replace(spec *fleet.Spec) error
 
 	// Remove stops a server's controller. It hands the fans back first.
@@ -239,7 +241,8 @@ type Server struct {
 	// UpdatedBy is who last changed it.
 	UpdatedBy string
 
-	// Problem says why the server did not start, or is "".
+	// Problem says why the server did not start from its settings, or is "". A
+	// server that runs all the same still uses its earlier settings.
 	Problem string
 
 	// Settings are its settings.
@@ -299,6 +302,10 @@ const (
 
 	// problemOther is any other failure to start.
 	problemOther = "Fan control didn't start. The log has the cause."
+
+	// problemEarlier comes before the reason when the server still runs from the
+	// settings it had before.
+	problemEarlier = "Fan control still uses the earlier settings. "
 )
 
 // keyError is the log key of an error.
@@ -328,9 +335,9 @@ var (
 	// ErrTest reports a test whose reads from the BMC failed.
 	ErrTest = errors.New("inventory: the test could not read the BMC")
 
-	// ErrNotHandedBack reports a server removed whose fans the iDRAC did not
-	// take back.
-	ErrNotHandedBack = errors.New("inventory: the server was removed, but its fans were not handed back")
+	// ErrNotHandedBack reports a server changed or removed whose fans the iDRAC
+	// did not take back first. The change or the removal stands.
+	ErrNotHandedBack = errors.New("inventory: the fans were not handed back")
 
 	// errUnreadable reports stored settings that don't parse.
 	errUnreadable = errors.New("the stored settings don't read")
@@ -440,10 +447,7 @@ func (s *Service) Load(ctx context.Context) error {
 			s.cfg.Log.Warn(ctx, "A password was not sealed again", keyServer, rows[i].Name, keyError, err)
 		}
 
-		err = s.start(&rows[i])
-		if err != nil {
-			s.cfg.Log.Warn(ctx, "A server did not start", keyServer, rows[i].Name, keyError, err)
-		}
+		s.warnStart(ctx, rows[i].Name, s.start(&rows[i]))
 	}
 
 	return nil
@@ -475,16 +479,11 @@ func (s *Service) keep(rows []store.Server) {
 // Parameters:
 //   - row: the stored server it started from.
 //   - err: the start's failure, or nil for a server that runs.
-//
-// Returns:
-//   - error: err.
-func (s *Service) noteStart(row *store.Server, err error) error {
+func (s *Service) noteStart(row *store.Server, err error) {
 	s.startedMu.Lock()
 	defer s.startedMu.Unlock()
 
 	s.started[row.Name] = launch{failure: err, row: *row}
-
-	return err
 }
 
 // relist reads the stored servers into what List shows. Each change calls it
@@ -550,7 +549,9 @@ func (s *Service) start(row *store.Server) error {
 		}
 	}
 
-	return s.noteStart(row, err)
+	s.noteStart(row, err)
+
+	return err
 }
 
 // stateOf adds whether a stored server runs to what was read of it. A server
@@ -566,7 +567,7 @@ func (s *Service) stateOf(read *listing) Server {
 
 	s.withState(&server)
 
-	if read.unreadable != nil {
+	if read.unreadable != nil && server.Problem == "" {
 		server.Problem = problemOf(read.unreadable)
 	}
 
@@ -603,6 +604,23 @@ func (s *Service) unchanged(row *store.Server) bool {
 		last.row.Updated.UnixMilli() == row.Updated.UnixMilli()
 }
 
+// warnStart logs what went wrong when a server started. A start without a
+// problem logs nothing.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - name: the server's name.
+//   - err: the start's failure, or nil.
+func (s *Service) warnStart(ctx context.Context, name string, err error) {
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrNotHandedBack):
+		s.cfg.Log.Warn(ctx, "A server restarted without handing its fans back first", keyServer, name, keyError, err)
+	default:
+		s.cfg.Log.Warn(ctx, "A server did not start", keyServer, name, keyError, err)
+	}
+}
+
 // withState adds whether a server runs to what was read of it. It also adds
 // why it did not start. A running server also gets its PCIe cooling
 // response.
@@ -614,19 +632,25 @@ func (s *Service) withState(server *Server) {
 	defer s.startedMu.Unlock()
 
 	last, ok := s.started[server.Settings.Name]
+
 	controller, running := s.cfg.Fleet.Controller(server.Settings.Name)
 
-	// A restart that fails because the old controller couldn't hand its fans back
-	// still leaves the new one running. The fleet has no controller for a moment
-	// while a server restarts. It counts as running then too.
+	// The fleet has no controller for a moment while a server restarts. It counts
+	// as running then too.
 	server.Running = running || (ok && last.failure == nil)
 
-	if last.failure != nil && !running {
+	if last.failure != nil {
 		server.Problem = problemOf(last.failure)
 	}
 
-	if running {
-		server.PCIeCooling = controller.PCIeCooling()
+	if !running {
+		return
+	}
+
+	server.PCIeCooling = controller.PCIeCooling()
+
+	if server.Problem != "" {
+		server.Problem = problemEarlier + server.Problem
 	}
 }
 

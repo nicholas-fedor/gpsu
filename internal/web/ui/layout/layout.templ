@@ -169,7 +169,8 @@ templ NavStatus(server NavServer) {
 // liveBar says whether the page updates live and when its readings are
 // from. It reads as label and value pairs, after any the page adds. It links
 // to pause or resume. While live it follows the stream. The stream's messages
-// hold only partials. Each partial names the part of the page it updates.
+// hold only partials. Each partial names the part of the page it updates. Only the
+// message that loads the page again goes into the stream's own element.
 templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
 		<div class="mb-4 flex flex-wrap items-end justify-end gap-x-8 gap-y-2">
