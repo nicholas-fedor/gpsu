@@ -542,6 +542,20 @@ func TestLeftStuck(t *testing.T) {
 	})
 }
 
+// TestHandoffLostNotice covers an iDRAC whose address another one took over. The message
+// names both the server and the address.
+func TestHandoffLostNotice(t *testing.T) {
+	t.Parallel()
+
+	check(t, map[string]noticeTest{
+		"lost": {
+			said: handoffLost("r730xd", "bmc.example"), title: "r730xd's fans may be stuck", severity: SeverityCritical,
+			message: "Another iDRAC took over bmc.example before gpsu could hand off r730xd. The fans may still run at " +
+				"a fixed speed. Run \"gpsu handoff\" against the new address of r730xd's iDRAC.",
+		},
+	})
+}
+
 // TestStartedStopped covers gpsu's own start and stop. Each names one server
 // or counts several.
 func TestStartedStopped(t *testing.T) {

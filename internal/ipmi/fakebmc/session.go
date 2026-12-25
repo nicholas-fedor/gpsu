@@ -109,17 +109,17 @@ func (s *Server) respond(id uint32, sess *session, req ipmi.Request) ipmi.Respon
 //   - ipmi.Response: the response.
 func (s *Server) closeSession(id uint32, data []byte) ipmi.Response {
 	if len(data) < sessionIDLength {
-		return ipmi.Response{Data: nil, Code: ipmi.CompletionRequestLengthInvalid}
+		return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionRequestLengthInvalid}
 	}
 
 	target := binary.LittleEndian.Uint32(data)
 	if _, ok := s.sessions[target]; !ok || target != id {
-		return ipmi.Response{Data: nil, Code: ipmi.CompletionInvalidDataField}
+		return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionInvalidDataField}
 	}
 
 	delete(s.sessions, target)
 
-	return ipmi.Response{Data: nil, Code: ipmi.CompletionOK}
+	return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionOK}
 }
 
 // setPrivilege changes the session's privilege level. The level is at most
@@ -134,17 +134,17 @@ func (s *Server) closeSession(id uint32, data []byte) ipmi.Response {
 //   - ipmi.Response: the response with the level now in effect.
 func setPrivilege(sess *session, data []byte) ipmi.Response {
 	if len(data) == 0 {
-		return ipmi.Response{Data: nil, Code: ipmi.CompletionRequestLengthInvalid}
+		return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionRequestLengthInvalid}
 	}
 
 	requested := ipmi.Privilege(data[0]).Level()
 	if requested != ipmi.PrivilegeHighest {
 		if requested > min(sess.user.Privilege, sess.maxPrivilege) {
-			return ipmi.Response{Data: nil, Code: completionPrivilegeUnavailable}
+			return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: completionPrivilegeUnavailable}
 		}
 
 		sess.privilege = requested
 	}
 
-	return ipmi.Response{Data: []byte{byte(sess.privilege)}, Code: ipmi.CompletionOK}
+	return ipmi.Response{Data: []byte{byte(sess.privilege)}, GUID: ipmi.GUID{}, Code: ipmi.CompletionOK}
 }

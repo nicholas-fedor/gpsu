@@ -244,7 +244,7 @@ func (s *Session) authenticate(
 		Suite:            s.suite,
 		ConsoleRandom:    [rmcpplus.RandomLength]byte{},
 		BMCRandom:        [rmcpplus.RandomLength]byte{},
-		BMCGUID:          [rmcpplus.GUIDLength]byte{},
+		BMCGUID:          ipmi.GUID{},
 		ConsoleSessionID: s.consoleID,
 		BMCSessionID:     open.BMCSessionID,
 		Role:             byte(cfg.Privilege.Level()) | rmcpplus.RoleNameOnlyLookup,
@@ -280,7 +280,7 @@ func (s *Session) authenticate(
 			ErrAuthentication)
 	}
 
-	s.bmcID = open.BMCSessionID
+	s.bmcID, s.guid = open.BMCSessionID, rakp2.BMCGUID
 	s.keys = rmcpplus.NewSessionKeys(s.suite, sik)
 
 	return nil

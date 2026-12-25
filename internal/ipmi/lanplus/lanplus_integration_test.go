@@ -331,19 +331,24 @@ func TestCancellation(t *testing.T) {
 func TestClientReconnects(t *testing.T) {
 	t.Parallel()
 
-	server := startBMC(t, fakebmc.Config{})
+	guid := ipmi.GUID{1, 2, 3}
+	server := startBMC(t, fakebmc.Config{GUID: guid})
 	client := lanplus.NewClient(adminConfig(server), quiet{})
 	t.Cleanup(func() { assert.NoError(t, client.Close(context.WithoutCancel(t.Context()))) })
 
-	_, err := ipmi.GetDeviceID(t.Context(), client)
+	request := ipmi.Request{NetFn: ipmi.NetFnApp, Command: ipmi.CmdGetDeviceID}
+
+	resp, err := client.Send(t.Context(), request)
 	require.NoError(t, err)
+	assert.Equal(t, guid, resp.GUID)
 
 	server.ExpireSessions()
 
-	_, err = ipmi.GetDeviceID(t.Context(), client)
+	resp, err = client.Send(t.Context(), request)
 	require.ErrorIs(t, err, lanplus.ErrTimeout)
+	assert.Equal(t, guid, resp.GUID, "the session that carried it was the BMC's")
 
-	_, err = ipmi.GetDeviceID(t.Context(), client)
+	_, err = client.Send(t.Context(), request)
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, server.Opened())
@@ -351,6 +356,26 @@ func TestClientReconnects(t *testing.T) {
 	require.NoError(t, client.Close(t.Context()))
 	assert.Zero(t, server.ActiveSessions())
 	require.NoError(t, client.Close(t.Context()), "closing an idle client is harmless")
+}
+
+// TestClientForgetsGUID covers a login that fails after one that worked. Another BMC may
+// have the address by then. The request therefore names no BMC.
+func TestClientForgetsGUID(t *testing.T) {
+	t.Parallel()
+
+	server := startBMC(t, fakebmc.Config{GUID: ipmi.GUID{1, 2, 3}})
+	client := lanplus.NewClient(adminConfig(server), quiet{})
+	request := ipmi.Request{NetFn: ipmi.NetFnApp, Command: ipmi.CmdGetDeviceID}
+
+	_, err := client.Send(t.Context(), request)
+	require.NoError(t, err)
+	require.NoError(t, client.Close(t.Context()))
+
+	server.Drop(1 << 20)
+
+	resp, err := client.Send(t.Context(), request)
+	require.Error(t, err)
+	assert.Zero(t, resp.GUID)
 }
 
 // TestClientClosesFailedSession covers a request cut short by its context.

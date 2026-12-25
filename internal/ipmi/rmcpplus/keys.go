@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
 
 // Handshake holds the values both ends of a RAKP exchange know once RAKP
@@ -31,7 +33,7 @@ type Handshake struct {
 	BMCRandom [RandomLength]byte
 
 	// BMCGUID is the managed system GUID (GUIDC).
-	BMCGUID [GUIDLength]byte
+	BMCGUID ipmi.GUID
 
 	// ConsoleSessionID is the remote console session ID (SIDM).
 	ConsoleSessionID uint32
@@ -48,9 +50,6 @@ type Handshake struct {
 const (
 	// RandomLength is the length of RM and RC.
 	RandomLength = 16
-
-	// GUIDLength is the length of GUIDC.
-	GUIDLength = 16
 
 	// KeyLength is the length of a user key (K[UID]) and of the BMC key (KG).
 	// A password shorter than this is padded with zeros. IPMI v2.0 rev 1.1

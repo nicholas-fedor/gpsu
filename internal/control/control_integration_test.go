@@ -4,6 +4,7 @@
 package control_test
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/curve"
+	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
@@ -37,6 +39,13 @@ type session struct {
 
 	// silent drops every fan command while the sensors still read.
 	silent bool
+
+	// answered runs after each fan command the BMC answered, or is nil. Another request on
+	// the session can change where the next one goes at that moment.
+	answered func()
+
+	// guid is the GUID of the BMC that answered last.
+	guid ipmi.GUID
 }
 
 // Close records that the controller closed its session.
@@ -63,14 +72,22 @@ func (s *session) Close(ctx context.Context) error {
 //   - error: the fake BMC's error.
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	if s.refuse && req.NetFn == ipmi.NetFnOEM {
-		return ipmi.Response{Code: ipmi.CompletionInvalidCommand}, nil
+		return ipmi.Response{Code: ipmi.CompletionInvalidCommand, GUID: s.guid}, nil
 	}
 
 	if s.silent && req.NetFn == ipmi.NetFnOEM {
-		return ipmi.Response{}, fakebmc.ErrDropped
+		return ipmi.Response{GUID: s.guid}, fakebmc.ErrDropped
 	}
 
-	return s.Server.Send(ctx, req)
+	resp, err := s.Server.Send(ctx, req)
+
+	s.guid = resp.GUID
+
+	if s.answered != nil && err == nil && req.NetFn == ipmi.NetFnOEM && req.Command == dell.CmdFanControl {
+		s.answered()
+	}
+
+	return resp, err
 }
 
 // recorder keeps every sample. It panics on demand.
@@ -828,11 +845,15 @@ func TestRunReleaseAfterHandoff(t *testing.T) {
 			t.Parallel()
 
 			synctest.Test(t, func(t *testing.T) {
-				controller, link, _ := newController(t, fakebmc.Config{}, false)
+				guid := ipmi.GUID{1}
+				controller, link, _ := newController(t, fakebmc.Config{GUID: guid}, false)
 
 				if test.handedOff {
 					require.NoError(t, controller.Tick(t.Context()).SendErr)
-					require.True(t, controller.SentSpeed())
+
+					sentTo, sent := controller.SentSpeed()
+					require.True(t, sent)
+					require.Equal(t, guid, sentTo)
 					require.NoError(t, controller.SetOverride(&control.Override{
 						Expires: time.Now().Add(time.Hour), Actor: "admin", Kind: control.OverrideAuto, Percent: 0,
 					}))
@@ -856,8 +877,136 @@ func TestRunReleaseAfterHandoff(t *testing.T) {
 				controller.Run(stopped)
 
 				require.ErrorIs(t, controller.ReleaseErr(), fakebmc.ErrDropped)
-				assert.Equal(t, test.retaken && !test.rejected, controller.SentSpeed())
+				assert.Zero(t, controller.Commanded(), "no iDRAC answered the last command")
+
+				sentTo, sent := controller.SentSpeed()
+				assert.Equal(t, test.retaken && !test.rejected, sent)
+				assert.Equal(t, sent, sentTo == guid)
 				assert.True(t, link.closed)
+			})
+		})
+	}
+}
+
+// TestCommandRecipient covers a session that reaches another iDRAC right after the first
+// one answered a request. The first one's answer stays its own. A speed that then goes to
+// the other one leaves the first one with its fans taken. The controller therefore lost
+// it. The other one has the speed unless it rejects it.
+func TestCommandRecipient(t *testing.T) {
+	t.Parallel()
+
+	first, second := ipmi.GUID{1}, ipmi.GUID{2}
+
+	for name, test := range map[string]struct {
+		answers                  ipmi.GUID
+		handsOff, rejects, drops bool
+		lost, sent               bool
+	}{
+		"handoff":                 {handsOff: true, answers: first},
+		"speed":                   {answers: second, lost: true, sent: true},
+		"speed that is rejected":  {rejects: true, answers: second, lost: true},
+		"speed without an answer": {drops: true, answers: first, lost: true, sent: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				controller, link, _ := newController(t, fakebmc.Config{GUID: first}, false)
+
+				other := fakebmc.New(fakebmc.Config{
+					Sensors: fakebmc.R730xdSensors(), GUID: second, RejectDellCommands: test.rejects,
+				})
+				if test.drops {
+					other.Drop(1)
+				}
+
+				link.answered = func() { link.Server = other }
+
+				if test.handsOff {
+					require.NoError(t, controller.Release(t.Context()))
+				} else {
+					sample := controller.Tick(t.Context())
+					require.Equal(t, test.rejects || test.drops, sample.SendErr != nil)
+				}
+
+				assert.Equal(t, test.answers, controller.Commanded())
+
+				lostGUID, lost := controller.SpeedLost()
+				assert.Equal(t, test.lost, lost)
+				assert.Equal(t, test.lost, lostGUID == first)
+
+				sentTo, sent := controller.SentSpeed()
+				assert.Equal(t, test.sent, sent)
+				assert.Equal(t, test.sent, sentTo == second)
+			})
+		})
+	}
+}
+
+// TestSpeedLost covers another iDRAC that answers while the first one still has the
+// controller's speed. The controller says so once, whatever it sends the new one. It
+// says nothing once the first one took its fans back or when a GUID is missing.
+func TestSpeedLost(t *testing.T) {
+	t.Parallel()
+
+	first, second := ipmi.GUID{8: 0x80}, ipmi.GUID{8: 0x81}
+
+	for name, test := range map[string]struct {
+		guid                       ipmi.GUID
+		handedOff, rejected, stops bool
+		lost                       bool
+	}{
+		"speed":                {guid: second, lost: true},
+		"rejected":             {guid: second, rejected: true, lost: true},
+		"stops":                {guid: second, stops: true, lost: true},
+		"handed off before":    {guid: second, handedOff: true},
+		"the same":             {guid: first},
+		"the new one has none": {guid: ipmi.GUID{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				controller, link, _ := newController(t, fakebmc.Config{GUID: first}, false)
+
+				require.NoError(t, controller.Tick(t.Context()).SendErr)
+
+				_, lost := controller.SpeedLost()
+				require.False(t, lost)
+
+				if test.handedOff {
+					require.NoError(t, controller.Release(t.Context()))
+				}
+
+				link.Server = fakebmc.New(fakebmc.Config{
+					Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading(), GUID: test.guid,
+				})
+				link.refuse = test.rejected
+
+				time.Sleep(testLimits.ReassertEvery)
+
+				if test.stops {
+					stopped, cancel := context.WithCancel(t.Context())
+					cancel()
+					controller.Run(stopped)
+				} else {
+					controller.Tick(t.Context())
+				}
+
+				lostGUID, lost := controller.SpeedLost()
+				assert.Equal(t, test.lost, lost)
+				assert.Equal(t, test.lost, lostGUID == first)
+				assert.Equal(t, test.guid, controller.Commanded())
+
+				_, lost = controller.SpeedLost()
+				assert.False(t, lost, "it says so once")
+
+				sentTo, sent := controller.SentSpeed()
+				assert.Equal(t, !test.rejected && !test.stops, sent)
+
+				if sent {
+					assert.Equal(t, cmp.Or(test.guid, first), sentTo)
+				}
 			})
 		})
 	}

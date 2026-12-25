@@ -20,7 +20,9 @@ type Sender interface {
 	//   - req: the request.
 	//
 	// Returns:
-	//   - Response: the completion code and data.
+	//   - Response: the completion code and data. Without a response, it holds only the
+	//     GUID of the BMC whose session carried the request. Another BMC may have the
+	//     address since that login.
 	//   - error: non-nil when no response arrived.
 	Send(ctx context.Context, req Request) (Response, error)
 }

@@ -82,7 +82,9 @@ func (b *handoffBook) due() []store.Handoff {
 	// A handoff stops waiting only once the fleet has it. Asking the fleet second
 	// therefore never misses one that resumes meanwhile.
 	for _, handoff := range b.servers.fleet.Handoffs() {
-		due[handoff.Address] = store.Handoff{Address: handoff.Address, Server: handoff.Server}
+		due[handoff.Address] = store.Handoff{
+			Address: handoff.Address, Server: handoff.Origin, GUID: handoff.GUID,
+		}
 	}
 
 	return slices.Collect(maps.Values(due))
@@ -123,7 +125,7 @@ func (b *handoffBook) resume(ctx context.Context) {
 	var waiting []store.Handoff
 
 	for _, handoff := range b.waiting {
-		err := b.servers.fleet.ResumeHandoff(handoff.Address)
+		err := b.servers.fleet.ResumeHandoff(handoff.Server, handoff.Address, handoff.GUID)
 
 		switch {
 		case err == nil:

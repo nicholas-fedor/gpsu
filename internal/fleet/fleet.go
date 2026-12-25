@@ -52,6 +52,15 @@ type Observer interface {
 	// Parameters:
 	//   - servers: the servers that use the iDRAC now in name order.
 	HandoffChanged(servers []string)
+
+	// HandoffLost hears that another iDRAC took over the address of one that hadn't
+	// taken its fans back. gpsu can't reach the earlier one. Its fans may keep the
+	// last speed gpsu set.
+	//
+	// Parameters:
+	//   - server: the server gpsu ran at the earlier iDRAC.
+	//   - address: where gpsu reached it.
+	HandoffLost(server, address string)
 }
 
 // Config is what a [Fleet] needs.
@@ -397,9 +406,7 @@ func (f *Fleet) connect(spec *Spec) (*member, error) {
 		spec: named,
 	}
 
-	recorder := settler{fleet: f, address: named.Session.Address}
-
-	controller, err := control.New(&named.Control, added.session, f.cfg.Log, recorder)
+	controller, err := control.New(&named.Control, added.session, f.cfg.Log, settler{fleet: f, server: added})
 	if err != nil {
 		return nil, fmt.Errorf("server %s: %w", named.Control.Name, err)
 	}
@@ -542,17 +549,24 @@ func (f *Fleet) start(found *member) {
 // Parameters:
 //   - found: the server.
 func (f *Fleet) stopped(found *member) {
+	f.checkSpeed(found)
+
 	address, err := found.spec.Session.Address, found.controller.ReleaseErr()
 	if err == nil {
 		// A controller in passive mode can't tell who has the fans.
 		if found.spec.Control.Passive {
 			f.retain(found)
 		} else {
-			f.settle(address)
+			guid := found.controller.Commanded()
+
+			f.moved(address, guid)
+			f.settle(address, f.handoffAt(address), guid)
 		}
 
 		return
 	}
+
+	guid, sent := found.controller.SentSpeed()
 
 	f.mu.Lock()
 
@@ -561,14 +575,14 @@ func (f *Fleet) stopped(found *member) {
 	// Active mode needs an administrator login. A rejected command therefore means that
 	// the firmware blocks fan commands. An earlier run then set no speed either. A
 	// handoff that is due shows that the firmware once took them.
-	used := due || found.controller.SentSpeed() || f.used[address] && !dell.Rejected(err)
+	used := due || sent || f.used[address] && !dell.Rejected(err)
 
 	f.used[address] = used
 
 	f.mu.Unlock()
 
 	if used {
-		f.owe(found, err)
+		f.owe(&handoff{err: err, server: found, worker: nil, origin: found.spec.Control.Name, guid: guid})
 	}
 }
 
@@ -579,6 +593,23 @@ func (f *Fleet) stopped(found *member) {
 //   - bool: false for a privilege below administrator.
 func (m *member) administers() bool {
 	return m.spec.Session.Privilege == ipmi.PrivilegeAdministrator
+}
+
+// identify asks the iDRAC at the server's address which one it is. It sends no fan
+// command.
+//
+// Parameters:
+//   - ctx: cancellation.
+//
+// Returns:
+//   - ipmi.GUID: the iDRAC's GUID. It is zeros when the iDRAC didn't answer.
+func (m *member) identify(ctx context.Context) ipmi.GUID {
+	resp, err := m.session.Send(ctx, ipmi.Request{Data: nil, NetFn: ipmi.NetFnApp, Command: ipmi.CmdGetDeviceID})
+	if err != nil {
+		return ipmi.GUID{}
+	}
+
+	return resp.GUID
 }
 
 // proven reports whether the server's login is known to work for fan commands.

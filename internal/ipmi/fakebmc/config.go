@@ -85,7 +85,7 @@ type Config struct {
 	ReservationCancels int
 
 	// GUID is the managed system GUID sent in RAKP Message 2.
-	GUID [rmcpplus.GUIDLength]byte
+	GUID ipmi.GUID
 
 	// DisableRMCPPlus makes the channel report IPMI v1.5 support only.
 	DisableRMCPPlus bool
@@ -113,8 +113,8 @@ var DeviceIDResponse = []byte{
 //   - ipmi.Response: the response.
 func DefaultHandler(req ipmi.Request, _ ipmi.Privilege) ipmi.Response {
 	if req.NetFn == ipmi.NetFnApp && req.Command == ipmi.CmdGetDeviceID {
-		return ipmi.Response{Data: DeviceIDResponse, Code: ipmi.CompletionOK}
+		return ipmi.Response{Data: DeviceIDResponse, GUID: ipmi.GUID{}, Code: ipmi.CompletionOK}
 	}
 
-	return ipmi.Response{Data: nil, Code: ipmi.CompletionInvalidCommand}
+	return ipmi.Response{Data: nil, GUID: ipmi.GUID{}, Code: ipmi.CompletionInvalidCommand}
 }

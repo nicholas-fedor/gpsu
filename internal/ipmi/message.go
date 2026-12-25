@@ -26,6 +26,10 @@ type Response struct {
 	// Data is the response data that follows the completion code.
 	Data []byte
 
+	// GUID is the GUID the BMC sent at the login that carried the request. It isn't part
+	// of the message. It is zeros when the login failed.
+	GUID GUID
+
 	// Code is the completion code.
 	Code CompletionCode
 }
@@ -182,7 +186,7 @@ func DecodeResponse(message []byte) (Header, Response, error) {
 			ErrMalformedMessage, uint8(header.NetFn))
 	}
 
-	return header, Response{Data: body[1:], Code: CompletionCode(body[0])}, nil
+	return header, Response{Data: body[1:], GUID: GUID{}, Code: CompletionCode(body[0])}, nil
 }
 
 // encode lays out one LAN message.

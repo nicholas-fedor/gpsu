@@ -41,7 +41,7 @@ func start(t *testing.T) *fakebmc.Server {
 		BMCKey:          "",
 		Users:           []fakebmc.User{{Name: "gpsu", Password: "calvin", Privilege: ipmi.PrivilegeAdministrator}},
 		Suites:          nil,
-		GUID:            [rmcpplus.GUIDLength]byte{},
+		GUID:            ipmi.GUID{},
 		DisableRMCPPlus: false,
 	})
 	require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestListenFailure(t *testing.T) {
 
 	_, err := fakebmc.Start(fakebmc.Config{
 		Handler: nil, ListenAddress: "not an address", BMCKey: "", Users: nil, Suites: nil,
-		GUID: [rmcpplus.GUIDLength]byte{}, DisableRMCPPlus: false,
+		GUID: ipmi.GUID{}, DisableRMCPPlus: false,
 	})
 	require.Error(t, err)
 }

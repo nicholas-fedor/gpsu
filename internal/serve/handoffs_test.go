@@ -20,6 +20,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -140,7 +141,7 @@ func TestHandoffWriteRetried(t *testing.T) {
 		defer book.start(t.Context())()
 
 		synctest.Wait()
-		require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+		require.NoError(t, servers.fleet.ResumeHandoff("a", "a.example", ipmi.GUID{}))
 		book.wake()
 		synctest.Wait()
 		assert.Len(t, log.named(), 2, "neither the first write nor the one for the change worked")
@@ -165,9 +166,33 @@ func TestHandoffStoredWhileStopping(t *testing.T) {
 	defer book.start(ctx)()
 
 	cancel()
-	require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+	require.NoError(t, servers.fleet.ResumeHandoff("a", "a.example", ipmi.GUID{}))
 	book.wake()
 	assert.Eventually(t, func() bool { return len(handoffsIn(t, database)) == 1 }, 5*time.Second, time.Millisecond)
+}
+
+// TestHandoffKeepsGUID covers the GUID of an iDRAC whose handoff is due. gpsu stores it
+// and has it again after a restart.
+func TestHandoffKeepsGUID(t *testing.T) {
+	t.Parallel()
+
+	guid := ipmi.GUID{1, 2, 3}
+	database := openStore(t)
+	stored := []store.Handoff{{Address: "a.example", Server: "a", GUID: guid}}
+
+	require.NoError(t, database.SaveHandoffs(t.Context(), stored))
+
+	servers := rosterOf(t, controlOf(t, "a"))
+	book := newHandoffBook(database, logger{}, servers)
+
+	require.NoError(t, book.load(t.Context()))
+	book.resume(t.Context())
+
+	due := servers.fleet.Handoffs()
+	require.Len(t, due, 1)
+	assert.Equal(t, guid, due[0].GUID)
+	require.True(t, book.write(t.Context()))
+	assert.Equal(t, stored, handoffsIn(t, database))
 }
 
 // TestHandoffStoredLast covers a handoff that fails just before gpsu has stopped.
@@ -186,7 +211,7 @@ func TestHandoffStoredLast(t *testing.T) {
 
 	book.mu.Unlock()
 
-	require.NoError(t, servers.fleet.ResumeHandoff("a.example"))
+	require.NoError(t, servers.fleet.ResumeHandoff("a", "a.example", ipmi.GUID{}))
 	stop()
 	assert.Len(t, handoffsIn(t, database), 2)
 	assert.ElementsMatch(t, []string{"a.example", "stopped.example"}, log.named())
@@ -308,7 +333,8 @@ func TestHandoffAtSameIDRAC(t *testing.T) {
 
 	require.NoError(t, servers.Replace(at("new", false)))
 	require.True(t, held.handoffs.write(t.Context()))
-	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "new"}}, handoffsIn(t, past.store))
+	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "old"}}, handoffsIn(t, past.store),
+		"gpsu set the fans as the old server")
 
 	listed, ok = hub.Server("new")
 	require.True(t, ok)
@@ -405,7 +431,7 @@ func TestResume(t *testing.T) {
 	assert.Equal(t, []store.Handoff{
 		{Address: "active.example", Server: "active"},
 		{Address: "passive.example", Server: "passive"},
-		{Address: "renamed.example", Server: "renamed"},
+		{Address: "renamed.example", Server: "removed"},
 		{Address: "stopped", Server: "stopped"},
 	}, handoffsIn(t, database))
 }
@@ -440,5 +466,5 @@ func TestHandoffSuperseded(t *testing.T) {
 	require.NoError(t, servers.fleet.Add(moved))
 	book.resume(t.Context())
 	require.True(t, book.write(t.Context()))
-	assert.Equal(t, []store.Handoff{{Address: "bmc.example", Server: "other"}}, handoffsIn(t, database))
+	assert.Equal(t, []store.Handoff{stored}, handoffsIn(t, database))
 }
