@@ -5,6 +5,7 @@
 | `privilege level not granted` in the log | [The iDRAC refuses the privilege level](#the-idrac-refuses-the-privilege-level) |
 | gpsu can't log in to the iDRAC and waits longer between tries | [The iDRAC refuses the login](#the-idrac-refuses-the-login) |
 | The fans ignore gpsu's speed | [The fans ignore gpsu](#the-fans-ignore-gpsu) |
+| The server shows **Command failed** | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) or [The fans ignore gpsu](#the-fans-ignore-gpsu) |
 | The server shows **No readings** | [gpsu can't read a CPU temperature](#gpsu-cant-read-a-cpu-temperature) |
 | The fans stay at one speed and the metrics stop updating | [gpsu can't reach the iDRAC](#gpsu-cant-reach-the-idrac) |
 | The browser shows `This address isn't served here` | [gpsu is opened at another address](#gpsu-is-opened-at-another-address) |
@@ -47,7 +48,7 @@ Run `gpsu probe` to check. It asks for Administrator and reports whether the use
 | --- | --- | --- |
 | Passive mode is on | The server's page says **Passive**. The log line "Fan control changed" shows `"passive": true`. | Set **Fan control mode** to **Active** on the server's **Edit** page. If gpsu runs with `gpsu serve --passive`, remove that flag. It puts every server in passive mode. |
 | Another program controls the fans | The fan speed changes when gpsu didn't set it | Stop the other program. Only one program may control a server's fans. |
-| The firmware rejects Dell's fan commands | `gpsu_send_errors_total` rises | gpsu can't control this firmware. [Requirements](/installation/requirements/) lists the supported versions. |
+| The firmware rejects Dell's fan commands | The server shows **Command failed** and `gpsu_send_errors_total` rises | gpsu can't control this firmware. [Requirements](/installation/requirements/) lists the supported versions. |
 
 ## gpsu can't read a CPU temperature
 
@@ -64,7 +65,7 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 
 **Cause:** gpsu can't reach the iDRAC over the network. A handoff needs gpsu to log in to the iDRAC. Until it can, the fans stay at the last speed gpsu set.
 
-**Fix:** Restore the network path to the iDRAC on UDP port 623.
+**Fix:** Restore the network path to the iDRAC on UDP port 623. gpsu hands off the fans once it can log in again. That covers a server that shows **Handoff failed** too.
 
 > [!TIP]
 > Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. [Monitoring](/configuration/monitoring/) lists the metrics.
@@ -104,6 +105,8 @@ gpsu didn't start fan control for the server. The iDRAC keeps running its fans. 
 | Its stored settings don't read | The stored settings hold a key gpsu doesn't know. A backup from an older version of gpsu can hold one. | Edit the server and enter its settings again, or remove it and add it again |
 | Its settings aren't valid | A stored setting doesn't hold in this version of gpsu | Edit the server and save. The form names the setting to fix. |
 | Fan control didn't start | Anything else | Read the log line "A server did not start" |
+
+A server that runs can show a reason too, such as after you restore a backup. It starts with **Fan control still uses the earlier settings**. The server uses its stored settings once you fix the cause.
 
 ## The database is on a network file system
 

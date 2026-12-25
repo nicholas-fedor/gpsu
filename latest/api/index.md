@@ -24,7 +24,7 @@ Paths are relative to `/api/v1`.
 | `/servers/{name}/history` | A server's readings over a time range. The default range is the last hour. | Anyone signed in |
 | `/servers/{name}/series` | The series a server can chart | Anyone signed in |
 | `/readings?series=1,2&from=…&to=…&points=300` | Readings for the series you name | Anyone signed in |
-| `/events` | The live event stream | Anyone signed in |
+| `/events` | The live event stream. Each reading is an event named `sample`. The latest one can come again when the server's `handoffDue` changes. | Anyone signed in |
 | `/dashboards` | The dashboards the caller may see | Anyone signed in |
 | `/users` | Every user | Admins |
 | `/users/{subject}` | One user. `me` stands for the caller. | That user and admins |
@@ -36,7 +36,7 @@ Paths are relative to `/api/v1`.
 | `/settings/history` | How long each reading and each five-minute summary stays | Admins |
 | `/settings/learning` | How curves learn from readings | Admins |
 | `/settings/sign-in-limits` | How long a browser stays signed in, how failed sign-ins slow down, and who needs a second factor | Admins |
-| `/notifications` | Notification targets. The route exists only when the `notifications` block is set. | Admins |
+| `/notifications` | Notification targets | Admins |
 | `/audit` | The audit log | Admins |
 
 ### User routes

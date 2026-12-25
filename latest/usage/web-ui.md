@@ -33,13 +33,15 @@ Every page shows who controls each server's fans with one of these labels:
 | --- | --- |
 | **Curve** | gpsu sets the fans from the server's curve. |
 | **Maximum** | A temperature passed its limit. gpsu runs the fans at the server's maximum speed. |
-| **iDRAC auto** | gpsu handed off the fans to the iDRAC for safety. The label's detail says why. |
-| **Override** | A user set an override. The label shows the fixed speed or **iDRAC auto**. |
+| **iDRAC auto** | gpsu handed off the fans to the iDRAC. The label's detail says why. |
+| **Override** | The fans follow an [override](/usage/overrides/) a user set. The label shows **iDRAC auto** or the fixed speed the user set. The fans can run faster while they slow down to it. |
 | **Passive** | gpsu records fan speeds but doesn't change them. |
-| **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. |
+| **Handoff failed** | The server is in passive mode, but its iDRAC hasn't taken the fans back. They may still run at the last speed gpsu set. [gpsu keeps trying](/configuration/servers/#if-the-idrac-doesnt-take-the-fans). |
+| **Command failed** | The last fan command failed. The label's detail says what the fans were last set to. |
+| **No readings** | gpsu couldn't read the sensors. The iDRAC runs the fans until readings return. If that handoff failed too, the label's detail says so. |
 | **Waiting** | gpsu has no reading yet. |
 
-**Curve**, **Maximum**, and **Override** also show the fan speed.
+**Curve** and **Maximum** also show the fan speed gpsu last set.
 
 ## Tab icon
 
@@ -48,8 +50,8 @@ The browser tab's icon shows whether any server needs attention. It counts the s
 | Icon | Shown when |
 | --- | --- |
 | The gpsu mark alone | No server needs attention. |
-| A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans after a handoff. |
-| A square in the top right corner, in the critical color | A server is stopped, has no readings, or runs its fans at their maximum. |
+| A triangle in the top right corner, in the warning color | The iDRAC runs a server's fans for safety. |
+| A square in the top right corner, in the critical color | A server is stopped or has no readings. The square also shows when a fan command or a handoff failed, or the fans run at their maximum. |
 
 - The square wins when both apply.
 - The icon follows the browser's light or dark mode.
@@ -68,21 +70,25 @@ The **Servers** page lists every server. Open it from the **Servers** heading in
 | **Fan control** | Who controls the fans, with the labels above |
 | **Hottest CPU** | The highest CPU temperature in your temperature unit |
 | **Inlet** | The inlet temperature |
-| **Fans** | The fan speed gpsu set and the fans' average RPM |
+| **Fans** | The fan speed gpsu last set and the fans' average RPM. In passive mode, the fan speed is the one gpsu would have set. |
 | **Power** | The server's power draw |
 
 - The search box matches a server's name.
 - A server whose fan control didn't start shows **Stopped** with the reason. [Troubleshooting](/usage/troubleshooting/#a-server-is-stopped) lists each reason and its fix.
 - The tabs above the list show one kind of fan control.
-- **Needs attention** gathers **Stopped**, **No readings**, **Maximum**, and **iDRAC auto** after a handoff.
+- **Needs attention** gathers **Stopped**, **No readings**, **Command failed**, **Handoff failed**, **Maximum**, and **iDRAC auto** for safety. After an override to iDRAC auto, a server counts only if it stays too warm for gpsu to take the fans back.
 - Each tab counts the servers that match the search.
+- The list and the counts follow each new reading. A server joins or leaves the open tab when its state changes.
 - The sidebar lists the servers whose fan control runs. Its list scrolls on its own. The pages below it stay in view.
+- A small square in the sidebar marks a server that **Needs attention** counts.
+- The sidebar follows servers that join or leave while a page is open. The change shows with the next reading of any server.
+- An open Overview or Servers page loads again on its own after you update gpsu.
 
 ## Overview and dashboards
 
 The **Fan control** bar above the dashboard says who controls each server's fans.
 
-- With up to six servers, it shows each server with its label.
+- With up to six servers, it shows each server with its label. A stopped server links to the **Needs attention** tab, which says why it stopped.
 - With more, it shows how many servers each kind of fan control has. Each count opens its tab on the [Servers page](#servers-page).
 - It names up to five servers that need attention and counts the rest.
 - Users who may hand off see **Hand off all to iDRAC**.
@@ -95,7 +101,7 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 | Chart | Readings over time |
 | Value | The latest value of one series |
 | Fan control | Who controls the fans |
-| Events | Recent handoffs, overrides, and other events |
+| Events | A server's recent overrides and those ended early |
 
 Hover over a chart to see each series' value at that time.
 
