@@ -614,14 +614,18 @@ func (s *Service) withState(server *Server) {
 	defer s.startedMu.Unlock()
 
 	last, ok := s.started[server.Settings.Name]
+	controller, running := s.cfg.Fleet.Controller(server.Settings.Name)
 
-	server.Running = ok && last.failure == nil
+	// A restart that fails because the old controller couldn't hand its fans back
+	// still leaves the new one running. The fleet has no controller for a moment
+	// while a server restarts. It counts as running then too.
+	server.Running = running || (ok && last.failure == nil)
 
-	if last.failure != nil {
+	if last.failure != nil && !running {
 		server.Problem = problemOf(last.failure)
 	}
 
-	if controller, running := s.cfg.Fleet.Controller(server.Settings.Name); running && server.Running {
+	if running {
 		server.PCIeCooling = controller.PCIeCooling()
 	}
 }

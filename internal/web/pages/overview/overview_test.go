@@ -17,12 +17,16 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/defaults"
+	"github.com/nicholas-fedor/gpsu/internal/inventory"
+	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	frameMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
-	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
+	overviewUI "github.com/nicholas-fedor/gpsu/internal/web/ui/overview"
 )
 
 // fixture is the Overview behind a harness. Mocks stand in for what it
@@ -40,15 +44,9 @@ type fixture struct {
 	// defaults are the override choices.
 	defaults *mocks.MockDefaults
 
-	// summaryErr fails the summary when it is set.
-	summaryErr error
-
-	// fleet summarizes the servers. It answers with summary and summaryErr.
-	fleet *mocks.MockFleet
-
-	// summary is what the fleet answers. It holds one server unless a test
-	// sets another.
-	summary fleetUI.Summary
+	// kept are the servers gpsu keeps. It is one running server unless a test
+	// sets others.
+	kept []inventory.Server
 }
 
 // newFixture returns the Overview for a caller of a role. It shows one server.
@@ -65,18 +63,19 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 
 	h := &fixture{
 		page: pagetest.New(t, role), boards: mocks.NewMockDashboards(t), users: mocks.NewMockUsers(t),
-		defaults: mocks.NewMockDefaults(t), fleet: mocks.NewMockFleet(t), summaryErr: nil,
-		summary: fleetUI.Summary{Kinds: nil, Attention: nil, Total: 1, Attending: 0, More: 0},
+		defaults: mocks.NewMockDefaults(t),
+		kept:     []inventory.Server{{Settings: config.Server{Name: pagetest.Server}, Problem: "", Running: true}},
 	}
 
-	h.fleet.EXPECT().Summary(mock.Anything).RunAndReturn(func(context.Context) (fleetUI.Summary, error) {
-		return h.summary, h.summaryErr
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).RunAndReturn(func(context.Context) ([]inventory.Server, error) {
+		return h.kept, nil
 	}).Maybe()
+	h.page.UseInventory(stock)
 
 	New(Deps{
 		Frame: h.page.Frame, Users: h.users, Dashboards: h.boards, Defaults: h.defaults,
 		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: nil, Events: nil}, Servers: func() []string { return []string{pagetest.Server} },
-		Fleet: h.fleet,
 	}).Register(h.page.Router())
 
 	return h
@@ -116,7 +115,7 @@ func TestFleet(t *testing.T) {
 
 		code, body := h.get(t, "/")
 		require.Equal(t, http.StatusOK, code)
-		assert.Contains(t, body, `<span data-control-badge="r730xd">`, "%+v", role)
+		assert.Contains(t, body, `id="fans-r730xd"`, "%+v", role)
 		assert.Contains(t, body, "Curve · 12%", "%+v", role)
 		assert.Equal(t, offered, strings.Contains(body, "for 1 hour?"), "%+v", role)
 	}
@@ -130,44 +129,53 @@ func TestFleet(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, code)
 }
 
-// TestFleetSummary covers the Overview of more than six servers. It shows the
-// summary in place of each server's badge. Its live stream keeps the
-// summary current.
-func TestFleetSummary(t *testing.T) {
+// TestFanControl covers who controls the fans by the number of servers. Up to six
+// each show their own badge. A stopped one is among them. A seventh server
+// brings the summary.
+func TestFanControl(t *testing.T) {
 	t.Parallel()
 
-	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
+	servers := make([]frame.Server, 0, 7)
+	servers = append(servers, frame.Server{Name: "r730xd", Control: frame.Control{Label: "Curve · 12%"}, Running: true})
+
+	for _, name := range []string{"r740", "r840", "r940", "r960", "r970"} {
+		servers = append(servers, frame.Server{Name: name, Control: frame.Control{Label: "Stopped"}, Running: false})
+	}
+
+	fans := FanControl(servers)
+	assert.Nil(t, fans.Summary)
+	require.Len(t, fans.Servers, 6)
+	assert.Equal(t, overviewUI.Server{
+		Control: ui.ControlView{Server: "r730xd", Label: "Curve · 12%"}, Running: true,
+	}, fans.Servers[0])
+	assert.Equal(t, overviewUI.Server{
+		Control: ui.ControlView{Server: "r740", Label: "Stopped"}, Running: false,
+	}, fans.Servers[1])
+
+	fans = FanControl(append(servers, frame.Server{Name: "r980", Control: frame.Control{}, Running: true}))
+	require.NotNil(t, fans.Summary)
+	assert.Equal(t, 7, fans.Summary.Total)
+	assert.Empty(t, fans.Servers)
+}
+
+// TestFleetStopped covers a stopped server on the Overview. It has no page, so
+// its badge opens the servers that need attention. The Overview's stream names
+// its dashboard.
+func TestFleetStopped(t *testing.T) {
+	t.Parallel()
+
 	h := newFixture(t, auth.RoleViewer)
+	h.kept = append(h.kept, inventory.Server{Settings: config.Server{Name: "r740"}, Problem: "No template.", Running: false})
+
+	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
 	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
 	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
-	h.summary = fleetUI.Summary{
-		Kinds: []ui.Filter{{Key: "curve", Label: "Curve", Count: 6}}, Attention: []ui.ControlView{
-			{Server: "r640-nas", Label: "Stopped", Detail: "", Tone: ui.ToneCritical},
-		}, Total: 7, Attending: 1, More: 0,
-	}
 
 	code, body := h.get(t, "/")
 	require.Equal(t, http.StatusOK, code)
-
-	for _, part := range []string{"7 servers", `href="/servers?filter=curve"`, "Needs attention", ">Stopped<", "summary=on"} {
-		assert.Contains(t, body, part)
-	}
-
-	assert.NotContains(t, body, `<span data-control-badge="r730xd">`, "a summary shows no badge per server")
-}
-
-// TestFleetSummaryFails covers a summary that can't be read. The page fails.
-func TestFleetSummaryFails(t *testing.T) {
-	t.Parallel()
-
-	empty := dashboards.Dashboard{ID: "first", Name: "First", Layout: dashboards.Layout{}}
-	h := newFixture(t, auth.RoleViewer)
-	h.boards.EXPECT().List(mock.Anything, mock.Anything).Return([]dashboards.Dashboard{empty}, nil)
-	h.boards.EXPECT().Get(mock.Anything, mock.Anything, "").Return(empty, nil)
-	h.summaryErr = errors.New("database gone")
-
-	code, _ := h.get(t, "/")
-	assert.Equal(t, http.StatusInternalServerError, code)
+	assert.Contains(t, body, `id="fans-r730xd" href="/servers/r730xd"`)
+	assert.Contains(t, body, `id="fans-r740" href="/servers?filter=attention"`)
+	assert.Contains(t, body, `hx-sse:connect="/live?dashboard=first"`)
 }
 
 // TestOverviewPicks covers which dashboard the Overview draws. It draws the

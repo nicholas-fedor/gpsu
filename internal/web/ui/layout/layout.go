@@ -73,9 +73,20 @@ type NavServer struct {
 	// "11%" and "iDRAC".
 	Status string
 
-	// Tone is how the status reads at a glance.
-	Tone ui.Tone
+	// Attention is how urgently the server needs an admin to look at it. A
+	// server that needs attention has a mark.
+	Attention ui.Tone
 }
+
+// The labels of the two sidebars. A page draws both and shows the one that fits
+// the screen.
+const (
+	// mainSidebar labels the sidebar beside the page.
+	mainSidebar = "Main"
+
+	// menuSidebar labels the sidebar in a phone's menu.
+	menuSidebar = "Menu"
+)
 
 // icons are the tab's icons by how urgently the fleet needs attention.
 var icons = map[ui.Tone]string{

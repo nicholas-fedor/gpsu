@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // Server is one server gpsu keeps and what runs its fans.
@@ -82,17 +83,11 @@ func (f *Frame) Servers(ctx context.Context) ([]Server, error) {
 // is the most urgent of its servers. The tab's icon shows it.
 //
 // Parameters:
-//   - ctx: cancellation.
+//   - servers: every server.
 //
 // Returns:
 //   - ui.Tone: critical, warn, or normal for none.
-//   - error: a failed query.
-func (f *Frame) Attention(ctx context.Context) (ui.Tone, error) {
-	servers, err := f.Servers(ctx)
-	if err != nil {
-		return ui.ToneNormal, err
-	}
-
+func Attention(servers []Server) ui.Tone {
 	worst := ui.ToneNormal
 
 	for i := range servers {
@@ -101,5 +96,25 @@ func (f *Frame) Attention(ctx context.Context) (ui.Tone, error) {
 		}
 	}
 
-	return worst, nil
+	return worst
+}
+
+// Sidebar returns the servers the sidebar lists. They are the ones whose fan
+// control runs.
+//
+// Parameters:
+//   - servers: every server.
+//
+// Returns:
+//   - []layout.NavServer: the sidebar's servers in the same order.
+func Sidebar(servers []Server) []layout.NavServer {
+	listed := make([]layout.NavServer, 0, len(servers))
+
+	for i := range servers {
+		if servers[i].Running {
+			listed = append(listed, servers[i].Control.Nav(servers[i].Name))
+		}
+	}
+
+	return listed
 }

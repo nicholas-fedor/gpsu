@@ -8,9 +8,8 @@
 package mocks
 
 import (
-	"context"
-
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -52,29 +51,20 @@ func (_m *MockFleet) EXPECT() *MockFleet_Expecter {
 }
 
 // List provides a mock function for the type MockFleet
-func (_mock *MockFleet) List(ctx context.Context, query string, chosen string, preferences *users.Preferences) (fleet.View, error) {
-	ret := _mock.Called(ctx, query, chosen, preferences)
+func (_mock *MockFleet) List(servers []frame.Server, query string, chosen string, preferences *users.Preferences) fleet.View {
+	ret := _mock.Called(servers, query, chosen, preferences)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
 	}
 
 	var r0 fleet.View
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *users.Preferences) (fleet.View, error)); ok {
-		return returnFunc(ctx, query, chosen, preferences)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *users.Preferences) fleet.View); ok {
-		r0 = returnFunc(ctx, query, chosen, preferences)
+	if returnFunc, ok := ret.Get(0).(func([]frame.Server, string, string, *users.Preferences) fleet.View); ok {
+		r0 = returnFunc(servers, query, chosen, preferences)
 	} else {
 		r0 = ret.Get(0).(fleet.View)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, *users.Preferences) error); ok {
-		r1 = returnFunc(ctx, query, chosen, preferences)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // MockFleet_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
@@ -83,19 +73,19 @@ type MockFleet_List_Call struct {
 }
 
 // List is a helper method to define mock.On call
-//   - ctx context.Context
+//   - servers []frame.Server
 //   - query string
 //   - chosen string
 //   - preferences *users.Preferences
-func (_e *MockFleet_Expecter) List(ctx any, query any, chosen any, preferences any) *MockFleet_List_Call {
-	return &MockFleet_List_Call{Call: _e.mock.On("List", ctx, query, chosen, preferences)}
+func (_e *MockFleet_Expecter) List(servers any, query any, chosen any, preferences any) *MockFleet_List_Call {
+	return &MockFleet_List_Call{Call: _e.mock.On("List", servers, query, chosen, preferences)}
 }
 
-func (_c *MockFleet_List_Call) Run(run func(ctx context.Context, query string, chosen string, preferences *users.Preferences)) *MockFleet_List_Call {
+func (_c *MockFleet_List_Call) Run(run func(servers []frame.Server, query string, chosen string, preferences *users.Preferences)) *MockFleet_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
+		var arg0 []frame.Server
 		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+			arg0 = args[0].([]frame.Server)
 		}
 		var arg1 string
 		if args[1] != nil {
@@ -119,72 +109,12 @@ func (_c *MockFleet_List_Call) Run(run func(ctx context.Context, query string, c
 	return _c
 }
 
-func (_c *MockFleet_List_Call) Return(view fleet.View, err error) *MockFleet_List_Call {
-	_c.Call.Return(view, err)
+func (_c *MockFleet_List_Call) Return(view fleet.View) *MockFleet_List_Call {
+	_c.Call.Return(view)
 	return _c
 }
 
-func (_c *MockFleet_List_Call) RunAndReturn(run func(ctx context.Context, query string, chosen string, preferences *users.Preferences) (fleet.View, error)) *MockFleet_List_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Summary provides a mock function for the type MockFleet
-func (_mock *MockFleet) Summary(ctx context.Context) (fleet.Summary, error) {
-	ret := _mock.Called(ctx)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Summary")
-	}
-
-	var r0 fleet.Summary
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) (fleet.Summary, error)); ok {
-		return returnFunc(ctx)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) fleet.Summary); ok {
-		r0 = returnFunc(ctx)
-	} else {
-		r0 = ret.Get(0).(fleet.Summary)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockFleet_Summary_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Summary'
-type MockFleet_Summary_Call struct {
-	*mock.Call
-}
-
-// Summary is a helper method to define mock.On call
-//   - ctx context.Context
-func (_e *MockFleet_Expecter) Summary(ctx any) *MockFleet_Summary_Call {
-	return &MockFleet_Summary_Call{Call: _e.mock.On("Summary", ctx)}
-}
-
-func (_c *MockFleet_Summary_Call) Run(run func(ctx context.Context)) *MockFleet_Summary_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *MockFleet_Summary_Call) Return(summary fleet.Summary, err error) *MockFleet_Summary_Call {
-	_c.Call.Return(summary, err)
-	return _c
-}
-
-func (_c *MockFleet_Summary_Call) RunAndReturn(run func(ctx context.Context) (fleet.Summary, error)) *MockFleet_Summary_Call {
+func (_c *MockFleet_List_Call) RunAndReturn(run func(servers []frame.Server, query string, chosen string, preferences *users.Preferences) fleet.View) *MockFleet_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

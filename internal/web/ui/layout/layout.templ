@@ -17,7 +17,7 @@ templ Page(shell Shell) {
 			<div class="flex min-h-screen flex-col md:flex-row">
 				@topBar(shell)
 				<div class="hidden md:sticky md:top-0 md:flex md:h-dvh md:self-start">
-					@sidebar(shell, "Main")
+					@sidebar(shell, mainSidebar)
 				</div>
 				<main class="min-w-0 flex-1 px-4 pt-5 pb-24 md:px-8 md:py-7">
 					@liveBar(shell)
@@ -57,7 +57,7 @@ templ topBar(shell Shell) {
 		<button type="button" popovertarget="menu" class="flex size-11 items-center justify-center border border-nav-text-strong text-lg text-nav-text-strong hover:bg-nav-active" aria-label="Menu">☰</button>
 	</header>
 	<div id="menu" popover class="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none border-0 bg-nav-bg p-0 backdrop:bg-bg/80">
-		@sidebar(shell, "Menu")
+		@sidebar(shell, menuSidebar)
 	</div>
 }
 
@@ -105,21 +105,8 @@ templ sidebar(shell Shell, label string) {
 					}
 				>Servers</a>
 			</h2>
-			<div class="flex min-h-0 flex-col gap-1 overflow-y-auto [scrollbar-width:thin]">
-				for _, server := range shell.Servers {
-					<a
-						href={ templ.SafeURL("/servers/" + server.Name) }
-						data-nav-status={ server.Name }
-						class={ "group flex min-h-11 shrink-0 items-center justify-between gap-2 border-l-2 px-3",
-							templ.KV("border-nav-text-strong bg-nav-text-strong font-medium text-nav-bg", shell.Active == server.Name),
-							templ.KV("border-transparent text-nav-text-strong hover:border-nav-text-strong", shell.Active != server.Name) }
-						if shell.Active == server.Name {
-							aria-current="page"
-						}
-					>
-						@NavStatus(server)
-					</a>
-				}
+			<div data-nav-servers={ label } class="flex min-h-0 flex-col gap-1 overflow-y-auto [scrollbar-width:thin]">
+				@navServers(shell.Servers, shell.Active, label)
 			</div>
 			if shell.IsAdmin() {
 				<h2 class="mt-4 mb-1 px-3 text-xs tracking-widest text-nav-text-muted uppercase">Admin</h2>
@@ -145,12 +132,33 @@ templ sidebar(shell Shell, label string) {
 	</nav>
 }
 
+// navServers draws the servers in one of the two sidebars. An entry's ID keeps
+// the keyboard focus on it when the live stream adds or removes other servers.
+// The ID holds the sidebar's label, because each server is in both.
+templ navServers(servers []NavServer, active, label string) {
+	for _, server := range servers {
+		<a
+			id={ "nav-" + label + "-" + server.Name }
+			href={ templ.SafeURL("/servers/" + server.Name) }
+			data-nav-status={ server.Name }
+			class={ "group flex min-h-11 shrink-0 items-center justify-between gap-2 border-l-2 px-3",
+				templ.KV("border-nav-text-strong bg-nav-text-strong font-medium text-nav-bg", active == server.Name),
+				templ.KV("border-transparent text-nav-text-strong hover:border-nav-text-strong", active != server.Name) }
+			if active == server.Name {
+				aria-current="page"
+			}
+		>
+			@NavStatus(server)
+		</a>
+	}
+}
+
 // NavStatus is a server's sidebar entry. It shows the server's name and who
 // controls its fans. A small square marks a server that needs attention.
 // Live updates replace it.
 templ NavStatus(server NavServer) {
 	<span class="flex items-center gap-2">
-		if mark := dotClass(server.Tone); mark != "" {
+		if mark := dotClass(server.Attention); mark != "" {
 			<span class={ "size-1.5 shrink-0", mark } aria-hidden="true"></span>
 		}
 		{ server.Name }

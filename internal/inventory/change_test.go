@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -49,6 +50,32 @@ func TestUpdateRestartFails(t *testing.T) {
 	kept, err := f.service.Get(t.Context(), "r730xd")
 	require.NoError(t, err)
 	assert.False(t, kept.Settings.Passive)
+}
+
+// TestUpdateHandoffFails covers an old controller that couldn't hand its fans
+// back when the new one replaced it. The update fails. The new controller runs
+// all the same, so the server counts as running and has no problem.
+func TestUpdateHandoffFails(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	add(t, f, "r730xd")
+
+	replaced := mocks.NewMockFleet(t)
+	replaced.EXPECT().Names().Return([]string{"r730xd"})
+	replaced.EXPECT().Replace(mock.Anything).Return(errBroken)
+	replaced.EXPECT().Controller("r730xd").Return(new(control.Controller), true)
+
+	f.service.cfg.Fleet = replaced
+
+	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: settings("r730xd")})
+	require.ErrorIs(t, err, errBroken)
+
+	servers, err := f.service.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, servers, 1)
+	assert.True(t, servers[0].Running)
+	assert.Empty(t, servers[0].Problem)
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not

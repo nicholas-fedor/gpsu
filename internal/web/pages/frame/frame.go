@@ -21,7 +21,6 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
-	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/chart"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
@@ -128,11 +127,14 @@ type Frame struct {
 
 // Page is what a page handler has after the signed-in check.
 type Page struct {
+	// Shell is the page's shell.
+	Shell layout.Shell
+
 	// Preferences are the caller's preferences.
 	Preferences users.Preferences
 
-	// Shell is the page's shell.
-	Shell layout.Shell
+	// Servers are every server with what runs its fans.
+	Servers []Server
 
 	// Caller is the signed-in user.
 	Caller users.Caller
@@ -223,16 +225,16 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 
 	c.SetContext(layout.WithThemes(c.Context(), layout.ThemesOf(&selection)))
 
+	servers, err := f.Servers(c.Context())
+	if err != nil {
+		return Page{}, err
+	}
+
 	shell := layout.Shell{
 		Title: title, Version: version.Version, Active: active, UserName: caller.User.Name,
 		CSRFToken: csrf.TokenFromContext(c), Role: caller.User.Role,
-		Servers: make([]layout.NavServer, 0, len(f.deps.Live.Servers())), Stream: "", Pause: c.Path() + "?live=off",
-		Resume: "", AsOf: AsOf(f.now(), &preferences), Readouts: nil, Attention: ui.ToneNormal,
-	}
-
-	shell.Attention, err = f.Attention(c.Context())
-	if err != nil {
-		return Page{}, err
+		Servers: Sidebar(servers), Stream: "", Pause: c.Path() + "?live=off",
+		Resume: "", AsOf: AsOf(f.now(), &preferences), Readouts: nil, Attention: Attention(servers),
 	}
 
 	if c.Query("live") == "off" {
@@ -244,11 +246,7 @@ func (f *Frame) Page(c fiber.Ctx, title, active string) (Page, error) {
 		}
 	}
 
-	for _, server := range f.deps.Live.Servers() {
-		shell.Servers = append(shell.Servers, f.Control(server.Name).Nav(server.Name))
-	}
-
-	return Page{Preferences: preferences, Shell: shell, Caller: caller}, nil
+	return Page{Preferences: preferences, Shell: shell, Caller: caller, Servers: servers}, nil
 }
 
 // Preferences returns a user's preferences.

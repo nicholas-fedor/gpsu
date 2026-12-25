@@ -26,6 +26,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	frameMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
@@ -69,8 +70,8 @@ func controlWidget(id, server string) dashboards.Widget {
 func openView(page string, span access.Range, board []dashboards.Widget) *view {
 	open := &view{
 		policy: access.DefaultPolicy(auth.RoleViewer), server: page, history: nil, drawn: map[string]time.Time{},
-		widgets: board, listed: nil, query: "", filter: "", fleet: false, summary: false, summarized: "",
-		preferences: users.DefaultPreferences(), attention: ui.ToneNormal,
+		widgets: board, listed: nil, query: "", filter: "", fleet: false, overview: false, fans: "",
+		sidebar: nil, preferences: users.DefaultPreferences(), attention: "",
 	}
 
 	if span != "" {
@@ -135,7 +136,7 @@ func TestLiveUpdate(t *testing.T) {
 
 // TestLiveUpdateFleet covers the Servers page. The first sample sends the list
 // for the page's search and tab. Later samples send only what changed in it.
-// Other pages get none of it. A list that can't be read fails the update.
+// Other pages get none of it.
 func TestLiveUpdateFleet(t *testing.T) {
 	t.Parallel()
 
@@ -151,9 +152,8 @@ func TestLiveUpdateFleet(t *testing.T) {
 		return lister.EXPECT().List(mock.Anything, "r7", "attention", mock.Anything)
 	}
 
-	list().Return(view("44 °C"), nil).Twice()
-	list().Return(view("45 °C"), nil).Once()
-	list().Return(fleetUI.View{}, errDown).Once()
+	list().Return(view("44 °C")).Twice()
+	list().Return(view("45 °C")).Once()
 
 	pages := newStream(t, h, nil)
 	pages.deps.Fleet = lister
@@ -176,54 +176,98 @@ func TestLiveUpdateFleet(t *testing.T) {
 	assert.Contains(t, update, `[data-fleet-cpu=&#39;r730xd&#39;]" hx-swap="innerHTML">45 °C<`)
 	assert.NotContains(t, update, "data-fleet-list")
 
-	_, err = pages.liveUpdate(t.Context(), &sample, open)
-	require.ErrorIs(t, err, errDown)
-
 	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
 	require.NoError(t, err)
 	assert.NotContains(t, elsewhere, "data-fleet")
 }
 
-// TestLiveUpdateSummary covers an Overview that summarizes a large fleet. A
-// sample of any server sends the summary when it changed. The same summary
-// isn't sent again. A summary that can't be read fails the update.
-func TestLiveUpdateSummary(t *testing.T) {
+// TestLiveUpdateFanControl covers an Overview. A sample of any server sends who
+// controls the servers' fans when that changed. The same fan control isn't sent
+// again. A seventh server brings the summary. Another page gets none of it.
+func TestLiveUpdateFanControl(t *testing.T) {
 	t.Parallel()
 
+	kept := make([]inventory.Server, 0, 7)
+	kept = append(kept,
+		inventory.Server{Settings: config.Server{Name: pagetest.Server}, Problem: "", Running: true},
+		inventory.Server{Settings: config.Server{Name: "r740"}, Problem: "No template.", Running: false},
+	)
+
 	h := pagetest.New(t, auth.RoleViewer)
-	summarizer := mocks.NewMockFleet(t)
-	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 7}, nil).Twice()
-	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{Total: 8}, nil).Once()
-	summarizer.EXPECT().Summary(mock.Anything).Return(fleetUI.Summary{}, errDown).Once()
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).RunAndReturn(func(context.Context) ([]inventory.Server, error) { return kept, nil })
+	h.UseInventory(stock)
 
 	pages := newStream(t, h, nil)
-	pages.deps.Fleet = summarizer
-	sample := live.Sample{Time: time.Unix(0, 0), Server: "r730xd", Mode: control.ModeManual}
+	sample := live.Sample{Time: time.Unix(0, 0), Server: pagetest.Server, Mode: control.ModeManual}
 
-	summaryView := openView("", "", nil)
-	summaryView.summary = true
+	open := openView("", "", nil)
+	open.overview = true
 
-	update, err := pages.liveUpdate(t.Context(), &sample, summaryView)
+	update, err := pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
-	assert.Contains(t, update, `hx-target="[data-fleet-summary]"`)
-	assert.Contains(t, update, "7 servers")
+	assert.Contains(t, update, `hx-target="[data-fan-control]"`)
+	assert.Contains(t, update, `id="fans-r740"`)
 
-	update, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
-	assert.NotContains(t, update, "data-fleet-summary", "the summary didn't change")
+	assert.NotContains(t, update, "data-fan-control", "the fan control didn't change")
 
-	update, err = pages.liveUpdate(t.Context(), &sample, summaryView)
+	for _, name := range []string{"r840", "r940", "r960", "r970", "r980"} {
+		kept = append(kept, inventory.Server{Settings: config.Server{Name: name}, Problem: "No template.", Running: false})
+	}
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
-	assert.Contains(t, update, "8 servers")
+	assert.Contains(t, update, ">7 servers<")
+	assert.NotContains(t, update, `id="fans-r740"`)
 
-	_, err = pages.liveUpdate(t.Context(), &sample, summaryView)
-	require.ErrorIs(t, err, errDown)
+	elsewhere, err := pages.liveUpdate(t.Context(), &sample, openView("", "", nil))
+	require.NoError(t, err)
+	assert.NotContains(t, elsewhere, "data-fan-control")
 }
 
-// TestLiveUpdateIcon covers the tab's icon. A sample of any server sends the
-// icon when the fleet's need for attention changed since the page loaded or
-// the stream last sent it. The same need isn't sent again. A server list
-// that can't be read fails the update.
+// TestLiveUpdateSidebar covers the sidebar's servers. The first sample sends them.
+// A later one sends them again only when a server joined or left. The server whose
+// page is open stays marked.
+func TestLiveUpdateSidebar(t *testing.T) {
+	t.Parallel()
+
+	overrides := frameMocks.NewMockOverrides(t)
+	overrides.EXPECT().Get(mock.Anything).Return(nil)
+
+	h := pagetest.NewWith(t, auth.RoleViewer, overrides)
+	pages := newStream(t, h, nil)
+	sample := live.Sample{Time: time.Unix(0, 0), Server: pagetest.Server, Mode: control.ModeManual}
+	open := openView(pagetest.Server, "", nil)
+
+	update, err := pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, `id="nav-Main-r730xd"`, "servers may have changed since the page was drawn")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.NotContains(t, update, "data-nav-servers", "no server joined or left")
+
+	h.Hub.Join(live.Server{Name: "r640"})
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, `id="nav-Main-r640"`)
+	assert.Regexp(t, `id="nav-Main-r730xd"[^>]* aria-current="page"`, update)
+
+	h.Hub.Leave("r640")
+
+	update, err = pages.liveUpdate(t.Context(), &sample, open)
+	require.NoError(t, err)
+	assert.Contains(t, update, "data-nav-servers")
+	assert.NotContains(t, update, "r640")
+}
+
+// TestLiveUpdateIcon covers the tab's icon. The first sample sends it, because the
+// need for attention may have changed since the page was drawn. A later one sends
+// it again when the need changed. A server list that can't be read fails the
+// update.
 func TestLiveUpdateIcon(t *testing.T) {
 	t.Parallel()
 
@@ -243,7 +287,8 @@ func TestLiveUpdateIcon(t *testing.T) {
 
 	update, err := pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
-	assert.NotContains(t, update, "data-favicon", "the page loaded with the plain icon")
+	assert.Contains(t, update, `<hx-partial hx-target="[data-favicon]" hx-swap="outerHTML">`)
+	assert.Contains(t, update, "/static/favicon.")
 
 	update, err = pages.liveUpdate(t.Context(), &sample, open)
 	require.NoError(t, err)
@@ -400,11 +445,11 @@ func TestLiveStreamFleet(t *testing.T) {
 	h := pagetest.New(t, auth.RoleViewer)
 	lister := mocks.NewMockFleet(t)
 	lister.EXPECT().List(mock.Anything, "r7", "attention", mock.Anything).
-		RunAndReturn(func(context.Context, string, string, *users.Preferences) (fleetUI.View, error) {
+		RunAndReturn(func([]frame.Server, string, string, *users.Preferences) fleetUI.View {
 			// The stream ends once it has sent this list.
 			go h.Hub.Close()
 
-			return fleetUI.View{HasServers: true}, nil
+			return fleetUI.View{HasServers: true}
 		})
 
 	pages := newStream(t, h, nil)
@@ -412,4 +457,27 @@ func TestLiveStreamFleet(t *testing.T) {
 	pages.Register(h.Router())
 
 	assert.Contains(t, h.Get(t, "/live?fleet=on&filter=attention&q=r7").Body, "No servers match.")
+}
+
+// TestLiveStreamOverview covers the Overview's stream. The dashboard in its
+// request marks it as an Overview. It then says who controls the servers' fans.
+func TestLiveStreamOverview(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	boards := mocks.NewMockDashboards(t)
+	boards.EXPECT().Get(mock.Anything, mock.Anything, "first").Return(dashboards.Dashboard{ID: "first"}, nil)
+
+	stock := frameMocks.NewMockInventory(t)
+	stock.EXPECT().List(mock.Anything).RunAndReturn(func(context.Context) ([]inventory.Server, error) {
+		// The stream ends once it has sent this server.
+		go h.Hub.Close()
+
+		return []inventory.Server{{Settings: config.Server{Name: "r740"}, Problem: "No template.", Running: false}}, nil
+	})
+	h.UseInventory(stock)
+
+	newStream(t, h, boards).Register(h.Router())
+
+	assert.Contains(t, h.Get(t, "/live?dashboard=first").Body, `id="fans-r740"`)
 }
