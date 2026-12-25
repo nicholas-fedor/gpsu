@@ -103,7 +103,8 @@ type Servers interface {
 	// Returns:
 	//   - inventory.Server: the server changed.
 	//   - error: [inventory.ErrUnknown], [inventory.ErrInvalid],
-	//     [inventory.ErrPassword], or a failed statement.
+	//     [inventory.ErrPassword], a failed statement, or
+	//     [inventory.ErrNotHandedBack] for a change that stands.
 	Update(ctx context.Context, actor inventory.Actor, name string, change *inventory.Change) (inventory.Server, error)
 }
 

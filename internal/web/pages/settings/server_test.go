@@ -212,6 +212,23 @@ func TestSaveServer(t *testing.T) {
 	assert.Nil(t, sent[2])
 }
 
+// TestSaveServerNotHandedBack covers a change that stands although the iDRAC
+// didn't take its fans back. The list of servers says so.
+func TestSaveServerNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.servers.EXPECT().Get(mock.Anything, "r730xd").Return(r730xd, nil)
+	h.servers.EXPECT().List(mock.Anything).Return(fleetOf, nil)
+	h.servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
+		Return(inventory.Server{}, refusal.Wrap(inventory.ErrNotHandedBack, "the settings were saved", errBroken))
+
+	reply := h.page.Post(t, "/settings/servers/r730xd", url.Values{"sensors": {"keep"}})
+	assert.Equal(t, http.StatusOK, reply.Status)
+	assert.Contains(t, reply.Body, "The settings were saved.")
+	assert.Contains(t, reply.Body, "r640-nas", "the page lists the servers")
+}
+
 // TestSaveServerRefused covers a change the inventory refuses and any other
 // failure.
 func TestSaveServerRefused(t *testing.T) {

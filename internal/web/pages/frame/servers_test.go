@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // errListFailed is a server list that can't be read.
@@ -84,37 +85,35 @@ func TestServers(t *testing.T) {
 	require.ErrorIs(t, err, errListFailed)
 }
 
-// TestAttention covers the fleet's need for attention. It is the most urgent
-// of its servers' needs. That is a warning after a handoff for safety. A fleet
-// that needs none is normal. A list that can't be read is an error.
+// TestAttention covers the fleet's need for attention. It is the most urgent of
+// its servers' needs. A fleet that needs none is normal.
 func TestAttention(t *testing.T) {
 	t.Parallel()
 
-	attention, err := testFrame(t, nil).Attention(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, ui.ToneCritical, attention, "r720 has no readings")
+	needs := func(tones ...ui.Tone) []Server {
+		servers := make([]Server, 0, len(tones))
+		for _, tone := range tones {
+			servers = append(servers, Server{Control: Control{Attention: tone}})
+		}
 
-	handed := testFrame(t, nil)
-	handed.deps.Live.Record("r720", &control.Sample{
-		Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonInlet},
-	})
+		return servers
+	}
 
-	attention, err = handed.Attention(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, ui.ToneWarn, attention)
+	assert.Equal(t, ui.ToneNormal, Attention(nil))
+	assert.Equal(t, ui.ToneNormal, Attention(needs(ui.ToneNormal, ui.ToneNormal)))
+	assert.Equal(t, ui.ToneWarn, Attention(needs(ui.ToneNormal, ui.ToneWarn, ui.ToneNormal)))
+	assert.Equal(t, ui.ToneCritical, Attention(needs(ui.ToneCritical, ui.ToneWarn)))
+}
 
-	calm := mocks.NewMockInventory(t)
-	calm.EXPECT().List(mock.Anything).Return([]inventory.Server{
-		{Settings: config.Server{Name: "r730xd"}, Problem: "", Running: true},
-	}, nil).Once()
+// TestSidebar covers the servers the sidebar lists. A stopped server is left out.
+func TestSidebar(t *testing.T) {
+	t.Parallel()
 
-	attention, err = testFrame(t, calm).Attention(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, ui.ToneNormal, attention)
-
-	failing := mocks.NewMockInventory(t)
-	failing.EXPECT().List(mock.Anything).Return(nil, errListFailed).Once()
-
-	_, err = testFrame(t, failing).Attention(t.Context())
-	require.ErrorIs(t, err, errListFailed)
+	assert.Equal(t, []layout.NavServer{
+		{Name: "r240", Status: "passive", Attention: ui.ToneNormal}, {Name: "r730xd", Status: "iDRAC", Attention: ui.ToneWarn},
+	}, Sidebar([]Server{
+		{Name: "r240", Control: Control{Short: "passive", Tone: ui.ToneWarn, Attention: ui.ToneNormal}, Running: true},
+		{Name: "r640", Control: Control{Label: "Stopped", Attention: ui.ToneCritical}, Running: false},
+		{Name: "r730xd", Control: Control{Short: "iDRAC", Tone: ui.ToneWarn, Attention: ui.ToneWarn}, Running: true},
+	}))
 }

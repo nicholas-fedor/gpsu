@@ -122,44 +122,32 @@ templ liveReadings(server string, readings Readings) {
 	<hx-partial hx-target={ "[data-fleet-power='" + server + "']" } hx-swap="innerHTML">{ readings.Power }</hx-partial>
 }
 
-// SummaryBar draws the summary. The live stream replaces it as samples
-// arrive.
+// SummaryBar draws the summary. Each count opens its tab on the Servers page.
+// Its ID keeps the keyboard focus on it when the live stream adds or removes
+// other counts.
 templ SummaryBar(summary Summary) {
-	<div data-fleet-summary class="flex flex-wrap items-center gap-2">
-		@summaryInner(summary)
+	<div class="flex flex-wrap items-center gap-2">
+		<a href="/servers" class="mr-2 font-medium text-accent-text hover:underline">{ util.Counted(summary.Total, "server") }</a>
+		for _, kind := range summary.Kinds {
+			<a id={ "fans-" + kind.Key } href={ templ.SafeURL("/servers?filter=" + kind.Key) } class="inline-flex items-center gap-1.5 border border-border px-2.5 py-0.5 text-text-muted hover:border-border-strong hover:text-text">
+				{ kind.Label }
+				<span class="bg-surface-muted px-1.5 text-xs font-medium tabular-nums">{ strconv.Itoa(kind.Count) }</span>
+			</a>
+		}
+		if summary.Attending > 0 {
+			<a href={ AttentionHref } class={ "inline-flex items-center gap-1.5 ", ui.BadgeClass(ui.ToneWarn) }>
+				Needs attention
+				<span class="px-1.5 text-xs tabular-nums">{ strconv.Itoa(summary.Attending) }</span>
+			</a>
+			for _, server := range summary.Attention {
+				<span class="ml-1 inline-flex items-center gap-1.5">
+					<span class="text-text-muted">{ server.Server }</span>
+					@ui.ControlBadge(server)
+				</span>
+			}
+			if summary.More > 0 {
+				<a href={ AttentionHref } class="text-text-muted hover:text-text">+{ strconv.Itoa(summary.More) } more</a>
+			}
+		}
 	</div>
-}
-
-// LiveSummary replaces the summary with its latest.
-templ LiveSummary(summary Summary) {
-	<hx-partial hx-target="[data-fleet-summary]" hx-swap="innerHTML">
-		@summaryInner(summary)
-	</hx-partial>
-}
-
-// summaryInner is the summary's content. Each count opens its tab on the
-// Servers page.
-templ summaryInner(summary Summary) {
-	<a href="/servers" class="mr-2 font-medium text-accent-text hover:underline">{ util.Counted(summary.Total, "server") }</a>
-	for _, kind := range summary.Kinds {
-		<a href={ templ.SafeURL("/servers?filter=" + kind.Key) } class="inline-flex items-center gap-1.5 border border-border px-2.5 py-0.5 text-text-muted hover:border-border-strong hover:text-text">
-			{ kind.Label }
-			<span class="bg-surface-muted px-1.5 text-xs font-medium tabular-nums">{ strconv.Itoa(kind.Count) }</span>
-		</a>
-	}
-	if summary.Attending > 0 {
-		<a href="/servers?filter=attention" class={ "inline-flex items-center gap-1.5 ", ui.BadgeClass(ui.ToneWarn) }>
-			Needs attention
-			<span class="px-1.5 text-xs tabular-nums">{ strconv.Itoa(summary.Attending) }</span>
-		</a>
-		for _, server := range summary.Attention {
-			<span class="ml-1 inline-flex items-center gap-1.5">
-				<span class="text-text-muted">{ server.Server }</span>
-				@ui.ControlBadge(server)
-			</span>
-		}
-		if summary.More > 0 {
-			<a href="/servers?filter=attention" class="text-text-muted hover:text-text">+{ strconv.Itoa(summary.More) } more</a>
-		}
-	}
 }

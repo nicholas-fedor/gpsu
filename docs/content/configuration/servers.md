@@ -68,6 +68,7 @@ gpsu server test r730xd  # the firmware and every sensor
 | `gpsu server remove r730xd` | Hands off the fans to the iDRAC and removes the server |
 
 - Saving an edit restarts fan control for that server. Its fans run in iDRAC auto for a moment.
+- An edit or a removal stands even when the iDRAC doesn't take its fans back. A message then names that iDRAC and says what to do. The audit log names it too.
 - An edit with an invalid value changes nothing.
 - A removed server's readings stay until [retention](/configuration/storage/#retention) removes them. Its curve revisions stay in the database.
 

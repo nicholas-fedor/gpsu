@@ -17,9 +17,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/overview"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/server"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
@@ -64,30 +66,19 @@ type Configs interface {
 	Names() []string
 }
 
-// Fleet lists the servers and summarizes who runs their fans.
+// Fleet lists the servers.
 type Fleet interface {
 	// List returns the servers a search and a tab show.
 	//
 	// Parameters:
-	//   - ctx: cancellation.
+	//   - servers: every server.
 	//   - query: the search, or "" for every server.
 	//   - chosen: the tab's key, or "" for every server.
 	//   - preferences: the viewer's preferences.
 	//
 	// Returns:
 	//   - fleetUI.View: the list.
-	//   - error: a failed query.
-	List(ctx context.Context, query, chosen string, preferences *users.Preferences) (fleetUI.View, error)
-
-	// Summary counts the servers by who runs their fans.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//
-	// Returns:
-	//   - fleetUI.Summary: the summary.
-	//   - error: a failed query.
-	Summary(ctx context.Context) (fleetUI.Summary, error)
+	List(servers []frame.Server, query, chosen string, preferences *users.Preferences) fleetUI.View
 }
 
 // Deps are what the stream draws from.
@@ -108,8 +99,7 @@ type Deps struct {
 	// Widgets are what the open page's charts and values draw from.
 	Widgets widgets.Deps
 
-	// Fleet lists the servers for the Servers page and summarizes them for the
-	// Overview.
+	// Fleet lists the servers for the Servers page.
 	Fleet Fleet
 }
 
@@ -133,6 +123,10 @@ type view struct {
 	// the first.
 	listed *fleetUI.View
 
+	// sidebar is the servers the stream last sent the sidebar, or nil before
+	// the first.
+	sidebar []layout.NavServer
+
 	// policy is what the caller's role may do.
 	policy access.Policy
 
@@ -145,11 +139,12 @@ type view struct {
 	// filter is the key of the Servers page's tab, or "" for every server.
 	filter string
 
-	// summarized is the summary the stream last sent, or "" before the first.
-	summarized string
+	// fans is the Overview's fan control the stream last sent, or "" before
+	// the first.
+	fans string
 
 	// attention is how urgently the fleet needed attention when the stream
-	// last sent the tab's icon. The page's own load counts as the first.
+	// last sent the tab's icon, or "" before the first.
 	attention ui.Tone
 
 	// preferences are the caller's preferences.
@@ -161,8 +156,8 @@ type view struct {
 	// fleet reports the Servers page. It lists the servers with their readings.
 	fleet bool
 
-	// summary reports an Overview that summarizes who runs the fans.
-	summary bool
+	// overview reports an Overview. It says who controls the servers' fans.
+	overview bool
 }
 
 // liveRetry is how long a browser waits before following the stream again.
@@ -215,8 +210,9 @@ func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]
 	return board.Layout.Widgets, nil
 }
 
-// follow sends each new sample's partials until the stream or the samples
-// end.
+// follow sends the fleet's state at once and then each new sample's partials
+// until the stream or the samples end. No sample may follow a page's connection,
+// such as when the last server left while the page loaded.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -227,6 +223,18 @@ func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]
 // Returns:
 //   - error: a failure to draw or send an update.
 func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan live.Sample, open *view) error {
+	var state strings.Builder
+
+	err := s.renderFleet(ctx, &state, open)
+	if err != nil {
+		return err
+	}
+
+	err = send(stream, state.String())
+	if err != nil {
+		return err
+	}
+
 	for {
 		select {
 		case sample, more := <-samples:
@@ -239,7 +247,7 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 				return err
 			}
 
-			err = stream.Event(sse.Event{Name: "", Data: update, ID: "", Retry: 0})
+			err = send(stream, update)
 			if err != nil {
 				return err
 			}
@@ -254,9 +262,13 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 // Query parameters say what else the page shows:
 //   - server names the server whose page is open. Its tiles update too.
 //   - range is that page's history range. Its history chart updates too.
-//   - dashboard names the Overview's dashboard. Its widgets update too.
+//   - dashboard names the Overview's dashboard. Its widgets update too. So does
+//     who controls the servers' fans.
 //   - fleet marks the Servers page. Its list updates too. filter names its tab
 //     and q its search.
+//   - build names the gpsu build that drew the page. An Overview or a Servers page
+//     from another build may lack the parts this one updates. It loads again
+//     instead. Any other page may hold a form someone is filling in, so it stays.
 //
 // The request is read before the stream starts. The stream then runs on its
 // own while the middleware around the handler finishes with the request.
@@ -267,19 +279,11 @@ func (s *Stream) handler() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		caller := authz.CallerOf(c)
 		page, asked, dashboard := c.Query("server"), c.Query("range"), c.Query("dashboard")
-		fleetOpen, summaryOpen := c.Query("fleet") != "", c.Query("summary") != ""
-		filter, query := c.Query("filter"), c.Query("q")
+		fleetOpen, filter, query := c.Query("fleet") != "", c.Query("filter"), c.Query("q")
+		outdated := c.Query("build") != version.Build() && (fleetOpen || dashboard != "")
 
 		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
-
-			open, err := s.open(ctx, &caller, page, asked, dashboard)
-			if err != nil {
-				return err
-			}
-
-			open.fleet, open.summary = fleetOpen, summaryOpen
-			open.filter, open.query = filter, query
 
 			samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
 			if !ok {
@@ -288,6 +292,17 @@ func (s *Stream) handler() fiber.Handler {
 
 			defer unsubscribe()
 
+			if outdated {
+				return reload(stream, samples)
+			}
+
+			open, err := s.open(ctx, &caller, page, asked, dashboard)
+			if err != nil {
+				return err
+			}
+
+			open.fleet, open.filter, open.query = fleetOpen, filter, query
+
 			return s.follow(ctx, stream, samples, open)
 		}})(c)
 	}
@@ -295,10 +310,11 @@ func (s *Stream) handler() fiber.Handler {
 
 // liveUpdate renders what a sample changes on a page. Every page gets its
 // server's sidebar entry and fan control. Every page also gets the time its
-// readings are from. The server's own page also gets its tiles and history
-// chart. The Servers page gets what changed in its list. The open dashboard
-// gets its widgets that show the server. A chart comes only once it has room for
-// a new point.
+// readings are from. Its sidebar's servers and its tab's icon come when they
+// changed. The server's own page also gets its tiles and history chart. The
+// Servers page gets what changed in its list. The Overview gets who controls the
+// servers' fans when that changed. Its dashboard gets the widgets that show the
+// server. A chart comes only once it has room for a new point.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -331,11 +347,6 @@ func (s *Stream) liveUpdate(ctx context.Context, sample *live.Sample, open *view
 	}
 
 	err = s.renderFleet(ctx, &html, open)
-	if err != nil {
-		return "", err
-	}
-
-	err = s.renderIcon(ctx, &html, open)
 	if err != nil {
 		return "", err
 	}
@@ -379,13 +390,8 @@ func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, da
 
 	open := &view{
 		policy: caller.Access, server: page, history: nil, drawn: map[string]time.Time{}, widgets: nil,
-		listed: nil, query: "", filter: "", fleet: false, summary: false, summarized: "", preferences: preferences,
-		attention: ui.ToneNormal,
-	}
-
-	open.attention, err = s.deps.Frame.Attention(ctx)
-	if err != nil {
-		return nil, err
+		listed: nil, query: "", filter: "", fleet: false, overview: dashboard != "", fans: "",
+		preferences: preferences, sidebar: nil, attention: "",
 	}
 
 	if asked != "" {
@@ -412,44 +418,37 @@ func (s *Stream) open(ctx context.Context, caller *users.Caller, page, asked, da
 	return open, nil
 }
 
-// renderFleet renders what changed about the whole fleet. The Servers
-// page gets its list. An Overview that summarizes the servers gets the summary
-// when it changed. Other pages get nothing.
+// renderFleet renders what changed about the whole fleet since the stream last
+// sent it. Every page gets its shell. The Servers page also gets its list. An
+// Overview also gets who controls the servers' fans. All of it comes from one
+// list of the servers, so the parts agree.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - html: where the partials go.
-//   - open: what the open page shows. It notes the summary sent.
+//   - open: what the open page shows. It notes what is sent.
 //
 // Returns:
 //   - error: a failed query, or a failure to draw them.
 func (s *Stream) renderFleet(ctx context.Context, html *strings.Builder, open *view) error {
-	if open.fleet {
-		return s.renderList(ctx, html, open)
+	servers, err := s.deps.Frame.Servers(ctx)
+	if err != nil {
+		return fmt.Errorf("live servers: %w", err)
 	}
 
-	if !open.summary {
+	err = renderShell(ctx, html, servers, open)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case open.fleet:
+		return s.renderList(ctx, html, servers, open)
+	case open.overview:
+		return renderFanControl(ctx, html, servers, open)
+	default:
 		return nil
 	}
-
-	summary, err := s.deps.Fleet.Summary(ctx)
-	if err != nil {
-		return fmt.Errorf("live summary: %w", err)
-	}
-
-	var drawn strings.Builder
-
-	err = fleetUI.LiveSummary(summary).Render(ctx, &drawn)
-	if err != nil {
-		return fmt.Errorf("render live summary: %w", err)
-	}
-
-	if drawn.String() != open.summarized {
-		open.summarized = drawn.String()
-		html.WriteString(open.summarized)
-	}
-
-	return nil
 }
 
 // renderHistory renders the open server page's history chart once it has
@@ -486,36 +485,6 @@ func (*Stream) renderHistory(
 	return nil
 }
 
-// renderIcon renders the tab's icon when the fleet's need for attention
-// changed since the stream last sent it. An unchanged need sends nothing.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - html: where the partial goes.
-//   - open: what the open page shows. It notes the need sent.
-//
-// Returns:
-//   - error: a failed query, or a failure to draw it.
-func (s *Stream) renderIcon(ctx context.Context, html *strings.Builder, open *view) error {
-	attention, err := s.deps.Frame.Attention(ctx)
-	if err != nil {
-		return fmt.Errorf("live attention: %w", err)
-	}
-
-	if attention == open.attention {
-		return nil
-	}
-
-	open.attention = attention
-
-	err = layout.LiveIcon(attention).Render(ctx, html) //nolint:contextcheck // A templ component renders with this ctx.
-	if err != nil {
-		return fmt.Errorf("render live icon: %w", err)
-	}
-
-	return nil
-}
-
 // renderList renders what changed on the Servers page since the stream last sent
 // its list. The first time it sends the whole list, because servers may have
 // changed since the page was drawn.
@@ -523,17 +492,15 @@ func (s *Stream) renderIcon(ctx context.Context, html *strings.Builder, open *vi
 // Parameters:
 //   - ctx: cancellation.
 //   - html: where the partials go.
+//   - servers: every server.
 //   - open: what the open page shows. It notes the list sent.
 //
 // Returns:
-//   - error: a failed query, or a failure to draw them.
-func (s *Stream) renderList(ctx context.Context, html *strings.Builder, open *view) error {
-	list, err := s.deps.Fleet.List(ctx, open.query, open.filter, &open.preferences)
-	if err != nil {
-		return fmt.Errorf("live list: %w", err)
-	}
+//   - error: a failure to draw them.
+func (s *Stream) renderList(ctx context.Context, html *strings.Builder, servers []frame.Server, open *view) error {
+	list := s.deps.Fleet.List(servers, open.query, open.filter, &open.preferences)
 
-	err = fleetUI.LiveList(open.listed, list).Render(ctx, html)
+	err := fleetUI.LiveList(open.listed, list).Render(ctx, html)
 	if err != nil {
 		return fmt.Errorf("render live list: %w", err)
 	}
@@ -590,4 +557,110 @@ func (*Stream) renderWidgets(
 	}
 
 	return nil
+}
+
+// reload makes the browser load the page again. The stream stays open until the
+// browser leaves the page or the samples end. A browser whose stream ends connects
+// again within a second. A second reload would then cancel a slow page's first one.
+//
+// Parameters:
+//   - stream: the event stream.
+//   - samples: the new samples. The page gets none of them.
+//
+// Returns:
+//   - error: a failure to send the reload.
+func reload(stream *sse.Stream, samples <-chan live.Sample) error {
+	err := send(stream, layout.LiveReload)
+	if err != nil {
+		return err
+	}
+
+	for {
+		select {
+		case _, more := <-samples:
+			if !more {
+				return nil
+			}
+		case <-stream.Done():
+			return nil
+		}
+	}
+}
+
+// renderFanControl renders who controls the servers' fans on an Overview when
+// that changed since the stream last sent it.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partial goes.
+//   - servers: every server.
+//   - open: what the open page shows. It notes the fan control sent.
+//
+// Returns:
+//   - error: a failure to draw it.
+func renderFanControl(ctx context.Context, html *strings.Builder, servers []frame.Server, open *view) error {
+	var drawn strings.Builder
+
+	err := overviewUI.LiveFanControl(overview.FanControl(servers)).Render(ctx, &drawn)
+	if err != nil {
+		return fmt.Errorf("render live fan control: %w", err)
+	}
+
+	if drawn.String() != open.fans {
+		open.fans = drawn.String()
+		html.WriteString(open.fans)
+	}
+
+	return nil
+}
+
+// renderShell renders what changed around the page since the stream last sent it.
+// The sidebar's servers come when one joined or left. The tab's icon comes when
+// the fleet's need for attention changed. Both also come the first time, because
+// servers may have changed since the page was drawn.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - html: where the partials go.
+//   - servers: every server.
+//   - open: what the open page shows. It notes the servers and the need sent.
+//
+// Returns:
+//   - error: a failure to draw them.
+func renderShell(ctx context.Context, html *strings.Builder, servers []frame.Server, open *view) error {
+	sidebar := frame.Sidebar(servers)
+
+	//nolint:contextcheck // A templ component renders with this ctx.
+	err := layout.LiveServers(open.sidebar, sidebar, open.server).Render(ctx, html)
+	if err != nil {
+		return fmt.Errorf("render live sidebar: %w", err)
+	}
+
+	open.sidebar = sidebar
+
+	attention := frame.Attention(servers)
+	if attention == open.attention {
+		return nil
+	}
+
+	open.attention = attention
+
+	err = layout.LiveIcon(attention).Render(ctx, html) //nolint:contextcheck // A templ component renders with this ctx.
+	if err != nil {
+		return fmt.Errorf("render live icon: %w", err)
+	}
+
+	return nil
+}
+
+// send sends a live update to the page.
+//
+// Parameters:
+//   - stream: the event stream.
+//   - update: the update's HTML.
+//
+// Returns:
+//   - error: a failure to send it.
+func send(stream *sse.Stream, update string) error {
+	return stream.Event(sse.Event{Name: "", Data: update, ID: "", Retry: 0})
 }

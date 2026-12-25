@@ -6,6 +6,7 @@ package fleet
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,6 +18,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/inventory"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/users"
+	"github.com/nicholas-fedor/gpsu/internal/version"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
@@ -39,7 +41,7 @@ func TestShow(t *testing.T) {
 
 	for _, part := range []string{
 		"<title>Servers · gpsu</title>", `href="/servers/r730xd"`, `data-control-badge="r730xd"`, "Curve · 12%",
-		`data-fleet-fans="r730xd">12%<`, `hx-sse:connect="/live?fleet=on"`,
+		`data-fleet-fans="r730xd">12%<`, `hx-sse:connect="/live?build=` + url.QueryEscape(version.Build()) + `&amp;fleet=on"`,
 	} {
 		assert.Contains(t, reply.Body, part)
 	}
@@ -49,7 +51,7 @@ func TestShow(t *testing.T) {
 	assert.Regexp(t, uitest.Tab("Needs attention", 0), reply.Body)
 
 	assert.Contains(t, h.Get(t, "/servers?filter=attention&q=r7").Body,
-		`hx-sse:connect="/live?fleet=on&amp;filter=attention&amp;q=r7"`)
+		`hx-sse:connect="/live?build=`+url.QueryEscape(version.Build())+`&amp;fleet=on&amp;filter=attention&amp;q=r7"`)
 	assert.Contains(t, h.Get(t, "/servers?filter=attention").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=r999").Body, "No servers match.")
 	assert.Contains(t, h.Get(t, "/servers?q=R730").Body, `href="/servers/r730xd"`, "a search ignores case")
@@ -134,29 +136,16 @@ func TestSummary(t *testing.T) {
 
 	h.UseInventory(servers)
 
-	summary, err := New(Deps{Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
+	listed, err := h.Frame.Servers(t.Context())
 	require.NoError(t, err)
 
+	summary := Summary(listed)
 	assert.Equal(t, 7, summary.Total)
 	assert.Equal(t, []ui.Filter{{Key: "curve", Label: "Curve", Count: 1}}, summary.Kinds)
 	assert.Equal(t, 6, summary.Attending)
 	require.Len(t, summary.Attention, 5)
 	assert.Equal(t, "Stopped", summary.Attention[0].Label)
 	assert.Equal(t, 1, summary.More)
-}
-
-// TestSummaryFails covers a server list that can't be read.
-func TestSummaryFails(t *testing.T) {
-	t.Parallel()
-
-	h := pagetest.New(t, auth.RoleViewer)
-	servers := mocks.NewMockInventory(t)
-	servers.EXPECT().List(mock.Anything).Return(nil, errors.New("database gone"))
-
-	h.UseInventory(servers)
-
-	_, err := New(Deps{Frame: h.Frame, Live: h.Hub}).Summary(t.Context())
-	require.Error(t, err)
 }
 
 // TestList covers the list the live stream keeps current. A server joins the
@@ -167,18 +156,22 @@ func TestList(t *testing.T) {
 	h := pagetest.New(t, auth.RoleViewer)
 	page, preferences := New(Deps{Frame: h.Frame, Live: h.Hub}), users.DefaultPreferences()
 
-	list, err := page.List(t.Context(), " r7 ", "attention", &preferences)
-	require.NoError(t, err)
-	assert.Empty(t, list.Rows)
+	attending := func() []fleetUI.Row {
+		servers, err := h.Frame.Servers(t.Context())
+		require.NoError(t, err)
+
+		return page.List(servers, " r7 ", "attention", &preferences).Rows
+	}
+
+	assert.Empty(t, attending())
 
 	h.Hub.Record(pagetest.Server, &control.Sample{
 		Mode: control.ModeAuto, Command: control.Command{Reason: control.ReasonTooWarm},
 	})
 
-	list, err = page.List(t.Context(), " r7 ", "attention", &preferences)
-	require.NoError(t, err)
-	require.Len(t, list.Rows, 1)
-	assert.Equal(t, "iDRAC auto", list.Rows[0].Control.Label)
+	rows := attending()
+	require.Len(t, rows, 1)
+	assert.Equal(t, "iDRAC auto", rows[0].Control.Label)
 }
 
 // TestReadingsOf covers a server's readings in the list. The hottest CPU is

@@ -4,7 +4,6 @@
 package fleet
 
 import (
-	"context"
 	"strconv"
 	"strings"
 
@@ -39,9 +38,6 @@ const (
 	// noReading stands in for a reading gpsu doesn't have.
 	noReading = "–"
 
-	// attention is the key of the tab of servers that need attention.
-	attention = "attention"
-
 	// attentionNamed is how many servers that need attention a summary names.
 	attentionNamed = 5
 )
@@ -50,7 +46,7 @@ const (
 // an admin should look at, as [frame.Control] says.
 var filters = []ui.Tab[*frame.Server]{
 	{Key: "", Label: "All", Match: func(*frame.Server) bool { return true }},
-	{Key: attention, Label: "Needs attention", Match: func(server *frame.Server) bool {
+	{Key: fleetUI.AttentionTab, Label: "Needs attention", Match: func(server *frame.Server) bool {
 		return server.Control.Attention != ui.ToneNormal
 	}},
 	{Key: "curve", Label: "Curve", Match: kindIs(live.ControllerCurve)},
@@ -73,22 +69,16 @@ func New(deps Deps) *Page {
 // that match the search.
 //
 // Parameters:
-//   - ctx: cancellation.
+//   - servers: every server.
 //   - query: the search, or "" for every server.
 //   - chosen: the tab's key, or "" for every server.
 //   - preferences: the viewer's preferences.
 //
 // Returns:
 //   - fleetUI.View: the list.
-//   - error: a failed query.
 func (s *Page) List(
-	ctx context.Context, query, chosen string, preferences *users.Preferences,
-) (fleetUI.View, error) {
-	servers, err := s.deps.Frame.Servers(ctx)
-	if err != nil {
-		return fleetUI.View{}, err
-	}
-
+	servers []frame.Server, query, chosen string, preferences *users.Preferences,
+) fleetUI.View {
 	query = strings.TrimSpace(query)
 
 	list := fleetUI.View{
@@ -116,7 +106,7 @@ func (s *Page) List(
 
 	list.Controls.Filters = ui.Tabs(filters, found)
 
-	return list, nil
+	return list
 }
 
 // Register installs the page's route. Every signed-in user reaches it.
@@ -131,17 +121,11 @@ func (s *Page) Register(router frame.Router) {
 // servers that need attention.
 //
 // Parameters:
-//   - ctx: cancellation.
+//   - servers: every server.
 //
 // Returns:
 //   - fleetUI.Summary: the summary.
-//   - error: a failed query.
-func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
-	servers, err := s.deps.Frame.Servers(ctx)
-	if err != nil {
-		return fleetUI.Summary{}, err
-	}
-
+func Summary(servers []frame.Server) fleetUI.Summary {
 	all := make([]*frame.Server, 0, len(servers))
 	for i := range servers {
 		all = append(all, &servers[i])
@@ -152,7 +136,7 @@ func (s *Page) Summary(ctx context.Context) (fleetUI.Summary, error) {
 	summary.Kinds, summary.Attending = kindsOf(ui.Tabs(filters, all))
 	summary.Attention, summary.More = attentionOf(all)
 
-	return summary, nil
+	return summary
 }
 
 // attentionOf names the first servers that need attention and counts the
@@ -169,7 +153,7 @@ func attentionOf(servers []*frame.Server) ([]ui.ControlView, int) {
 
 	for _, server := range servers {
 		switch {
-		case !ui.Shows(filters, attention, server):
+		case !ui.Shows(filters, fleetUI.AttentionTab, server):
 		case len(named) == attentionNamed:
 			more++
 		default:
@@ -252,12 +236,7 @@ func (s *Page) show(c fiber.Ctx) error {
 	view.Follow("filter", chosen)
 	view.Follow("q", query)
 
-	page, err := s.List(c.Context(), query, chosen, &view.Preferences)
-	if err != nil {
-		return err
-	}
-
-	return frame.Render(c, view.Shell, fleetUI.Page(page))
+	return frame.Render(c, view.Shell, fleetUI.Page(s.List(view.Servers, query, chosen, &view.Preferences)))
 }
 
 // kindsOf splits the counted tabs into the kinds of fan control in use and
@@ -278,7 +257,7 @@ func kindsOf(tabs []ui.Filter) ([]ui.Filter, int) {
 
 	for _, tab := range tabs {
 		switch {
-		case tab.Key == attention:
+		case tab.Key == fleetUI.AttentionTab:
 			attending = tab.Count
 		case tab.Key != "" && tab.Count > 0:
 			kinds = append(kinds, tab)

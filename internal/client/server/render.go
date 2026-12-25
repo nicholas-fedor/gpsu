@@ -394,17 +394,18 @@ func roleLabel(role string) string {
 //   - server: the server.
 //
 // Returns:
-//   - string: "running", or "stopped" with why.
+//   - string: "running" or "stopped", with any problem.
 func stateLabel(server *rest.ServerSettings) string {
+	state := "stopped"
 	if server.Running {
-		return "running"
+		state = "running"
 	}
 
 	if server.Problem != "" {
-		return "stopped: " + server.Problem
+		state += ": " + server.Problem
 	}
 
-	return "stopped"
+	return state
 }
 
 // stateSentence says whether a server runs.

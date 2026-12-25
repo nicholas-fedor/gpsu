@@ -139,6 +139,8 @@ func TestInventoryRoutesFail(t *testing.T) {
 	servers.EXPECT().Get(mock.Anything, "gone").Return(inventory.Server{}, inventory.ErrUnknown).Once()
 	servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
 		Return(inventory.Server{}, inventory.ErrPassword).Once()
+	servers.EXPECT().Update(mock.Anything, mock.Anything, "r730xd", mock.Anything).
+		Return(inventory.Server{}, fmt.Errorf("%w: %w", inventory.ErrNotHandedBack, lanplus.ErrLoginBackoff)).Once()
 	servers.EXPECT().Delete(mock.Anything, mock.Anything, "r730xd").Return(inventory.ErrNotHandedBack).Once()
 	servers.EXPECT().Test(mock.Anything, mock.Anything, "r720").Return(inventory.Check{}, inventory.ErrNotRunning).Once()
 	servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
@@ -159,6 +161,7 @@ func TestInventoryRoutesFail(t *testing.T) {
 		{method: http.MethodGet, path: "/api/v1/settings/servers/gone", want: http.StatusNotFound},
 		{method: http.MethodPut, path: "/api/v1/settings/servers/r730xd", body: `[]`, want: http.StatusBadRequest},
 		{method: http.MethodPut, path: "/api/v1/settings/servers/r730xd", body: valid, want: http.StatusBadRequest},
+		{method: http.MethodPut, path: "/api/v1/settings/servers/r730xd", body: valid, want: http.StatusBadGateway},
 		{method: http.MethodDelete, path: "/api/v1/settings/servers/r730xd", want: http.StatusBadGateway},
 		{method: http.MethodPost, path: "/api/v1/settings/servers/r720/test", want: http.StatusConflict},
 		{method: http.MethodPost, path: "/api/v1/settings/servers/r730xd/test", want: http.StatusServiceUnavailable},
