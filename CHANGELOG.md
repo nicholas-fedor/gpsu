@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Chores
+
+- **deps:** Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#218](https://github.com/nicholas-fedor/gpsu/pull/218)
+
+## [0.1.4] - 2026-12-25
+
 ### Fixed
 
 - **fleet:** Report a handoff lost to another iDRAC by @nicholas-fedor in [#216](https://github.com/nicholas-fedor/gpsu/pull/216)
@@ -445,7 +451,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compare Releases
 
-- [unreleased](https://github.com/nicholas-fedor/gpsu/compare/v0.1.3...HEAD)
+- [unreleased](https://github.com/nicholas-fedor/gpsu/compare/v0.1.4...HEAD)
+- [0.1.4](https://github.com/nicholas-fedor/gpsu/compare/v0.1.3...v0.1.4)
 - [0.1.3](https://github.com/nicholas-fedor/gpsu/compare/v0.1.2...v0.1.3)
 - [0.1.2](https://github.com/nicholas-fedor/gpsu/compare/v0.1.1...v0.1.2)
 - [0.1.1](https://github.com/nicholas-fedor/gpsu/compare/v0.1.0...v0.1.1)
