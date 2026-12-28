@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/jackc/pgx/v5 to v5.14.1 by @renovate[bot] in [#220](https://github.com/nicholas-fedor/gpsu/pull/220)
 - **deps:** Update module modernc.org/libc to v1.83.6 by @renovate[bot] in [#224](https://github.com/nicholas-fedor/gpsu/pull/224)
 - **deps:** Update dependency gohugoio/hugo to v0.173.2 by @renovate[bot] in [#221](https://github.com/nicholas-fedor/gpsu/pull/221)
 - **deps:** Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#218](https://github.com/nicholas-fedor/gpsu/pull/218)
