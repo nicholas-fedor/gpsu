@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update dependency gohugoio/hugo to v0.173.2 by @renovate[bot] in [#221](https://github.com/nicholas-fedor/gpsu/pull/221)
 - **deps:** Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#218](https://github.com/nicholas-fedor/gpsu/pull/218)
 
 ## [0.1.4] - 2026-12-25
