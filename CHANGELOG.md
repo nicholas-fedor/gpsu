@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/ncruces/go-strftime to v1.3.0 by @renovate[bot] in [#225](https://github.com/nicholas-fedor/gpsu/pull/225)
 - **deps:** Update nicholas-fedor/actionlint-action action to v1.0.21 by @renovate[bot] in [#227](https://github.com/nicholas-fedor/gpsu/pull/227)
 - **deps:** Update module github.com/jackc/pgx/v5 to v5.14.1 by @renovate[bot] in [#220](https://github.com/nicholas-fedor/gpsu/pull/220)
 - **deps:** Update module modernc.org/libc to v1.83.6 by @renovate[bot] in [#224](https://github.com/nicholas-fedor/gpsu/pull/224)
