@@ -68,7 +68,7 @@ require (
 	github.com/stretchr/objx v0.9.0 // indirect
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/valyala/fasthttp v1.84.0 // indirect
+	github.com/valyala/fasthttp v1.85.0 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/yuin/goldmark/v2 v2.2.1 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
