@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/gofiber/utils/v2 to v2.7.0 by @renovate[bot] in [#163](https://github.com/nicholas-fedor/gpsu/pull/163)
 - **deps:** Update module github.com/nicholas-fedor/shoutrrr to v0.29.0 by @renovate[bot] in [#230](https://github.com/nicholas-fedor/gpsu/pull/230)
 - **deps:** Update module github.com/ncruces/go-strftime to v1.3.0 by @renovate[bot] in [#225](https://github.com/nicholas-fedor/gpsu/pull/225)
 - **deps:** Update nicholas-fedor/actionlint-action action to v1.0.21 by @renovate[bot] in [#227](https://github.com/nicholas-fedor/gpsu/pull/227)
