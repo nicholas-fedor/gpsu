@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
+- **charts:** Read summaries for day charts by @nicholas-fedor in [#251](https://github.com/nicholas-fedor/gpsu/pull/251)
 - **web:** Compress static files by @nicholas-fedor in [#249](https://github.com/nicholas-fedor/gpsu/pull/249)
 
 ### Chores
