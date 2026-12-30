@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module mellium.im/xmpp to v0.24.0 by @renovate[bot] in [#253](https://github.com/nicholas-fedor/gpsu/pull/253)
 - **deps:** Update peter-evans/create-pull-request action to v8.1.5 by @renovate[bot] in [#236](https://github.com/nicholas-fedor/gpsu/pull/236)
 - **deps:** Update module github.com/gofiber/schema to v1.11.5 by @renovate[bot] in [#235](https://github.com/nicholas-fedor/gpsu/pull/235)
 - **deps:** Update module github.com/imfing/hextra to v0.13.1 in the docs site by @renovate[bot] in [#231](https://github.com/nicholas-fedor/gpsu/pull/231)
