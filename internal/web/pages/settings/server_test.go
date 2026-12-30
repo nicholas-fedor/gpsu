@@ -263,7 +263,7 @@ func TestReadSensors(t *testing.T) {
 	h.servers.EXPECT().Get(mock.Anything, "r740").Return(inventory.Server{}, errBroken)
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(check, nil).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
-		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "the test couldn't read the BMC. The log has the cause", errBroken)).Once()
+		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "the test couldn't read the iDRAC. gpsu's log has the cause.", errBroken)).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").Return(inventory.Check{}, errBroken).Once()
 
 	reply := h.page.Post(t, "/settings/servers/r730xd/sensors", url.Values{"use": {"read"}, "host": {"typed.example"}})
@@ -285,7 +285,7 @@ func TestReadSensors(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/sensors", url.Values{"use": {"read"}})
 	assert.Equal(t, http.StatusBadGateway, reply.Status)
-	assert.Contains(t, reply.Body, "The test couldn&#39;t read the BMC. The log has the cause.")
+	assert.Contains(t, reply.Body, "The test couldn&#39;t read the iDRAC. gpsu&#39;s log has the cause.")
 	assert.NotContains(t, reply.Body, errBroken.Error(), "the page leaves the BMC's failure to the log")
 
 	assert.Equal(t, http.StatusInternalServerError,

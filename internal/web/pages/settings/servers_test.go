@@ -128,7 +128,7 @@ func TestTestServer(t *testing.T) {
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r640-nas").
 		Return(inventory.Check{}, refusal.Newf(inventory.ErrNotRunning, "fan control isn't running. %s", "Its template doesn't exist.")).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r730xd").
-		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "the iDRAC refused gpsu's last login. gpsu waits before it logs in again",
+		Return(inventory.Check{}, refusal.Wrap(inventory.ErrTest, "The iDRAC refused gpsu's login. gpsu waits before it logs in again.",
 			fmt.Errorf("r730xd: %w until 18:00", lanplus.ErrLoginBackoff))).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r720").Return(inventory.Check{}, inventory.ErrUnknown).Once()
 	h.servers.EXPECT().Test(mock.Anything, mock.Anything, "r740").Return(inventory.Check{}, errBroken).Once()
@@ -148,7 +148,7 @@ func TestTestServer(t *testing.T) {
 
 	reply = h.page.Post(t, "/settings/servers/r730xd/test", url.Values{})
 	assert.Equal(t, http.StatusServiceUnavailable, reply.Status)
-	assert.Contains(t, reply.Body, "refused gpsu&#39;s last login")
+	assert.Contains(t, reply.Body, "refused gpsu&#39;s login")
 
 	assert.Equal(t, http.StatusNotFound, h.page.Post(t, "/settings/servers/r720/test", url.Values{}).Status)
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/servers/r740/test", url.Values{}).Status)
