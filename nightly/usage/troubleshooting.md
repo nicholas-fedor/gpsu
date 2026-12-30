@@ -11,6 +11,7 @@
 | The browser shows `This address isn't served here` | [gpsu is opened at another address](#gpsu-is-opened-at-another-address) |
 | A web UI form fails its CSRF check | [A form fails the CSRF check](#a-form-fails-the-csrf-check) |
 | The SQLite database sits on NFS or another network file system | [The database is on a network file system](#the-database-is-on-a-network-file-system) |
+| `Store maintenance failed` in the log | [Database maintenance fails](#database-maintenance-fails) |
 | A server shows **Stopped** in **Settings › Servers** | [A server is stopped](#a-server-is-stopped) |
 
 ## The iDRAC refuses the privilege level
@@ -68,7 +69,7 @@ An iDRAC sometimes marks a sensor unavailable for a moment. gpsu tries once more
 **Fix:** Restore the network path to the iDRAC on UDP port 623. gpsu hands off the fans once it can log in again. That covers a server that shows **Handoff failed** too.
 
 > [!TIP]
-> Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. [Monitoring](/configuration/monitoring/) lists the metrics.
+> [Monitoring](/configuration/monitoring/#alerts) has an alert rule for this.
 
 ## gpsu is opened at another address
 
@@ -107,6 +108,14 @@ gpsu didn't start fan control for the server. The iDRAC keeps running its fans. 
 | Fan control didn't start | Anything else | Read the log line "A server did not start" |
 
 A server that runs can show a reason too, such as after you restore a backup. It starts with **Fan control still uses the earlier settings**. The server uses its stored settings once you fix the cause.
+
+## Database maintenance fails
+
+**Cause:** The hourly pass that writes the five-minute summaries and deletes old history didn't finish. The database can be unreachable, too slow, or out of disk space. The log line "Store maintenance failed" names the error.
+
+**Fix:** Fix what the error names. The next hourly pass does what the failed one left. Fan control keeps running meanwhile, but the database keeps growing.
+
+[Monitoring](/configuration/monitoring/#alerts) has alert rules for this.
 
 ## The database is on a network file system
 
