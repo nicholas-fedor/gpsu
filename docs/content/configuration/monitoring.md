@@ -67,14 +67,14 @@ Hourly maintenance writes the five-minute summaries and deletes [history past it
 
 ## Alerts
 
-These Prometheus rules are a starting point. Set `job` to the name of your scrape job for gpsu.
+These Prometheus rules are a starting point. Set both `job` values to the name of your scrape job for gpsu.
 
 ```yaml
 groups:
   - name: gpsu
     rules:
       - alert: GpsuDown
-        expr: up{job="gpsu"} == 0
+        expr: up{job="gpsu"} == 0 or absent(up{job="gpsu"})
         for: 2m
         annotations:
           summary: gpsu doesn't answer
@@ -101,6 +101,7 @@ groups:
 | `GpsuMaintenanceStale`, `GpsuMaintenanceFailing` | [Database maintenance fails](/usage/troubleshooting/#database-maintenance-fails) |
 
 - The `for` times leave room for a restart.
+- `GpsuDown` also fires when Prometheus finds no gpsu to scrape, such as after its pod is gone. With several gpsu targets, it doesn't notice one that disappears while others remain.
 - `GpsuNotInControl` suits reading intervals up to a minute. Raise its `60` above the longest [`interval`](/configuration/servers/) you set. It can otherwise fire between readings.
 - `GpsuMaintenanceFailing` is an early warning. It catches passes that fail now and then with good ones between them.
 

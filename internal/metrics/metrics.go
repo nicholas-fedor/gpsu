@@ -170,6 +170,18 @@ func (r *Recorder) Forget(server string) {
 	delete(r.modes, server)
 }
 
+// Join starts a server's last success at 0. An alert on its age then also covers
+// a server whose first tick hasn't ended. Call it before the server's first tick.
+//
+// Parameters:
+//   - server: the server's name.
+func (r *Recorder) Join(server string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.lastSuccess.WithLabelValues(server).Set(0)
+}
+
 // Record updates the metrics from one sample. Sensors and fans that did not
 // read in this sample lose their series.
 //
@@ -192,14 +204,10 @@ func (r *Recorder) Record(server string, sample *control.Sample) {
 		r.recordReadings(server, sample)
 	}
 
-	// The series starts at 0. An alert on its age then also covers a server that
-	// was never read.
-	lastSuccess := r.lastSuccess.With(labels)
-
 	if sample.SendErr != nil {
 		r.sendErrors.With(labels).Inc()
 	} else if sample.ReadErr == nil {
-		lastSuccess.Set(timestamp)
+		r.lastSuccess.With(labels).Set(timestamp)
 	}
 
 	r.recordMode(server, sample)

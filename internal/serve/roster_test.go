@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -57,6 +58,12 @@ func TestMembers(t *testing.T) {
 	joined := &fleet.Spec{Session: lanplus.Config{Address: "a.example"}, Control: passive}
 
 	observer.Joined(joined)
+
+	const lastSuccess = "gpsu_last_control_success_timestamp_seconds"
+
+	series, err := testutil.GatherAndCount(registry, lastSuccess)
+	require.NoError(t, err)
+	assert.Equal(t, 1, series, "an alert covers the server before its first tick")
 
 	_, ok := hub.Server("a")
 	assert.True(t, ok)
@@ -108,6 +115,10 @@ func TestMembers(t *testing.T) {
 	_, ok = hub.Server("a")
 	assert.False(t, ok)
 	assert.Empty(t, held.tracker.Stale())
+
+	series, err = testutil.GatherAndCount(registry, lastSuccess)
+	require.NoError(t, err)
+	assert.Zero(t, series)
 }
 
 // TestHandoffLost covers an iDRAC whose address another one took over. A warning in the

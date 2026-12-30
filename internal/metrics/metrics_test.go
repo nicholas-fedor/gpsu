@@ -122,18 +122,21 @@ func TestRecordHandoff(t *testing.T) {
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a hand-off has no policy speed")
 }
 
-// TestRecordNeverRead covers a server that has never been read. Its last success
-// is 0 rather than missing.
-func TestRecordNeverRead(t *testing.T) {
+// TestRecorderJoin covers a server that joined. Its last success is 0 before its
+// first tick and after a failed one.
+func TestRecorderJoin(t *testing.T) {
 	t.Parallel()
 
 	recorder := New(prometheus.NewRegistry())
+	recorder.Join("r730xd")
+
+	require.Equal(t, 1, testutil.CollectAndCount(recorder.lastSuccess))
+	assert.Zero(t, testutil.ToFloat64(recorder.lastSuccess.WithLabelValues("r730xd")))
 
 	sample := manualSample()
 	sample.ReadErr = errRead
 	recorder.Record("r730xd", &sample)
 
-	require.Equal(t, 1, testutil.CollectAndCount(recorder.lastSuccess))
 	assert.Zero(t, testutil.ToFloat64(recorder.lastSuccess.WithLabelValues("r730xd")))
 }
 
