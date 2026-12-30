@@ -111,6 +111,42 @@ type Sections struct {
 	Servers bool
 }
 
+// RestorableBy returns what of a snapshot an admin may restore. No restore
+// changes who owns gpsu. Only the owner may restore their own account and
+// preferences. The same holds for their API tokens. An admin could otherwise
+// edit a backup and take over from the owner. The owner's dashboards are
+// restored like any other. They give no access.
+//
+// Parameters:
+//   - actor: the admin who restores.
+//   - owner: gpsu's owner, or "" for none.
+//
+// Returns:
+//   - Snapshot: a copy that holds only what the admin may restore.
+//   - string: the owner when their own part was left out, or "".
+func (s *Snapshot) RestorableBy(actor, owner string) (Snapshot, string) {
+	restorable := *s
+
+	restorable.Settings = without(s.Settings, ownerSetting, func(setting *Setting) string { return setting.Name })
+
+	if owner == "" || actor == owner {
+		return restorable, ""
+	}
+
+	restorable.Users = without(s.Users, owner, func(user *User) string { return user.Subject })
+	restorable.Accounts = without(s.Accounts, owner, func(account *Account) string { return account.Subject })
+	restorable.TOTPFactors = without(s.TOTPFactors, owner, func(factor *TOTPFactor) string { return factor.Subject })
+	restorable.RecoveryCodes = without(s.RecoveryCodes, owner, func(code *RecoveryCode) string { return code.Subject })
+	restorable.Passkeys = without(s.Passkeys, owner, func(passkey *Passkey) string { return passkey.Subject })
+	restorable.PasskeyHandles = without(s.PasskeyHandles, owner,
+		func(handle *PasskeyHandle) string { return handle.Subject })
+	restorable.Preferences = without(s.Preferences, owner,
+		func(preference *Preference) string { return preference.Subject })
+	restorable.Tokens = without(s.Tokens, owner, func(token *Token) string { return token.Subject })
+
+	return restorable, owner
+}
+
 // Snapshot reads a consistent copy of the state a backup keeps.
 //
 // Parameters:
@@ -157,36 +193,42 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 	return snapshot, nil
 }
 
-// Restore applies sections of a snapshot in one transaction. Nothing changes
-// when any part fails. Nothing changes either when the result would leave no
-// enabled admin where there was one. Nor does it when the owner it leaves may
-// not own gpsu.
+// Restore applies sections of a snapshot in one transaction. It leaves out what
+// [Snapshot.RestorableBy] keeps from the admin. Nothing changes when any part
+// fails. Nothing changes either when the result would leave no enabled admin
+// where there was one. Nor does it when the owner restores a state in which
+// they may not own gpsu.
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: the admin who restores.
 //   - snapshot: the state to restore.
 //   - sections: what to restore.
 //
 // Returns:
 //   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
-func (s *Store) Restore(ctx context.Context, snapshot *Snapshot, sections Sections) error {
+func (s *Store) Restore(ctx context.Context, actor string, snapshot *Snapshot, sections Sections) error {
 	return s.inTx(ctx, nil, "restore", func(tx *sql.Tx) error {
-		return s.restoreIn(ctx, tx, snapshot, sections)
+		return s.restoreIn(ctx, tx, actor, snapshot, sections)
 	})
 }
 
 // restoreIn applies sections of a snapshot within a transaction. It holds the
-// users lock so no other change counts admins at the same time.
+// users lock so no other change counts admins or moves ownership at the same
+// time.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - tx: the transaction.
+//   - actor: the admin who restores.
 //   - snapshot: the state to restore.
 //   - sections: what to restore.
 //
 // Returns:
 //   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
-func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections) error {
+func (s *Store) restoreIn(
+	ctx context.Context, tx *sql.Tx, actor string, snapshot *Snapshot, sections Sections,
+) error {
 	err := s.lock(ctx, tx, usersLockKey)
 	if err != nil {
 		return err
@@ -199,7 +241,14 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 		return fmt.Errorf("count admins: %w", err)
 	}
 
-	err = s.restoreSections(ctx, tx, snapshot, sections)
+	owner, err := s.ownerIn(ctx, tx)
+	if err != nil {
+		return err
+	}
+
+	restorable, kept := snapshot.RestorableBy(actor, owner)
+
+	err = s.restoreSections(ctx, tx, &restorable, sections, kept)
 	if err != nil {
 		return err
 	}
@@ -213,12 +262,12 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 		return ErrLastAdmin
 	}
 
-	current, err := s.ownerIn(ctx, tx)
-	if err != nil || current == "" {
-		return err
+	// Another admin's restore left the owner as they were.
+	if owner == "" || kept != "" {
+		return nil
 	}
 
-	return s.checkOwnerIn(ctx, tx, current)
+	return s.checkOwnerIn(ctx, tx, owner)
 }
 
 // restoreSections applies the chosen sections of a snapshot. A section the
@@ -229,10 +278,13 @@ func (s *Store) restoreIn(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, s
 //   - tx: the transaction.
 //   - snapshot: the state to restore.
 //   - sections: what to restore.
+//   - kept: the user whose API tokens stay, or "" for none.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) restoreSections(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections) error {
+func (s *Store) restoreSections(
+	ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections, kept string,
+) error {
 	for _, step := range []struct {
 		apply func(context.Context, *sql.Tx, *Snapshot) error
 		on    bool
@@ -240,7 +292,9 @@ func (s *Store) restoreSections(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 		{s.restoreUsers, sections.Users},
 		{s.restoreSettings, sections.Settings},
 		{s.restoreDashboards, sections.Dashboards},
-		{s.restoreTokens, sections.Tokens},
+		{func(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+			return s.restoreTokens(ctx, tx, snapshot, kept)
+		}, sections.Tokens},
 		{s.restoreCurves, sections.Curves && snapshot.Curves != nil},
 		{s.restoreServers, sections.Servers && snapshot.Inventory != nil},
 	} {
@@ -372,7 +426,8 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 	return nil
 }
 
-// restoreSettings replaces every setting and theme with the snapshot's.
+// restoreSettings replaces every setting and theme with the snapshot's. The
+// setting that holds the owner stays.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -382,15 +437,18 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 // Returns:
 //   - error: a failed statement.
 func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
-	for _, statement := range []string{"DELETE FROM settings", "DELETE FROM themes"} {
-		err := s.exec(ctx, tx, statement)
-		if err != nil {
-			return err
-		}
+	err := s.exec(ctx, tx, "DELETE FROM settings WHERE name <> $1", ownerSetting)
+	if err != nil {
+		return err
+	}
+
+	err = s.exec(ctx, tx, "DELETE FROM themes")
+	if err != nil {
+		return err
 	}
 
 	for _, setting := range snapshot.Settings {
-		err := s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
+		err = s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
 			setting.Name, setting.Value, setting.Updated.UnixMilli(), setting.UpdatedBy)
 		if err != nil {
 			return err
@@ -398,7 +456,7 @@ func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 	}
 
 	for _, theme := range snapshot.Themes {
-		err := s.exec(ctx, tx, `INSERT INTO themes (`+themeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		err = s.exec(ctx, tx, `INSERT INTO themes (`+themeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			theme.ID, theme.Name, theme.Source, theme.Document, theme.Created.UnixMilli(), theme.CreatedBy,
 			theme.Updated.UnixMilli(), theme.UpdatedBy)
 		if err != nil {
@@ -416,11 +474,12 @@ func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 //   - ctx: cancellation.
 //   - tx: the transaction.
 //   - snapshot: the state to restore.
+//   - kept: the user whose tokens stay, or "" for none.
 //
 // Returns:
 //   - error: a failed statement.
-func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
-	err := s.exec(ctx, tx, "DELETE FROM api_tokens")
+func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, kept string) error {
+	err := s.exec(ctx, tx, "DELETE FROM api_tokens WHERE subject <> $1", kept)
 	if err != nil {
 		return err
 	}
@@ -442,8 +501,9 @@ func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 }
 
 // restoreUsers merges the snapshot's users with their local accounts and
-// preferences. A user in the snapshot gets its stored role, state, password,
-// and preferences back. A user added since stays.
+// preferences. A user in the snapshot gets its stored role and state back. Its
+// password and preferences come back too. A user added since stays. Logins and
+// tokens ended since the snapshot stay ended.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -460,7 +520,9 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			ON CONFLICT (subject) DO UPDATE SET name = excluded.name, email = excluded.email,
 				group_role = excluded.group_role, role_override = excluded.role_override,
-				disabled = excluded.disabled, not_before_ms = excluded.not_before_ms`,
+				disabled = excluded.disabled, not_before_ms = CASE
+					WHEN users.not_before_ms > excluded.not_before_ms THEN users.not_before_ms
+					ELSE excluded.not_before_ms END`,
 			user.Subject, user.Name, user.Email, user.GroupRole, user.RoleOverride, user.Disabled,
 			unixMilliOrZero(user.NotBefore), user.Created.UnixMilli(), user.LastSeen.UnixMilli())
 		if err != nil {
@@ -604,9 +666,9 @@ func (s *Store) restorePasskeys(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 
 		err := s.exec(ctx, tx, `INSERT INTO passkeys (`+passkeyColumns+`)
 			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $2)
-			ON CONFLICT (id) DO UPDATE SET subject = excluded.subject, name = excluded.name,
-				key_id = excluded.key_id, sealed_credential = excluded.sealed_credential,
-				created_ms = excluded.created_ms, last_used_ms = excluded.last_used_ms`,
+			ON CONFLICT (id) DO UPDATE SET name = excluded.name, key_id = excluded.key_id,
+				sealed_credential = excluded.sealed_credential, created_ms = excluded.created_ms,
+				last_used_ms = excluded.last_used_ms WHERE passkeys.subject = excluded.subject`,
 			passkey.ID, passkey.Subject, passkey.Name, passkey.KeyID, passkey.SealedCredential,
 			passkey.Created.UnixMilli(), unixMilliOrZero(passkey.LastUsed))
 		if err != nil {
@@ -1019,4 +1081,26 @@ func unixMilliOrZero(at time.Time) int64 {
 	}
 
 	return at.UnixMilli()
+}
+
+// without returns the items whose key differs from one. It doesn't change the
+// slice it is given.
+//
+// Parameters:
+//   - items: the items.
+//   - key: the key to leave out.
+//   - keyOf: returns an item's key.
+//
+// Returns:
+//   - []T: the rest in order.
+func without[T any](items []T, key string, keyOf func(*T) string) []T {
+	kept := make([]T, 0, len(items))
+
+	for i := range items {
+		if keyOf(&items[i]) != key {
+			kept = append(kept, items[i])
+		}
+	}
+
+	return kept
 }

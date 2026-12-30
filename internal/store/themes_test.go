@@ -99,7 +99,7 @@ func TestThemesBackUp(t *testing.T) {
 			require.NoError(t, store.DeleteTheme(t.Context(), "t1"))
 			require.NoError(t, store.CreateTheme(t.Context(), newTheme("t2", "Since", now)))
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Settings: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Settings: true}))
 
 			themes, err := store.Themes(t.Context())
 			require.NoError(t, err)

@@ -183,6 +183,12 @@ templ review(confirm Review, csrf string) {
 						}
 					}
 				}
+				<p class="text-xs text-text-subtle">
+					Restoring never changes who owns gpsu.
+					if confirm.OwnerKept {
+						The owner's account and API tokens stay as they are.
+					}
+				</p>
 				<p class="text-xs text-text-subtle">The audit log is never replaced. Restoring adds one entry.</p>
 				<div class="flex justify-end gap-3">
 					<a href="/settings/backups" class="btn h-11 px-4">Cancel</a>

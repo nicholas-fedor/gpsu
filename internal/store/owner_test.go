@@ -130,7 +130,7 @@ func TestOwnerStaysAdmin(t *testing.T) {
 				}
 			}
 
-			require.ErrorIs(t, store.Restore(t.Context(), &snapshot, Sections{Users: true}), ErrOwner)
+			require.ErrorIs(t, store.Restore(t.Context(), "local:sam", &snapshot, Sections{Users: true}), ErrOwner)
 		})
 	}
 }

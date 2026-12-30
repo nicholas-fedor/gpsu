@@ -50,17 +50,77 @@ func (_m *MockStore) EXPECT() *MockStore_Expecter {
 	return &MockStore_Expecter{mock: &_m.Mock}
 }
 
+// Owner provides a mock function for the type MockStore
+func (_mock *MockStore) Owner(ctx context.Context) (string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Owner")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_Owner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Owner'
+type MockStore_Owner_Call struct {
+	*mock.Call
+}
+
+// Owner is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockStore_Expecter) Owner(ctx any) *MockStore_Owner_Call {
+	return &MockStore_Owner_Call{Call: _e.mock.On("Owner", ctx)}
+}
+
+func (_c *MockStore_Owner_Call) Run(run func(ctx context.Context)) *MockStore_Owner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_Owner_Call) Return(s string, err error) *MockStore_Owner_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockStore_Owner_Call) RunAndReturn(run func(ctx context.Context) (string, error)) *MockStore_Owner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Restore provides a mock function for the type MockStore
-func (_mock *MockStore) Restore(ctx context.Context, snapshot *store.Snapshot, sections store.Sections) error {
-	ret := _mock.Called(ctx, snapshot, sections)
+func (_mock *MockStore) Restore(ctx context.Context, actor string, snapshot *store.Snapshot, sections store.Sections) error {
+	ret := _mock.Called(ctx, actor, snapshot, sections)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Restore")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *store.Snapshot, store.Sections) error); ok {
-		r0 = returnFunc(ctx, snapshot, sections)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *store.Snapshot, store.Sections) error); ok {
+		r0 = returnFunc(ctx, actor, snapshot, sections)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -74,30 +134,36 @@ type MockStore_Restore_Call struct {
 
 // Restore is a helper method to define mock.On call
 //   - ctx context.Context
+//   - actor string
 //   - snapshot *store.Snapshot
 //   - sections store.Sections
-func (_e *MockStore_Expecter) Restore(ctx any, snapshot any, sections any) *MockStore_Restore_Call {
-	return &MockStore_Restore_Call{Call: _e.mock.On("Restore", ctx, snapshot, sections)}
+func (_e *MockStore_Expecter) Restore(ctx any, actor any, snapshot any, sections any) *MockStore_Restore_Call {
+	return &MockStore_Restore_Call{Call: _e.mock.On("Restore", ctx, actor, snapshot, sections)}
 }
 
-func (_c *MockStore_Restore_Call) Run(run func(ctx context.Context, snapshot *store.Snapshot, sections store.Sections)) *MockStore_Restore_Call {
+func (_c *MockStore_Restore_Call) Run(run func(ctx context.Context, actor string, snapshot *store.Snapshot, sections store.Sections)) *MockStore_Restore_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *store.Snapshot
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(*store.Snapshot)
+			arg1 = args[1].(string)
 		}
-		var arg2 store.Sections
+		var arg2 *store.Snapshot
 		if args[2] != nil {
-			arg2 = args[2].(store.Sections)
+			arg2 = args[2].(*store.Snapshot)
+		}
+		var arg3 store.Sections
+		if args[3] != nil {
+			arg3 = args[3].(store.Sections)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -108,7 +174,7 @@ func (_c *MockStore_Restore_Call) Return(err error) *MockStore_Restore_Call {
 	return _c
 }
 
-func (_c *MockStore_Restore_Call) RunAndReturn(run func(ctx context.Context, snapshot *store.Snapshot, sections store.Sections) error) *MockStore_Restore_Call {
+func (_c *MockStore_Restore_Call) RunAndReturn(run func(ctx context.Context, actor string, snapshot *store.Snapshot, sections store.Sections) error) *MockStore_Restore_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -121,6 +121,9 @@ type Review struct {
 	// ServerChanges name each server the restore would change.
 	ServerChanges []string
 
+	// OwnerKept says that the owner's account and API tokens stay as they are.
+	OwnerKept bool
+
 	// LocksOut warns that the admin restoring would lose admin.
 	LocksOut bool
 

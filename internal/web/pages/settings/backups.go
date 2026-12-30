@@ -345,7 +345,7 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.", nil)
 	case errors.Is(err, store.ErrOwner):
 		return s.drawBackups(c, fiber.StatusConflict, "",
-			"Not restored. The backup's owner isn't an enabled admin with a password set here.", nil)
+			"Not restored. You own gpsu, but in this backup you aren't an enabled admin with a local password.", nil)
 	case errors.Is(err, backup.ErrNewerSchema):
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
 			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
@@ -402,7 +402,7 @@ func (s *Page) review(c fiber.Ctx, id string) (*settingsUI.Review, error) {
 		Tokens: util.Counted(preview.Tokens, "token") + ". " + gone(preview.TokensGone, "token",
 			"stops working", "stop working"),
 		Curves: "", Servers: "", Changes: preview.Users.Changes, CurveChanges: nil, ServerChanges: nil,
-		LocksOut: preview.Users.LocksOut, CurvesChosen: false, ServersChosen: false,
+		OwnerKept: preview.OwnerKept, LocksOut: preview.Users.LocksOut, CurvesChosen: false, ServersChosen: false,
 	}
 
 	if curves := preview.Curves; curves != nil {

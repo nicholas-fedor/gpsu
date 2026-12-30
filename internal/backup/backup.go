@@ -24,16 +24,28 @@ import (
 
 // Store reads and restores the state a backup holds.
 type Store interface {
-	// Restore applies sections of a snapshot in one transaction.
+	// Owner returns the subject of the user who owns gpsu.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//
+	// Returns:
+	//   - string: the owner's subject, or "" for none.
+	//   - error: a failed query.
+	Owner(ctx context.Context) (string, error)
+
+	// Restore applies sections of a snapshot in one transaction. It leaves out
+	// what the admin may not restore.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - actor: the admin who restores.
 	//   - snapshot: the state to restore.
 	//   - sections: what to restore.
 	//
 	// Returns:
-	//   - error: [store.ErrLastAdmin], or a failed statement.
-	Restore(ctx context.Context, snapshot *store.Snapshot, sections store.Sections) error
+	//   - error: [store.ErrLastAdmin], [store.ErrOwner], or a failed statement.
+	Restore(ctx context.Context, actor string, snapshot *store.Snapshot, sections store.Sections) error
 
 	// Schema returns the schema version the store migrated to.
 	//
@@ -368,8 +380,8 @@ func (s *Service) Raw(id string) ([]byte, error) {
 //
 // Returns:
 //   - Backup: the backup of the state replaced.
-//   - error: [ErrNewerSchema], [store.ErrLastAdmin], or a failure to back up
-//     or restore.
+//   - error: [ErrNewerSchema], [store.ErrLastAdmin], [store.ErrOwner], or a
+//     failure to back up or restore.
 func (s *Service) Restore(ctx context.Context, actor string, file *File, sections store.Sections) (Backup, error) {
 	if file.header.Schema > s.cfg.Store.Schema() {
 		return Backup{}, fmt.Errorf("%w: schema %d, this gpsu knows %d", ErrNewerSchema, file.header.Schema,
@@ -381,7 +393,7 @@ func (s *Service) Restore(ctx context.Context, actor string, file *File, section
 		return Backup{}, err
 	}
 
-	err = s.cfg.Store.Restore(ctx, &file.snapshot, sections)
+	err = s.cfg.Store.Restore(ctx, actor, &file.snapshot, sections)
 	if err != nil {
 		return Backup{}, fmt.Errorf("backup: restore: %w", err)
 	}

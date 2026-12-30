@@ -4,12 +4,15 @@
 package backup
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/backup/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
@@ -45,6 +48,48 @@ func TestPreview(t *testing.T) {
 	assert.Equal(t, 1, preview.TokensGone)
 	assert.Zero(t, preview.DashboardsGone)
 	assert.Equal(t, &CurveChanges{Changes: nil, Revisions: 0, Gone: 0, Fresh: true}, preview.Curves)
+}
+
+// TestPreviewKeepsOwner covers a preview for an admin who doesn't own gpsu. It
+// says the owner's part stays and leaves it out. For the owner, it covers their
+// part too. A failed read of the owner is an error.
+func TestPreviewKeepsOwner(t *testing.T) {
+	t.Parallel()
+
+	now := store.Snapshot{
+		Users:    []store.User{{Subject: "nick", Name: "Nick", GroupRole: "admin"}},
+		Settings: []store.Setting{{Name: "owner", Value: `{"subject":"nick"}`}},
+		Tokens:   []store.Token{{ID: "t1", Subject: "nick"}},
+	}
+	file := &File{snapshot: store.Snapshot{
+		Users:    []store.User{{Subject: "nick", Name: "Nick", GroupRole: "viewer"}},
+		Settings: []store.Setting{{Name: "owner", Value: `{"subject":"sam"}`}},
+	}}
+
+	database := mocks.NewMockStore(t)
+	database.EXPECT().Snapshot(mock.Anything).Return(now, nil)
+	database.EXPECT().Owner(mock.Anything).Return("nick", nil).Twice()
+	database.EXPECT().Owner(mock.Anything).Return("", errors.New("database gone")).Once()
+
+	service := New(Config{Store: database})
+
+	preview, err := service.Preview(t.Context(), "sam", file)
+	require.NoError(t, err)
+	assert.True(t, preview.OwnerKept)
+	assert.Empty(t, preview.Users.Changes)
+	assert.Zero(t, preview.Users.Count)
+	assert.Empty(t, preview.Settings)
+	assert.Zero(t, preview.TokensGone)
+
+	preview, err = service.Preview(t.Context(), "nick", file)
+	require.NoError(t, err)
+	assert.False(t, preview.OwnerKept)
+	assert.True(t, preview.Users.LocksOut)
+	assert.Empty(t, preview.Settings, "ownership never changes")
+	assert.Equal(t, 1, preview.TokensGone)
+
+	_, err = service.Preview(t.Context(), "nick", file)
+	require.Error(t, err)
 }
 
 // TestCurvesPreview covers what restoring the curves would change. A

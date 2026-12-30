@@ -42,6 +42,10 @@ type Preview struct {
 
 	// Tokens counts the backup's API tokens.
 	Tokens int
+
+	// OwnerKept reports that the owner's account and API tokens stay as they
+	// are, because someone else restores. The other fields leave them out.
+	OwnerKept bool
 }
 
 // CurveChanges are what restoring the curves would change.
@@ -89,7 +93,8 @@ type UserChanges struct {
 	LocksOut bool
 }
 
-// Preview compares a backup with the current state.
+// Preview compares a backup with the current state. It covers only what the
+// admin may restore.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -105,7 +110,14 @@ func (s *Service) Preview(ctx context.Context, actor string, file *File) (Previe
 		return Preview{}, fmt.Errorf("backup: preview: %w", err)
 	}
 
-	restored := &file.snapshot
+	owner, err := s.cfg.Store.Owner(ctx)
+	if err != nil {
+		return Preview{}, fmt.Errorf("backup: preview: %w", err)
+	}
+
+	current, _ = current.RestorableBy(actor, owner)
+
+	restored, kept := file.snapshot.RestorableBy(actor, owner)
 
 	dashboardID := func(dashboard store.Dashboard) string { return dashboard.ID }
 	tokenID := func(token store.Token) string { return token.ID }
@@ -117,8 +129,9 @@ func (s *Service) Preview(ctx context.Context, actor string, file *File) (Previe
 		DashboardsGone: countMissing(current.Dashboards, restored.Dashboards, dashboardID),
 		TokensGone:     countMissing(current.Tokens, restored.Tokens, tokenID),
 		Dashboards:     len(restored.Dashboards), Tokens: len(restored.Tokens),
-		Curves:  curvesPreview(current.Curves, restored.Curves),
-		Servers: serversPreview(current.Inventory, restored.Inventory),
+		OwnerKept: kept != "",
+		Curves:    curvesPreview(current.Curves, restored.Curves),
+		Servers:   serversPreview(current.Inventory, restored.Inventory),
 	}, nil
 }
 

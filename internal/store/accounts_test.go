@@ -212,7 +212,7 @@ func TestAccountsBackUp(t *testing.T) {
 			assert.Equal(t, testHash, snapshot.Accounts[0].PasswordHash)
 
 			require.NoError(t, store.ChangePassword(t.Context(), "local:riley", "changed", now, ""))
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{
 				Users: true, Settings: false, Dashboards: false, Tokens: false, Curves: false,
 			}))
 
