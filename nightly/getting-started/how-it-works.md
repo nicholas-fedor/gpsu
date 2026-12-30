@@ -78,6 +78,7 @@ After a handoff or a run at the maximum speed, the curve takes over again once b
 | gpsu reads the password again at every login | A rotated password needs no restart. |
 | gpsu falls back to the last password the iDRAC accepted | The fans stay under gpsu's control after a session ends. gpsu must always be able to log in again to hand them off. |
 | gpsu falls back to the last address where it logged in | The iDRAC's name can stop resolving during a DNS outage. gpsu still needs to reach it to hand off the fans. |
+| gpsu waits when another client reads the sensor list at the same time | Each reader makes the iDRAC cancel the other's read. The waits let one of them finish. They add up to 10 seconds at most. |
 
 > [!NOTE]
 > gpsu never logs passwords, keys, or other login secrets. For each IPMI exchange it logs only the command, completion code, length, and timing.
