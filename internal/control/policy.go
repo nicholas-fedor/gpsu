@@ -90,6 +90,10 @@ type Decision struct {
 	// Reason explains a handoff. It is empty when the policy set a speed.
 	Reason Reason
 
+	// limited are all temperatures read that have a limit. It is set when
+	// [Reason.Hot] is true. More than one can be at its limit.
+	limited []limitedTemp
+
 	// ControlTemp is the control temperature when the CPUs were read.
 	ControlTemp float64
 
@@ -110,6 +114,18 @@ type Decision struct {
 
 // Reason explains a handoff to the iDRAC or a maximum speed.
 type Reason string
+
+// limitedTemp is a temperature that has a limit.
+type limitedTemp struct {
+	// reason is the handoff reason at the limit.
+	reason Reason
+
+	// temp is the temperature.
+	temp float64
+
+	// limit is its limit.
+	limit float64
+}
 
 // CPU aggregates.
 const (
@@ -149,24 +165,25 @@ const (
 func (p Policy) Decide(readings Readings) Decision {
 	control := p.controlTemp(readings)
 
-	reason, temp, limit := p.checkLimits(readings, control)
-	if reason != "" {
-		return Decision{Reason: reason, ControlTemp: control, Temp: temp, Limit: limit, Percent: 0, Handoff: true}
+	if reason := p.missing(readings); reason != "" {
+		return Decision{
+			Reason: reason, ControlTemp: control, Temp: 0, Limit: 0, Percent: 0, Handoff: true, limited: nil,
+		}
+	}
+
+	limited := p.limited(readings, control)
+
+	if first := slices.IndexFunc(limited, limitedTemp.atLimit); first >= 0 {
+		return Decision{
+			Reason: limited[first].reason, ControlTemp: control, Temp: limited[first].temp,
+			Limit: limited[first].limit, Percent: 0, Handoff: true, limited: limited,
+		}
 	}
 
 	return Decision{
 		Reason: "", ControlTemp: control, Temp: 0, Limit: 0, Percent: p.Curve.Percent(control), Handoff: false,
+		limited: nil,
 	}
-}
-
-// Excess returns how far past its limit the temperature that set the reason
-// is.
-//
-// Returns:
-//   - float64: the degrees past the limit, or zero for a reason that isn't
-//     hot.
-func (d Decision) Excess() float64 {
-	return d.Temp - d.Limit
 }
 
 // Hot reports whether the reason is a temperature at its limit.
@@ -245,33 +262,31 @@ func (p Policy) Validate() error {
 	}
 }
 
-// checkLimits finds a missing reading or a temperature at its limit.
+// about returns the decision with another temperature at its limit as the
+// reason.
 //
 // Parameters:
-//   - readings: the sample.
-//   - control: the control temperature.
+//   - reason: the reason that names the temperature.
 //
 // Returns:
-//   - reason: why the policy can't set a speed, or "" when it can.
-//   - temp: the temperature at its limit, or zero for none.
-//   - limit: the limit it reached, or zero for none.
-//
-//nolint:nonamedreturns // Same-type returns need names.
-func (p Policy) checkLimits(readings Readings, control float64) (reason Reason, temp, limit float64) {
-	switch {
-	case len(readings.CPUs) == 0:
-		return ReasonNoCPU, 0, 0
-	case p.RequireInlet && !readings.HasInlet:
-		return ReasonNoInlet, 0, 0
-	case atLimit(readings.HasInlet, readings.Inlet, p.HandoffInlet):
-		return ReasonInlet, readings.Inlet, p.HandoffInlet
-	case atLimit(readings.HasExhaust, readings.Exhaust, p.HandoffExhaust):
-		return ReasonExhaust, readings.Exhaust, p.HandoffExhaust
-	case control >= p.HandoffControlTemp:
-		return ReasonControlTemp, control, p.HandoffControlTemp
-	default:
-		return "", 0, 0
+//   - Decision: the decision about that temperature. It is unchanged when the
+//     temperature isn't at its limit.
+func (d Decision) about(reason Reason) Decision {
+	for _, temp := range d.limited {
+		if temp.reason == reason && temp.atLimit() {
+			d.Reason, d.Temp, d.Limit = temp.reason, temp.temp, temp.limit
+		}
 	}
+
+	return d
+}
+
+// atLimit reports whether the temperature is at or above its limit.
+//
+// Returns:
+//   - bool: true at the limit.
+func (t limitedTemp) atLimit() bool {
+	return t.temp >= t.limit
 }
 
 // controlTemp combines the CPU temperatures and adds the inlet's offset.
@@ -325,16 +340,50 @@ func (p Policy) cpuTemp(cpus []float64) float64 {
 	return average
 }
 
-// atLimit reports a valid reading at or above a limit. A zero limit never
-// triggers.
+// limited lists the temperatures read that have a limit. The first one at its
+// limit gives a decision its reason.
 //
 // Parameters:
-//   - valid: whether the reading is valid.
-//   - reading: the reading.
-//   - limit: the limit, or zero for none.
+//   - readings: the sample.
+//   - control: the control temperature. It counts only when a CPU was read.
 //
 // Returns:
-//   - bool: true when the reading reaches the limit.
-func atLimit(valid bool, reading, limit float64) bool {
-	return valid && limit > 0 && reading >= limit
+//   - []limitedTemp: the inlet, the exhaust, and the control temperature in
+//     that order. One without a reading or a limit is left out.
+func (p Policy) limited(readings Readings, control float64) []limitedTemp {
+	const temps = 3
+
+	limited := make([]limitedTemp, 0, temps)
+
+	if readings.HasInlet && p.HandoffInlet > 0 {
+		limited = append(limited, limitedTemp{reason: ReasonInlet, temp: readings.Inlet, limit: p.HandoffInlet})
+	}
+
+	if readings.HasExhaust && p.HandoffExhaust > 0 {
+		limited = append(limited, limitedTemp{reason: ReasonExhaust, temp: readings.Exhaust, limit: p.HandoffExhaust})
+	}
+
+	if len(readings.CPUs) > 0 {
+		limited = append(limited, limitedTemp{reason: ReasonControlTemp, temp: control, limit: p.HandoffControlTemp})
+	}
+
+	return limited
+}
+
+// missing finds a reading the policy can't do without.
+//
+// Parameters:
+//   - readings: the sample.
+//
+// Returns:
+//   - Reason: the missing reading, or "" for none.
+func (p Policy) missing(readings Readings) Reason {
+	switch {
+	case len(readings.CPUs) == 0:
+		return ReasonNoCPU
+	case p.RequireInlet && !readings.HasInlet:
+		return ReasonNoInlet
+	default:
+		return ""
+	}
 }

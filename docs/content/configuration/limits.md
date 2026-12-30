@@ -15,7 +15,7 @@ Hard limits bound every fan speed gpsu sets. Admins set them in each server's se
 | `maxFallPerMinute` | `--max-fall-per-minute` | `30` | The most the fan speed may drop in one minute, in percentage points. Rises are never limited. |
 | `reassertEvery` | `--reassert-every` | `1m` | How often gpsu sends the current fan speed again, even when it hasn't changed |
 | `handoffHold` | `--handoff-hold` | `2m` | The shortest time the fans stay at the maximum, or in iDRAC auto, after a temperature limit |
-| `handoffAfter` | `--handoff-after` | `1m` | How long the fans run at a `maxPercent` below 100 before gpsu hands off to the iDRAC if the temperature keeps rising. `0s` hands off at once. |
+| `handoffAfter` | `--handoff-after` | `1m` | How long the fans run at a `maxPercent` below 100 before gpsu hands off to the iDRAC if a temperature at its limit keeps rising. `0s` hands off at once. |
 | `returnMargin` | `--return-margin` | `3` | How far below its limit, in °C, the temperature must fall before the curve takes over again |
 
 Each limit has its own flag. `default` returns a limit to its default value:
@@ -35,9 +35,14 @@ Each server's template sets temperature limits for the control temperature, the 
 
 gpsu runs the fans at `maxPercent` at once. They stay there for at least `handoffHold`.
 
-### gpsu hands off to the iDRAC if the temperature keeps rising
+### gpsu hands off to the iDRAC if a temperature keeps rising
 
-This happens only when `maxPercent` is below 100. If the temperature keeps rising after `handoffAfter` at the maximum, gpsu hands off the fans to the iDRAC.
+This happens only when `maxPercent` is below 100. gpsu waits for `handoffAfter` at the maximum. It then hands off the fans to the iDRAC once both of these are true for any one temperature:
+
+- It is at or past its own limit.
+- It is hotter than when the maximum began.
+
+A steady inlet at its limit therefore doesn't hide a CPU that keeps rising. If the iDRAC doesn't take the fans, gpsu tries again at the next reading.
 
 ### The curve takes over again
 

@@ -365,10 +365,10 @@ func TestWatchHandoffFailsHot(t *testing.T) {
 }
 
 // TestWatchLostAnswer covers a handoff the BMC carries out without answering
-// while a CPU keeps getting hotter. It uses the real controller. The governor
-// then asks for the maximum again. That speed is the last one confirmed, but
-// the iDRAC has the fans. The fans still count as stuck. The command goes out
-// at once.
+// while a CPU keeps getting hotter. It uses the real controller. The CPU then
+// cools to where the maximum began, so the governor asks for the maximum
+// again. That speed is the last one confirmed, but the iDRAC has the fans. The
+// fans still count as stuck. The command goes out at once.
 func TestWatchLostAnswer(t *testing.T) {
 	t.Parallel()
 
@@ -399,6 +399,7 @@ func TestWatchLostAnswer(t *testing.T) {
 
 		bmc.mute = false
 
+		heat(85)
 		tick(t.Context(), controller, 1)
 		assert.True(t, bmc.Fans().Manual, "the maximum is sent at once")
 		assert.EqualValues(t, 80, bmc.Fans().Speed)

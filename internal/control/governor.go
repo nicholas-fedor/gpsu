@@ -27,10 +27,9 @@ type Limits struct {
 
 	// HandoffAfter is how long the fans run at their maximum past a
 	// temperature's limit before gpsu hands control to the iDRAC. It hands
-	// off then only when the temperature is further past its limit than
-	// when the maximum began. Zero hands off at once. With MaxPercent at 100
-	// gpsu never hands off for temperature. The iDRAC cannot run the fans
-	// faster.
+	// off then only when a temperature at its limit is hotter than when the
+	// maximum began. Zero hands off at once. With MaxPercent at 100 gpsu
+	// never hands off for temperature. The iDRAC cannot run the fans faster.
 	HandoffAfter time.Duration `json:"handoffAfter" yaml:"handoffAfter"`
 
 	// MinPercent is the lowest fan speed gpsu sets.
@@ -64,6 +63,11 @@ type Governor struct {
 	// its limit. It is zero when they are not held there.
 	hotSince time.Time
 
+	// hotFrom holds each temperature that has a limit as it was when the fans
+	// went to their maximum. One without a reading then is added at its first
+	// reading. The key is the temperature's handoff reason.
+	hotFrom map[Reason]float64
+
 	// reason is why control is with the iDRAC.
 	reason Reason
 
@@ -75,10 +79,6 @@ type Governor struct {
 
 	// handoffTemp is the policy's handoff control temperature.
 	handoffTemp float64
-
-	// hotExcess is how far past its limit the temperature was when the fans
-	// went to their maximum.
-	hotExcess float64
 
 	// level is the last manual speed decided before rounding. Falls are
 	// limited from it.
@@ -175,7 +175,7 @@ func NewGovernor(limits Limits, handoffTemp float64) *Governor {
 		reason:      "",
 		limits:      limits,
 		handoffTemp: handoffTemp,
-		hotExcess:   0,
+		hotFrom:     nil,
 		percent:     0,
 		level:       0,
 		mode:        ModeUnknown,
@@ -200,8 +200,9 @@ func (g *Governor) Failed(command Command) {
 //
 // A temperature at its limit runs the fans at MaxPercent at once. They stay
 // there at least for HandoffHold. Below a MaxPercent of 100, control goes to
-// the iDRAC after HandoffAfter at the maximum if the temperature is further
-// past its limit by then. Any other handoff takes effect at once and holds for HandoffHold.
+// the iDRAC after HandoffAfter at the maximum once any temperature at its limit
+// is hotter than when the maximum began. The command's reason then names that
+// temperature. Any other handoff takes effect at once and holds for HandoffHold.
 // After either hold, the curve takes over again only when the control
 // temperature is at least ReturnMargin below the handoff temperature. A
 // manual speed is kept within MinPercent and MaxPercent. It rises at once. It
@@ -272,17 +273,21 @@ func (g *Governor) Percent() uint8 {
 //   - Command: the handoff.
 func (g *Governor) ReadFailed(now time.Time) Command {
 	return g.Govern(Decision{
-		Reason: ReasonReadFailed, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+		Reason: ReasonReadFailed, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true, limited: nil,
 	}, now)
 }
 
 // Sent records that a command reached the BMC. The command is not resent
-// until it is due.
+// until it is due. A handoff starts its hold and ends the time at the maximum.
 //
 // Parameters:
 //   - command: the command that was sent.
 //   - now: when it was sent.
 func (g *Governor) Sent(command Command, now time.Time) {
+	if command.Mode == ModeAuto && g.mode != ModeAuto {
+		g.handoffAt, g.hotSince = now, time.Time{}
+	}
+
 	g.mode = command.Mode
 	g.percent = command.Percent
 	g.sentAt = now
@@ -341,33 +346,41 @@ func (g *Governor) command(mode Mode, percent float64, now time.Time) Command {
 	return Command{Reason: g.reason, Mode: mode, Percent: rounded, Send: due}
 }
 
-// escalates reports whether the fans held at their maximum for a hot
-// decision should go to the iDRAC.
+// escalation finds why the fans held at their maximum should go to the iDRAC.
 //
 // Parameters:
 //   - decision: a decision with a hot reason.
 //   - now: the current time.
 //
 // Returns:
-//   - bool: false when MaxPercent is 100. Otherwise true when HandoffAfter is
-//     zero. Otherwise true when the fans have run at the maximum for
-//     HandoffAfter and the temperature is further past its limit than when
-//     they began.
-func (g *Governor) escalates(decision Decision, now time.Time) bool {
+//   - Reason: the temperature to hand off for, or "" to stay at the maximum.
+//     It is always "" with a MaxPercent of 100. With a HandoffAfter of zero it
+//     is the decision's own. Otherwise it is one at its limit that is hotter
+//     than when the maximum began, once HandoffAfter has passed.
+func (g *Governor) escalation(decision Decision, now time.Time) Reason {
 	switch {
 	case g.limits.MaxPercent >= maxPercent:
-		return false
+		return ""
 	case g.limits.HandoffAfter == 0:
-		return true
+		return decision.Reason
+	case now.Sub(g.hotSince) < g.limits.HandoffAfter:
+		return ""
 	default:
 	}
 
-	return !g.hotSince.IsZero() && now.Sub(g.hotSince) >= g.limits.HandoffAfter && decision.Excess() > g.hotExcess
+	for _, temp := range decision.limited {
+		if temp.atLimit() && temp.temp > g.hotFrom[temp.reason] {
+			return temp.reason
+		}
+	}
+
+	return ""
 }
 
 // handOff returns the command for a decision the policy could not set a
 // speed for. A temperature at its limit runs the fans at their maximum until
-// it escalates. Control with the iDRAC stays there.
+// one escalates. Control with the iDRAC stays there. The reason for a handoff
+// then stays as long as its temperature is at its limit.
 //
 // Parameters:
 //   - decision: a decision with a handoff.
@@ -376,21 +389,26 @@ func (g *Governor) escalates(decision Decision, now time.Time) bool {
 // Returns:
 //   - Command: the maximum speed or the handoff.
 func (g *Governor) handOff(decision Decision, now time.Time) Command {
-	g.reason = decision.Reason
+	reason := decision.about(g.reason).Reason
 
-	if decision.Reason.Hot() && g.mode != ModeAuto && !g.escalates(decision, now) {
-		if g.hotSince.IsZero() {
-			g.hotSince, g.hotExcess = now, decision.Excess()
+	switch {
+	case !decision.Reason.Hot():
+		// The handoff can fail to send. The fans then aren't held at their
+		// maximum for a temperature that may be fine by the next reading.
+		g.hotSince = time.Time{}
+	case g.mode != ModeAuto:
+		g.trackHot(decision, now)
+
+		reason = g.escalation(decision, now)
+		if reason == "" {
+			g.reason = decision.Reason
+
+			return g.command(ModeManual, g.limits.MaxPercent, now)
 		}
-
-		return g.command(ModeManual, g.limits.MaxPercent, now)
+	default:
 	}
 
-	if g.mode != ModeAuto {
-		g.handoffAt = now
-	}
-
-	g.hotSince = time.Time{}
+	g.reason = reason
 
 	return g.command(ModeAuto, 0, now)
 }
@@ -426,4 +444,22 @@ func (g *Governor) holdAuto(now time.Time) Command {
 func (g *Governor) mayReturn(since time.Time, decision Decision, now time.Time) bool {
 	return now.Sub(since) >= g.limits.HandoffHold &&
 		decision.ControlTemp <= g.handoffTemp-g.limits.ReturnMargin
+}
+
+// trackHot starts the time at the maximum speed when it hasn't begun. It keeps
+// the first reading of each temperature to compare later ones with.
+//
+// Parameters:
+//   - decision: a decision with a hot reason.
+//   - now: the current time.
+func (g *Governor) trackHot(decision Decision, now time.Time) {
+	if g.hotSince.IsZero() {
+		g.hotSince, g.hotFrom = now, make(map[Reason]float64, len(decision.limited))
+	}
+
+	for _, temp := range decision.limited {
+		if _, known := g.hotFrom[temp.reason]; !known {
+			g.hotFrom[temp.reason] = temp.temp
+		}
+	}
 }

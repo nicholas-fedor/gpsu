@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/curve"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
@@ -131,7 +132,10 @@ func TestGovernHandoff(t *testing.T) {
 // Returns:
 //   - Decision: the decision.
 func hot(temp float64) Decision {
-	return Decision{Reason: ReasonControlTemp, ControlTemp: temp, Temp: temp, Limit: 75, Percent: 0, Handoff: true}
+	return Decision{
+		Reason: ReasonControlTemp, ControlTemp: temp, Temp: temp, Limit: 75, Percent: 0, Handoff: true,
+		limited: []limitedTemp{{reason: ReasonControlTemp, temp: temp, limit: 75}},
+	}
 }
 
 // TestGovernAfterOverride covers why the iDRAC keeps the fans once an override
@@ -212,6 +216,86 @@ func TestGovernMaximumHandsOff(t *testing.T) {
 		"the iDRAC keeps the fans")
 	assert.Equal(t, Command{Mode: ModeManual, Percent: 30, Send: true}, govern(governor, speed(30, 72), 180),
 		"after the hold and below the margin, the curve")
+}
+
+// TestGovernMaximumAnyRises covers several temperatures with limits while the
+// fans run at their maximum. After a minute there, any that is at its limit
+// and hotter than when the maximum began hands off. The command names it.
+func TestGovernMaximumAnyRises(t *testing.T) {
+	t.Parallel()
+
+	policy := Policy{
+		Aggregate: AggregateMax, Curve: curve.Curve{{Temp: 40, Percent: 10}, {Temp: 70, Percent: 80}},
+		HandoffControlTemp: 75, HandoffInlet: 35, HandoffExhaust: 60,
+	}
+	readings := func(cpu, inlet, exhaust float64) Readings {
+		return Readings{
+			CPUs: []float64{cpu}, Inlet: inlet, HasInlet: inlet > 0, Exhaust: exhaust, HasExhaust: exhaust > 0,
+		}
+	}
+
+	tests := map[string]struct {
+		// began, later, and last are the readings at 0, 60, and 70 seconds.
+		began, later, last Readings
+
+		// handoffLater and handoffLast are the reasons for a handoff then, or
+		// "" while the fans stay at their maximum.
+		handoffLater, handoffLast Reason
+	}{
+		"none rises": {
+			began: readings(78, 36, 50), later: readings(78, 36, 50), last: readings(77, 35, 50),
+			handoffLater: "", handoffLast: "",
+		},
+		"the CPU rises behind a steady inlet": {
+			began: readings(76, 36, 50), later: readings(80, 36, 50), last: readings(80, 36, 50),
+			handoffLater: ReasonControlTemp, handoffLast: ReasonControlTemp,
+		},
+		"the CPU rises to its limit behind a steady inlet": {
+			began: readings(60, 36, 50), later: readings(74, 36, 50), last: readings(75, 36, 50),
+			handoffLater: "", handoffLast: ReasonControlTemp,
+		},
+		"the inlet rises while the CPU cools": {
+			began: readings(85, 34, 50), later: readings(76, 36, 50), last: readings(76, 36, 50),
+			handoffLater: ReasonInlet, handoffLast: ReasonInlet,
+		},
+		"the exhaust first reads later and then rises": {
+			began: readings(60, 36, 0), later: readings(60, 36, 62), last: readings(60, 36, 63),
+			handoffLater: "", handoffLast: ReasonExhaust,
+		},
+		"the CPU cools once the iDRAC has the fans": {
+			began: readings(76, 36, 50), later: readings(80, 36, 50), last: readings(70, 36, 50),
+			handoffLater: ReasonControlTemp, handoffLast: ReasonInlet,
+		},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			limits := testLimits
+			limits.HandoffAfter = time.Minute
+
+			governor := NewGovernor(limits, policy.HandoffControlTemp)
+			assert.Equal(t, ModeManual, govern(governor, policy.Decide(test.began), 0).Mode)
+
+			for _, step := range []struct {
+				readings Readings
+				handoff  Reason
+				at       int
+			}{{test.later, test.handoffLater, 60}, {test.last, test.handoffLast, 70}} {
+				command := govern(governor, policy.Decide(step.readings), step.at)
+
+				if step.handoff == "" {
+					assert.Equal(t, ModeManual, command.Mode, "at %d s", step.at)
+
+					continue
+				}
+
+				assert.Equal(t, ModeAuto, command.Mode, "at %d s", step.at)
+				assert.Equal(t, step.handoff, command.Reason, "at %d s", step.at)
+			}
+		})
+	}
 }
 
 // TestGovernMaximumAtFull covers a temperature that keeps rising with the

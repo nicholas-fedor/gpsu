@@ -3,7 +3,10 @@
 
 package control
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // cpuGap keeps the last fan speed through a short gap in CPU readings. An
 // iDRAC sometimes reports its CPU temperatures unavailable for a few
@@ -90,9 +93,7 @@ func (g *cpuGap) bridges(policy *Policy, readings Readings, now time.Time, decis
 		return false
 	case policy.RequireInlet && !readings.HasInlet:
 		return false
-	case atLimit(readings.HasInlet, readings.Inlet, policy.HandoffInlet):
-		return false
 	default:
-		return !atLimit(readings.HasExhaust, readings.Exhaust, policy.HandoffExhaust)
+		return !slices.ContainsFunc(policy.limited(readings, g.last.ControlTemp), limitedTemp.atLimit)
 	}
 }
