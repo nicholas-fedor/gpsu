@@ -12,9 +12,11 @@ import (
 	"net/url"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/sse"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -38,10 +40,44 @@ import (
 	widgetsMocks "github.com/nicholas-fedor/gpsu/internal/web/pages/widgets/mocks"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	fleetUI "github.com/nicholas-fedor/gpsu/internal/web/ui/fleet"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
 
 // errDown is a database that cannot be read.
 var errDown = errors.New("database down")
+
+// fakeFeed is an event stream that keeps what it is sent.
+type fakeFeed struct {
+	// done closes when the browser leaves.
+	done chan struct{}
+
+	// err is the failure to send an event.
+	err error
+
+	// events are the events sent.
+	events []sse.Event
+}
+
+// Event keeps an event.
+//
+// Parameters:
+//   - event: the event.
+//
+// Returns:
+//   - error: the feed's failure.
+func (f *fakeFeed) Event(event sse.Event) error {
+	f.events = append(f.events, event)
+
+	return f.err
+}
+
+// Done returns the feed's end.
+//
+// Returns:
+//   - <-chan struct{}: closed when the browser leaves.
+func (f *fakeFeed) Done() <-chan struct{} {
+	return f.done
+}
 
 // controlWidget returns a widget that shows who controls a server's fans.
 // It needs no readings.
@@ -570,4 +606,86 @@ func TestLiveStreamOutdated(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestNext covers a stream between samples. It sends a named event at each beat
+// until a sample comes or the browser leaves.
+func TestNext(t *testing.T) {
+	t.Parallel()
+
+	page := &fakeFeed{done: make(chan struct{}), err: nil, events: nil}
+	samples, beats := make(chan live.Sample), make(chan time.Time)
+
+	go func() {
+		beats <- time.Now()
+
+		beats <- time.Now()
+
+		samples <- live.Sample{Server: "r730xd"}
+
+		close(page.done)
+	}()
+
+	sample, more, err := next(page, samples, beats)
+	require.NoError(t, err)
+	assert.True(t, more)
+	assert.Equal(t, "r730xd", sample.Server)
+	assert.Equal(t, []sse.Event{{Name: "heartbeat", Data: ""}, {Name: "heartbeat", Data: ""}}, page.events)
+
+	_, more, err = next(page, samples, beats)
+	require.NoError(t, err)
+	assert.False(t, more, "the browser left")
+}
+
+// TestNextFails covers a heartbeat that can't be sent. The stream ends.
+func TestNextFails(t *testing.T) {
+	t.Parallel()
+
+	beats := make(chan time.Time, 1)
+	beats <- time.Now()
+
+	_, more, err := next(&fakeFeed{done: nil, err: errDown, events: nil}, nil, beats)
+	require.ErrorIs(t, err, errDown)
+	assert.False(t, more)
+}
+
+// TestReload covers a page that takes long to load again. Its stream stays open.
+// It sends a heartbeat every 15 seconds, even while samples come more often. A
+// page that counted the stream as lost would connect again and get a second
+// reload.
+func TestReload(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		page := &fakeFeed{done: make(chan struct{}), err: nil, events: nil}
+		samples := make(chan live.Sample)
+
+		go func() {
+			for range 10 {
+				time.Sleep(5 * time.Second)
+
+				samples <- live.Sample{Server: "r730xd"}
+			}
+
+			close(page.done)
+		}()
+
+		require.NoError(t, reload(page, samples))
+		require.Len(t, page.events, 4)
+		assert.Equal(t, layout.LiveReload, page.events[0].Data)
+		assert.Equal(t, "heartbeat", page.events[3].Name)
+		assert.Less(t, 2*heartbeat, layout.FeedTimeout)
+	})
+}
+
+// TestLiveStreamClosing covers a page that connects while gpsu stops. It gets an
+// error, so it waits longer before each new try.
+func TestLiveStreamClosing(t *testing.T) {
+	t.Parallel()
+
+	h := pagetest.New(t, auth.RoleViewer)
+	newStream(t, h, nil).Register(h.Router())
+	h.Hub.Close()
+
+	assert.Equal(t, http.StatusServiceUnavailable, h.Get(t, "/live").Status)
 }

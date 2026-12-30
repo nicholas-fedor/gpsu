@@ -171,7 +171,7 @@ func TestShowNotices(t *testing.T) {
 		assert.Contains(t, h.page.Get(t, "/account?done="+done).Body, notice)
 	}
 
-	assert.NotContains(t, h.page.Get(t, "/account?done=bogus").Body, `role="status"`)
+	assert.NotContains(t, h.page.Get(t, "/account?done=bogus").Body, `text-ok-text" role="status"`)
 }
 
 // TestShowFailures covers each read that fails. The page is not drawn.

@@ -4,6 +4,8 @@
 package layout
 
 import (
+	"time"
+
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 )
@@ -77,6 +79,10 @@ type NavServer struct {
 	// server that needs attention has a mark.
 	Attention ui.Tone
 }
+
+// FeedTimeout is how long an open page waits for its live stream to connect or
+// send a message before it tries again. The stream must send one more often.
+const FeedTimeout = 45 * time.Second
 
 // The labels of the two sidebars. A page draws both and shows the one that fits
 // the screen.

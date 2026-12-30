@@ -58,8 +58,8 @@ func codeOf(t *testing.T, app *fiber.App, target string) int {
 }
 
 // TestRegister covers every page package mounted behind the guards it was
-// given. Every page answers. So does the live stream. A guard that refuses
-// stops every page.
+// given. Every page answers. So does the live stream until the live state is
+// closed. A guard that refuses stops every page.
 func TestRegister(t *testing.T) {
 	t.Parallel()
 
@@ -120,7 +120,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, codeOf(t, app, "/settings"), "only admins change settings")
 
 	hub.Close()
-	assert.Equal(t, http.StatusOK, codeOf(t, app, "/live"), "the stream ends at once when the live state is closed")
+	assert.Equal(t, http.StatusServiceUnavailable, codeOf(t, app, "/live"), "no stream starts once the live state is closed")
 
 	refused := fiber.New()
 	New(&deps).Register(refused, func(fiber.Ctx) error { return fiber.ErrUnauthorized })

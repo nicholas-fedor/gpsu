@@ -154,6 +154,8 @@ func TestLiveBar(t *testing.T) {
 
 	html := uitest.Render(t, liveBar(live))
 	assert.Contains(t, html, `hx-sse:connect="/servers/r730xd/live"`)
+	assert.Contains(t, html, `hx-trigger="load, reconnect delay:3s"`, "feed.js starts the stream again")
+	assert.Contains(t, html, `hx-config="{&#34;timeout&#34;:45000}"`, "a first connection ends without an answer")
 	assert.Contains(t, html, `data-as-of`)
 	assert.Contains(t, html, "12:00:05")
 	assert.Contains(t, html, `href="/servers/r730xd?paused=1"`)
@@ -169,6 +171,25 @@ func TestLiveBar(t *testing.T) {
 	assert.NotContains(t, html, "data-as-of", "live updates leave a paused page alone")
 
 	assert.Empty(t, uitest.Render(t, liveBar(shellFor(auth.RoleViewer))))
+}
+
+// TestFeedState covers the live bar's Feed value. It starts as connecting. It
+// holds the text of every other state for the script, and the longest silence
+// the script accepts. Without script it reads as paused.
+func TestFeedState(t *testing.T) {
+	t.Parallel()
+
+	html := uitest.Render(t, feedState())
+	assert.Contains(t, html, `data-feed="connecting"`)
+	assert.Contains(t, html, `data-feed-timeout="45000"`)
+	assert.Contains(t, html, `role="status"`)
+
+	for _, state := range []string{"Connecting", "Live", "Reconnecting", "Paused"} {
+		assert.Regexp(t, `>\s*`+state+`\s*</span>`, html)
+	}
+
+	shell := shellFor(auth.RoleViewer)
+	assert.Contains(t, uitest.Render(t, Page(shell)), `src="`+assets.Path("feed.js")+`" defer`)
 }
 
 // TestIsAdmin covers which roles see the admin pages.

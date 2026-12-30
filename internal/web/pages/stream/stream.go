@@ -81,6 +81,24 @@ type Fleet interface {
 	List(servers []frame.Server, query, chosen string, preferences *users.Preferences) fleetUI.View
 }
 
+// feed is the event stream of one open page.
+type feed interface {
+	// Event sends an event.
+	//
+	// Parameters:
+	//   - event: the event.
+	//
+	// Returns:
+	//   - error: a failure to send it.
+	Event(event sse.Event) error
+
+	// Done ends when the browser leaves or gpsu stops.
+	//
+	// Returns:
+	//   - <-chan struct{}: closed at the end.
+	Done() <-chan struct{}
+}
+
 // Deps are what the stream draws from.
 type Deps struct {
 	// Dashboards reads the open dashboard. Without it, the stream leaves
@@ -160,8 +178,14 @@ type view struct {
 	overview bool
 }
 
-// liveRetry is how long a browser waits before following the stream again.
-const liveRetry = 3 * time.Second
+// heartbeat is how often the stream sends an empty event, so an open page can
+// tell a quiet stream from a lost one. The page can miss two of them before it
+// connects again.
+const heartbeat = layout.FeedTimeout / 3
+
+// heartbeatEvent names that event. htmx puts only events without a name in the
+// page.
+const heartbeatEvent = "heartbeat"
 
 // New returns the live stream.
 //
@@ -222,7 +246,7 @@ func (s *Stream) board(ctx context.Context, caller *users.Caller, id string) ([]
 //
 // Returns:
 //   - error: a failure to draw or send an update.
-func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan live.Sample, open *view) error {
+func (s *Stream) follow(ctx context.Context, stream feed, samples <-chan live.Sample, open *view) error {
 	var state strings.Builder
 
 	err := s.renderFleet(ctx, &state, open)
@@ -235,24 +259,23 @@ func (s *Stream) follow(ctx context.Context, stream *sse.Stream, samples <-chan 
 		return err
 	}
 
+	beats := time.NewTicker(heartbeat)
+	defer beats.Stop()
+
 	for {
-		select {
-		case sample, more := <-samples:
-			if !more {
-				return nil
-			}
+		sample, more, err := next(stream, samples, beats.C)
+		if err != nil || !more {
+			return err
+		}
 
-			update, err := s.liveUpdate(ctx, &sample, open)
-			if err != nil {
-				return err
-			}
+		update, err := s.liveUpdate(ctx, &sample, open)
+		if err != nil {
+			return err
+		}
 
-			err = send(stream, update)
-			if err != nil {
-				return err
-			}
-		case <-stream.Done():
-			return nil
+		err = send(stream, update)
+		if err != nil {
+			return err
 		}
 	}
 }
@@ -282,7 +305,13 @@ func (s *Stream) handler() fiber.Handler {
 		fleetOpen, filter, query := c.Query("fleet") != "", c.Query("filter"), c.Query("q")
 		outdated := c.Query("build") != version.Build() && (fleetOpen || dashboard != "")
 
-		return sse.New(sse.Config{Retry: liveRetry, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
+		if s.deps.Live.Closed() {
+			return fiber.ErrServiceUnavailable
+		}
+
+		// htmx hides the middleware's own heartbeat from the page, so the stream
+		// sends its own instead.
+		return sse.New(sse.Config{DisableHeartbeat: true, Handler: func(_ fiber.Ctx, stream *sse.Stream) error {
 			ctx := stream.Context()
 
 			samples, unsubscribe, ok := s.deps.Live.Subscribe(caller.User.Subject)
@@ -559,6 +588,33 @@ func (*Stream) renderWidgets(
 	return nil
 }
 
+// next waits for the next sample. Until then it sends a heartbeat at each beat.
+//
+// Parameters:
+//   - stream: the event stream.
+//   - samples: the new samples.
+//   - beats: when to send a heartbeat.
+//
+// Returns:
+//   - live.Sample: the sample.
+//   - bool: false once the stream or the samples end.
+//   - error: a failure to send a heartbeat.
+func next(stream feed, samples <-chan live.Sample, beats <-chan time.Time) (live.Sample, bool, error) {
+	for {
+		select {
+		case sample, more := <-samples:
+			return sample, more, nil
+		case <-stream.Done():
+			return live.Sample{}, false, nil
+		case <-beats:
+			err := stream.Event(sse.Event{Name: heartbeatEvent, Data: "", ID: "", Retry: 0})
+			if err != nil {
+				return live.Sample{}, false, fmt.Errorf("send heartbeat: %w", err)
+			}
+		}
+	}
+}
+
 // reload makes the browser load the page again. The stream stays open until the
 // browser leaves the page or the samples end. A browser whose stream ends connects
 // again within a second. A second reload would then cancel a slow page's first one.
@@ -569,22 +625,17 @@ func (*Stream) renderWidgets(
 //
 // Returns:
 //   - error: a failure to send the reload.
-func reload(stream *sse.Stream, samples <-chan live.Sample) error {
+func reload(stream feed, samples <-chan live.Sample) error {
+	beats := time.NewTicker(heartbeat)
+	defer beats.Stop()
+
 	err := send(stream, layout.LiveReload)
-	if err != nil {
-		return err
+
+	for more := true; more && err == nil; {
+		_, more, err = next(stream, samples, beats.C)
 	}
 
-	for {
-		select {
-		case _, more := <-samples:
-			if !more {
-				return nil
-			}
-		case <-stream.Done():
-			return nil
-		}
-	}
+	return err
 }
 
 // renderFanControl renders who controls the servers' fans on an Overview when
@@ -661,6 +712,6 @@ func renderShell(ctx context.Context, html *strings.Builder, servers []frame.Ser
 //
 // Returns:
 //   - error: a failure to send it.
-func send(stream *sse.Stream, update string) error {
+func send(stream feed, update string) error {
 	return stream.Event(sse.Event{Name: "", Data: update, ID: "", Retry: 0})
 }
