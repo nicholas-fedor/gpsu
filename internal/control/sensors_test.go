@@ -5,6 +5,7 @@ package control
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,15 +18,18 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
-// powerCutoff ends its context at the first request for a power reading.
+// powerCutoff cuts off each request for a power reading.
 type powerCutoff struct {
 	ipmi.Sender
 
-	// cancel ends the context.
+	// cancel runs at each request for a power reading.
 	cancel context.CancelFunc
+
+	// err is the error of each request for a power reading.
+	err error
 }
 
-// Send passes a request on. It ends the context instead for a power reading.
+// Send passes a request on. It fails instead for a power reading.
 //
 // Parameters:
 //   - ctx: cancellation for the request.
@@ -33,20 +37,21 @@ type powerCutoff struct {
 //
 // Returns:
 //   - ipmi.Response: the response.
-//   - error: the reason ctx ended, or the sender's error.
+//   - error: the error for a power reading, or the sender's error.
 func (p *powerCutoff) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
 	if req.NetFn == ipmi.NetFnGroupExtension && req.Command == dcmi.CmdGetPowerReading {
 		p.cancel()
 
-		return ipmi.Response{}, ctx.Err()
+		return ipmi.Response{}, p.err
 	}
 
 	return p.Sender.Send(ctx, req)
 }
 
 // TestDiscoverPower covers the check for power readings. A BMC without DCMI has
-// none. A context that ends during the check fails the discovery, so a later one
-// checks again.
+// none, and neither does one whose check fails. A check cut off by its context
+// fails the discovery, so a later one checks again. The request can report the
+// deadline before the context does.
 func TestDiscoverPower(t *testing.T) {
 	t.Parallel()
 
@@ -65,8 +70,21 @@ func TestDiscoverPower(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	_, err = discover(ctx, &powerCutoff{Sender: with, cancel: cancel}, DefaultSensors())
+	_, err = discover(ctx, &powerCutoff{Sender: with, cancel: cancel, err: assert.AnError}, DefaultSensors())
 	require.ErrorIs(t, err, context.Canceled)
+
+	for _, cutoff := range []error{context.DeadlineExceeded, context.Canceled} {
+		early := &powerCutoff{Sender: with, cancel: func() {}, err: fmt.Errorf("lanplus: %w", cutoff)}
+
+		_, err = discover(t.Context(), early, DefaultSensors())
+		require.ErrorIs(t, err, cutoff)
+	}
+
+	failing := &powerCutoff{Sender: with, cancel: func() {}, err: assert.AnError}
+
+	found, err = discover(t.Context(), failing, DefaultSensors())
+	require.NoError(t, err)
+	assert.False(t, found.hasPower)
 }
 
 // TestSelectorMatches covers each field and their combination.

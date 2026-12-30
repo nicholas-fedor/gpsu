@@ -290,6 +290,11 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 		return nil, fmt.Errorf("check for power readings: %w", ctx.Err())
 	}
 
+	// A request can time out at ctx's deadline just before ctx itself ends.
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return nil, fmt.Errorf("check for power readings: %w", err)
+	}
+
 	found.hasPower = err == nil
 
 	return found, nil
