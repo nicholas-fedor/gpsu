@@ -128,7 +128,7 @@ func New(registerer prometheus.Registerer) *Recorder {
 			labelServer, labelReason),
 		lastTick: factory("last_tick_timestamp_seconds", "When the last control tick ran.", labelServer),
 		lastSuccess: factory("last_control_success_timestamp_seconds",
-			"When a control tick last read the sensors and sent any due command.", labelServer),
+			"When a control tick last read the sensors and sent any due command, or 0 before the first.", labelServer),
 		modes: make(map[string]control.Mode),
 		mu:    sync.Mutex{},
 	}
@@ -192,10 +192,14 @@ func (r *Recorder) Record(server string, sample *control.Sample) {
 		r.recordReadings(server, sample)
 	}
 
+	// The series starts at 0. An alert on its age then also covers a server that
+	// was never read.
+	lastSuccess := r.lastSuccess.With(labels)
+
 	if sample.SendErr != nil {
 		r.sendErrors.With(labels).Inc()
 	} else if sample.ReadErr == nil {
-		r.lastSuccess.With(labels).Set(timestamp)
+		lastSuccess.Set(timestamp)
 	}
 
 	r.recordMode(server, sample)

@@ -254,6 +254,41 @@ func TestWriterFails(t *testing.T) {
 	}
 }
 
+// TestWriterCountsMaintenance covers what the writer tells about its maintenance
+// passes. A pass that fails is counted and leaves the time of the last good one.
+func TestWriterCountsMaintenance(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(10 * minute)
+
+			writer := NewWriter(store, logger{warnings: make(chan string, 1)}, fixed{Raw: time.Hour, Rollup: time.Hour})
+			writer.now = func() time.Time { return now }
+
+			assert.Equal(t, time.UnixMilli(0), writer.LastMaintenance())
+			assert.Zero(t, writer.MaintenanceFailures())
+
+			writer.maintain(t.Context())
+
+			assert.Equal(t, now, writer.LastMaintenance())
+			assert.Zero(t, writer.MaintenanceFailures())
+
+			finished := now
+			now = now.Add(time.Hour)
+
+			require.NoError(t, store.db.Close())
+			writer.maintain(t.Context())
+
+			assert.Equal(t, finished, writer.LastMaintenance())
+			assert.Equal(t, uint64(1), writer.MaintenanceFailures())
+		})
+	}
+}
+
 // TestWriterWritesBacklog covers samples queued before a maintenance pass. The
 // pass summarizes every one, however many batches they fill.
 func TestWriterWritesBacklog(t *testing.T) {
@@ -321,7 +356,8 @@ func TestWriterWritesDuringMaintenance(t *testing.T) {
 }
 
 // TestWriterStopsMaintenance covers stopping during a maintenance pass. The
-// pass ends at once and logs nothing. The queue is still written.
+// pass ends at once. It is neither logged nor counted. The queue is still
+// written.
 func TestWriterStopsMaintenance(t *testing.T) {
 	t.Parallel()
 
@@ -356,12 +392,15 @@ func TestWriterStopsMaintenance(t *testing.T) {
 		<-done
 
 		assert.Empty(t, log.warnings)
+		assert.Zero(t, writer.MaintenanceFailures())
+		assert.Equal(t, time.UnixMilli(0), writer.LastMaintenance())
 		assert.Equal(t, 1, count(t, store, "samples"))
 	})
 }
 
 // TestWriterKeepsUnreadRetention covers a retention that cannot be read.
-// Maintenance logs it and deletes nothing. The samples are still written.
+// Maintenance logs and counts it. A stopped writer does neither. The samples are
+// still written.
 func TestWriterKeepsUnreadRetention(t *testing.T) {
 	t.Parallel()
 
@@ -370,12 +409,16 @@ func TestWriterKeepsUnreadRetention(t *testing.T) {
 	writer := NewWriter(store, log, unreadable{})
 	writer.Record("r730xd", manualSample(1000))
 
+	writer.maintain(t.Context())
+
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	writer.Run(ctx)
 
-	assert.Equal(t, "Reading the history retention failed. Nothing was deleted", <-log.warnings)
+	assert.Equal(t, "Store maintenance failed", <-log.warnings)
 	assert.Zero(t, writer.Failed())
+	assert.Equal(t, uint64(1), writer.MaintenanceFailures())
+	assert.Equal(t, time.UnixMilli(0), writer.LastMaintenance())
 }
 
 // TestFlushFails covers a flush whose write fails returning the failure.

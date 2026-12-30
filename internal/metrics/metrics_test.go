@@ -79,7 +79,7 @@ gpsu_fan_target_percent{server="r730xd"} 12
 gpsu_mode{mode="auto",server="r730xd"} 0
 gpsu_mode{mode="manual",server="r730xd"} 1
 gpsu_mode{mode="unknown",server="r730xd"} 0
-# HELP gpsu_last_control_success_timestamp_seconds When a control tick last read the sensors and sent any due command.
+# HELP gpsu_last_control_success_timestamp_seconds When a control tick last read the sensors and sent any due command, or 0 before the first.
 # TYPE gpsu_last_control_success_timestamp_seconds gauge
 gpsu_last_control_success_timestamp_seconds{server="r730xd"} 1000
 `), "gpsu_temperature_celsius", "gpsu_fan_rpm", "gpsu_power_watts", "gpsu_policy_percent",
@@ -120,6 +120,21 @@ func TestRecordHandoff(t *testing.T) {
 
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.controlTemp), "no CPU reading has no control temperature")
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a hand-off has no policy speed")
+}
+
+// TestRecordNeverRead covers a server that has never been read. Its last success
+// is 0 rather than missing.
+func TestRecordNeverRead(t *testing.T) {
+	t.Parallel()
+
+	recorder := New(prometheus.NewRegistry())
+
+	sample := manualSample()
+	sample.ReadErr = errRead
+	recorder.Record("r730xd", &sample)
+
+	require.Equal(t, 1, testutil.CollectAndCount(recorder.lastSuccess))
+	assert.Zero(t, testutil.ToFloat64(recorder.lastSuccess.WithLabelValues("r730xd")))
 }
 
 // TestRecordFailedCommand covers a fan command that fails. The target stays at

@@ -20,7 +20,9 @@ gpsu serves Prometheus metrics and health checks on their own listener.
 
 ## Metrics
 
-Every metric carries a `server` label.
+### Servers
+
+Each of these metrics carries a `server` label.
 
 | Metric | Labels | Meaning |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ Every metric carries a `server` label.
 | `gpsu_send_errors_total` | | Fan commands the iDRAC didn't accept |
 | `gpsu_handoffs_total` | `reason` | Handoffs to the iDRAC. See the reasons below. |
 | `gpsu_last_tick_timestamp_seconds` | | When gpsu last took a reading |
-| `gpsu_last_control_success_timestamp_seconds` | | When a reading last succeeded. A reading succeeds when gpsu reads the sensors and sends any fan command that's due. |
+| `gpsu_last_control_success_timestamp_seconds` | | When a reading last succeeded, or 0 before the first success since gpsu started. A reading succeeds when gpsu reads the sensors and sends any fan command that's due. |
 | `gpsu_ipmi_request_duration_seconds` | `command` | How long an IPMI request took, including retries and opening a session |
 | `gpsu_ipmi_errors_total` | `command`, `kind` | IPMI requests that failed. `kind` is `transport` for no response or `completion` for a failing completion code. |
 
@@ -52,8 +54,58 @@ Every metric carries a `server` label.
 | `exhaust_temperature` | The exhaust temperature passed its limit |
 | `override` | Someone set a **Hand off to iDRAC** override |
 
+### Database
+
+| Metric | Meaning |
+| --- | --- |
+| `gpsu_store_last_maintenance_success_timestamp_seconds` | When hourly maintenance last succeeded, or 0 before the first success since gpsu started |
+| `gpsu_store_maintenance_failures_total` | Hourly maintenance passes that failed |
+| `gpsu_store_dropped_samples_total` | Readings gpsu didn't store because too many were waiting |
+| `gpsu_store_failed_samples_total` | Readings lost because the database didn't take them |
+
+Hourly maintenance writes the five-minute summaries and deletes [history past its limit](/configuration/storage/#retention).
+
+## Alerts
+
+These Prometheus rules are a starting point. Set `job` to the name of your scrape job for gpsu.
+
+```yaml
+groups:
+  - name: gpsu
+    rules:
+      - alert: GpsuDown
+        expr: up{job="gpsu"} == 0
+        for: 2m
+        annotations:
+          summary: gpsu doesn't answer
+      - alert: GpsuNotInControl
+        expr: time() - gpsu_last_control_success_timestamp_seconds > 60
+        for: 1m
+        annotations:
+          summary: gpsu can't read or control {{ $labels.server }}
+      - alert: GpsuMaintenanceStale
+        expr: time() - gpsu_store_last_maintenance_success_timestamp_seconds > 7200
+        for: 15m
+        annotations:
+          summary: gpsu's database maintenance hasn't succeeded for two hours
+      - alert: GpsuMaintenanceFailing
+        expr: increase(gpsu_store_maintenance_failures_total[1d]) > 2
+        annotations:
+          summary: gpsu's database maintenance keeps failing
+```
+
+| Alert | What to check |
+| --- | --- |
+| `GpsuDown` | Whether gpsu runs and Prometheus can reach its metrics listener |
+| `GpsuNotInControl` | [gpsu can't reach the iDRAC](/usage/troubleshooting/#gpsu-cant-reach-the-idrac) |
+| `GpsuMaintenanceStale`, `GpsuMaintenanceFailing` | [Database maintenance fails](/usage/troubleshooting/#database-maintenance-fails) |
+
+- The `for` times leave room for a restart.
+- `GpsuNotInControl` suits reading intervals up to a minute. Raise its `60` above the longest [`interval`](/configuration/servers/) you set. It can otherwise fire between readings.
+- `GpsuMaintenanceFailing` is an early warning. It catches passes that fail now and then with good ones between them.
+
 > [!IMPORTANT]
-> Alert when `gpsu_last_control_success_timestamp_seconds` stops advancing. One example is `time() - gpsu_last_control_success_timestamp_seconds > 60`. When gpsu can't reach the iDRAC, it can't hand off to the iDRAC either. The fans then keep their last speed.
+> Always set up `GpsuDown` and `GpsuNotInControl`. When gpsu stops without warning or can't reach the iDRAC, it can't hand off to the iDRAC either. The fans then keep their last speed.
 
 ## Logs
 

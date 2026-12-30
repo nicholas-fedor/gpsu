@@ -42,6 +42,13 @@ type Writer struct {
 
 	// failed counts samples a write lost.
 	failed atomic.Uint64
+
+	// maintenanceFailures counts maintenance passes that failed.
+	maintenanceFailures atomic.Uint64
+
+	// lastMaintenance is when a maintenance pass last succeeded, in Unix
+	// milliseconds.
+	lastMaintenance atomic.Int64
 }
 
 // Retentions says how long samples and summaries are kept. An admin may
@@ -176,6 +183,9 @@ func NewWriter(store *Store, log control.Logger, kept Retentions) *Writer {
 		kept:    kept,
 		dropped: atomic.Uint64{},
 		failed:  atomic.Uint64{},
+
+		maintenanceFailures: atomic.Uint64{},
+		lastMaintenance:     atomic.Int64{},
 	}
 }
 
@@ -217,6 +227,23 @@ func (w *Writer) Flush(ctx context.Context) error {
 	case <-ctx.Done():
 		return fmt.Errorf("%w: %w", errStopped, ctx.Err())
 	}
+}
+
+// LastMaintenance returns when a maintenance pass last succeeded.
+//
+// Returns:
+//   - [time.Time]: the time, or the Unix epoch when none has succeeded yet.
+func (w *Writer) LastMaintenance() time.Time {
+	return time.UnixMilli(w.lastMaintenance.Load())
+}
+
+// MaintenanceFailures returns how many maintenance passes failed. A pass that
+// stopping the writer cut short is not a failure.
+//
+// Returns:
+//   - uint64: the count.
+func (w *Writer) MaintenanceFailures() uint64 {
+	return w.maintenanceFailures.Load()
 }
 
 // Record queues a sample. When the queue is full, it drops and counts the
@@ -286,34 +313,49 @@ func (w *Writer) drain(rows []sampleRow, limit int) []sampleRow {
 	return rows
 }
 
-// maintain rolls up finished buckets and deletes rows past their retention.
-// It writes the queue before each statement. The first summary then covers
-// every sample queued before the pass. The queue stays short during a long
-// one. It logs any failure while the writer runs. A retention it cannot read
-// leaves every row for the next hour. A stopped writer ends the pass early and
-// leaves the rest for the next start.
+// maintain runs a maintenance pass and records how it ended. It logs and counts
+// a failure. A pass that stopping the writer cut short is neither. The next pass
+// does what this one left.
 //
 // Parameters:
 //   - ctx: the writer's context.
 func (w *Writer) maintain(ctx context.Context) {
+	err := w.pass(ctx)
+
+	switch {
+	case err == nil:
+		w.lastMaintenance.Store(w.now().UnixMilli())
+	case ctx.Err() == nil:
+		w.maintenanceFailures.Add(1)
+		w.log.Warn(ctx, "Store maintenance failed", keyError, err)
+	default:
+	}
+}
+
+// pass rolls up finished buckets and deletes rows past their retention. It
+// writes the queue before each statement. The first summary then covers every
+// sample queued before the pass. The queue stays short during a long one. A
+// retention it cannot read leaves every row.
+//
+// Parameters:
+//   - ctx: the writer's context. Its end ends the pass early.
+//
+// Returns:
+//   - error: a retention that cannot be read, or a failed statement.
+func (w *Writer) pass(ctx context.Context) error {
 	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operationTimeout)
 	defer cancel()
 
 	retention, err := w.kept.Retention(opCtx)
 	if err != nil {
-		w.log.Warn(ctx, "Reading the history retention failed. Nothing was deleted", keyError, err)
-
-		return
+		return fmt.Errorf("read the retention: %w", err)
 	}
 
-	err = w.store.Maintain(ctx, w.now(), retention, func() {
+	return w.store.Maintain(ctx, w.now(), retention, func() {
 		for rows := w.drain(nil, batchSize); len(rows) > 0; rows = w.drain(nil, batchSize) {
 			w.report(ctx, w.writeBatch(ctx, rows))
 		}
 	})
-	if err != nil && ctx.Err() == nil {
-		w.log.Warn(ctx, "Store maintenance failed", keyError, err)
-	}
 }
 
 // report logs a failed write.
