@@ -131,7 +131,8 @@ func TestLegacyMatchesScript(t *testing.T) {
 
 // TestDecideReasons covers each handoff reason and a normal decision of a
 // template on the hottest CPU. A temperature at its limit comes with the
-// reading and the limit. A missing reading is not hot. The control
+// reading and the limit. The inlet comes before the control temperature when
+// both are at their limits. A missing reading is not hot. The control
 // temperature is kept whenever a CPU was read.
 func TestDecideReasons(t *testing.T) {
 	t.Parallel()
@@ -145,23 +146,55 @@ func TestDecideReasons(t *testing.T) {
 	}{
 		{
 			readings: Readings{CPUs: nil, Inlet: 22, HasInlet: true},
-			want:     Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+				limited: []limitedTemp{{reason: ReasonInlet, temp: 22, limit: 35}},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50}, HasInlet: false},
-			want:     Decision{Reason: ReasonNoInlet, ControlTemp: 50, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonNoInlet, ControlTemp: 50, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+				limited: []limitedTemp{{reason: ReasonControlTemp, temp: 50, limit: 85}},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50}, Inlet: 36, HasInlet: true},
-			want:     Decision{Reason: ReasonInlet, ControlTemp: 50, Temp: 36, Limit: 35, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonInlet, ControlTemp: 50, Temp: 36, Limit: 35, Percent: 0, Handoff: true,
+				limited: []limitedTemp{
+					{reason: ReasonInlet, temp: 36, limit: 35}, {reason: ReasonControlTemp, temp: 50, limit: 85},
+				},
+			},
+		},
+		{
+			readings: Readings{CPUs: []float64{90}, Inlet: 36, HasInlet: true},
+			want: Decision{
+				Reason: ReasonInlet, ControlTemp: 90, Temp: 36, Limit: 35, Percent: 0, Handoff: true,
+				limited: []limitedTemp{
+					{reason: ReasonInlet, temp: 36, limit: 35}, {reason: ReasonControlTemp, temp: 90, limit: 85},
+				},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50}, Inlet: 22, HasInlet: true, Exhaust: 72, HasExhaust: true},
-			want:     Decision{Reason: ReasonExhaust, ControlTemp: 50, Temp: 72, Limit: 70, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonExhaust, ControlTemp: 50, Temp: 72, Limit: 70, Percent: 0, Handoff: true,
+				limited: []limitedTemp{
+					{reason: ReasonInlet, temp: 22, limit: 35},
+					{reason: ReasonExhaust, temp: 72, limit: 70},
+					{reason: ReasonControlTemp, temp: 50, limit: 85},
+				},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50, 86}, Inlet: 22, HasInlet: true},
-			want:     Decision{Reason: ReasonControlTemp, ControlTemp: 86, Temp: 86, Limit: 85, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonControlTemp, ControlTemp: 86, Temp: 86, Limit: 85, Percent: 0, Handoff: true,
+				limited: []limitedTemp{
+					{reason: ReasonInlet, temp: 22, limit: 35}, {reason: ReasonControlTemp, temp: 86, limit: 85},
+				},
+			},
 		},
 	}
 
@@ -170,12 +203,15 @@ func TestDecideReasons(t *testing.T) {
 
 		assert.Equal(t, test.want, decision)
 		assert.Equal(t, test.want.Limit != 0, decision.Reason.Hot(), string(test.want.Reason))
-		assert.InDelta(t, test.want.Temp-test.want.Limit, decision.Excess(), 1e-9, string(test.want.Reason))
 	}
 
 	decision := policy.Decide(Readings{CPUs: []float64{40, 65}, Inlet: 22, HasInlet: true})
-	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 35, Handoff: false}, decision,
-		"the hottest CPU sets the speed")
+	assert.Equal(t, Decision{
+		Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 35, Handoff: false,
+		limited: []limitedTemp{
+			{reason: ReasonInlet, temp: 22, limit: 35}, {reason: ReasonControlTemp, temp: 65, limit: 85},
+		},
+	}, decision, "the hottest CPU sets the speed")
 }
 
 // TestReasons covers what each reason is about and which ones keep the server

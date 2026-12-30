@@ -328,6 +328,78 @@ func TestTickMaximum(t *testing.T) {
 	assert.Equal(t, fakebmc.FanState{Speed: 100, Manual: true, PCIeCooling: true}, link.Fans())
 }
 
+// TestTickEscalates covers a CPU that keeps rising at the maximum while the
+// inlet stays steady at its own limit. The fans go to the iDRAC after a
+// minute. The sample names the CPU's temperature rather than the inlet's, on
+// that tick and while the iDRAC has the fans.
+func TestTickEscalates(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		limits := testLimits
+		limits.MaxPercent, limits.HandoffAfter = 90, time.Minute
+
+		controller, link, _ := newLimited(t, fakebmc.Config{}, false, limits)
+
+		link.SetReading(fakebmc.R730xdInlet, 38, false)
+		link.SetReading(fakebmc.R730xdCPU1, 76, false)
+
+		sample := controller.Tick(t.Context())
+		assert.Equal(t, control.ReasonInlet, sample.Command.Reason)
+		assert.True(t, link.Fans().Manual)
+
+		time.Sleep(time.Minute)
+
+		controller.Tick(t.Context())
+		assert.True(t, link.Fans().Manual, "nothing is hotter than when the maximum began")
+
+		link.SetReading(fakebmc.R730xdCPU1, 82, false)
+
+		for range 2 {
+			time.Sleep(10 * time.Second)
+
+			sample = controller.Tick(t.Context())
+			assert.Equal(t, control.ReasonControlTemp, sample.Command.Reason)
+			assert.Equal(t, control.ReasonControlTemp, sample.Decision.Reason)
+			assert.InDelta(t, sample.Decision.ControlTemp, sample.Decision.Temp, 1e-9)
+			assert.False(t, link.Fans().Manual)
+		}
+	})
+}
+
+// TestTickEscalatesAgain covers a handoff for a rising temperature that the
+// iDRAC refuses. The next tick hands off again without another minute at the
+// maximum.
+func TestTickEscalatesAgain(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		limits := testLimits
+		limits.MaxPercent, limits.HandoffAfter = 90, time.Minute
+
+		controller, link, _ := newLimited(t, fakebmc.Config{}, false, limits)
+
+		link.SetReading(fakebmc.R730xdCPU1, 76, false)
+		controller.Tick(t.Context())
+		time.Sleep(time.Minute)
+
+		link.SetReading(fakebmc.R730xdCPU1, 82, false)
+
+		link.refuse = true
+		sample := controller.Tick(t.Context())
+		require.Error(t, sample.SendErr)
+		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
+
+		link.refuse = false
+
+		time.Sleep(10 * time.Second)
+
+		sample = controller.Tick(t.Context())
+		assert.Equal(t, control.ModeAuto, sample.Command.Mode)
+		assert.False(t, link.Fans().Manual)
+	})
+}
+
 // TestPassive covers passive mode. Decisions are made and recorded. The fans
 // are never touched. Stopping leaves them alone too.
 func TestPassive(t *testing.T) {

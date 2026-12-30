@@ -158,7 +158,8 @@ type Sample struct {
 	// Readings are the temperatures.
 	Readings Readings
 
-	// Decision is the policy's decision.
+	// Decision is the decision gpsu acted on. It is about the same temperature
+	// as the command.
 	Decision Decision
 
 	// ReadDuration is how long reading the sensors took.
@@ -620,6 +621,7 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 		}
 
 		sample.Command = c.governor.Govern(sample.Decision, sample.Time)
+		sample.Decision = sample.Decision.about(sample.Command.Reason)
 	}
 
 	c.act(ctx, &sample)

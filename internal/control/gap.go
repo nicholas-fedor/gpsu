@@ -3,7 +3,10 @@
 
 package control
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // cpuGap keeps the last fan speed through a short gap in CPU readings. An
 // iDRAC sometimes reports its CPU temperatures unavailable for a few
@@ -40,7 +43,8 @@ const (
 //   - The inlet and the exhaust read within their limits, and a required
 //     inlet read.
 //
-// Any other handoff stands.
+// Any other handoff stands. The decision kept carries the tick's own inlet and
+// exhaust readings.
 //
 // Parameters:
 //   - policy: the policy that decided.
@@ -68,7 +72,11 @@ func (g *cpuGap) apply(policy *Policy, readings Readings, now time.Time, decisio
 
 	g.holding = true
 
-	return g.last, started
+	kept := g.last
+
+	kept.limited = decision.limited
+
+	return kept, started
 }
 
 // bridges reports whether the last speed may hold through a handoff.
@@ -90,9 +98,7 @@ func (g *cpuGap) bridges(policy *Policy, readings Readings, now time.Time, decis
 		return false
 	case policy.RequireInlet && !readings.HasInlet:
 		return false
-	case atLimit(readings.HasInlet, readings.Inlet, policy.HandoffInlet):
-		return false
 	default:
-		return !atLimit(readings.HasExhaust, readings.Exhaust, policy.HandoffExhaust)
+		return !slices.ContainsFunc(policy.limited(readings, g.last.ControlTemp), limitedTemp.atLimit)
 	}
 }
