@@ -280,10 +280,10 @@ func (b *Builder) Chart(ctx context.Context, widget *dashboards.Widget) (*chart.
 }
 
 // Due reports whether a widget may show something new since it was drawn.
-// A chart or a value gains a point once per its range divided by its
-// points. An hour over 200 points gains one every 18 s. A reading in between
-// changes only its newest point. It is therefore due once that much time has
-// passed. Other widgets are always due.
+// A chart or a value gains a point once per [charts.Step]. An hour over 200
+// points gains one every 18 s. A reading in between changes only its newest
+// point. It is therefore due once that much time has passed. Other widgets
+// are always due.
 //
 // Parameters:
 //   - widget: the widget.
@@ -297,9 +297,7 @@ func (b *Builder) Due(widget *dashboards.Widget, drawn time.Time) bool {
 		return true
 	}
 
-	point := b.policy.Clamp(b.rangeOf(widget.Range)) / time.Duration(points)
-
-	return b.now.Sub(drawn) >= point
+	return b.now.Sub(drawn) >= charts.Step(b.policy.Clamp(b.rangeOf(widget.Range)), points)
 }
 
 // chartOf converts readings to a chart in the caller's units, time zone,

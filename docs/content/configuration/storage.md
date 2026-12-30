@@ -59,6 +59,7 @@ Admins set how long history stays under **History** on **Settings › Backups**,
 
 - gpsu deletes older history within the hour. [Alerts](/configuration/monitoring/#alerts) can tell you when that fails.
 - Charts read the five-minute summaries for any range past each reading's limit.
+- Charts also read the summaries when each point covers about five minutes or more. A full-width chart of 24 hours is one example.
 - Learning reads no further back than each reading stays.
 
 ## Backups

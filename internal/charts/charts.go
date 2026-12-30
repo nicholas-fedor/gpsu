@@ -94,8 +94,9 @@ const (
 	// defaultRange is the range a query without a start gets.
 	defaultRange = 24 * time.Hour
 
-	// summary is the length of a five-minute summary.
-	summary = 5 * time.Minute
+	// nearSummary is the shortest step that is rounded up to a summary. The
+	// rounding costs a chart at most a tenth of its points.
+	nearSummary = store.SummaryLength * 9 / 10
 
 	// maxSeries is the most series an admin's query may name.
 	maxSeries = 24
@@ -122,6 +123,29 @@ var (
 //   - *Service: the service.
 func New(cfg Config) *Service {
 	return &Service{cfg: cfg}
+}
+
+// Step returns the time each point of a chart covers. A step of about five
+// minutes or more is a whole number of five-minute summaries. The chart then
+// reads those instead of every raw reading. A range shorter than five minutes
+// keeps its step.
+//
+// Parameters:
+//   - span: the chart's range.
+//   - points: about how many points each series should have. It is at least 1.
+//
+// Returns:
+//   - [time.Duration]: the step. It is at least a second.
+func Step(span time.Duration, points int) time.Duration {
+	step := max(span/time.Duration(points), time.Second).Truncate(time.Second)
+
+	// No summary may start within a range shorter than one. Its chart would
+	// then be empty.
+	if step < nearSummary || span < store.SummaryLength {
+		return step
+	}
+
+	return (step + store.SummaryLength - 1).Truncate(store.SummaryLength)
 }
 
 // Catalog returns a server's series that a role may chart.
@@ -259,8 +283,9 @@ func (s *Service) checkCount(ctx context.Context, policy access.Policy, count in
 }
 
 // window decides a query's range, step, and source. The range is cut to
-// what the role may look back on. The source is five-minute summaries once a
-// step reaches five minutes or the raw readings are gone.
+// what the role may look back on. The source is five-minute summaries when
+// the step is five minutes or more. A range that starts before the oldest raw
+// readings kept gets such a step.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -292,14 +317,14 @@ func (s *Service) window(ctx context.Context, policy access.Policy, query Query)
 		}
 	}
 
-	step := max(to.Sub(from)/time.Duration(points), time.Second).Truncate(time.Second)
-	summarized := step >= summary || from.Before(now.Add(-kept.Raw))
-
-	if remainder := step % summary; summarized && remainder != 0 {
-		step += summary - remainder
+	step := Step(to.Sub(from), points)
+	if from.Before(now.Add(-kept.Raw)) {
+		step = max(step, store.SummaryLength)
 	}
 
-	return Result{From: from, To: to, Lines: []Line{}, StepSeconds: step.Seconds(), Summarized: summarized}, step, nil
+	return Result{
+		From: from, To: to, Lines: []Line{}, StepSeconds: step.Seconds(), Summarized: step >= store.SummaryLength,
+	}, step, nil
 }
 
 // bounds reads a query's range and points. It fills in the defaults.

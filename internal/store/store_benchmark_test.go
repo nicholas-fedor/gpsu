@@ -13,7 +13,8 @@ import (
 // BenchmarkBuckets measures reading one series of a chart from a day of
 // readings 5 s apart. A server's history chart reads five series each time it
 // is drawn. The hour and six-hour charts read raw readings in 18 s and 108 s
-// steps. The day chart reads five-minute summaries in 10-minute steps.
+// steps. The day charts read five-minute summaries. A full-width one has
+// 5-minute steps and a half-width one 10-minute steps.
 func BenchmarkBuckets(b *testing.B) {
 	store, err := Open(b.Context(), DriverSQLite, filepath.Join(b.TempDir(), "gpsu.db"))
 	if err != nil {
@@ -73,7 +74,8 @@ func BenchmarkBuckets(b *testing.B) {
 	}{
 		{name: "hour", span: time.Hour, step: 18 * time.Second, read: store.ReadingBuckets},
 		{name: "six-hours", span: 6 * time.Hour, step: 108 * time.Second, read: store.ReadingBuckets},
-		{name: "day", span: day, step: 10 * time.Minute, read: store.RollupBuckets},
+		{name: "full-width-day", span: day, step: 5 * time.Minute, read: store.RollupBuckets},
+		{name: "half-width-day", span: day, step: 10 * time.Minute, read: store.RollupBuckets},
 	} {
 		b.Run(chart.name, func(b *testing.B) {
 			window := Window{From: end.Add(-chart.span), To: end, Step: chart.step}
@@ -111,7 +113,7 @@ func BenchmarkMaintain(b *testing.B) {
 	ticks := int64(history / interval)
 	step := interval.Milliseconds()
 	end := time.UnixMilli(ticks * step)
-	summarized := end.Add(-time.Hour).UnixMilli() / bucket.Milliseconds() * bucket.Milliseconds()
+	summarized := end.Add(-time.Hour).UnixMilli() / SummaryLength.Milliseconds() * SummaryLength.Milliseconds()
 
 	for _, query := range []string{
 		`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $1)
@@ -129,7 +131,7 @@ func BenchmarkMaintain(b *testing.B) {
 		SELECT series_id, time_ms, 60, 40, 40, 40 FROM readings WHERE time_ms % $4 = 0 AND time_ms < $5`,
 	} {
 		_, err = store.db.ExecContext(b.Context(), store.dialect.rebind(query),
-			series, ticks, step, bucket.Milliseconds(), summarized)
+			series, ticks, step, SummaryLength.Milliseconds(), summarized)
 		if err != nil {
 			b.Fatal(err)
 		}
