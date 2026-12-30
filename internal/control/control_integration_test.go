@@ -41,6 +41,12 @@ type session struct {
 	// silent drops every fan command while the sensors still read.
 	silent bool
 
+	// contended reports every reservation of the SDR repository as canceled.
+	contended bool
+
+	// delay is how long each request takes.
+	delay time.Duration
+
 	// answered runs after each fan command the BMC answered, or is nil. Another request on
 	// the session can change where the next one goes at that moment.
 	answered func()
@@ -78,6 +84,18 @@ func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 
 	if s.silent && req.NetFn == ipmi.NetFnOEM {
 		return ipmi.Response{GUID: s.guid}, fakebmc.ErrDropped
+	}
+
+	if s.delay > 0 {
+		select {
+		case <-time.After(s.delay):
+		case <-ctx.Done():
+			return ipmi.Response{GUID: s.guid}, ctx.Err()
+		}
+	}
+
+	if s.contended && req.Command == sdr.CmdGetSDR && req.NetFn == ipmi.NetFnStorage {
+		return ipmi.Response{Code: ipmi.CompletionReservationInvalid, GUID: s.guid}, nil
 	}
 
 	resp, err := s.Server.Send(ctx, req)
@@ -440,6 +458,36 @@ func TestReadFailure(t *testing.T) {
 	recovered := controller.Tick(t.Context())
 	require.NoError(t, recovered.ReadErr)
 	assert.Equal(t, control.ModeAuto, recovered.Command.Mode, "the handoff holds for a minute")
+}
+
+// TestReadFailureContended covers a handoff that failed with the read before it.
+// Another client then keeps canceling gpsu's reservations of the sensor list. The
+// next try of the handoff comes after 8 s.
+func TestReadFailureContended(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+		controller.Tick(t.Context())
+		require.True(t, link.Fans().Manual)
+
+		link.Drop(1 << 20)
+
+		sample := controller.Tick(t.Context())
+		require.Error(t, sample.ReadErr)
+		require.Error(t, sample.SendErr)
+
+		link.Drop(0)
+
+		link.contended, link.delay = true, time.Second
+
+		sample = controller.Tick(t.Context())
+		require.ErrorIs(t, sample.ReadErr, context.DeadlineExceeded)
+		require.NoError(t, sample.SendErr)
+		assert.Equal(t, 8*time.Second, sample.ReadDuration)
+		assert.False(t, link.Fans().Manual)
+	})
 }
 
 // TestNoCPUSensor covers a repository without the selected CPU sensors: the

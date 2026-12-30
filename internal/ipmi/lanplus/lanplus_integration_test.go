@@ -404,6 +404,34 @@ func TestClientClosesFailedSession(t *testing.T) {
 	assert.Equal(t, 1, server.ActiveSessions())
 }
 
+// TestClientCloseUnanswered covers a request cut short by its context at a BMC
+// that doesn't answer Close Session either. The request returns within about a
+// second of the context's end, however long one attempt may take.
+func TestClientCloseUnanswered(t *testing.T) {
+	t.Parallel()
+
+	server := startBMC(t, fakebmc.Config{})
+	cfg := adminConfig(server)
+	cfg.Timeout = time.Minute
+
+	client := lanplus.NewClient(cfg, quiet{})
+
+	_, err := ipmi.GetDeviceID(t.Context(), client)
+	require.NoError(t, err)
+
+	server.Drop(1 << 20)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	started := time.Now()
+
+	_, err = ipmi.GetDeviceID(ctx, client)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.GreaterOrEqual(t, time.Since(started), time.Second, "it waits for the answer to Close Session")
+	assert.Less(t, time.Since(started), 5*time.Second)
+}
+
 // TestClientOpenFailure covers a client whose login fails: the error reaches
 // the caller and nothing is left open.
 func TestClientOpenFailure(t *testing.T) {

@@ -149,10 +149,21 @@ func (t *transport) close() error {
 //   - error: [ErrTimeout] after the last attempt, the context's error, or a
 //     build or socket failure.
 func (t *transport) exchange(ctx context.Context, build func() ([]byte, error), accept func([]byte) bool) error {
+	woken := make(chan struct{})
+
 	stop := context.AfterFunc(ctx, func() {
+		defer close(woken)
+
 		_ = t.conn.SetReadDeadline(time.Now()) //nolint:errcheck // A failed wake-up only delays the timeout.
 	})
-	defer stop()
+
+	// A wake-up that has started is waited for. It would otherwise cut short the
+	// next exchange, such as the one that closes the session.
+	defer func() {
+		if !stop() {
+			<-woken
+		}
+	}()
 
 	buffer := make([]byte, 0, maxDatagram)
 

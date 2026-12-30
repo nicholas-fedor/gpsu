@@ -262,7 +262,7 @@ func (s Sensors) Validate() error {
 //
 // Returns:
 //   - *discovery: the sensors found.
-//   - error: a repository read failure, or [ErrNoCPUSensor].
+//   - error: a repository read failure, [ErrNoCPUSensor], or ctx's end.
 func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*discovery, error) {
 	records, err := sdr.ReadRepository(ctx, sender)
 	if err != nil {
@@ -286,6 +286,15 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 	}
 
 	_, err = dcmi.GetPowerReading(ctx, sender)
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("check for power readings: %w", ctx.Err())
+	}
+
+	// A request can time out at ctx's deadline just before ctx itself ends.
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return nil, fmt.Errorf("check for power readings: %w", err)
+	}
+
 	found.hasPower = err == nil
 
 	return found, nil
