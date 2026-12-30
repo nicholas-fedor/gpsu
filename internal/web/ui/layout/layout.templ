@@ -7,6 +7,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"encoding/json"
+	"strconv"
 	"strings"
 )
 
@@ -30,13 +31,15 @@ templ Page(shell Shell) {
 }
 
 // scripts loads htmx with its configuration and its SSE extension. It also
-// loads the passkey scripts. htmx loads without defer. It then waits for the
-// deferred scripts before it starts. A deferred htmx can start before its
-// extension registers. The page then gets no live updates.
+// loads the live bar's script and the passkey scripts. htmx loads without
+// defer. It then waits for the deferred scripts before it starts. A deferred
+// htmx can start before its extension registers. The page then gets no live
+// updates.
 templ scripts() {
 	<meta name="htmx-config" content={ htmxConfig }/>
 	<script src={ assets.Path("htmx.min.js") }></script>
 	<script src={ assets.Path("hx-sse.min.js") } defer></script>
+	<script src={ assets.Path("feed.js") } defer></script>
 	@passkeyScripts()
 }
 
@@ -168,11 +171,12 @@ templ NavStatus(server NavServer) {
 	<span class="text-xs text-nav-text-muted group-aria-[current=page]:text-nav-bg">{ server.Status }</span>
 }
 
-// liveBar says whether the page updates live and when its readings are
+// liveBar says whether the page gets live updates and when its readings are
 // from. It reads as label and value pairs, after any the page adds. It links
 // to pause or resume. While live it follows the stream. The stream's messages
 // hold only partials. Each partial names the part of the page it updates. Only the
-// message that loads the page again goes into the stream's own element.
+// message that loads the page again goes into the stream's own element. feed.js
+// sends that element a reconnect event when its first connection failed.
 templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
 		<div class="mb-4 flex flex-wrap items-end justify-end gap-x-8 gap-y-2">
@@ -186,13 +190,10 @@ templ liveBar(shell Shell) {
 					<span data-as-of>{ shell.AsOf }</span>
 				}
 				@liveReadout("Feed") {
-					<span class="flex items-center gap-2 tracking-wide uppercase">
-						<span class="size-[7px] bg-ok" aria-hidden="true"></span>
-						Live
-					</span>
+					@feedState()
 				}
 				<a href={ templ.SafeURL(shell.Pause) } class="text-text-muted tracking-wide uppercase underline underline-offset-3 hover:text-text">Pause</a>
-				<div hx-sse:connect={ shell.Stream }></div>
+				<div hx-sse:connect={ shell.Stream } hx-trigger="load, reconnect delay:3s"></div>
 			} else {
 				@liveReadout("As of") {
 					{ shell.AsOf }
@@ -204,6 +205,29 @@ templ liveBar(shell Shell) {
 			}
 		</div>
 	}
+}
+
+// feedState is the state of the page's live stream. It starts as connecting, and
+// feed.js changes it. A browser without script never follows the stream. It
+// shows the page as paused.
+templ feedState() {
+	<span
+		role="status"
+		class="group/feed tracking-wide uppercase"
+		data-feed="connecting"
+		data-feed-timeout={ strconv.FormatInt(FeedTimeout.Milliseconds(), 10) }
+	>
+		<span class="hidden text-text-muted group-data-[feed=connecting]/feed:inline noscript:hidden!">Connecting</span>
+		<span class="hidden items-center gap-2 group-data-[feed=live]/feed:flex">
+			<span class="size-[7px] bg-ok" aria-hidden="true"></span>
+			Live
+		</span>
+		<span class="hidden items-center gap-2 text-warn-text group-data-[feed=reconnecting]/feed:flex">
+			<span class="size-[7px] bg-warn" aria-hidden="true"></span>
+			Reconnecting
+		</span>
+		<span class="hidden noscript:inline">Paused</span>
+	</span>
 }
 
 // liveReadout is one label and value of the live bar.

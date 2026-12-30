@@ -23,6 +23,7 @@ func TestAssets(t *testing.T) {
 		"app.css":                   "text/css; charset=utf-8",
 		"htmx.min.js":               "text/javascript; charset=utf-8",
 		"hx-sse.min.js":             "text/javascript; charset=utf-8",
+		"feed.js":                   "text/javascript; charset=utf-8",
 		"favicon.svg":               "image/svg+xml",
 		"IBMPlexMono-Regular.woff2": "font/woff2",
 	} {

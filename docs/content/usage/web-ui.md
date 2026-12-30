@@ -47,6 +47,24 @@ Every page shows who controls each server's fans with one of these labels:
 
 **Curve** and **Maximum** also show the fan speed gpsu last set.
 
+## Live updates
+
+Every page has a bar at the top. **As of** is the time of the newest reading on the page. **Feed** shows whether new readings reach the page.
+
+| Feed | Meaning |
+| --- | --- |
+| **Connecting** | The page is opening its connection to gpsu. |
+| **Live** | The page updates as each new reading arrives. |
+| **Reconnecting** | The page lost its connection to gpsu. Its readings are from the **As of** time until **Live** returns. |
+| **Paused** | You paused the updates, or the browser blocks scripts. |
+
+- **Pause** stops the updates and **Resume** starts them again.
+- The page connects again by itself. It also does so after 45 seconds without any message from gpsu.
+- A browser tab in the background stops its updates. They start again when you return to it.
+
+> [!NOTE]
+> **Feed** describes the page's connection to gpsu, not gpsu's connection to an iDRAC. The labels above show a server without readings.
+
 ## Tab icon
 
 The browser tab's icon shows whether any server needs attention. It counts the same servers as **Needs attention** on the [Servers page](#servers-page).
