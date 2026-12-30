@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **control:** Hand off when any temperature keeps rising by @nicholas-fedor in [#243](https://github.com/nicholas-fedor/gpsu/pull/243)
 - **backup:** Keep the owner when a backup is restored by @nicholas-fedor in [#241](https://github.com/nicholas-fedor/gpsu/pull/241)
 - **web:** Show the real state of a page's live updates by @nicholas-fedor in [#238](https://github.com/nicholas-fedor/gpsu/pull/238)
 
