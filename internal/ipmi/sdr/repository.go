@@ -8,6 +8,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math/rand/v2"
+	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
 )
@@ -70,7 +72,7 @@ const (
 	// minChunk is the smallest read size tried before giving up.
 	minChunk = 4
 
-	// maxReservations bounds how often a canceled reservation is renewed.
+	// maxReservations bounds how many reservations one walk makes.
 	maxReservations = 8
 
 	// maxRecords bounds the walk. A looping Next Record ID then cannot hang
@@ -79,6 +81,19 @@ const (
 
 	// shrinkFactor divides a refused read size.
 	shrinkFactor = 2
+)
+
+// Waits before a canceled reservation is renewed. Two clients that read the
+// repository at once cancel each other's reservations. The waits let one of them
+// finish. A whole walk takes an R730xd's iDRAC 2 to 5 s, and all waits of a walk
+// add up to 5 to 10 s.
+const (
+	// firstWait is the longest wait before the first renewal. Each later one
+	// is twice as long.
+	firstWait = 250 * time.Millisecond
+
+	// longestWait bounds how long the waits get.
+	longestWait = 2 * time.Second
 )
 
 // ErrRepository reports a repository walk that cannot finish.
@@ -107,7 +122,8 @@ func Reserve(ctx context.Context, sender ipmi.Sender) (uint16, error) {
 	return binary.LittleEndian.Uint16(data), nil
 }
 
-// ReadRepository reads every record in the SDR repository.
+// ReadRepository reads every record in the SDR repository. Another client that
+// reads the repository at the same time can delay it by several seconds.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -116,7 +132,7 @@ func Reserve(ctx context.Context, sender ipmi.Sender) (uint16, error) {
 // Returns:
 //   - []Record: the records in repository order.
 //   - error: a send or completion code error, [ErrRepository] for a walk that
-//     cannot finish, or [ErrMalformedRecord] for a bad response.
+//     cannot finish, [ErrMalformedRecord] for a bad response, or ctx's end.
 func ReadRepository(ctx context.Context, sender ipmi.Sender) ([]Record, error) {
 	walk := &reader{sender: sender, chunk: initialChunk, reservation: 0, reservations: 0}
 
@@ -224,7 +240,8 @@ func (r *reader) getSDR(ctx context.Context, id uint16, offset, count int) (uint
 // Returns:
 //   - uint16: the next record ID.
 //   - []byte: the bytes read. There is at least one.
-//   - error: a send or completion code error the retries cannot fix.
+//   - error: a send or completion code error the retries cannot fix, or ctx's
+//     end while waiting to reserve again.
 func (r *reader) read(ctx context.Context, id uint16, offset, want int) (uint16, []byte, error) {
 	for {
 		count := min(want, r.chunk)
@@ -242,7 +259,7 @@ func (r *reader) read(ctx context.Context, id uint16, offset, want int) (uint16,
 
 		switch completion.Code {
 		case ipmi.CompletionReservationInvalid:
-			err = r.reserve(ctx)
+			err = r.renew(ctx)
 		case ipmi.CompletionCannotReturnBytes, ipmi.CompletionUnspecified, ipmi.CompletionRequestLengthInvalid:
 			err = r.shrink(count, err)
 		default:
@@ -319,18 +336,42 @@ func (r *reader) record(ctx context.Context, id uint16) (Record, uint16, error) 
 	return Record{Data: data, Header: header}, next, nil
 }
 
-// reserve takes a new reservation within the renewal limit.
+// renew waits and then replaces a canceled reservation. The second half of each
+// wait is random, so two readers don't keep canceling each other in step.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //
 // Returns:
-//   - error: [ErrRepository] past the limit, or a Reserve failure.
-func (r *reader) reserve(ctx context.Context) error {
+//   - error: [ErrRepository] past the limit of reservations, ctx's end while
+//     waiting, or a Reserve failure.
+func (r *reader) renew(ctx context.Context) error {
 	if r.reservations == maxReservations {
 		return fmt.Errorf("%w: the reservation was canceled %d times", ErrRepository, maxReservations)
 	}
 
+	half := min(firstWait<<(r.reservations-1), longestWait) / 2 //nolint:mnd // Half of the wait is random.
+
+	timer := time.NewTimer(half + rand.N(half)) //nolint:gosec // The wait is no secret.
+	defer timer.Stop()
+
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return fmt.Errorf("wait to reserve the SDR repository again: %w", ctx.Err())
+	}
+
+	return r.reserve(ctx)
+}
+
+// reserve takes a new reservation.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//
+// Returns:
+//   - error: a Reserve failure.
+func (r *reader) reserve(ctx context.Context) error {
 	reservation, err := Reserve(ctx, r.sender)
 	if err != nil {
 		return err

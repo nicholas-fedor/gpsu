@@ -284,8 +284,18 @@ const (
 	keyUnavail = "unavailable"
 )
 
-// releaseTimeout bounds a handoff and closing the session after it.
-const releaseTimeout = 10 * time.Second
+// Time limits.
+const (
+	// releaseTimeout bounds a handoff and closing the session after it.
+	releaseTimeout = 10 * time.Second
+
+	// overdueTimeout bounds finding the sensors while the last handoff failed.
+	// A request it cuts off takes up to another second, because the session
+	// then closes. The next try of the handoff therefore starts within about 9 s.
+	// An R730xd's iDRAC needs about 5 s at most unless another client reads its
+	// sensor list at the same time.
+	overdueTimeout = 8 * time.Second
+)
 
 // Controller errors.
 var (
@@ -816,7 +826,9 @@ func (c *Controller) policy() Policy {
 }
 
 // read discovers the sensors when needed and reads them into the sample.
-// After a failure, the next tick discovers the sensors again.
+// After a failure, the next tick discovers the sensors again. That takes at most
+// 9 s while the handoff for the failure hasn't worked, so the next try isn't
+// held up.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -826,7 +838,16 @@ func (c *Controller) policy() Policy {
 //   - error: a discovery or read failure.
 func (c *Controller) read(ctx context.Context, sample *Sample) error {
 	if c.sensors == nil {
-		sensors, err := discover(ctx, c.session, c.cfg.Sensors)
+		limited := ctx
+
+		if c.governor.Unsettled() {
+			var cancel context.CancelFunc
+
+			limited, cancel = context.WithTimeout(ctx, overdueTimeout)
+			defer cancel()
+		}
+
+		sensors, err := discover(limited, c.session, c.cfg.Sensors)
 		if err != nil {
 			return err
 		}

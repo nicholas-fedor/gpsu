@@ -4,14 +4,70 @@
 package control
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
+
+// powerCutoff ends its context at the first request for a power reading.
+type powerCutoff struct {
+	ipmi.Sender
+
+	// cancel ends the context.
+	cancel context.CancelFunc
+}
+
+// Send passes a request on. It ends the context instead for a power reading.
+//
+// Parameters:
+//   - ctx: cancellation for the request.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response.
+//   - error: the reason ctx ended, or the sender's error.
+func (p *powerCutoff) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	if req.NetFn == ipmi.NetFnGroupExtension && req.Command == dcmi.CmdGetPowerReading {
+		p.cancel()
+
+		return ipmi.Response{}, ctx.Err()
+	}
+
+	return p.Sender.Send(ctx, req)
+}
+
+// TestDiscoverPower covers the check for power readings. A BMC without DCMI has
+// none. A context that ends during the check fails the discovery, so a later one
+// checks again.
+func TestDiscoverPower(t *testing.T) {
+	t.Parallel()
+
+	without := fakebmc.New(fakebmc.Config{Sensors: fakebmc.R730xdSensors()})
+
+	found, err := discover(t.Context(), without, DefaultSensors())
+	require.NoError(t, err)
+	assert.False(t, found.hasPower)
+
+	with := fakebmc.New(fakebmc.Config{Sensors: fakebmc.R730xdSensors(), Power: fakebmc.R730xdPowerReading()})
+
+	found, err = discover(t.Context(), with, DefaultSensors())
+	require.NoError(t, err)
+	assert.True(t, found.hasPower)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	_, err = discover(ctx, &powerCutoff{Sender: with, cancel: cancel}, DefaultSensors())
+	require.ErrorIs(t, err, context.Canceled)
+}
 
 // TestSelectorMatches covers each field and their combination.
 func TestSelectorMatches(t *testing.T) {

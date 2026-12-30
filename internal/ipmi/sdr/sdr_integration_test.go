@@ -5,7 +5,10 @@ package sdr_test
 
 import (
 	"context"
+	"encoding/binary"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,6 +23,30 @@ import (
 // locator is a Management Controller Device Locator record (type 12h). The
 // walk must read it and FullSensors must skip it. IPMI v2.0 rev 1.1 §43.9.
 var locator = append([]byte{0, 0, 0x51, 0x12, 16, 0x20, 0, 0, 0x01, 0, 0, 0, 0x2E, 1, 0, 0xC5}, "iDRAC"...)
+
+// slowSender answers each request after a delay.
+type slowSender struct {
+	// sender answers the requests.
+	sender ipmi.Sender
+
+	// delay is how long each request takes.
+	delay time.Duration
+}
+
+// Send waits for the delay and passes the request on.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - req: the request.
+//
+// Returns:
+//   - ipmi.Response: the response.
+//   - error: a failure to send.
+func (s *slowSender) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	time.Sleep(s.delay)
+
+	return s.sender.Send(ctx, req)
+}
 
 // session opens a session with a fake BMC built from cfg and closes both when
 // the test ends.
@@ -48,6 +75,47 @@ func session(t *testing.T, cfg fakebmc.Config) (*lanplus.Session, *fakebmc.Serve
 	t.Cleanup(func() { assert.NoError(t, sess.Close(context.WithoutCancel(t.Context()))) })
 
 	return sess, server
+}
+
+// readImpatiently reads part of each record the way a tool that never waits
+// does. It reserves again at once when its reservation is canceled.
+//
+// Parameters:
+//   - ctx: cancellation and deadline.
+//   - sender: the session.
+//   - records: how many records the repository holds.
+//
+// Returns:
+//   - error: a failure to send, or a reservation error.
+func readImpatiently(ctx context.Context, sender ipmi.Sender, records int) error {
+	const parts = 3
+
+	var reservation uint16
+
+	for done := 0; done < parts*records; {
+		data := binary.LittleEndian.AppendUint16(nil, reservation)
+		data = binary.LittleEndian.AppendUint16(data, uint16(done/parts+1))
+
+		resp, err := sender.Send(ctx, ipmi.Request{
+			Data: append(data, sdr.HeaderLength, 1), NetFn: ipmi.NetFnStorage, Command: sdr.CmdGetSDR,
+		})
+		if err != nil {
+			return err
+		}
+
+		if resp.Code == ipmi.CompletionOK {
+			done++
+
+			continue
+		}
+
+		reservation, err = sdr.Reserve(ctx, sender)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // TestReadRepository covers the whole walk against a BMC that caps reads at
@@ -128,14 +196,82 @@ func TestReadRepositoryGivesUp(t *testing.T) {
 }
 
 // TestReadRepositoryReservationLimit covers a repository that keeps canceling
-// reservations: the walk stops instead of looping forever.
+// reservations. The walk stops after waiting 5 to 10 s in all.
 func TestReadRepositoryReservationLimit(t *testing.T) {
 	t.Parallel()
 
-	sess, _ := session(t, fakebmc.Config{Sensors: fakebmc.R730xdSensors(), ReservationCancels: 100})
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
 
-	_, err := sdr.ReadRepository(t.Context(), sess)
-	require.ErrorIs(t, err, sdr.ErrRepository)
+		_, err := sdr.ReadRepository(t.Context(), fakebmc.New(fakebmc.Config{
+			Sensors: fakebmc.R730xdSensors(), ReservationCancels: 100,
+		}))
+		require.ErrorIs(t, err, sdr.ErrRepository)
+		assert.GreaterOrEqual(t, time.Since(start), 4875*time.Millisecond)
+		assert.LessOrEqual(t, time.Since(start), 9750*time.Millisecond)
+	})
+}
+
+// TestReadRepositoryStops covers a context that ends while the walk waits to
+// reserve again. The walk ends at once.
+func TestReadRepositoryStops(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+
+		_, err := sdr.ReadRepository(ctx, fakebmc.New(fakebmc.Config{
+			Sensors: fakebmc.R730xdSensors(), ReservationCancels: 100,
+		}))
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, 100*time.Millisecond, time.Since(start))
+	})
+}
+
+// TestReadRepositoryShared covers a second client that reads the repository at
+// the same moment. A walk alone takes about 4 s. Every walk still finishes,
+// whether the other client waits the same way or reserves again at once.
+func TestReadRepositoryShared(t *testing.T) {
+	t.Parallel()
+
+	const (
+		delay = 120 * time.Millisecond
+		runs  = 200
+	)
+
+	sensors := fakebmc.R730xdSensors()
+
+	for name, other := range map[string]func(context.Context, ipmi.Sender) error{
+		"another gpsu": func(ctx context.Context, sender ipmi.Sender) error {
+			_, err := sdr.ReadRepository(ctx, sender)
+
+			return err
+		},
+		"a tool that never waits": func(ctx context.Context, sender ipmi.Sender) error {
+			return readImpatiently(ctx, sender, len(sensors))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for range runs {
+				synctest.Test(t, func(t *testing.T) {
+					sender := &slowSender{sender: fakebmc.New(fakebmc.Config{Sensors: sensors}), delay: delay}
+					done := make(chan error, 1)
+
+					go func() { done <- other(t.Context(), sender) }()
+
+					records, err := sdr.ReadRepository(t.Context(), sender)
+					require.NoError(t, err)
+					assert.Len(t, records, len(sensors))
+					require.NoError(t, <-done)
+				})
+			}
+		})
+	}
 }
 
 // TestEmptyRepository covers a BMC with no records: the first Get SDR fails
