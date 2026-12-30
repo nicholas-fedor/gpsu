@@ -172,6 +172,7 @@ Other admins can't do any of these to the owner:
 - create a reset link for them
 - remove their authenticator app
 - revoke their logins or tokens
+- change their account or tokens by [restoring a backup](/configuration/storage/#restore)
 
 ### First owner
 
@@ -191,7 +192,7 @@ Each start writes a new code. The old code stops working.
 The owner transfers ownership from another admin's page under **Users**. The API does the same through `POST /api/v1/users/{subject}/owner`. That route needs a browser session.
 
 - The new owner must be an enabled admin with a local password.
-- gpsu refuses to restore a backup whose owner isn't an enabled admin with a local password.
+- Restoring a backup never changes who owns gpsu.
 
 ### Reset a lost owner password or app
 
