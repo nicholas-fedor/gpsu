@@ -31,10 +31,7 @@ func Serve(c fiber.Ctx) error {
 		return fiber.ErrNotFound
 	}
 
-	c.Set(fiber.HeaderContentType, asset.ContentType)
-	c.Set(fiber.HeaderCacheControl, assetCacheControl)
-
-	return c.Send(asset.Body)
+	return asset.send(c, assetCacheControl)
 }
 
 // Favicon serves gpsu's icon at /favicon.ico. A browser asks for it there on a
@@ -52,8 +49,35 @@ func Favicon(c fiber.Ctx) error {
 		return fiber.ErrNotFound
 	}
 
-	c.Set(fiber.HeaderContentType, asset.ContentType)
-	c.Set(fiber.HeaderCacheControl, faviconCacheControl)
+	return asset.send(c, faviconCacheControl)
+}
 
-	return c.Send(asset.Body)
+// send answers a request with the file. It sends the gzipped contents to a
+// client that asks for them.
+//
+// Parameters:
+//   - c: the request.
+//   - cacheControl: how long a browser may keep the file.
+//
+// Returns:
+//   - error: a failure to write.
+func (a Asset) send(c fiber.Ctx, cacheControl string) error {
+	c.Set(fiber.HeaderContentType, a.ContentType)
+	c.Set(fiber.HeaderCacheControl, cacheControl)
+
+	if a.Gzipped == nil {
+		return c.Send(a.Body)
+	}
+
+	c.Vary(fiber.HeaderAcceptEncoding)
+
+	// A request without Accept-Encoding takes the first offer (RFC 9110,
+	// section 12.5.3). Its client may not decompress, so that is identity.
+	if c.AcceptsEncodings(fiber.StrIdentity, fiber.StrGzip) != fiber.StrGzip {
+		return c.Send(a.Body)
+	}
+
+	c.Set(fiber.HeaderContentEncoding, fiber.StrGzip)
+
+	return c.Send(a.Gzipped)
 }

@@ -4,6 +4,7 @@
 package assets
 
 import (
+	"bytes"
 	"os"
 	"regexp"
 	"testing"
@@ -44,6 +45,18 @@ func TestAssets(t *testing.T) {
 
 	_, ok = Lookup("/static/app.css")
 	assert.False(t, ok, "only the hashed name is served")
+}
+
+// TestCompress covers compressing a file. One that gzip does not make smaller
+// has no compressed form.
+func TestCompress(t *testing.T) {
+	t.Parallel()
+
+	body := bytes.Repeat([]byte("fan "), 100)
+	zipped := compress(body)
+	assert.NotEmpty(t, zipped)
+	assert.Less(t, len(zipped), len(body))
+	assert.Nil(t, compress([]byte("fan")))
 }
 
 // TestStylesheetFonts covers the fonts the stylesheet loads. Each url() names
