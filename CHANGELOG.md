@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **web:** Show the real state of a page's live updates by @nicholas-fedor in [#238](https://github.com/nicholas-fedor/gpsu/pull/238)
+
 ### Chores
 
 - **deps:** Update peter-evans/create-pull-request action to v8.1.5 by @renovate[bot] in [#236](https://github.com/nicholas-fedor/gpsu/pull/236)
