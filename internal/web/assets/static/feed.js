@@ -3,8 +3,9 @@
 
 // feed.js shows the state of the page's live stream in the live bar. It ends a
 // stream that stays silent for data-feed-timeout milliseconds, and htmx then
-// connects again. It also asks htmx to repeat a first connection that failed.
-// htmx doesn't do that by itself.
+// connects again. It gives each reconnect the same time to answer. It also asks
+// htmx to start over after a first connection that failed or a reconnect that
+// got no answer. htmx doesn't do that by itself.
 (function () {
   "use strict";
 
@@ -17,7 +18,7 @@
 
   const timeout = Number(feed.dataset.feedTimeout);
 
-  // silence is the timer that runs out when no message comes.
+  // silence is the timer that runs out when gpsu sends nothing.
   let silence;
 
   function show(state) {
@@ -27,19 +28,39 @@
     }
   }
 
-  // expect gives the connection's next message its time to come.
+  // expect gives the connection's next answer or message its time to come. htmx
+  // connects again after a canceled stream. It gives up after an aborted request.
   function expect(connection) {
     clearTimeout(silence);
     silence = setTimeout(function () {
-      connection.reader?.cancel();
+      if (connection.reader) {
+        connection.reader.cancel();
+      } else {
+        connection.abortController.abort();
+      }
     }, timeout);
+  }
+
+  // expectReconnect waits until htmx sends the reconnect's request, and then
+  // expects its answer. htmx waits up to 78 seconds first and fires no event when
+  // it sends the request. It holds delayCanceller only during that wait.
+  function expectReconnect(connection) {
+    clearTimeout(silence);
+    silence = setTimeout(function () {
+      if (connection.delayCanceller) {
+        expectReconnect(connection);
+      } else {
+        expect(connection);
+      }
+    }, 1000);
   }
 
   function isStream(element) {
     return element instanceof Element && element.hasAttribute("hx-sse:connect");
   }
 
-  // retry repeats the first connection. The stream's hx-trigger waits before it.
+  // retry starts over with a first connection. The stream's hx-trigger waits
+  // before it.
   function retry(stream) {
     show("reconnecting");
     htmx.trigger(stream, "reconnect");
@@ -48,6 +69,14 @@
   document.addEventListener("htmx:sse:before:connection", function (event) {
     if (event.detail.connection.attempt > 0) {
       show("reconnecting");
+      expectReconnect(event.detail.connection);
+    }
+  });
+
+  // htmx gave up on the stream while it was still on the page.
+  document.addEventListener("htmx:sse:close", function (event) {
+    if (event.detail.reason === "ended") {
+      retry(event.target);
     }
   });
 
@@ -62,7 +91,7 @@
     expect(event.detail.connection);
   });
 
-  // The network failed before the first answer.
+  // The network failed before the first answer, or the answer took too long.
   document.addEventListener("htmx:error", function (event) {
     if (isStream(event.target)) {
       retry(event.target);

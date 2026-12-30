@@ -154,7 +154,8 @@ func TestLiveBar(t *testing.T) {
 
 	html := uitest.Render(t, liveBar(live))
 	assert.Contains(t, html, `hx-sse:connect="/servers/r730xd/live"`)
-	assert.Contains(t, html, `hx-trigger="load, reconnect delay:3s"`, "feed.js repeats a failed first connection")
+	assert.Contains(t, html, `hx-trigger="load, reconnect delay:3s"`, "feed.js starts the stream again")
+	assert.Contains(t, html, `hx-config="{&#34;timeout&#34;:45000}"`, "a first connection ends without an answer")
 	assert.Contains(t, html, `data-as-of`)
 	assert.Contains(t, html, "12:00:05")
 	assert.Contains(t, html, `href="/servers/r730xd?paused=1"`)

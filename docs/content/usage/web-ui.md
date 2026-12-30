@@ -49,17 +49,17 @@ Every page shows who controls each server's fans with one of these labels:
 
 ## Live updates
 
-Every page has a bar at the top. **As of** is the time of the newest reading on the page. **Feed** shows whether new readings reach the page.
+Every page has a bar at the top. **As of** shows when the page was drawn. Once a new reading arrives, it shows the time of that reading. **Feed** shows whether new readings reach the page.
 
 | Feed | Meaning |
 | --- | --- |
 | **Connecting** | The page is opening its connection to gpsu. |
 | **Live** | The page updates as each new reading arrives. |
-| **Reconnecting** | The page lost its connection to gpsu. Its readings are from the **As of** time until **Live** returns. |
+| **Reconnecting** | The page lost its connection to gpsu. Its readings don't change until **Live** returns. |
 | **Paused** | You paused the updates, or the browser blocks scripts. |
 
-- **Pause** stops the updates and **Resume** starts them again.
-- The page connects again by itself. It also does so after 45 seconds without any message from gpsu.
+- **Pause** stops the updates and **Resume** starts them again. A paused page keeps the time it was drawn as **As of**.
+- The page connects again by itself. It also does so after 45 seconds without any message or answer from gpsu.
 - A browser tab in the background stops its updates. They start again when you return to it.
 
 > [!NOTE]

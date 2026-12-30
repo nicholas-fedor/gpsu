@@ -80,8 +80,8 @@ type NavServer struct {
 	Attention ui.Tone
 }
 
-// FeedTimeout is how long an open page waits for a message on its live stream
-// before it connects again. The stream must send one more often.
+// FeedTimeout is how long an open page waits for its live stream to connect or
+// send a message before it tries again. The stream must send one more often.
 const FeedTimeout = 45 * time.Second
 
 // The labels of the two sidebars. A page draws both and shows the one that fits

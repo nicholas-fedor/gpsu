@@ -7,6 +7,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
 	"github.com/nicholas-fedor/gpsu/internal/web/assets"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -176,7 +177,7 @@ templ NavStatus(server NavServer) {
 // to pause or resume. While live it follows the stream. The stream's messages
 // hold only partials. Each partial names the part of the page it updates. Only the
 // message that loads the page again goes into the stream's own element. feed.js
-// sends that element a reconnect event when its first connection failed.
+// sends that element a reconnect event when htmx stops trying to connect.
 templ liveBar(shell Shell) {
 	if shell.Stream != "" || shell.Resume != "" {
 		<div class="mb-4 flex flex-wrap items-end justify-end gap-x-8 gap-y-2">
@@ -193,7 +194,11 @@ templ liveBar(shell Shell) {
 					@feedState()
 				}
 				<a href={ templ.SafeURL(shell.Pause) } class="text-text-muted tracking-wide uppercase underline underline-offset-3 hover:text-text">Pause</a>
-				<div hx-sse:connect={ shell.Stream } hx-trigger="load, reconnect delay:3s"></div>
+				<div
+					hx-sse:connect={ shell.Stream }
+					hx-trigger="load, reconnect delay:3s"
+					hx-config={ fmt.Sprintf(`{"timeout":%d}`, FeedTimeout.Milliseconds()) }
+				></div>
 			} else {
 				@liveReadout("As of") {
 					{ shell.AsOf }
