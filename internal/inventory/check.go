@@ -5,10 +5,10 @@ package inventory
 
 import (
 	"context"
-	"errors"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/diagnosis"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/probe"
@@ -60,12 +60,7 @@ func (s *Service) Test(ctx context.Context, actor Actor, name string) (Check, er
 	if err != nil {
 		s.cfg.Log.Warn(ctx, "A test failed", keyServer, name, keyError, err)
 
-		if errors.Is(err, lanplus.ErrLoginBackoff) {
-			return Check{}, refusal.Wrap(ErrTest,
-				"the iDRAC refused gpsu's last login. gpsu waits before it logs in again", err)
-		}
-
-		return Check{}, refusal.Wrap(ErrTest, "the test couldn't read the BMC. The log has the cause", err)
+		return Check{}, refusal.Wrap(ErrTest, testProblem(err), err)
 	}
 
 	report.Address = server.Settings.Host
@@ -76,6 +71,29 @@ func (s *Service) Test(ctx context.Context, actor Actor, name string) (Check, er
 	}
 
 	return Check{Report: report, Roles: sensors.Roles(recordsOf(report.Sensors))}, nil
+}
+
+// testProblem says why a test failed and what to check. A refused login also
+// says that gpsu waits. Testing again at once would then fail the same way.
+//
+// Parameters:
+//   - err: the BMC's failure.
+//
+// Returns:
+//   - string: the reason.
+func testProblem(err error) string {
+	problem, fix := diagnosis.IDRAC(err)
+	reason := problem + " " + fix
+
+	if fix == "" {
+		reason = "the test couldn't read the iDRAC. " + problem
+	}
+
+	if lanplus.RefusedLogin(err) {
+		reason += " gpsu waits before it logs in again."
+	}
+
+	return reason
 }
 
 // recordsOf returns the fields of each probed sensor that selectors match.

@@ -408,15 +408,20 @@ func (s *Session) rejectRAKP2(bmcID uint32) {
 //   - privilege: the configured privilege level.
 //
 // Returns:
-//   - error: [ErrPrivilege] when the BMC refuses or grants another level.
+//   - error: [ErrPrivilege] when the BMC refuses or grants another level, or
+//     a failure to exchange the request.
 func (s *Session) raisePrivilege(ctx context.Context, privilege ipmi.Privilege) error {
 	if privilege.Level() <= ipmi.PrivilegeUser {
 		return nil
 	}
 
 	granted, err := ipmi.SetSessionPrivilege(ctx, s, privilege)
-	if err != nil {
+	if errors.Is(err, ipmi.ErrCompletionCode) {
 		return fmt.Errorf("%w: %s: %w", ErrPrivilege, privilege, err)
+	}
+
+	if err != nil {
+		return fmt.Errorf("set the session privilege to %s: %w", privilege, err)
 	}
 
 	if granted != privilege.Level() {

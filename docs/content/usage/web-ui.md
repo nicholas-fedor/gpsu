@@ -184,7 +184,7 @@ On the list:
 | --- | --- |
 | **Add server** | Opens a form for a new server. [Servers](/configuration/servers/) describes each setting. |
 | **Edit** | Opens the server's form |
-| **Test** | Reads the server's sensors without opening a second iDRAC session. The result marks each sensor gpsu uses. |
+| **Test** | Reads the server's sensors without opening a second iDRAC session. The result marks each sensor gpsu uses. A failed test says what went wrong and what to check. |
 | **Remove** | Asks you to type the server's name. gpsu then hands off its fans to the iDRAC and removes the server. |
 
 On a server's form:

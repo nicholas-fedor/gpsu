@@ -301,7 +301,7 @@ const (
 	problemInvalid = "Its settings aren't valid. Edit it and save to see what to fix."
 
 	// problemOther is any other failure to start.
-	problemOther = "Fan control didn't start. The log has the cause."
+	problemOther = "Fan control didn't start. gpsu's log has the cause."
 
 	// problemEarlier comes before the reason when the server still runs from the
 	// settings it had before.

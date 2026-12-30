@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package notify
+package diagnosis
 
 import (
 	"context"
@@ -22,9 +22,9 @@ import (
 // errOther is a failure without words of its own.
 var errOther = errors.New("sdr: record 0x12: bad checksum")
 
-// TestBackupProblem covers why a backup failed. The words never carry the
+// TestBackup covers why a backup failed. The words never carry the
 // error's own text.
-func TestBackupProblem(t *testing.T) {
+func TestBackup(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
@@ -44,14 +44,14 @@ func TestBackupProblem(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, test.want, backupProblem(fmt.Errorf("backup: write: %w", test.err)))
+			assert.Equal(t, test.want, Backup(fmt.Errorf("backup: write: %w", test.err)))
 		})
 	}
 }
 
-// TestBMCProblem covers why a request to an iDRAC failed and what to check.
+// TestIDRAC covers why a request to an iDRAC failed and what to check.
 // The words never carry the error's own text.
-func TestBMCProblem(t *testing.T) {
+func TestIDRAC(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
@@ -114,7 +114,7 @@ func TestBMCProblem(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			problem, fix := bmcProblem(fmt.Errorf("reserve SDR repository: %w", test.err))
+			problem, fix := IDRAC(fmt.Errorf("reserve SDR repository: %w", test.err))
 
 			assert.Equal(t, test.problem, problem)
 			assert.Equal(t, test.fix, fix)

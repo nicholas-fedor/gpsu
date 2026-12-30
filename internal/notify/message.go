@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dell"
+	"github.com/nicholas-fedor/gpsu/internal/diagnosis"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -74,7 +75,7 @@ func (n notice) event(server, link string, at time.Time) Event {
 func backupFailed(err error) notice {
 	return notice{
 		title: "Scheduled backup failed", severity: SeverityWarning,
-		message: sentences("gpsu couldn't save today's backup.", backupProblem(err), "gpsu tries again tomorrow."),
+		message: sentences("gpsu couldn't save today's backup.", diagnosis.Backup(err), "gpsu tries again tomorrow."),
 	}
 }
 
@@ -132,7 +133,7 @@ func fansStuck(server string, sample *control.Sample) notice {
 	}
 
 	if sample.ReadErr != nil {
-		problem, fix := bmcProblem(sample.ReadErr)
+		problem, fix := diagnosis.IDRAC(sample.ReadErr)
 
 		return notice{
 			title: title, severity: SeverityCritical,
@@ -140,7 +141,7 @@ func fansStuck(server string, sample *control.Sample) notice {
 		}
 	}
 
-	problem, fix := bmcProblem(sample.SendErr)
+	problem, fix := diagnosis.IDRAC(sample.SendErr)
 	cause, failed := limitText(server, sample, justReached), "gpsu couldn't hand off to the iDRAC."
 
 	if sample.Command.Mode == control.ModeManual {
@@ -227,7 +228,7 @@ func leftStuck(due *fleet.HandoffError, state *serverState) notice {
 	default:
 	}
 
-	problem, _ := bmcProblem(due.Err)
+	problem, _ := diagnosis.IDRAC(due.Err)
 
 	return notice{
 		title: title, severity: SeverityCritical,
@@ -463,7 +464,7 @@ func unreadable(server string, sample *control.Sample) notice {
 		fans = ""
 	}
 
-	problem, fix := bmcProblem(sample.ReadErr)
+	problem, fix := diagnosis.IDRAC(sample.ReadErr)
 
 	return notice{
 		title: "gpsu can't read " + server, severity: SeverityWarning,

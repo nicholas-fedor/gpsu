@@ -1,7 +1,7 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package notify
+package diagnosis
 
 import (
 	"context"
@@ -17,14 +17,14 @@ import (
 // causeInLog says where to find a cause that has no words of its own.
 const causeInLog = "gpsu's log has the cause."
 
-// backupProblem says in plain words why a backup could not be written.
+// Backup says why a backup could not be written.
 //
 // Parameters:
 //   - err: the failure.
 //
 // Returns:
 //   - string: the sentence.
-func backupProblem(err error) string {
+func Backup(err error) string {
 	switch {
 	case errors.Is(err, syscall.ENOSPC):
 		return "The disk is full."
@@ -35,7 +35,7 @@ func backupProblem(err error) string {
 	}
 }
 
-// bmcProblem says in plain words why a request to an iDRAC failed.
+// IDRAC says why a request to an iDRAC failed.
 //
 // Parameters:
 //   - err: the failure.
@@ -46,7 +46,7 @@ func backupProblem(err error) string {
 //     failure.
 //
 //nolint:nonamedreturns // Same-type returns need names.
-func bmcProblem(err error) (problem, fix string) {
+func IDRAC(err error) (problem, fix string) {
 	_, unresolved := errors.AsType[*net.DNSError](err)
 	_, unreachable := errors.AsType[*net.OpError](err)
 
