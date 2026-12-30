@@ -10,14 +10,11 @@ import (
 	"time"
 )
 
-// Maintenance times.
-const (
-	// bucket is the length of a summary.
-	bucket = 5 * time.Minute
+// SummaryLength is how much time each summary of samples or readings covers.
+const SummaryLength = 5 * time.Minute
 
-	// maintainTimeout bounds one maintenance statement.
-	maintainTimeout = time.Minute
-)
+// maintainTimeout bounds one maintenance statement.
+const maintainTimeout = time.Minute
 
 // Maintenance statements. Each one covers one server or one series, which is
 // $1. Both databases then seek the primary key straight to the rows that are
@@ -113,8 +110,8 @@ func (s *Store) Maintain(ctx context.Context, now time.Time, retention Retention
 func (s *Store) rollUp(ctx context.Context, now time.Time, between func()) error {
 	// A tick is stored under the time it began. It can reach the store after
 	// its bucket has ended. A summary written by then would leave it out.
-	bucketMS := bucket.Milliseconds()
-	end := now.Add(-bucket).UnixMilli() / bucketMS * bucketMS
+	bucketMS := SummaryLength.Milliseconds()
+	end := now.Add(-SummaryLength).UnixMilli() / bucketMS * bucketMS
 
 	err := s.execEach(ctx, between, listServers("samples"), rollUpSamples, bucketMS, end)
 	if err != nil {

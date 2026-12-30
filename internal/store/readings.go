@@ -186,18 +186,21 @@ func (s *Store) ReadingBuckets(ctx context.Context, id int64, window Window) ([]
 //     first.
 //   - error: a failed query.
 func (s *Store) RollupBuckets(ctx context.Context, id int64, window Window) ([]Bucket, error) {
+	// The readings get one lower bound, the later of the window's start and the
+	// newest summary's end. Given both, SQLite would seek by the window's start
+	// and read every reading in it.
 	return s.buckets(ctx, `WITH rolled AS (
-			SELECT coalesce(max(bucket_ms) + $5, 0) AS until_ms FROM reading_rollups WHERE series_id = $1
+			SELECT max(bucket_ms) + $5 AS until_ms FROM reading_rollups WHERE series_id = $1
 		)
 		SELECT bucket, sum(points), min(low), sum(mean * points) / sum(points), max(high) FROM (
 			SELECT bucket_ms / $2 * $2 AS bucket, points, min_value AS low, avg_value AS mean, max_value AS high
 			FROM reading_rollups WHERE series_id = $1 AND bucket_ms >= $3 AND bucket_ms < $4
 			UNION ALL
-			SELECT r.time_ms / $2 * $2, 1, r.value, r.value, r.value
-			FROM readings AS r, rolled
-			WHERE r.series_id = $1 AND r.time_ms >= $3 AND r.time_ms < $4 AND r.time_ms >= rolled.until_ms
+			SELECT time_ms / $2 * $2, 1, value, value, value
+			FROM readings WHERE series_id = $1 AND time_ms < $4
+				AND time_ms >= (SELECT CASE WHEN until_ms > $3 THEN until_ms ELSE $3 END FROM rolled)
 		) AS parts
-		GROUP BY bucket ORDER BY bucket`, id, window, bucket.Milliseconds())
+		GROUP BY bucket ORDER BY bucket`, id, window, SummaryLength.Milliseconds())
 }
 
 // GetSeries returns one series.

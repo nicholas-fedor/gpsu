@@ -170,7 +170,8 @@ func TestCatalog(t *testing.T) {
 }
 
 // TestReadRawAndSummarized covers the step and source. A short range reads
-// raw readings. A long one reads five-minute summaries in whole summaries.
+// raw readings. A day at the default points reads five-minute summaries. So
+// does a week, in whole summaries.
 // So does a short range past the readings kept. A retention that cannot be
 // read is an error.
 func TestReadRawAndSummarized(t *testing.T) {
@@ -190,6 +191,13 @@ func TestReadRawAndSummarized(t *testing.T) {
 	assert.InDelta(t, 12, hour.StepSeconds, 0)
 	require.Len(t, hour.Lines, 1)
 	assert.Len(t, hour.Lines[0].Buckets, 6, "six ticks in the hour")
+
+	day, err := service.Read(t.Context(), admin, Query{From: time.Time{}, To: time.Time{}, IDs: []int64{cpu}, Points: 0})
+	require.NoError(t, err)
+	assert.True(t, day.Summarized)
+	assert.InDelta(t, 300, day.StepSeconds, 0)
+	require.Len(t, day.Lines[0].Buckets, 144, "a tick every ten minutes")
+	assert.True(t, now.Add(-10*time.Minute).Equal(day.Lines[0].Buckets[143].Time), "the newest reading has no summary yet")
 
 	week, err := service.Read(t.Context(), admin, Query{
 		From: now.Add(-7 * 24 * time.Hour), To: time.Time{}, IDs: []int64{cpu}, Points: 168,
@@ -214,6 +222,34 @@ func TestReadRawAndSummarized(t *testing.T) {
 	service.cfg.Retention = lost{}
 	_, err = service.Read(t.Context(), admin, hourQuery)
 	require.Error(t, err)
+}
+
+// TestStep covers the time each point of a chart covers. A step just short of
+// five minutes becomes five. A longer one is rounded up to whole summaries. A
+// shorter one stays as it is, down to a second. So does the step of a range
+// shorter than five minutes.
+func TestStep(t *testing.T) {
+	t.Parallel()
+
+	const day = 24 * time.Hour
+
+	for name, tt := range map[string]struct {
+		span   time.Duration
+		points int
+		want   time.Duration
+	}{
+		"empty range":      {span: 0, points: 300, want: time.Second},
+		"part of a second": {span: 10 * time.Minute, points: 400, want: time.Second},
+		"just too short":   {span: 538 * time.Second, points: 2, want: 269 * time.Second},
+		"just long enough": {span: 540 * time.Second, points: 2, want: 5 * time.Minute},
+		"short range":      {span: 280 * time.Second, points: 1, want: 280 * time.Second},
+		"full-width day":   {span: day, points: 300, want: 5 * time.Minute},
+		"whole summary":    {span: 5 * time.Minute, points: 1, want: 5 * time.Minute},
+		"half-width day":   {span: day, points: 150, want: 10 * time.Minute},
+		"full-width week":  {span: 7 * day, points: 300, want: 35 * time.Minute},
+	} {
+		assert.Equal(t, tt.want, Step(tt.span, tt.points), name)
+	}
 }
 
 // TestReadLimits covers what a role may read. The range is cut to its
