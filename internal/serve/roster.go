@@ -278,6 +278,7 @@ func (m *members) Joined(spec *fleet.Spec) {
 	name, interval := spec.Control.Name, spec.Control.Interval
 
 	m.tracker.Watch(name, interval)
+	m.meters.Join(name)
 
 	if m.watch != nil {
 		m.watch.Expect(name, interval, spec.Control.Passive, m.now())

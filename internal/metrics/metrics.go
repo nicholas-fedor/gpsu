@@ -128,7 +128,7 @@ func New(registerer prometheus.Registerer) *Recorder {
 			labelServer, labelReason),
 		lastTick: factory("last_tick_timestamp_seconds", "When the last control tick ran.", labelServer),
 		lastSuccess: factory("last_control_success_timestamp_seconds",
-			"When a control tick last read the sensors and sent any due command.", labelServer),
+			"When a control tick last read the sensors and sent any due command, or 0 before the first.", labelServer),
 		modes: make(map[string]control.Mode),
 		mu:    sync.Mutex{},
 	}
@@ -168,6 +168,18 @@ func (r *Recorder) Forget(server string) {
 	}
 
 	delete(r.modes, server)
+}
+
+// Join starts a server's last success at 0. An alert on its age then also covers
+// a server whose first tick hasn't ended. Call it before the server's first tick.
+//
+// Parameters:
+//   - server: the server's name.
+func (r *Recorder) Join(server string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.lastSuccess.WithLabelValues(server).Set(0)
 }
 
 // Record updates the metrics from one sample. Sensors and fans that did not

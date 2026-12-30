@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/backup"
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/metrics"
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -54,14 +55,14 @@ type history struct {
 const auditTimeout = 5 * time.Second
 
 // openHistory opens and migrates the database. It also registers the
-// writer's counters.
+// writer's metrics.
 //
 // Parameters:
 //   - ctx: cancellation for opening and migrating.
 //   - settings: the database settings.
 //   - log: records failures.
 //   - now: returns the current time.
-//   - registerer: where to register the counters.
+//   - registerer: where to register the metrics.
 //   - before: runs before the database's schema is upgraded, or nil.
 //
 // Returns:
@@ -85,18 +86,7 @@ func openHistory(
 	kept := retention.New(retention.Config{Store: database, Log: log, Now: now})
 	writer := store.NewWriter(database, log, kept)
 
-	registerer.MustRegister(
-		prometheus.NewCounterFunc(prometheus.CounterOpts{
-			Namespace: "gpsu", Subsystem: "store", Name: "dropped_samples_total", Unit: "",
-			Help:        "Samples not stored because the write queue was full.",
-			ConstLabels: nil,
-		}, func() float64 { return float64(writer.Dropped()) }),
-		prometheus.NewCounterFunc(prometheus.CounterOpts{
-			Namespace: "gpsu", Subsystem: "store", Name: "failed_samples_total", Unit: "",
-			Help:        "Samples lost to a failed write.",
-			ConstLabels: nil,
-		}, func() float64 { return float64(writer.Failed()) }),
-	)
+	metrics.RegisterStore(registerer, writer)
 
 	return &history{
 		log: log, now: now, store: database, writer: writer, kept: kept,
