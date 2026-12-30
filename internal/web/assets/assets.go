@@ -4,9 +4,12 @@
 package assets
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"path"
 	"regexp"
@@ -21,6 +24,10 @@ type Asset struct {
 
 	// Body is its contents.
 	Body []byte
+
+	// Gzipped is its contents compressed with gzip. It is nil for a file that
+	// gzip does not make smaller, such as a font.
+	Gzipped []byte
 }
 
 // assetSet is every embedded file. It finds each by its name and by the path
@@ -124,11 +131,32 @@ func loadAssets() *assetSet {
 			served := Prefix + strings.TrimSuffix(name, ext) + "." + hex.EncodeToString(sum[:])[:hashLength] + ext
 
 			set.paths[name] = served
-			set.byPath[served] = Asset{ContentType: contentTypes[ext], Body: body}
+			set.byPath[served] = Asset{ContentType: contentTypes[ext], Body: body, Gzipped: compress(body)}
 		}
 	}
 
 	return set
+}
+
+// compress compresses a file with gzip.
+//
+// Parameters:
+//   - body: the file's contents.
+//
+// Returns:
+//   - []byte: the compressed contents, or nil when they are not smaller.
+func compress(body []byte) []byte {
+	var zipped bytes.Buffer
+
+	writer := gzip.NewWriter(&zipped)
+	_, err := writer.Write(body)
+
+	err = errors.Join(err, writer.Close())
+	if err != nil || zipped.Len() >= len(body) {
+		return nil
+	}
+
+	return zipped.Bytes()
 }
 
 // resolveURLs points each url() of a stylesheet that names an embedded file
