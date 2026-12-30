@@ -33,11 +33,20 @@ type counter struct {
 	warnings atomic.Int32
 }
 
+// Owner returns no owner.
+//
+// Returns:
+//   - string: "".
+//   - error: nil.
+func (*emptyStore) Owner(context.Context) (string, error) {
+	return "", nil
+}
+
 // Restore restores nothing.
 //
 // Returns:
 //   - error: nil.
-func (*emptyStore) Restore(context.Context, *store.Snapshot, store.Sections) error {
+func (*emptyStore) Restore(context.Context, string, *store.Snapshot, store.Sections) error {
 	return nil
 }
 

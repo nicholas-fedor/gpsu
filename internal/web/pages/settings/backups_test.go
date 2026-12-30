@@ -152,7 +152,7 @@ func TestReviewRestore(t *testing.T) {
 	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil).Times(2)
 	h.backups.EXPECT().Load("missing").Return(backup.File{}, backup.ErrNotFound)
 	h.backups.EXPECT().Preview(mock.Anything, "admin", mock.Anything).Return(backup.Preview{
-		Settings: []string{"access"}, DashboardsGone: 2, TokensGone: 0, Dashboards: 1, Tokens: 1,
+		Settings: []string{"access"}, DashboardsGone: 2, TokensGone: 0, Dashboards: 1, Tokens: 1, OwnerKept: true,
 		Users:   backup.UserChanges{Changes: []string{"Sam becomes a viewer"}, Count: 1, LocksOut: false},
 		Curves:  &backup.CurveChanges{Changes: []string{"r730xd runs revision 4"}, Revisions: 3, Gone: 1, Fresh: true},
 		Servers: &backup.ServerChanges{Changes: []string{"r720 comes back"}, Count: 2, Fresh: false},
@@ -163,6 +163,7 @@ func TestReviewRestore(t *testing.T) {
 	require.Equal(t, http.StatusOK, reply.Status)
 
 	for _, part := range []string{
+		"Restoring never changes who owns gpsu.", "The owner's account and API tokens stay as they are.",
 		"Restore the backup from", "1 user. Logins are kept.", "Changes access.", "Sam becomes a viewer.",
 		"2 dashboards made since go away.", "1 token. Nothing created since then is lost.",
 		"3 revisions. 1 revision made since goes away.", "r730xd runs revision 4.", `name="curves" value="on" checked`,
@@ -269,9 +270,9 @@ func TestRestoreBackup(t *testing.T) {
 }
 
 // TestRestoreBackupRefused covers restores that do not happen. A backup that
-// does not exist is a 404. One that cannot be read is explained. So are a
-// restore that would leave no admin and a backup from a newer gpsu. Any other
-// failure is an error.
+// does not exist is a 404. One that cannot be read is explained. So is a
+// restore that would leave no admin or an owner who may not own gpsu. So is a
+// backup from a newer gpsu. Any other failure is an error.
 func TestRestoreBackupRefused(t *testing.T) {
 	t.Parallel()
 
@@ -281,7 +282,7 @@ func TestRestoreBackupRefused(t *testing.T) {
 	h.backups.EXPECT().Load("garbled").Return(backup.File{}, backup.ErrUnreadable)
 	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
 
-	for _, refusal := range []error{store.ErrLastAdmin, backup.ErrNewerSchema, errBroken} {
+	for _, refusal := range []error{store.ErrLastAdmin, store.ErrOwner, backup.ErrNewerSchema, errBroken} {
 		h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, mock.Anything).
 			Return(backup.Backup{}, refusal).Once()
 	}
@@ -292,6 +293,7 @@ func TestRestoreBackupRefused(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, restore("missing"))
 	assert.Equal(t, http.StatusBadRequest, restore("garbled"))
+	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusBadRequest, restore(backupID))
 	assert.Equal(t, http.StatusInternalServerError, restore(backupID))

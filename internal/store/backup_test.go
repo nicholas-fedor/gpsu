@@ -4,6 +4,8 @@
 package store
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -100,7 +102,7 @@ func TestRestore(t *testing.T) {
 				Created: later, Expires: later.Add(time.Hour), ID: "t2", Subject: "olive", Name: "new", SecretHash: []byte{9},
 			}))
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Users: true, Dashboards: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Users: true, Dashboards: true}))
 
 			sam, _, err := store.User(t.Context(), "sam")
 			require.NoError(t, err)
@@ -117,7 +119,7 @@ func TestRestore(t *testing.T) {
 			assert.Len(t, restored.Settings, 2, "settings were left out")
 			assert.Len(t, restored.Tokens, 2, "tokens were left out, so the new one stays")
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, everything))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, everything))
 
 			restored, err = store.Snapshot(t.Context())
 			require.NoError(t, err)
@@ -166,13 +168,13 @@ func TestRestoreCurves(t *testing.T) {
 			}))
 
 			old := Snapshot{Curves: nil}
-			require.NoError(t, store.Restore(t.Context(), &old, everything))
+			require.NoError(t, store.Restore(t.Context(), "nick", &old, everything))
 
 			kept, err := store.Revisions(t.Context(), "r730xd", 10)
 			require.NoError(t, err)
 			assert.Len(t, kept, 3, "a backup without curves leaves them")
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Curves: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Curves: true}))
 
 			restored, err := store.Snapshot(t.Context())
 			require.NoError(t, err)
@@ -214,15 +216,15 @@ func TestRestoreServers(t *testing.T) {
 			require.NoError(t, store.CreateServer(t.Context(), &added))
 			require.NoError(t, store.DeleteServer(t.Context(), "r730xd"))
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Users: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Users: true}))
 
-			require.NoError(t, store.Restore(t.Context(), &Snapshot{Inventory: nil}, everything))
+			require.NoError(t, store.Restore(t.Context(), "nick", &Snapshot{Inventory: nil}, everything))
 
 			servers, err := store.Servers(t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, []Server{added}, servers, "neither restore touched the servers")
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Servers: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Servers: true}))
 
 			servers, err = store.Servers(t.Context())
 			require.NoError(t, err)
@@ -248,12 +250,245 @@ func TestRestoreOwnerless(t *testing.T) {
 
 			snapshot.Dashboards[0].Owner, snapshot.Tokens[0].Subject = "ghost", "ghost"
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Dashboards: true, Tokens: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Dashboards: true, Tokens: true}))
 
 			restored, err := store.Snapshot(t.Context())
 			require.NoError(t, err)
 			assert.Empty(t, restored.Dashboards)
 			assert.Empty(t, restored.Tokens)
+		})
+	}
+}
+
+// TestRestorableBy covers every part of a snapshot. A part whose rows have a
+// subject loses the owner's rows for another admin and keeps them for the
+// owner. A part without subjects must be listed here. Each new part of a backup
+// thus needs a decision on whether another admin may restore the owner's rows.
+func TestRestorableBy(t *testing.T) {
+	t.Parallel()
+
+	shared := []string{"Curves", "Inventory", "Settings", "Themes", "Dashboards"}
+
+	var snapshot Snapshot
+
+	parts := reflect.ValueOf(&snapshot).Elem()
+
+	for i := range parts.NumField() {
+		name, part := parts.Type().Field(i).Name, parts.Field(i)
+		if slices.Contains(shared, name) {
+			continue
+		}
+
+		require.Equal(t, reflect.Slice, part.Kind(), "%s needs a decision", name)
+
+		rows := reflect.MakeSlice(part.Type(), 2, 2)
+
+		for row, subject := range []string{"owner", "other"} {
+			field := rows.Index(row).FieldByName("Subject")
+			require.True(t, field.IsValid(), "%s needs a decision", name)
+			field.SetString(subject)
+		}
+
+		part.Set(rows)
+	}
+
+	restorable, kept := snapshot.RestorableBy("other", "owner")
+	assert.Equal(t, "owner", kept)
+
+	all, none := snapshot.RestorableBy("owner", "owner")
+	assert.Empty(t, none)
+
+	for i := range parts.NumField() {
+		name := parts.Type().Field(i).Name
+		if slices.Contains(shared, name) {
+			continue
+		}
+
+		rest := reflect.ValueOf(restorable).Field(i)
+		require.Equal(t, 1, rest.Len(), name)
+		assert.Equal(t, "other", rest.Index(0).FieldByName("Subject").String(), name)
+		assert.Equal(t, 2, reflect.ValueOf(all).Field(i).Len(), name)
+		assert.Equal(t, 2, parts.Field(i).Len(), "%s of the backup itself stays", name)
+	}
+}
+
+// TestRestoreKeepsOwner covers another admin who restores an edited backup. It
+// names them as the owner and holds sign-in methods and an API token of their
+// making for the owner. None of that is restored. The rest is. The owner's own
+// restore brings their account back but never hands over ownership.
+func TestRestoreKeepsOwner(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(clockMs + 5_000_000)
+
+			addLocal(t, store, "nick", "admin")
+			addLocal(t, store, "sam", "admin")
+			require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+			require.NoError(t, store.PutPreferences(t.Context(), "local:nick", `{"theme":"dark"}`, now))
+			require.NoError(t, store.PutPendingTOTP(t.Context(), pendingTOTP("local:nick", "secret", now)))
+			require.NoError(t, store.ConfirmTOTP(t.Context(), "local:nick", 9, now, [][]byte{[]byte("code")}))
+
+			_, err := store.PasskeyHandle(t.Context(), "local:nick", []byte("handle"))
+			require.NoError(t, err)
+			require.NoError(t, store.AddPasskey(t.Context(), passkeyOf("local:nick", "a", now), nil))
+			require.NoError(t, store.CreateToken(t.Context(), &Token{
+				Created: now, Expires: now.Add(time.Hour), ID: "owned", Subject: "local:nick", Name: "cron", SecretHash: []byte{1},
+			}))
+
+			before, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+
+			edited, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+
+			for i := range edited.Settings {
+				if edited.Settings[i].Name == ownerSetting {
+					edited.Settings[i].Value = `{"subject":"local:sam"}`
+				}
+			}
+
+			for i := range edited.Users {
+				edited.Users[i].Name = "Edited"
+			}
+
+			for i := range edited.Accounts {
+				edited.Accounts[i].PasswordHash = "edited"
+			}
+
+			edited.Preferences[0].Value = `{}`
+			edited.TOTPFactors[0].SealedSecret = []byte("edited")
+			edited.RecoveryCodes[0].Hash = []byte("edited")
+			edited.PasskeyHandles[0].Handle = []byte("edited")
+			edited.Passkeys[0].Subject = "local:sam"
+			edited.Tokens = []Token{
+				{Created: now, Expires: now.Add(time.Hour), ID: "forged", Subject: "local:nick", SecretHash: []byte{2}},
+				{Created: now, Expires: now.Add(time.Hour), ID: "own", Subject: "local:sam", SecretHash: []byte{3}},
+			}
+
+			require.NoError(t, store.Restore(t.Context(), "local:sam", &edited, everything))
+
+			owner, err := store.Owner(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, "local:nick", owner)
+
+			after, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, before.Settings, after.Settings)
+			assert.Equal(t, before.Preferences, after.Preferences)
+			assert.Equal(t, before.TOTPFactors, after.TOTPFactors)
+			assert.Equal(t, before.RecoveryCodes, after.RecoveryCodes)
+			assert.Equal(t, before.PasskeyHandles, after.PasskeyHandles)
+			assert.Equal(t, before.Passkeys, after.Passkeys, "a passkey never moves to another user")
+
+			names, hashes := map[string]string{}, map[string]string{}
+			for i := range after.Users {
+				names[after.Users[i].Subject] = after.Users[i].Name
+			}
+
+			for i := range after.Accounts {
+				hashes[after.Accounts[i].Subject] = after.Accounts[i].PasswordHash
+			}
+
+			assert.Equal(t, map[string]string{"local:nick": "nick", "local:sam": "Edited"}, names)
+			assert.Equal(t, map[string]string{"local:nick": testHash, "local:sam": "edited"}, hashes)
+
+			ids := make([]string, 0, len(after.Tokens))
+			for i := range after.Tokens {
+				ids = append(ids, after.Tokens[i].ID)
+			}
+
+			assert.ElementsMatch(t, []string{"owned", "own"}, ids)
+
+			require.NoError(t, store.Restore(t.Context(), "local:sam", &Snapshot{}, everything))
+
+			emptied, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, before.Settings, emptied.Settings, "an empty backup removes nothing of the owner's")
+			assert.Equal(t, before.Tokens, emptied.Tokens)
+			assert.Equal(t, before.Passkeys, emptied.Passkeys)
+
+			require.NoError(t, store.Restore(t.Context(), "local:nick", &edited, everything))
+
+			account, _, err := store.Account(t.Context(), "nick")
+			require.NoError(t, err)
+			assert.Equal(t, "edited", account.PasswordHash, "the owner may restore their own account")
+
+			owner, err = store.Owner(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, "local:nick", owner)
+
+			edited.Settings = nil
+			require.NoError(t, store.Restore(t.Context(), "local:nick", &edited, Sections{Settings: true}))
+
+			owner, err = store.Owner(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, "local:nick", owner, "a backup without an owner leaves the owner")
+		})
+	}
+}
+
+// TestRestoreKeepsSignOut covers a user signed out everywhere since the
+// backup. Restoring the users keeps the later cutoff. Their earlier API tokens
+// then stay ended.
+func TestRestoreKeepsSignOut(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(clockMs + 5_000_000)
+
+			addLocal(t, store, "sam", "admin")
+
+			snapshot, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+
+			require.NoError(t, store.SignOutEverywhere(t.Context(), "local:sam", now))
+			require.NoError(t, store.Restore(t.Context(), "local:sam", &snapshot, Sections{Users: true}))
+
+			user, _, err := store.User(t.Context(), "local:sam")
+			require.NoError(t, err)
+			assert.True(t, now.Equal(user.NotBefore), "the sign-out since the backup stays")
+
+			later := now.Add(time.Hour)
+			snapshot.Users[0].NotBefore = later
+			require.NoError(t, store.Restore(t.Context(), "local:sam", &snapshot, Sections{Users: true}))
+
+			user, _, err = store.User(t.Context(), "local:sam")
+			require.NoError(t, err)
+			assert.True(t, later.Equal(user.NotBefore), "a later one in the backup applies")
+		})
+	}
+}
+
+// TestRestoreWithoutOwner covers a gpsu that has no owner. A backup doesn't
+// give it one.
+func TestRestoreWithoutOwner(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			addLocal(t, store, "sam", "admin")
+
+			snapshot, err := store.Snapshot(t.Context())
+			require.NoError(t, err)
+
+			snapshot.Settings = append(snapshot.Settings, Setting{Name: ownerSetting, Value: `{"subject":"local:sam"}`})
+			require.NoError(t, store.Restore(t.Context(), "local:sam", &snapshot, everything))
+
+			owner, err := store.Owner(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, owner)
 		})
 	}
 }
@@ -276,7 +511,7 @@ func TestRestoreLastAdmin(t *testing.T) {
 			snapshot.Users[0].Disabled = true
 			snapshot.Settings = nil
 
-			err = store.Restore(t.Context(), &snapshot, everything)
+			err = store.Restore(t.Context(), "nick", &snapshot, everything)
 			require.ErrorIs(t, err, ErrLastAdmin)
 
 			unchanged, err := store.Snapshot(t.Context())
@@ -296,5 +531,5 @@ func TestBackupClosed(t *testing.T) {
 
 	_, err := store.Snapshot(t.Context())
 	require.Error(t, err)
-	require.Error(t, store.Restore(t.Context(), &Snapshot{}, everything))
+	require.Error(t, store.Restore(t.Context(), "nick", &Snapshot{}, everything))
 }

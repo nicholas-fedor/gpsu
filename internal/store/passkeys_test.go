@@ -168,7 +168,7 @@ func TestPasskeysBackUp(t *testing.T) {
 			require.NoError(t, err)
 			assert.False(t, found, "removing every factor removes the handle")
 
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Users: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Users: true}))
 
 			passkey, found, err := store.Passkey(t.Context(), []byte("a"))
 			require.NoError(t, err)

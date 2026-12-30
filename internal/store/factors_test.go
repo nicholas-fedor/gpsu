@@ -118,7 +118,7 @@ func TestSecondFactorsBackUp(t *testing.T) {
 
 			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick"))
 			require.NoError(t, store.ReplaceRecoveryCodes(t.Context(), "local:nick", now, [][]byte{[]byte("z")}))
-			require.NoError(t, store.Restore(t.Context(), &snapshot, Sections{Users: true}))
+			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Users: true}))
 
 			factor, found, err := store.TOTP(t.Context(), "local:nick")
 			require.NoError(t, err)
