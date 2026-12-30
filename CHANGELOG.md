@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **metrics:** Report how store maintenance goes by @nicholas-fedor in [#247](https://github.com/nicholas-fedor/gpsu/pull/247)
+
 ### Fixed
 
 - **ipmi:** Wait before renewing a canceled sensor list reservation by @nicholas-fedor in [#245](https://github.com/nicholas-fedor/gpsu/pull/245)
