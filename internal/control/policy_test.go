@@ -146,11 +146,17 @@ func TestDecideReasons(t *testing.T) {
 	}{
 		{
 			readings: Readings{CPUs: nil, Inlet: 22, HasInlet: true},
-			want:     Decision{Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonNoCPU, ControlTemp: 0, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+				limited: []limitedTemp{{reason: ReasonInlet, temp: 22, limit: 35}},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50}, HasInlet: false},
-			want:     Decision{Reason: ReasonNoInlet, ControlTemp: 50, Temp: 0, Limit: 0, Percent: 0, Handoff: true},
+			want: Decision{
+				Reason: ReasonNoInlet, ControlTemp: 50, Temp: 0, Limit: 0, Percent: 0, Handoff: true,
+				limited: []limitedTemp{{reason: ReasonControlTemp, temp: 50, limit: 85}},
+			},
 		},
 		{
 			readings: Readings{CPUs: []float64{50}, Inlet: 36, HasInlet: true},
@@ -200,8 +206,12 @@ func TestDecideReasons(t *testing.T) {
 	}
 
 	decision := policy.Decide(Readings{CPUs: []float64{40, 65}, Inlet: 22, HasInlet: true})
-	assert.Equal(t, Decision{Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 35, Handoff: false}, decision,
-		"the hottest CPU sets the speed")
+	assert.Equal(t, Decision{
+		Reason: "", ControlTemp: 65, Temp: 0, Limit: 0, Percent: 35, Handoff: false,
+		limited: []limitedTemp{
+			{reason: ReasonInlet, temp: 22, limit: 35}, {reason: ReasonControlTemp, temp: 65, limit: 85},
+		},
+	}, decision, "the hottest CPU sets the speed")
 }
 
 // TestReasons covers what each reason is about and which ones keep the server

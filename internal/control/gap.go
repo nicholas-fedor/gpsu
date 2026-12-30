@@ -43,7 +43,8 @@ const (
 //   - The inlet and the exhaust read within their limits, and a required
 //     inlet read.
 //
-// Any other handoff stands.
+// Any other handoff stands. The decision kept carries the tick's own inlet and
+// exhaust readings.
 //
 // Parameters:
 //   - policy: the policy that decided.
@@ -71,7 +72,11 @@ func (g *cpuGap) apply(policy *Policy, readings Readings, now time.Time, decisio
 
 	g.holding = true
 
-	return g.last, started
+	kept := g.last
+
+	kept.limited = decision.limited
+
+	return kept, started
 }
 
 // bridges reports whether the last speed may hold through a handoff.

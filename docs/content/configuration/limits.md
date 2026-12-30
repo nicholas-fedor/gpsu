@@ -37,12 +37,14 @@ gpsu runs the fans at `maxPercent` at once. They stay there for at least `handof
 
 ### gpsu hands off to the iDRAC if a temperature keeps rising
 
-This happens only when `maxPercent` is below 100. gpsu waits for `handoffAfter` at the maximum. It then hands off the fans to the iDRAC once both of these are true for any one temperature:
+This happens only when `maxPercent` is below 100. With `handoffAfter` at `0s`, gpsu hands off as soon as a temperature reaches its limit.
+
+Otherwise it waits for `handoffAfter` at the maximum. It then hands off the fans to the iDRAC once both of these are true for any one temperature:
 
 - It is at or past its own limit.
-- It is hotter than when the maximum began.
+- It is hotter than when the maximum began. One without a reading then is compared with its first reading after that.
 
-A steady inlet at its limit therefore doesn't hide a CPU that keeps rising. If the iDRAC doesn't take the fans, gpsu tries again at the next reading.
+A steady inlet at its limit therefore doesn't hide a CPU that keeps rising. If the iDRAC doesn't take the fans, gpsu tries again at the next reading while a temperature still meets these conditions. If none does, the fans stay at the maximum until the curve takes over again.
 
 ### The curve takes over again
 

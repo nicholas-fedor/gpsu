@@ -262,6 +262,15 @@ func TestGovernMaximumAnyRises(t *testing.T) {
 			began: readings(60, 36, 0), later: readings(60, 36, 62), last: readings(60, 36, 63),
 			handoffLater: "", handoffLast: ReasonExhaust,
 		},
+		"the exhaust first reads while none is at its limit": {
+			began: readings(60, 36, 0), later: readings(60, 30, 50), last: readings(60, 30, 60),
+			handoffLater: "", handoffLast: ReasonExhaust,
+		},
+		"a CPU reading goes missing once the iDRAC has the fans": {
+			began: readings(60, 36, 50), later: readings(60, 37, 50),
+			last:         Readings{CPUs: nil, Inlet: 37, HasInlet: true, Exhaust: 50, HasExhaust: true},
+			handoffLater: ReasonInlet, handoffLast: ReasonNoCPU,
+		},
 		"the CPU cools once the iDRAC has the fans": {
 			began: readings(76, 36, 50), later: readings(80, 36, 50), last: readings(70, 36, 50),
 			handoffLater: ReasonControlTemp, handoffLast: ReasonInlet,

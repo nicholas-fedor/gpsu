@@ -90,8 +90,8 @@ type Decision struct {
 	// Reason explains a handoff. It is empty when the policy set a speed.
 	Reason Reason
 
-	// limited are all temperatures read that have a limit. It is set when
-	// [Reason.Hot] is true. More than one can be at its limit.
+	// limited are all temperatures read that have a limit. More than one can
+	// be at its limit.
 	limited []limitedTemp
 
 	// ControlTemp is the control temperature when the CPUs were read.
@@ -164,14 +164,13 @@ const (
 //   - Decision: the speed or the handoff and its reason.
 func (p Policy) Decide(readings Readings) Decision {
 	control := p.controlTemp(readings)
+	limited := p.limited(readings, control)
 
 	if reason := p.missing(readings); reason != "" {
 		return Decision{
-			Reason: reason, ControlTemp: control, Temp: 0, Limit: 0, Percent: 0, Handoff: true, limited: nil,
+			Reason: reason, ControlTemp: control, Temp: 0, Limit: 0, Percent: 0, Handoff: true, limited: limited,
 		}
 	}
-
-	limited := p.limited(readings, control)
 
 	if first := slices.IndexFunc(limited, limitedTemp.atLimit); first >= 0 {
 		return Decision{
@@ -182,7 +181,7 @@ func (p Policy) Decide(readings Readings) Decision {
 
 	return Decision{
 		Reason: "", ControlTemp: control, Temp: 0, Limit: 0, Percent: p.Curve.Percent(control), Handoff: false,
-		limited: nil,
+		limited: limited,
 	}
 }
 

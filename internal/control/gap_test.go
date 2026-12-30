@@ -45,6 +45,12 @@ func TestCPUGapApply(t *testing.T) {
 	assert.Equal(t, cool, got)
 	assert.False(t, started, "the gap was already held")
 
+	reread := noCPU
+	reread.limited = []limitedTemp{{reason: ReasonExhaust, temp: 37, limit: 70}}
+
+	got, _ = gap.apply(policy, fine, start.Add(15*time.Second), reread)
+	assert.Equal(t, reread.limited, got.limited, "the tick's own readings")
+
 	got, _ = gap.apply(policy, fine, start.Add(20*time.Second), noCPU)
 	assert.Equal(t, noCPU, got, "past 15 s")
 

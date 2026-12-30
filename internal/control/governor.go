@@ -226,6 +226,9 @@ func (g *Governor) Govern(decision Decision, now time.Time) Command {
 
 	if !g.hotSince.IsZero() {
 		if !g.mayReturn(g.hotSince, decision, now) {
+			// A temperature can get its first reading while none is at its limit.
+			g.trackHot(decision, now)
+
 			return g.command(ModeManual, g.limits.MaxPercent, now)
 		}
 
@@ -389,7 +392,7 @@ func (g *Governor) escalation(decision Decision, now time.Time) Reason {
 // Returns:
 //   - Command: the maximum speed or the handoff.
 func (g *Governor) handOff(decision Decision, now time.Time) Command {
-	reason := decision.about(g.reason).Reason
+	reason := decision.Reason
 
 	switch {
 	case !decision.Reason.Hot():
@@ -406,6 +409,7 @@ func (g *Governor) handOff(decision Decision, now time.Time) Command {
 			return g.command(ModeManual, g.limits.MaxPercent, now)
 		}
 	default:
+		reason = decision.about(g.reason).Reason
 	}
 
 	g.reason = reason
@@ -450,7 +454,7 @@ func (g *Governor) mayReturn(since time.Time, decision Decision, now time.Time) 
 // the first reading of each temperature to compare later ones with.
 //
 // Parameters:
-//   - decision: a decision with a hot reason.
+//   - decision: the policy's decision.
 //   - now: the current time.
 func (g *Governor) trackHot(decision Decision, now time.Time) {
 	if g.hotSince.IsZero() {
