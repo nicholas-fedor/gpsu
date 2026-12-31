@@ -36,7 +36,7 @@ type Backups interface {
 	//
 	// Returns:
 	//   - backup.Backup: the backup.
-	//   - error: a failure to make it.
+	//   - error: [backup.ErrNotWritten], or another failure to make it.
 	Create(ctx context.Context, kind backup.Kind) (backup.Backup, error)
 
 	// Dir returns the directory the backups live in.
@@ -60,12 +60,14 @@ type Backups interface {
 	// Import keeps an uploaded backup beside the others.
 	//
 	// Parameters:
+	//   - ctx: carries values for logging.
 	//   - reader: the uploaded file.
 	//
 	// Returns:
 	//   - backup.Backup: the kept backup.
-	//   - error: [backup.ErrUnreadable], or a failure to write it.
-	Import(reader io.Reader) (backup.Backup, error)
+	//   - error: [backup.ErrUnreadable], [backup.ErrNotWritten], or a kept file
+	//     that doesn't read back.
+	Import(ctx context.Context, reader io.Reader) (backup.Backup, error)
 
 	// List returns the backups with the newest first.
 	//
@@ -106,8 +108,9 @@ type Backups interface {
 	//
 	// Returns:
 	//   - backup.Backup: the backup of the state replaced.
-	//   - error: [backup.ErrNewerSchema], [store.ErrLastAdmin], or a failure
-	//     to back up or restore.
+	//   - error: [backup.ErrNewerSchema], [store.ErrLastAdmin],
+	//     [store.ErrOwner], [backup.ErrNotWritten], or another failure to back
+	//     up or restore.
 	Restore(ctx context.Context, actor string, file *backup.File, sections store.Sections) (backup.Backup, error)
 }
 
@@ -208,9 +211,14 @@ var kindNames = map[backup.Kind]struct {
 //   - c: the request.
 //
 // Returns:
-//   - error: a failure to make it, or to redirect.
+//   - error: a failure to make it that has no words, or a failure to write or
+//     redirect.
 func (s *Page) createBackup(c fiber.Ctx) error {
 	_, err := s.deps.Backups.Create(c.Context(), backup.KindManual)
+	if errors.Is(err, backup.ErrNotWritten) {
+		return s.drawBackups(c, fiber.StatusInternalServerError, "", "No backup was made. "+refusal.Sentence(err), nil)
+	}
+
 	if err != nil {
 		return fmt.Errorf("create backup: %w", err)
 	}
@@ -349,6 +357,9 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	case errors.Is(err, backup.ErrNewerSchema):
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
 			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
+	case errors.Is(err, backup.ErrNotWritten):
+		return s.drawBackups(c, fiber.StatusInternalServerError, "",
+			"Not restored. gpsu couldn't back up the current state first. "+refusal.Sentence(err), nil)
 	case err != nil:
 		return fmt.Errorf("restore backup: %w", err)
 	default:
@@ -515,10 +526,14 @@ func (s *Page) uploadBackup(c fiber.Ctx) error {
 
 	defer upload.Close()
 
-	kept, err := s.deps.Backups.Import(upload)
+	kept, err := s.deps.Backups.Import(c.Context(), upload)
 	if errors.Is(err, backup.ErrUnreadable) {
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
 			"This file isn't a gpsu backup, or a newer version made it.", nil)
+	}
+
+	if errors.Is(err, backup.ErrNotWritten) {
+		return s.drawBackups(c, fiber.StatusInternalServerError, "", "Not uploaded. "+refusal.Sentence(err), nil)
 	}
 
 	if err != nil {

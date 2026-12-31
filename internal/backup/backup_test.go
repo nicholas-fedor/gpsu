@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -320,12 +321,54 @@ func TestImport(t *testing.T) {
 
 	h.now = h.now.Add(time.Hour)
 
-	kept, err := h.service.Import(&upload)
+	kept, err := h.service.Import(t.Context(), &upload)
 	require.NoError(t, err)
 	assert.Equal(t, "20261021T040000Z-uploaded", kept.ID)
 	assert.Equal(t, KindUploaded, kept.Header.Kind)
 	assert.Equal(t, file.Header().Created, kept.Header.Created, "it keeps when its state was taken")
 
-	_, err = h.service.Import(strings.NewReader("not a backup"))
+	_, err = h.service.Import(t.Context(), strings.NewReader("not a backup"))
 	require.ErrorIs(t, err, ErrUnreadable)
+}
+
+// TestNotWritten covers a backup directory gpsu can't create. Each way to write a
+// backup says why and is logged once. A restore then changes nothing.
+func TestNotWritten(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t)
+
+	made, err := h.service.Create(t.Context(), KindManual)
+	require.NoError(t, err)
+
+	file, err := h.service.Load(made.ID)
+	require.NoError(t, err)
+
+	_, err = h.store.ChangeUser(t.Context(), "sam", store.UserChange{RoleOverride: new("operator"), Disabled: nil})
+	require.NoError(t, err)
+
+	var upload bytes.Buffer
+	require.NoError(t, file.Encode(&upload))
+
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, nil, filePerm))
+
+	log := &counter{}
+	h.service.cfg.Dir, h.service.cfg.Log = filepath.Join(blocker, "backups"), log
+
+	_, createErr := h.service.Create(t.Context(), KindManual)
+	_, importErr := h.service.Import(t.Context(), &upload)
+	_, restoreErr := h.service.Restore(t.Context(), "nick", &file, store.Sections{Users: true})
+
+	for name, failure := range map[string]error{"create": createErr, "import": importErr, "restore": restoreErr} {
+		require.ErrorIs(t, failure, ErrNotWritten, name)
+		assert.Equal(t, "gpsu's log has the cause.", refusal.Sentence(failure), name)
+	}
+
+	assert.Equal(t, int32(3), log.warnings.Load())
+
+	sam, _, err := h.store.User(t.Context(), "sam")
+	require.NoError(t, err)
+	assert.Equal(t, "operator", sam.RoleOverride)
+	assert.Zero(t, h.cache.dropped)
 }

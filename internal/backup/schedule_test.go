@@ -6,6 +6,7 @@ package backup
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -127,6 +128,43 @@ func TestRun(t *testing.T) {
 
 		cancel()
 		<-done
+	})
+}
+
+// TestRunNotWritten covers a daily backup that can't be written. It is logged once
+// and passed on.
+func TestRunNotWritten(t *testing.T) {
+	t.Parallel()
+
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, nil, filePerm))
+
+	synctest.Test(t, func(t *testing.T) {
+		log := &counter{}
+		plans := NewPlanner(PlannerConfig{Store: memorySettings(), Audit: discardAudit{}, Log: log, Now: time.Now})
+
+		var failures []error
+
+		service := New(Config{
+			Store: &emptyStore{}, Audit: nil, Log: log, Now: time.Now, Dir: filepath.Join(blocker, "backups"),
+			Version: "test", Plans: plans, Caches: nil, Failed: func(err error) { failures = append(failures, err) },
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			service.Run(ctx, time.UTC)
+		}()
+
+		time.Sleep(3*time.Hour + time.Second)
+		cancel()
+		<-done
+
+		require.Len(t, failures, 1)
+		require.ErrorIs(t, failures[0], ErrNotWritten)
+		assert.Equal(t, int32(1), log.warnings.Load())
 	})
 }
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"syscall"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
 
@@ -177,17 +179,32 @@ func TestReviewRestore(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/backups?restore=missing").Status)
 }
 
-// TestCreateBackup covers making a backup now and a backup that fails.
+// unwritten is a backup that could not be written.
+//
+// Returns:
+//   - error: the refusal.
+func unwritten() error {
+	return refusal.Wrap(backup.ErrNotWritten, "The disk is full.", syscall.ENOSPC)
+}
+
+// TestCreateBackup covers making a backup now. One that can't be written says why.
+// Any other failure is an error.
 func TestCreateBackup(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(listed(backup.KindManual), nil).Once()
+	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(backup.Backup{}, unwritten()).Once()
 	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(backup.Backup{}, errBroken).Once()
+	h.backups.EXPECT().List().Return(nil, nil)
 
 	reply := h.page.Post(t, "/settings/backups", url.Values{})
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
 	assert.Equal(t, "/settings/backups?done=created", reply.Header.Get("Location"))
+
+	reply = h.page.Post(t, "/settings/backups", url.Values{})
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
+	assert.Contains(t, reply.Body, "No backup was made. The disk is full.")
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Post(t, "/settings/backups", url.Values{}).Status)
 }
@@ -213,16 +230,17 @@ func TestDownloadBackup(t *testing.T) {
 }
 
 // TestUploadBackup covers an upload kept and sent to its review. A form
-// without a file and a file that is not a backup are explained. A failure
-// to keep it is an error.
+// without a file and a file that is not a backup are explained. So is one that
+// can't be written. Any other failure to keep it is an error.
 func TestUploadBackup(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.backups.EXPECT().List().Return(nil, nil)
-	h.backups.EXPECT().Import(mock.Anything).Return(listed(backup.KindUploaded), nil).Once()
-	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, backup.ErrUnreadable).Once()
-	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, errBroken).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(listed(backup.KindUploaded), nil).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, backup.ErrUnreadable).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, unwritten()).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, errBroken).Once()
 
 	reply := h.page.Send(t, upload(t, []byte("gz")))
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
@@ -231,6 +249,10 @@ func TestUploadBackup(t *testing.T) {
 	reply = h.page.Send(t, upload(t, []byte("text")))
 	assert.Equal(t, http.StatusBadRequest, reply.Status)
 	assert.Contains(t, reply.Body, "This file isn&#39;t a gpsu backup, or a newer version made it.")
+
+	reply = h.page.Send(t, upload(t, []byte("gz")))
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
+	assert.Contains(t, reply.Body, "Not uploaded. The disk is full.")
 
 	assert.Equal(t, http.StatusInternalServerError, h.page.Send(t, upload(t, []byte("gz"))).Status)
 
@@ -272,7 +294,8 @@ func TestRestoreBackup(t *testing.T) {
 // TestRestoreBackupRefused covers restores that do not happen. A backup that
 // does not exist is a 404. One that cannot be read is explained. So is a
 // restore that would leave no admin or an owner who may not own gpsu. So is a
-// backup from a newer gpsu. Any other failure is an error.
+// backup from a newer gpsu. So is a current state that can't be backed up first.
+// Any other failure is an error.
 func TestRestoreBackupRefused(t *testing.T) {
 	t.Parallel()
 
@@ -282,20 +305,27 @@ func TestRestoreBackupRefused(t *testing.T) {
 	h.backups.EXPECT().Load("garbled").Return(backup.File{}, backup.ErrUnreadable)
 	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
 
-	for _, refusal := range []error{store.ErrLastAdmin, store.ErrOwner, backup.ErrNewerSchema, errBroken} {
+	for _, refusal := range []error{store.ErrLastAdmin, store.ErrOwner, backup.ErrNewerSchema, unwritten(), errBroken} {
 		h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, mock.Anything).
 			Return(backup.Backup{}, refusal).Once()
 	}
 
-	restore := func(id string) int {
-		return h.page.Post(t, "/settings/backups/"+id+"/restore", url.Values{"users": {"on"}}).Status
+	post := func(id string) pagetest.Reply {
+		return h.page.Post(t, "/settings/backups/"+id+"/restore", url.Values{"users": {"on"}})
 	}
+	restore := func(id string) int { return post(id).Status }
 
 	assert.Equal(t, http.StatusNotFound, restore("missing"))
 	assert.Equal(t, http.StatusBadRequest, restore("garbled"))
 	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusBadRequest, restore(backupID))
+
+	reply := post(backupID)
+	assert.Equal(t, http.StatusInternalServerError, reply.Status)
+	assert.Contains(t, reply.Body,
+		"Not restored. gpsu couldn&#39;t back up the current state first. The disk is full.")
+
 	assert.Equal(t, http.StatusInternalServerError, restore(backupID))
 }
 

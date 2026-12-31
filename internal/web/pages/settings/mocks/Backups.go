@@ -237,8 +237,8 @@ func (_c *MockBackups_Download_Call) RunAndReturn(run func(ctx context.Context, 
 }
 
 // Import provides a mock function for the type MockBackups
-func (_mock *MockBackups) Import(reader io.Reader) (backup.Backup, error) {
-	ret := _mock.Called(reader)
+func (_mock *MockBackups) Import(ctx context.Context, reader io.Reader) (backup.Backup, error) {
+	ret := _mock.Called(ctx, reader)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Import")
@@ -246,16 +246,16 @@ func (_mock *MockBackups) Import(reader io.Reader) (backup.Backup, error) {
 
 	var r0 backup.Backup
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(io.Reader) (backup.Backup, error)); ok {
-		return returnFunc(reader)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, io.Reader) (backup.Backup, error)); ok {
+		return returnFunc(ctx, reader)
 	}
-	if returnFunc, ok := ret.Get(0).(func(io.Reader) backup.Backup); ok {
-		r0 = returnFunc(reader)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, io.Reader) backup.Backup); ok {
+		r0 = returnFunc(ctx, reader)
 	} else {
 		r0 = ret.Get(0).(backup.Backup)
 	}
-	if returnFunc, ok := ret.Get(1).(func(io.Reader) error); ok {
-		r1 = returnFunc(reader)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, io.Reader) error); ok {
+		r1 = returnFunc(ctx, reader)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -268,19 +268,25 @@ type MockBackups_Import_Call struct {
 }
 
 // Import is a helper method to define mock.On call
+//   - ctx context.Context
 //   - reader io.Reader
-func (_e *MockBackups_Expecter) Import(reader any) *MockBackups_Import_Call {
-	return &MockBackups_Import_Call{Call: _e.mock.On("Import", reader)}
+func (_e *MockBackups_Expecter) Import(ctx any, reader any) *MockBackups_Import_Call {
+	return &MockBackups_Import_Call{Call: _e.mock.On("Import", ctx, reader)}
 }
 
-func (_c *MockBackups_Import_Call) Run(run func(reader io.Reader)) *MockBackups_Import_Call {
+func (_c *MockBackups_Import_Call) Run(run func(ctx context.Context, reader io.Reader)) *MockBackups_Import_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 io.Reader
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(io.Reader)
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 io.Reader
+		if args[1] != nil {
+			arg1 = args[1].(io.Reader)
 		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -291,7 +297,7 @@ func (_c *MockBackups_Import_Call) Return(backup1 backup.Backup, err error) *Moc
 	return _c
 }
 
-func (_c *MockBackups_Import_Call) RunAndReturn(run func(reader io.Reader) (backup.Backup, error)) *MockBackups_Import_Call {
+func (_c *MockBackups_Import_Call) RunAndReturn(run func(ctx context.Context, reader io.Reader) (backup.Backup, error)) *MockBackups_Import_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -117,3 +117,11 @@ func TestSentenceEndsOnce(t *testing.T) {
 	assert.Equal(t, "Its template doesn't exist.", Sentence(Newf(errInvalid, "Its template doesn't exist.")))
 	assert.Empty(t, Sentence(Newf(errInvalid, "")), "an empty reason makes no sentence")
 }
+
+// TestSentenceProductName covers a reason that starts with gpsu's name. The name
+// stays in lowercase.
+func TestSentenceProductName(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "gpsu's log has the cause.", Sentence(Newf(errInvalid, "gpsu's log has the cause.")))
+}

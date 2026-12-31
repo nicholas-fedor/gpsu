@@ -5,6 +5,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/util"
@@ -32,12 +33,17 @@ func (s *Service) Run(ctx context.Context, location *time.Location) {
 
 	util.Daily(ctx, s.cfg.Now, location, when, s.cfg.Plans.Changed(), func(ctx context.Context) {
 		_, err := s.Create(ctx, KindScheduled)
-		if err != nil {
-			s.cfg.Log.Warn(ctx, "A scheduled backup failed", keyError, err)
+		if err == nil {
+			return
+		}
 
-			if s.cfg.Failed != nil {
-				s.cfg.Failed(err)
-			}
+		// A failure to write is already logged.
+		if !errors.Is(err, ErrNotWritten) {
+			s.cfg.Log.Warn(ctx, "A scheduled backup failed", keyError, err)
+		}
+
+		if s.cfg.Failed != nil {
+			s.cfg.Failed(err)
 		}
 	})
 }

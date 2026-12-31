@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/diagnosis"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/secret"
@@ -126,6 +127,8 @@ func (s *Service) Delete(ctx context.Context, actor Actor, name string) error {
 	}
 
 	s.audit(ctx, actor, ActionRemove, name, "Removed, but "+failure)
+	s.cfg.Log.Warn(ctx, "A server was removed without handing its fans back first", keyServer, name,
+		keyError, released)
 
 	return refusal.Wrap(ErrNotHandedBack, failure+". "+next, released)
 }
@@ -267,6 +270,8 @@ func (s *Service) apply(
 	detail := "Changed " + strings.Join(changed(existing, row, password), ", ")
 	if failure, _, failed := handoffFailure(err); failed {
 		detail += ", but " + failure
+
+		s.warnStart(ctx, row.Name, err)
 	}
 
 	s.audit(ctx, actor, ActionChange, row.Name, detail)
@@ -420,8 +425,8 @@ func changed(before, after *store.Server, password secret.Secret) []string {
 // Returns:
 //   - failure: the clause such as "the iDRAC at idrac.example didn't take its
 //     fans back".
-//   - next: what gpsu does about it. gpsu has no login after a restart for an
-//     iDRAC that its server doesn't use now.
+//   - next: why it didn't, what to check, and what gpsu does about it. gpsu has
+//     no login after a restart for an iDRAC that its server doesn't use now.
 //   - failed: false for any other outcome.
 //
 //nolint:nonamedreturns // Same-type returns need names.
@@ -431,7 +436,9 @@ func handoffFailure(err error) (failure, next string, failed bool) {
 		return "", "", false
 	}
 
-	next = "gpsu keeps trying until it does"
+	problem, fix := diagnosis.IDRAC(due.Err)
+
+	next = strings.TrimSpace(problem+" "+fix) + " gpsu keeps trying until the iDRAC takes the fans"
 	if !due.InUse() {
 		next += " or gpsu stops. You can also run gpsu handoff against it. Use its new address if it has one"
 	}
