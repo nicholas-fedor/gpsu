@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/control"
+	"github.com/nicholas-fedor/gpsu/internal/diagnosis"
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 )
@@ -91,7 +93,7 @@ type Config struct {
 	// Audit records restores.
 	Audit Auditor
 
-	// Log records an audit entry that could not be written.
+	// Log records a backup or an audit entry that could not be written.
 	Log control.Logger
 
 	// Failed hears of a scheduled backup that failed, or is nil.
@@ -165,6 +167,9 @@ const (
 	// token hashes. Who takes a copy is therefore recorded.
 	actionDownloaded = "backup-downloaded"
 
+	// keyBackup is the log key of a backup's ID.
+	keyBackup = "backup"
+
 	// keyError is the log key of an error.
 	keyError = "error"
 )
@@ -173,6 +178,10 @@ const (
 var (
 	// ErrNotFound reports a backup that is not in the directory.
 	ErrNotFound = errors.New("backup: not found")
+
+	// ErrNotWritten reports a backup that could not be written. Its message says
+	// why. The service has logged the failure.
+	ErrNotWritten = errors.New("backup: not written")
 
 	// ErrNewerSchema reports a backup made from a newer database schema.
 	ErrNewerSchema = errors.New("backup: made by a newer gpsu")
@@ -202,7 +211,7 @@ func New(cfg Config) *Service {
 //
 // Returns:
 //   - Backup: the backup.
-//   - error: a failed query, or a failure to write or verify the file.
+//   - error: a failed query, [ErrNotWritten], or a file that doesn't read back.
 func (s *Service) Create(ctx context.Context, kind Kind) (Backup, error) {
 	snapshot, err := s.cfg.Store.Snapshot(ctx)
 	if err != nil {
@@ -218,7 +227,7 @@ func (s *Service) Create(ctx context.Context, kind Kind) (Backup, error) {
 	}
 	id := now.Format(idLayout) + "-" + string(kind)
 
-	err = s.write(id, &file)
+	err = s.write(ctx, id, &file)
 	if err != nil {
 		return Backup{}, err
 	}
@@ -267,13 +276,14 @@ func (s *Service) Download(ctx context.Context, actor, id string) ([]byte, error
 // marked as uploaded. Its creation time stays the time its state was taken.
 //
 // Parameters:
+//   - ctx: carries values for logging.
 //   - reader: the uploaded file.
 //
 // Returns:
 //   - Backup: the kept backup.
-//   - error: [ErrUnreadable] for a file that is not a backup, or a failure to
-//     write it.
-func (s *Service) Import(reader io.Reader) (Backup, error) {
+//   - error: [ErrUnreadable] for a file that is not a backup, or
+//     [ErrNotWritten].
+func (s *Service) Import(ctx context.Context, reader io.Reader) (Backup, error) {
 	file, err := Decode(reader)
 	if err != nil {
 		return Backup{}, err
@@ -283,7 +293,7 @@ func (s *Service) Import(reader io.Reader) (Backup, error) {
 
 	id := s.cfg.Now().UTC().Format(idLayout) + "-" + string(KindUploaded)
 
-	err = s.write(id, &file)
+	err = s.write(ctx, id, &file)
 	if err != nil {
 		return Backup{}, err
 	}
@@ -380,8 +390,9 @@ func (s *Service) Raw(id string) ([]byte, error) {
 //
 // Returns:
 //   - Backup: the backup of the state replaced.
-//   - error: [ErrNewerSchema], [store.ErrLastAdmin], [store.ErrOwner], or a
-//     failure to back up or restore.
+//   - error: [ErrNewerSchema], [store.ErrLastAdmin], [store.ErrOwner],
+//     [ErrNotWritten] before anything changed, or another failure to back up or
+//     restore.
 func (s *Service) Restore(ctx context.Context, actor string, file *File, sections store.Sections) (Backup, error) {
 	if file.header.Schema > s.cfg.Store.Schema() {
 		return Backup{}, fmt.Errorf("%w: schema %d, this gpsu knows %d", ErrNewerSchema, file.header.Schema,
@@ -498,23 +509,26 @@ func (s *Service) prune(ctx context.Context) {
 	}
 }
 
-// write writes a backup whole or not at all. A backup is never half written.
+// write writes a backup whole or not at all. A backup is never half written. A
+// failure is logged.
 //
 // Parameters:
+//   - ctx: carries values for logging.
 //   - id: the backup's ID.
 //   - file: the backup.
 //
 // Returns:
-//   - error: a failure to write.
-func (s *Service) write(id string, file *File) error {
+//   - error: [ErrNotWritten].
+func (s *Service) write(ctx context.Context, id string, file *File) error {
 	err := os.MkdirAll(s.cfg.Dir, dirPerm)
-	if err != nil {
-		return fmt.Errorf("backup: create %s: %w", s.cfg.Dir, err)
+	if err == nil {
+		err = util.WriteFileAtomic(s.path(id), filePerm, file.Encode)
 	}
 
-	err = util.WriteFileAtomic(s.path(id), filePerm, file.Encode)
 	if err != nil {
-		return fmt.Errorf("backup: write %s: %w", id, err)
+		s.cfg.Log.Warn(ctx, "Writing a backup failed", keyBackup, id, keyError, err)
+
+		return refusal.Wrap(ErrNotWritten, diagnosis.Backup(err), err)
 	}
 
 	return nil

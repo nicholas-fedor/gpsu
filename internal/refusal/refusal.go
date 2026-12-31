@@ -84,7 +84,7 @@ func Reason(err error) (string, bool) {
 }
 
 // Sentence returns the reason as a sentence. It starts with a capital letter
-// and ends with one period.
+// unless it starts with gpsu's name. It ends with one period.
 //
 // Parameters:
 //   - err: the error.
@@ -151,7 +151,7 @@ func reasonsOf(err error) []string {
 	}
 }
 
-// sentenceOf turns a reason into a sentence.
+// sentenceOf turns a reason into a sentence. The name gpsu stays in lowercase.
 //
 // Parameters:
 //   - reason: the reason such as "choose a template".
@@ -163,7 +163,12 @@ func sentenceOf(reason string) string {
 		return ""
 	}
 
+	reason = strings.TrimSuffix(reason, ".") + "."
+	if strings.HasPrefix(reason, "gpsu") {
+		return reason
+	}
+
 	first, size := utf8.DecodeRuneInString(reason)
 
-	return string(unicode.ToUpper(first)) + strings.TrimSuffix(reason[size:], ".") + "."
+	return string(unicode.ToUpper(first)) + reason[size:]
 }

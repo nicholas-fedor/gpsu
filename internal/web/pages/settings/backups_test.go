@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"syscall"
 	"testing"
 	"time"
 
@@ -25,6 +26,9 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/retention"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/pagetest"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
 
@@ -177,7 +181,8 @@ func TestReviewRestore(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, h.page.Get(t, "/settings/backups?restore=missing").Status)
 }
 
-// TestCreateBackup covers making a backup now and a backup that fails.
+// TestCreateBackup covers making a backup now. A failure without words of its own
+// is an error.
 func TestCreateBackup(t *testing.T) {
 	t.Parallel()
 
@@ -213,16 +218,16 @@ func TestDownloadBackup(t *testing.T) {
 }
 
 // TestUploadBackup covers an upload kept and sent to its review. A form
-// without a file and a file that is not a backup are explained. A failure
-// to keep it is an error.
+// without a file and a file that is not a backup are explained. A failure to keep
+// it without words of its own is an error.
 func TestUploadBackup(t *testing.T) {
 	t.Parallel()
 
 	h := newFixture(t, auth.RoleAdmin)
 	h.backups.EXPECT().List().Return(nil, nil)
-	h.backups.EXPECT().Import(mock.Anything).Return(listed(backup.KindUploaded), nil).Once()
-	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, backup.ErrUnreadable).Once()
-	h.backups.EXPECT().Import(mock.Anything).Return(backup.Backup{}, errBroken).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(listed(backup.KindUploaded), nil).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, backup.ErrUnreadable).Once()
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, errBroken).Once()
 
 	reply := h.page.Send(t, upload(t, []byte("gz")))
 	assert.Equal(t, http.StatusSeeOther, reply.Status)
@@ -297,6 +302,45 @@ func TestRestoreBackupRefused(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusBadRequest, restore(backupID))
 	assert.Equal(t, http.StatusInternalServerError, restore(backupID))
+}
+
+// TestBackupNotWritten covers a backup that can't be written into a directory that
+// can't be listed either. A new backup, an upload, and a restore each say what
+// didn't happen and why.
+func TestBackupNotWritten(t *testing.T) {
+	t.Parallel()
+
+	const why = "gpsu isn't allowed to write to the backup directory."
+
+	h := newFixture(t, auth.RoleAdmin)
+	unwritten := refusal.Wrap(backup.ErrNotWritten, why, syscall.EACCES)
+
+	h.backups.EXPECT().List().Return(nil, errBroken).Maybe()
+	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
+	h.backups.EXPECT().Create(mock.Anything, backup.KindManual).Return(backup.Backup{}, unwritten)
+	h.backups.EXPECT().Import(mock.Anything, mock.Anything).Return(backup.Backup{}, unwritten)
+	h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, mock.Anything).
+		Return(backup.Backup{}, unwritten)
+
+	for want, reply := range map[string]pagetest.Reply{
+		"No backup was made. " + why:         h.page.Post(t, "/settings/backups", url.Values{}),
+		"The backup wasn't uploaded. " + why: h.page.Send(t, upload(t, []byte("gz"))),
+		"The backup wasn't restored. gpsu couldn't back up the current state first. " + why: h.page.Post(t,
+			"/settings/backups/"+backupID+"/restore", url.Values{"users": {"on"}}),
+	} {
+		assert.Equal(t, http.StatusInternalServerError, reply.Status)
+		assert.Equal(t, want, reply.Body)
+	}
+}
+
+// TestNotWritten covers the page a browser shows for a backup that couldn't be
+// written.
+func TestNotWritten(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, layout.NoticePage{
+		Title: "No backup was made", Message: "The disk is full.", Link: "/settings/backups", LinkLabel: "Go to Backups",
+	}, browser.PageOf(http.StatusInternalServerError, notWritten("No backup was made", "The disk is full.")))
 }
 
 // TestSizeOf covers sizes in bytes, kilobytes, and megabytes.

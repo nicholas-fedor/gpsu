@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/fleet"
 	"github.com/nicholas-fedor/gpsu/internal/inventory/mocks"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/lanplus"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
@@ -58,7 +59,8 @@ func TestUpdateRestartFails(t *testing.T) {
 // back when the new one replaced it. The new one runs, so the change stands. The
 // server runs from its new settings and has no problem. A later sync leaves it
 // alone. The change moved the server to another iDRAC. The message and the audit
-// log name the one that didn't take its fans back.
+// log name the one that didn't take its fans back. The message also says why. The
+// log keeps the failure.
 func TestUpdateNotHandedBack(t *testing.T) {
 	t.Parallel()
 
@@ -67,7 +69,7 @@ func TestUpdateNotHandedBack(t *testing.T) {
 
 	f.fleet.EXPECT().Names().Return([]string{"r730xd"})
 	f.fleet.EXPECT().Replace(mock.Anything).Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: nil,
+		Err: lanplus.ErrTimeout, Server: "r730xd", Address: "r730xd.example", Users: nil,
 	}).Once()
 
 	changed := settings("r730xd")
@@ -76,13 +78,18 @@ func TestUpdateNotHandedBack(t *testing.T) {
 
 	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
 	require.ErrorIs(t, err, ErrNotHandedBack)
-	require.ErrorIs(t, err, errBroken)
-	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. gpsu "+
-		"keeps trying until it does or gpsu stops. You can also run gpsu handoff against it. Use its new address if "+
-		"it has one.", refusal.Sentence(err))
+	require.ErrorIs(t, err, lanplus.ErrTimeout)
+	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. The iDRAC "+
+		"isn't answering. Check its network connection. gpsu keeps trying until the iDRAC takes the fans or gpsu "+
+		"stops. You can also run gpsu handoff against it. Use its new address if it has one.", refusal.Sentence(err))
+
+	logged := []string{"A server restarted without handing its fans back first"}
+	assert.Equal(t, logged, f.log.logged())
+	assert.Equal(t, "r730xd", f.log.last(t).server)
+	require.ErrorIs(t, f.log.last(t).err, lanplus.ErrTimeout)
 
 	f.service.Sync(t.Context())
-	assert.Empty(t, f.log.logged())
+	assert.Equal(t, logged, f.log.logged())
 
 	servers, err := f.service.List(t.Context())
 	require.NoError(t, err)
@@ -100,7 +107,8 @@ func TestUpdateNotHandedBack(t *testing.T) {
 }
 
 // TestUpdateHandoffDue covers a server switched to passive mode whose iDRAC
-// didn't take the fans. gpsu keeps trying over a restart too.
+// didn't take the fans. gpsu keeps trying over a restart too. The message leads to
+// the log for a failure without words of its own.
 func TestUpdateHandoffDue(t *testing.T) {
 	t.Parallel()
 
@@ -117,8 +125,8 @@ func TestUpdateHandoffDue(t *testing.T) {
 
 	_, err := f.service.Update(t.Context(), admin, "r730xd", &Change{Password: "", Settings: changed})
 	require.ErrorIs(t, err, ErrNotHandedBack)
-	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. gpsu "+
-		"keeps trying until it does.", refusal.Sentence(err))
+	assert.Equal(t, "The settings were saved, but the iDRAC at r730xd.example didn't take its fans back. gpsu's "+
+		"log has the cause. gpsu keeps trying until the iDRAC takes the fans.", refusal.Sentence(err))
 }
 
 // TestUpdateStartsStoppedServer covers changing a server the fleet does not
@@ -138,7 +146,8 @@ func TestUpdateStartsStoppedServer(t *testing.T) {
 
 // TestDeleteReleaseFails covers a controller that cannot hand its fans
 // back. The server is removed anyway. The message and the audit log name its
-// iDRAC, because the server's settings are gone.
+// iDRAC, because the server's settings are gone. The message also says why. The log
+// keeps the failure.
 func TestDeleteReleaseFails(t *testing.T) {
 	t.Parallel()
 
@@ -146,14 +155,18 @@ func TestDeleteReleaseFails(t *testing.T) {
 	add(t, f, "r730xd")
 
 	f.fleet.EXPECT().Remove("r730xd").Return(&fleet.HandoffError{
-		Err: errBroken, Server: "r730xd", Address: "r730xd.example", Users: nil,
+		Err: lanplus.ErrAuthentication, Server: "r730xd", Address: "r730xd.example", Users: nil,
 	})
 
 	err := f.service.Delete(t.Context(), admin, "r730xd")
 	require.ErrorIs(t, err, ErrNotHandedBack)
-	require.ErrorIs(t, err, errBroken)
-	assert.Equal(t, "The iDRAC at r730xd.example didn't take its fans back. gpsu keeps trying until it does or "+
-		"gpsu stops. You can also run gpsu handoff against it. Use its new address if it has one.", refusal.Sentence(err))
+	require.ErrorIs(t, err, lanplus.ErrAuthentication)
+	assert.Equal(t, "The iDRAC at r730xd.example didn't take its fans back. The iDRAC refused gpsu's login. Check the "+
+		"login and how many sessions the iDRAC has open. gpsu keeps trying until the iDRAC takes the fans or gpsu "+
+		"stops. You can also run gpsu handoff against it. Use its new address if it has one.", refusal.Sentence(err))
+	assert.Equal(t, []string{"A server was removed without handing its fans back first"}, f.log.logged())
+	assert.Equal(t, "r730xd", f.log.last(t).server)
+	require.ErrorIs(t, f.log.last(t).err, lanplus.ErrAuthentication)
 
 	_, err = f.database.Server(t.Context(), "r730xd")
 	require.ErrorIs(t, err, store.ErrNotFound)
