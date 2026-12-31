@@ -85,6 +85,8 @@ func TestUpdateNotHandedBack(t *testing.T) {
 
 	logged := []string{"A server restarted without handing its fans back first"}
 	assert.Equal(t, logged, f.log.logged())
+	assert.Equal(t, "r730xd", f.log.last(t).server)
+	require.ErrorIs(t, f.log.last(t).err, lanplus.ErrTimeout)
 
 	f.service.Sync(t.Context())
 	assert.Equal(t, logged, f.log.logged())
@@ -163,6 +165,8 @@ func TestDeleteReleaseFails(t *testing.T) {
 		"login and how many sessions the iDRAC has open. gpsu keeps trying until the iDRAC takes the fans or gpsu "+
 		"stops. You can also run gpsu handoff against it. Use its new address if it has one.", refusal.Sentence(err))
 	assert.Equal(t, []string{"A server was removed without handing its fans back first"}, f.log.logged())
+	assert.Equal(t, "r730xd", f.log.last(t).server)
+	require.ErrorIs(t, f.log.last(t).err, lanplus.ErrAuthentication)
 
 	_, err = f.database.Server(t.Context(), "r730xd")
 	require.ErrorIs(t, err, store.ErrNotFound)

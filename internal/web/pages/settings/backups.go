@@ -20,9 +20,11 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
+	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/credentials"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/frame"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui"
+	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 	settingsUI "github.com/nicholas-fedor/gpsu/internal/web/ui/settings"
 )
 
@@ -211,12 +213,12 @@ var kindNames = map[backup.Kind]struct {
 //   - c: the request.
 //
 // Returns:
-//   - error: a failure to make it that has no words, or a failure to write or
-//     redirect.
+//   - error: a [browser.Error] for a backup that can't be written, another
+//     failure to make it, or a failure to redirect.
 func (s *Page) createBackup(c fiber.Ctx) error {
 	_, err := s.deps.Backups.Create(c.Context(), backup.KindManual)
 	if errors.Is(err, backup.ErrNotWritten) {
-		return s.drawBackups(c, fiber.StatusInternalServerError, "", "No backup was made. "+refusal.Sentence(err), nil)
+		return notWritten("No backup was made", refusal.Sentence(err))
 	}
 
 	if err != nil {
@@ -327,8 +329,9 @@ func (s *Page) drawBackups(c fiber.Ctx, status int, notice, problem string, type
 //   - c: the request.
 //
 // Returns:
-//   - error: a 404 for a backup that does not exist, a failed restore, or a
-//     failure to write.
+//   - error: a 404 for a backup that does not exist, a [browser.Error] when the
+//     current state can't be backed up first, a failed restore, or a failure to
+//     write.
 func (s *Page) restoreBackup(c fiber.Ctx) error {
 	file, err := s.deps.Backups.Load(c.Params("id"))
 	if errors.Is(err, backup.ErrNotFound) {
@@ -358,8 +361,8 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 		return s.drawBackups(c, fiber.StatusBadRequest, "",
 			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
 	case errors.Is(err, backup.ErrNotWritten):
-		return s.drawBackups(c, fiber.StatusInternalServerError, "",
-			"Not restored. gpsu couldn't back up the current state first. "+refusal.Sentence(err), nil)
+		return notWritten("The backup wasn't restored",
+			"gpsu couldn't back up the current state first. "+refusal.Sentence(err))
 	case err != nil:
 		return fmt.Errorf("restore backup: %w", err)
 	default:
@@ -512,7 +515,8 @@ func (s *Page) saveHistory(c fiber.Ctx) error {
 //   - c: the request.
 //
 // Returns:
-//   - error: a failure to write, or to redirect.
+//   - error: a [browser.Error] for a backup that can't be written, another
+//     failure to keep it, or a failure to write or redirect.
 func (s *Page) uploadBackup(c fiber.Ctx) error {
 	header, err := c.FormFile("file")
 	if err != nil {
@@ -533,7 +537,7 @@ func (s *Page) uploadBackup(c fiber.Ctx) error {
 	}
 
 	if errors.Is(err, backup.ErrNotWritten) {
-		return s.drawBackups(c, fiber.StatusInternalServerError, "", "Not uploaded. "+refusal.Sentence(err), nil)
+		return notWritten("The backup wasn't uploaded", refusal.Sentence(err))
 	}
 
 	if err != nil {
@@ -574,6 +578,22 @@ func gone(count int, thing, one, many string) string {
 	default:
 		return util.Counted(count, thing) + " made since " + many + "."
 	}
+}
+
+// notWritten refuses a request whose backup couldn't be written. It answers with
+// a page of its own. The Backups page lists the directory, and what stopped the
+// write can stop that too.
+//
+// Parameters:
+//   - title: what didn't happen, without a period.
+//   - message: why, in sentences.
+//
+// Returns:
+//   - error: the refusal.
+func notWritten(title, message string) error {
+	return browser.Refuse(fiber.StatusInternalServerError, title+". "+message, layout.NoticePage{
+		Title: title, Message: message, Link: "/settings/backups", LinkLabel: "Go to Backups",
+	})
 }
 
 // planOf builds the Automatic backups card.

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,12 +27,24 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
+// warning is one warning logged.
+type warning struct {
+	// err is the error it names, or nil.
+	err error
+
+	// message is its message.
+	message string
+
+	// server is the server it names, or "".
+	server string
+}
+
 // warnings keeps the warnings logged.
 type warnings struct {
-	// messages are the warnings in order.
-	messages []string
+	// entries are the warnings in order.
+	entries []warning
 
-	// mu guards messages.
+	// mu guards entries.
 	mu sync.Mutex
 }
 
@@ -47,28 +60,63 @@ func (*warnings) Debug(context.Context, string, ...any) {}
 // Info discards a message.
 func (*warnings) Info(context.Context, string, ...any) {}
 
-// Warn records a message.
+// Warn records a message with the server and the error it names.
 //
 // Parameters:
 //   - ctx: unused.
 //   - msg: the message.
-//   - args: unused.
-func (w *warnings) Warn(_ context.Context, msg string, _ ...any) {
+//   - args: pairs of a log key and its value.
+func (w *warnings) Warn(_ context.Context, msg string, args ...any) {
+	entry := warning{err: nil, message: msg, server: ""}
+
+	for pair := range slices.Chunk(args, 2) {
+		switch pair[0] {
+		case keyServer:
+			entry.server, _ = pair[1].(string)
+		case keyError:
+			entry.err, _ = pair[1].(error)
+		default:
+		}
+	}
+
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	w.messages = append(w.messages, msg)
+	w.entries = append(w.entries, entry)
 }
 
-// logged returns the warnings logged.
+// last returns the newest warning.
+//
+// Parameters:
+//   - t: the test. It fails when nothing was logged.
 //
 // Returns:
-//   - []string: the warnings in order.
+//   - warning: the warning.
+func (w *warnings) last(t *testing.T) warning {
+	t.Helper()
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	require.NotEmpty(t, w.entries)
+
+	return w.entries[len(w.entries)-1]
+}
+
+// logged returns the messages of the warnings logged.
+//
+// Returns:
+//   - []string: the messages in order.
 func (w *warnings) logged() []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	return append([]string(nil), w.messages...)
+	messages := make([]string, 0, len(w.entries))
+	for _, entry := range w.entries {
+		messages = append(messages, entry.message)
+	}
+
+	return messages
 }
 
 // fixture is a service over a SQLite store and a mocked fleet.
@@ -100,7 +148,7 @@ func newFixture(t *testing.T) *fixture {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, database.Close()) })
 
-	running, log := mocks.NewMockFleet(t), &warnings{messages: nil, mu: sync.Mutex{}}
+	running, log := mocks.NewMockFleet(t), &warnings{entries: nil, mu: sync.Mutex{}}
 	running.EXPECT().Controller(mock.Anything).Return(nil, false).Maybe()
 
 	return &fixture{
