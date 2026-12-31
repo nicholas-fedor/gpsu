@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **charts:** Read summaries for day charts by @nicholas-fedor in [#251](https://github.com/nicholas-fedor/gpsu/pull/251)
 - **web:** Compress static files by @nicholas-fedor in [#249](https://github.com/nicholas-fedor/gpsu/pull/249)
 
+### Changed
+
+- **fleet:** Keep one record of the speeds left at each iDRAC by @nicholas-fedor in [#261](https://github.com/nicholas-fedor/gpsu/pull/261)
+
 ### Chores
 
 - **deps:** Update module github.com/nicholas-fedor/mqtt-client/websocket to v0.2.0 by @renovate[bot] in [#259](https://github.com/nicholas-fedor/gpsu/pull/259)
