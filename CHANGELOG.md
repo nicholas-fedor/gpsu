@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fleet:** Keep one record of the speeds left at each iDRAC by @nicholas-fedor in [#261](https://github.com/nicholas-fedor/gpsu/pull/261)
 
+### Documentation
+
+- Correct when gpsu hands off after a missing reading by @nicholas-fedor in [#266](https://github.com/nicholas-fedor/gpsu/pull/266)
+
 ### Chores
 
 - **deps:** Update module github.com/nicholas-fedor/mqtt-client/websocket to v0.2.0 by @renovate[bot] in [#259](https://github.com/nicholas-fedor/gpsu/pull/259)
