@@ -52,9 +52,9 @@ gpsu hands off the fans to the iDRAC in these cases:
 
 | Case | Detail |
 | --- | --- |
-| Reading the sensor list or a temperature fails | The iDRAC doesn't answer or returns an error. gpsu hands off at once. |
-| No CPU temperature can be read | gpsu has no control temperature to work from. It can keep the last fan speed through a [short gap](#short-gaps-in-cpu-readings). |
-| The inlet temperature can't be read | This applies only to the `quiet`, `balanced`, and `performance` [templates](/configuration/servers/#templates). |
+| Reading the sensor list or a temperature fails | The iDRAC doesn't answer or returns an error. gpsu tries to hand off at once. If that fails, the fans stay at their last speed. [Troubleshooting](/usage/troubleshooting/#gpsu-cant-reach-the-idrac) has the fix. |
+| Every CPU temperature is unavailable | gpsu has no control temperature to work from. It can keep the last fan speed through a [short gap](#short-gaps-in-cpu-readings). |
+| The inlet temperature is unavailable | This applies only to the `quiet`, `balanced`, and `performance` [templates](/configuration/servers/#templates). |
 | gpsu stops | gpsu stops fan control first. Then it hands off every server's fans. It closes the IPMI sessions last. |
 
 ### Short gaps in CPU readings
@@ -63,7 +63,7 @@ The CPU temperatures sometimes stay unavailable for a few seconds. Handing off t
 
 - The last control temperature was at least 10 °C below its limit.
 - No inlet or exhaust reading is at its limit or past it.
-- The inlet can be read, if the template hands off without it.
+- The inlet temperature is available, if the template hands off without it.
 
 ### At a temperature limit
 
