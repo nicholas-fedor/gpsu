@@ -100,7 +100,8 @@ gpsu server test r730xd  # the firmware and every sensor
 | `r730xd-legacy` | Average of the CPUs, in whole degrees | Control 75 °C, inlet 26 °C, exhaust 65 °C | None | Matching the widely shared R730xd fan script exactly |
 
 - `quiet`, `balanced`, and `performance` differ only in their template curve. See [Curves](/usage/curves/).
-- These three hand off the fans to the iDRAC when the inlet temperature can't be read.
+- These three hand off the fans to the iDRAC when the inlet temperature is unavailable. `r730xd-legacy` follows its curve without the inlet's addition.
+- With any template, gpsu hands off when [reading a temperature fails](/getting-started/how-it-works/#when-gpsu-hands-off-to-the-idrac).
 - A server's curve starts as its template curve.
 
 `r730xd-legacy` reproduces the script exactly:
