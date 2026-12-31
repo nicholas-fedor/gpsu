@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"time"
 
@@ -61,6 +62,16 @@ type handoff struct {
 	// once the fleet has the handoff.
 	guid ipmi.GUID
 }
+
+// speeds maps an iDRAC's address to the handoff of a speed left there by an earlier run or
+// a stopped controller. A speed that a running controller sent isn't here.
+// [control.Controller.SentSpeed] reports that one. An address is in one of three states:
+//
+//   - It is missing when no speed is left there, or once a controller's command has
+//     reached the iDRAC since.
+//   - Its handoff is nil when an earlier run may have left a speed.
+//   - Its handoff is set once the iDRAC didn't take its fans back.
+type speeds map[string]*handoff
 
 // settler settles the handoff at an iDRAC once a controller's command reaches it.
 // It passes each sample on.
@@ -166,9 +177,9 @@ func (f *Fleet) Handoffs() []*HandoffError {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	failed := make([]*HandoffError, 0, len(f.handoffs))
+	failed := make([]*HandoffError, 0, len(f.speeds))
 
-	for _, due := range f.handoffs {
+	for _, due := range f.speeds.due() {
 		failed = append(failed, f.failure(due))
 	}
 
@@ -210,7 +221,7 @@ func (f *Fleet) Released() []*HandoffError {
 func (f *Fleet) ResumeHandoff(origin, address string, guid ipmi.GUID) error {
 	f.mu.Lock()
 
-	f.used[address] = true
+	f.speeds.suspect(address)
 
 	user := f.user(address)
 
@@ -257,21 +268,20 @@ func (f *Fleet) checkSpeed(server *member) {
 
 	f.mu.Lock()
 
-	due, ok := f.handoffs[address]
+	due := f.speeds[address]
 
-	ended := ok && !due.guid.Differs(guid)
-	if ended {
-		delete(f.handoffs, address)
+	// The iDRAC whose fans gpsu may have set is gone. A handoff that is due at another one
+	// goes on.
+	gone := due == nil || !due.guid.Differs(guid)
+	if gone {
+		delete(f.speeds, address)
 	}
-
-	// The iDRAC whose fans gpsu may have set is gone.
-	f.used[address] = false
 
 	f.mu.Unlock()
 
 	f.lose(server.spec.Control.Name, address)
 
-	if ended {
+	if gone && due != nil {
 		f.changed(address)
 	}
 }
@@ -323,7 +333,7 @@ func (f *Fleet) handoffAt(address string) *handoff {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return f.handoffs[address]
+	return f.speeds[address]
 }
 
 // logins returns the servers whose logins a retry uses. The passive server that uses the
@@ -381,7 +391,7 @@ func (f *Fleet) moved(address string, guid ipmi.GUID) {
 
 	f.mu.Lock()
 
-	for earlier, due := range f.handoffs {
+	for earlier, due := range f.speeds.due() {
 		if earlier == address || !due.guid.Same(guid) {
 			continue
 		}
@@ -390,9 +400,8 @@ func (f *Fleet) moved(address string, guid ipmi.GUID) {
 			due.worker.cancel()
 		}
 
-		delete(f.handoffs, earlier)
+		delete(f.speeds, earlier)
 
-		f.used[earlier] = false
 		ended = append(ended, earlier)
 	}
 
@@ -415,16 +424,16 @@ func (f *Fleet) owe(due *handoff) {
 
 	f.mu.Lock()
 
-	known, ok := f.handoffs[address]
-	if ok && known.worker != nil {
+	known := f.speeds[address]
+	if known != nil && known.worker != nil {
 		f.mu.Unlock()
 
 		return
 	}
 
-	replaced := ok && known.guid.Differs(due.guid)
+	replaced := known != nil && known.guid.Differs(due.guid)
 
-	if ok && !replaced {
+	if known != nil && !replaced {
 		// Only a speed that reached the same iDRAC makes its server the one that last set
 		// the fans.
 		if !known.guid.Same(due.guid) {
@@ -438,7 +447,7 @@ func (f *Fleet) owe(due *handoff) {
 		}
 	}
 
-	f.handoffs[address] = due
+	f.speeds[address] = due
 
 	f.pursue(due)
 	f.mu.Unlock()
@@ -460,8 +469,8 @@ func (f *Fleet) owe(due *handoff) {
 //   - *handoff: the handoff. It is nil for none and while a server in active mode
 //     uses the iDRAC. A retry would take the fans from that server.
 func (f *Fleet) owed(address string) *handoff {
-	due, ok := f.handoffs[address]
-	if !ok {
+	due := f.speeds[address]
+	if due == nil {
 		return nil
 	}
 
@@ -543,8 +552,8 @@ func (f *Fleet) retain(left *member) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	due, ok := f.handoffs[left.spec.Session.Address]
-	if ok && left.proven() {
+	due := f.speeds[left.spec.Session.Address]
+	if due != nil && left.proven() {
 		due.server = left
 	}
 }
@@ -607,17 +616,15 @@ func (f *Fleet) retry(ctx context.Context, due *handoff, spec *Spec) {
 func (f *Fleet) settle(address string, due *handoff, guid ipmi.GUID) bool {
 	f.mu.Lock()
 
-	if f.handoffs[address] != due {
+	if f.speeds[address] != due {
 		f.mu.Unlock()
 
 		return false
 	}
 
-	delete(f.handoffs, address)
-
 	// Whether gpsu set the fans now depends only on what the current controllers
 	// send.
-	f.used[address] = false
+	delete(f.speeds, address)
 
 	f.mu.Unlock()
 
@@ -646,14 +653,14 @@ func (f *Fleet) suspend(address string) {
 
 	f.mu.Lock()
 
-	due, ok := f.handoffs[address]
-	if ok {
+	due := f.speeds[address]
+	if due != nil {
 		retries, due.worker = due.worker, nil
 	}
 
 	f.mu.Unlock()
 
-	if ok {
+	if due != nil {
 		retries.stop()
 		f.changed(address)
 	}
@@ -705,4 +712,29 @@ func (f *Fleet) users(address string) []string {
 	slices.Sort(names)
 
 	return names
+}
+
+// due returns the handoffs that are due.
+//
+// Returns:
+//   - [iter.Seq2]: each iDRAC's address and its handoff. The loop may
+//     delete the iDRAC it is at.
+func (s speeds) due() iter.Seq2[string, *handoff] {
+	return func(yield func(string, *handoff) bool) {
+		for address, due := range s {
+			if due != nil && !yield(address, due) {
+				return
+			}
+		}
+	}
+}
+
+// suspect notes that an earlier run may have left a speed at an iDRAC. A handoff that is due there stays.
+//
+// Parameters:
+//   - address: the iDRAC's address.
+func (s speeds) suspect(address string) {
+	if _, ok := s[address]; !ok {
+		s[address] = nil
+	}
 }

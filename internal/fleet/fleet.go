@@ -93,12 +93,9 @@ type Fleet struct {
 	// members are the servers by name.
 	members map[string]*member
 
-	// handoffs are the iDRACs that haven't taken their fans back by address.
-	handoffs map[string]*handoff
-
-	// used are the addresses of the iDRACs whose fans gpsu may have set, in this
-	// run or an earlier one. An iDRAC that took its fans back isn't one of them.
-	used map[string]bool
+	// speeds are the iDRACs where an earlier run or a stopped controller may have left a
+	// speed.
+	speeds speeds
 
 	// cfg is the configuration.
 	cfg Config
@@ -181,8 +178,8 @@ var (
 //   - *Fleet: the fleet.
 func New(cfg Config) *Fleet {
 	return &Fleet{
-		ctx: nil, cancel: nil, members: map[string]*member{}, handoffs: map[string]*handoff{},
-		used: map[string]bool{}, cfg: cfg, running: sync.WaitGroup{}, changing: sync.Mutex{}, mu: sync.Mutex{},
+		ctx: nil, cancel: nil, members: map[string]*member{}, speeds: speeds{}, cfg: cfg,
+		running: sync.WaitGroup{}, changing: sync.Mutex{}, mu: sync.Mutex{},
 	}
 }
 
@@ -305,12 +302,12 @@ func (f *Fleet) Run(ctx context.Context) {
 
 	f.ctx, f.cancel = runCtx, cancel //nolint:fatcontext // Controllers that join later run under it.
 
-	for _, due := range f.handoffs {
+	for _, due := range f.speeds.due() {
 		f.pursue(due)
 	}
 
 	for _, found := range f.members {
-		f.used[found.spec.Session.Address] = true
+		f.speeds.suspect(found.spec.Session.Address)
 	}
 
 	f.mu.Unlock()
@@ -570,18 +567,19 @@ func (f *Fleet) stopped(found *member) {
 
 	f.mu.Lock()
 
-	_, due := f.handoffs[address]
+	due, suspected := f.speeds[address]
 
 	// Active mode needs an administrator login. A rejected command therefore means that
 	// the firmware blocks fan commands. An earlier run then set no speed either. A
 	// handoff that is due shows that the firmware once took them.
-	used := due || sent || f.used[address] && !dell.Rejected(err)
-
-	f.used[address] = used
+	mayBeSet := due != nil || sent || suspected && !dell.Rejected(err)
+	if !mayBeSet {
+		delete(f.speeds, address)
+	}
 
 	f.mu.Unlock()
 
-	if used {
+	if mayBeSet {
 		f.owe(&handoff{err: err, server: found, worker: nil, origin: found.spec.Control.Name, guid: guid})
 	}
 }

@@ -37,15 +37,21 @@ const (
 
 	// speedless can take the fans. The BMC never answers its speeds.
 	speedless = "speedless"
+
+	// commandless can take the fans. The BMC never answers its fan commands.
+	commandless = "commandless"
 )
 
-// The GUIDs of two iDRACs in the form Dell gives them.
+// The GUIDs of three iDRACs in the form Dell gives them.
 const (
 	// firstGUID is the one that had the address first.
 	firstGUID = "DELL\x59\x00\x10\x33\x80\x51\xb6\xc0\x4f\x32\x57\x32"
 
 	// secondGUID is the one that took the address over.
 	secondGUID = "DELL\x32\x00\x10\x37\x80\x42\xb1\xc0\x4f\x34\x33\x4a"
+
+	// thirdGUID is one that took it over after that.
+	thirdGUID = "DELL\x47\x00\x10\x51\x80\x36\xb3\xc0\x4f\x38\x4b\x32"
 )
 
 // setSpeed is the first data byte of Dell's command that sets a speed.
@@ -69,6 +75,9 @@ type session struct {
 
 	// speedless loses the BMC's answer to each command that sets a speed.
 	speedless bool
+
+	// commandless loses the BMC's answer to each of Dell's fan commands.
+	commandless atomic.Bool
 
 	// guid is the GUID of the BMC that took the last login. It is zeros while the session
 	// isn't logged in.
@@ -100,8 +109,8 @@ func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 		return ipmi.Response{}, lanplus.ErrAuthentication
 	}
 
-	if s.speedless && req.NetFn == ipmi.NetFnOEM && req.Command == dell.CmdFanControl &&
-		bytes.HasPrefix(req.Data, []byte{setSpeed}) {
+	if req.NetFn == ipmi.NetFnOEM && req.Command == dell.CmdFanControl &&
+		(s.commandless.Load() || s.speedless && bytes.HasPrefix(req.Data, []byte{setSpeed})) {
 		return ipmi.Response{GUID: guid}, fakebmc.ErrDropped
 	}
 
@@ -321,6 +330,7 @@ func newHarness() *harness {
 				Server: h.bmc(spec.Session.Address), speedless: spec.Session.Username == speedless,
 			}
 			link.refused.Store(spec.Session.Username == mistyped)
+			link.commandless.Store(spec.Session.Username == commandless)
 
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -380,6 +390,18 @@ func (h *harness) install(address, guid string, rejects bool) {
 	defer h.mu.Unlock()
 
 	h.bmcs[address] = bmcOf(guid, rejects)
+}
+
+// takeOver puts a new fake BMC at r730xd.example. A server that already runs there reaches
+// it from its next request.
+//
+// Parameters:
+//   - name: the server's name.
+//   - guid: the BMC's GUID, or "" for zeros.
+//   - rejects: whether it rejects Dell's fan commands.
+func (h *harness) takeOver(name, guid string, rejects bool) {
+	h.install("r730xd.example", guid, rejects)
+	h.session(name).moved.Store(h.bmc("r730xd.example"))
 }
 
 // session returns a server's latest session.
@@ -502,6 +524,48 @@ func strand(t *testing.T, h *harness, name string) *session {
 	assert.True(t, h.fleet.HandoffDue(name))
 
 	return link
+}
+
+// replaceUnanswered leaves a handoff due at one iDRAC. Another one then takes over the
+// address. The server r640 runs there in active mode, but the new iDRAC never answers its
+// fan commands. The earlier handoff stays due.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the harness. Its fleet runs, and r730xd.example has the first iDRAC.
+func replaceUnanswered(t *testing.T, h *harness) {
+	t.Helper()
+
+	strand(t, h, "r730xd")
+	require.Error(t, h.fleet.Remove("r730xd"))
+	h.install("r730xd.example", secondGUID, false)
+
+	other := spec(t, "r640")
+	other.Session.Address, other.Session.Username = "r730xd.example", commandless
+	require.NoError(t, h.fleet.Add(other))
+	synctest.Wait()
+
+	due := h.fleet.Handoffs()
+	require.Len(t, due, 1)
+	require.Equal(t, ipmi.GUID([]byte(firstGUID)), due[0].GUID)
+}
+
+// assertUntouched checks that no speed of gpsu's is left at r730xd.example. The iDRAC there
+// stops answering. A server that joins and leaves then never sets its fans, so nothing is
+// due.
+//
+// Parameters:
+//   - t: the test.
+//   - h: the harness. Its fleet runs without a server at the address.
+func assertUntouched(t *testing.T, h *harness) {
+	t.Helper()
+
+	h.bmc("r730xd.example").Drop(1 << 20)
+	require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+	time.Sleep(3 * interval)
+	synctest.Wait()
+	require.NoError(t, h.fleet.Remove("r730xd"))
+	assert.Empty(t, h.fleet.Handoffs())
 }
 
 // TestFleetLifecycle covers servers that join before and while the fleet
@@ -1136,6 +1200,73 @@ func TestHandoffAlreadyTaken(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestHandoffGoneRejected covers an iDRAC that rejected every fan command until its server
+// left. No earlier run can have set its fans either. Nothing is due there later.
+func TestHandoffGoneRejected(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		h.install("r730xd.example", firstGUID, true)
+		require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
+
+		defer run(h)()
+
+		synctest.Wait()
+		require.NoError(t, h.fleet.Remove("r730xd"))
+		assertUntouched(t, h)
+	})
+}
+
+// TestHandoffGoneReplaced covers an iDRAC that never confirmed its speed before another one
+// took over the address. The new one rejects fan commands. Nothing is due there later.
+func TestHandoffGoneReplaced(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		h.install("r730xd.example", firstGUID, false)
+
+		unconfirmed := spec(t, "r730xd")
+		unconfirmed.Session.Username = commandless
+		require.NoError(t, h.fleet.Add(unconfirmed))
+
+		defer run(h)()
+
+		synctest.Wait()
+		h.takeOver("r730xd", secondGUID, true)
+		h.session("r730xd").commandless.Store(false)
+		time.Sleep(3 * time.Minute)
+		synctest.Wait()
+		require.Equal(t, 1, count(h.heard.events(), "lost r730xd"))
+
+		h.bmc("r730xd.example").Drop(1 << 20)
+		require.NoError(t, h.fleet.Remove("r730xd"))
+		assertUntouched(t, h)
+	})
+}
+
+// TestHandoffGoneMoved covers an iDRAC that took a command at a new address while its
+// handoff was due at the earlier one. Nothing is due at the earlier one later.
+func TestHandoffGoneMoved(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		h.install("r730xd.example", firstGUID, false)
+		h.install("moved.example", firstGUID, false)
+
+		defer run(h)()
+
+		strand(t, h, "r730xd")
+		require.Error(t, h.fleet.Remove("r730xd"))
+		require.NoError(t, h.fleet.Add(spec(t, "moved")))
+		synctest.Wait()
+		require.Empty(t, h.fleet.Handoffs())
+		assertUntouched(t, h)
+	})
 }
 
 // TestHandoffSameAddress covers an edit that only writes the address of the same
@@ -2035,6 +2166,52 @@ func TestHandoffReplacedLeaves(t *testing.T) {
 	})
 }
 
+// TestHandoffReplacedUnanswered covers a server in active mode at the new iDRAC. That
+// iDRAC never answers a fan command, so its fans may have gpsu's speed too. The earlier
+// handoff is lost once the server leaves. The new one names the server that left.
+func TestHandoffReplacedUnanswered(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		h.install("r730xd.example", firstGUID, false)
+
+		defer run(h)()
+
+		replaceUnanswered(t, h)
+		require.Error(t, h.fleet.Remove("r640"))
+
+		due := h.fleet.Handoffs()
+		require.Len(t, due, 1)
+		assert.Equal(t, "r640", due[0].Origin)
+		assert.Equal(t, ipmi.GUID([]byte(secondGUID)), due[0].GUID)
+		assert.Equal(t, 1, count(h.heard.events(), "lost r730xd"))
+	})
+}
+
+// TestHandoffReplacedTwice covers a third iDRAC that takes over the address from the
+// second one. Neither of the earlier two took its fans back. The observers hear of each.
+func TestHandoffReplacedTwice(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness()
+		h.install("r730xd.example", firstGUID, false)
+
+		defer run(h)()
+
+		replaceUnanswered(t, h)
+		h.takeOver("r640", thirdGUID, false)
+		h.session("r640").commandless.Store(false)
+
+		time.Sleep(interval)
+		synctest.Wait()
+		assert.Empty(t, h.fleet.Handoffs())
+		assert.Equal(t, 1, count(h.heard.events(), "lost r730xd"))
+		assert.Equal(t, 1, count(h.heard.events(), "lost r640"))
+	})
+}
+
 // TestHandoffReplacedReadsOnly covers a server at the new iDRAC whose login can only
 // read. That login shows that another iDRAC answers. It sends no fan command.
 func TestHandoffReplacedReadsOnly(t *testing.T) {
@@ -2085,8 +2262,7 @@ func TestHandoffReplacedOnce(t *testing.T) {
 
 				synctest.Wait()
 
-				h.install("r730xd.example", secondGUID, rejects)
-				h.session("r730xd").moved.Store(h.bmc("r730xd.example"))
+				h.takeOver("r730xd", secondGUID, rejects)
 
 				_ = h.fleet.Replace(passiveSpec(t, "r730xd"))
 
@@ -2206,8 +2382,7 @@ func TestReplacedWhileActive(t *testing.T) {
 				require.NoError(t, h.fleet.Add(spec(t, "r730xd")))
 				synctest.Wait()
 
-				h.install("r730xd.example", secondGUID, false)
-				h.session("r730xd").moved.Store(h.bmc("r730xd.example"))
+				h.takeOver("r730xd", secondGUID, false)
 
 				if removed {
 					require.NoError(t, h.fleet.Remove("r730xd"))
