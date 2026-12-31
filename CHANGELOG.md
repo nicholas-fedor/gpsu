@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/nicholas-fedor/mqtt-client/websocket to v0.2.0 by @renovate[bot] in [#259](https://github.com/nicholas-fedor/gpsu/pull/259)
 - **deps:** Update module github.com/nicholas-fedor/mqtt-client to v0.3.0 by @renovate[bot] in [#258](https://github.com/nicholas-fedor/gpsu/pull/258)
 - **deps:** Update module mellium.im/xmpp to v0.24.0 by @renovate[bot] in [#253](https://github.com/nicholas-fedor/gpsu/pull/253)
 - **deps:** Update peter-evans/create-pull-request action to v8.1.5 by @renovate[bot] in [#236](https://github.com/nicholas-fedor/gpsu/pull/236)
