@@ -58,7 +58,7 @@ require (
 	github.com/natefinch/atomic v1.0.1 // indirect
 	github.com/ncruces/go-strftime v1.3.0 // indirect
 	github.com/nicholas-fedor/mqtt-client v0.3.0 // indirect
-	github.com/nicholas-fedor/mqtt-client/websocket v0.1.1 // indirect
+	github.com/nicholas-fedor/mqtt-client/websocket v0.2.0 // indirect
 	github.com/pandatix/go-abnf v0.6.0 // indirect
 	github.com/philhofer/fwd v1.2.1 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
