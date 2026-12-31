@@ -14,7 +14,7 @@ Hard limits bound every fan speed gpsu sets. Admins set them in each server's se
 | `maxPercent` | `--max-percent` | `100` | The fastest fan speed gpsu sets, in percent |
 | `maxFallPerMinute` | `--max-fall-per-minute` | `30` | The most the fan speed may drop in one minute, in percentage points. Rises are never limited. |
 | `reassertEvery` | `--reassert-every` | `1m` | How often gpsu sends the current fan speed again, even when it hasn't changed |
-| `handoffHold` | `--handoff-hold` | `2m` | The shortest time the fans stay at the maximum, or in iDRAC auto, after a temperature limit |
+| `handoffHold` | `--handoff-hold` | `2m` | The shortest time the fans stay at the maximum after a temperature limit, unless gpsu hands off first. It is also the shortest time in iDRAC auto after a handoff. |
 | `handoffAfter` | `--handoff-after` | `1m` | How long the fans run at a `maxPercent` below 100 before gpsu hands off to the iDRAC if a temperature at its limit keeps rising. `0s` hands off at once. |
 | `returnMargin` | `--return-margin` | `3` | How far below its limit, in °C, the temperature must fall before the curve takes over again |
 
@@ -33,7 +33,7 @@ Each server's template sets temperature limits for the control temperature, the 
 
 ### The fans go to the maximum
 
-gpsu runs the fans at `maxPercent` at once. They stay there for at least `handoffHold`.
+gpsu runs the fans at `maxPercent` at once. They stay there for at least `handoffHold`, unless gpsu hands off first.
 
 ### gpsu hands off to the iDRAC if a temperature keeps rising
 
@@ -59,4 +59,7 @@ Past their own limit, the CPUs also slow themselves down.
 
 ## When a reading fails
 
-A failed or missing reading is different. gpsu hands off the fans to the iDRAC at once.
+When gpsu can't read a temperature it needs, it hands off the fans to the iDRAC. It doesn't run them at the maximum first. [How It Works](/getting-started/how-it-works/#when-gpsu-hands-off-to-the-idrac) lists the cases.
+
+> [!NOTE]
+> gpsu can keep the last fan speed through a [short gap in CPU readings](/getting-started/how-it-works/#short-gaps-in-cpu-readings).

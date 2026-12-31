@@ -46,20 +46,24 @@ gpsu also resends the current speed every minute. If an iDRAC resets and takes b
 
 ## When gpsu hands off to the iDRAC
 
+An iDRAC sometimes marks a temperature sensor unavailable for a moment. gpsu then reads it once more after half a second.
+
 gpsu hands off the fans to the iDRAC in these cases:
 
 | Case | Detail |
 | --- | --- |
-| gpsu can't read the sensors | An iDRAC sometimes marks a sensor unavailable for a moment. gpsu retries once after half a second before it hands off. |
-| No CPU temperature can be read for over 15 seconds | gpsu has no control temperature to work from. See below for shorter gaps. |
-| The inlet temperature can't be read | This applies only to templates that use the inlet temperature. |
+| Reading the sensor list or a temperature fails | The iDRAC doesn't answer or returns an error. gpsu hands off at once. |
+| No CPU temperature can be read | gpsu has no control temperature to work from. It can keep the last fan speed through a [short gap](#short-gaps-in-cpu-readings). |
+| The inlet temperature can't be read | This applies only to the `quiet`, `balanced`, and `performance` [templates](/configuration/servers/#templates). |
 | gpsu stops | gpsu stops fan control first. Then it hands off every server's fans. It closes the IPMI sessions last. |
 
-An iDRAC sometimes reports its CPU temperatures unavailable for a few seconds. Handing off then would run the fans loud for the whole handoff hold. So for up to 15 seconds without CPU readings, gpsu keeps the last fan speed when all of these hold:
+### Short gaps in CPU readings
+
+The CPU temperatures sometimes stay unavailable for a few seconds. Handing off then would run the fans loud for the whole handoff hold. So for up to 15 seconds without CPU readings, gpsu keeps the last fan speed when all of these hold:
 
 - The last control temperature was at least 10 °C below its limit.
-- The inlet and exhaust still read within their limits.
-- A template that needs the inlet still reads it.
+- No inlet or exhaust reading is at its limit or past it.
+- The inlet can be read, if the template hands off without it.
 
 ### At a temperature limit
 
