@@ -100,6 +100,8 @@ gpsu also backs up before every restore and before every upgrade that changes th
 > [!IMPORTANT]
 > If gpsu can't write the backup before an upgrade, it doesn't start. If it can't write the backup before a restore, it doesn't restore. The database stays as it was.
 
+If gpsu can't write a backup you make or upload, the page that follows says why, such as a full disk. The same goes for the backup before a restore. The log has the full error.
+
 ## Restore
 
 Admins restore from **Settings › Backups**.
