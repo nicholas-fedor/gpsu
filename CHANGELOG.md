@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Name the cause of failed handoffs and backups by @nicholas-fedor in [#257](https://github.com/nicholas-fedor/gpsu/pull/257)
 - **inventory:** Name the cause of a failed server test by @nicholas-fedor in [#254](https://github.com/nicholas-fedor/gpsu/pull/254)
 - **ipmi:** Wait before renewing a canceled sensor list reservation by @nicholas-fedor in [#245](https://github.com/nicholas-fedor/gpsu/pull/245)
 - **control:** Hand off when any temperature keeps rising by @nicholas-fedor in [#243](https://github.com/nicholas-fedor/gpsu/pull/243)
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/nicholas-fedor/mqtt-client to v0.3.0 by @renovate[bot] in [#258](https://github.com/nicholas-fedor/gpsu/pull/258)
 - **deps:** Update module mellium.im/xmpp to v0.24.0 by @renovate[bot] in [#253](https://github.com/nicholas-fedor/gpsu/pull/253)
 - **deps:** Update peter-evans/create-pull-request action to v8.1.5 by @renovate[bot] in [#236](https://github.com/nicholas-fedor/gpsu/pull/236)
 - **deps:** Update module github.com/gofiber/schema to v1.11.5 by @renovate[bot] in [#235](https://github.com/nicholas-fedor/gpsu/pull/235)
