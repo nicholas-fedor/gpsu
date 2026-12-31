@@ -142,7 +142,7 @@ type Users interface {
 	//   - subject: the new owner.
 	//
 	// Returns:
-	//   - error: [users.ErrNotOwner], [users.ErrOwnerTarget], or a failed
+	//   - error: [store.ErrNotOwner], [store.ErrOwnerTarget], or a failed
 	//     statement.
 	TransferOwner(ctx context.Context, actor, subject string) error
 

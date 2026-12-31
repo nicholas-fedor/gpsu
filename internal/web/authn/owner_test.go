@@ -63,7 +63,7 @@ func newOwnerFixture(t *testing.T) (*fixture, string) {
 
 	fix := newFixtureLocal(t, siteURL, false, func(database *store.Store) localParts {
 		local, err := accounts.New(&accounts.Config{
-			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database,
+			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database,
 			Factors: nil, Log: nil, Now: nil,
 		})
 		require.NoError(t, err)

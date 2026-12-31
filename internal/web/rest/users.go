@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
 )
@@ -451,13 +452,13 @@ func userError(err, invalid error) error {
 		return errUnknownUser
 	case errors.Is(err, users.ErrLastAdmin):
 		return errLastAdmin
-	case errors.Is(err, users.ErrOwnerProtected):
+	case errors.Is(err, store.ErrOwnerProtected):
 		return errOwnerProtected
-	case errors.Is(err, users.ErrOwner):
+	case errors.Is(err, store.ErrOwner):
 		return errOwner
-	case errors.Is(err, users.ErrNotOwner):
+	case errors.Is(err, store.ErrNotOwner):
 		return errNotOwner
-	case errors.Is(err, users.ErrOwnerTarget):
+	case errors.Is(err, store.ErrOwnerTarget):
 		return errOwnerTarget
 	case errors.Is(err, users.ErrInvalid):
 		return invalid

@@ -134,20 +134,6 @@ var (
 	// ErrNotFound reports a user, login, or token that does not exist.
 	ErrNotFound = errors.New("users: not found")
 
-	// ErrOwner reports a change that would leave the owner unable to own
-	// gpsu. The owner stays an enabled admin until they hand ownership over.
-	ErrOwner = errors.New("users: the owner must stay an enabled admin")
-
-	// ErrOwnerProtected reports a change to the owner's account by someone
-	// else.
-	ErrOwnerProtected = errors.New("users: only the owner can change the owner's account")
-
-	// ErrOwnerTarget reports a user who may not own gpsu.
-	ErrOwnerTarget = errors.New("users: the owner must be an enabled admin with a local password")
-
-	// ErrNotOwner reports a hand-over by someone who does not own gpsu.
-	ErrNotOwner = errors.New("users: only the owner can hand over ownership")
-
 	// ErrLastAdmin reports a change that would leave no enabled admin.
 	ErrLastAdmin = errors.New("users: the change would leave no enabled admin")
 )

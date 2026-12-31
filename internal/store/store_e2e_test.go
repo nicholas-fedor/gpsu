@@ -200,6 +200,51 @@ func TestMaintainReadsOnlyDue(t *testing.T) {
 	}
 }
 
+// TestOwnerGuardWaits covers each change that an admin makes to a user's
+// account while the owner hands gpsu over to that user. It waits for the
+// transfer. The new owner is then protected.
+func TestOwnerGuardWaits(t *testing.T) {
+	t.Parallel()
+
+	now := time.UnixMilli(clockMs + 2_000_000)
+
+	for name, change := range accountChanges(now) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := openStore(t, DriverPostgres, postgresSource(t))
+
+			addLocal(t, store, "nick", "admin")
+			addLocal(t, store, "sam", "admin")
+			require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+
+			changed := make(chan error, 1)
+
+			require.NoError(t, store.inTx(t.Context(), nil, "transfer", func(tx *sql.Tx) error {
+				require.NoError(t, store.lock(t.Context(), tx, usersLockKey))
+				require.NoError(t, store.exec(t.Context(), tx, "UPDATE settings SET value = $2 WHERE name = $1",
+					ownerSetting, `{"subject":"local:sam"}`))
+
+				go func() { changed <- change(t.Context(), store, "local:alex", "local:sam") }()
+
+				assert.Eventually(t, func() bool {
+					var waiting bool
+
+					err := store.db.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_locks
+						WHERE locktype = 'advisory' AND NOT granted
+						AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))`).Scan(&waiting)
+
+					return err == nil && waiting
+				}, 10*time.Second, 10*time.Millisecond, "the change waits for the transfer")
+
+				return nil
+			}))
+
+			require.ErrorIs(t, <-changed, ErrOwnerProtected)
+		})
+	}
+}
+
 // rowsRead returns how many of a table's rows a store with one connection has
 // read.
 //

@@ -53,7 +53,7 @@ type Factors interface {
 	//   - subject: the account's user.
 	//
 	// Returns:
-	//   - error: a failed statement.
+	//   - error: [store.ErrOwnerProtected], or a failed statement.
 	Remove(ctx context.Context, actor, subject string) error
 
 	// RemoveApp deletes an account's app. The recovery codes go too once the
@@ -379,8 +379,8 @@ func (s *Service) RemovePasskey(ctx context.Context, subject string, id []byte, 
 //   - subject: the account's user.
 //
 // Returns:
-//   - error: [ErrNotManaged], [ErrOwnFactors], [ErrOwnerProtected], or a failed
-//     query or statement.
+//   - error: [ErrNotManaged], [ErrOwnFactors], [store.ErrOwnerProtected], or a
+//     failed statement.
 func (s *Service) RemoveUserFactors(ctx context.Context, actor, subject string) error {
 	if s.factors == nil {
 		return ErrNotManaged
@@ -388,11 +388,6 @@ func (s *Service) RemoveUserFactors(ctx context.Context, actor, subject string) 
 
 	if actor == subject {
 		return ErrOwnFactors
-	}
-
-	err := s.guardOwner(ctx, actor, subject)
-	if err != nil {
-		return err
 	}
 
 	return wrap(s.factors.Remove(ctx, actor, subject))

@@ -39,7 +39,7 @@ func newSetupFixture(t *testing.T) (*fixture, string) {
 		var err error
 
 		service, err = accounts.New(&accounts.Config{
-			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Owners: database, Log: nil, Now: nil,
+			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database, Log: nil, Now: nil,
 		})
 		require.NoError(t, err)
 

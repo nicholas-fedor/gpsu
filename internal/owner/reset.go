@@ -100,7 +100,8 @@ func (s *Service) Reset(ctx context.Context, publicURL string) (Reset, error) {
 	now := s.cfg.Now()
 	link, hash := accounts.NewLink(now)
 
-	err = s.cfg.Store.SaveSetupLink(ctx, &store.SetupLink{
+	// Whoever runs the command on gpsu's host acts as the owner.
+	err = s.cfg.Store.SaveSetupLink(ctx, subject, &store.SetupLink{
 		Created: now, Expires: link.Expires, Subject: subject, SecretHash: hash,
 	})
 	if err != nil {

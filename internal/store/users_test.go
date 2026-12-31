@@ -171,7 +171,7 @@ func TestSignOutEverywhere(t *testing.T) {
 			see(t, store, "u", "viewer", now)
 			require.NoError(t, store.CreateLogin(t.Context(), browserLogin("l1", "u", now)))
 
-			require.NoError(t, store.SignOutEverywhere(t.Context(), "u", now.Add(time.Minute)))
+			require.NoError(t, store.SignOutEverywhere(t.Context(), "admin", "u", now.Add(time.Minute)))
 
 			user, _, err := store.User(t.Context(), "u")
 			require.NoError(t, err)
@@ -181,7 +181,7 @@ func TestSignOutEverywhere(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, login.Revoked)
 
-			require.ErrorIs(t, store.SignOutEverywhere(t.Context(), "nobody", now), ErrNotFound)
+			require.ErrorIs(t, store.SignOutEverywhere(t.Context(), "admin", "nobody", now), ErrNotFound)
 		})
 	}
 }

@@ -51,16 +51,16 @@ func TestOwnerProtected(t *testing.T) {
 	fix.addAdmin(t, "sam")
 	require.NoError(t, fix.store.ClaimOwner(t.Context(), "local:nick", fix.now))
 
-	require.ErrorIs(t, fix.service.SignOutEverywhere(t.Context(), "local:sam", "local:nick"), ErrOwnerProtected)
-	require.ErrorIs(t, fix.service.RevokeLogin(t.Context(), "local:sam", "local:nick", "l1"), ErrOwnerProtected)
-	require.ErrorIs(t, fix.service.DeleteToken(t.Context(), "local:sam", "local:nick", "t1"), ErrOwnerProtected)
+	require.ErrorIs(t, fix.service.SignOutEverywhere(t.Context(), "local:sam", "local:nick"), store.ErrOwnerProtected)
+	require.ErrorIs(t, fix.service.RevokeLogin(t.Context(), "local:sam", "local:nick", "l1"), store.ErrOwnerProtected)
+	require.ErrorIs(t, fix.service.DeleteToken(t.Context(), "local:sam", "local:nick", "t1"), store.ErrOwnerProtected)
 	require.NoError(t, fix.service.SignOutEverywhere(t.Context(), "local:nick", "local:nick"))
 	require.NoError(t, fix.service.SignOutEverywhere(t.Context(), "local:nick", "local:sam"))
 
 	disabled := true
 
 	_, err := fix.service.Change(t.Context(), "local:nick", "local:nick", Change{Role: nil, Disabled: &disabled})
-	require.ErrorIs(t, err, ErrOwner)
+	require.ErrorIs(t, err, store.ErrOwner)
 
 	owner, err := fix.service.Get(t.Context(), "local:nick")
 	require.NoError(t, err)
@@ -86,8 +86,8 @@ func TestTransferOwner(t *testing.T) {
 	fix.signIn(t, "oidc:jordan", "admin")
 	require.NoError(t, fix.store.ClaimOwner(t.Context(), "local:nick", fix.now))
 
-	require.ErrorIs(t, fix.service.TransferOwner(t.Context(), "local:sam", "local:sam"), ErrNotOwner)
-	require.ErrorIs(t, fix.service.TransferOwner(t.Context(), "local:nick", "oidc:jordan"), ErrOwnerTarget)
+	require.ErrorIs(t, fix.service.TransferOwner(t.Context(), "local:sam", "local:sam"), store.ErrNotOwner)
+	require.ErrorIs(t, fix.service.TransferOwner(t.Context(), "local:nick", "oidc:jordan"), store.ErrOwnerTarget)
 	require.NoError(t, fix.service.TransferOwner(t.Context(), "local:nick", "local:sam"))
 
 	owner, err := fix.service.Owner(t.Context())

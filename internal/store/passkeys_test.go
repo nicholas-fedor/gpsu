@@ -162,7 +162,7 @@ func TestPasskeysBackUp(t *testing.T) {
 			require.Len(t, snapshot.Passkeys, 1)
 			require.Len(t, snapshot.PasskeyHandles, 1)
 
-			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick"))
+			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick", "local:nick"))
 
 			_, found, err := store.SubjectOfHandle(t.Context(), []byte("handle"))
 			require.NoError(t, err)

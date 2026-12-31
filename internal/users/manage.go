@@ -24,7 +24,7 @@ import (
 // Returns:
 //   - User: the user after the change.
 //   - error: [ErrInvalid] for an unknown role. Otherwise [ErrNotFound],
-//     [ErrLastAdmin], [ErrOwner], or a failed statement.
+//     [ErrLastAdmin], [store.ErrOwner], or a failed statement.
 func (s *Service) Change(ctx context.Context, actor, subject string, change Change) (User, error) {
 	storeChange := store.UserChange{RoleOverride: nil, Disabled: change.Disabled}
 
@@ -83,30 +83,16 @@ func (s *Service) Logins(ctx context.Context, subject string) ([]store.Login, er
 //   - id: the login.
 //
 // Returns:
-//   - error: [ErrOwnerProtected] for the owner's login revoked by someone
+//   - error: [store.ErrOwnerProtected] for the owner's login revoked by someone
 //     else, [ErrNotFound] for a login that is not the user's, or a failed
 //     statement.
 func (s *Service) RevokeLogin(ctx context.Context, actor, subject, id string) error {
-	err := s.guardOwner(ctx, actor, subject)
-	if err != nil {
-		return err
-	}
-
-	login, found, err := s.cfg.Store.Login(ctx, id)
-	if err != nil {
-		return fmt.Errorf("users: %w", err)
-	}
-
-	if !found || login.Subject != subject {
-		return ErrNotFound
-	}
-
-	err = s.cfg.Store.RevokeLogin(ctx, id)
+	kind, err := s.cfg.Store.RevokeLogin(ctx, actor, subject, id)
 	if err != nil {
 		return mapStoreError(err)
 	}
 
-	s.audit(ctx, actor, actionLoginRevoked, subject, login.Kind)
+	s.audit(ctx, actor, actionLoginRevoked, subject, kind)
 
 	return nil
 }
@@ -119,15 +105,10 @@ func (s *Service) RevokeLogin(ctx context.Context, actor, subject, id string) er
 //   - subject: the user.
 //
 // Returns:
-//   - error: [ErrOwnerProtected] for the owner signed out by someone else,
+//   - error: [store.ErrOwnerProtected] for the owner signed out by someone else,
 //     [ErrNotFound], or a failed statement.
 func (s *Service) SignOutEverywhere(ctx context.Context, actor, subject string) error {
-	err := s.guardOwner(ctx, actor, subject)
-	if err != nil {
-		return err
-	}
-
-	err = s.cfg.Store.SignOutEverywhere(ctx, subject, s.cfg.Now())
+	err := s.cfg.Store.SignOutEverywhere(ctx, actor, subject, s.cfg.Now())
 	if err != nil {
 		return mapStoreError(err)
 	}
@@ -163,7 +144,7 @@ func (s *Service) Owner(ctx context.Context) (string, error) {
 //   - subject: the new owner.
 //
 // Returns:
-//   - error: [ErrNotOwner], [ErrOwnerTarget], or a failed statement.
+//   - error: [store.ErrNotOwner], [store.ErrOwnerTarget], or a failed statement.
 func (s *Service) TransferOwner(ctx context.Context, actor, subject string) error {
 	err := s.cfg.Store.TransferOwner(ctx, actor, subject, s.cfg.Now())
 	if err != nil {
@@ -175,51 +156,19 @@ func (s *Service) TransferOwner(ctx context.Context, actor, subject string) erro
 	return nil
 }
 
-// guardOwner refuses a change to the owner's account by someone else.
-//
-// Parameters:
-//   - ctx: cancellation.
-//   - actor: who makes the change.
-//   - subject: the account changed.
-//
-// Returns:
-//   - error: [ErrOwnerProtected], or a failed query.
-func (s *Service) guardOwner(ctx context.Context, actor, subject string) error {
-	if actor == subject {
-		return nil
-	}
-
-	owner, err := s.cfg.Store.Owner(ctx)
-	if err != nil {
-		return fmt.Errorf("users: %w", err)
-	}
-
-	if owner == subject {
-		return ErrOwnerProtected
-	}
-
-	return nil
-}
-
 // mapStoreError maps the store's errors to the service's.
 //
 // Parameters:
 //   - err: the store's error.
 //
 // Returns:
-//   - error: [ErrNotFound], [ErrLastAdmin], an owner error, or err wrapped.
+//   - error: [ErrNotFound], [ErrLastAdmin], or err wrapped.
 func mapStoreError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return ErrNotFound
 	case errors.Is(err, store.ErrLastAdmin):
 		return ErrLastAdmin
-	case errors.Is(err, store.ErrOwner):
-		return ErrOwner
-	case errors.Is(err, store.ErrOwnerTarget):
-		return ErrOwnerTarget
-	case errors.Is(err, store.ErrNotOwner):
-		return ErrNotOwner
 	default:
 		return fmt.Errorf("users: %w", err)
 	}

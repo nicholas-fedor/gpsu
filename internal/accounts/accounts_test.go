@@ -65,7 +65,7 @@ func newService(t *testing.T) *Service {
 	keep.EXPECT().Account(mock.Anything, mock.Anything).Return(store.Account{}, false, nil).Maybe()
 	keep.EXPECT().User(mock.Anything, "local:admin").Return(store.User{Name: "Admin User"}, true, nil).Maybe()
 
-	service, err := New(&Config{Limits: defaultLimits(t), Store: keep, Owners: nil, Log: nil, Now: nil})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: keep, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	// The stand-in costs what the account's hash costs. That matches its

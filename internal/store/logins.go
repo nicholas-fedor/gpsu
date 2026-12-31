@@ -187,25 +187,46 @@ func (s *Store) Logins(ctx context.Context, subject string, now time.Time) ([]Lo
 	return logins, nil
 }
 
-// RevokeLogin ends a login.
+// RevokeLogin ends one of a user's logins.
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who revokes it.
+//   - subject: the login's user.
 //   - id: the login's ID.
 //
 // Returns:
-//   - error: [ErrNotFound], or a failed statement.
-func (s *Store) RevokeLogin(ctx context.Context, id string) error {
-	result, err := s.db.ExecContext(ctx, s.dialect.rebind("UPDATE logins SET revoked = TRUE WHERE id = $1"), id)
-	if err == nil {
-		err = requireRow(result)
-	}
+//   - string: the login's kind.
+//   - error: [ErrOwnerProtected] for the owner's login when someone else
+//     revokes it, [ErrNotFound] for a login that is not the user's, or a failed
+//     statement.
+func (s *Store) RevokeLogin(ctx context.Context, actor, subject, id string) (string, error) {
+	var kind string
 
+	err := s.inTx(ctx, nil, "revoke login", func(tx *sql.Tx) error {
+		err := s.guardOwnerIn(ctx, tx, actor, subject)
+		if err != nil {
+			return err
+		}
+
+		err = tx.QueryRowContext(ctx, s.dialect.rebind(
+			"UPDATE logins SET revoked = TRUE WHERE id = $1 AND subject = $2 RETURNING kind",
+		), id, subject).Scan(&kind)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("update login: %w", err)
+		}
+
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("store: revoke login: %w", err)
+		return "", err
 	}
 
-	return nil
+	return kind, nil
 }
 
 // TouchLogin records that a login was used and when it now ends. It writes

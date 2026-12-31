@@ -64,7 +64,7 @@ func newManaged(t *testing.T) (*Service, *store.Store) {
 
 	addAdmin(t, database, referenceHash)
 
-	service, err := New(&Config{Limits: defaultLimits(t), Store: database, Owners: database, Log: nil, Now: time.Now})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: database, Log: nil, Now: time.Now})
 	require.NoError(t, err)
 
 	return service, database
@@ -204,7 +204,7 @@ func TestResetLinkOwner(t *testing.T) {
 	require.NoError(t, database.ClaimOwner(t.Context(), "local:riley", time.Now()))
 
 	_, err = service.ResetLink(t.Context(), "local:sam", "local:riley")
-	require.ErrorIs(t, err, ErrOwnerProtected)
+	require.ErrorIs(t, err, store.ErrOwnerProtected)
 
 	_, err = service.ResetLink(t.Context(), "local:riley", "local:riley")
 	require.NoError(t, err)
@@ -253,7 +253,7 @@ func TestChangePassword(t *testing.T) {
 func TestWithoutStore(t *testing.T) {
 	t.Parallel()
 
-	service, err := New(&Config{Limits: defaultLimits(t), Store: nil, Owners: nil, Log: nil, Now: nil})
+	service, err := New(&Config{Limits: defaultLimits(t), Store: nil, Log: nil, Now: nil})
 	require.NoError(t, err)
 
 	_, err = service.Add(t.Context(), "local:admin", NewAccount{Username: "riley", Name: "", Role: "viewer"})

@@ -59,8 +59,15 @@ func TestLogins(t *testing.T) {
 			assert.Equal(t, now.Add(2*time.Minute), login.LastSeen)
 			assert.Equal(t, now.Add(3*time.Hour), login.Expires, "a use moves the end")
 
-			require.NoError(t, store.RevokeLogin(t.Context(), "old"))
-			require.ErrorIs(t, store.RevokeLogin(t.Context(), "nobody"), ErrNotFound)
+			kind, err := store.RevokeLogin(t.Context(), "admin", "u", "old")
+			require.NoError(t, err)
+			assert.Equal(t, LoginBrowser, kind)
+
+			_, err = store.RevokeLogin(t.Context(), "admin", "u", "nobody")
+			require.ErrorIs(t, err, ErrNotFound)
+
+			_, err = store.RevokeLogin(t.Context(), "admin", "other", "new")
+			require.ErrorIs(t, err, ErrNotFound, "the login is another user's")
 
 			logins, err = store.Logins(t.Context(), "u", now)
 			require.NoError(t, err)
@@ -112,7 +119,8 @@ func TestCLILogin(t *testing.T) {
 			assert.Equal(t, "first", again.ID, "the same sign-in")
 			assert.Equal(t, now.Add(2*time.Hour), again.Expires)
 
-			require.NoError(t, store.RevokeLogin(t.Context(), "first"))
+			_, err = store.RevokeLogin(t.Context(), "u", "u", "first")
+			require.NoError(t, err)
 
 			revoked, err := store.CLILogin(t.Context(), sighting("third", now.Add(3*time.Hour)), now.Add(time.Minute))
 			require.NoError(t, err)
@@ -159,8 +167,15 @@ func TestTokens(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, tokens)
 
-			require.NoError(t, store.DeleteToken(t.Context(), "t1"))
-			require.ErrorIs(t, store.DeleteToken(t.Context(), "t1"), ErrNotFound)
+			_, err = store.DeleteToken(t.Context(), "admin", "other", "t1")
+			require.ErrorIs(t, err, ErrNotFound, "the token is another user's")
+
+			name, err := store.DeleteToken(t.Context(), "admin", "u", "t1")
+			require.NoError(t, err)
+			assert.Equal(t, "cron", name)
+
+			_, err = store.DeleteToken(t.Context(), "admin", "u", "t1")
+			require.ErrorIs(t, err, ErrNotFound)
 
 			_, found, err = store.Token(t.Context(), "t1")
 			require.NoError(t, err)
@@ -194,7 +209,7 @@ func TestUsersClosed(t *testing.T) {
 
 			_, err = store.ChangeUser(t.Context(), "u", UserChange{RoleOverride: nil, Disabled: &disabled})
 			require.Error(t, err)
-			require.Error(t, store.SignOutEverywhere(t.Context(), "u", now))
+			require.Error(t, store.SignOutEverywhere(t.Context(), "admin", "u", now))
 			require.Error(t, store.CreateLogin(t.Context(), browserLogin("l", "u", now)))
 
 			_, err = store.CLILogin(t.Context(), browserLogin("l", "u", now), now)
@@ -214,7 +229,12 @@ func TestUsersClosed(t *testing.T) {
 			_, err = store.Tokens(t.Context(), "u", now)
 			require.Error(t, err)
 			require.Error(t, store.TouchToken(t.Context(), "t", now))
-			require.Error(t, store.DeleteToken(t.Context(), "t"))
+
+			_, err = store.DeleteToken(t.Context(), "admin", "u", "t")
+			require.Error(t, err)
+
+			_, err = store.RevokeLogin(t.Context(), "admin", "u", "l")
+			require.Error(t, err)
 		})
 	}
 }
@@ -240,7 +260,9 @@ func TestExpireBrowserLogins(t *testing.T) {
 			cli := browserLogin("cli", "u", now)
 			cli.Kind = LoginCLI
 			require.NoError(t, store.CreateLogin(t.Context(), cli))
-			require.NoError(t, store.RevokeLogin(t.Context(), "revoked"))
+
+			_, err := store.RevokeLogin(t.Context(), "u", "u", "revoked")
+			require.NoError(t, err)
 
 			require.NoError(t, store.ExpireBrowserLogins(t.Context(), func(created, lastSeen time.Time) time.Time {
 				return created.Add(time.Minute).Add(lastSeen.Sub(created))

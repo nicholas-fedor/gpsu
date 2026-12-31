@@ -102,14 +102,21 @@ func (s *Store) ConfirmTOTP(ctx context.Context, subject string, step uint64, at
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who deletes them.
 //   - subject: the account's user.
 //
 // Returns:
-//   - error: a failed statement.
-func (s *Store) DeleteSecondFactors(ctx context.Context, subject string) error {
+//   - error: [ErrOwnerProtected] for the owner's factors deleted by someone
+//     else, or a failed statement.
+func (s *Store) DeleteSecondFactors(ctx context.Context, actor, subject string) error {
 	return s.inTx(ctx, nil, "delete second factors", func(tx *sql.Tx) error {
+		err := s.guardOwnerIn(ctx, tx, actor, subject)
+		if err != nil {
+			return err
+		}
+
 		for _, statement := range deleteSecondFactors {
-			err := s.exec(ctx, tx, statement, subject)
+			err = s.exec(ctx, tx, statement, subject)
 			if err != nil {
 				return err
 			}

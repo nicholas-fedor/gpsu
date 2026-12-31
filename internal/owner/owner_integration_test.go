@@ -48,7 +48,7 @@ func TestResetFails(t *testing.T) {
 	require.ErrorIs(t, err, owner.ErrNoAccount)
 
 	keep.EXPECT().AccountOf(mock.Anything, "local:nick").Return(store.Account{Username: "nick"}, true, nil)
-	keep.EXPECT().SaveSetupLink(mock.Anything, mock.Anything).Return(errBroken)
+	keep.EXPECT().SaveSetupLink(mock.Anything, "local:nick", mock.Anything).Return(errBroken)
 
 	_, err = service.Reset(t.Context(), "https://gpsu.example")
 	require.ErrorIs(t, err, errBroken)

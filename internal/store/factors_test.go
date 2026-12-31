@@ -81,7 +81,7 @@ func TestTOTPFactors(t *testing.T) {
 			require.Len(t, all, 1)
 			assert.Equal(t, "k2", all[0].KeyID)
 
-			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick"))
+			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick", "local:nick"))
 
 			_, found, err = store.TOTP(t.Context(), "local:nick")
 			require.NoError(t, err)
@@ -116,7 +116,7 @@ func TestSecondFactorsBackUp(t *testing.T) {
 			require.Len(t, snapshot.TOTPFactors, 1)
 			require.Len(t, snapshot.RecoveryCodes, 1)
 
-			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick"))
+			require.NoError(t, store.DeleteSecondFactors(t.Context(), "local:nick", "local:nick"))
 			require.NoError(t, store.ReplaceRecoveryCodes(t.Context(), "local:nick", now, [][]byte{[]byte("z")}))
 			require.NoError(t, store.Restore(t.Context(), "nick", &snapshot, Sections{Users: true}))
 
