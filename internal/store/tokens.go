@@ -58,25 +58,46 @@ func (s *Store) CreateToken(ctx context.Context, token *Token) error {
 	return nil
 }
 
-// DeleteToken deletes a token.
+// DeleteToken deletes one of a user's tokens.
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who deletes it.
+//   - subject: the token's user.
 //   - id: the token's ID.
 //
 // Returns:
-//   - error: [ErrNotFound], or a failed statement.
-func (s *Store) DeleteToken(ctx context.Context, id string) error {
-	result, err := s.db.ExecContext(ctx, s.dialect.rebind("DELETE FROM api_tokens WHERE id = $1"), id)
-	if err == nil {
-		err = requireRow(result)
-	}
+//   - string: the token's name.
+//   - error: [ErrOwnerProtected] for the owner's token when someone else
+//     deletes it, [ErrNotFound] for a token that is not the user's, or a failed
+//     statement.
+func (s *Store) DeleteToken(ctx context.Context, actor, subject, id string) (string, error) {
+	var name string
 
+	err := s.inTx(ctx, nil, "delete token", func(tx *sql.Tx) error {
+		err := s.guardOwnerIn(ctx, tx, actor, subject)
+		if err != nil {
+			return err
+		}
+
+		err = tx.QueryRowContext(ctx, s.dialect.rebind(
+			"DELETE FROM api_tokens WHERE id = $1 AND subject = $2 RETURNING name",
+		), id, subject).Scan(&name)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("delete row: %w", err)
+		}
+
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("store: delete token: %w", err)
+		return "", err
 	}
 
-	return nil
+	return name, nil
 }
 
 // Token returns a token.

@@ -45,7 +45,8 @@ type Accounts interface {
 	//
 	// Returns:
 	//   - accounts.Link: the link.
-	//   - error: [accounts.ErrNotManaged], or a failed statement.
+	//   - error: [accounts.ErrNotManaged], [store.ErrOwnerProtected], or a
+	//     failed statement.
 	ResetLink(ctx context.Context, actor, subject string) (accounts.Link, error)
 
 	// Kind says where a user's sign-in comes from.
@@ -78,7 +79,7 @@ type Accounts interface {
 	//   - subject: the account's user.
 	//
 	// Returns:
-	//   - error: [accounts.ErrOwnFactors], [accounts.ErrOwnerProtected], or a
+	//   - error: [accounts.ErrOwnFactors], [store.ErrOwnerProtected], or a
 	//     failed query or statement.
 	RemoveUserFactors(ctx context.Context, actor, subject string) error
 

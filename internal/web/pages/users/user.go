@@ -13,8 +13,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
-	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
 	"github.com/nicholas-fedor/gpsu/internal/util"
 	"github.com/nicholas-fedor/gpsu/internal/web/authz"
@@ -94,20 +94,16 @@ var ownerRefusals = []struct {
 	status int
 }{
 	{
-		err: users.ErrOwnerProtected, message: "Only the owner can change the owner's account.",
+		err: store.ErrOwnerProtected, message: "Only the owner can change the owner's account.",
 		status: fiber.StatusForbidden,
 	},
 	{
-		err: accounts.ErrOwnerProtected, message: "Only the owner can change the owner's account.",
-		status: fiber.StatusForbidden,
-	},
-	{
-		err: users.ErrOwner, status: fiber.StatusConflict,
+		err: store.ErrOwner, status: fiber.StatusConflict,
 		message: "Not changed. Transfer ownership before you change the owner's role or disable them.",
 	},
-	{err: users.ErrNotOwner, message: "Only the owner can transfer ownership.", status: fiber.StatusForbidden},
+	{err: store.ErrNotOwner, message: "Only the owner can transfer ownership.", status: fiber.StatusForbidden},
 	{
-		err: users.ErrOwnerTarget, status: fiber.StatusBadRequest,
+		err: store.ErrOwnerTarget, status: fiber.StatusBadRequest,
 		message: "Not transferred. The new owner must be an enabled admin with a password set here.",
 	},
 }

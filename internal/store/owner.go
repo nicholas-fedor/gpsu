@@ -39,6 +39,10 @@ type owner struct {
 // ownerSetting names the setting that holds the owner.
 const ownerSetting = "owner"
 
+// deleteSetupLink ends a user's setup link. Whoever holds the link could set
+// the password of the user, who may own gpsu now.
+const deleteSetupLink = "DELETE FROM setup_links WHERE subject = $1"
+
 // eligibleOwner counts a user who may own gpsu. The user is an enabled admin
 // with a local account whose password is set.
 const eligibleOwner = `SELECT count(*) FROM users u JOIN local_accounts a ON a.subject = u.subject
@@ -50,6 +54,10 @@ var (
 	// ErrOwner reports a change that would leave the owner unable to own
 	// gpsu.
 	ErrOwner = errors.New("store: the owner must stay an enabled admin")
+
+	// ErrOwnerProtected reports a change to the owner's account by someone
+	// else.
+	ErrOwnerProtected = errors.New("store: only the owner can change the owner's account")
 
 	// ErrOwnerTarget reports a user who may not own gpsu.
 	ErrOwnerTarget = errors.New("store: the owner must be an enabled admin with a local password")
@@ -243,7 +251,8 @@ func (s *Store) RestoreOwner(ctx context.Context, subject string) error {
 }
 
 // TransferOwner hands ownership from the owner to another user. The new
-// owner must be an enabled admin with a local password.
+// owner must be an enabled admin with a local password. A setup link that an
+// admin made for them stops working.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -270,6 +279,11 @@ func (s *Store) TransferOwner(ctx context.Context, from, to string, at time.Time
 		}
 
 		err = s.requireEligible(ctx, tx, to)
+		if err != nil {
+			return err
+		}
+
+		err = s.exec(ctx, tx, deleteSetupLink, to)
 		if err != nil {
 			return err
 		}
@@ -306,7 +320,8 @@ func (s *Store) checkOwnerIn(ctx context.Context, tx *sql.Tx, subject string) er
 }
 
 // claimOwnerIn makes a user the owner within a transaction. It inserts the
-// owner setting only when none exists. A second claim thus finds it.
+// owner setting only when none exists. A second claim thus finds it. A setup
+// link that an admin made for the user stops working.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -342,6 +357,39 @@ func (s *Store) claimOwnerIn(ctx context.Context, tx *sql.Tx, subject string, at
 
 	if added == 0 {
 		return ErrOwned
+	}
+
+	return s.exec(ctx, tx, deleteSetupLink, subject)
+}
+
+// guardOwnerIn refuses a change to the owner's account by someone else. No
+// transfer commits between the check and the end of the transaction.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction that makes the change.
+//   - actor: who makes the change.
+//   - subject: the account to change.
+//
+// Returns:
+//   - error: [ErrOwnerProtected], or a failed query.
+func (s *Store) guardOwnerIn(ctx context.Context, tx *sql.Tx, actor, subject string) error {
+	if actor == subject {
+		return nil
+	}
+
+	err := s.lock(ctx, tx, usersLockKey)
+	if err != nil {
+		return err
+	}
+
+	current, err := s.ownerIn(ctx, tx)
+	if err != nil {
+		return err
+	}
+
+	if current == subject {
+		return ErrOwnerProtected
 	}
 
 	return nil

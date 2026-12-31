@@ -4,6 +4,8 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -37,6 +39,42 @@ func addLocal(t *testing.T, store *Store, username, role string) {
 	require.NoError(t, store.ChangePassword(t.Context(), "local:"+username, testHash, now, ""))
 }
 
+// accountChanges returns each change to an account that only the owner may make
+// to their own.
+//
+// Parameters:
+//   - now: when each is made.
+//
+// Returns:
+//   - map[string]func: the changes by name. Each takes who makes it and whose
+//     account it changes. Those to a login or a token change the one named
+//     after the account's subject.
+func accountChanges(now time.Time) map[string]func(ctx context.Context, store *Store, actor, subject string) error {
+	return map[string]func(ctx context.Context, store *Store, actor, subject string) error{
+		"setup link": func(ctx context.Context, store *Store, actor, subject string) error {
+			return store.SaveSetupLink(ctx, actor, &SetupLink{
+				Created: now, Expires: now.Add(time.Hour), Subject: subject, SecretHash: []byte("reset-" + subject),
+			})
+		},
+		"second factors": func(ctx context.Context, store *Store, actor, subject string) error {
+			return store.DeleteSecondFactors(ctx, actor, subject)
+		},
+		"sign out": func(ctx context.Context, store *Store, actor, subject string) error {
+			return store.SignOutEverywhere(ctx, actor, subject, now)
+		},
+		"login": func(ctx context.Context, store *Store, actor, subject string) error {
+			_, err := store.RevokeLogin(ctx, actor, subject, "login-"+subject)
+
+			return err
+		},
+		"token": func(ctx context.Context, store *Store, actor, subject string) error {
+			_, err := store.DeleteToken(ctx, actor, subject, "token-"+subject)
+
+			return err
+		},
+	}
+}
+
 // TestClaimOwner covers claiming gpsu. Only an enabled admin with a local
 // password may own it. Once owned, a second claim is refused.
 func TestClaimOwner(t *testing.T) {
@@ -66,6 +104,119 @@ func TestClaimOwner(t *testing.T) {
 			owner, err = store.Owner(t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, "local:nick", owner)
+		})
+	}
+}
+
+// TestOwnerProtected covers changes to the owner's account. Each is refused
+// when someone else makes it. The owner may make each. Without an owner,
+// anyone may. The protection follows a transfer.
+func TestOwnerProtected(t *testing.T) {
+	t.Parallel()
+
+	now := time.UnixMilli(clockMs + 2_000_000)
+
+	for _, database := range backends {
+		for name, change := range accountChanges(now) {
+			t.Run(string(database.driver)+" "+name, func(t *testing.T) {
+				t.Parallel()
+
+				store := storeOf(t, database)
+
+				for _, username := range []string{"nick", "sam", "riley"} {
+					subject := "local:" + username
+
+					addLocal(t, store, username, "admin")
+					require.NoError(t, store.CreateLogin(t.Context(), browserLogin("login-"+subject, subject, now)))
+					require.NoError(t, store.CreateToken(t.Context(), &Token{
+						Created: now, Expires: now.Add(time.Hour), LastUsed: time.Time{}, ID: "token-" + subject,
+						Subject: subject, Name: "cron", SecretHash: []byte(username),
+					}))
+				}
+
+				require.NoError(t, change(t.Context(), store, "local:sam", "local:riley"), "gpsu has no owner")
+				require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+
+				require.ErrorIs(t, change(t.Context(), store, "local:sam", "local:nick"), ErrOwnerProtected)
+
+				require.NoError(t, store.TransferOwner(t.Context(), "local:nick", "local:sam", now))
+				require.ErrorIs(t, change(t.Context(), store, "local:nick", "local:sam"), ErrOwnerProtected)
+				require.NoError(t, change(t.Context(), store, "local:sam", "local:sam"))
+				require.NoError(t, change(t.Context(), store, "local:sam", "local:nick"))
+			})
+		}
+	}
+}
+
+// TestGuardHoldsTransfer covers an ownership transfer that starts after a
+// change to an account passed the owner check. It waits until the change is
+// done. The change therefore never reaches an account whose user already owns
+// gpsu.
+func TestGuardHoldsTransfer(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(clockMs + 2_000_000)
+
+			addLocal(t, store, "nick", "admin")
+			addLocal(t, store, "sam", "admin")
+			require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+
+			transferred := make(chan error, 1)
+
+			require.NoError(t, store.inTx(t.Context(), nil, "change", func(tx *sql.Tx) error {
+				require.NoError(t, store.guardOwnerIn(t.Context(), tx, "local:alex", "local:sam"))
+
+				go func() { transferred <- store.TransferOwner(t.Context(), "local:nick", "local:sam", now) }()
+
+				time.Sleep(200 * time.Millisecond)
+				assert.Empty(t, transferred, "the transfer waits for the change")
+
+				return nil
+			}))
+
+			require.NoError(t, <-transferred)
+		})
+	}
+}
+
+// TestNewOwnerEndsSetupLink covers a setup link that an admin made for a user
+// before the user became the owner. It stops working when the user claims gpsu
+// and when the owner hands it over. Another user's link keeps working.
+func TestNewOwnerEndsSetupLink(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			now := time.UnixMilli(clockMs + 2_000_000)
+
+			for _, username := range []string{"nick", "sam", "riley"} {
+				addLocal(t, store, username, "admin")
+				require.NoError(t, store.SaveSetupLink(t.Context(), "local:alex", &SetupLink{
+					Created: now, Expires: now.Add(time.Hour), Subject: "local:" + username,
+					SecretHash: []byte("reset-" + username),
+				}))
+			}
+
+			require.NoError(t, store.ClaimOwner(t.Context(), "local:nick", now))
+
+			_, err := store.UseSetupLink(t.Context(), []byte("reset-nick"), testHash, now)
+			require.ErrorIs(t, err, ErrNotFound)
+
+			require.NoError(t, store.TransferOwner(t.Context(), "local:nick", "local:sam", now))
+
+			_, err = store.UseSetupLink(t.Context(), []byte("reset-sam"), testHash, now)
+			require.ErrorIs(t, err, ErrNotFound)
+
+			_, err = store.UseSetupLink(t.Context(), []byte("reset-riley"), testHash, now)
+			require.NoError(t, err)
 		})
 	}
 }

@@ -43,11 +43,12 @@ type Store interface {
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//   - actor: who deletes them.
 	//   - subject: the account's user.
 	//
 	// Returns:
-	//   - error: a failed statement.
-	DeleteSecondFactors(ctx context.Context, subject string) error
+	//   - error: [store.ErrOwnerProtected], or a failed statement.
+	DeleteSecondFactors(ctx context.Context, actor, subject string) error
 
 	// DeleteTOTP deletes an account's app. The recovery codes go too once
 	// the account has no passkey.
@@ -470,9 +471,10 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, subject string) ([]secre
 //   - subject: the account's user.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [store.ErrOwnerProtected] for the owner's factors removed by
+//     someone else, or a failed statement.
 func (s *Service) Remove(ctx context.Context, actor, subject string) error {
-	err := s.cfg.Store.DeleteSecondFactors(ctx, subject)
+	err := s.cfg.Store.DeleteSecondFactors(ctx, actor, subject)
 	if err != nil {
 		return wrap(err)
 	}

@@ -480,16 +480,16 @@ func (_c *MockStore_RestoreOwner_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // SaveSetupLink provides a mock function for the type MockStore
-func (_mock *MockStore) SaveSetupLink(ctx context.Context, link *store.SetupLink) error {
-	ret := _mock.Called(ctx, link)
+func (_mock *MockStore) SaveSetupLink(ctx context.Context, actor string, link *store.SetupLink) error {
+	ret := _mock.Called(ctx, actor, link)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SaveSetupLink")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *store.SetupLink) error); ok {
-		r0 = returnFunc(ctx, link)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *store.SetupLink) error); ok {
+		r0 = returnFunc(ctx, actor, link)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -503,24 +503,30 @@ type MockStore_SaveSetupLink_Call struct {
 
 // SaveSetupLink is a helper method to define mock.On call
 //   - ctx context.Context
+//   - actor string
 //   - link *store.SetupLink
-func (_e *MockStore_Expecter) SaveSetupLink(ctx any, link any) *MockStore_SaveSetupLink_Call {
-	return &MockStore_SaveSetupLink_Call{Call: _e.mock.On("SaveSetupLink", ctx, link)}
+func (_e *MockStore_Expecter) SaveSetupLink(ctx any, actor any, link any) *MockStore_SaveSetupLink_Call {
+	return &MockStore_SaveSetupLink_Call{Call: _e.mock.On("SaveSetupLink", ctx, actor, link)}
 }
 
-func (_c *MockStore_SaveSetupLink_Call) Run(run func(ctx context.Context, link *store.SetupLink)) *MockStore_SaveSetupLink_Call {
+func (_c *MockStore_SaveSetupLink_Call) Run(run func(ctx context.Context, actor string, link *store.SetupLink)) *MockStore_SaveSetupLink_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *store.SetupLink
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(*store.SetupLink)
+			arg1 = args[1].(string)
+		}
+		var arg2 *store.SetupLink
+		if args[2] != nil {
+			arg2 = args[2].(*store.SetupLink)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -531,7 +537,7 @@ func (_c *MockStore_SaveSetupLink_Call) Return(err error) *MockStore_SaveSetupLi
 	return _c
 }
 
-func (_c *MockStore_SaveSetupLink_Call) RunAndReturn(run func(ctx context.Context, link *store.SetupLink) error) *MockStore_SaveSetupLink_Call {
+func (_c *MockStore_SaveSetupLink_Call) RunAndReturn(run func(ctx context.Context, actor string, link *store.SetupLink) error) *MockStore_SaveSetupLink_Call {
 	_c.Call.Return(run)
 	return _c
 }

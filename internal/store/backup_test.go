@@ -450,7 +450,7 @@ func TestRestoreKeepsSignOut(t *testing.T) {
 			snapshot, err := store.Snapshot(t.Context())
 			require.NoError(t, err)
 
-			require.NoError(t, store.SignOutEverywhere(t.Context(), "local:sam", now))
+			require.NoError(t, store.SignOutEverywhere(t.Context(), "local:sam", "local:sam", now))
 			require.NoError(t, store.Restore(t.Context(), "local:sam", &snapshot, Sections{Users: true}))
 
 			user, _, err := store.User(t.Context(), "local:sam")

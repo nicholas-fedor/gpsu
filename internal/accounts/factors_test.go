@@ -63,7 +63,7 @@ func TestNextStep(t *testing.T) {
 			seconds.EXPECT().Available().Return(tc.available).Maybe()
 
 			service, err := New(&Config{
-				Limits: limits, Store: keep, Owners: nil, Factors: seconds, Log: nil, Now: nil,
+				Limits: limits, Store: keep, Factors: seconds, Log: nil, Now: nil,
 			})
 			require.NoError(t, err)
 
@@ -185,16 +185,14 @@ func TestRemoveUserFactors(t *testing.T) {
 
 	service := newService(t)
 
-	owners := mocks.NewMockOwners(t)
-	owners.EXPECT().Owner(mock.Anything).Return("local:owner", nil)
-
 	seconds := mocks.NewMockFactors(t)
 	seconds.EXPECT().Remove(mock.Anything, "local:admin", "local:sam").Return(nil).Once()
+	seconds.EXPECT().Remove(mock.Anything, "local:admin", "local:owner").Return(store.ErrOwnerProtected).Once()
 
-	service.owners, service.factors = owners, seconds
+	service.factors = seconds
 
 	require.NoError(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:sam"))
-	require.ErrorIs(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:owner"), ErrOwnerProtected)
+	require.ErrorIs(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:owner"), store.ErrOwnerProtected)
 	require.ErrorIs(t, service.RemoveUserFactors(t.Context(), "local:admin", "local:admin"), ErrOwnFactors)
 	require.ErrorIs(t, newService(t).RemoveUserFactors(t.Context(), "local:admin", "local:sam"), ErrNotManaged)
 }

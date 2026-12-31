@@ -176,27 +176,32 @@ func (s *Store) CreateAccount(ctx context.Context, account *NewAccount) error {
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who makes the link.
 //   - link: the link.
 //
 // Returns:
-//   - error: [ErrNotFound] for a user without a local account, or a failed
+//   - error: [ErrOwnerProtected] for the owner's link made by someone else,
+//     [ErrNotFound] for a user without a local account, or a failed
 //     statement.
-func (s *Store) SaveSetupLink(ctx context.Context, link *SetupLink) error {
-	result, err := s.db.ExecContext(ctx, s.dialect.rebind(`INSERT INTO setup_links
-		(subject, secret_hash, created_ms, expires_ms)
-		SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
-		ON CONFLICT (subject) DO UPDATE SET secret_hash = excluded.secret_hash,
-			created_ms = excluded.created_ms, expires_ms = excluded.expires_ms`),
-		link.Subject, link.SecretHash, link.Created.UnixMilli(), link.Expires.UnixMilli())
-	if err == nil {
-		err = requireRow(result)
-	}
+func (s *Store) SaveSetupLink(ctx context.Context, actor string, link *SetupLink) error {
+	return s.inTx(ctx, nil, "save setup link", func(tx *sql.Tx) error {
+		err := s.guardOwnerIn(ctx, tx, actor, link.Subject)
+		if err != nil {
+			return err
+		}
 
-	if err != nil {
-		return fmt.Errorf("store: save setup link: %w", err)
-	}
+		result, err := tx.ExecContext(ctx, s.dialect.rebind(`INSERT INTO setup_links
+			(subject, secret_hash, created_ms, expires_ms)
+			SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
+			ON CONFLICT (subject) DO UPDATE SET secret_hash = excluded.secret_hash,
+				created_ms = excluded.created_ms, expires_ms = excluded.expires_ms`),
+			link.Subject, link.SecretHash, link.Created.UnixMilli(), link.Expires.UnixMilli())
+		if err != nil {
+			return fmt.Errorf("save link: %w", err)
+		}
 
-	return nil
+		return requireRow(result)
+	})
 }
 
 // SetupLink returns the setup link with a secret's hash, while it still

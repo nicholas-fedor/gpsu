@@ -116,7 +116,7 @@ func TestUseSetupLink(t *testing.T) {
 			now := time.UnixMilli(clockMs + 1_000_000)
 
 			require.NoError(t, store.CreateAccount(t.Context(), newAccount(now, "first")))
-			require.NoError(t, store.SaveSetupLink(t.Context(), &SetupLink{
+			require.NoError(t, store.SaveSetupLink(t.Context(), "local:admin", &SetupLink{
 				Created: now, Expires: now.Add(time.Hour), Subject: "local:riley", SecretHash: []byte("second"),
 			}))
 
@@ -147,7 +147,7 @@ func TestUseSetupLink(t *testing.T) {
 			_, err = store.UseSetupLink(t.Context(), []byte("second"), testHash, later)
 			require.ErrorIs(t, err, ErrNotFound, "a link works once")
 
-			err = store.SaveSetupLink(t.Context(), &SetupLink{
+			err = store.SaveSetupLink(t.Context(), "local:admin", &SetupLink{
 				Created: now, Expires: now.Add(time.Hour), Subject: "someone", SecretHash: []byte("x"),
 			})
 			require.ErrorIs(t, err, ErrNotFound)

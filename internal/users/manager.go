@@ -217,7 +217,7 @@ type Ownership interface {
 	//   - subject: the new owner.
 	//
 	// Returns:
-	//   - error: [ErrNotOwner], [ErrOwnerTarget], or a failed statement.
+	//   - error: [store.ErrNotOwner], [store.ErrOwnerTarget], or a failed statement.
 	TransferOwner(ctx context.Context, actor, subject string) error
 }
 

@@ -84,11 +84,13 @@ type Store interface {
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//   - actor: who makes the link.
 	//   - link: the link.
 	//
 	// Returns:
-	//   - error: [store.ErrNotFound], or a failed statement.
-	SaveSetupLink(ctx context.Context, link *store.SetupLink) error
+	//   - error: [store.ErrOwnerProtected], [store.ErrNotFound], or a failed
+	//     statement.
+	SaveSetupLink(ctx context.Context, actor string, link *store.SetupLink) error
 
 	// SetupLink returns a setup link while it works.
 	//
@@ -150,19 +152,6 @@ type Logger interface {
 	Warn(ctx context.Context, msg string, args ...any)
 }
 
-// Owners says who owns gpsu. [store.Store] implements it.
-type Owners interface {
-	// Owner returns the subject of the user who owns gpsu.
-	//
-	// Parameters:
-	//   - ctx: cancellation.
-	//
-	// Returns:
-	//   - string: the owner's subject, or "" when gpsu has none.
-	//   - error: a failed query.
-	Owner(ctx context.Context) (string, error)
-}
-
 // Limits say how failed sign-ins slow a username down. [signin.Service]
 // implements it.
 type Limits interface {
@@ -186,9 +175,6 @@ type Config struct {
 	// in.
 	Store Store
 
-	// Owners says who owns gpsu, or is nil without a store.
-	Owners Owners
-
 	// Factors checks second factors, or is nil without them.
 	Factors Factors
 
@@ -209,9 +195,6 @@ type Service struct {
 
 	// store keeps the accounts, or is nil.
 	store Store
-
-	// owners says who owns gpsu, or is nil.
-	owners Owners
 
 	// factors checks second factors, or is nil.
 	factors Factors
@@ -287,7 +270,7 @@ func New(cfg *Config) (*Service, error) {
 	}
 
 	return &Service{
-		limits: cfg.Limits, store: cfg.Store, owners: cfg.Owners, factors: cfg.Factors, passkeys: cfg.Passkeys,
+		limits: cfg.Limits, store: cfg.Store, factors: cfg.Factors, passkeys: cfg.Passkeys,
 		log: cfg.Log, throttle: newThrottle(),
 		hashing: make(chan struct{}, concurrentHashes),
 		now:     now, standIn: standIn,

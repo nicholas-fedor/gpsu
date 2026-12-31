@@ -127,16 +127,16 @@ func (_c *MockStore_ConfirmTOTP_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // DeleteSecondFactors provides a mock function for the type MockStore
-func (_mock *MockStore) DeleteSecondFactors(ctx context.Context, subject string) error {
-	ret := _mock.Called(ctx, subject)
+func (_mock *MockStore) DeleteSecondFactors(ctx context.Context, actor string, subject string) error {
+	ret := _mock.Called(ctx, actor, subject)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteSecondFactors")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
-		r0 = returnFunc(ctx, subject)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, actor, subject)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -150,12 +150,13 @@ type MockStore_DeleteSecondFactors_Call struct {
 
 // DeleteSecondFactors is a helper method to define mock.On call
 //   - ctx context.Context
+//   - actor string
 //   - subject string
-func (_e *MockStore_Expecter) DeleteSecondFactors(ctx any, subject any) *MockStore_DeleteSecondFactors_Call {
-	return &MockStore_DeleteSecondFactors_Call{Call: _e.mock.On("DeleteSecondFactors", ctx, subject)}
+func (_e *MockStore_Expecter) DeleteSecondFactors(ctx any, actor any, subject any) *MockStore_DeleteSecondFactors_Call {
+	return &MockStore_DeleteSecondFactors_Call{Call: _e.mock.On("DeleteSecondFactors", ctx, actor, subject)}
 }
 
-func (_c *MockStore_DeleteSecondFactors_Call) Run(run func(ctx context.Context, subject string)) *MockStore_DeleteSecondFactors_Call {
+func (_c *MockStore_DeleteSecondFactors_Call) Run(run func(ctx context.Context, actor string, subject string)) *MockStore_DeleteSecondFactors_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -165,9 +166,14 @@ func (_c *MockStore_DeleteSecondFactors_Call) Run(run func(ctx context.Context, 
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -178,7 +184,7 @@ func (_c *MockStore_DeleteSecondFactors_Call) Return(err error) *MockStore_Delet
 	return _c
 }
 
-func (_c *MockStore_DeleteSecondFactors_Call) RunAndReturn(run func(ctx context.Context, subject string) error) *MockStore_DeleteSecondFactors_Call {
+func (_c *MockStore_DeleteSecondFactors_Call) RunAndReturn(run func(ctx context.Context, actor string, subject string) error) *MockStore_DeleteSecondFactors_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -198,13 +198,20 @@ func (s *Store) SignOutProviderUsers(ctx context.Context, now time.Time) error {
 //
 // Parameters:
 //   - ctx: cancellation.
+//   - actor: who signs them out.
 //   - subject: the user.
 //   - now: the current time.
 //
 // Returns:
-//   - error: [ErrNotFound], or a failed statement.
-func (s *Store) SignOutEverywhere(ctx context.Context, subject string, now time.Time) error {
+//   - error: [ErrOwnerProtected] for the owner signed out by someone else,
+//     [ErrNotFound], or a failed statement.
+func (s *Store) SignOutEverywhere(ctx context.Context, actor, subject string, now time.Time) error {
 	return s.inTx(ctx, nil, "sign out everywhere", func(tx *sql.Tx) error {
+		err := s.guardOwnerIn(ctx, tx, actor, subject)
+		if err != nil {
+			return err
+		}
+
 		result, err := tx.ExecContext(ctx, s.dialect.rebind(
 			"UPDATE users SET not_before_ms = $2 WHERE subject = $1",
 		), subject, now.UnixMilli())

@@ -93,11 +93,12 @@ type Store interface {
 	//
 	// Parameters:
 	//   - ctx: cancellation.
+	//   - actor: who makes the link.
 	//   - link: the link.
 	//
 	// Returns:
-	//   - error: a failed statement.
-	SaveSetupLink(ctx context.Context, link *store.SetupLink) error
+	//   - error: [store.ErrOwnerProtected], or a failed statement.
+	SaveSetupLink(ctx context.Context, actor string, link *store.SetupLink) error
 
 	// Audit records an event.
 	//

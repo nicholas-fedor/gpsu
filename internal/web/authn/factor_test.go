@@ -58,7 +58,7 @@ func newFactorFixture(t *testing.T) *fixture {
 
 		local, err := accounts.New(&accounts.Config{
 			Limits: signin.New(signin.Config{Store: database, Log: nil, Now: nil}), Store: database,
-			Owners: database, Factors: seconds, Passkeys: seconds, Log: nil, Now: nil,
+			Factors: seconds, Passkeys: seconds, Log: nil, Now: nil,
 		})
 		require.NoError(t, err)
 

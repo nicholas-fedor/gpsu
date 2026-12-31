@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/accounts"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/factors"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages/users/mocks"
 )
 
@@ -95,7 +96,7 @@ func TestRemoveUserFactors(t *testing.T) {
 	assert.Equal(t, Href("jordan")+"?done=factors", reply.Header.Get("Location"))
 	assert.Contains(t, h.page.Get(t, Href("jordan")+"?done=factors").Body, "Second factors removed.")
 
-	local.EXPECT().RemoveUserFactors(mock.Anything, "admin", "jordan").Return(accounts.ErrOwnerProtected).Once()
+	local.EXPECT().RemoveUserFactors(mock.Anything, "admin", "jordan").Return(store.ErrOwnerProtected).Once()
 
 	reply = h.page.Post(t, Href("jordan")+"/second-factor/remove", url.Values{})
 	assert.Equal(t, http.StatusForbidden, reply.Status)

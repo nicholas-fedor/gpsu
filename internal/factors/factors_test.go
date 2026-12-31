@@ -214,6 +214,44 @@ func TestEnroll(t *testing.T) {
 	}, fix.events(t, 2))
 }
 
+// TestRemoveOwner covers removing the owner's second factors. Another admin
+// is refused. The owner's app, passkey, and recovery codes stay, and the audit
+// log records nothing. The owner may remove them.
+func TestRemoveOwner(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t)
+	require.NoError(t, fix.store.ChangePassword(t.Context(), subject, "hash", fix.now, ""))
+	require.NoError(t, fix.store.ClaimOwner(t.Context(), subject, fix.now))
+	fix.enroll(t)
+	require.NoError(t, fix.store.AddPasskey(t.Context(), &store.Passkey{
+		Created: fix.now, LastUsed: time.Time{}, Subject: subject, Name: "Laptop", KeyID: "a", ID: []byte("id"),
+		SealedCredential: []byte("sealed"),
+	}, nil))
+
+	before, err := fix.service.Status(t.Context(), subject)
+	require.NoError(t, err)
+	require.True(t, before.App)
+	require.Equal(t, 1, before.Passkeys)
+	require.Equal(t, 10, before.RecoveryCodes)
+
+	events := fix.events(t, 10)
+
+	require.ErrorIs(t, fix.service.Remove(t.Context(), "local:admin", subject), store.ErrOwnerProtected)
+
+	after, err := fix.service.Status(t.Context(), subject)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.Equal(t, events, fix.events(t, 10))
+
+	require.NoError(t, fix.service.Remove(t.Context(), subject, subject))
+
+	after, err = fix.service.Status(t.Context(), subject)
+	require.NoError(t, err)
+	assert.False(t, after.Enabled())
+	assert.Zero(t, after.RecoveryCodes)
+}
+
 // TestBeginReuses covers a secret that waits. Begin returns it for 10
 // minutes. A reload then keeps the app the user scanned. After that, Begin
 // makes a new one.

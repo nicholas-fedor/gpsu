@@ -70,7 +70,7 @@ func newOwnerFixture(t *testing.T, owner string) *fixture {
 
 // TestOwnerPageProtected covers the owner's page as another admin sees it.
 // It names the owner. It offers no change to the owner's sign-in. The list
-// marks the owner. A refused change says why.
+// marks the owner. A refused sign-out or role change says why.
 func TestOwnerPageProtected(t *testing.T) {
 	t.Parallel()
 
@@ -90,11 +90,17 @@ func TestOwnerPageProtected(t *testing.T) {
 	list := h.page.Get(t, "/users")
 	assert.Contains(t, list.Body, ">Owner</span>")
 
-	h.users.EXPECT().SignOutEverywhere(mock.Anything, "admin", "nick").Return(users.ErrOwnerProtected).Once()
+	h.users.EXPECT().SignOutEverywhere(mock.Anything, "admin", "nick").Return(store.ErrOwnerProtected).Once()
 
 	refused := h.page.Post(t, "/users/nick/sign-out", url.Values{})
 	assert.Equal(t, http.StatusForbidden, refused.Status)
 	assert.Contains(t, refused.Body, "Only the owner can change the owner&#39;s account.")
+
+	h.users.EXPECT().Change(mock.Anything, "admin", "nick", mock.Anything).Return(users.User{}, store.ErrOwner).Once()
+
+	refused = h.page.Post(t, "/users/nick/role", url.Values{"role": {"viewer"}})
+	assert.Equal(t, http.StatusConflict, refused.Status)
+	assert.Contains(t, refused.Body, "Transfer ownership before you change the owner&#39;s role or disable them.")
 }
 
 // TestTransferOwner covers the owner handing ownership to another admin. The
@@ -116,12 +122,17 @@ func TestTransferOwner(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, wrong.Status)
 	assert.Contains(t, wrong.Body, "Type their name exactly to confirm.")
 
-	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "nick").Return(users.ErrOwnerTarget).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "nick").Return(store.ErrOwnerTarget).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "nick").Return(store.ErrNotOwner).Once()
 	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "nick").Return(nil).Once()
 
 	refused := h.page.Post(t, "/users/nick/owner", url.Values{"confirm": {"Nick Fedor"}})
 	assert.Equal(t, http.StatusBadRequest, refused.Status)
 	assert.Contains(t, refused.Body, "The new owner must be an enabled admin")
+
+	refused = h.page.Post(t, "/users/nick/owner", url.Values{"confirm": {"Nick Fedor"}})
+	assert.Equal(t, http.StatusForbidden, refused.Status)
+	assert.Contains(t, refused.Body, "Only the owner can transfer ownership.")
 
 	done := h.page.Post(t, "/users/nick/owner", url.Values{"confirm": {"Nick Fedor"}})
 	assert.Equal(t, http.StatusSeeOther, done.Status)

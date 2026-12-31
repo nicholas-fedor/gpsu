@@ -167,9 +167,10 @@ func TestOwnerRoutes(t *testing.T) {
 
 	h := newHarness(t, auth.RoleAdmin)
 	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "sam").Return(nil).Once()
-	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "sam").Return(users.ErrNotOwner).Once()
-	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "jordan").Return(users.ErrOwnerTarget).Once()
-	h.users.EXPECT().SignOutEverywhere(mock.Anything, "admin", "nick").Return(users.ErrOwnerProtected).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "sam").Return(store.ErrNotOwner).Once()
+	h.users.EXPECT().TransferOwner(mock.Anything, "admin", "jordan").Return(store.ErrOwnerTarget).Once()
+	h.users.EXPECT().SignOutEverywhere(mock.Anything, "admin", "nick").Return(store.ErrOwnerProtected).Once()
+	h.users.EXPECT().Change(mock.Anything, "admin", "nick", mock.Anything).Return(users.User{}, store.ErrOwner).Once()
 
 	for _, test := range []struct {
 		path string
@@ -184,6 +185,9 @@ func TestOwnerRoutes(t *testing.T) {
 		assert.Equal(t, test.want, code, test.path)
 	}
 
-	code, _ := newHarness(t, auth.RoleOperator).do(t, http.MethodPost, "/api/v1/users/sam/owner", "")
+	code, _ := h.do(t, http.MethodPatch, "/api/v1/users/nick", `{"role":"viewer"}`)
+	assert.Equal(t, http.StatusConflict, code, "the owner stays an admin")
+
+	code, _ = newHarness(t, auth.RoleOperator).do(t, http.MethodPost, "/api/v1/users/sam/owner", "")
 	assert.Equal(t, http.StatusForbidden, code)
 }
