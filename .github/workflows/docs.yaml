@@ -83,9 +83,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           hugo mod tidy --source docs
-          # git diff leaves out a file the command created until git tracks it.
-          git add --intent-to-add docs/go.mod docs/go.sum
-          if ! git diff --exit-code -- docs/go.mod docs/go.sum; then
+          # git diff shows a new file only once it is staged.
+          git add docs/go.mod docs/go.sum
+          if ! git diff --cached --exit-code -- docs/go.mod docs/go.sum; then
             echo "::error::The theme's checksums are stale. Run 'task docs:tidy' and commit the result."
             exit 1
           fi
