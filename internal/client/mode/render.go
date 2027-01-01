@@ -26,11 +26,11 @@ func Write(out io.Writer, result Result) error {
 
 	switch {
 	case result.Server == "":
-		text = "Every server's fans are with the iDRAC for " + defaults.Label(result.For) + "."
+		text = "Every server's fans are on iDRAC auto for " + defaults.Label(result.For) + "."
 	case result.Mode == ModeCurve:
 		text = result.Server + " follows its curve again."
 	case result.Mode == ModeIDRAC:
-		text = result.Server + "'s fans are with the iDRAC until " + until + "."
+		text = result.Server + "'s fans are on iDRAC auto until " + until + "."
 	default:
 		text = result.Server + "'s fans run at " + percentText(result.Percent) + " until " + until + "."
 	}

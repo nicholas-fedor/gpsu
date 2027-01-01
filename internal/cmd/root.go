@@ -48,22 +48,22 @@ their own temperature sensors. It talks to each server's iDRAC over
 IPMI-over-LAN. It runs in a container or anywhere else that can reach the
 iDRAC.
 
-When gpsu cannot read the sensors, it hands fan control back to the iDRAC.
+When gpsu cannot read the sensors, it hands off the fans to the iDRAC.
 A temperature past a configured limit runs the fans at their maximum.`,
-		Example: `# Give fan control back to the iDRAC at once.
+		Example: `# Hand off the fans to the iDRAC at once.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
 # Log in to an iDRAC and report what it is.
 gpsu probe --host idrac.example --username gpsu --password-file /run/secrets/idrac
 
-# Control the fans of every server in /etc/gpsu/config.yaml.
+# Control the fans of every server in gpsu's database.
 gpsu serve
 
 # Sign in to a running gpsu. Then show who controls each server's fans.
 gpsu login --server https://gpsu.example
 gpsu status
 
-# Hand r730xd's fans to the iDRAC for 30 minutes.
+# Hand off r730xd's fans to the iDRAC for 30 minutes.
 gpsu mode r730xd idrac --for 30m
 
 # Report the build metadata of the installed binary.

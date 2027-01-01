@@ -113,7 +113,7 @@ At a terminal, `add` and `edit --password` ask for the iDRAC password twice. Oth
 | `gpsu curve history` | Lists its revisions |
 | `gpsu curve export` | Writes the curve as YAML |
 | `gpsu curve import` | Saves a YAML file as a new revision |
-| `gpsu curve rollback` | Runs an earlier revision |
+| `gpsu curve rollback` | Runs an earlier revision. `configured` in place of a revision runs the template curve. |
 | `gpsu curve pin` | Stops learning from changing the curve |
 | `gpsu curve unpin` | Lets learning change it again |
 | `gpsu curve learn` | Turns learning on |

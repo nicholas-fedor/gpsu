@@ -57,7 +57,7 @@ func quiet(h *fixture) {
 }
 
 // TestOverrideControls covers the override controls each role sees. Operators
-// see the form and the hand-off. Viewers see neither.
+// see the form and the handoff. Viewers see neither.
 func TestOverrideControls(t *testing.T) {
 	t.Parallel()
 

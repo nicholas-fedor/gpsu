@@ -12,7 +12,7 @@ import (
 )
 
 // TestTiles covers a reading's tile with its value and note. A gauge shows
-// the reading against its hand-off limit.
+// the reading against its handoff limit.
 func TestTiles(t *testing.T) {
 	t.Parallel()
 

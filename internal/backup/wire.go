@@ -138,7 +138,7 @@ type wireCurveState struct {
 	// UpdatedBy is who last changed it.
 	UpdatedBy string `json:"updatedBy"`
 
-	// RevisionID is the revision it runs, or 0 for the configured curve.
+	// RevisionID is the revision it runs, or 0 for the template curve.
 	RevisionID int64 `json:"revisionId"`
 
 	// Pinned keeps the curve as it is.

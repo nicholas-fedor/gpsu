@@ -22,7 +22,7 @@ type CurveCard struct {
 	// Learning reports that gpsu may propose revisions.
 	Learning bool
 
-	// Configured reports that the configured curve runs.
+	// Configured reports that the template curve runs.
 	Configured bool
 
 	// CanChange reports that the caller may roll back and pin.

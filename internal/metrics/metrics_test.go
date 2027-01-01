@@ -119,7 +119,7 @@ func TestRecordHandoff(t *testing.T) {
 	recorder.Record("r730xd", &blind)
 
 	assert.Equal(t, 0, testutil.CollectAndCount(recorder.controlTemp), "no CPU reading has no control temperature")
-	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a hand-off has no policy speed")
+	assert.Equal(t, 0, testutil.CollectAndCount(recorder.policyPercent), "a handoff has no policy speed")
 }
 
 // TestRecorderJoin covers a server that joined. Its last success is 0 before its

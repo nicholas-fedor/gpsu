@@ -334,6 +334,50 @@ func TestTokens(t *testing.T) {
 	require.ErrorIs(t, err, ErrSignedOut, "expired")
 }
 
+// TestTokenAfterResetLink covers a personal API token of a local account whose
+// owner sets a new password through a reset link. A token from before stops
+// working. One made afterwards works.
+func TestTokenAfterResetLink(t *testing.T) {
+	t.Parallel()
+
+	const subject = "local:riley"
+
+	fix := newFixture(t)
+	link := store.SetupLink{
+		Created: fix.now, Expires: fix.now.Add(time.Hour), Subject: subject, SecretHash: []byte("reset"),
+	}
+
+	require.NoError(t, fix.store.CreateAccount(t.Context(), &store.NewAccount{
+		Account: store.Account{
+			Created: fix.now, Changed: time.Time{}, Subject: subject, Username: "riley", CreatedBy: "admin",
+			PasswordHash: "",
+		},
+		Link: link, Name: "Riley Park", Role: string(auth.RoleOperator),
+	}))
+
+	_, before, err := fix.service.CreateToken(t.Context(), subject, "before", 24*time.Hour)
+	require.NoError(t, err)
+
+	_, err = fix.service.Token(t.Context(), before)
+	require.NoError(t, err)
+
+	fix.now = fix.now.Add(time.Minute)
+
+	_, err = fix.store.UseSetupLink(t.Context(), link.SecretHash, "hash", fix.now)
+	require.NoError(t, err)
+
+	_, err = fix.service.Token(t.Context(), before)
+	require.ErrorIs(t, err, ErrSignedOut, "the reset link ends earlier tokens")
+
+	fix.now = fix.now.Add(time.Minute)
+
+	_, after, err := fix.service.CreateToken(t.Context(), subject, "after", 24*time.Hour)
+	require.NoError(t, err)
+
+	_, err = fix.service.Token(t.Context(), after)
+	require.NoError(t, err)
+}
+
 // TestCreateTokenRejects covers each token request refused.
 func TestCreateTokenRejects(t *testing.T) {
 	t.Parallel()

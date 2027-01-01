@@ -46,8 +46,8 @@ type CurveState struct {
 	// UpdatedBy is who last changed it, or "".
 	UpdatedBy string
 
-	// RevisionID is the revision the server runs, or 0 for the curve in the
-	// configuration file.
+	// RevisionID is the revision the server runs, or 0 for the template
+	// curve.
 	RevisionID int64
 
 	// Pinned keeps the curve as it is. Learning proposes no revision.
@@ -97,7 +97,7 @@ func (s *Store) AddRevision(ctx context.Context, revision *Revision) error {
 }
 
 // CurveState returns how a server's curve may change. A server never
-// changed runs its configured curve. It is not pinned and not learning.
+// changed runs its template curve. It is not pinned and not learning.
 //
 // Parameters:
 //   - ctx: cancellation.

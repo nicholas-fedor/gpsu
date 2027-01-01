@@ -66,12 +66,14 @@ func NewCommand(
 		Use:   "provider",
 		Short: "Manage the identity provider users sign in through",
 		Long: `Manage the OpenID Connect provider a running gpsu signs users in through.
-gpsu keeps it in its database. Each change reaches sign-in at once. Only
-admins manage it. Local accounts sign in whether a provider is set or not.
+gpsu keeps it in its database. Each change reaches sign-in at once.
 
-A client secret is typed at a terminal or piped in. It never comes from a
-flag. gpsu encrypts it with the seal key. It can name a key in Vault
-instead.
+Only admins manage it. Local accounts sign in whether a provider is set or not.
+
+A client secret is typed at a terminal or piped in. It never comes from a flag.
+
+gpsu encrypts the secret with the seal key. The provider can name a key in
+Vault instead.
 
 The groups mapped to each role give a user's role at their next sign-in. A
 role set for a user in gpsu wins over their groups.`,
@@ -129,8 +131,9 @@ func remove(deps *commandDeps) *cobra.Command {
 		Use:   "remove",
 		Short: "Remove the identity provider and sign out its users",
 		Long: `Remove the identity provider. Every user of the provider is signed out. Their
-logins and tokens end. Only local accounts sign in afterwards. The users
-stay listed with their roles.`,
+logins and tokens end.
+
+Only local accounts sign in afterwards. The users stay listed with their roles.`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if !yes {

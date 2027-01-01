@@ -13,10 +13,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/store"
 )
 
-// identityProvider imports the configuration file's identity provider the
-// first time gpsu starts with this store. It then gives sign-in the stored
-// provider. gpsu warns at every start while the file still names one. It
-// ignores the file's provider after the import.
+// identityProvider gives sign-in the identity provider the store keeps.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -27,7 +24,7 @@ import (
 // Returns:
 //   - *auth.Live: the authenticator sign-in uses.
 //   - *provider.Service: keeps the provider.
-//   - error: a provider that cannot be imported or read.
+//   - error: a provider that cannot be read.
 func (s *Service) identityProvider(
 	ctx context.Context, cfg *config.Serve, keep *store.Store, held *serverState,
 ) (*auth.Live, *provider.Service, error) {

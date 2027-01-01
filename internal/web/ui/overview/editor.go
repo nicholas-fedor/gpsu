@@ -29,7 +29,7 @@ type Editor struct {
 	// Groups are the server's series to choose from. They group by category.
 	Groups []MetricGroup
 
-	// HandoffLines draws the hand-off temperatures on a chart.
+	// HandoffLines draws the handoff temperatures on a chart.
 	HandoffLines bool
 
 	// ShadeIDRAC shades a chart while the iDRAC controls the fans.

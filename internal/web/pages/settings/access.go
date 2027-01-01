@@ -94,7 +94,7 @@ var groups = []group{
 var tips = map[access.Capability]string{
 	access.SeeOverrideActors: "Without it, an override shows what it does but not who set it.",
 	access.SeeConnection:     "IPMI read times, errors, and BMC firmware.",
-	access.HandToIDRAC:       "Temporarily hand a server's fans to the iDRAC. Operators always can.",
+	access.HandToIDRAC:       "The iDRAC runs the fans until the override ends. Operators can always hand off.",
 }
 
 // accessNotices confirm each change after the page is drawn again.

@@ -9,9 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestHelpMarkdown covers turning help text into Markdown: plain prose stays as it is,
-// tab-indented commands become code blocks, and headings become bold lines, as cobra's
-// completion help needs.
+// TestHelpMarkdown covers turning help text into Markdown. Each paragraph becomes one line.
+// Tab-indented commands become code blocks. Headings become bold lines.
 func TestHelpMarkdown(t *testing.T) {
 	t.Parallel()
 
@@ -22,6 +21,16 @@ func TestHelpMarkdown(t *testing.T) {
 		want string
 	}{
 		{name: "prose", text: "One line.\n\nAnother.", want: "One line.\n\nAnother."},
+		{
+			name: "wrapped paragraphs",
+			text: "One\nwrapped line.\n\nAnother\nwrapped\nline.",
+			want: "One wrapped line.\n\nAnother wrapped line.",
+		},
+		{
+			name: "prose right beside a heading and commands",
+			text: "## Linux:\nRun\nthis:\n\tone\nThen\nstop.",
+			want: "**Linux:**\nRun this:\n```text\none\n```\nThen stop.",
+		},
 		{
 			name: "commands between prose",
 			text: "Load it:\n\n\tsource <(app completion bash)\n\nDone.",

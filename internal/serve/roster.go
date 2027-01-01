@@ -109,7 +109,7 @@ func (r *roster) Config(name string) (control.Config, bool) {
 	return spec.Control, ok
 }
 
-// Configured returns a server's configured curve.
+// Configured returns a server's template curve.
 //
 // Parameters:
 //   - server: the server's name.

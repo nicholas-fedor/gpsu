@@ -77,10 +77,10 @@ type book struct {
 	mu sync.Mutex
 }
 
-// configuredCurves are each server's configured curve by name.
+// configuredCurves are each server's template curve by name.
 type configuredCurves map[string]curve.Curve
 
-// Configured returns a server's configured curve.
+// Configured returns a server's template curve.
 //
 // Parameters:
 //   - server: the server's name.
@@ -105,7 +105,7 @@ func (c configuredCurves) Names() []string {
 // running records the curve each server runs in place of the daemon's
 // controllers.
 type running struct {
-	// curves are each server's curve, or nil for the configured one.
+	// curves are each server's curve, or nil for the template curve.
 	curves map[string]curve.Curve
 
 	// mu guards curves.
@@ -174,7 +174,7 @@ func (discard) Warn(context.Context, string, ...any) {}
 //
 // Parameters:
 //   - server: the server.
-//   - replacement: the curve, or nil for the configured one.
+//   - replacement: the curve, or nil for the template curve.
 //
 // Returns:
 //   - error: nil.
@@ -193,7 +193,7 @@ func (r *running) SetCurve(server string, replacement curve.Curve) error {
 //   - server: the server.
 //
 // Returns:
-//   - curve.Curve: the curve, or nil for the configured one.
+//   - curve.Curve: the curve, or nil for the template curve.
 func (r *running) runs(server string) curve.Curve {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -574,7 +574,7 @@ func TestIntegrationClientStatus(t *testing.T) {
 // TestIntegrationClientMode covers the mode command's client against the
 // real server. An admin's personal token holds a fixed speed for the
 // default duration. Ending it lets the curve back. Handing every server off
-// uses the default hand-off.
+// uses the default handoff.
 func TestIntegrationClientMode(t *testing.T) {
 	t.Parallel()
 
@@ -708,7 +708,7 @@ func TestIntegrationLogin(t *testing.T) {
 
 // TestIntegrationCurves covers a server's curve against the real services.
 // An admin saves a revision over the API. It runs at once and shows in the
-// history. Rolling back runs the configured curve again. A viewer may
+// history. Rolling back runs the template curve again. A viewer may
 // read the curve but not change it. The server page pins it with the
 // session's CSRF token and shows the history.
 func TestIntegrationCurves(t *testing.T) {
@@ -1058,7 +1058,7 @@ func TestIntegrationHandAll(t *testing.T) {
 	formHeader := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Origin": {site.base}}
 
 	_, body := operator.send(t, http.MethodGet, "/", "", nil)
-	assert.Contains(t, body, "Hand every server's fans to the iDRAC for 1 hour?")
+	assert.Contains(t, body, "Hand off every server's fans to the iDRAC for 1 hour?")
 
 	before := time.Now()
 

@@ -101,7 +101,7 @@ func TestControl(t *testing.T) {
 		"fixed override": {&control.Sample{Mode: control.ModeManual}, &control.Override{
 			Expires: expires, Kind: control.OverrideFixed, Percent: 40,
 		}, "40% ovr", "Ends 14:30.", ui.ToneInfo, ui.ToneNormal},
-		"hand-off override": {&control.Sample{Mode: control.ModeAuto}, &control.Override{
+		"handoff override": {&control.Sample{Mode: control.ModeAuto}, &control.Override{
 			Expires: expires, Kind: control.OverrideAuto,
 		}, "iDRAC", "Ends 14:30.", ui.ToneInfo, ui.ToneNormal},
 	} {

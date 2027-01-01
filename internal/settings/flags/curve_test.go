@@ -13,7 +13,7 @@ import (
 )
 
 // TestRevision covers the revision a rollback runs. A number names a revision.
-// The value "configured" names the configured curve. Anything else is an
+// The value "configured" names the template curve. Anything else is an
 // invalid setting.
 func TestRevision(t *testing.T) {
 	t.Parallel()

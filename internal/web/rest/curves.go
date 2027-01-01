@@ -54,13 +54,13 @@ type Curves interface {
 	//     failed statement.
 	Pin(ctx context.Context, actor revisions.Actor, server string) error
 
-	// Rollback runs an earlier revision or the configured curve.
+	// Rollback runs an earlier revision or the template curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
 	//   - actor: the admin.
 	//   - server: the server's name.
-	//   - revisionID: the revision, or 0 for the configured curve.
+	//   - revisionID: the revision, or 0 for the template curve.
 	//
 	// Returns:
 	//   - error: [revisions.ErrForbidden], [revisions.ErrUnknownServer],
@@ -115,7 +115,7 @@ type CurveView struct {
 	// Active is the curve the server runs.
 	Active curve.Curve `json:"active"`
 
-	// Configured is the curve in the configuration file.
+	// Configured is the template curve.
 	Configured curve.Curve `json:"configured"`
 
 	// Revisions are the newest revisions from newest to oldest.
@@ -132,7 +132,7 @@ type CurveState struct {
 	// UpdatedBy is who last changed it, or "".
 	UpdatedBy string `json:"updatedBy"`
 
-	// RevisionID is the revision the server runs, or 0 for the configured
+	// RevisionID is the revision the server runs, or 0 for the template
 	// curve.
 	RevisionID int64 `json:"revisionId"`
 
@@ -172,7 +172,7 @@ type CurveSave struct {
 
 // CurveRollback is the body of a request to run an earlier revision.
 type CurveRollback struct {
-	// Revision is the revision, or 0 for the configured curve.
+	// Revision is the revision, or 0 for the template curve.
 	Revision int64 `json:"revision"`
 }
 

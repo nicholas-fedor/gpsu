@@ -59,7 +59,8 @@ func actorAs(role auth.Role) Actor {
 const longest = 24 * time.Hour
 
 // newService returns a service over mocks. Its overrides last up to a day.
-// Handing all to the iDRAC lasts an hour.
+// The override form starts with half an hour. Handing all to the iDRAC lasts an
+// hour.
 //
 // Parameters:
 //   - t: the test.
@@ -75,7 +76,7 @@ func newService(t *testing.T) (*Service, *mocks.MockBook, *mocks.MockAuditor, lo
 	book, audit, log := mocks.NewMockBook(t), mocks.NewMockAuditor(t), logger{warnings: make(chan string, 2)}
 	bounds := mocks.NewMockBounds(t)
 	bounds.EXPECT().Overrides(mock.Anything).Return(defaults.Overrides{
-		Presets: []time.Duration{time.Hour}, Start: time.Hour, Longest: longest, HandAll: time.Hour,
+		Presets: []time.Duration{time.Hour / 2, time.Hour}, Start: time.Hour / 2, Longest: longest, HandAll: time.Hour,
 	}, nil).Maybe()
 
 	return New(Config{Book: book, Bounds: bounds, Audit: audit, Log: log, Now: func() time.Time { return now }}),
@@ -83,7 +84,7 @@ func newService(t *testing.T) (*Service, *mocks.MockBook, *mocks.MockAuditor, lo
 }
 
 // TestSet covers setting overrides. Operators may set a fixed speed. Roles
-// that may hand off may set a hand-off. Each is audited with its actor.
+// that may hand off may set a handoff. Each is audited with its actor.
 // Invalid ones are refused.
 func TestSet(t *testing.T) {
 	t.Parallel()
@@ -143,7 +144,7 @@ func TestSetBoundsFail(t *testing.T) {
 }
 
 // TestHandAll covers handing every server to the iDRAC. Each one gets an hour's
-// hand-off from the actor. The audit log records each. A server that fails does
+// handoff from the actor and not the override form's half hour. The audit log records each. A server that fails does
 // not stop the next. The error names it. A role that may not hand off is refused
 // before anything is set.
 func TestHandAll(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 
 // TestCurveCard covers the curve a server runs with its revisions. The
 // revision that runs is marked. An admin may roll back to each other one.
-// An admin may also go back to the configured curve and pin. The configured
+// An admin may also go back to the template curve and pin. The template
 // curve shows beneath a revision.
 func TestCurveCard(t *testing.T) {
 	t.Parallel()

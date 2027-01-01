@@ -23,7 +23,7 @@ templ fleet(view Fleet, csrf string) {
 			<div id="hand-all" popover role="alertdialog" aria-labelledby="hand-all-title" class="m-auto w-full max-w-md frame p-6 text-text backdrop:bg-bg/80">
 				<form method="post" action="/servers/hand-all" class="flex flex-col gap-4">
 					<input type="hidden" name={ ui.CSRFField } value={ csrf }/>
-					<h2 id="hand-all-title" class="text-base font-medium">Hand every server's fans to the iDRAC for { view.HandAll }?</h2>
+					<h2 id="hand-all-title" class="text-base font-medium">Hand off every server's fans to the iDRAC for { view.HandAll }?</h2>
 					<p class="text-text-muted">The iDRAC runs the fans at its own speed until the handoff ends. Expect more noise.</p>
 					<div class="flex justify-end gap-3">
 						<button type="button" popovertarget="hand-all" popovertargetaction="hide" class="btn h-11 px-4">Cancel</button>

@@ -32,12 +32,12 @@ func TestWrite(t *testing.T) {
 	until := time.Date(2026, time.October, 22, 15, 4, 0, 0, time.Local)
 
 	for want, result := range map[string]Result{
-		"r730xd follows its curve again.\n":               {Server: "r730xd", Mode: ModeCurve},
-		"r730xd's fans are with the iDRAC until 15:04.\n": {Until: until, Server: "r730xd", Mode: ModeIDRAC},
+		"r730xd follows its curve again.\n":              {Server: "r730xd", Mode: ModeCurve},
+		"r730xd's fans are on iDRAC auto until 15:04.\n": {Until: until, Server: "r730xd", Mode: ModeIDRAC},
 		"r730xd's fans run at 42.5% until 15:04.\n": {
 			Until: until, Server: "r730xd", Mode: ModeFixed, Percent: 42.5,
 		},
-		"Every server's fans are with the iDRAC for 1 hour.\n": {Mode: ModeIDRAC, For: time.Hour},
+		"Every server's fans are on iDRAC auto for 1 hour.\n": {Mode: ModeIDRAC, For: time.Hour},
 	} {
 		var out bytes.Buffer
 

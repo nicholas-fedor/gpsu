@@ -143,7 +143,7 @@ func serverList(view Servers) templ.Component {
 		}
 		switch {
 		case !view.HasServers:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"px-5 py-8 text-center text-text-muted\">No servers yet. Add the first one to start controlling its fans.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"px-5 py-8 text-center text-text-muted\">No servers yet. Add the first one to start its fan control.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -622,14 +622,14 @@ func removeServer(row ServerRow, csrf string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>gpsu hands its fans back to the iDRAC and stops monitoring it.</dd><dt class=\"text-text-muted\">Kept</dt><dd>Its readings and curves until they age out. Adding ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "?</h2><dl class=\"grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 bg-surface-muted p-4\"><dt class=\"text-text-muted\">At once</dt><dd>gpsu hands off its fans to the iDRAC and stops monitoring it.</dd><dt class=\"text-text-muted\">Kept</dt><dd>gpsu keeps its readings until they age out. It also keeps its curve revisions. Adding ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var33 string
 		templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(row.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/servers.templ`, Line: 155, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `settings/servers.templ`, Line: 155, Col: 104}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
 		if templ_7745c5c3_Err != nil {

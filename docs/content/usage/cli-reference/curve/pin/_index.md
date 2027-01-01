@@ -1,11 +1,11 @@
 ---
 title: "gpsu curve pin"
 linkTitle: "pin"
-description: "Keep a server's curve so learning leaves it alone"
+description: "Pin a server's curve so learning can't change it"
 type: docs
 ---
 
-Keep a server's curve so learning leaves it alone
+Pin a server's curve so learning can't change it
 
 ## Usage
 

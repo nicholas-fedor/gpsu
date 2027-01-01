@@ -81,11 +81,11 @@ func TestCurveCommand(t *testing.T) {
 		"history r730xd": "r730xd has no revisions.",
 		"export r730xd":  "curve:\n",
 		"import r730xd curve.yaml --reason quieter":  "Saved revision 4. r730xd runs it.",
-		"rollback r730xd configured":                 "r730xd runs its configured curve again.",
+		"rollback r730xd configured":                 "r730xd runs its template curve again.",
 		"pin r730xd":                                 "r730xd's curve is pinned.",
 		"unpin r730xd --server https://gpsu.example": "r730xd's curve is unpinned.",
-		"learn r730xd":                               "Learning is on for r730xd.",
-		"unlearn r730xd":                             "Learning is off for r730xd.",
+		"learn r730xd":                               "Learning is enabled for r730xd.",
+		"unlearn r730xd":                             "Learning is disabled for r730xd.",
 	} {
 		var out bytes.Buffer
 

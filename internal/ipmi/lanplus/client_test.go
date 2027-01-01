@@ -491,7 +491,7 @@ func (hanging) Resolve(ctx context.Context) (secret.Secret, error) {
 
 // TestClientHangingSource covers a password source that hangs once a
 // password was accepted. The login falls back to that password after a short
-// wait. The wait is well within the time a handback has.
+// wait. The wait is well within the time a handoff has.
 func TestClientHangingSource(t *testing.T) {
 	t.Parallel()
 

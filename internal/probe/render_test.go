@@ -67,7 +67,7 @@ func TestRenderSensorsAndPower(t *testing.T) {
 	report.PCIeCooling = new(false)
 
 	assert.Equal(t, Render(iDRAC8)+`DCMI power    112 W now, 115 W average over 1h0m0s
-PCIe cooling  off
+PCIe cooling  disabled
 
 Number  Name        Entity  Reading
 0x04    Inlet Temp  7.1     22 degrees C

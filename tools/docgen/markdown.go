@@ -25,10 +25,10 @@ const (
 // "#### Linux:". It captures the heading's text.
 var headingLine = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*$`)
 
-// helpMarkdown turns a command's long help text into Markdown that reads the
-// way the terminal shows it. Each run of tab-indented lines becomes a fenced
-// code block. Each heading becomes a bold line. The text then keeps the
-// page's own heading levels.
+// helpMarkdown turns a command's long help text into Markdown. Each paragraph
+// becomes one line. Each run of tab-indented lines becomes a fenced code
+// block. Each heading becomes a bold line. The text then keeps the page's own
+// heading levels.
 //
 // Parameters:
 //   - text: the help text.
@@ -36,7 +36,7 @@ var headingLine = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*$`)
 // Returns:
 //   - string: the Markdown.
 func helpMarkdown(text string) string {
-	lines := strings.Split(text, "\n")
+	lines := unwrap(strings.Split(text, "\n"))
 	out := make([]string, 0, len(lines))
 	inCode := false
 
@@ -79,4 +79,33 @@ func plainLine(line string) string {
 	}
 
 	return "**" + match[1] + "**"
+}
+
+// unwrap joins the lines of each paragraph of a help text. The terminal needs
+// the line breaks. A page wraps its own text.
+//
+// Parameters:
+//   - lines: the help text's lines.
+//
+// Returns:
+//   - []string: the lines with one for each paragraph. Blank lines, headings,
+//     and code lines stay as they are.
+func unwrap(lines []string) []string {
+	out := make([]string, 0, len(lines))
+	inParagraph := false
+
+	for _, line := range lines {
+		isText := strings.TrimSpace(line) != "" && !strings.HasPrefix(line, codeIndent) &&
+			!headingLine.MatchString(line)
+
+		if isText && inParagraph {
+			out[len(out)-1] += " " + line
+		} else {
+			out = append(out, line)
+		}
+
+		inParagraph = isText
+	}
+
+	return out
 }

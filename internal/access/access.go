@@ -60,7 +60,7 @@ const (
 	// ChartReadings lets a role chart temperatures, fans, and power.
 	ChartReadings Capability = "chartReadings"
 
-	// ChartControl lets a role see who controls the fans and every hand-off.
+	// ChartControl lets a role see who controls the fans and every handoff.
 	ChartControl Capability = "chartControl"
 
 	// SeeOverrideActors lets a role see who set an override.
@@ -70,7 +70,7 @@ const (
 	// firmware.
 	SeeConnection Capability = "seeConnection"
 
-	// HandToIDRAC lets a role hand a server's fans to the iDRAC.
+	// HandToIDRAC lets a role hand off a server's fans to the iDRAC.
 	HandToIDRAC Capability = "handToIdrac"
 
 	// CreateTokens lets a role create personal API tokens.
@@ -125,10 +125,10 @@ var capabilityLabels = map[Capability]string{
 	BuildDashboards:     "Build your own dashboards",
 	ShareDashboards:     "Share dashboards with everyone",
 	ChartReadings:       "Chart temperatures, fans, and power",
-	ChartControl:        "See who controls the fans and every hand-off",
+	ChartControl:        "See who controls the fans and every handoff",
 	SeeOverrideActors:   "See who set an override",
 	SeeConnection:       "See connection health",
-	HandToIDRAC:         "Hand a server to the iDRAC",
+	HandToIDRAC:         "Hand off to iDRAC",
 	CreateTokens:        "Create API tokens",
 }
 
@@ -176,7 +176,7 @@ func Ranges() []Range {
 }
 
 // Configurable reports whether an admin may change a capability for a role.
-// Admins always have everything. An operator's hand-off comes with the role.
+// Admins always have everything. An operator's handoff comes with the role.
 //
 // Parameters:
 //   - role: the role.

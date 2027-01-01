@@ -37,7 +37,7 @@ var (
 	viewer = Actor{Subject: "sam", Role: auth.RoleViewer}
 )
 
-// configured is the server's configured curve.
+// configured is the server's template curve.
 var configured = curve.Curve{{Temp: 40, Percent: 10}, {Temp: 70, Percent: 60}}
 
 // quiet is a valid replacement curve.
@@ -46,7 +46,7 @@ var quiet = curve.Curve{{Temp: 45, Percent: 10}, {Temp: 72, Percent: 50}}
 // applier records the curves the controllers run. Like a controller, it
 // refuses a curve that starts at or past 75 degrees.
 type applier struct {
-	// running is each server's curve, or nil for the configured one.
+	// running is each server's curve, or nil for the template curve.
 	running map[string]curve.Curve
 
 	// mu guards running.
@@ -86,7 +86,7 @@ func (a *applier) SetCurve(name string, replacement curve.Curve) error {
 //   - name: the server's name.
 //
 // Returns:
-//   - curve.Curve: the curve, or nil for the configured one.
+//   - curve.Curve: the curve, or nil for the template curve.
 func (a *applier) runs(name string) curve.Curve {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -123,10 +123,10 @@ type fixture struct {
 	log logger
 }
 
-// configuredCurves are each server's configured curve by name.
+// configuredCurves are each server's template curve by name.
 type configuredCurves map[string]curve.Curve
 
-// Configured returns a server's configured curve.
+// Configured returns a server's template curve.
 //
 // Parameters:
 //   - server: the server's name.
@@ -174,7 +174,7 @@ func newService(t *testing.T) *fixture {
 	}
 }
 
-// TestGet covers a server's view. Before any change, it runs the configured
+// TestGet covers a server's view. Before any change, it runs the template
 // curve with no history. A server gpsu does not control is unknown.
 func TestGet(t *testing.T) {
 	t.Parallel()
@@ -231,7 +231,7 @@ func TestSave(t *testing.T) {
 }
 
 // TestRollback covers running an earlier revision and going back to the
-// configured curve. A revision of another server is not found. Neither is one
+// template curve. A revision of another server is not found. Neither is one
 // that does not exist.
 func TestRollback(t *testing.T) {
 	t.Parallel()
@@ -264,7 +264,7 @@ func TestRollback(t *testing.T) {
 
 	events, err := f.database.Events(t.Context(), 1)
 	require.NoError(t, err)
-	assert.Equal(t, "the configured curve", events[0].Detail)
+	assert.Equal(t, "the template curve", events[0].Detail)
 }
 
 // TestPin covers pinning and unpinning a curve. Each is recorded. Only an

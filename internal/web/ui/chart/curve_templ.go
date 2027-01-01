@@ -16,7 +16,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import "fmt"
 
 // CurveSVG draws a fan curve with its line and points. A band marks the
-// speeds below the slowest allowed. A dashed line marks the hand-off
+// speeds below the slowest allowed. A dashed line marks the handoff
 // temperature. A dot marks the current operating point. Hovering a chart
 // with an ID shows each curve's speed at a temperature.
 func CurveSVG(curve Curve, title string) templ.Component {

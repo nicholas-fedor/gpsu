@@ -36,9 +36,10 @@ func NewCommand(
 	command := &cobra.Command{
 		Use:   "status",
 		Short: "Show who controls each server's fans and their latest readings",
-		Long: `Ask a running gpsu server who controls each server's fans. The table shows
-the hottest CPU and inlet temperatures, the mean fan speed, and the power.
-AGE is how long ago the server's latest tick ran.
+		Long: `Ask a running gpsu server who controls each server's fans.
+
+The table shows the hottest CPU and inlet temperatures. It also shows the mean
+fan speed and the power. AGE is the time since the server's latest reading.
 
 The request authenticates as the user gpsu login signed in. A personal API
 token in $GPSU_TOKEN takes its place. Create one on the My account page.`,
