@@ -349,23 +349,8 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	}
 
 	_, err = s.deps.Backups.Restore(c.Context(), authz.CallerOf(c).User.Subject, &file, sections)
-
-	switch {
-	case errors.Is(err, store.ErrLastAdmin):
-		return s.drawBackups(c, fiber.StatusConflict, "",
-			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.", nil)
-	case errors.Is(err, store.ErrOwner):
-		return s.drawBackups(c, fiber.StatusConflict, "",
-			"Not restored. You own gpsu, but in this backup you aren't an enabled admin with a local password.", nil)
-	case errors.Is(err, backup.ErrNewerSchema):
-		return s.drawBackups(c, fiber.StatusBadRequest, "",
-			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
-	case errors.Is(err, backup.ErrNotWritten):
-		return notWritten("The backup wasn't restored",
-			"gpsu couldn't back up the current state first. "+refusal.Sentence(err))
-	case err != nil:
-		return fmt.Errorf("restore backup: %w", err)
-	default:
+	if err != nil {
+		return s.restoreFailed(c, err)
 	}
 
 	snapshot := file.Snapshot()
@@ -374,6 +359,38 @@ func (s *Page) restoreBackup(c fiber.Ctx) error {
 	}
 
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/settings/backups?done=restored")
+}
+
+// restoreFailed answers a restore that didn't happen. The page says why when the
+// admin can act on it.
+//
+// Parameters:
+//   - c: the request.
+//   - err: why the restore failed.
+//
+// Returns:
+//   - error: a [browser.Error] when the current state couldn't be backed up
+//     first, any failure without a reason for the admin, or a failure to write.
+func (s *Page) restoreFailed(c fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, store.ErrLastAdmin):
+		return s.drawBackups(c, fiber.StatusConflict, "",
+			"Not restored. The backup has no enabled admin. Restoring it would lock everyone out.", nil)
+	case errors.Is(err, store.ErrOwner):
+		return s.drawBackups(c, fiber.StatusConflict, "",
+			"Not restored. You own gpsu, but in this backup you aren't an enabled admin with a local password.", nil)
+	case errors.Is(err, store.ErrBadEntry):
+		return s.drawBackups(c, fiber.StatusConflict, "", "Not restored. "+refusal.Sentence(err)+
+			" Correct the file and upload it again, or restore another backup.", nil)
+	case errors.Is(err, backup.ErrNewerSchema):
+		return s.drawBackups(c, fiber.StatusBadRequest, "",
+			"Not restored. A newer version of gpsu made this backup. Upgrade gpsu first.", nil)
+	case errors.Is(err, backup.ErrNotWritten):
+		return notWritten("The backup wasn't restored",
+			"gpsu couldn't back up the current state first. "+refusal.Sentence(err))
+	default:
+		return fmt.Errorf("restore backup: %w", err)
+	}
 }
 
 // review builds the confirmation of a restore.

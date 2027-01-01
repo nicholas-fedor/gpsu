@@ -6,20 +6,26 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	// The pgx driver registers itself as "pgx".
 	_ "github.com/jackc/pgx/v5/stdlib"
 	// The pure Go SQLite driver registers itself as "sqlite".
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 // Driver selects the database a store uses.
 type Driver string
+
+// breach says how a row broke a constraint of its table.
+type breach int
 
 // dialect is what differs between the databases. Queries are written once
 // with $1-style placeholders. The dialect rewrites them for its database.
@@ -40,6 +46,9 @@ type dialect struct {
 	// statement is "" when the database finds the next ID itself.
 	resetIdentity func(table string) string
 
+	// breachOf returns how a failed statement's row broke a constraint.
+	breachOf func(err error) breach
+
 	// snapshot holds the options of a read that must see the whole
 	// database at one moment, such as a backup's.
 	snapshot *sql.TxOptions
@@ -55,6 +64,47 @@ const (
 
 	// DriverPostgres is a remote PostgreSQL database.
 	DriverPostgres Driver = "postgres"
+)
+
+// Ways a row breaks a constraint.
+const (
+	// breachNone is no error, or one that has another cause.
+	breachNone breach = iota
+
+	// breachDuplicate is a value that another row already has.
+	breachDuplicate
+
+	// breachOther is any other constraint, such as a missing value or a
+	// reference to a row that doesn't exist.
+	breachOther
+)
+
+// Error codes of a broken constraint. SQLite's are in its "Result and Error
+// Codes" page.
+const (
+	// sqlitePrimaryCode masks the primary result code. It is the lowest 8 bits of
+	// an extended one.
+	sqlitePrimaryCode = 0xff
+
+	// sqliteConstraint is SQLITE_CONSTRAINT, the primary code of every broken
+	// constraint.
+	sqliteConstraint = 19
+
+	// sqlitePrimaryKey is SQLITE_CONSTRAINT_PRIMARYKEY, a primary key that
+	// another row already has.
+	sqlitePrimaryKey = 1555
+
+	// sqliteUnique is SQLITE_CONSTRAINT_UNIQUE, a unique value that another row
+	// already has.
+	sqliteUnique = 2067
+
+	// postgresConstraintClass starts the code of every broken constraint
+	// (PostgreSQL 18, appendix A, class 23).
+	postgresConstraintClass = "23"
+
+	// postgresUniqueViolation is the code of a value another row already has
+	// (PostgreSQL 18, appendix A).
+	postgresUniqueViolation = "23505"
 )
 
 // Store directory permissions allow the owner only. The audit log names
@@ -107,6 +157,7 @@ var dialects = map[Driver]dialect{
 		lock: func(int64) string { return "" },
 		// An INTEGER PRIMARY KEY takes the next ID after the largest.
 		resetIdentity: func(string) string { return "" },
+		breachOf:      sqliteBreach,
 		// A SQLite read transaction in WAL mode sees the database as it was
 		// when the transaction began ("Isolation In SQLite").
 		snapshot: &sql.TxOptions{Isolation: sql.LevelDefault, ReadOnly: true},
@@ -120,6 +171,7 @@ var dialects = map[Driver]dialect{
 			return fmt.Sprintf("SELECT setval(pg_get_serial_sequence('%[1]s', 'id'), "+
 				"coalesce((SELECT max(id) FROM %[1]s), 0) + 1, false)", table)
 		},
+		breachOf: postgresBreach,
 		// At PostgreSQL's default, READ COMMITTED, each statement sees what
 		// committed before it began. REPEATABLE READ keeps the snapshot of the
 		// transaction's first statement (PostgreSQL 19, section 13.2).
@@ -178,4 +230,47 @@ func openPostgres(ctx context.Context, uri string) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+// postgresBreach returns how a failed statement's row broke a constraint in
+// PostgreSQL.
+//
+// Parameters:
+//   - err: the statement's error, or nil.
+//
+// Returns:
+//   - breach: how the row broke the constraint.
+func postgresBreach(err error) breach {
+	failed, ok := errors.AsType[*pgconn.PgError](err)
+
+	switch {
+	case !ok || !strings.HasPrefix(failed.Code, postgresConstraintClass):
+		return breachNone
+	case failed.Code == postgresUniqueViolation:
+		return breachDuplicate
+	default:
+		return breachOther
+	}
+}
+
+// sqliteBreach returns how a failed statement's row broke a constraint in
+// SQLite.
+//
+// Parameters:
+//   - err: the statement's error, or nil.
+//
+// Returns:
+//   - breach: how the row broke the constraint.
+func sqliteBreach(err error) breach {
+	failed, ok := errors.AsType[*sqlite.Error](err)
+	if !ok || failed.Code()&sqlitePrimaryCode != sqliteConstraint {
+		return breachNone
+	}
+
+	switch failed.Code() {
+	case sqlitePrimaryKey, sqliteUnique:
+		return breachDuplicate
+	default:
+		return breachOther
+	}
 }

@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // everything restores every section.
@@ -257,6 +259,117 @@ func TestRestoreOwnerless(t *testing.T) {
 			assert.Empty(t, restored.Dashboards)
 			assert.Empty(t, restored.Tokens)
 		})
+	}
+}
+
+// TestRestoreBadEntry covers backups with an entry that clashes with another or
+// is incomplete. Each refusal names the entry. Nothing is restored, not even the
+// setting that every backup here changes.
+func TestRestoreBadEntry(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		// edit changes the backup.
+		edit func(snapshot *Snapshot)
+
+		// want is the refusal's sentence.
+		want string
+	}{
+		"a setting listed twice": {
+			edit: func(snapshot *Snapshot) { snapshot.Settings = append(snapshot.Settings, snapshot.Settings[0]) },
+			want: `The backup's setting "access" clashes with another setting.`,
+		},
+		"a user listed twice": {
+			edit: func(snapshot *Snapshot) {
+				again := snapshot.Users[1]
+				again.RoleOverride = "admin"
+				snapshot.Users = append(snapshot.Users, again)
+			},
+			want: `The backup's user "sam" clashes with another user.`,
+		},
+		"a passkey and a handle listed twice": {
+			edit: func(snapshot *Snapshot) {
+				passkey := *passkeyOf("sam", "p1", time.UnixMilli(clockMs))
+				handle := PasskeyHandle{Subject: "sam", Handle: []byte{1}}
+				snapshot.Passkeys = []Passkey{passkey, passkey}
+				snapshot.PasskeyHandles = []PasskeyHandle{handle, handle}
+			},
+			want: `The backup's passkey handle "sam" clashes with another passkey handle. ` +
+				`The backup's passkey "Laptop" clashes with another passkey.`,
+		},
+		"two accounts with one username": {
+			edit: func(snapshot *Snapshot) {
+				snapshot.Accounts = []Account{{Subject: "nick", Username: "twin"}, {Subject: "sam", Username: "twin"}}
+			},
+			want: `The backup's local account "twin" clashes with another local account.`,
+		},
+		"an existing account with another's username": {
+			edit: func(snapshot *Snapshot) {
+				snapshot.Accounts = []Account{
+					{Subject: "local:since", Username: "twin"}, {Subject: "sam", Username: "twin"},
+				}
+			},
+			want: `The backup's local account "twin" clashes with another local account.`,
+		},
+		"an account listed twice": {
+			edit: func(snapshot *Snapshot) {
+				account := Account{Subject: "sam", Username: "sam"}
+				snapshot.Accounts = []Account{account, account}
+			},
+			want: `The backup's local account "sam" clashes with another local account.`,
+		},
+		"the username of an account added since": {
+			edit: func(snapshot *Snapshot) {
+				snapshot.Accounts = []Account{{Subject: "sam", Username: "since", CreatedBy: "nick"}}
+			},
+			want: `The backup's local account "since" clashes with another local account.`,
+		},
+		"two themes with one name": {
+			edit: func(snapshot *Snapshot) {
+				snapshot.Themes = []Theme{{ID: "a", Name: "Night"}, {ID: "b", Name: "night"}}
+			},
+			want: `The backup's theme "night" clashes with another theme.`,
+		},
+		"a curve state without its revision": {
+			edit: func(snapshot *Snapshot) {
+				snapshot.Curves.States = []CurveState{{Server: "r730xd", RevisionID: 99}}
+			},
+			want: `The backup's curve state "r730xd" is incomplete or needs an entry that is missing.`,
+		},
+		"a token without its hash": {
+			edit: func(snapshot *Snapshot) { snapshot.Tokens[0].SecretHash = nil },
+			want: `The backup's API token "cron" is incomplete or needs an entry that is missing.`,
+		},
+	}
+
+	for _, database := range backends {
+		for name, test := range cases {
+			t.Run(string(database.driver)+"/"+name, func(t *testing.T) {
+				t.Parallel()
+
+				store := storeOf(t, database)
+				seed(t, store)
+
+				snapshot, err := store.Snapshot(t.Context())
+				require.NoError(t, err)
+
+				addLocal(t, store, "since", "viewer")
+
+				before, err := store.Snapshot(t.Context())
+				require.NoError(t, err)
+
+				snapshot.Settings[0].Value = `{"limits":{}}`
+				test.edit(&snapshot)
+
+				err = store.Restore(t.Context(), "nick", &snapshot, everything)
+				require.ErrorIs(t, err, ErrBadEntry)
+				assert.Equal(t, test.want, refusal.Sentence(err))
+
+				after, err := store.Snapshot(t.Context())
+				require.NoError(t, err)
+				assert.Equal(t, before, after)
+			})
+		}
 	}
 }
 

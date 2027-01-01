@@ -4,12 +4,16 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
 
 // Snapshot is the state a backup keeps. It holds what an admin set up and
@@ -111,6 +115,11 @@ type Sections struct {
 	Servers bool
 }
 
+// ErrBadEntry reports an entry of a snapshot that can't be restored. It clashes
+// with another entry, or something it needs is missing. An edited backup can
+// hold such an entry.
+var ErrBadEntry = errors.New("store: an entry of the backup can't be restored")
+
 // RestorableBy returns what of a snapshot an admin may restore. No restore
 // changes who owns gpsu. Only the owner may restore their own account and
 // preferences. The same holds for their API tokens. An admin could otherwise
@@ -145,6 +154,35 @@ func (s *Snapshot) RestorableBy(actor, owner string) (Snapshot, string) {
 	restorable.Tokens = without(s.Tokens, owner, func(token *Token) string { return token.Subject })
 
 	return restorable, owner
+}
+
+// checkMerged refuses a snapshot that lists an entry of a user twice. These
+// entries are merged with the current ones by their key. The database would
+// therefore keep the later entry instead of refusing it. A username that two
+// accounts share is refused too. An account that exists keeps its own username.
+// The database would therefore ignore the one in the snapshot.
+//
+// Returns:
+//   - error: a refusal with [ErrBadEntry] for each kind with a repeated entry.
+func (s *Snapshot) checkMerged() error {
+	return errors.Join(
+		checkRepeated("user", s.Users, func(user *User) (string, string) { return user.Subject, user.Subject }),
+		// An account listed twice repeats both. It is refused once.
+		cmp.Or(
+			checkRepeated("local account", s.Accounts,
+				func(account *Account) (string, string) { return account.Subject, account.Username }),
+			checkRepeated("local account", s.Accounts,
+				func(account *Account) (string, string) { return account.Username, account.Username }),
+		),
+		checkRepeated("preferences entry", s.Preferences,
+			func(preference *Preference) (string, string) { return preference.Subject, preference.Subject }),
+		checkRepeated("authenticator app", s.TOTPFactors,
+			func(factor *TOTPFactor) (string, string) { return factor.Subject, factor.Subject }),
+		checkRepeated("passkey handle", s.PasskeyHandles,
+			func(handle *PasskeyHandle) (string, string) { return handle.Subject, handle.Subject }),
+		checkRepeated("passkey", s.Passkeys,
+			func(passkey *Passkey) (string, string) { return string(passkey.ID), passkey.Name }),
+	)
 }
 
 // Snapshot reads a consistent copy of the state a backup keeps.
@@ -206,7 +244,8 @@ func (s *Store) Snapshot(ctx context.Context) (Snapshot, error) {
 //   - sections: what to restore.
 //
 // Returns:
-//   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
+//   - error: [ErrLastAdmin], [ErrOwner], a refusal with [ErrBadEntry] that names
+//     the entry, or a failed statement.
 func (s *Store) Restore(ctx context.Context, actor string, snapshot *Snapshot, sections Sections) error {
 	return s.inTx(ctx, nil, "restore", func(tx *sql.Tx) error {
 		return s.restoreIn(ctx, tx, actor, snapshot, sections)
@@ -225,7 +264,7 @@ func (s *Store) Restore(ctx context.Context, actor string, snapshot *Snapshot, s
 //   - sections: what to restore.
 //
 // Returns:
-//   - error: [ErrLastAdmin], [ErrOwner], or a failed statement.
+//   - error: [ErrLastAdmin], [ErrOwner], [ErrBadEntry], or a failed statement.
 func (s *Store) restoreIn(
 	ctx context.Context, tx *sql.Tx, actor string, snapshot *Snapshot, sections Sections,
 ) error {
@@ -270,6 +309,34 @@ func (s *Store) restoreIn(
 	return s.checkOwnerIn(ctx, tx, owner)
 }
 
+// restoreRow writes one entry of a snapshot.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - tx: the transaction.
+//   - kind: what the entry is, such as "setting".
+//   - name: names the entry among its kind. It must hold no secret, because an
+//     admin reads it.
+//   - query: the statement that writes the entry.
+//   - args: the statement's arguments.
+//
+// Returns:
+//   - error: a refusal with [ErrBadEntry] that names the entry, or a failed
+//     statement.
+func (s *Store) restoreRow(ctx context.Context, tx *sql.Tx, kind, name, query string, args ...any) error {
+	err := s.exec(ctx, tx, query, args...)
+
+	switch s.dialect.breachOf(err) {
+	case breachDuplicate:
+		return clash(kind, name, err)
+	case breachOther:
+		return refusal.Wrap(ErrBadEntry,
+			fmt.Sprintf("the backup's %s %q is incomplete or needs an entry that is missing", kind, name), err)
+	default:
+		return err
+	}
+}
+
 // restoreSections applies the chosen sections of a snapshot. A section the
 // snapshot does not hold is left as it is.
 //
@@ -281,7 +348,7 @@ func (s *Store) restoreIn(
 //   - kept: the user whose API tokens stay, or "" for none.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreSections(
 	ctx context.Context, tx *sql.Tx, snapshot *Snapshot, sections Sections, kept string,
 ) error {
@@ -318,7 +385,7 @@ func (s *Store) restoreSections(
 //   - snapshot: a state to restore that has curves.
 //
 // Returns:
-//   - error: a curve that does not encode, or a failed statement.
+//   - error: a curve that does not encode, [ErrBadEntry], or a failed statement.
 func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	for _, statement := range []string{"DELETE FROM curve_states", "DELETE FROM curve_revisions"} {
 		err := s.exec(ctx, tx, statement)
@@ -335,7 +402,7 @@ func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 			return fmt.Errorf("encode curve: %w", err)
 		}
 
-		err = s.exec(ctx, tx,
+		err = s.restoreRow(ctx, tx, "curve revision", strconv.FormatInt(revision.ID, 10),
 			"INSERT INTO curve_revisions ("+revisionColumns+") VALUES ($1, $2, $3, $4, $5, $6)", revision.ID,
 			revision.Server, revision.Created.UnixMilli(), revision.Author, revision.Reason, string(points))
 		if err != nil {
@@ -353,7 +420,7 @@ func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 	for i := range snapshot.Curves.States {
 		state := &snapshot.Curves.States[i]
 
-		err := s.exec(ctx, tx, `INSERT INTO curve_states
+		err := s.restoreRow(ctx, tx, "curve state", state.Server, `INSERT INTO curve_states
 			(server, revision_id, pinned, learning, updated_ms, updated_by) VALUES ($1, $2, $3, $4, $5, $6)`,
 			state.Server, sql.NullInt64{Int64: state.RevisionID, Valid: state.RevisionID != 0}, state.Pinned,
 			state.Learning, state.Updated.UnixMilli(), state.UpdatedBy)
@@ -374,7 +441,7 @@ func (s *Store) restoreCurves(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 //   - snapshot: a state to restore that has servers.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreServers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	err := s.exec(ctx, tx, "DELETE FROM servers")
 	if err != nil {
@@ -384,7 +451,8 @@ func (s *Store) restoreServers(ctx context.Context, tx *sql.Tx, snapshot *Snapsh
 	for i := range snapshot.Inventory.Servers {
 		server := &snapshot.Inventory.Servers[i]
 
-		err = s.exec(ctx, tx, `INSERT INTO servers (`+serverColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		err = s.restoreRow(ctx, tx, "server", server.Name,
+			`INSERT INTO servers (`+serverColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			server.Name, server.Settings, server.KeyID, server.SealedPassword, server.Created.UnixMilli(),
 			server.CreatedBy, server.Updated.UnixMilli(), server.UpdatedBy)
 		if err != nil {
@@ -404,7 +472,7 @@ func (s *Store) restoreServers(ctx context.Context, tx *sql.Tx, snapshot *Snapsh
 //   - snapshot: the state to restore.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	err := s.exec(ctx, tx, "DELETE FROM dashboards")
 	if err != nil {
@@ -414,7 +482,7 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 	for i := range snapshot.Dashboards {
 		dashboard := &snapshot.Dashboards[i]
 
-		err = s.exec(ctx, tx, `INSERT INTO dashboards (`+dashboardColumns+`)
+		err = s.restoreRow(ctx, tx, "dashboard", dashboard.Name, `INSERT INTO dashboards (`+dashboardColumns+`)
 			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $2)`,
 			dashboard.ID, dashboard.Owner, dashboard.Name, dashboard.Shared, dashboard.Layout,
 			dashboard.Created.UnixMilli(), dashboard.Updated.UnixMilli())
@@ -435,7 +503,7 @@ func (s *Store) restoreDashboards(ctx context.Context, tx *sql.Tx, snapshot *Sna
 //   - snapshot: the state to restore.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	err := s.exec(ctx, tx, "DELETE FROM settings WHERE name <> $1", ownerSetting)
 	if err != nil {
@@ -448,7 +516,8 @@ func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 	}
 
 	for _, setting := range snapshot.Settings {
-		err = s.exec(ctx, tx, "INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
+		err = s.restoreRow(ctx, tx, "setting", setting.Name,
+			"INSERT INTO settings (name, value, updated_ms, updated_by) VALUES ($1, $2, $3, $4)",
 			setting.Name, setting.Value, setting.Updated.UnixMilli(), setting.UpdatedBy)
 		if err != nil {
 			return err
@@ -456,7 +525,8 @@ func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 	}
 
 	for _, theme := range snapshot.Themes {
-		err = s.exec(ctx, tx, `INSERT INTO themes (`+themeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		err = s.restoreRow(ctx, tx, "theme", theme.Name,
+			`INSERT INTO themes (`+themeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			theme.ID, theme.Name, theme.Source, theme.Document, theme.Created.UnixMilli(), theme.CreatedBy,
 			theme.Updated.UnixMilli(), theme.UpdatedBy)
 		if err != nil {
@@ -477,7 +547,7 @@ func (s *Store) restoreSettings(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 //   - kept: the user whose tokens stay, or "" for none.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapshot, kept string) error {
 	err := s.exec(ctx, tx, "DELETE FROM api_tokens WHERE subject <> $1", kept)
 	if err != nil {
@@ -487,7 +557,7 @@ func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 	for i := range snapshot.Tokens {
 		token := &snapshot.Tokens[i]
 
-		err = s.exec(ctx, tx, `INSERT INTO api_tokens
+		err = s.restoreRow(ctx, tx, "API token", token.Name, `INSERT INTO api_tokens
 			(id, subject, name, secret_hash, created_ms, expires_ms, last_used_ms)
 			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $2)`,
 			token.ID, token.Subject, token.Name, token.SecretHash, token.Created.UnixMilli(),
@@ -511,12 +581,17 @@ func (s *Store) restoreTokens(ctx context.Context, tx *sql.Tx, snapshot *Snapsho
 //   - snapshot: the state to restore.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
+	err := snapshot.checkMerged()
+	if err != nil {
+		return err
+	}
+
 	for i := range snapshot.Users {
 		user := &snapshot.Users[i]
 
-		err := s.exec(ctx, tx, `INSERT INTO users (`+userColumns+`)
+		err = s.restoreRow(ctx, tx, "user", user.Subject, `INSERT INTO users (`+userColumns+`)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			ON CONFLICT (subject) DO UPDATE SET name = excluded.name, email = excluded.email,
 				group_role = excluded.group_role, role_override = excluded.role_override,
@@ -533,7 +608,8 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 	for i := range snapshot.Accounts {
 		account := &snapshot.Accounts[i]
 
-		err := s.exec(ctx, tx, `INSERT INTO local_accounts (`+accountColumns+`)
+		err = s.restoreRow(ctx, tx, "local account", account.Username,
+			`INSERT INTO local_accounts (`+accountColumns+`)
 			SELECT $1, $2, $3, $4, $5, $6 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
 			ON CONFLICT (subject) DO UPDATE SET password_hash = excluded.password_hash,
 				changed_ms = excluded.changed_ms`,
@@ -544,7 +620,7 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 		}
 	}
 
-	err := s.restoreSecondFactors(ctx, tx, snapshot)
+	err = s.restoreSecondFactors(ctx, tx, snapshot)
 	if err != nil {
 		return err
 	}
@@ -555,7 +631,8 @@ func (s *Store) restoreUsers(ctx context.Context, tx *sql.Tx, snapshot *Snapshot
 	}
 
 	for _, preference := range snapshot.Preferences {
-		err := s.exec(ctx, tx, `INSERT INTO preferences (subject, value, updated_ms)
+		err = s.restoreRow(ctx, tx, "preferences entry", preference.Subject,
+			`INSERT INTO preferences (subject, value, updated_ms)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM users WHERE subject = $1)
 			ON CONFLICT (subject) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms`,
 			preference.Subject, preference.Value, preference.Updated.UnixMilli())
@@ -600,12 +677,13 @@ func readAccounts(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 //   - snapshot: the state to restore.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restoreSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	for i := range snapshot.TOTPFactors {
 		factor := &snapshot.TOTPFactors[i]
 
-		err := s.exec(ctx, tx, `INSERT INTO totp_factors (`+totpColumns+`)
+		err := s.restoreRow(ctx, tx, "authenticator app", factor.Subject,
+			`INSERT INTO totp_factors (`+totpColumns+`)
 			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
 			ON CONFLICT (subject) DO UPDATE SET key_id = excluded.key_id, sealed_secret = excluded.sealed_secret,
 				last_step = excluded.last_step, created_ms = excluded.created_ms,
@@ -630,7 +708,8 @@ func (s *Store) restoreSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *
 			replaced[code.Subject] = true
 		}
 
-		err := s.exec(ctx, tx, `INSERT INTO recovery_codes (subject, code_hash, created_ms)
+		err := s.restoreRow(ctx, tx, "recovery code", code.Subject,
+			`INSERT INTO recovery_codes (subject, code_hash, created_ms)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)`,
 			code.Subject, code.Hash, code.Created.UnixMilli())
 		if err != nil {
@@ -650,10 +729,11 @@ func (s *Store) restoreSecondFactors(ctx context.Context, tx *sql.Tx, snapshot *
 //   - snapshot: the state to restore.
 //
 // Returns:
-//   - error: a failed statement.
+//   - error: [ErrBadEntry], or a failed statement.
 func (s *Store) restorePasskeys(ctx context.Context, tx *sql.Tx, snapshot *Snapshot) error {
 	for _, handle := range snapshot.PasskeyHandles {
-		err := s.exec(ctx, tx, `INSERT INTO passkey_handles (subject, handle)
+		err := s.restoreRow(ctx, tx, "passkey handle", handle.Subject,
+			`INSERT INTO passkey_handles (subject, handle)
 			SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $1)
 			ON CONFLICT (subject) DO UPDATE SET handle = excluded.handle`, handle.Subject, handle.Handle)
 		if err != nil {
@@ -664,7 +744,7 @@ func (s *Store) restorePasskeys(ctx context.Context, tx *sql.Tx, snapshot *Snaps
 	for i := range snapshot.Passkeys {
 		passkey := &snapshot.Passkeys[i]
 
-		err := s.exec(ctx, tx, `INSERT INTO passkeys (`+passkeyColumns+`)
+		err := s.restoreRow(ctx, tx, "passkey", passkey.Name, `INSERT INTO passkeys (`+passkeyColumns+`)
 			SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT 1 FROM local_accounts WHERE subject = $2)
 			ON CONFLICT (id) DO UPDATE SET name = excluded.name, key_id = excluded.key_id,
 				sealed_credential = excluded.sealed_credential, created_ms = excluded.created_ms,
@@ -1081,6 +1161,44 @@ func unixMilliOrZero(at time.Time) int64 {
 	}
 
 	return at.UnixMilli()
+}
+
+// checkRepeated refuses a list that holds an entry twice.
+//
+// Parameters:
+//   - kind: what an entry is, such as "user".
+//   - entries: the list.
+//   - identify: returns an entry's key and the name an admin knows it by.
+//
+// Returns:
+//   - error: a refusal with [ErrBadEntry] that names the first repeated entry.
+func checkRepeated[T any](kind string, entries []T, identify func(*T) (key, name string)) error {
+	seen := make(map[string]bool, len(entries))
+
+	for i := range entries {
+		key, name := identify(&entries[i])
+		if seen[key] {
+			return clash(kind, name, nil)
+		}
+
+		seen[key] = true
+	}
+
+	return nil
+}
+
+// clash refuses a snapshot because one entry clashes with another of its kind.
+//
+// Parameters:
+//   - kind: what the entry is, such as "setting".
+//   - name: names the entry among its kind.
+//   - detail: the failed statement, or nil for none.
+//
+// Returns:
+//   - error: the refusal with [ErrBadEntry].
+func clash(kind, name string, detail error) error {
+	return refusal.Wrap(ErrBadEntry,
+		fmt.Sprintf("the backup's %[1]s %[2]q clashes with another %[1]s", kind, name), detail)
 }
 
 // without returns the items whose key differs from one. It doesn't change the
