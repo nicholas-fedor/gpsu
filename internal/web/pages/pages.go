@@ -245,7 +245,7 @@ func (s *Pages) Register(router fiber.Router, guards ...any) {
 		Users: s.deps.Users, Overrides: s.deps.Overrides, Themes: s.deps.Themes, Live: s.deps.Live,
 		Configs: s.deps.Configs, Inventory: s.deps.Inventory,
 	})
-	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Events: s.deps.History}
+	drawn := widgets.Deps{Frame: shared, Charts: s.deps.Charts, Configs: s.deps.Configs, Events: s.deps.History}
 	routes := frame.NewRouter(router, guards...)
 
 	servers := fleet.New(fleet.Deps{Frame: shared, Live: s.deps.Live})

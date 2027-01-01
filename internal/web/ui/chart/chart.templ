@@ -6,8 +6,8 @@ package chart
 import "fmt"
 
 // SVG draws a chart with its grid, axes, and series. Shaded spans of time
-// sit behind them. Hovering it shows a cursor, a marker on each line, and a
-// panel of the values there.
+// sit behind them. A dashed line marks each limit. Hovering the chart shows a
+// cursor, a marker on each line, and a panel of the values there.
 templ SVG(chart Chart, title string) {
 	{{ p := chart.layout() }}
 	<svg
@@ -52,6 +52,9 @@ templ SVG(chart Chart, title string) {
 					}
 				>{ tick.text }</text>
 			}
+		}
+		for _, limit := range p.limits {
+			<line x1={ number(limit.x) } y1={ number(limit.y) } x2={ number(p.right) } y2={ number(limit.y) } stroke-dasharray="4 4" class={ classesOf(colorLimit).stroke }></line>
 		}
 		for _, line := range p.lines {
 			if line.band != "" {

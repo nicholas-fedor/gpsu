@@ -13,12 +13,15 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
 // backend is a database the store tests run against.
@@ -140,21 +143,16 @@ func TestOpenAgain(t *testing.T) {
 	}
 }
 
-// upgradeOf returns a database's migrations before and after an upgrade.
-// The newer set is gpsu's own. The older one leaves out its newest
-// migration. While gpsu has a single migration, the newer set adds a small
-// one of the test's own instead.
+// migrationsOf returns a database's migrations in memory. A test can leave out
+// some of them.
 //
 // Parameters:
 //   - t: the test.
 //   - driver: the database.
 //
 // Returns:
-//   - older: the migrations before the upgrade.
-//   - newer: the migrations after it.
-//
-
-func upgradeOf(t *testing.T, driver Driver) (older, newer fs.FS) {
+//   - fstest.MapFS: the migrations by file name.
+func migrationsOf(t *testing.T, driver Driver) fstest.MapFS {
 	t.Helper()
 
 	own, err := fs.Sub(migrationFiles, dialects[driver].migrationDir)
@@ -172,16 +170,29 @@ func upgradeOf(t *testing.T, driver Driver) (older, newer fs.FS) {
 		files[entry.Name()] = &fstest.MapFile{Data: data}
 	}
 
-	if len(entries) > 1 {
-		delete(files, entries[len(entries)-1].Name())
+	return files
+}
 
-		return files, own
-	}
+// upgradeOf returns a database's migrations before and after an upgrade.
+// The newer set is gpsu's own. The older one leaves out its newest
+// migration.
+//
+// Parameters:
+//   - t: the test.
+//   - driver: the database.
+//
+// Returns:
+//   - older: the migrations before the upgrade.
+//   - newer: the migrations after it.
+func upgradeOf(t *testing.T, driver Driver) (older, newer fs.FS) {
+	t.Helper()
 
-	extended := maps.Clone(files)
-	extended["0002_upgrade.sql"] = &fstest.MapFile{Data: []byte("CREATE TABLE upgrade_check (id INTEGER PRIMARY KEY);")}
+	files := migrationsOf(t, driver)
+	before := maps.Clone(files)
 
-	return files, extended
+	delete(before, slices.Max(slices.Collect(maps.Keys(files))))
+
+	return before, files
 }
 
 // TestOpenWithUpgrade covers the hook that runs before an upgrade. A new
@@ -256,6 +267,78 @@ func TestSnapshotBeforeUpgrade(t *testing.T) {
 			upgraded, err := openMigrating(t.Context(), driver, source, snapshot, newer)
 			require.NoError(t, err)
 			require.NoError(t, upgraded.Close())
+		})
+	}
+}
+
+// TestUpgradeCountsIDRACTicks covers summaries written before they counted the
+// iDRAC's time. One whose samples are all kept is counted from them. Passive
+// mode then counts as the iDRAC's. A failed try to take the fans back doesn't.
+// That holds for a server's first summary, whose bucket starts before its first
+// sample. One that lost samples counts every sample outside manual mode. So
+// does one of a server without samples.
+func TestUpgradeCountsIDRACTicks(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			driver, source := database.driver, database.source(t)
+
+			older := migrationsOf(t, driver)
+			maps.DeleteFunc(older, func(name string, _ *fstest.MapFile) bool { return name >= "0006" })
+
+			old, err := openMigrating(t.Context(), driver, source, nil, older)
+			require.NoError(t, err)
+
+			passive := manualSample(11 * minute)
+			passive.Passive = true
+
+			takeover := manualSample(14 * minute)
+			takeover.Mode, takeover.SendErr, takeover.Sent = control.ModeAuto, errSend, false
+
+			insert(t, old,
+				rowOf("r730xd", manualSample(6*minute)), rowOf("r730xd", passive), rowOf("r730xd", failedSample(12*minute)),
+				rowOf("r730xd", manualSample(13*minute)), rowOf("r730xd", takeover),
+				rowOf("t640", passive),
+			)
+
+			for _, rollup := range []struct {
+				server          string
+				bucketMS        int64
+				samples, manual int
+			}{
+				{server: "r730xd", bucketMS: 5 * minute, samples: 9, manual: 7},
+				{server: "r730xd", bucketMS: 10 * minute, samples: 4, manual: 2},
+				{server: "r720", bucketMS: 10 * minute, samples: 4, manual: 1},
+				{server: "t640", bucketMS: 10 * minute, samples: 1, manual: 1},
+			} {
+				_, err = old.db.ExecContext(t.Context(), `INSERT INTO sample_rollups
+					(server, bucket_ms, samples, manual_ticks, failed_ticks) VALUES ($1, $2, $3, $4, 0)`,
+					rollup.server, rollup.bucketMS, rollup.samples, rollup.manual)
+				require.NoError(t, err)
+			}
+
+			require.NoError(t, old.Close())
+
+			upgraded := openStore(t, driver, source)
+			window := Window{From: time.UnixMilli(0), To: time.UnixMilli(15 * minute), Step: SummaryLength}
+
+			counted, err := upgraded.RollupControl(t.Context(), "r730xd", window)
+			require.NoError(t, err)
+			assert.Equal(t, []ControlBucket{
+				{Time: time.UnixMilli(5 * minute), Ticks: 9, IDRACTicks: 2},
+				{Time: time.UnixMilli(10 * minute), Ticks: 4, IDRACTicks: 2},
+			}, counted)
+
+			counted, err = upgraded.RollupControl(t.Context(), "r720", window)
+			require.NoError(t, err)
+			assert.Equal(t, []ControlBucket{{Time: time.UnixMilli(10 * minute), Ticks: 4, IDRACTicks: 3}}, counted)
+
+			counted, err = upgraded.RollupControl(t.Context(), "t640", window)
+			require.NoError(t, err)
+			assert.Equal(t, []ControlBucket{{Time: time.UnixMilli(10 * minute), Ticks: 1, IDRACTicks: 1}}, counted)
 		})
 	}
 }

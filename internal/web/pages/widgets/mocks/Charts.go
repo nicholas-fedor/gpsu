@@ -12,6 +12,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/store"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -121,6 +122,86 @@ func (_c *MockCharts_Catalog_Call) Return(seriesInfos []charts.SeriesInfo, err e
 }
 
 func (_c *MockCharts_Catalog_Call) RunAndReturn(run func(ctx context.Context, server string, policy access.Policy) ([]charts.SeriesInfo, error)) *MockCharts_Catalog_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Control provides a mock function for the type MockCharts
+func (_mock *MockCharts) Control(ctx context.Context, policy access.Policy, server string, query charts.Query) ([]store.ControlBucket, error) {
+	ret := _mock.Called(ctx, policy, server, query)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Control")
+	}
+
+	var r0 []store.ControlBucket
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, access.Policy, string, charts.Query) ([]store.ControlBucket, error)); ok {
+		return returnFunc(ctx, policy, server, query)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, access.Policy, string, charts.Query) []store.ControlBucket); ok {
+		r0 = returnFunc(ctx, policy, server, query)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]store.ControlBucket)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, access.Policy, string, charts.Query) error); ok {
+		r1 = returnFunc(ctx, policy, server, query)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCharts_Control_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Control'
+type MockCharts_Control_Call struct {
+	*mock.Call
+}
+
+// Control is a helper method to define mock.On call
+//   - ctx context.Context
+//   - policy access.Policy
+//   - server string
+//   - query charts.Query
+func (_e *MockCharts_Expecter) Control(ctx any, policy any, server any, query any) *MockCharts_Control_Call {
+	return &MockCharts_Control_Call{Call: _e.mock.On("Control", ctx, policy, server, query)}
+}
+
+func (_c *MockCharts_Control_Call) Run(run func(ctx context.Context, policy access.Policy, server string, query charts.Query)) *MockCharts_Control_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 access.Policy
+		if args[1] != nil {
+			arg1 = args[1].(access.Policy)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 charts.Query
+		if args[3] != nil {
+			arg3 = args[3].(charts.Query)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCharts_Control_Call) Return(controlBuckets []store.ControlBucket, err error) *MockCharts_Control_Call {
+	_c.Call.Return(controlBuckets, err)
+	return _c
+}
+
+func (_c *MockCharts_Control_Call) RunAndReturn(run func(ctx context.Context, policy access.Policy, server string, query charts.Query) ([]store.ControlBucket, error)) *MockCharts_Control_Call {
 	_c.Call.Return(run)
 	return _c
 }

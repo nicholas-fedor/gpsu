@@ -63,6 +63,20 @@ type Span struct {
 	Limit int
 }
 
+// ControlBucket counts a server's ticks over one step of a [Window]. It tells
+// how much of that time the iDRAC ran the fans.
+type ControlBucket struct {
+	// Time is the start of the bucket.
+	Time time.Time
+
+	// Ticks is how many ticks the bucket holds.
+	Ticks int
+
+	// IDRACTicks is how many of them the iDRAC ran the fans for. It runs them
+	// for every tick of a server in passive mode.
+	IDRACTicks int
+}
+
 // Rollups returns a server's five-minute summaries in a span.
 //
 // Parameters:
@@ -95,6 +109,88 @@ func (s *Store) Samples(ctx context.Context, span Span) ([]Point, error) {
 			CASE WHEN read_ok AND send_ok THEN 0 ELSE 1 END
 		FROM samples WHERE server = $1 AND time_ms >= $2 AND time_ms < $3
 		ORDER BY time_ms LIMIT $4`, span)
+}
+
+// SampleControl counts how many of a server's ticks the iDRAC ran the fans for
+// in a window.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - server: the server's name.
+//   - window: the times and step.
+//
+// Returns:
+//   - []ControlBucket: the buckets that hold ticks. They come oldest first.
+//   - error: a failed query.
+func (s *Store) SampleControl(ctx context.Context, server string, window Window) ([]ControlBucket, error) {
+	return s.controlBuckets(ctx, `SELECT time_ms / $2 * $2 AS bucket, count(*), count(*) FILTER (WHERE `+idracRan+`)
+		FROM samples WHERE server = $1 AND time_ms >= $3 AND time_ms < $4
+		GROUP BY bucket ORDER BY bucket`, window.args(server))
+}
+
+// RollupControl counts as [Store.SampleControl] does, from the five-minute
+// summaries. It also covers the ticks newer than the newest summary. A step
+// shorter than five minutes yields one bucket per summary.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - server: the server's name.
+//   - window: the times and step.
+//
+// Returns:
+//   - []ControlBucket: the buckets that hold ticks. They come oldest first.
+//   - error: a failed query.
+func (s *Store) RollupControl(ctx context.Context, server string, window Window) ([]ControlBucket, error) {
+	// The samples get one lower bound for the reason given in RollupBuckets.
+	return s.controlBuckets(ctx, `WITH rolled AS (
+			SELECT max(bucket_ms) + $5 AS until_ms FROM sample_rollups WHERE server = $1
+		)
+		SELECT bucket, sum(ticks), sum(idrac) FROM (
+			SELECT bucket_ms / $2 * $2 AS bucket, samples AS ticks, idrac_ticks AS idrac
+			FROM sample_rollups WHERE server = $1 AND bucket_ms >= $3 AND bucket_ms < $4
+			UNION ALL
+			SELECT time_ms / $2 * $2, 1, CASE WHEN `+idracRan+` THEN 1 ELSE 0 END
+			FROM samples WHERE server = $1 AND time_ms < $4
+				AND time_ms >= (SELECT CASE WHEN until_ms > $3 THEN until_ms ELSE $3 END FROM rolled)
+		) AS parts
+		GROUP BY bucket ORDER BY bucket`, window.args(server, SummaryLength.Milliseconds()))
+}
+
+// controlBuckets runs a query for a server's ticks and reads its buckets.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - query: a query that selects a bucket's start, its ticks, and the ticks
+//     the iDRAC ran the fans for.
+//   - args: the query's arguments.
+//
+// Returns:
+//   - []ControlBucket: the buckets.
+//   - error: a failed query.
+func (s *Store) controlBuckets(ctx context.Context, query string, args []any) ([]ControlBucket, error) {
+	buckets := []ControlBucket{}
+
+	err := readRows(ctx, s.db, s.dialect.rebind(query), func(row *sql.Rows) error {
+		var (
+			bucket ControlBucket
+			timeMS int64
+		)
+
+		err := row.Scan(&timeMS, &bucket.Ticks, &bucket.IDRACTicks)
+		if err != nil {
+			return fmt.Errorf("bucket: %w", err)
+		}
+
+		bucket.Time = time.UnixMilli(timeMS)
+		buckets = append(buckets, bucket)
+
+		return nil
+	}, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: read fan control: %w", err)
+	}
+
+	return buckets, nil
 }
 
 // points runs a history query and reads its points.

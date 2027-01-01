@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/overrides"
 	"github.com/nicholas-fedor/gpsu/internal/store"
@@ -48,6 +49,33 @@ type Charts interface {
 	//   - charts.Result: the readings.
 	//   - error: a failed query.
 	Read(ctx context.Context, policy access.Policy, query charts.Query) (charts.Result, error)
+
+	// Control returns how much of each point's time the iDRAC ran a server's
+	// fans.
+	//
+	// Parameters:
+	//   - ctx: cancellation.
+	//   - policy: the caller's role's policy.
+	//   - server: the server's name.
+	//   - query: the range and points. Its series are ignored.
+	//
+	// Returns:
+	//   - []store.ControlBucket: the points, oldest first.
+	//   - error: a failed query.
+	Control(ctx context.Context, policy access.Policy, server string, query charts.Query) ([]store.ControlBucket, error)
+}
+
+// Configs looks up each server's controller configuration.
+type Configs interface {
+	// Config returns a server's configuration.
+	//
+	// Parameters:
+	//   - name: the server's name.
+	//
+	// Returns:
+	//   - control.Config: the configuration.
+	//   - bool: false for a server that isn't running.
+	Config(name string) (control.Config, bool)
 }
 
 // Events reads the audit log for a server's events.
@@ -71,6 +99,9 @@ type Deps struct {
 
 	// Charts reads series and readings.
 	Charts Charts
+
+	// Configs reads each server's handoff temperatures.
+	Configs Configs
 
 	// Events reads the audit log.
 	Events Events
@@ -117,8 +148,11 @@ const (
 	// pointsPerColumn is how many points a chart gets per column it spans.
 	pointsPerColumn = 25
 
-	// mostShadedStep is the longest point of a chart that shades load.
+	// mostShadedStep is the longest point that one reading can shade.
 	mostShadedStep = 10 * time.Minute
+
+	// halves splits a point's readings to find half of them.
+	halves = 2
 
 	// sparkWidth is a value widget's sparkline width.
 	sparkWidth = 240
@@ -234,9 +268,9 @@ func (b *Builder) Build(ctx context.Context, widget *dashboards.Widget) (overvie
 	case dashboards.WidgetChart, dashboards.WidgetValue:
 		return b.readings(ctx, widget, view)
 	case dashboards.WidgetControl, dashboards.WidgetServer:
-		control := b.deps.Frame.Control(widget.Server).View(widget.Server)
+		fans := b.deps.Frame.Control(widget.Server).View(widget.Server)
 
-		view.Control = &control
+		view.Control = &fans
 
 		view.Title = titleOr(widget.Title, widget.Server)
 		if widget.Type == dashboards.WidgetControl {
@@ -312,9 +346,9 @@ func (b *Builder) Due(widget *dashboards.Widget, drawn time.Time) bool {
 func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) chart.Chart {
 	drawn := chart.Chart{
 		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
-		Step: time.Duration(result.StepSeconds * float64(time.Second)), Width: columnWidth * float64(widget.Width),
+		Step: result.Step(), Width: columnWidth * float64(widget.Width),
 		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
-		Band: widget.Options.Band, Bare: false, ID: widget.ID, Spans: nil,
+		Band: widget.Options.Band, Bare: false, ID: widget.ID, Limits: nil, Spans: nil,
 	}
 
 	for i := range result.Lines {
@@ -401,6 +435,92 @@ func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]over
 	return events, nil
 }
 
+// idracSpans returns the spans that shade the time the iDRAC ran a server's
+// fans. Only a chart with the option on gets them. A point that covers up to 10
+// minutes is shaded for one such reading, so a short handoff shows. A longer
+// point is shaded when at least half of its readings are such.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//   - query: the chart's query.
+//   - step: the time each of its points covers.
+//
+// Returns:
+//   - []chart.Span: the spans, or nil when the chart gets none.
+//   - error: a failed query.
+func (b *Builder) idracSpans(
+	ctx context.Context, widget *dashboards.Widget, query charts.Query, step time.Duration,
+) ([]chart.Span, error) {
+	if !widget.Options.ShadeIDRAC || !b.policy.Can(access.ChartControl) {
+		return nil, nil
+	}
+
+	buckets, err := b.deps.Charts.Control(ctx, b.policy, widget.Server, query)
+	if err != nil {
+		return nil, fmt.Errorf("read fan control: %w", err)
+	}
+
+	marks := make([]chart.Mark, 0, len(buckets))
+
+	for _, bucket := range buckets {
+		mark := chart.Mark{Time: bucket.Time, Shade: ""}
+		if bucket.IDRACTicks > 0 && (step <= mostShadedStep || bucket.IDRACTicks*halves >= bucket.Ticks) {
+			mark.Shade = chart.ShadeIDRAC
+		}
+
+		marks = append(marks, mark)
+	}
+
+	return chart.SpansOf(marks, step), nil
+}
+
+// limitsOf returns the handoff temperatures a chart marks. Only a chart with
+// the option on gets them. Each one needs a line it limits. The control
+// temperature's limit also marks a chart of the CPUs, since they decide it.
+//
+// Parameters:
+//   - widget: the widget.
+//   - series: the chart's series.
+//
+// Returns:
+//   - []chart.Limit: the limits in the caller's unit, or nil when the chart
+//     gets none.
+func (b *Builder) limitsOf(widget *dashboards.Widget, series []charts.SeriesInfo) []chart.Limit {
+	if !widget.Options.HandoffLines {
+		return nil
+	}
+
+	config, ok := b.deps.Configs.Config(widget.Server)
+	if !ok {
+		return nil
+	}
+
+	unit, convert := b.preferences.Degrees()
+	limits := []chart.Limit{}
+
+	for _, limit := range []struct {
+		label   string
+		metrics []store.Metric
+		celsius float64
+	}{
+		{"Control limit", []store.Metric{
+			store.MetricControlTemperature, store.MetricCPUMax, store.MetricCPUAverage, store.MetricCPUTemperature,
+		}, config.Policy.HandoffControlTemp},
+		{"Inlet limit", []store.Metric{store.MetricInletTemperature}, config.Policy.HandoffInlet},
+		{"Exhaust limit", []store.Metric{store.MetricExhaustTemperature}, config.Policy.HandoffExhaust},
+	} {
+		shown := slices.ContainsFunc(series, func(info charts.SeriesInfo) bool {
+			return slices.Contains(limit.metrics, info.Metric)
+		})
+		if shown && limit.celsius > 0 {
+			limits = append(limits, chart.Limit{Label: limit.label, Unit: unit, Value: convert(limit.celsius)})
+		}
+	}
+
+	return limits
+}
+
 // loadSpans returns the spans that shade load anticipation expected over a
 // chart. A span is ramped where anticipation raised the fans. It is expected
 // where anticipation held back. Only a chart with the option on gets them. A
@@ -410,21 +530,21 @@ func (b *Builder) events(ctx context.Context, widget *dashboards.Widget) ([]over
 // Parameters:
 //   - ctx: the request's context.
 //   - widget: the widget.
-//   - result: the chart's readings. Its window and step are reused.
+//   - query: the chart's query.
+//   - step: the time each of its points covers.
 //
 // Returns:
 //   - []chart.Span: the spans, or nil when the chart gets none or its server
 //     never ran anticipation.
 //   - error: a failed query.
 func (b *Builder) loadSpans(
-	ctx context.Context, widget *dashboards.Widget, result *charts.Result,
+	ctx context.Context, widget *dashboards.Widget, query charts.Query, step time.Duration,
 ) ([]chart.Span, error) {
-	step := time.Duration(result.StepSeconds * float64(time.Second))
 	refs := []dashboards.SeriesRef{
 		{Metric: store.MetricAnticipationExpected, Key: ""}, {Metric: store.MetricAnticipation, Key: ""},
 	}
 
-	shaded := widget.Type == dashboards.WidgetChart && widget.Options.ShadeAnticipation && step <= mostShadedStep
+	shaded := widget.Options.ShadeAnticipation && step <= mostShadedStep
 
 	if !shaded || !charts.Allowed(b.policy, refs[0].Metric) || !charts.Allowed(b.policy, refs[1].Metric) {
 		return nil, nil
@@ -435,19 +555,14 @@ func (b *Builder) loadSpans(
 		return nil, err
 	}
 
-	ids := make([]int64, 0, len(infos))
-	for _, info := range infos {
-		ids = append(ids, info.ID)
-	}
+	query.IDs = idsOf(infos)
 
-	read, err := b.deps.Charts.Read(ctx, b.policy, charts.Query{
-		From: result.From, To: result.To, IDs: ids, Points: pointsPerColumn * widget.Width,
-	})
+	read, err := b.deps.Charts.Read(ctx, b.policy, query)
 	if err != nil {
 		return nil, fmt.Errorf("read anticipation: %w", err)
 	}
 
-	return spansOf(read.Lines, step), nil
+	return chart.SpansOf(loadMarks(read.Lines), step), nil
 }
 
 // place puts drawn readings in a widget. They go in as a value or a chart.
@@ -547,23 +662,24 @@ func (b *Builder) readings(
 		view.Notice = "Last " + describeRange(allowed)
 	}
 
-	ids := make([]int64, 0, len(infos))
-	for _, info := range infos {
-		ids = append(ids, info.ID)
+	query := charts.Query{
+		From: b.now.Add(-allowed), To: b.now, IDs: idsOf(infos), Points: pointsPerColumn * widget.Width,
 	}
 
-	result, err := b.deps.Charts.Read(ctx, b.policy, charts.Query{
-		From: b.now.Add(-allowed), To: b.now, IDs: ids, Points: pointsPerColumn * widget.Width,
-	})
+	result, err := b.deps.Charts.Read(ctx, b.policy, query)
 	if err != nil {
 		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
 	}
 
 	drawn := b.chartOf(&result, widget)
 
-	drawn.Spans, err = b.loadSpans(ctx, widget, &result)
-	if err != nil {
-		return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
+	if widget.Type == dashboards.WidgetChart {
+		drawn.Limits = b.limitsOf(widget, infos)
+
+		drawn.Spans, err = b.spansOf(ctx, widget, query, drawn.Step)
+		if err != nil {
+			return view, false, fmt.Errorf("read widget %s: %w", widget.ID, err)
+		}
 	}
 
 	return b.place(widget, view, drawn, metricStyles[refs[0].Metric].label, wanted), true, nil
@@ -608,6 +724,33 @@ func (b *Builder) resolve(
 	return found, nil
 }
 
+// spansOf returns the stretches of time a chart shades.
+//
+// Parameters:
+//   - ctx: the request's context.
+//   - widget: the widget.
+//   - query: the chart's query.
+//   - step: the time each of its points covers.
+//
+// Returns:
+//   - []chart.Span: the spans. Those of different shades may overlap.
+//   - error: a failed query.
+func (b *Builder) spansOf(
+	ctx context.Context, widget *dashboards.Widget, query charts.Query, step time.Duration,
+) ([]chart.Span, error) {
+	idrac, err := b.idracSpans(ctx, widget, query, step)
+	if err != nil {
+		return nil, err
+	}
+
+	load, err := b.loadSpans(ctx, widget, query, step)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(idrac, load...), nil
+}
+
 // unitOf returns how a unit shows for the caller and the conversion of its
 // values. Temperatures follow the caller's unit. Other units show as stored.
 //
@@ -645,17 +788,32 @@ func describeRange(length time.Duration) string {
 	}
 }
 
-// spansOf turns readings of anticipation into spans. A point with a ramp
+// idsOf returns the IDs of some series.
+//
+// Parameters:
+//   - infos: the series.
+//
+// Returns:
+//   - []int64: their IDs in the same order.
+func idsOf(infos []charts.SeriesInfo) []int64 {
+	ids := make([]int64, 0, len(infos))
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+
+	return ids
+}
+
+// loadMarks turns readings of anticipation into marks. A point with a ramp
 // applied is ramped. A point with a ramp expected but none applied is
-// expected. Neighboring points of one shade join.
+// expected. Any other point isn't shaded.
 //
 // Parameters:
 //   - lines: the expected ramp's readings and the applied ramp's readings.
-//   - step: the time each point covers.
 //
 // Returns:
-//   - []chart.Span: the spans, oldest first.
-func spansOf(lines []charts.Line, step time.Duration) []chart.Span {
+//   - []chart.Mark: a mark for each point, oldest first.
+func loadMarks(lines []charts.Line) []chart.Mark {
 	shades := map[time.Time]chart.Shade{}
 
 	for _, line := range lines {
@@ -665,26 +823,21 @@ func spansOf(lines []charts.Line, step time.Duration) []chart.Span {
 		}
 
 		for _, bucket := range line.Buckets {
-			if bucket.Max > 0 && shades[bucket.Time] != chart.ShadeRamped {
-				shades[bucket.Time] = shade
+			marked := shades[bucket.Time]
+			if bucket.Max > 0 && marked != chart.ShadeRamped {
+				marked = shade
 			}
+
+			shades[bucket.Time] = marked
 		}
 	}
 
-	spans := []chart.Span{}
-
+	marks := make([]chart.Mark, 0, len(shades))
 	for _, at := range slices.SortedFunc(maps.Keys(shades), time.Time.Compare) {
-		last := len(spans) - 1
-		if last >= 0 && spans[last].Shade == shades[at] && spans[last].To.Equal(at) {
-			spans[last].To = at.Add(step)
-
-			continue
-		}
-
-		spans = append(spans, chart.Span{From: at, To: at.Add(step), Shade: shades[at]})
+		marks = append(marks, chart.Mark{Time: at, Shade: shades[at]})
 	}
 
-	return spans
+	return marks
 }
 
 // styleOf returns how a series looks. It takes its metric's style. It is named

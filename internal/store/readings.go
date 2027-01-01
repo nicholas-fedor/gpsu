@@ -242,10 +242,7 @@ func (s *Store) GetSeries(ctx context.Context, id int64) (Series, error) {
 //   - []Bucket: the buckets.
 //   - error: a failed query.
 func (s *Store) buckets(ctx context.Context, query string, id int64, window Window, extra ...any) ([]Bucket, error) {
-	step := max(window.Step.Milliseconds(), 1)
-	args := append([]any{id, step, window.From.UnixMilli(), window.To.UnixMilli()}, extra...)
-
-	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(query), args...)
+	rows, err := s.db.QueryContext(ctx, s.dialect.rebind(query), window.args(id, extra...)...)
 	if err != nil {
 		return nil, fmt.Errorf("store: query readings: %w", err)
 	}
@@ -275,4 +272,20 @@ func (s *Store) buckets(ctx context.Context, query string, id int64, window Wind
 	}
 
 	return buckets, nil
+}
+
+// args returns the arguments of a query that groups rows into the window's
+// buckets.
+//
+// Parameters:
+//   - key: the series or server. It is $1.
+//   - extra: the arguments after the window's. They start at $5.
+//
+// Returns:
+//   - []any: the key, the step, the start, the end, and the extra arguments.
+//     Times are in milliseconds.
+func (w Window) args(key any, extra ...any) []any {
+	step := max(w.Step.Milliseconds(), 1)
+
+	return append([]any{key, step, w.From.UnixMilli(), w.To.UnixMilli()}, extra...)
 }

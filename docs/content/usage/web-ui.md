@@ -127,6 +127,31 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 
 Hover over a chart to see each series' value at that time.
 
+### Chart options
+
+A chart's widget editor has these options. The chart on a built-in dashboard with one server uses the first three.
+
+| Option | Draws |
+| --- | --- |
+| **Show handoff temperatures** | A dashed line at the [temperature limit](/configuration/limits/#at-a-temperature-limit) of each temperature on the chart |
+| **Shade time under iDRAC control** | Hatching over the time the iDRAC ran the fans |
+| **Shade anticipated load** | Hatching or dashed edges around [anticipated load](#anticipated-load) |
+| **Show the low to high band** | The lowest and highest reading around each line |
+
+#### Handoff temperatures
+
+- **Control limit** needs the control temperature or a CPU temperature on the chart. **Inlet limit** and **Exhaust limit** need their own temperature.
+- The lines show the server's current settings, not those in effect at the time. A limit that isn't set has no line.
+- The temperature axis grows to fit each line.
+- A stopped server's chart has no lines.
+
+#### Time under iDRAC control
+
+- A server in passive mode is shaded all the time, because the iDRAC always runs its fans.
+- A point that covers up to 10 minutes is shaded if the iDRAC ran the fans for any reading in it. A longer point is shaded only if it ran them for at least half. A short handoff therefore doesn't show on the 7-day range.
+- Time isn't shaded while gpsu's commands to take the fans back fail, because the fans may no longer be on iDRAC auto.
+- Only roles that may see who controls the fans get the shading.
+
 ### Anticipated load
 
 A chart can shade the load that [anticipation](/configuration/servers/#anticipation) expects. Each shade tells you whether anticipation raised the fans for that load.
@@ -136,8 +161,7 @@ A chart can shade the load that [anticipation](/configuration/servers/#anticipat
 | **Ramped ahead of load** | Anticipation raised the fans for this load. |
 | **Expected load, not ramped** | Anticipation expected this load but left the fans alone. A `record` trial does that for every load. An `alternate` trial does it for every other load. |
 
-- A server's history chart shades anticipated load. So does the chart on a built-in dashboard with one server.
-- On your own dashboards, turn on **Shade anticipated load** in a chart's widget editor.
+- A server's history chart always shades anticipated load.
 - A chart whose points each cover more than 10 minutes shades nothing. The 7-day range is one.
 - A ramp that stops because the load didn't come leaves a short shade up to the moment it stopped.
 

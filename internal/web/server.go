@@ -28,6 +28,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/web/browser"
 	"github.com/nicholas-fedor/gpsu/internal/web/live"
 	"github.com/nicholas-fedor/gpsu/internal/web/pages"
+	"github.com/nicholas-fedor/gpsu/internal/web/pages/widgets"
 	"github.com/nicholas-fedor/gpsu/internal/web/rest"
 	"github.com/nicholas-fedor/gpsu/internal/web/ui/layout"
 )
@@ -63,6 +64,12 @@ type Curves interface {
 type Defaults interface {
 	rest.Defaults
 	pages.Defaults
+}
+
+// Charts reads the chartable series for the API and the pages.
+type Charts interface {
+	rest.Charts
+	widgets.Charts
 }
 
 // Dashboards keeps the dashboards and how the site offers them for the API
@@ -132,7 +139,7 @@ type Deps struct {
 	Factors Factors
 
 	// Charts serves chartable series and their readings.
-	Charts rest.Charts
+	Charts Charts
 
 	// Dashboards keeps the dashboards users build.
 	Dashboards Dashboards

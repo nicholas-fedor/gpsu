@@ -121,7 +121,7 @@ func TestOverrideChoicesFail(t *testing.T) {
 
 	New(Deps{
 		Frame: page.Frame, Overrides: overrides, Defaults: choices, Curves: nil, Live: page.Hub, Configs: page.Configs,
-		Widgets: widgets.Deps{Frame: page.Frame, Charts: nil, Events: nil},
+		Widgets: widgets.Deps{Frame: page.Frame, Charts: nil, Configs: page.Configs, Events: nil},
 	}).Register(page.Router())
 
 	for _, target := range []string{"/servers/r730xd", "/servers/r730xd/override?kind=auto&duration=1h0m0s"} {
