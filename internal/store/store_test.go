@@ -273,10 +273,9 @@ func TestSnapshotBeforeUpgrade(t *testing.T) {
 
 // TestUpgradeCountsIDRACTicks covers summaries written before they counted the
 // iDRAC's time. One whose samples are all kept is counted from them. Passive
-// mode then counts as the iDRAC's. A failed try to take the fans back doesn't.
-// That holds for a server's first summary, whose bucket starts before its first
-// sample. One that lost samples counts every sample outside manual mode. So
-// does one of a server without samples.
+// mode then counts as the iDRAC's. That holds for a server's first summary,
+// whose bucket starts before its first sample. One that lost samples counts
+// every sample outside manual mode. So does one of a server without samples.
 func TestUpgradeCountsIDRACTicks(t *testing.T) {
 	t.Parallel()
 
@@ -292,17 +291,23 @@ func TestUpgradeCountsIDRACTicks(t *testing.T) {
 			old, err := openMigrating(t.Context(), driver, source, nil, older)
 			require.NoError(t, err)
 
-			passive := manualSample(11 * minute)
-			passive.Passive = true
-
-			takeover := manualSample(14 * minute)
-			takeover.Mode, takeover.SendErr, takeover.Sent = control.ModeAuto, errSend, false
-
-			insert(t, old,
-				rowOf("r730xd", manualSample(6*minute)), rowOf("r730xd", passive), rowOf("r730xd", failedSample(12*minute)),
-				rowOf("r730xd", manualSample(13*minute)), rowOf("r730xd", takeover),
-				rowOf("t640", passive),
-			)
+			for _, sample := range []struct {
+				server  string
+				mode    control.Mode
+				timeMS  int64
+				passive bool
+			}{
+				{server: "r730xd", mode: control.ModeManual, timeMS: 6 * minute, passive: false},
+				{server: "r730xd", mode: control.ModeManual, timeMS: 11 * minute, passive: true},
+				{server: "r730xd", mode: control.ModeAuto, timeMS: 12 * minute, passive: false},
+				{server: "r730xd", mode: control.ModeManual, timeMS: 13 * minute, passive: false},
+				{server: "t640", mode: control.ModeManual, timeMS: 11 * minute, passive: true},
+			} {
+				_, err = old.db.ExecContext(t.Context(), `INSERT INTO samples
+					(server, time_ms, mode, reason, read_ok, send_ok, sent, passive)
+					VALUES ($1, $2, $3, '', $4, $4, $4, $5)`, sample.server, sample.timeMS, sample.mode, true, sample.passive)
+				require.NoError(t, err)
+			}
 
 			for _, rollup := range []struct {
 				server          string
@@ -310,7 +315,7 @@ func TestUpgradeCountsIDRACTicks(t *testing.T) {
 				samples, manual int
 			}{
 				{server: "r730xd", bucketMS: 5 * minute, samples: 9, manual: 7},
-				{server: "r730xd", bucketMS: 10 * minute, samples: 4, manual: 2},
+				{server: "r730xd", bucketMS: 10 * minute, samples: 3, manual: 2},
 				{server: "r720", bucketMS: 10 * minute, samples: 4, manual: 1},
 				{server: "t640", bucketMS: 10 * minute, samples: 1, manual: 1},
 			} {
@@ -329,7 +334,7 @@ func TestUpgradeCountsIDRACTicks(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, []ControlBucket{
 				{Time: time.UnixMilli(5 * minute), Ticks: 9, IDRACTicks: 2},
-				{Time: time.UnixMilli(10 * minute), Ticks: 4, IDRACTicks: 2},
+				{Time: time.UnixMilli(10 * minute), Ticks: 3, IDRACTicks: 2},
 			}, counted)
 
 			counted, err = upgraded.RollupControl(t.Context(), "r720", window)

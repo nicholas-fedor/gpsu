@@ -147,10 +147,13 @@ A chart's widget editor has these options. The chart on a built-in dashboard wit
 
 #### Time under iDRAC control
 
-- A server in passive mode is shaded all the time, because the iDRAC always runs its fans.
+- A server in passive mode is generally shaded all the time, because the iDRAC always runs its fans.
 - A point that covers up to 10 minutes is shaded if the iDRAC ran the fans for any reading in it. A longer point is shaded only if it ran them for at least half. A short handoff therefore doesn't show on the 7-day range.
 - Time isn't shaded while gpsu's commands to take the fans back fail, because the fans may no longer be on iDRAC auto.
 - Only roles that may see who controls the fans get the shading.
+
+> [!WARNING]
+> History from before the update that added this shading is less exact. Time in passive mode can be missing where only five-minute summaries were left. Time when gpsu's commands to take the fans back failed can be shaded.
 
 ### Anticipated load
 

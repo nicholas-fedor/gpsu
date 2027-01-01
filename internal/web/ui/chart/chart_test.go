@@ -5,6 +5,7 @@ package chart
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -262,4 +263,32 @@ func TestLimits(t *testing.T) {
 
 	chart.Bare = true
 	assert.Empty(t, chart.layout().limits)
+}
+
+// TestCrowdedNames covers a small chart with more names than its height holds.
+// It is drawn taller. Every name then lies inside it, at least 12 units from
+// the next one. The plot and the time labels keep their distance from its
+// bottom. A chart with room for its names keeps its height.
+func TestCrowdedNames(t *testing.T) {
+	t.Parallel()
+
+	chart := testChart()
+	chart.Height = 140
+	assert.InDelta(t, 140, chart.layout().height, 1e-9)
+
+	line := chart.Lines[0]
+	chart.Lines = slices.Repeat([]Line{line}, 8)
+	chart.Limits = slices.Repeat([]Limit{{Label: "Inlet limit", Unit: line.Unit, Value: 35}}, 3)
+
+	p := chart.layout()
+	assert.Greater(t, p.height, 140.0)
+	require.Len(t, p.ends, 11)
+	assert.GreaterOrEqual(t, p.ends[0].label.y, float64(endAscent)-1e-9)
+	assert.LessOrEqual(t, p.ends[10].label.y, p.bottom+labelBaseline)
+	assert.InDelta(t, marginBottom, p.height-p.bottom, 1e-9)
+	assert.InDelta(t, timeBaseline, p.height-p.times[0].y, 1e-9)
+
+	for i := 1; i < len(p.ends); i++ {
+		assert.GreaterOrEqual(t, p.ends[i].label.y-p.ends[i-1].label.y, float64(endSpacing)-1e-9)
+	}
 }

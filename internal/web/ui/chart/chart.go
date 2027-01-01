@@ -42,7 +42,8 @@ type Chart struct {
 	// Width is the chart's width in SVG units.
 	Width float64
 
-	// Height is the chart's height in SVG units.
+	// Height is the chart's height in SVG units. A chart with more names than
+	// fit beside it is drawn taller.
 	Height float64
 
 	// Clock12 labels times on a 12-hour clock.
@@ -284,6 +285,9 @@ const (
 	// endSpacing is the least distance between two lines' names.
 	endSpacing = 12
 
+	// endAscent is the room the top name needs above its baseline.
+	endAscent = 9
+
 	// timeBaseline is the time labels' distance from the bottom.
 	timeBaseline = 6
 )
@@ -481,6 +485,22 @@ func (c *Chart) formatTime(at time.Time, span time.Duration) string {
 	}
 }
 
+// fullHeight returns the height a chart is drawn at. It leaves room for the
+// name of every line and limit, from the top name down to the one at the plot's
+// bottom. A sparkline has no names.
+//
+// Returns:
+//   - float64: the chart's own height, or more when its names need it.
+func (c *Chart) fullHeight() float64 {
+	if c.Bare {
+		return c.Height
+	}
+
+	between := endSpacing * float64(len(c.Lines)+len(c.Limits)-1)
+
+	return max(c.Height, endAscent+between+marginBottom-labelBaseline)
+}
+
 // layout computes a chart's geometry.
 //
 // Returns:
@@ -490,13 +510,14 @@ func (c *Chart) layout() plot {
 	geometry := plot{
 		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), limits: nil,
 		spans: nil, times: nil, hovers: nil, grid: nil,
-		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
-		width: c.Width, height: c.Height, legend: legend{id: "", rows: nil, width: 0, height: 0}, ends: nil,
+		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: 0,
+		width: c.Width, height: c.fullHeight(), legend: legend{id: "", rows: nil, width: 0, height: 0}, ends: nil,
 	}
 
 	if c.Bare {
-		geometry.left, geometry.right, geometry.top, geometry.bottom = 1, c.Width-1, 1, c.Height-1
+		geometry.left, geometry.right, geometry.top, geometry.bottom = 1, c.Width-1, 1, geometry.height-1
 	} else {
+		geometry.bottom = geometry.height - marginBottom
 		geometry.right = c.Width - marginEnds - marginAxis*float64(max(len(units)-1, 0))
 	}
 
@@ -655,7 +676,9 @@ func (c *Chart) timeLabels(geometry *plot) []label {
 	for i := range timeLabels + 1 {
 		at := c.From.Add(span * time.Duration(i) / timeLabels)
 
-		labels = append(labels, label{text: c.formatTime(at, span), x: geometry.x(c, at), y: c.Height - timeBaseline})
+		labels = append(labels, label{
+			text: c.formatTime(at, span), x: geometry.x(c, at), y: geometry.height - timeBaseline,
+		})
 	}
 
 	return labels

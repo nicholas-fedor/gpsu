@@ -21,10 +21,8 @@ const maintainTimeout = time.Minute
 // idracRan is true for a sample taken while the iDRAC ran the fans. In passive
 // mode it always does. The mode is then only what gpsu would have done. An
 // unknown mode doesn't count, since nobody is known to run the fans. Neither
-// does a command that failed after a good read. It may have taken the fans from
-// the iDRAC. After a failed read, gpsu only asks for iDRAC auto. A failure then
-// leaves the iDRAC its fans.
-const idracRan = "passive OR (mode = '" + string(control.ModeAuto) + "' AND (send_ok OR NOT read_ok))"
+// does a sample taken while a failed command may have changed them.
+const idracRan = "passive OR (mode = '" + string(control.ModeAuto) + "' AND NOT unsettled)"
 
 // Maintenance statements. Each one covers one server or one series, which is
 // $1. Both databases then seek the primary key straight to the rows that are
