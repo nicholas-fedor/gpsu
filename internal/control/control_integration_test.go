@@ -23,6 +23,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/dell"
 	"github.com/nicholas-fedor/gpsu/internal/forecast"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
+	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/fakebmc"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
@@ -43,6 +44,17 @@ type session struct {
 
 	// contended reports every reservation of the SDR repository as canceled.
 	contended bool
+
+	// powerless leaves each request for a power reading without an answer until its
+	// context ends, or for 6 s.
+	powerless bool
+
+	// coolingless leaves each request about the PCIe cooling response without an answer
+	// in the same way.
+	coolingless bool
+
+	// coolings is how many requests about the PCIe cooling response were sent.
+	coolings int
 
 	// delay is how long each request takes.
 	delay time.Duration
@@ -78,6 +90,13 @@ func (s *session) Close(ctx context.Context) error {
 //   - ipmi.Response: the response.
 //   - error: the fake BMC's error.
 func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, error) {
+	power := req.NetFn == ipmi.NetFnGroupExtension && req.Command == dcmi.CmdGetPowerReading
+	cooling := req.NetFn == ipmi.NetFnOEM && req.Command == dell.CmdPCIeCooling
+
+	if cooling {
+		s.coolings++
+	}
+
 	if s.refuse && req.NetFn == ipmi.NetFnOEM {
 		return ipmi.Response{Code: ipmi.CompletionInvalidCommand, GUID: s.guid}, nil
 	}
@@ -89,6 +108,15 @@ func (s *session) Send(ctx context.Context, req ipmi.Request) (ipmi.Response, er
 	if s.delay > 0 {
 		select {
 		case <-time.After(s.delay):
+		case <-ctx.Done():
+			return ipmi.Response{GUID: s.guid}, ctx.Err()
+		}
+	}
+
+	if (s.powerless && power) || (s.coolingless && cooling) {
+		select {
+		case <-time.After(6 * time.Second):
+			return ipmi.Response{GUID: s.guid}, fakebmc.ErrDropped
 		case <-ctx.Done():
 			return ipmi.Response{GUID: s.guid}, ctx.Err()
 		}
@@ -487,6 +515,61 @@ func TestReadFailureContended(t *testing.T) {
 		require.NoError(t, sample.SendErr)
 		assert.Equal(t, 8*time.Second, sample.ReadDuration)
 		assert.False(t, link.Fans().Manual)
+	})
+}
+
+// TestReadPowerRetried covers a BMC that leaves the first power reading without an
+// answer. The tick still sends its speed. The power joins the next tick's readings.
+func TestReadPowerRetried(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+		link.powerless = true
+
+		sample := controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		assert.Nil(t, sample.Power)
+		assert.True(t, link.Fans().Manual)
+
+		link.powerless = false
+
+		sample = controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		require.NotNil(t, sample.Power)
+		assert.Equal(t, uint16(112), sample.Power.Current)
+	})
+}
+
+// TestReadPowerOverdue covers a failed handoff while the BMC leaves power readings
+// without an answer. Finding the sensors takes part of the 8 s a read may take. The
+// power reading gets only the rest. The speed that settles the handoff follows.
+func TestReadPowerOverdue(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newController(t, fakebmc.Config{}, false)
+
+		controller.Tick(t.Context())
+		require.True(t, link.Fans().Manual)
+
+		link.Drop(1 << 20)
+
+		sample := controller.Tick(t.Context())
+		require.Error(t, sample.SendErr)
+		require.True(t, sample.Unsettled)
+
+		link.Drop(0)
+
+		link.powerless, link.delay = true, 100*time.Millisecond
+
+		sample = controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		require.NoError(t, sample.SendErr)
+		assert.Equal(t, 8*time.Second, sample.ReadDuration)
+		assert.True(t, sample.Sent)
+		assert.False(t, sample.Unsettled)
 	})
 }
 
@@ -1550,4 +1633,36 @@ func TestPCIeCooling(t *testing.T) {
 	defer logged.mu.Unlock()
 
 	assert.Equal(t, 1, logged.count, "only the first refusal is logged")
+}
+
+// TestPCIeCoolingAfterSpeed covers a BMC that leaves requests about the PCIe cooling
+// response without an answer. After a failed fan command, the tick sends none of them.
+// The next fan command goes out before them.
+func TestPCIeCoolingAfterSpeed(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		controller, link, _ := newCooling(t, fakebmc.Config{}, control.PCIeDisabled, false)
+
+		link.silent, link.coolingless = true, true
+
+		sample := controller.Tick(t.Context())
+		require.NoError(t, sample.ReadErr)
+		require.True(t, sample.Unsettled)
+		assert.Zero(t, link.coolings)
+
+		link.silent = false
+
+		start := time.Now()
+
+		var waited []time.Duration
+
+		link.answered = func() { waited = append(waited, time.Since(start)) }
+
+		sample = controller.Tick(t.Context())
+		require.NoError(t, sample.SendErr)
+		assert.Equal(t, []time.Duration{0, 0}, waited)
+		assert.Equal(t, 1, link.coolings)
+		assert.Equal(t, 6*time.Second, time.Since(start))
+	})
 }

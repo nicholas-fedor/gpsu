@@ -201,6 +201,9 @@ type Controller struct {
 	// sensors are the discovered sensors, or nil until discovery succeeds.
 	sensors *discovery
 
+	// power reads the system power.
+	power powerMeter
+
 	// override is the active override, or nil.
 	override atomic.Pointer[Override]
 
@@ -289,9 +292,10 @@ const (
 	// releaseTimeout bounds a handoff and closing the session after it.
 	releaseTimeout = 10 * time.Second
 
-	// overdueTimeout bounds finding the sensors while the last handoff failed.
-	// A request it cuts off takes up to another second, because the session
-	// then closes. The next try of the handoff therefore starts within about 9 s.
+	// overdueTimeout bounds a read while the last handoff failed. That includes
+	// finding the sensors. A request it cuts off takes up to another second,
+	// because the session then closes. The next try of the handoff therefore
+	// starts within about 9 s.
 	// An R730xd's iDRAC needs about 5 s at most unless another client reads its
 	// sensor list at the same time.
 	overdueTimeout = 8 * time.Second
@@ -337,6 +341,7 @@ func New(cfg *Config, session Session, log Logger, recorder Recorder) (*Controll
 		trials:   trials{},
 		gap:      cpuGap{},
 		sensors:  nil,
+		power:    powerMeter{askAt: time.Time{}, wait: 0},
 		released: nil,
 		cfg:      *cfg,
 	}, nil
@@ -614,8 +619,6 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
-		c.syncPCIeCooling(ctx)
-
 		policy := c.policy()
 
 		decision, holds := c.gap.apply(&policy, sample.Readings, sample.Time, policy.Decide(sample.Readings))
@@ -635,6 +638,13 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	}
 
 	c.act(ctx, &sample)
+
+	// The fans come first, because an iDRAC that ignores these requests takes
+	// several seconds over each. One that ignored the fan command gets its next
+	// try sooner without them.
+	if sample.ReadErr == nil && (sample.SendErr == nil || dell.Rejected(sample.SendErr)) {
+		c.syncPCIeCooling(ctx)
+	}
 
 	sample.Mode, sample.Percent = c.governor.Mode(), c.governor.Percent()
 	sample.Unsettled = c.governor.Unsettled()
@@ -825,9 +835,9 @@ func (c *Controller) policy() Policy {
 	return policy
 }
 
-// read discovers the sensors when needed and reads them into the sample.
-// After a failure, the next tick discovers the sensors again. That takes at most
-// 9 s while the handoff for the failure hasn't worked, so the next try isn't
+// read discovers the sensors when needed and reads them and the power into the
+// sample. After a failure, the next tick discovers the sensors again. A read
+// takes at most 9 s while the last handoff hasn't worked, so the next try isn't
 // held up.
 //
 // Parameters:
@@ -837,17 +847,15 @@ func (c *Controller) policy() Policy {
 // Returns:
 //   - error: a discovery or read failure.
 func (c *Controller) read(ctx context.Context, sample *Sample) error {
+	if c.governor.Unsettled() {
+		limited, cancel := context.WithTimeout(ctx, overdueTimeout)
+		defer cancel()
+
+		ctx = limited
+	}
+
 	if c.sensors == nil {
-		limited := ctx
-
-		if c.governor.Unsettled() {
-			var cancel context.CancelFunc
-
-			limited, cancel = context.WithTimeout(ctx, overdueTimeout)
-			defer cancel()
-		}
-
-		sensors, err := discover(limited, c.session, c.cfg.Sensors)
+		sensors, err := discover(ctx, c.session, c.cfg.Sensors)
 		if err != nil {
 			return err
 		}
@@ -861,6 +869,8 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 
 		return err
 	}
+
+	sample.Power = c.power.read(ctx, c.session)
 
 	return nil
 }
