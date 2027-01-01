@@ -26,7 +26,7 @@ func testCurve() Curve {
 	}
 }
 
-// TestCurveExtent covers the temperatures a curve shows. The hand-off and
+// TestCurveExtent covers the temperatures a curve shows. The handoff and
 // the operating point widen the range. An empty curve gets a default range.
 func TestCurveExtent(t *testing.T) {
 	t.Parallel()
@@ -35,7 +35,7 @@ func TestCurveExtent(t *testing.T) {
 
 	low, high := curve.extent()
 	assert.InDelta(t, 40, low, 0)
-	assert.InDelta(t, 75, high, 0, "the hand-off widens the range")
+	assert.InDelta(t, 75, high, 0, "the handoff widens the range")
 
 	curve.Now = &CurvePoint{Temp: 30, Percent: 10}
 	low, _ = curve.extent()
@@ -48,7 +48,7 @@ func TestCurveExtent(t *testing.T) {
 
 // TestCurveLayout covers a curve's geometry. One line runs through its
 // points from left to right. Faster speeds sit higher up. The speed axis
-// spans 0 to 100%. The floor band, the hand-off line, and the operating
+// spans 0 to 100%. The floor band, the handoff line, and the operating
 // point each get a place.
 func TestCurveLayout(t *testing.T) {
 	t.Parallel()
@@ -86,7 +86,7 @@ func TestCurveLayout(t *testing.T) {
 }
 
 // TestCurveSVG covers the drawn curve with its title and line. It checks the
-// hand-off line and the operating point. It uses no inline styles.
+// handoff line and the operating point. It uses no inline styles.
 func TestCurveSVG(t *testing.T) {
 	t.Parallel()
 
@@ -99,14 +99,14 @@ func TestCurveSVG(t *testing.T) {
 	assert.Equal(t, 3, strings.Count(svg, `stroke-width="1.25" class="fill-surface stroke-accent"`), "a square marks each point")
 	assert.NotContains(t, svg, "style=", "no inline styles under the content security policy")
 
-	assert.NotContains(t, svg, `stroke-dasharray="2 3"`, "the configured curve runs, so none is drawn beneath")
+	assert.NotContains(t, svg, `stroke-dasharray="2 3"`, "the template curve runs, so none is drawn beneath")
 
 	bare := uitest.Render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
 	assert.NotContains(t, bare, "stroke-critical")
 	assert.NotContains(t, bare, "now ")
 }
 
-// TestCurveSVGConfigured covers a revision that runs. The configured curve
+// TestCurveSVGConfigured covers a revision that runs. The template curve
 // is drawn dashed beneath it. The temperature axis covers both.
 func TestCurveSVGConfigured(t *testing.T) {
 	t.Parallel()

@@ -1,11 +1,13 @@
 ---
 title: "gpsu curve rollback"
 linkTitle: "rollback"
-description: "Run an earlier revision of a server's curve or its configured curve"
+description: "Run an earlier revision of a server's curve or its template curve"
 type: docs
 ---
 
-Run an earlier revision of a server's curve or its configured curve
+Run an earlier revision of a server's curve or its template curve
+
+Run an earlier revision of a server's curve. Give "configured" in place of a revision to run the template curve.
 
 ## Usage
 

@@ -131,13 +131,13 @@ type Curves interface {
 	//   - error: [revisions.ErrForbidden], or a failed statement.
 	Pin(ctx context.Context, actor revisions.Actor, server string) error
 
-	// Rollback runs an earlier revision or the configured curve.
+	// Rollback runs an earlier revision or the template curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
 	//   - actor: the admin.
 	//   - server: the server's name.
-	//   - revisionID: the revision, or 0 for the configured curve.
+	//   - revisionID: the revision, or 0 for the template curve.
 	//
 	// Returns:
 	//   - error: [revisions.ErrForbidden], [revisions.ErrNotFound],
@@ -245,7 +245,7 @@ const (
 	// historyColumns is how many of twelve columns the history spans.
 	historyColumns = 8
 
-	// gaugeHeadroom is how far past a hand-off limit a gauge's track runs.
+	// gaugeHeadroom is how far past a handoff limit a gauge's track runs.
 	gaugeHeadroom = 1.15
 
 	// gaugeFull is a full gauge.
@@ -685,12 +685,12 @@ func summaryOf(config *control.Config, degrees string, convert func(float64) flo
 		frame.Temperature(config.Policy.HandoffControlTemp, degrees, convert))
 }
 
-// gaugeOf places a reading against its hand-off limit. The track runs a little
+// gaugeOf places a reading against its handoff limit. The track runs a little
 // past the limit.
 //
 // Parameters:
 //   - value: the reading.
-//   - limit: the hand-off limit.
+//   - limit: the handoff limit.
 //
 // Returns:
 //   - *ui.Gauge: the gauge, or nil without a limit.

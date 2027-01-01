@@ -247,7 +247,7 @@ func (s *Page) previewOf(c fiber.Ctx, view *frame.Page, current *draft) (serverU
 	}
 
 	if running.State.Learning && !running.State.Pinned {
-		preview.Note = "Learning is on and may adjust this curve."
+		preview.Note = "Learning is enabled and may adjust this curve."
 	}
 
 	return preview, read, nil

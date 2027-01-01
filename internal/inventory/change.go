@@ -86,7 +86,8 @@ func (s *Service) Create(ctx context.Context, actor Actor, change *Change) (Serv
 
 // Delete stops a server's controller and removes the server. The controller
 // hands the fans back first. The server is removed even when that fails.
-// Its readings and curves stay until they age out.
+// Its readings stay until they age out. Its curve revisions stay in the
+// database.
 //
 // Parameters:
 //   - ctx: cancellation.

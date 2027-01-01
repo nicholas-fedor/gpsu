@@ -7,22 +7,19 @@ type: docs
 
 Control the fans of every server until stopped
 
-Control the fans of every server in gpsu's database. Serve Prometheus
-metrics at /metrics, liveness at /healthz, and readiness at /readyz.
+Control the fans of every server in gpsu's database.
 
-Each server's controller reads its temperatures every interval and picks a
-fan speed from its policy. It sets that speed within the configured hard
-limits. When it cannot read the sensors, it hands fan control back to the
-iDRAC. A temperature past a limit runs the fans at their maximum. On SIGINT
-or SIGTERM, every server is handed back to the iDRAC before gpsu exits.
+gpsu serves Prometheus metrics at /metrics. /healthz reports liveness. /readyz reports readiness.
 
-Each startup setting comes from its flag, then its GPSU_ environment
-variable, then its default. Every other setting lives in gpsu's database.
-Admins change it in the web UI, the API, or the command line.
+Fan control reads each server's temperatures every interval and picks a fan speed from the server's policy. It sets that speed within the server's hard limits.
 
-With --passive or a server set to passive, gpsu decides and records fan
-speeds without sending any fan command. It can then run beside another fan
-controller for comparison.
+When gpsu cannot read the sensors, it hands off the fans to the iDRAC. A temperature past a limit runs the fans at their maximum. On SIGINT or SIGTERM, gpsu hands off every server's fans to the iDRAC before it exits.
+
+Each startup setting comes from its flag. Without the flag, it comes from its GPSU_ environment variable. Without either, it has its default.
+
+Every other setting lives in gpsu's database. Admins change it in the web UI or through the API. The command line can change it too.
+
+With --passive or a server set to passive, gpsu decides and records fan speeds without sending any fan command. It can then run beside another fan controller for comparison.
 
 ## Usage
 

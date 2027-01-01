@@ -103,7 +103,7 @@ func TestResolve(t *testing.T) {
 	operator := resolve(auth.RoleOperator, Override{
 		Grants: map[Capability]bool{HandToIDRAC: false}, LongestRange: "", TokenAccess: TokenRole,
 	})
-	assert.True(t, operator.Can(HandToIDRAC), "the hand-off comes with the role")
+	assert.True(t, operator.Can(HandToIDRAC), "the handoff comes with the role")
 	assert.Equal(t, TokenRole, operator.TokenAccess)
 
 	admin := resolve(auth.RoleAdmin, Override{
@@ -154,7 +154,7 @@ func TestAllows(t *testing.T) {
 }
 
 // TestConfigurable covers what an admin may change. Every viewer
-// capability may change. An operator's hand-off comes with the role. Admins
+// capability may change. An operator's handoff comes with the role. Admins
 // always have everything.
 func TestConfigurable(t *testing.T) {
 	t.Parallel()

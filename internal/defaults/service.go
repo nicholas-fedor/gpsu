@@ -241,7 +241,7 @@ func (s *Service) load(ctx context.Context) (*Defaults, error) {
 // Returns:
 //   - string: the description.
 func (d *Defaults) describe() string {
-	return fmt.Sprintf("override presets %s, starting at %s, longest %s, hand all %s. Token lifetimes %s, "+
+	return fmt.Sprintf("override presets %s, starting at %s, longest %s, hand off all %s. Token lifetimes %s, "+
 		"starting at %s, warning %s before the end.", labels(d.Overrides.Presets), Label(d.Overrides.Start),
 		Label(d.Overrides.Longest), Label(d.Overrides.HandAll), labels(d.Tokens.Lifetimes), Label(d.Tokens.Start),
 		Label(d.Tokens.Warning))
@@ -291,7 +291,8 @@ func (o *Overrides) validate(choices Choices) error {
 	case !slices.Contains(o.Presets, o.Start):
 		return refusal.Newf(ErrInvalid, "an override form must start on an offered preset")
 	case !slices.Contains(choices.Presets, o.HandAll) || o.HandAll > o.Longest:
-		return refusal.Newf(ErrInvalid, "handing all to the iDRAC may last up to %s", Label(o.Longest))
+		return refusal.Newf(ErrInvalid, "the hand off all duration must be one of %s, and no longer than %s",
+			labels(choices.Presets), Label(o.Longest))
 	default:
 		return nil
 	}

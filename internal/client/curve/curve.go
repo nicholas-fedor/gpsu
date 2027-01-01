@@ -54,13 +54,13 @@ type Curves interface {
 	//   - error: a change gpsu refuses.
 	Pin(ctx context.Context, cfg client.Config, server string) error
 
-	// Rollback runs an earlier revision or the configured curve.
+	// Rollback runs an earlier revision or the template curve.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
 	//   - cfg: the gpsu server and the token.
 	//   - server: the server's name.
-	//   - revision: the revision, or 0 for the configured curve.
+	//   - revision: the revision, or 0 for the template curve.
 	//
 	// Returns:
 	//   - error: a change gpsu refuses.
@@ -207,13 +207,13 @@ func (s *Service) Pin(ctx context.Context, cfg client.Config, server string) err
 	return nil
 }
 
-// Rollback runs an earlier revision or the configured curve.
+// Rollback runs an earlier revision or the template curve.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - cfg: the gpsu server and the token.
 //   - server: the server's name.
-//   - revision: the revision, or 0 for the configured curve.
+//   - revision: the revision, or 0 for the template curve.
 //
 // Returns:
 //   - error: a change gpsu refuses.

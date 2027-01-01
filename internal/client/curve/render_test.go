@@ -30,7 +30,7 @@ func (failing) Write([]byte) (int, error) {
 }
 
 // TestWriteCurve covers the curve a server runs. A line says which it is.
-// It also says whether the curve is pinned and whether learning is on. Each
+// It also says whether the curve is pinned and whether learning is enabled. Each
 // point is a row.
 func TestWriteCurve(t *testing.T) {
 	t.Parallel()
@@ -40,12 +40,12 @@ func TestWriteCurve(t *testing.T) {
 	require.NoError(t, WriteCurve(&out, "r730xd", &rest.CurveView{
 		State: rest.CurveState{RevisionID: 3, Pinned: true, Learning: true}, Active: quiet,
 	}))
-	assert.Equal(t, "r730xd runs revision 3. It is pinned. Learning is on.\n\nTEMP   PERCENT\n45 °C  10%\n72 °C  50%\n",
+	assert.Equal(t, "r730xd runs revision 3. It is pinned. Learning is enabled.\n\nTEMP   PERCENT\n45 °C  10%\n72 °C  50%\n",
 		out.String())
 
 	out.Reset()
 	require.NoError(t, WriteCurve(&out, "r730xd", &rest.CurveView{Active: quiet}))
-	assert.True(t, strings.HasPrefix(out.String(), "r730xd runs its configured curve.\n"))
+	assert.True(t, strings.HasPrefix(out.String(), "r730xd runs its template curve.\n"))
 }
 
 // TestWriteHistory covers a server's revisions. The one it runs is marked.
@@ -70,7 +70,7 @@ func TestWriteHistory(t *testing.T) {
 
 	out.Reset()
 	require.NoError(t, WriteHistory(&out, "r730xd", &rest.CurveView{}))
-	assert.Equal(t, "r730xd has no revisions. It runs its configured curve.\n", out.String())
+	assert.Equal(t, "r730xd has no revisions. It runs its template curve.\n", out.String())
 }
 
 // TestWriteYAML covers exporting a curve. The import reads it back whole.
@@ -103,12 +103,12 @@ func TestWriteChanges(t *testing.T) {
 	require.NoError(t, WriteLearning(&out, "r730xd"))
 	require.NoError(t, WriteUnlearned(&out, "r730xd"))
 	assert.Equal(t, "Saved revision 4. r730xd runs it.\n"+
-		"r730xd runs its configured curve again.\n"+
+		"r730xd runs its template curve again.\n"+
 		"r730xd runs revision 3 again.\n"+
-		"r730xd's curve is pinned. Learning leaves it alone.\n"+
+		"r730xd's curve is pinned. Learning can't change it.\n"+
 		"r730xd's curve is unpinned.\n"+
-		"Learning is on for r730xd. gpsu proposes revisions from its readings.\n"+
-		"Learning is off for r730xd.\n", out.String())
+		"Learning is enabled for r730xd. gpsu proposes revisions from its readings.\n"+
+		"Learning is disabled for r730xd.\n", out.String())
 
 	require.Error(t, WritePinned(failing{}, "r730xd"))
 	require.Error(t, WriteCurve(failing{}, "r730xd", &rest.CurveView{}))

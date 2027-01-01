@@ -7,6 +7,7 @@
 // A server's password is sealed in the database or named in Vault. It never
 // sits in the clear. A change reaches the store and the fleet together. A
 // server the fleet refuses is never kept. A removed server hands its fans
-// back to the iDRAC before it leaves. Its readings and curves stay until they
-// age out. The audit log names each changed setting but never a password.
+// back to the iDRAC before it leaves. Its readings stay until they age out.
+// Its curve revisions stay in the database. The audit log names each changed
+// setting but never a password.
 package inventory

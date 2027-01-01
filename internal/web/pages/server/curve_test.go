@@ -43,7 +43,7 @@ func revisionView() revisions.View {
 }
 
 // TestCurveCardOfRevision covers a server running a revision. The card says
-// which and lists the revisions. It draws the configured curve beneath. An
+// which and lists the revisions. It draws the template curve beneath. An
 // admin may roll back and pin. A viewer may do neither.
 func TestCurveCardOfRevision(t *testing.T) {
 	t.Parallel()

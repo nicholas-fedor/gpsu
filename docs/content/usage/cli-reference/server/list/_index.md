@@ -7,8 +7,7 @@ type: docs
 
 List the servers and whether each runs
 
-List the servers gpsu keeps. A server that did not start shows why. That is
-often a password in Vault gpsu cannot reach.
+List the servers gpsu keeps. A server that did not start shows why. That is often a password in Vault gpsu cannot reach.
 
 ## Usage
 

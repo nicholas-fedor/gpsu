@@ -7,8 +7,7 @@ type: docs
 
 Generate the autocompletion script for the specified shell
 
-Generate the autocompletion script for gpsu for the specified shell.
-See each sub-command's help for details on how to use the generated script.
+Generate the autocompletion script for gpsu for the specified shell. See each sub-command's help for details on how to use the generated script.
 
 ## Usage
 

@@ -7,15 +7,11 @@ type: docs
 
 Set the identity provider or change it
 
-Set the identity provider or change it. The flags change only what they
-name. gpsu checks that each issuer answers before it saves anything.
+Set the identity provider or change it. The flags change only what they name. gpsu checks that each issuer answers before it saves anything.
 
-A first provider asks for the web client's secret unless
---client-secret-vault names it. A later change keeps the secret unless
---client-secret asks for a new one.
+A first provider asks for the web client's secret unless --client-secret-vault names it. A later change keeps the secret unless --client-secret asks for a new one.
 
-A new issuer signs out every user of the provider. Their subjects come from
-the old provider. Add --yes to go ahead.
+A new issuer signs out every user of the provider. Their subjects come from the old provider. Add --yes to go ahead.
 
 ## Usage
 

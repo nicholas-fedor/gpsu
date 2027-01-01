@@ -1,24 +1,21 @@
 ---
 title: "gpsu server edit"
 linkTitle: "edit"
-description: "Change a server's settings and restart its controller"
+description: "Change a server's settings and restart its fan control"
 type: docs
 ---
 
-Change a server's settings and restart its controller
+Change a server's settings and restart its fan control
 
-Change a server's settings and restart its controller. The old controller
-hands the fans back to the iDRAC first. Settings gpsu would refuse change
-nothing.
+Change a server's settings and restart its fan control. gpsu hands off the fans to the iDRAC first. Settings gpsu would refuse change nothing.
 
-The flags change only what they name. A setting with a default returns to it
-with the value default. The sealed password stays unless --password asks for
-a new one.
+The flags change only what they name. A setting with a default returns to it with the value default. The stored password stays unless --password asks for a new one.
 
-A sensor selector names a sensor by number, entity, instance, and name. One
-example is "entity=3,instance=1". gpsu server test lists each sensor with
-these fields. --cpu-sensor replaces every CPU selector. Repeat it for
-several.
+A sensor selector names a sensor by its number or its name. It can also name the sensor's entity and instance. One example is "entity=3,instance=1".
+
+gpsu server test lists each sensor with these fields.
+
+--cpu-sensor replaces every CPU selector. Repeat it for several.
 
 ## Usage
 
@@ -37,20 +34,20 @@ gpsu server edit NAME [flags]
 | `--cpu-sensor` | stringArray | | a CPU sensor selector such as entity=3. Repeat it for several. They replace the CPU selectors |
 | `--default-sensors` | bool | | return every sensor selector to its default first |
 | `--exhaust-sensor` | string | | the exhaust sensor as a selector such as number=1, or none |
-| `--handoff-after` | string | | how long the fans run at their maximum before a rising temperature goes to the iDRAC |
+| `--handoff-after` | string | | time the fans run at a maximum below 100% before a handoff if a temperature keeps rising |
 | `--handoff-hold` | string | | least time control stays with the iDRAC or the fans stay at their maximum |
 | `--host` | string | | the BMC's address with an optional port |
 | `--hysteresis` | string | | degrees the temperature must fall before the fans slow (default: the template's) |
 | `--inlet-hold` | string | | wait for a new inlet reading to last before offsets use it: off, record, or on (default off) |
 | `--inlet-hold-time` | string | | how long a new inlet reading must last such as 30m (default 30m) |
 | `--inlet-sensor` | string | | the inlet sensor as a selector such as "name=Inlet Temp", or none |
-| `--interval` | string | | time between control ticks such as 5s |
+| `--interval` | string | | time between readings such as 5s |
 | `--max-fall-per-minute` | string | | most the fan speed falls in a minute in percent |
 | `--max-percent` | string | | fastest fan speed gpsu sets in percent |
 | `--min-percent` | string | | slowest fan speed gpsu sets in percent |
 | `--passive` | bool | | decide and record fan speeds without sending any fan command |
-| `--password` | bool | | ask for a new BMC password and seal it |
-| `--password-vault` | string | | read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a sealed one |
+| `--password` | bool | | ask for a new BMC password and encrypt it with the seal key |
+| `--password-vault` | string | | read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a stored one |
 | `--pcie-cooling` | string | | the iDRAC's cooling response to third-party PCIe cards: enabled, disabled, or unchanged |
 | `--privilege` | string | | user, operator, or administrator (default administrator) |
 | `--reassert-every` | string | | how often gpsu sends the current command again |

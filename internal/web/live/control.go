@@ -62,7 +62,7 @@ const (
 	// ControllerOverride is a person's override.
 	ControllerOverride Controller = "override"
 
-	// ControllerIDRAC is the iDRAC after a hand-off.
+	// ControllerIDRAC is the iDRAC after a handoff.
 	ControllerIDRAC Controller = "idrac"
 
 	// ControllerCurve is gpsu following its curve.
@@ -74,8 +74,8 @@ const (
 )
 
 // ControlOf derives who controls a server's fans. Nobody is known before the
-// first tick or after a failed command. After a failed read or a hand-off, the
-// iDRAC has them unless the hand-off failed. Otherwise a person's override or
+// first tick or after a failed command. After a failed read or a handoff, the
+// iDRAC has them unless the handoff failed. Otherwise a person's override or
 // gpsu has them. gpsu follows its curve or holds the maximum for a temperature
 // at its limit. In passive mode, gpsu only watches. A handoff that is due comes
 // before everything else.

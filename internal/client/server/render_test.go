@@ -82,7 +82,7 @@ hysteresis           1 °C
 interval             5s (default)
 timeout              2s (default)
 cipher-suites        17,3 (default)
-pcie-cooling         unchanged (default) · the iDRAC has it off
+pcie-cooling         unchanged (default) · current: disabled
 anticipation         off (default)
 anticipation-ramp    4 points per 10 W (default)
 anticipation-lead    1m (default)
@@ -151,7 +151,7 @@ func TestWriteCheck(t *testing.T) {
 Firmware      2.86
 IPMI version  2.0
 Power         112 W
-PCIe cooling  on
+PCIe cooling  enabled
 
 NUMBER  NAME          ROLE     READING
 0x04    Inlet Temp    inlet    22 degrees C

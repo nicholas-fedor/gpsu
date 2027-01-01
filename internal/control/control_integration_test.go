@@ -775,7 +775,7 @@ func TestOverrideFixed(t *testing.T) {
 // TestSetCurve covers replacing the curve while the controller runs. The
 // next tick follows it. The fall limit still holds a fall back. A curve the
 // policy cannot run is refused and changes nothing. Nil goes back to the
-// configured curve.
+// template curve.
 func TestSetCurve(t *testing.T) {
 	t.Parallel()
 
@@ -1002,7 +1002,7 @@ func TestTickDebug(t *testing.T) {
 }
 
 // TestRunReleaseFails covers a BMC that stops answering before gpsu stops.
-// The handback fails. The controller keeps the failure for whoever reports
+// The handoff fails. The controller keeps the failure for whoever reports
 // it.
 func TestRunReleaseFails(t *testing.T) {
 	t.Parallel()
@@ -1032,8 +1032,8 @@ func TestRunReleaseFails(t *testing.T) {
 }
 
 // TestRunReleaseAfterHandoff covers a BMC that stops answering once the iDRAC
-// has the fans. The handback on stop fails. The controller says whether it set a
-// speed since the handoff. One that the BMC didn't confirm counts. One that the
+// has the fans. The handoff on stop fails. The controller says whether it set a
+// speed since the iDRAC took the fans. One that the BMC didn't confirm counts. One that the
 // BMC rejected doesn't.
 func TestRunReleaseAfterHandoff(t *testing.T) {
 	t.Parallel()

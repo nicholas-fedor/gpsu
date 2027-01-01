@@ -527,7 +527,7 @@ func serverOr(server string) string {
 	return server
 }
 
-// toneOf picks how an action's badge reads. Hand-offs warn. Overrides inform.
+// toneOf picks how an action's badge reads. Handoffs warn. Overrides inform.
 // Revocations and disabling stand out as critical.
 //
 // Parameters:

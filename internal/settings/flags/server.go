@@ -138,9 +138,9 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 		{FlagUsername, "the BMC user name"},
 		{FlagTemplate, "the policy the server starts from: quiet, balanced, performance, or r730xd-legacy"},
 		{FlagPrivilege, "user, operator, or administrator (default administrator)"},
-		{FlagPasswordVault, "read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a sealed one"},
+		{FlagPasswordVault, "read the password from this key in Vault as [MOUNT:]PATH#KEY in place of a stored one"},
 		{FlagHysteresis, "degrees the temperature must fall before the fans slow (default: the template's)"},
-		{FlagInterval, "time between control ticks such as 5s"},
+		{FlagInterval, "time between readings such as 5s"},
 		{FlagTimeout, "longest one exchange with the BMC may take such as 2s"},
 		{FlagCipherSuites, "cipher suites to propose in order such as 17,3"},
 		{FlagPCIeCooling, "the iDRAC's cooling response to third-party PCIe cards: enabled, disabled, or unchanged"},
@@ -149,7 +149,7 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 		{FlagMaxFallPerMinute, "most the fan speed falls in a minute in percent"},
 		{FlagReassertEvery, "how often gpsu sends the current command again"},
 		{FlagHandoffHold, "least time control stays with the iDRAC or the fans stay at their maximum"},
-		{FlagHandoffAfter, "how long the fans run at their maximum before a rising temperature goes to the iDRAC"},
+		{FlagHandoffAfter, "time the fans run at a maximum below 100% before a handoff if a temperature keeps rising"},
 		{FlagReturnMargin, "degrees below its limit the control temperature must fall for the curve to take over"},
 		{FlagInletSensor, "the inlet sensor as a selector such as \"name=Inlet Temp\", or none"},
 		{FlagExhaustSensor, "the exhaust sensor as a selector such as number=1, or none"},
@@ -176,7 +176,7 @@ func (s *Server) Bind(set *pflag.FlagSet) {
 // Parameters:
 //   - set: the command's flag set.
 func (s *Server) BindPassword(set *pflag.FlagSet) {
-	set.BoolVar(&s.NewPassword, FlagPassword, false, "ask for a new BMC password and seal it")
+	set.BoolVar(&s.NewPassword, FlagPassword, false, "ask for a new BMC password and encrypt it with the seal key")
 }
 
 // Resolve reads the flags the user passed as edits.

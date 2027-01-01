@@ -195,7 +195,7 @@ func (s *Page) curveError(c fiber.Ctx, cause error) error {
 }
 
 // curveOf returns the curve a server runs with its operating point. When a
-// revision runs, the configured curve is drawn beneath it.
+// revision runs, the template curve is drawn beneath it.
 //
 // Parameters:
 //   - config: the server's configuration.

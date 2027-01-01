@@ -10,7 +10,7 @@ import (
 )
 
 // Curve is a fan curve. It holds the fan speed for each control temperature.
-// It also holds the hand-off temperature and the current operating point.
+// It also holds the handoff temperature and the current operating point.
 type Curve struct {
 	// Now is the current operating point, or nil.
 	Now *CurvePoint
@@ -31,8 +31,8 @@ type Curve struct {
 	// Points are the curve's points sorted by temperature.
 	Points []CurvePoint
 
-	// Configured is the configured curve. It is drawn beneath when another
-	// runs. It is nil when the configured curve runs.
+	// Configured is the template curve. It is drawn beneath when another
+	// runs. It is nil when the template curve runs.
 	Configured []CurvePoint
 
 	// Handoff is the control temperature's limit, or 0 for none. Past it the
@@ -66,7 +66,7 @@ type curvePlot struct {
 	// path is the curve's line.
 	path string
 
-	// configured is the configured curve's line, or "".
+	// configured is the template curve's line, or "".
 	configured string
 
 	// temps are the temperature labels.
@@ -132,7 +132,7 @@ const (
 )
 
 // extent returns the lowest and highest temperatures a curve shows. The
-// range covers the points and the hand-off. It also covers the operating
+// range covers the points and the handoff. It also covers the operating
 // point.
 //
 // Returns:

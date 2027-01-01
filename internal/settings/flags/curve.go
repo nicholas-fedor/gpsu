@@ -10,16 +10,16 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/settings/config"
 )
 
-// configuredRevision names the configured curve as a revision.
+// configuredRevision names the template curve as a revision.
 const configuredRevision = "configured"
 
 // Revision reads the revision a rollback runs.
 //
 // Parameters:
-//   - arg: a revision number, or "configured" for the configured curve.
+//   - arg: a revision number, or "configured" for the template curve.
 //
 // Returns:
-//   - int64: the revision, or 0 for the configured curve.
+//   - int64: the revision, or 0 for the template curve.
 //   - error: [config.ErrInvalidSetting] for anything else.
 func Revision(arg string) (int64, error) {
 	if arg == configuredRevision {

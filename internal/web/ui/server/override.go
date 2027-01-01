@@ -20,7 +20,7 @@ type OverrideForm struct {
 	// CanFixed offers a fixed speed.
 	CanFixed bool
 
-	// CanHandOff offers a hand-off to the iDRAC.
+	// CanHandOff offers a handoff to the iDRAC.
 	CanHandOff bool
 }
 

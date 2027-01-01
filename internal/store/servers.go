@@ -84,8 +84,8 @@ func (s *Store) CreateServer(ctx context.Context, server *Server) error {
 	return nil
 }
 
-// DeleteServer removes a server. Its readings, curves, and overrides stay
-// until they age out.
+// DeleteServer removes a server. Its readings stay until they age out. Its
+// curve revisions and its override stay in the database.
 //
 // Parameters:
 //   - ctx: cancellation.

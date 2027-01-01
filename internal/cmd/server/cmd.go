@@ -61,12 +61,14 @@ func NewCommand(
 		Use:   "server",
 		Short: "Manage the servers gpsu controls",
 		Long: `Manage the servers a running gpsu controls. gpsu keeps them in its database.
-Each change reaches the server's controller at once. Only admins manage
-servers.
+Each change takes effect at once.
+
+Only admins manage servers.
 
 A password is typed at a terminal or piped in. It never comes from a flag.
-gpsu seals it in its database. A server can name its password in Vault
-instead.`,
+
+gpsu encrypts the password with the seal key. A server can name its password
+in Vault instead.`,
 		Example: `# Add r730xd. Type its iDRAC password when asked.
 gpsu server add r730xd --host 192.0.2.10 --username gpsu --template quiet
 
@@ -126,12 +128,14 @@ func add(deps *commandDeps) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "add NAME",
-		Short: "Add a server and start its controller",
-		Long: `Add a server and start its controller at once. A name has lowercase letters,
-digits, dots, dashes, and underscores. It stays as it was added.
+		Short: "Add a server and start its fan control",
+		Long: `Add a server and start its fan control at once. A name has lowercase
+letters, digits, dots, dashes, and underscores. It can't change later.
 
-The host, the username, and the template are needed. Every other setting
-has a default. Without --password-vault, gpsu asks for the BMC password.`,
+--host and --username are required. --template is required too. Every other
+setting has a default.
+
+Without --password-vault, gpsu asks for the BMC password.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			edits, err := serverFlags.Resolve()
@@ -169,19 +173,20 @@ func edit(deps *commandDeps) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "edit NAME",
-		Short: "Change a server's settings and restart its controller",
-		Long: `Change a server's settings and restart its controller. The old controller
-hands the fans back to the iDRAC first. Settings gpsu would refuse change
-nothing.
+		Short: "Change a server's settings and restart its fan control",
+		Long: `Change a server's settings and restart its fan control. gpsu hands off the
+fans to the iDRAC first. Settings gpsu would refuse change nothing.
 
 The flags change only what they name. A setting with a default returns to it
-with the value default. The sealed password stays unless --password asks for
+with the value default. The stored password stays unless --password asks for
 a new one.
 
-A sensor selector names a sensor by number, entity, instance, and name. One
-example is "entity=3,instance=1". gpsu server test lists each sensor with
-these fields. --cpu-sensor replaces every CPU selector. Repeat it for
-several.`,
+A sensor selector names a sensor by its number or its name. It can also name
+the sensor's entity and instance. One example is "entity=3,instance=1".
+
+gpsu server test lists each sensor with these fields.
+
+--cpu-sensor replaces every CPU selector. Repeat it for several.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			edits, err := serverFlags.Resolve()
@@ -248,10 +253,16 @@ often a password in Vault gpsu cannot reach.`,
 func remove(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "remove NAME",
-		Short: "Hand a server's fans back to the iDRAC and remove it",
-		Long: `Stop a server's controller and remove the server. The controller hands the
-fans back to the iDRAC first. The server is removed even when that fails.
-Its readings and curves stay until they age out.`,
+		Short: "Hand off a server's fans to the iDRAC and remove it",
+		Long: `Stop a server's fan control and remove the server. gpsu hands off the fans
+to the iDRAC first. The server is removed even when that fails.
+
+gpsu then keeps trying until the iDRAC takes the fans or gpsu stops. It also
+stops trying once another iDRAC answers at that address. gpsu then sends a
+critical notification.
+
+The server's readings stay until they age out. Its curve revisions stay in the
+database.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -281,7 +292,9 @@ func show(deps *commandDeps) *cobra.Command {
 		Use:   "show NAME",
 		Short: "Show every setting of a server",
 		Long: `Show every setting of a server. Each row is named after the flag that sets
-it. A setting left at its default says so. The password never shows.`,
+it. A setting left at its default says so.
+
+The password never shows.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -310,9 +323,8 @@ func test(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "test NAME",
 		Short: "Read a server's BMC and show the sensors gpsu reads",
-		Long: `Read a running server's BMC over its controller's own session. It opens no
-second session. It shows the firmware and every sensor. The temperatures
-gpsu reads show their role.
+		Long: `Read a running server's BMC over the session gpsu already has open. It shows
+the firmware and every sensor. The temperatures gpsu reads show their role.
 
 A server that waits after a refused login says until when. gpsu does not
 log in again before then.`,

@@ -26,7 +26,7 @@ tools/docgen/
 
 Every command that `gpsu --help` lists except `help`, with their subcommands. Hidden and deprecated commands get no page.
 
-Each page starts with front matter. The command path is the `title`. The command's own name is the `linkTitle` the site's navigation shows. Its one-line description is the `description`. The values are double-quoted. A colon or a quote in a description then cannot change the front matter. The page then shows the command's description and usage lines. It also shows its examples and subcommands. Its own flags and the global flags it inherits follow in tables. Defaults that are their type's zero value are left blank as `--help` leaves them out. Tab-indented command lines in help text become code blocks. Headings in help text become bold lines. Every page then keeps one heading outline.
+Each page starts with front matter. The command path is the `title`. The command's own name is the `linkTitle` the site's navigation shows. Its one-line description is the `description`. The values are double-quoted. A colon or a quote in a description then cannot change the front matter. The page then shows the command's description and usage lines. It also shows its examples and subcommands. Its own flags and the global flags it inherits follow in tables. Defaults that are their type's zero value are left blank as `--help` leaves them out. Each paragraph of help text becomes one line. Tab-indented command lines become code blocks. Headings in help text become bold lines. Every page then keeps one heading outline.
 
 ## Usage
 

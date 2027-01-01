@@ -49,7 +49,7 @@ func WriteCurve(out io.Writer, server string, view *rest.CurveView) error {
 	}
 
 	if view.State.Learning {
-		text.WriteString(" Learning is on.")
+		text.WriteString(" Learning is enabled.")
 	}
 
 	text.WriteString("\n\nTEMP\tPERCENT\n")
@@ -73,7 +73,7 @@ func WriteCurve(out io.Writer, server string, view *rest.CurveView) error {
 //   - error: a failure to write.
 func WriteHistory(out io.Writer, server string, view *rest.CurveView) error {
 	if len(view.Revisions) == 0 {
-		return writeLine(out, server+" has no revisions. It runs its configured curve.")
+		return writeLine(out, server+" has no revisions. It runs its template curve.")
 	}
 
 	var text strings.Builder
@@ -93,7 +93,7 @@ func WriteHistory(out io.Writer, server string, view *rest.CurveView) error {
 	return writeTable(out, text.String())
 }
 
-// WriteLearning says learning is on for a server.
+// WriteLearning says learning is enabled for a server.
 //
 // Parameters:
 //   - out: where it goes.
@@ -102,7 +102,7 @@ func WriteHistory(out io.Writer, server string, view *rest.CurveView) error {
 // Returns:
 //   - error: a failure to write.
 func WriteLearning(out io.Writer, server string) error {
-	return writeLine(out, "Learning is on for "+server+". gpsu proposes revisions from its readings.")
+	return writeLine(out, "Learning is enabled for "+server+". gpsu proposes revisions from its readings.")
 }
 
 // WritePinned says a server's curve is pinned.
@@ -114,7 +114,7 @@ func WriteLearning(out io.Writer, server string) error {
 // Returns:
 //   - error: a failure to write.
 func WritePinned(out io.Writer, server string) error {
-	return writeLine(out, server+"'s curve is pinned. Learning leaves it alone.")
+	return writeLine(out, server+"'s curve is pinned. Learning can't change it.")
 }
 
 // WriteRolledBack says what a server runs after a rollback.
@@ -122,7 +122,7 @@ func WritePinned(out io.Writer, server string) error {
 // Parameters:
 //   - out: where it goes.
 //   - server: the server's name.
-//   - revision: the revision, or 0 for the configured curve.
+//   - revision: the revision, or 0 for the template curve.
 //
 // Returns:
 //   - error: a failure to write.
@@ -143,7 +143,7 @@ func WriteSaved(out io.Writer, server string, revision *rest.CurveRevision) erro
 	return writeLine(out, "Saved revision "+strconv.FormatInt(revision.ID, 10)+". "+server+" runs it.")
 }
 
-// WriteUnlearned says learning is off for a server.
+// WriteUnlearned says learning is disabled for a server.
 //
 // Parameters:
 //   - out: where it goes.
@@ -152,7 +152,7 @@ func WriteSaved(out io.Writer, server string, revision *rest.CurveRevision) erro
 // Returns:
 //   - error: a failure to write.
 func WriteUnlearned(out io.Writer, server string) error {
-	return writeLine(out, "Learning is off for "+server+".")
+	return writeLine(out, "Learning is disabled for "+server+".")
 }
 
 // WriteUnpinned says a server's curve is unpinned.
@@ -167,8 +167,8 @@ func WriteUnpinned(out io.Writer, server string) error {
 	return writeLine(out, server+"'s curve is unpinned.")
 }
 
-// WriteYAML writes a curve as YAML in the configuration file's form. The
-// import subcommand reads it back.
+// WriteYAML writes a curve as YAML under a curve key. The import subcommand
+// reads it back.
 //
 // Parameters:
 //   - out: where it goes.
@@ -204,13 +204,13 @@ func number(value float64) string {
 // runningLabel names what a server runs.
 //
 // Parameters:
-//   - revision: the revision, or 0 for the configured curve.
+//   - revision: the revision, or 0 for the template curve.
 //
 // Returns:
 //   - string: the name such as "revision 12".
 func runningLabel(revision int64) string {
 	if revision == 0 {
-		return "its configured curve"
+		return "its template curve"
 	}
 
 	return "revision " + strconv.FormatInt(revision, 10)

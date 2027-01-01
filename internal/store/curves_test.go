@@ -68,7 +68,7 @@ func TestRevisions(t *testing.T) {
 }
 
 // TestCurveStates covers how a server's curve may change. A server never
-// changed runs its configured curve. It is unpinned and not learning. A
+// changed runs its template curve. It is unpinned and not learning. A
 // state set is read back and replaced as a whole. It may only name a revision
 // that exists.
 func TestCurveStates(t *testing.T) {

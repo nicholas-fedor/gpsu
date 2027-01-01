@@ -34,12 +34,15 @@ func NewCommand(
 	command := &cobra.Command{
 		Use:   "probe",
 		Short: "Log in to a BMC and report what it is and what its sensors read",
-		Long: `Log in to a BMC over IPMI-over-LAN and read its Device ID, every analog
-sensor, and its DCMI power reading. Then log out.
+		Long: `Log in to a BMC over IPMI-over-LAN and read its Device ID and every analog
+sensor. Read its DCMI power reading too. Then log out.
 
-The probe changes nothing on the BMC. Use it to check the address,
-credentials, and cipher suites before running the controller. Use it also to
-find the sensor numbers, names, and entities to select in the configuration.
+The probe changes nothing on the BMC. Use it before you add a server to check
+the address and the credentials. It also checks the cipher suites.
+
+The report gives the number and the name of each sensor. It also gives the
+sensor's entity. Use them in the server's sensor selectors.
+
 The user needs the Administrator privilege level for IPMI over LAN. Dell's
 fan commands require it.`,
 		Example: `# Probe an iDRAC with the password in a file.

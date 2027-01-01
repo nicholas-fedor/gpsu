@@ -74,9 +74,9 @@ func Render(report Report) string {
 	}
 
 	if report.PCIeCooling != nil {
-		state := "off"
+		state := "disabled"
 		if *report.PCIeCooling {
-			state = "on"
+			state = "enabled"
 		}
 
 		rows = append(rows, [2]string{"PCIe cooling", state})

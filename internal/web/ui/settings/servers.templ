@@ -42,7 +42,7 @@ templ serverList(view Servers) {
 	<section class="min-w-0 overflow-hidden frame" aria-label="Servers">
 		switch {
 			case !view.HasServers:
-				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Add the first one to start controlling its fans.</p>
+				<p class="px-5 py-8 text-center text-text-muted">No servers yet. Add the first one to start its fan control.</p>
 			case len(view.Rows) == 0:
 				<p class="px-5 py-8 text-center text-text-muted">No servers match.</p>
 			default:
@@ -150,9 +150,9 @@ templ removeServer(row ServerRow, csrf string) {
 			<h2 id="remove-title" class="text-base font-medium">Remove { row.Name }?</h2>
 			<dl class="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3 bg-surface-muted p-4">
 				<dt class="text-text-muted">At once</dt>
-				<dd>gpsu hands its fans back to the iDRAC and stops monitoring it.</dd>
+				<dd>gpsu hands off its fans to the iDRAC and stops monitoring it.</dd>
 				<dt class="text-text-muted">Kept</dt>
-				<dd>Its readings and curves until they age out. Adding { row.Name } again picks them up.</dd>
+				<dd>gpsu keeps its readings until they age out. It also keeps its curve revisions. Adding { row.Name } again picks them up.</dd>
 				<dt class="text-text-muted">Recorded</dt>
 				<dd>The audit log records this under your name.</dd>
 			</dl>

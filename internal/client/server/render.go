@@ -483,7 +483,7 @@ func coolingText(server *rest.ServerSettings) string {
 	}
 
 	if server.PCIeCooling != nil {
-		cooling += " · the iDRAC has it " + stateOf(server.PCIeCooling)
+		cooling += " · current: " + stateOf(server.PCIeCooling)
 	}
 
 	return cooling
@@ -495,11 +495,11 @@ func coolingText(server *rest.ServerSettings) string {
 //   - state: the state. It is not nil.
 //
 // Returns:
-//   - string: "on" or "off".
+//   - string: "enabled" or "disabled".
 func stateOf(state *bool) string {
 	if *state {
-		return "on"
+		return string(control.PCIeEnabled)
 	}
 
-	return "off"
+	return string(control.PCIeDisabled)
 }

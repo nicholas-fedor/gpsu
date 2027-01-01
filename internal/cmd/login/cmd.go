@@ -38,10 +38,13 @@ func NewCommand(
 		Use:   "login",
 		Short: "Sign the command line in to a gpsu server",
 		Long: `Sign in to a running gpsu with its identity provider. gpsu prints a link
-and a code. Open the link on any device. Sign in there and approve.
+and a code.
 
-The sign-in is kept in the XDG state directory. Only you can read it. The
-other commands then use it. Its refresh token keeps it working until the
+Open the link on any device. Sign in there and approve.
+
+The sign-in is kept in the XDG state directory. Only you can read it.
+
+The other commands then use it. Its refresh token keeps it working until the
 identity provider ends it.`,
 		Example: `# Sign in to gpsu.example.
 gpsu login --server https://gpsu.example

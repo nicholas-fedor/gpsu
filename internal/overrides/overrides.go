@@ -108,7 +108,7 @@ type Actor struct {
 
 // Request asks for an override.
 type Request struct {
-	// Kind is a fixed speed or a hand-off to the iDRAC.
+	// Kind is a fixed speed or a handoff to the iDRAC.
 	Kind control.OverrideKind
 
 	// Duration is how long it lasts.

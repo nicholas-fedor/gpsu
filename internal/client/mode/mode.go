@@ -163,12 +163,12 @@ func handAll(ctx context.Context, api *client.Client) (Result, error) {
 
 	lasts, err := time.ParseDuration(read.HandAll)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: hand-off duration %q", client.ErrRefused, read.HandAll)
+		return Result{}, fmt.Errorf("%w: hand off all duration %q", client.ErrRefused, read.HandAll)
 	}
 
 	err = api.Do(ctx, http.MethodPost, "/servers/hand-all", nil, nil)
 	if err != nil {
-		return Result{}, fmt.Errorf("hand every server to the iDRAC: %w", err)
+		return Result{}, fmt.Errorf("hand off every server's fans to the iDRAC: %w", err)
 	}
 
 	return Result{Until: time.Time{}, Server: "", Mode: ModeIDRAC, Percent: 0, For: lasts}, nil

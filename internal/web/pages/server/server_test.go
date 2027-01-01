@@ -44,7 +44,7 @@ type fixture struct {
 	curves *mocks.MockCurves
 }
 
-// configuredView returns r730xd running its configured curve. It has no
+// configuredView returns r730xd running its template curve. It has no
 // revisions.
 //
 // Returns:
@@ -58,7 +58,7 @@ func configuredView() revisions.View {
 }
 
 // newFixture returns the server page for a caller of a role. r730xd has no
-// override. It runs its configured curve. Override forms offer the built-in
+// override. It runs its template curve. Override forms offer the built-in
 // presets.
 //
 // Parameters:
@@ -127,7 +127,7 @@ func (h *fixture) get(t *testing.T, target string) (int, string) {
 }
 
 // TestServerPage covers a server's page. It shows who controls the fans and
-// the readings with their hand-off limits. It also shows the curve, the
+// the readings with their handoff limits. It also shows the curve, the
 // limits, and the history. An unknown server is refused.
 func TestServerPage(t *testing.T) {
 	t.Parallel()

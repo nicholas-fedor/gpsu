@@ -7,8 +7,8 @@ type: docs
 
 Read and change a server's curve
 
-Read and change the curve a server runs on a running gpsu. Every change is a
-revision. Its template's curve is where each server starts.
+Read and change the curve a server runs on a running gpsu. Every change is a revision. Each server starts with its template curve.
+
 Only admins change curves. The hard limits govern every speed a curve gives.
 
 ## Usage
@@ -29,7 +29,7 @@ gpsu curve history r730xd
 gpsu curve export r730xd > curve.yaml
 gpsu curve import r730xd curve.yaml --reason "quieter at idle"
 
-# Go back to revision 3. Then go back to the configured curve.
+# Go back to revision 3. Then go back to the template curve.
 gpsu curve rollback r730xd 3
 gpsu curve rollback r730xd configured
 ```
@@ -42,8 +42,8 @@ gpsu curve rollback r730xd configured
 | [gpsu curve history](/usage/cli-reference/curve/history/) | List a server's curve revisions newest first |
 | [gpsu curve import](/usage/cli-reference/curve/import/) | Save a YAML curve as a server's new revision and run it |
 | [gpsu curve learn](/usage/cli-reference/curve/learn/) | Let gpsu propose revisions of a server's curve from its readings |
-| [gpsu curve pin](/usage/cli-reference/curve/pin/) | Keep a server's curve so learning leaves it alone |
-| [gpsu curve rollback](/usage/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its configured curve |
+| [gpsu curve pin](/usage/cli-reference/curve/pin/) | Pin a server's curve so learning can't change it |
+| [gpsu curve rollback](/usage/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its template curve |
 | [gpsu curve show](/usage/cli-reference/curve/show/) | Show the curve a server runs |
 | [gpsu curve unlearn](/usage/cli-reference/curve/unlearn/) | Stop gpsu from proposing revisions of a server's curve |
 | [gpsu curve unpin](/usage/cli-reference/curve/unpin/) | Let learning propose revisions for a server again |

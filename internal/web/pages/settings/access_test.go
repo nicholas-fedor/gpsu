@@ -67,7 +67,7 @@ func TestShowAccess(t *testing.T) {
 	}
 
 	assert.NotContains(t, reply.Body, `name="viewer.buildDashboards" value="on" checked`)
-	assert.NotContains(t, reply.Body, `name="operator.handToIdrac"`, "an operator's hand-off comes with the role")
+	assert.NotContains(t, reply.Body, `name="operator.handToIdrac"`, "an operator's handoff comes with the role")
 }
 
 // TestSaveAccess covers saving the Access form. Every switch the form shows is

@@ -34,13 +34,14 @@ func NewCommand(
 
 	command := &cobra.Command{
 		Use:   "handoff",
-		Short: "Give fan control back to the iDRAC",
-		Long: `Give fan control back to the iDRAC's own thermal algorithm.
+		Short: "Hand off a server's fans to the iDRAC",
+		Long: `Hand off a server's fans to the iDRAC's own thermal algorithm.
 
-This is the emergency stop. It logs in on its own, so it works while the
-controller is stopped or broken. It leaves the fans to the iDRAC until a
-controller takes them again.`,
-		Example: `# Hand fan control back with the password in a file.
+This is the emergency stop. It logs in to the iDRAC on its own. It therefore
+works while gpsu serve is stopped or broken.
+
+The iDRAC runs the fans until gpsu serve takes them again.`,
+		Example: `# Hand off the fans with the password in a file.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {

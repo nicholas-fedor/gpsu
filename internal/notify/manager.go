@@ -292,8 +292,7 @@ func (m *Manager) Create(ctx context.Context, actor string, draft *Draft) (View,
 //   - id: the target.
 //
 // Returns:
-//   - error: [ErrReadOnly], [ErrNotFound], [ErrInvalid] for a target from
-//     the configuration file, or a failed statement.
+//   - error: [ErrReadOnly], [ErrNotFound], or a failed statement.
 func (m *Manager) Delete(ctx context.Context, actor, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

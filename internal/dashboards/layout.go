@@ -61,7 +61,7 @@ type SeriesRef struct {
 
 // Options change how a chart draws.
 type Options struct {
-	// HandoffLines draws the server's hand-off temperatures.
+	// HandoffLines draws the server's handoff temperatures.
 	HandoffLines bool `json:"handoffLines"`
 
 	// ShadeIDRAC shades the time the iDRAC controlled the fans.
@@ -92,7 +92,7 @@ const (
 	// WidgetControl shows who controls a server's fans.
 	WidgetControl WidgetType = "control"
 
-	// WidgetEvents lists a server's hand-offs and overrides.
+	// WidgetEvents lists a server's handoffs and overrides.
 	WidgetEvents WidgetType = "events"
 
 	// WidgetServer is a server's summary card.

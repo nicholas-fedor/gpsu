@@ -7,9 +7,9 @@ type: docs
 
 Save a YAML curve as a server's new revision and run it
 
-Save the curve in a YAML file as a server's new revision and run it at once.
-The file has the form the export subcommand writes. A curve the server's
-policy cannot run is refused. Nothing changes.
+Save the curve in a YAML file as a server's new revision and run it at once. The file has the form the export subcommand writes.
+
+A curve the server's policy cannot run is refused. Nothing changes.
 
 ## Usage
 

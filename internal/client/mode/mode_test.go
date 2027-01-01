@@ -99,7 +99,7 @@ func serve(t *testing.T, api *fakeAPI) (*Service, client.Config) {
 }
 
 // TestChangeOverride covers setting overrides. A fixed speed asks for its
-// percent. A hand-off asks for none. A duration given is used. Without one,
+// percent. A handoff asks for none. A duration given is used. Without one,
 // the override lasts as long as the admin's default.
 func TestChangeOverride(t *testing.T) {
 	t.Parallel()
@@ -141,7 +141,7 @@ func TestChangeCurveAndAll(t *testing.T) {
 	assert.Equal(t, Result{Until: time.Time{}, Server: "", Mode: ModeIDRAC, Percent: 0, For: time.Hour}, result)
 }
 
-// TestChangeFails covers each request that fails and a hand-off duration the
+// TestChangeFails covers each request that fails and a handoff duration the
 // API garbles.
 func TestChangeFails(t *testing.T) {
 	t.Parallel()

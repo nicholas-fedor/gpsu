@@ -61,7 +61,8 @@ func NewCommand(
 		Use:   "curve",
 		Short: "Read and change a server's curve",
 		Long: `Read and change the curve a server runs on a running gpsu. Every change is a
-revision. Its template's curve is where each server starts.
+revision. Each server starts with its template curve.
+
 Only admins change curves. The hard limits govern every speed a curve gives.`,
 		Example: `# Show the curve r730xd runs. Then show its history.
 gpsu curve show r730xd
@@ -71,7 +72,7 @@ gpsu curve history r730xd
 gpsu curve export r730xd > curve.yaml
 gpsu curve import r730xd curve.yaml --reason "quieter at idle"
 
-# Go back to revision 3. Then go back to the configured curve.
+# Go back to revision 3. Then go back to the template curve.
 gpsu curve rollback r730xd 3
 gpsu curve rollback r730xd configured`,
 		Args: cobra.NoArgs,
@@ -178,8 +179,9 @@ func importCurve(deps *commandDeps) *cobra.Command {
 		Use:   "import SERVER FILE",
 		Short: "Save a YAML curve as a server's new revision and run it",
 		Long: `Save the curve in a YAML file as a server's new revision and run it at once.
-The file has the form the export subcommand writes. A curve the server's
-policy cannot run is refused. Nothing changes.`,
+The file has the form the export subcommand writes.
+
+A curve the server's policy cannot run is refused. Nothing changes.`,
 		Args: cobra.ExactArgs(2), //nolint:mnd // A server and a file.
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -213,7 +215,9 @@ func learn(deps *commandDeps) *cobra.Command {
 		Short: "Let gpsu propose revisions of a server's curve from its readings",
 		Long: `Let gpsu propose revisions of a server's curve from its readings. Learning
 needs readings from while gpsu drove the fans. Passive mode therefore teaches
-it nothing. A pinned curve stays as it is.`,
+it nothing.
+
+A pinned curve stays as it is.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -241,7 +245,7 @@ it nothing. A pinned curve stays as it is.`,
 func pin(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "pin SERVER",
-		Short: "Keep a server's curve so learning leaves it alone",
+		Short: "Pin a server's curve so learning can't change it",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := deps.config()
@@ -269,8 +273,10 @@ func pin(deps *commandDeps) *cobra.Command {
 func rollback(deps *commandDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "rollback SERVER REVISION|configured",
-		Short: "Run an earlier revision of a server's curve or its configured curve",
-		Args:  cobra.ExactArgs(2), //nolint:mnd // A server and a revision.
+		Short: "Run an earlier revision of a server's curve or its template curve",
+		Long: `Run an earlier revision of a server's curve. Give "configured" in place of a
+revision to run the template curve.`,
+		Args: cobra.ExactArgs(2), //nolint:mnd // A server and a revision.
 		RunE: func(_ *cobra.Command, args []string) error {
 			revision, err := flags.Revision(args[1])
 			if err != nil {

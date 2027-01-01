@@ -7,13 +7,13 @@ type: docs
 
 Manage the servers gpsu controls
 
-Manage the servers a running gpsu controls. gpsu keeps them in its database.
-Each change reaches the server's controller at once. Only admins manage
-servers.
+Manage the servers a running gpsu controls. gpsu keeps them in its database. Each change takes effect at once.
+
+Only admins manage servers.
 
 A password is typed at a terminal or piped in. It never comes from a flag.
-gpsu seals it in its database. A server can name its password in Vault
-instead.
+
+gpsu encrypts the password with the seal key. A server can name its password in Vault instead.
 
 ## Usage
 
@@ -47,10 +47,10 @@ gpsu server edit r730xd --min-percent default
 
 | Command | Description |
 | --- | --- |
-| [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its controller |
-| [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its controller |
+| [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its fan control |
+| [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its fan control |
 | [gpsu server list](/usage/cli-reference/server/list/) | List the servers and whether each runs |
-| [gpsu server remove](/usage/cli-reference/server/remove/) | Hand a server's fans back to the iDRAC and remove it |
+| [gpsu server remove](/usage/cli-reference/server/remove/) | Hand off a server's fans to the iDRAC and remove it |
 | [gpsu server show](/usage/cli-reference/server/show/) | Show every setting of a server |
 | [gpsu server test](/usage/cli-reference/server/test/) | Read a server's BMC and show the sensors gpsu reads |
 

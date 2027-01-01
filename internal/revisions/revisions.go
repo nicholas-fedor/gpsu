@@ -23,17 +23,16 @@ type Applier interface {
 	//
 	// Parameters:
 	//   - server: the server's name.
-	//   - replacement: the curve, or nil for the configured one.
+	//   - replacement: the curve, or nil for the template curve.
 	//
 	// Returns:
 	//   - error: [control.ErrCurve] for a curve the policy cannot run.
 	SetCurve(server string, replacement curve.Curve) error
 }
 
-// Servers says which servers there are and the curve each was configured
-// with.
+// Servers says which servers there are and the template curve of each.
 type Servers interface {
-	// Configured returns a server's configured curve.
+	// Configured returns a server's template curve.
 	//
 	// Parameters:
 	//   - server: the server's name.
@@ -58,7 +57,7 @@ type Config struct {
 	// Apply runs curves on the controllers.
 	Apply Applier
 
-	// Servers says which servers there are and their configured curves.
+	// Servers says which servers there are and their template curves.
 	Servers Servers
 
 	// Now returns the current time.
@@ -82,7 +81,7 @@ type View struct {
 	// Active is the curve the server runs.
 	Active curve.Curve
 
-	// Configured is the curve in the configuration file.
+	// Configured is the template curve.
 	Configured curve.Curve
 
 	// Revisions are the newest revisions in order from the newest.
@@ -102,7 +101,7 @@ const (
 	// ActionSave records a new revision.
 	ActionSave = "curve-save"
 
-	// ActionRollback records running an earlier revision or the configured
+	// ActionRollback records running an earlier revision or the template
 	// curve.
 	ActionRollback = "curve-rollback"
 
@@ -293,14 +292,14 @@ func (s *Service) Pin(ctx context.Context, actor Actor, server string) error {
 	return s.change(ctx, actor, server, ActionPin, func(state *store.CurveState) { state.Pinned = true })
 }
 
-// Rollback runs an earlier revision of a server's curve or its configured
+// Rollback runs an earlier revision of a server's curve or its template
 // curve.
 //
 // Parameters:
 //   - ctx: cancellation.
 //   - actor: the admin.
 //   - server: the server's name.
-//   - revisionID: the revision, or 0 for the configured curve.
+//   - revisionID: the revision, or 0 for the template curve.
 //
 // Returns:
 //   - error: [ErrForbidden], [ErrUnknownServer], [ErrNotFound],
@@ -386,7 +385,7 @@ func (s *Service) Unpin(ctx context.Context, actor Actor, server string) error {
 	return s.change(ctx, actor, server, ActionUnpin, func(state *store.CurveState) { state.Pinned = false })
 }
 
-// applyState runs a server's stored revision or its configured curve.
+// applyState runs a server's stored revision or its template curve.
 //
 // Parameters:
 //   - ctx: cancellation.
@@ -470,7 +469,7 @@ func (s *Service) change(
 //   - state: the state.
 //
 // Returns:
-//   - curve.Curve: the revision's curve, or nil for the configured one.
+//   - curve.Curve: the revision's curve, or nil for the template curve.
 //   - error: a failed query.
 func (s *Service) chosen(ctx context.Context, state *store.CurveState) (curve.Curve, error) {
 	if state.RevisionID == 0 {
@@ -539,8 +538,8 @@ func (s *Service) commit(
 // Parameters:
 //   - ctx: cancellation.
 //   - state: the server's state to update.
-//   - replacement: the curve, or nil for the configured one.
-//   - revisionID: the revision, or 0 for the configured curve.
+//   - replacement: the curve, or nil for the template curve.
+//   - revisionID: the revision, or 0 for the template curve.
 //   - actor: the admin.
 //
 // Returns:
@@ -600,13 +599,13 @@ func (s *Service) stateFor(ctx context.Context, actor Actor, server string) (sto
 // revisionLabel names a revision for the audit log.
 //
 // Parameters:
-//   - id: the revision, or 0 for the configured curve.
+//   - id: the revision, or 0 for the template curve.
 //
 // Returns:
 //   - string: the name such as "revision 12".
 func revisionLabel(id int64) string {
 	if id == 0 {
-		return "the configured curve"
+		return "the template curve"
 	}
 
 	return "revision " + strconv.FormatInt(id, 10)

@@ -26,8 +26,10 @@ func NewCommand(stdout io.Writer) *cobra.Command {
 
 The version is stamped into the binary at link time. A build that was never
 stamped reports Go's module version instead. Examples are a pseudo-version
-and (devel). That means the binary came from go install or a local build
-rather than a release.`,
+and (devel).
+
+Such a version means the binary came from go install or a local build rather
+than a release.`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return version.Write(stdout)

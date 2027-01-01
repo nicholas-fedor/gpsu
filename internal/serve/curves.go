@@ -23,7 +23,7 @@ var _ revisions.Applier = (*curveTargets)(nil)
 //
 // Parameters:
 //   - server: the server's name.
-//   - replacement: the curve, or nil for the configured one.
+//   - replacement: the curve, or nil for the template curve.
 //
 // Returns:
 //   - error: [control.ErrCurve] for a curve the policy cannot run, or a

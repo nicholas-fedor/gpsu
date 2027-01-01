@@ -207,7 +207,7 @@ type Controller struct {
 	// override is the active override, or nil.
 	override atomic.Pointer[Override]
 
-	// curve replaces the configured curve, or is nil for the configured one.
+	// curve is the curve set in place of the template curve, or nil for none.
 	curve atomic.Pointer[curve.Curve]
 
 	// expected is the load a forecast expects, or nil before one arrives.
@@ -407,7 +407,7 @@ func (c *Controller) Commanded() ipmi.GUID {
 // Curve returns the curve the controller runs.
 //
 // Returns:
-//   - curve.Curve: a copy of the curve set or of the configured one.
+//   - curve.Curve: a copy of the curve set or of the template curve.
 func (c *Controller) Curve() curve.Curve {
 	if active := c.curve.Load(); active != nil {
 		return slices.Clone(*active)
@@ -510,7 +510,7 @@ func (c *Controller) SentSpeed() (ipmi.GUID, bool) {
 // The hard limits still govern every speed it gives.
 //
 // Parameters:
-//   - replacement: the curve, or nil for the configured one.
+//   - replacement: the curve, or nil for the template curve.
 //
 // Returns:
 //   - error: [ErrCurve] for a curve the policy cannot run.

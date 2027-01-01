@@ -58,7 +58,7 @@ type Servers interface {
 	//   - error: a failed request.
 	List(ctx context.Context, cfg client.Config) ([]rest.ServerSettings, error)
 
-	// Remove hands a server's fans back to the iDRAC and removes it.
+	// Remove hands off a server's fans to the iDRAC and removes it.
 	//
 	// Parameters:
 	//   - ctx: cancellation.
@@ -233,7 +233,7 @@ func (s *Service) List(ctx context.Context, cfg client.Config) ([]rest.ServerSet
 	return servers, nil
 }
 
-// Remove hands a server's fans back to the iDRAC and removes it.
+// Remove hands off a server's fans to the iDRAC and removes it.
 //
 // Parameters:
 //   - ctx: cancellation.

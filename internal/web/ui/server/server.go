@@ -45,7 +45,7 @@ type View struct {
 	// Tiles are its latest readings.
 	Tiles []ui.Tile
 
-	// Limits are its policy and limits from the configuration file.
+	// Limits are its policy and limits.
 	Limits []Limit
 
 	// Ranges are the history's range tabs.

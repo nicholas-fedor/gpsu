@@ -12,7 +12,7 @@ import (
 )
 
 // TestOverrideCard covers the override form. It offers a fixed speed and a
-// hand-off when the role allows both. It chooses the hand-off when that is
+// handoff when the role allows both. It chooses the handoff when that is
 // the only kind allowed.
 func TestOverrideCard(t *testing.T) {
 	t.Parallel()

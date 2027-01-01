@@ -55,7 +55,7 @@ var (
 	errModeArgs = errors.New("give a server and idrac, fixed with a percent, or curve")
 
 	// errAllArgs reports --all with anything but idrac.
-	errAllArgs = errors.New("--all only hands every server to the iDRAC, so give idrac alone")
+	errAllArgs = errors.New("--all only hands off every server's fans to the iDRAC, so give idrac alone")
 
 	// errPercent reports a speed that is not a percent.
 	errPercent = fmt.Errorf("a fixed speed is a percent from 0 to %d", maxPercent)
@@ -76,7 +76,8 @@ func (m *Mode) Bind(set *pflag.FlagSet) {
 
 	set.DurationVar(&m.For, FlagFor, 0,
 		"how long the override lasts as a duration like 30m (default: the admin's default)")
-	set.BoolVar(&m.All, FlagAll, false, "hand every server to the iDRAC for as long as the admin's default")
+	set.BoolVar(&m.All, FlagAll, false,
+		"hand off every server's fans to the iDRAC for the admin's Hand off all duration")
 }
 
 // Resolve reads the command's arguments and flags as a change.
