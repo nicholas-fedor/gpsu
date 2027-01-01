@@ -77,6 +77,17 @@ jobs:
           hugo-version: "0.173.2"
           extended: true
 
+      # The build adds a missing theme checksum itself, so it passes without
+      # this check. Stale checksums don't hold up publishing.
+      - name: Verify Theme Checksums
+        if: github.event_name == 'pull_request'
+        run: |
+          hugo mod tidy --source docs
+          if ! git diff --exit-code -- docs/go.mod docs/go.sum; then
+            echo "::error::The theme's checksums are stale. Run 'task docs:tidy' and commit the result."
+            exit 1
+          fi
+
       - name: Build Site
         id: build
         uses: ./.github/actions/build-versioned-docs

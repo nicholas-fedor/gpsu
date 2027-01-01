@@ -24,6 +24,7 @@ task vendor:fonts   # vendor IBM Plex Mono from the pinned npm release
 task docs           # regenerate the CLI reference under docs/content/usage/cli-reference
 task docs:serve     # preview the documentation site with live reload
 task docs:build     # build the documentation site into docs/public
+task docs:tidy      # update docs/go.sum to the theme version in docs/go.mod
 task docs:preview:build # assemble the published versions with this checkout as nightly into docs/public
 task docs:preview:serve # serve that preview on http://localhost:1314/
 task changelog      # regenerate CHANGELOG.md with git-cliff
@@ -109,7 +110,7 @@ Use one word for each concept:
 
 No Markdown file is hard-wrapped. Every paragraph and list item is one line. Code blocks, tables, and the centered HTML header keep their own lines.
 
-`docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. Each top-level section is a navbar entry with its own sidebar. A section without a page of its own sets `layout: redirect` to send readers to its first page. Navbar entries and page titles use title case. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
+`docs/` holds the documentation site. It is a Hugo site on the Hextra theme. It has its own `go.mod` that pins Hextra as a Hugo module. Never run `go mod tidy` there. It removes the theme. `task docs:tidy` updates `docs/go.sum` instead. Its stylesheet maps gpsu Light and gpsu Dark onto Hextra. Its logo is the web UI's `favicon.svg` mounted in place. Each top-level section is a navbar entry with its own sidebar. A section without a page of its own sets `layout: redirect` to send readers to its first page. Navbar entries and page titles use title case. Do not put research notes or ad-hoc documents there. Local reference material goes in the gitignored `References/`.
 
 The site describes all of gpsu's behavior and settings. The README is a short landing page that links to it. Never add behavior or settings detail to the README. A change to behavior or settings updates the matching page.
 
@@ -140,6 +141,7 @@ The workflows in `.github/workflows` run the commands themselves. They never cal
 
 - `test.yaml` repeats the Tailwind pin and the 80 % coverage threshold from `Taskfile.yml`. Change both together.
 - `lint-go.yaml` pins golangci-lint and betteralign. The lint config enables every linter, so an unpinned release could add findings. Renovate raises both pins, the Hugo version in `docs.yaml`, and every action's commit SHA. Its config is `.github/renovate.json`.
+- `docs.yaml` fails a pull request when `hugo mod tidy` changes `docs/go.mod` or `docs/go.sum`. Renovate runs `go get`, which leaves out the theme's own checksum. Its Hextra pull request therefore fails until someone runs `task docs:tidy` on the branch and commits the result.
 - `release-stable.yaml` runs on a `vX.Y.Z` tag. It runs `test.yaml`, then `build.yaml` with `build/goreleaser/stable.yaml`, then `docs.yaml` for the tag. `release-nightly.yaml` publishes the `nightly` image each day the code changed.
 - `build.yaml` reads the Docker Hub credentials from the `Release` environment. It signs keylessly with cosign through the workflow's OIDC token.
 
