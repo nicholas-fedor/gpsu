@@ -69,3 +69,24 @@ func TestSnapshotSeesOneMoment(t *testing.T) {
 		})
 	}
 }
+
+// TestBreachOf covers statements that fail without breaking a constraint. A
+// restore then reports the failure itself rather than blaming an entry of the
+// backup.
+func TestBreachOf(t *testing.T) {
+	t.Parallel()
+
+	for _, database := range backends {
+		t.Run(string(database.driver), func(t *testing.T) {
+			t.Parallel()
+
+			store := storeOf(t, database)
+			_, err := store.db.ExecContext(t.Context(), "INSERT INTO missing_table (n) VALUES (1)")
+			require.Error(t, err)
+
+			assert.Equal(t, breachNone, store.dialect.breachOf(err))
+			assert.Equal(t, breachNone, store.dialect.breachOf(sql.ErrConnDone))
+			assert.Equal(t, breachNone, store.dialect.breachOf(nil))
+		})
+	}
+}

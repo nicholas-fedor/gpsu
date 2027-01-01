@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"html"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -302,6 +303,24 @@ func TestRestoreBackupRefused(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, restore(backupID))
 	assert.Equal(t, http.StatusBadRequest, restore(backupID))
 	assert.Equal(t, http.StatusInternalServerError, restore(backupID))
+}
+
+// TestRestoreBackupBadEntry covers a backup with an entry that clashes with
+// another. The page says that nothing was restored and names the entry.
+func TestRestoreBackupBadEntry(t *testing.T) {
+	t.Parallel()
+
+	h := newFixture(t, auth.RoleAdmin)
+	h.backups.EXPECT().List().Return(nil, nil)
+	h.backups.EXPECT().Load(backupID).Return(loaded(t), nil)
+	h.backups.EXPECT().Restore(mock.Anything, "admin", mock.Anything, mock.Anything).
+		Return(backup.Backup{}, refusal.Wrap(store.ErrBadEntry, "the backup's theme Night clashes with another theme", errBroken))
+
+	reply := h.page.Post(t, "/settings/backups/"+backupID+"/restore", url.Values{"settings": {"on"}})
+	assert.Equal(t, http.StatusConflict, reply.Status)
+	assert.Contains(t, html.UnescapeString(reply.Body), "Not restored. The backup's theme Night clashes with another theme. "+
+		"Correct the file and upload it again, or restore another backup.")
+	assert.NotContains(t, reply.Body, errBroken.Error())
 }
 
 // TestBackupNotWritten covers a backup that can't be written into a directory that

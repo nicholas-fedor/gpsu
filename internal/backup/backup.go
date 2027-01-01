@@ -46,7 +46,8 @@ type Store interface {
 	//   - sections: what to restore.
 	//
 	// Returns:
-	//   - error: [store.ErrLastAdmin], [store.ErrOwner], or a failed statement.
+	//   - error: [store.ErrLastAdmin], [store.ErrOwner], a refusal with
+	//     [store.ErrBadEntry], or a failed statement.
 	Restore(ctx context.Context, actor string, snapshot *store.Snapshot, sections store.Sections) error
 
 	// Schema returns the schema version the store migrated to.
@@ -390,9 +391,9 @@ func (s *Service) Raw(id string) ([]byte, error) {
 //
 // Returns:
 //   - Backup: the backup of the state replaced.
-//   - error: [ErrNewerSchema], [store.ErrLastAdmin], [store.ErrOwner],
-//     [ErrNotWritten] before anything changed, or another failure to back up or
-//     restore.
+//   - error: [ErrNewerSchema], [store.ErrLastAdmin], [store.ErrOwner], a refusal
+//     with [store.ErrBadEntry], [ErrNotWritten] before anything changed, or
+//     another failure to back up or restore.
 func (s *Service) Restore(ctx context.Context, actor string, file *File, sections store.Sections) (Backup, error) {
 	if file.header.Schema > s.cfg.Store.Schema() {
 		return Backup{}, fmt.Errorf("%w: schema %d, this gpsu knows %d", ErrNewerSchema, file.header.Schema,

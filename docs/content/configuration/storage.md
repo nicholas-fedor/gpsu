@@ -134,6 +134,7 @@ gpsu backs up the current state first. It then restores what you chose.
 | Any backup | The current owner of gpsu stays the owner. |
 | Users or API tokens, when you aren't the owner | The owner's account and API tokens stay as they are. The account covers their role and sign-in methods. It also covers their preferences. |
 | Users, when you are the owner | Your own account is restored too. gpsu refuses if the backup has you as anything but an enabled admin with a local password. |
+| An edited backup with a clashing or incomplete entry, such as a setting listed twice | Nothing is restored. The page names the entry. |
 | Users who were signed out everywhere since the backup | Their earlier logins and API tokens stay ended. |
 | Encrypted passwords | They stay encrypted with their original key. gpsu can read them only while that key is the seal key or a previous key. |
 
