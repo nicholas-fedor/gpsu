@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **docs:** Pin the docs theme's checksum by @nicholas-fedor in [#273](https://github.com/nicholas-fedor/gpsu/pull/273)
 
+### Continuous Integration
+
+- Detect generated files that were never committed by @nicholas-fedor in [#275](https://github.com/nicholas-fedor/gpsu/pull/275)
+
 ### Chores
 
 - **deps:** Update module github.com/gofiber/schema to v1.11.6 by @renovate[bot] in [#268](https://github.com/nicholas-fedor/gpsu/pull/268)
