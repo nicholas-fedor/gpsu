@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **api:** Correct who can call each route and what it returns by @nicholas-fedor in [#279](https://github.com/nicholas-fedor/gpsu/pull/279)
 - Correct when gpsu hands off after a missing reading by @nicholas-fedor in [#266](https://github.com/nicholas-fedor/gpsu/pull/266)
 
 ### Build
