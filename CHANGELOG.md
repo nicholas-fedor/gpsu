@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Correct when gpsu hands off after a missing reading by @nicholas-fedor in [#266](https://github.com/nicholas-fedor/gpsu/pull/266)
 
+### Build
+
+- **docs:** Pin the docs theme's checksum by @nicholas-fedor in [#273](https://github.com/nicholas-fedor/gpsu/pull/273)
+
 ### Chores
 
 - **deps:** Update module github.com/gofiber/schema to v1.11.6 by @renovate[bot] in [#268](https://github.com/nicholas-fedor/gpsu/pull/268)
