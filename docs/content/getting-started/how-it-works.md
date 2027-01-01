@@ -24,7 +24,7 @@ gpsu reads these sensors over IPMI:
 
 gpsu takes a reading every 5 seconds by default. That matches how often an iDRAC8 refreshes its CPU temperatures and fan speeds.
 
-If a power reading fails, gpsu waits 1 second. Each further failure in a row doubles the wait, up to 1 hour. gpsu asks for power again at the first reading after the wait.
+If a power reading fails, gpsu tries again at the next reading. After a second failure in a row, it waits at least 1 second before it tries again. Each further failure doubles the wait, up to 1 hour.
 
 ### Decide
 

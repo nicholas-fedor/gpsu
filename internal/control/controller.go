@@ -619,8 +619,6 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	if sample.ReadErr != nil {
 		sample.Command = c.governor.ReadFailed(sample.Time)
 	} else {
-		c.syncPCIeCooling(ctx)
-
 		policy := c.policy()
 
 		decision, holds := c.gap.apply(&policy, sample.Readings, sample.Time, policy.Decide(sample.Readings))
@@ -640,6 +638,13 @@ func (c *Controller) Tick(ctx context.Context) Sample {
 	}
 
 	c.act(ctx, &sample)
+
+	// The fans come first, because an iDRAC that ignores these requests takes
+	// several seconds over each. One that ignored the fan command gets its next
+	// try sooner without them.
+	if sample.ReadErr == nil && (sample.SendErr == nil || dell.Rejected(sample.SendErr)) {
+		c.syncPCIeCooling(ctx)
+	}
 
 	sample.Mode, sample.Percent = c.governor.Mode(), c.governor.Percent()
 	sample.Unsettled = c.governor.Unsettled()
@@ -865,7 +870,7 @@ func (c *Controller) read(ctx context.Context, sample *Sample) error {
 		return err
 	}
 
-	sample.Power = c.power.read(ctx, c.session, sample.Time)
+	sample.Power = c.power.read(ctx, c.session)
 
 	return nil
 }

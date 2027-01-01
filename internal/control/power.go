@@ -11,13 +11,14 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 )
 
-// powerMeter reads the DCMI power reading. Each failure in a row doubles the
-// wait before the next request. An answer ends the waiting.
+// powerMeter reads the DCMI power reading. After a first failure it asks again
+// at the next tick. Each further failure in a row makes it wait longer. An
+// answer ends the waiting.
 type powerMeter struct {
 	// askAt is the earliest time of the next request.
 	askAt time.Time
 
-	// wait is the wait after the last failure. It is zero after an answer.
+	// wait is the wait if the next request fails. It is zero after an answer.
 	wait time.Duration
 }
 
@@ -25,9 +26,9 @@ type powerMeter struct {
 // reading. One that ignores the request also holds up the tick for several
 // seconds and costs the session.
 const (
-	// firstPowerWait is the wait after the first failure. With an interval of a
-	// second or more, the next tick asks again. Learning drops a window that
-	// lacks power for more than three ticks.
+	// firstPowerWait is the wait after the second failure in a row. The first
+	// failure has none. Learning drops a window that lacks power for more than
+	// three intervals, and a request without an answer already takes one.
 	firstPowerWait = time.Second
 
 	// maxPowerWait is the longest wait.
@@ -37,25 +38,25 @@ const (
 	powerWaitGrowth = 2
 )
 
-// read reads the power unless the meter still waits after a failure.
+// read reads the power unless the meter still waits after a failure. A wait
+// starts when the request fails, which can be several seconds after it was sent.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
 //   - sender: the session.
-//   - now: the tick's time.
 //
 // Returns:
 //   - *dcmi.PowerReading: the reading, or nil when waiting, inactive, or
 //     failed.
-func (m *powerMeter) read(ctx context.Context, sender ipmi.Sender, now time.Time) *dcmi.PowerReading {
-	if now.Before(m.askAt) {
+func (m *powerMeter) read(ctx context.Context, sender ipmi.Sender) *dcmi.PowerReading {
+	if time.Now().Before(m.askAt) {
 		return nil
 	}
 
 	power, err := dcmi.GetPowerReading(ctx, sender)
 	if err != nil {
+		m.askAt = time.Now().Add(m.wait)
 		m.wait = min(max(powerWaitGrowth*m.wait, firstPowerWait), maxPowerWait)
-		m.askAt = now.Add(m.wait)
 
 		return nil
 	}
