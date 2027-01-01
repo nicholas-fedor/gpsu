@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **control:** Keep asking for power readings after a failure by @nicholas-fedor in [#277](https://github.com/nicholas-fedor/gpsu/pull/277)
 - **users:** Protect a new owner's account from earlier reset links by @nicholas-fedor in [#264](https://github.com/nicholas-fedor/gpsu/pull/264)
 - Name the cause of failed handoffs and backups by @nicholas-fedor in [#257](https://github.com/nicholas-fedor/gpsu/pull/257)
 - **inventory:** Name the cause of a failed server test by @nicholas-fedor in [#254](https://github.com/nicholas-fedor/gpsu/pull/254)
