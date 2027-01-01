@@ -38,7 +38,7 @@ Open an issue before a large change, a new dependency, or a change to how gpsu t
 | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) | Vulnerability checks |
 | [mockery](https://vektra.github.io/mockery/) v3 | Regenerating mocks after an interface changes |
 | [Docker](https://docs.docker.com/get-started/get-docker/) | End-to-end tests and the development stack |
-| [Hugo](https://gohugo.io/installation/) extended 0.146.0 or later | Previewing the documentation site |
+| [Hugo](https://gohugo.io/installation/) extended 0.146.0 or later | Previewing the documentation site and updating its theme |
 | OpenSSL | Creating the development stack's seal key |
 
 You don't need Node. `task generate` downloads the pinned Tailwind CSS binary and checks its SHA-256. templ runs as a Go tool from `go.mod`.
@@ -51,7 +51,7 @@ cd gpsu
 task check
 ```
 
-`task check` runs everything a change must pass. A fresh clone passes it. If yours fails, compare your tool versions with the table above.
+`task check` runs the checks that every change must pass. A fresh clone passes it. If yours fails, compare your tool versions with the table above.
 
 ## Making a change
 
@@ -201,6 +201,8 @@ task docs:preview:build
 task docs:preview:serve
 ```
 
+When you update the theme, run `task docs:tidy` and commit the result. The docs workflow fails when `docs/go.sum` doesn't match the theme's version. Never run `go mod tidy` in `docs/`. It removes the theme.
+
 When you change behavior or settings, update the matching page in the same pull request. Tests fail when a server setting's key or a `GPSU_` environment variable isn't documented on any page.
 
 Follow these rules for documentation:
@@ -296,9 +298,9 @@ GitHub Actions runs these workflows on each pull request that touches their file
 | Lint Go | golangci-lint, the struct alignment check, `go vet`, and `go fix` |
 | Run Security Checks | gosec and govulncheck, reported to code scanning |
 | Lint GitHub Actions Workflows | actionlint |
-| Build and Publish Docs | The documentation site builds |
+| Build and Publish Docs | The theme's checksums in `docs/go.sum` and the site's build |
 
-The workflows run the same commands as `task check`, without Task. [Renovate](https://docs.renovatebot.com/) opens a pull request for each dependency update.
+The workflows run the same commands as `task check`, without Task. `task check` leaves out the end-to-end tests, the workflow lint, and the documentation site. [Renovate](https://docs.renovatebot.com/) opens a pull request for each dependency update.
 
 ## Releases
 

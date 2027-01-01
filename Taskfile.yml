@@ -264,6 +264,13 @@ tasks:
     cmds:
       - hugo server --source docs
 
+  # docs:tidy uses Hugo's own command. go mod tidy would remove the theme,
+  # because no Go code imports it.
+  docs:tidy:
+    desc: "Update docs/go.sum to the theme version in docs/go.mod"
+    cmds:
+      - hugo mod tidy --source docs
+
   # docs:preview:build copies the published site from the cf-pages branch
   # into docs/public. It then builds this checkout over the nightly version
   # there. The version selector then lists every published version.
