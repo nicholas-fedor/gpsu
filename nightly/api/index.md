@@ -11,7 +11,19 @@ gpsu serves a JSON API under `/api/v1` at the same address as the web UI. [Sign-
 | Personal API token (bearer) | **My account** |
 
 - A browser session also needs its CSRF token to make changes.
-- A caller can do through the API only what their role and capabilities allow in the web UI.
+- A caller can do through the API only what their role and [capabilities](/configuration/sign-in/#capabilities) allow in the web UI.
+- A [read-only personal API token](/configuration/sign-in/#command-line-and-api-tokens) can't change anything.
+
+### Changes a personal API token can't make
+
+gpsu answers `403` when a personal API token tries to change or test any of these:
+
+- Users and their logins
+- Personal API tokens
+- Each role's capabilities
+- Notification targets and delivery rules
+
+Use a browser session instead. Identity provider users can also use a `gpsu login` token. [Transferring ownership](/configuration/sign-in/#hand-over-ownership) always needs a browser session, because the owner has a local account.
 
 ## Routes
 
@@ -21,9 +33,9 @@ Paths are relative to `/api/v1`.
 | --- | --- | --- |
 | `/me` | The signed-in user and their role | Anyone signed in |
 | `/servers`, `/servers/{name}` | Each server's state | Anyone signed in |
-| `/servers/{name}/history` | A server's readings over a time range. The default range is the last hour. | Anyone signed in |
-| `/servers/{name}/series` | The series a server can chart | Anyone signed in |
-| `/readings?series=1,2&from=…&to=…&points=300` | Readings for the series you name | Anyone signed in |
+| `/servers/{name}/history` | A server's readings over a time range. The default range is the last hour. It starts no earlier than the role's charts reach. | Roles with **Chart temperatures, fans, and power** (`chartReadings`) |
+| `/servers/{name}/series` | The series of a server that the caller's role may chart | Anyone signed in |
+| `/readings?series=1,2&from=…&to=…&points=300` | Readings for the series you name. They start no earlier than the role's charts reach. | Roles that may chart every series named |
 | `/events` | The live event stream. Each reading is an event named `sample`. The latest one can come again when the server's `handoffDue` changes. | Anyone signed in |
 | `/dashboards` | The dashboards the caller may see | Anyone signed in |
 | `/users` | Every user | Admins |
@@ -41,16 +53,41 @@ Paths are relative to `/api/v1`.
 
 ### User routes
 
-Each user has these routes under `/users/{subject}`:
+`me` stands for the caller's subject. The only change a [personal API token](#changes-a-personal-api-token-cant-make) can make here is to preferences.
 
-| Route | Serves |
+| Request | Body | Effect | Who |
+| --- | --- | --- | --- |
+| `PATCH /api/v1/users/{subject}` | `{"role": "operator", "disabled": false}` | Changes the user's role or disables the user. A field left out stays as it is. | Admins |
+| `POST /api/v1/users/{subject}/owner` | | [Transfers ownership](/configuration/sign-in/#hand-over-ownership) to the user | The owner |
+| `GET /api/v1/users/{subject}/logins` | | Lists the user's logins | That user and admins |
+| `DELETE /api/v1/users/{subject}/logins/{id}` | | Ends one login | That user and admins |
+| `POST /api/v1/users/{subject}/sign-out` | | Ends the user's logins. Their personal API tokens stop working too. | That user and admins |
+| `GET /api/v1/users/{subject}/tokens` | | Lists the user's personal API tokens | That user and admins |
+| `POST /api/v1/users/{subject}/tokens` | `{"name": "backup script", "duration": "720h"}` | Creates a token. Only this response holds its secret. | That user, if their role has **Create API tokens** (`createTokens`) |
+| `DELETE /api/v1/users/{subject}/tokens/{id}` | | Deletes a token | That user and admins |
+| `GET /api/v1/users/{subject}/preferences` | | Reads the user's [preferences](#preferences) | That user |
+| `PUT /api/v1/users/{subject}/preferences` | The preferences as `GET` returns them | Replaces the preferences | That user |
+
+[The owner's](/configuration/sign-in/#the-owner) account is protected:
+
+| Status | Change |
 | --- | --- |
-| `logins` | The user's logins |
-| `sign-out` | Signs the user out everywhere |
-| `tokens` | The user's personal API tokens |
-| `preferences` | Themes, temperature unit, time zone, start page, default chart range, and live updates |
+| `403` | Another admin ends the owner's logins or deletes their tokens. |
+| `409` | Anyone demotes or disables the owner. The owner has to transfer ownership first. |
 
-Only that user can read or change their preferences.
+### Preferences
+
+| Field | Values |
+| --- | --- |
+| `mode` | `light`, `dark`, or `system`. Empty means the site's default. |
+| `lightTheme` | The ID of the theme for light pages. Empty means the site's default. |
+| `darkTheme` | The ID of the theme for dark pages. Empty means the site's default. |
+| `temperature` | `celsius` or `fahrenheit` |
+| `clock` | `24h` or `12h` |
+| `timeZone` | An IANA time zone such as `Europe/Berlin`. Empty follows the browser. |
+| `startDashboard` | The ID of the dashboard the Overview opens. Empty means the site's default. |
+| `defaultRange` | The time range a new chart starts with: `1h`, `6h`, `24h`, `7d`, `30d`, `1y`, or `all` |
+| `live` | `true` updates readings as they arrive. |
 
 ### Dashboard settings
 
@@ -148,8 +185,6 @@ Anyone signed in can read a curve. Only admins can change one.
 
 Admins manage servers under `/api/v1/settings/servers`. Each change reaches the server's fan control at once.
 
-A read-only API token can only read these routes.
-
 | Request | Effect |
 | --- | --- |
 | `GET /api/v1/settings/servers` | Lists each server's settings and whether its fan control is running. A server that didn't start includes the reason. |
@@ -172,6 +207,11 @@ A read-only API token can only read these routes.
 - Responses never include a password.
 - A server's name can't change.
 
+> [!IMPORTANT]
+> A `502` from a `PUT` or `DELETE` means that the change took effect but the iDRAC didn't take the fans back. They may be stuck at their last speed. The body says what to check.
+>
+> gpsu [keeps trying to hand off the fans](/configuration/servers/#if-the-idrac-doesnt-take-the-fans), even after a `DELETE`. For a removed server or an earlier iDRAC address, it tries until the iDRAC takes the fans or gpsu stops. It also stops trying once another iDRAC answers at that address.
+
 ### Test responses
 
 A test uses the iDRAC session that fan control already holds. It never opens a second session. It also respects the wait after a refused login.
@@ -180,11 +220,12 @@ A test uses the iDRAC session that fan control already holds. It never opens a s
 | --- | --- |
 | `200` | The test ran. The body lists the sensors. |
 | `409` | Fan control isn't running for the server. The body gives the reason. |
+| `502` | gpsu couldn't read the iDRAC. The body says why and what to check. |
 | `503` | The server is waiting after a refused login. The body says when gpsu will try again. |
 
 ## Notifications
 
-Admins manage notification targets under `/api/v1/notifications`. Each target is one Shoutrrr URL. Changes need a browser session.
+Admins manage notification targets under `/api/v1/notifications`. Each target is one Shoutrrr URL. A [personal API token](#changes-a-personal-api-token-cant-make) can only read these routes.
 
 | Request | Effect |
 | --- | --- |
