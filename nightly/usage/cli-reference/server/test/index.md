@@ -2,12 +2,9 @@
 
 Read a server's BMC and show the sensors gpsu reads
 
-Read a running server's BMC over its controller's own session. It opens no
-second session. It shows the firmware and every sensor. The temperatures
-gpsu reads show their role.
+Read a running server's BMC over the session gpsu already has open. It shows the firmware and every sensor. The temperatures gpsu reads show their role.
 
-A server that waits after a refused login says until when. gpsu does not
-log in again before then.
+A server that waits after a refused login says until when. gpsu does not log in again before then.
 
 ## Usage
 

@@ -1,10 +1,12 @@
 # gpsu server remove
 
-Hand a server's fans back to the iDRAC and remove it
+Hand off a server's fans to the iDRAC and remove it
 
-Stop a server's controller and remove the server. The controller hands the
-fans back to the iDRAC first. The server is removed even when that fails.
-Its readings and curves stay until they age out.
+Stop a server's fan control and remove the server. gpsu hands off the fans to the iDRAC first. The server is removed even when that fails.
+
+gpsu then keeps trying until the iDRAC takes the fans or gpsu stops. It also stops trying once another iDRAC answers at that address. gpsu then sends a critical notification.
+
+The server's readings stay until they age out. Its curve revisions stay in the database.
 
 ## Usage
 

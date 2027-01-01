@@ -2,8 +2,7 @@
 
 Write the curve a server runs as YAML
 
-Write the curve a server runs as YAML under a curve key. Each point has a
-temp and a percent. The import subcommand reads it back.
+Write the curve a server runs as YAML under a curve key. Each point has a temp and a percent. The import subcommand reads it back.
 
 ## Usage
 

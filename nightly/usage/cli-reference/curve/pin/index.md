@@ -1,6 +1,6 @@
 # gpsu curve pin
 
-Keep a server's curve so learning leaves it alone
+Pin a server's curve so learning can't change it
 
 ## Usage
 

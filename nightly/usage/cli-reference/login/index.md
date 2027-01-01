@@ -2,12 +2,13 @@
 
 Sign the command line in to a gpsu server
 
-Sign in to a running gpsu with its identity provider. gpsu prints a link
-and a code. Open the link on any device. Sign in there and approve.
+Sign in to a running gpsu with its identity provider. gpsu prints a link and a code.
 
-The sign-in is kept in the XDG state directory. Only you can read it. The
-other commands then use it. Its refresh token keeps it working until the
-identity provider ends it.
+Open the link on any device. Sign in there and approve.
+
+The sign-in is kept in the XDG state directory. Only you can read it.
+
+The other commands then use it. Its refresh token keeps it working until the identity provider ends it.
 
 ## Usage
 

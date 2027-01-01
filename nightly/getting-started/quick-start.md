@@ -78,5 +78,5 @@ If the fans run louder or hotter than you want, [edit the curve](/usage/curves/)
 > [!NOTE]
 > gpsu hands off the fans to the iDRAC whenever it can't read the sensors and whenever it stops. [How It Works](/getting-started/how-it-works/) explains each case.
 
-To give the fans back to the iDRAC for a while, set a **Hand off to iDRAC** [override](/usage/overrides/).
+To hand off the fans to the iDRAC for a while, set a **Hand off to iDRAC** [override](/usage/overrides/).
 

@@ -2,9 +2,7 @@
 
 Show the identity provider
 
-Show the identity provider and the groups mapped to each role. It also shows
-the redirect URL the web client must allow. The client secret is never
-shown.
+Show the identity provider and the groups mapped to each role. It also shows the redirect URL the web client must allow. The client secret is never shown.
 
 ## Usage
 

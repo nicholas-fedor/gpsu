@@ -38,14 +38,14 @@
 - [Command Line](https://gpsu.nickfedor.com/nightly/usage/command-line/): Use the gpsu command to manage a running gpsu or talk to an iDRAC directly
 - [Troubleshooting](https://gpsu.nickfedor.com/nightly/usage/troubleshooting/): Fixes for iDRAC logins, sensors, fan commands, web forms, and storage
 - [CLI Reference](https://gpsu.nickfedor.com/nightly/usage/cli-reference/): Every gpsu command and flag generated from gpsu itself
-- [gpsu server add](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/add/): Add a server and start its controller
+- [gpsu server add](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/add/): Add a server and start its fan control
 - [gpsu completion bash](https://gpsu.nickfedor.com/nightly/usage/cli-reference/completion/bash/): Generate the autocompletion script for bash
 - [gpsu completion](https://gpsu.nickfedor.com/nightly/usage/cli-reference/completion/): Generate the autocompletion script for the specified shell
 - [gpsu curve](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/): Read and change a server's curve
-- [gpsu server edit](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/edit/): Change a server's settings and restart its controller
+- [gpsu server edit](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/edit/): Change a server's settings and restart its fan control
 - [gpsu curve export](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/export/): Write the curve a server runs as YAML
 - [gpsu completion fish](https://gpsu.nickfedor.com/nightly/usage/cli-reference/completion/fish/): Generate the autocompletion script for fish
-- [gpsu handoff](https://gpsu.nickfedor.com/nightly/usage/cli-reference/handoff/): Give fan control back to the iDRAC
+- [gpsu handoff](https://gpsu.nickfedor.com/nightly/usage/cli-reference/handoff/): Hand off a server's fans to the iDRAC
 - [gpsu curve history](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/history/): List a server's curve revisions newest first
 - [gpsu curve import](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/import/): Save a YAML curve as a server's new revision and run it
 - [gpsu curve learn](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/learn/): Let gpsu propose revisions of a server's curve from its readings
@@ -54,14 +54,14 @@
 - [gpsu logout](https://gpsu.nickfedor.com/nightly/usage/cli-reference/logout/): Forget the command line's sign-in
 - [gpsu mode](https://gpsu.nickfedor.com/nightly/usage/cli-reference/mode/): Change who controls a server's fans
 - [gpsu owner](https://gpsu.nickfedor.com/nightly/usage/cli-reference/owner/): Manage the admin who owns gpsu
-- [gpsu curve pin](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/pin/): Keep a server's curve so learning leaves it alone
+- [gpsu curve pin](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/pin/): Pin a server's curve so learning can't change it
 - [gpsu completion powershell](https://gpsu.nickfedor.com/nightly/usage/cli-reference/completion/powershell/): Generate the autocompletion script for powershell
 - [gpsu probe](https://gpsu.nickfedor.com/nightly/usage/cli-reference/probe/): Log in to a BMC and report what it is and what its sensors read
 - [gpsu provider](https://gpsu.nickfedor.com/nightly/usage/cli-reference/provider/): Manage the identity provider users sign in through
 - [gpsu provider remove](https://gpsu.nickfedor.com/nightly/usage/cli-reference/provider/remove/): Remove the identity provider and sign out its users
-- [gpsu server remove](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/remove/): Hand a server's fans back to the iDRAC and remove it
+- [gpsu server remove](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/remove/): Hand off a server's fans to the iDRAC and remove it
 - [gpsu owner reset](https://gpsu.nickfedor.com/nightly/usage/cli-reference/owner/reset/): Give the owner back their access
-- [gpsu curve rollback](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/rollback/): Run an earlier revision of a server's curve or its configured curve
+- [gpsu curve rollback](https://gpsu.nickfedor.com/nightly/usage/cli-reference/curve/rollback/): Run an earlier revision of a server's curve or its template curve
 - [gpsu serve](https://gpsu.nickfedor.com/nightly/usage/cli-reference/serve/): Control the fans of every server until stopped
 - [gpsu server](https://gpsu.nickfedor.com/nightly/usage/cli-reference/server/): Manage the servers gpsu controls
 - [gpsu provider set](https://gpsu.nickfedor.com/nightly/usage/cli-reference/provider/set/): Set the identity provider or change it
@@ -80,5 +80,5 @@
 - [API](https://gpsu.nickfedor.com/nightly/api/): The JSON API under /api/v1 and its live event stream
 
 ---
-Generated on 2027-01-01 17:57:53 UTC
+Generated on 2027-01-01 19:10:07 UTC
 Site: https://gpsu.nickfedor.com/nightly/

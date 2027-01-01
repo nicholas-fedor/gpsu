@@ -10,8 +10,7 @@ To load completions in your current shell session:
 gpsu completion powershell | Out-String | Invoke-Expression
 ```
 
-To load completions for every new session, add the output of the above command
-to your powershell profile.
+To load completions for every new session, add the output of the above command to your powershell profile.
 
 ## Usage
 

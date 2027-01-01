@@ -2,16 +2,15 @@
 
 Manage the identity provider users sign in through
 
-Manage the OpenID Connect provider a running gpsu signs users in through.
-gpsu keeps it in its database. Each change reaches sign-in at once. Only
-admins manage it. Local accounts sign in whether a provider is set or not.
+Manage the OpenID Connect provider a running gpsu signs users in through. gpsu keeps it in its database. Each change reaches sign-in at once.
 
-A client secret is typed at a terminal or piped in. It never comes from a
-flag. gpsu encrypts it with the seal key. It can name a key in Vault
-instead.
+Only admins manage it. Local accounts sign in whether a provider is set or not.
 
-The groups mapped to each role give a user's role at their next sign-in. A
-role set for a user in gpsu wins over their groups.
+A client secret is typed at a terminal or piped in. It never comes from a flag.
+
+gpsu encrypts the secret with the seal key. The provider can name a key in Vault instead.
+
+The groups mapped to each role give a user's role at their next sign-in. A role set for a user in gpsu wins over their groups.
 
 ## Usage
 

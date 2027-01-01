@@ -2,8 +2,9 @@
 
 Show every setting of a server
 
-Show every setting of a server. Each row is named after the flag that sets
-it. A setting left at its default says so. The password never shows.
+Show every setting of a server. Each row is named after the flag that sets it. A setting left at its default says so.
+
+The password never shows.
 
 ## Usage
 

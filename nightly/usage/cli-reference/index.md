@@ -1,12 +1,8 @@
 # CLI Reference
 
-gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from
-their own temperature sensors. It talks to each server's iDRAC over
-IPMI-over-LAN. It runs in a container or anywhere else that can reach the
-iDRAC.
+gpsu keeps Dell PowerEdge servers quiet by setting their fan speed from their own temperature sensors. It talks to each server's iDRAC over IPMI-over-LAN. It runs in a container or anywhere else that can reach the iDRAC.
 
-When gpsu cannot read the sensors, it hands fan control back to the iDRAC.
-A temperature past a configured limit runs the fans at their maximum.
+When gpsu cannot read the sensors, it hands off the fans to the iDRAC. A temperature past a configured limit runs the fans at their maximum.
 
 `task docs` generates these pages from gpsu's command tree. `gpsu COMMAND --help` prints the same text in the terminal.
 
@@ -31,12 +27,12 @@ gpsu [command]
 | [gpsu curve history](/usage/cli-reference/curve/history/) | List a server's curve revisions newest first |
 | [gpsu curve import](/usage/cli-reference/curve/import/) | Save a YAML curve as a server's new revision and run it |
 | [gpsu curve learn](/usage/cli-reference/curve/learn/) | Let gpsu propose revisions of a server's curve from its readings |
-| [gpsu curve pin](/usage/cli-reference/curve/pin/) | Keep a server's curve so learning leaves it alone |
-| [gpsu curve rollback](/usage/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its configured curve |
+| [gpsu curve pin](/usage/cli-reference/curve/pin/) | Pin a server's curve so learning can't change it |
+| [gpsu curve rollback](/usage/cli-reference/curve/rollback/) | Run an earlier revision of a server's curve or its template curve |
 | [gpsu curve show](/usage/cli-reference/curve/show/) | Show the curve a server runs |
 | [gpsu curve unlearn](/usage/cli-reference/curve/unlearn/) | Stop gpsu from proposing revisions of a server's curve |
 | [gpsu curve unpin](/usage/cli-reference/curve/unpin/) | Let learning propose revisions for a server again |
-| [gpsu handoff](/usage/cli-reference/handoff/) | Give fan control back to the iDRAC |
+| [gpsu handoff](/usage/cli-reference/handoff/) | Hand off a server's fans to the iDRAC |
 | [gpsu login](/usage/cli-reference/login/) | Sign the command line in to a gpsu server |
 | [gpsu logout](/usage/cli-reference/logout/) | Forget the command line's sign-in |
 | [gpsu mode](/usage/cli-reference/mode/) | Change who controls a server's fans |
@@ -49,10 +45,10 @@ gpsu [command]
 | [gpsu provider show](/usage/cli-reference/provider/show/) | Show the identity provider |
 | [gpsu serve](/usage/cli-reference/serve/) | Control the fans of every server until stopped |
 | [gpsu server](/usage/cli-reference/server/) | Manage the servers gpsu controls |
-| [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its controller |
-| [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its controller |
+| [gpsu server add](/usage/cli-reference/server/add/) | Add a server and start its fan control |
+| [gpsu server edit](/usage/cli-reference/server/edit/) | Change a server's settings and restart its fan control |
 | [gpsu server list](/usage/cli-reference/server/list/) | List the servers and whether each runs |
-| [gpsu server remove](/usage/cli-reference/server/remove/) | Hand a server's fans back to the iDRAC and remove it |
+| [gpsu server remove](/usage/cli-reference/server/remove/) | Hand off a server's fans to the iDRAC and remove it |
 | [gpsu server show](/usage/cli-reference/server/show/) | Show every setting of a server |
 | [gpsu server test](/usage/cli-reference/server/test/) | Read a server's BMC and show the sensors gpsu reads |
 | [gpsu status](/usage/cli-reference/status/) | Show who controls each server's fans and their latest readings |

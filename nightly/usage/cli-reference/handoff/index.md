@@ -1,12 +1,12 @@
 # gpsu handoff
 
-Give fan control back to the iDRAC
+Hand off a server's fans to the iDRAC
 
-Give fan control back to the iDRAC's own thermal algorithm.
+Hand off a server's fans to the iDRAC's own thermal algorithm.
 
-This is the emergency stop. It logs in on its own, so it works while the
-controller is stopped or broken. It leaves the fans to the iDRAC until a
-controller takes them again.
+This is the emergency stop. It logs in to the iDRAC on its own. It therefore works while gpsu serve is stopped or broken.
+
+The iDRAC runs the fans until gpsu serve takes them again.
 
 ## Usage
 
@@ -17,7 +17,7 @@ gpsu handoff [flags]
 ## Examples
 
 ```bash
-# Hand fan control back with the password in a file.
+# Hand off the fans with the password in a file.
 gpsu handoff --host idrac.example --username gpsu --password-file /run/secrets/idrac
 ```
 

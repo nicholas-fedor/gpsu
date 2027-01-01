@@ -213,7 +213,7 @@ docker compose exec gpsu /gpsu owner reset
 - It enables the owner and gives them the admin role.
 - It removes the owner's authenticator app, passkeys, and recovery codes. The owner adds a new second factor at their next sign-in.
 - It prints a one-time link that sets a new password. The link works for 24 hours.
-- Using the link signs out the owner's other logins and tokens.
+- Using the link ends the owner's other logins and tokens.
 - The audit log records the reset.
 - It never creates or upgrades a database.
 - If gpsu has no owner yet, it tells you to use the setup code from gpsu's log.
