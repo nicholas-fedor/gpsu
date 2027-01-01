@@ -24,6 +24,8 @@ gpsu reads these sensors over IPMI:
 
 gpsu takes a reading every 5 seconds by default. That matches how often an iDRAC8 refreshes its CPU temperatures and fan speeds.
 
+If a power reading fails, gpsu waits 1 second. Each further failure in a row doubles the wait, up to 1 hour. gpsu asks for power again at the first reading after the wait.
+
 ### Decide
 
 1. gpsu combines the CPU temperatures into one. The server's template chooses the hottest CPU or the average.

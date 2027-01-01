@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/nicholas-fedor/gpsu/internal/ipmi"
-	"github.com/nicholas-fedor/gpsu/internal/ipmi/dcmi"
 	"github.com/nicholas-fedor/gpsu/internal/ipmi/sdr"
 	"github.com/nicholas-fedor/gpsu/internal/refusal"
 )
@@ -118,9 +117,6 @@ type discovery struct {
 
 	// fans are the fan speed sensors.
 	fans []sdr.FullSensor
-
-	// hasPower reports a BMC that answers the DCMI power reading.
-	hasPower bool
 }
 
 // retryDelay is how long a tick waits before it reads again the temperatures
@@ -253,7 +249,7 @@ func (s Sensors) Validate() error {
 	return nil
 }
 
-// discover finds the selected sensors, the fans, and DCMI power support.
+// discover finds the selected sensors and the fans.
 //
 // Parameters:
 //   - ctx: cancellation and deadline.
@@ -262,7 +258,7 @@ func (s Sensors) Validate() error {
 //
 // Returns:
 //   - *discovery: the sensors found.
-//   - error: a repository read failure, [ErrNoCPUSensor], or ctx's end.
+//   - error: a repository read failure or [ErrNoCPUSensor].
 func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*discovery, error) {
 	records, err := sdr.ReadRepository(ctx, sender)
 	if err != nil {
@@ -274,7 +270,7 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 		return nil, fmt.Errorf("parse SDR repository: %w", err)
 	}
 
-	found := &discovery{inlet: nil, exhaust: nil, cpus: nil, fans: nil, hasPower: false}
+	found := &discovery{inlet: nil, exhaust: nil, cpus: nil, fans: nil}
 
 	roles := selectors.Roles(sensors)
 	for i := range sensors {
@@ -284,18 +280,6 @@ func discover(ctx context.Context, sender ipmi.Sender, selectors Sensors) (*disc
 	if len(found.cpus) == 0 {
 		return nil, ErrNoCPUSensor
 	}
-
-	_, err = dcmi.GetPowerReading(ctx, sender)
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("check for power readings: %w", ctx.Err())
-	}
-
-	// A request can time out at ctx's deadline just before ctx itself ends.
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		return nil, fmt.Errorf("check for power readings: %w", err)
-	}
-
-	found.hasPower = err == nil
 
 	return found, nil
 }
@@ -319,7 +303,7 @@ func (d *discovery) add(sensor *sdr.FullSensor, role Role) {
 	}
 }
 
-// read reads the selected temperatures, the fans, and the power into a sample.
+// read reads the selected temperatures and the fans into a sample.
 // A temperature that gives no value is read once more after [retryDelay]. A
 // temperature still without a value is left out. The sample is left
 // unchanged on failure.
@@ -365,7 +349,7 @@ func (d *discovery) read(ctx context.Context, sender ipmi.Sender, sample *Sample
 
 	sample.Readings, sample.Temperatures = readingsOf(slots, values, valid)
 	sample.Misses = misses
-	sample.Fans, sample.Power = d.readFans(ctx, sender), d.readPower(ctx, sender)
+	sample.Fans = d.readFans(ctx, sender)
 
 	return nil
 }
@@ -389,28 +373,6 @@ func (d *discovery) readFans(ctx context.Context, sender ipmi.Sender) []Fan {
 	}
 
 	return fans
-}
-
-// readPower reads the DCMI power reading when the BMC supports it.
-//
-// Parameters:
-//   - ctx: cancellation and deadline.
-//   - sender: the session.
-//
-// Returns:
-//   - *dcmi.PowerReading: the reading, or nil when unsupported, inactive, or
-//     failed.
-func (d *discovery) readPower(ctx context.Context, sender ipmi.Sender) *dcmi.PowerReading {
-	if !d.hasPower {
-		return nil
-	}
-
-	power, err := dcmi.GetPowerReading(ctx, sender)
-	if err != nil || !power.Active {
-		return nil
-	}
-
-	return &power
 }
 
 // temperatureSlots lists the selected temperature sensors: the CPUs, then the
