@@ -68,7 +68,7 @@ Paths are relative to `/api/v1`.
 | `POST /api/v1/users/{subject}/owner` | | [Transfers ownership](/configuration/sign-in/#hand-over-ownership) to the user | The owner |
 | `GET /api/v1/users/{subject}/logins` | | Lists the user's logins | That user and admins |
 | `DELETE /api/v1/users/{subject}/logins/{id}` | | Ends one login | That user and admins |
-| `POST /api/v1/users/{subject}/sign-out` | | Signs the user out everywhere | That user and admins |
+| `POST /api/v1/users/{subject}/sign-out` | | Ends the user's logins. Their personal API tokens stop working too. | That user and admins |
 | `GET /api/v1/users/{subject}/tokens` | | Lists the user's personal API tokens | That user and admins |
 | `POST /api/v1/users/{subject}/tokens` | `{"name": "backup script", "duration": "720h"}` | Creates a token. Only this response holds its secret. | That user, if their role has **Create API tokens** (`createTokens`) |
 | `DELETE /api/v1/users/{subject}/tokens/{id}` | | Deletes a token | That user and admins |
@@ -217,7 +217,7 @@ Admins manage servers under `/api/v1/settings/servers`. Each change reaches the 
 > [!IMPORTANT]
 > A `502` from a `PUT` or `DELETE` means that the change took effect but the iDRAC didn't take the fans back. They may be stuck at their last speed. The body says what to check.
 >
-> gpsu keeps trying to hand off the fans, even after a `DELETE`. For a removed server or an earlier iDRAC address, it tries until the iDRAC takes the fans or gpsu stops. The [Servers](/configuration/servers/#if-the-idrac-doesnt-take-the-fans) page has the details.
+> gpsu [keeps trying to hand off the fans](/configuration/servers/#if-the-idrac-doesnt-take-the-fans), even after a `DELETE`. For a removed server or an earlier iDRAC address, it tries until the iDRAC takes the fans or gpsu stops. It also stops trying once another iDRAC answers at that address.
 
 ### Test responses
 
