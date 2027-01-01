@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **backup:** Name the entry that keeps a backup from being restored by @nicholas-fedor in [#285](https://github.com/nicholas-fedor/gpsu/pull/285)
 - Use the same terms in the command line, web UI, and docs by @nicholas-fedor in [#283](https://github.com/nicholas-fedor/gpsu/pull/283)
 - **control:** Keep asking for power readings after a failure by @nicholas-fedor in [#277](https://github.com/nicholas-fedor/gpsu/pull/277)
 - **users:** Protect a new owner's account from earlier reset links by @nicholas-fedor in [#264](https://github.com/nicholas-fedor/gpsu/pull/264)
