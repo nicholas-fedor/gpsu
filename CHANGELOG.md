@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps:** Update module github.com/rs/zerolog to v1.36.0 by @renovate[bot] in [#287](https://github.com/nicholas-fedor/gpsu/pull/287)
 - **deps:** Update peter-evans/create-pull-request action to v8.1.6 by @renovate[bot] in [#281](https://github.com/nicholas-fedor/gpsu/pull/281)
 - **deps:** Update module github.com/gofiber/schema to v1.11.6 by @renovate[bot] in [#268](https://github.com/nicholas-fedor/gpsu/pull/268)
 - **deps:** Update dependency gohugoio/hugo to v0.174.0 by @renovate[bot] in [#269](https://github.com/nicholas-fedor/gpsu/pull/269)
