@@ -162,7 +162,7 @@ func TestTargetRoutesRefused(t *testing.T) {
 	h.caller.Via = users.ViaToken
 
 	code, _ := h.do(t, http.MethodPost, "/api/v1/notifications", `{}`)
-	assert.Equal(t, http.StatusForbidden, code, "changes need a browser sign-in")
+	assert.Equal(t, http.StatusForbidden, code, "a personal API token may only read them")
 
 	code, _ = newHarness(t, auth.RoleAdmin).do(t, http.MethodGet, "/api/v1/notifications", "")
 	assert.Equal(t, http.StatusNotFound, code)

@@ -193,7 +193,7 @@ Each start writes a new code. The old code stops working.
 
 ### Hand over ownership
 
-The owner transfers ownership from another admin's page under **Users**. The API does the same through `POST /api/v1/users/{subject}/owner`. That route needs a browser session.
+The owner transfers ownership from another admin's page under **Users**. The API does the same through `POST /api/v1/users/{subject}/owner`. That request needs the owner's browser session.
 
 - The new owner must be an enabled admin with a local password.
 - A reset link made for the new owner before the transfer stops working.
@@ -293,7 +293,7 @@ Viewers and operators can create personal API tokens only when an admin grants t
 
 - gpsu shows the token once.
 - A token expires within a year.
-- A token can't create tokens or change users.
+- A token can't create tokens or change users. The [API](/api/#changes-a-personal-api-token-cant-make) page lists every change it can't make.
 
 **My account** lists each of your logins. You can end any of them. **Sign out everywhere** ends every login and token issued before you select it.
 

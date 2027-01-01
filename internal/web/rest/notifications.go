@@ -374,7 +374,7 @@ func (s *API) updateTarget(c fiber.Ctx) error {
 }
 
 // registerNotifications installs the notification routes for admins.
-// Changes to targets need a browser sign-in.
+// A personal API token may only read them.
 //
 // Parameters:
 //   - v1: the group the routes go under.
