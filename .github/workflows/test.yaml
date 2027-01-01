@@ -74,7 +74,9 @@ jobs:
           chmod +x "${tailwind}"
           "${tailwind}" --input internal/web/ui/styles/app.css \
             --output internal/web/assets/static/app.css --minify 2>/dev/null
-          if ! git diff --exit-code; then
+          # git diff shows a new file only once it is staged.
+          git add .
+          if ! git diff --cached --exit-code; then
             echo "::error::Generated files are stale. Run 'task generate' and commit the result."
             exit 1
           fi
