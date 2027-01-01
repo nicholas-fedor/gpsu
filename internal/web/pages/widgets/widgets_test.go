@@ -15,6 +15,7 @@ import (
 	"github.com/nicholas-fedor/gpsu/internal/access"
 	"github.com/nicholas-fedor/gpsu/internal/auth"
 	"github.com/nicholas-fedor/gpsu/internal/charts"
+	"github.com/nicholas-fedor/gpsu/internal/control"
 	"github.com/nicholas-fedor/gpsu/internal/dashboards"
 	"github.com/nicholas-fedor/gpsu/internal/store"
 	"github.com/nicholas-fedor/gpsu/internal/users"
@@ -63,7 +64,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 func builderFor(h *fixture, role auth.Role) *Builder {
 	return &Builder{
 		now:         now,
-		deps:        Deps{Frame: h.page.Frame, Charts: h.charts, Events: h.events},
+		deps:        Deps{Frame: h.page.Frame, Charts: h.charts, Configs: h.page.Configs, Events: h.events},
 		catalogs:    map[string][]charts.SeriesInfo{},
 		location:    time.UTC,
 		policy:      access.DefaultPolicy(role),
@@ -208,9 +209,13 @@ func TestBuildSpans(t *testing.T) {
 	h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.MatchedBy(func(query charts.Query) bool {
 		return query.From.Equal(cpu.From) && len(query.IDs) == 2 && query.IDs[0] == 8 && query.IDs[1] == 9
 	})).Return(charts.Result{From: cpu.From, To: now, StepSeconds: step.Seconds(), Lines: []charts.Line{
-		{Series: catalog[1], Buckets: []store.Bucket{bucket(9, 8), bucket(8, 8), bucket(5, 0), bucket(3, 8), bucket(2, 8)}},
+		{Series: catalog[1], Buckets: []store.Bucket{
+			bucket(9, 8), bucket(8, 8), bucket(7, 0), bucket(6, 0), bucket(5, 0), bucket(4, 0), bucket(3, 8), bucket(2, 8),
+			bucket(1, 0),
+		}},
 		{Series: catalog[2], Buckets: []store.Bucket{
-			bucket(12, 8), bucket(9, 8), bucket(8, 8), bucket(5, 0), bucket(3, 0), bucket(2, 0),
+			bucket(12, 8), bucket(11, 0), bucket(10, 0), bucket(9, 8), bucket(8, 8), bucket(7, 0), bucket(6, 0),
+			bucket(5, 0), bucket(4, 0), bucket(3, 0), bucket(2, 0), bucket(1, 0),
 		}},
 	}}, nil).Once()
 
@@ -239,6 +244,130 @@ func TestBuildSpans(t *testing.T) {
 	drawn, err = builderFor(coarse, auth.RoleViewer).Chart(t.Context(), widget)
 	require.NoError(t, err)
 	assert.Empty(t, drawn.Spans, "hour-long points shade nothing")
+}
+
+// TestBuildIDRACSpans covers the shading of the time the iDRAC ran the fans. A
+// point of up to 10 minutes is shaded for one such reading. A longer one needs
+// them in half of its readings. Nothing is read for a chart without the
+// option, for a value, or for a role that may not see who controls the fans. A
+// failed read is an error.
+func TestBuildIDRACSpans(t *testing.T) {
+	t.Parallel()
+
+	catalog := []charts.SeriesInfo{{Server: "r730xd", Metric: store.MetricCPUMax, Unit: charts.UnitCelsius, ID: 7}}
+	shading := chartWidget(access.RangeDay, store.MetricCPUMax)
+	shading.Options.ShadeIDRAC = true
+
+	value := chartWidget(access.RangeDay, store.MetricCPUMax)
+	value.Type = dashboards.WidgetValue
+	value.Options.ShadeIDRAC, value.Options.HandoffLines = true, true
+
+	// fixtureOf returns a fixture whose one series has points of a step.
+	fixtureOf := func(step time.Duration) *fixture {
+		h := newFixture(t, auth.RoleViewer)
+		h.charts.EXPECT().Catalog(mock.Anything, "r730xd", mock.Anything).Return(catalog, nil).Maybe()
+		h.charts.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(charts.Result{
+			From: now.Add(-24 * time.Hour), To: now, StepSeconds: step.Seconds(), Lines: []charts.Line{{
+				Series: catalog[0], Buckets: []store.Bucket{{Time: now.Add(-step), Min: 50, Avg: 50, Max: 50, Count: 1}},
+			}},
+		}, nil).Maybe()
+
+		return h
+	}
+
+	for name, tt := range map[string]struct {
+		step time.Duration
+		want []int
+	}{
+		"short points": {step: 10 * time.Minute, want: []int{4, 1}},
+		"long points":  {step: time.Hour, want: []int{3, 1}},
+	} {
+		h := fixtureOf(tt.step)
+		at := func(points int) time.Time { return now.Add(-time.Duration(points) * tt.step) }
+
+		h.charts.EXPECT().Control(mock.Anything, mock.Anything, "r730xd", charts.Query{
+			From: now.Add(-24 * time.Hour), To: now, IDs: []int64{7}, Points: 300,
+		}).Return([]store.ControlBucket{
+			{Time: at(5), Ticks: 10, IDRACTicks: 0},
+			{Time: at(4), Ticks: 10, IDRACTicks: 1},
+			{Time: at(3), Ticks: 10, IDRACTicks: 5},
+			{Time: at(2), Ticks: 10, IDRACTicks: 10},
+			{Time: at(1), Ticks: 10, IDRACTicks: 0},
+		}, nil).Once()
+
+		drawn, err := builderFor(h, auth.RoleViewer).Chart(t.Context(), shading)
+		require.NoError(t, err, name)
+		assert.Equal(t, []chart.Span{{From: at(tt.want[0]), To: at(tt.want[1]), Shade: chart.ShadeIDRAC}}, drawn.Spans, name)
+	}
+
+	unread := builderFor(fixtureOf(time.Minute), auth.RoleViewer)
+
+	view, _, err := unread.Build(t.Context(), value)
+	require.NoError(t, err)
+	require.NotNil(t, view.Value)
+	assert.Empty(t, view.Value.Spark.Spans, "a value shades nothing")
+	assert.Empty(t, view.Value.Spark.Limits, "a value marks no limit")
+
+	drawn, err := unread.Chart(t.Context(), chartWidget(access.RangeDay, store.MetricCPUMax))
+	require.NoError(t, err)
+	assert.Empty(t, drawn.Spans, "the option is off")
+
+	delete(unread.policy.Grants, access.ChartControl)
+
+	drawn, err = unread.Chart(t.Context(), shading)
+	require.NoError(t, err)
+	assert.Empty(t, drawn.Spans, "the role may not see it")
+
+	failing := fixtureOf(time.Minute)
+	failing.charts.EXPECT().Control(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(nil, errors.New("gone")).Once()
+
+	_, err = builderFor(failing, auth.RoleViewer).Chart(t.Context(), shading)
+	require.Error(t, err)
+}
+
+// TestLimitsOf covers the handoff temperatures a chart marks. Each one needs a
+// series it limits. They come in the caller's unit. A limit that isn't set is
+// left out. A chart without the option gets none. Neither does one of a server
+// that isn't running.
+func TestLimitsOf(t *testing.T) {
+	t.Parallel()
+
+	builder := builderFor(newFixture(t, auth.RoleViewer), auth.RoleViewer)
+	unlimited := pagetest.Config()
+	unlimited.Policy.HandoffInlet, unlimited.Policy.HandoffExhaust = 0, 60
+	builder.deps.Configs = control.Configs{"r730xd": pagetest.Config(), "r720": unlimited}
+
+	limited := func(server string, unit users.TemperatureUnit, metrics ...store.Metric) []chart.Limit {
+		widget := chartWidget(access.RangeDay)
+		widget.Server, widget.Options.HandoffLines = server, true
+
+		series := make([]charts.SeriesInfo, 0, len(metrics))
+		for _, metric := range metrics {
+			series = append(series, charts.SeriesInfo{Metric: metric})
+		}
+
+		builder.preferences.Temperature = unit
+
+		return builder.limitsOf(widget, series)
+	}
+
+	controlLimit := chart.Limit{Label: "Control limit", Unit: "°C", Value: 75}
+	inletLimit := chart.Limit{Label: "Inlet limit", Unit: "°C", Value: 35}
+
+	assert.Equal(t, []chart.Limit{controlLimit}, limited("r730xd", users.Celsius, store.MetricControlTemperature, store.MetricCPUMax))
+	assert.Equal(t, []chart.Limit{controlLimit}, limited("r730xd", users.Celsius, store.MetricCPUTemperature))
+	assert.Equal(t, []chart.Limit{controlLimit, inletLimit},
+		limited("r730xd", users.Celsius, store.MetricInletTemperature, store.MetricCPUAverage))
+	assert.Equal(t, []chart.Limit{{Label: "Inlet limit", Unit: "°F", Value: 95}},
+		limited("r730xd", users.Fahrenheit, store.MetricInletTemperature))
+	assert.Equal(t, []chart.Limit{{Label: "Exhaust limit", Unit: "°C", Value: 60}},
+		limited("r720", users.Celsius, store.MetricInletTemperature, store.MetricExhaustTemperature))
+	assert.Empty(t, limited("r730xd", users.Celsius, store.MetricPower), "power has no handoff temperature")
+	assert.Empty(t, limited("missing", users.Celsius, store.MetricCPUMax), "the server isn't running")
+
+	assert.Empty(t, builder.limitsOf(chartWidget(access.RangeDay), []charts.SeriesInfo{{Metric: store.MetricCPUMax}}),
+		"the option is off")
 }
 
 // TestDue covers when a widget is drawn again. A full-width hour chart has

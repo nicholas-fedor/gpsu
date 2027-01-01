@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/nicholas-fedor/gpsu/internal/control"
 )
 
 // SummaryLength is how much time each summary of samples or readings covers.
@@ -15,6 +17,12 @@ const SummaryLength = 5 * time.Minute
 
 // maintainTimeout bounds one maintenance statement.
 const maintainTimeout = time.Minute
+
+// idracRan is true for a sample taken while the iDRAC ran the fans. In passive
+// mode it always does. The mode is then only what gpsu would have done. An
+// unknown mode doesn't count, since nobody is known to run the fans. Neither
+// does a sample taken while a failed command may have changed them.
+const idracRan = "passive OR (mode = '" + string(control.ModeAuto) + "' AND NOT unsettled)"
 
 // Maintenance statements. Each one covers one server or one series, which is
 // $1. Both databases then seek the primary key straight to the rows that are
@@ -25,12 +33,13 @@ const (
 	// is the bucket length in milliseconds. $3 is the end of the last bucket.
 	rollUpSamples = `INSERT INTO sample_rollups (
 			server, bucket_ms, samples, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm,
-			command_percent, manual_ticks, failed_ticks
+			command_percent, manual_ticks, failed_ticks, idrac_ticks
 		)
 		SELECT server, time_ms / $2 * $2 AS bucket, count(*),
 			max(cpu_max), avg(cpu_avg), avg(inlet), avg(exhaust), avg(power_watts), avg(fan_rpm),
 			avg(command_percent), count(*) FILTER (WHERE mode = 'manual'),
-			count(*) FILTER (WHERE NOT read_ok OR NOT send_ok)
+			count(*) FILTER (WHERE NOT read_ok OR NOT send_ok),
+			count(*) FILTER (WHERE ` + idracRan + `)
 		FROM samples
 		WHERE server = $1 AND time_ms < $3 AND time_ms >= (
 			SELECT coalesce(max(bucket_ms) + $2, 0) FROM sample_rollups WHERE server = $1

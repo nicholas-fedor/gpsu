@@ -294,3 +294,47 @@ func TestReadLimits(t *testing.T) {
 	_, err = service.Read(t.Context(), access.DefaultPolicy(auth.RoleAdmin), Query{IDs: make([]int64, 9)})
 	require.ErrorIs(t, err, ErrNotFound, "admins may ask for more series than the limit")
 }
+
+// TestControl covers how much of each point's time the iDRAC ran the fans. Its
+// points are those a chart of the same query reads, from raw readings and from
+// summaries. A role that may not see who controls the fans is refused. So is a
+// query that makes no sense.
+func TestControl(t *testing.T) {
+	t.Parallel()
+
+	service := newService(t)
+	admin := access.DefaultPolicy(auth.RoleAdmin)
+
+	catalog, err := service.Catalog(t.Context(), "r730xd", admin)
+	require.NoError(t, err)
+
+	cpu := seriesID(t, catalog, store.MetricCPUMax)
+
+	for name, query := range map[string]Query{
+		"raw":        {From: now.Add(-time.Hour), To: now, IDs: []int64{cpu}, Points: 0},
+		"summarized": {From: now.Add(-7 * 24 * time.Hour), To: now, IDs: []int64{cpu}, Points: 168},
+	} {
+		read, readErr := service.Read(t.Context(), admin, query)
+		require.NoError(t, readErr, name)
+
+		buckets, controlErr := service.Control(t.Context(), admin, "r730xd", query)
+		require.NoError(t, controlErr, name)
+		require.Len(t, buckets, len(read.Lines[0].Buckets), name)
+
+		for i, bucket := range buckets {
+			assert.Equal(t, store.ControlBucket{
+				Time: read.Lines[0].Buckets[i].Time, Ticks: read.Lines[0].Buckets[i].Count,
+				IDRACTicks: read.Lines[0].Buckets[i].Count,
+			}, bucket, name)
+		}
+	}
+
+	_, err = service.Control(t.Context(), admin, "r730xd", Query{From: now, To: now.Add(-time.Hour), IDs: nil, Points: 0})
+	require.ErrorIs(t, err, ErrInvalid)
+
+	blind := access.DefaultPolicy(auth.RoleViewer)
+	delete(blind.Grants, access.ChartControl)
+
+	_, err = service.Control(t.Context(), blind, "r730xd", Query{From: time.Time{}, To: time.Time{}, IDs: nil, Points: 0})
+	require.ErrorIs(t, err, ErrForbidden)
+}

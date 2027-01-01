@@ -94,6 +94,7 @@ type sampleRow struct {
 	sendOK         bool
 	sent           bool
 	passive        bool
+	unsettled      bool
 }
 
 // reading is one value of a sample's series.
@@ -524,8 +525,8 @@ func (s *Store) seriesID(ctx context.Context, tx *sql.Tx, value reading,
 func (s *Store) insertRows(ctx context.Context, tx *sql.Tx, rows []sampleRow) error {
 	statement, err := tx.PrepareContext(ctx, s.dialect.rebind(`INSERT INTO samples (
 		server, time_ms, cpu_max, cpu_avg, inlet, exhaust, power_watts, fan_rpm, control_temp,
-		policy_percent, command_percent, mode, reason, read_ok, send_ok, sent, passive
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		policy_percent, command_percent, mode, reason, read_ok, send_ok, sent, passive, unsettled
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 	ON CONFLICT DO NOTHING`))
 	if err != nil {
 		return fmt.Errorf("prepare: %w", err)
@@ -539,7 +540,7 @@ func (s *Store) insertRows(ctx context.Context, tx *sql.Tx, rows []sampleRow) er
 		_, err = statement.ExecContext(ctx,
 			row.server, row.timeMS, row.cpuMax, row.cpuAvg, row.inlet, row.exhaust, row.powerWatts, row.fanRPM,
 			row.controlTemp, row.policyPercent, row.commandPercent, row.mode, row.reason,
-			row.readOK, row.sendOK, row.sent, row.passive)
+			row.readOK, row.sendOK, row.sent, row.passive, row.unsettled)
 		if err != nil {
 			return fmt.Errorf("insert: %w", err)
 		}
@@ -563,7 +564,7 @@ func rowOf(server string, sample *control.Sample) sampleRow {
 		policyPercent: nil, commandPercent: nil,
 		server: server, mode: string(sample.Mode), reason: string(sample.Command.Reason),
 		timeMS: sample.Time.UnixMilli(), readOK: sample.ReadErr == nil, sendOK: sample.SendErr == nil,
-		sent: sample.Sent, passive: sample.Passive,
+		sent: sample.Sent, passive: sample.Passive, unsettled: sample.Unsettled,
 	}
 
 	if sample.ReadErr == nil {

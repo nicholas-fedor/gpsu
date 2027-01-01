@@ -138,7 +138,7 @@ func newStream(t *testing.T, h *pagetest.Harness, boards Dashboards) *Stream {
 
 	return New(Deps{
 		Dashboards: boards, Frame: h.Frame, Live: h.Hub, Configs: h.Configs,
-		Widgets: widgets.Deps{Frame: h.Frame, Charts: charts, Events: nil},
+		Widgets: widgets.Deps{Frame: h.Frame, Charts: charts, Configs: h.Configs, Events: nil},
 	})
 }
 

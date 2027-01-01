@@ -33,6 +33,9 @@ type unreadable struct{}
 // errRead is a sensor read failure.
 var errRead = errors.New("read failed")
 
+// errSend is a fan command failure.
+var errSend = errors.New("send failed")
+
 // Debug discards a message.
 //
 // Parameters:

@@ -103,7 +103,7 @@ func newFixtureWith(t *testing.T, role auth.Role, running revisions.View, err er
 	New(Deps{
 		Frame: h.page.Frame, Overrides: overrides, Defaults: choices, Curves: h.curves, Live: h.page.Hub,
 		Configs: h.page.Configs,
-		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Events: nil},
+		Widgets: widgets.Deps{Frame: h.page.Frame, Charts: h.charts, Configs: h.page.Configs, Events: nil},
 	}).Register(h.page.Router())
 
 	return h

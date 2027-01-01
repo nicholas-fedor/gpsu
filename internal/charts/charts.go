@@ -176,6 +176,45 @@ func (s *Service) Catalog(ctx context.Context, server string, policy access.Poli
 	return catalog, nil
 }
 
+// Control returns how much of each point's time the iDRAC ran a server's fans.
+// It covers the same range and points as [Service.Read] does for the same
+// query.
+//
+// Parameters:
+//   - ctx: cancellation.
+//   - policy: the caller's role's policy.
+//   - server: the server's name.
+//   - query: the range and points. Its series are ignored.
+//
+// Returns:
+//   - []store.ControlBucket: the points that hold ticks. They come oldest
+//     first.
+//   - error: [ErrInvalid], [ErrForbidden], or a failed query.
+func (s *Service) Control(
+	ctx context.Context, policy access.Policy, server string, query Query,
+) ([]store.ControlBucket, error) {
+	if !policy.Can(access.ChartControl) {
+		return nil, ErrForbidden
+	}
+
+	result, window, err := s.window(ctx, policy, query)
+	if err != nil {
+		return nil, err
+	}
+
+	read := s.cfg.Store.SampleControl
+	if result.Summarized {
+		read = s.cfg.Store.RollupControl
+	}
+
+	buckets, err := read(ctx, server, window)
+	if err != nil {
+		return nil, fmt.Errorf("charts: %w", err)
+	}
+
+	return buckets, nil
+}
+
 // Read returns the readings of some series.
 //
 // Parameters:
@@ -192,12 +231,11 @@ func (s *Service) Read(ctx context.Context, policy access.Policy, query Query) (
 		return Result{}, err
 	}
 
-	result, step, err := s.window(ctx, policy, query)
+	result, window, err := s.window(ctx, policy, query)
 	if err != nil {
 		return Result{}, err
 	}
 
-	window := store.Window{From: result.From, To: result.To, Step: step}
 	read := s.cfg.Store.ReadingBuckets
 
 	if result.Summarized {
@@ -219,6 +257,14 @@ func (s *Service) Read(ctx context.Context, policy access.Policy, query Query) (
 	}
 
 	return result, nil
+}
+
+// Step returns the time each bucket covers.
+//
+// Returns:
+//   - [time.Duration]: the time.
+func (r *Result) Step() time.Duration {
+	return time.Duration(r.StepSeconds * float64(time.Second))
 }
 
 // chartable returns a series the role may chart.
@@ -294,20 +340,20 @@ func (s *Service) checkCount(ctx context.Context, policy access.Policy, count in
 //
 // Returns:
 //   - Result: the range, step, and source. It has no lines.
-//   - [time.Duration]: the step.
+//   - store.Window: the same range and step for the store.
 //   - error: [ErrInvalid] for a range or points that make no sense, or a
 //     failed query.
-func (s *Service) window(ctx context.Context, policy access.Policy, query Query) (Result, time.Duration, error) {
+func (s *Service) window(ctx context.Context, policy access.Policy, query Query) (Result, store.Window, error) {
 	now := s.cfg.Now()
 
 	from, to, points, err := bounds(query, now)
 	if err != nil {
-		return Result{}, 0, err
+		return Result{}, store.Window{}, err
 	}
 
 	kept, err := s.cfg.Retention.Retention(ctx)
 	if err != nil {
-		return Result{}, 0, fmt.Errorf("charts: %w", err)
+		return Result{}, store.Window{}, fmt.Errorf("charts: %w", err)
 	}
 
 	if earliest := now.Add(-policy.Clamp(now.Sub(from))); from.Before(earliest) {
@@ -324,7 +370,7 @@ func (s *Service) window(ctx context.Context, policy access.Policy, query Query)
 
 	return Result{
 		From: from, To: to, Lines: []Line{}, StepSeconds: step.Seconds(), Summarized: step >= store.SummaryLength,
-	}, step, nil
+	}, store.Window{From: from, To: to, Step: step}, nil
 }
 
 // bounds reads a query's range and points. It fills in the defaults.
