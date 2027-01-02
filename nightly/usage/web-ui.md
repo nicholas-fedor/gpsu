@@ -121,7 +121,12 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 | Fan control | Who controls the fans |
 | Events | A server's recent overrides and those ended early |
 
-Hover over a chart to see each series' value at that time.
+Hover over a chart to see each series' value at that time. On a touchscreen, tap the chart.
+
+A chart fits the width it has. On a phone or in a narrow widget:
+
+- The name of each line is below the chart instead of at the line's right end.
+- The time axis has fewer labels.
 
 ### Chart options
 
