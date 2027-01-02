@@ -127,7 +127,7 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 
 Hover over a chart to see each series' value at that time. On a touchscreen, tap the chart.
 
-A line breaks where readings are missing. A small square marks a single reading between two breaks.
+A line breaks where two points are more than two and a half times their usual spacing apart. It continues across a single missing point. A small square marks a single reading between two breaks.
 
 A chart fits the width it has. On a phone or in a narrow widget:
 

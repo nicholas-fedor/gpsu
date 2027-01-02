@@ -55,8 +55,8 @@ const (
 	gapSpacing = 2.5
 )
 
-// plotLine computes one series' path and band. It breaks both where readings
-// are missing.
+// plotLine computes one series' path and band. It breaks both at each gap
+// between its points.
 //
 // Parameters:
 //   - geometry: the geometry so far, with the axes.
@@ -195,7 +195,7 @@ func gapOf[T any](points []T, timeOf func(T) time.Time, step time.Duration) time
 	return time.Duration(gapSpacing * float64(usual))
 }
 
-// runsOf splits points where readings are missing between them.
+// runsOf splits points at each gap that is too long for a line to cross.
 //
 // Parameters:
 //   - points: the points, oldest first.
