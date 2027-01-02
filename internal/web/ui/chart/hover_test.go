@@ -54,7 +54,8 @@ func TestHoverAreas(t *testing.T) {
 }
 
 // TestHoverPanels covers where hover panels stand at every width. Each one
-// stays inside the chart, both beside its cursor and sliding across.
+// stays inside the chart, both beside its cursor and sliding across. One with a
+// very long label slides in a wide chart too.
 func TestHoverPanels(t *testing.T) {
 	t.Parallel()
 
@@ -67,18 +68,20 @@ func TestHoverPanels(t *testing.T) {
 		})
 	}
 
-	shared, areas := hovers("legend", []legendRow{{label: "Policy target", color: ColorFan, dashed: true}}, columns,
-		before, after)
+	for _, label := range []string{"Policy target", strings.Repeat("x", 90)} {
+		shared, areas := hovers("legend", []legendRow{{label: label, color: ColorFan, dashed: true}}, columns,
+			before, after)
 
-	for plot := math.Ceil(shared.width - before - after); plot < 1200; plot++ {
-		for _, spot := range areas {
-			left := before + plot*spot.cursor/100 + spot.panelAcross
-			if plot >= shared.fit.width {
-				left = before + plot*spot.cursor/100 + spot.panelBeside
+		for plot := math.Ceil(shared.width - before - after); plot < 1600; plot++ {
+			for _, spot := range areas {
+				left := before + plot*spot.cursor/100 + spot.panelAcross
+				if plot >= shared.fit.width {
+					left = before + plot*spot.cursor/100 + spot.panelBeside
+				}
+
+				require.GreaterOrEqual(t, left, -1e-9, "a plot %v wide at %v%%", plot, spot.cursor)
+				require.LessOrEqual(t, left+shared.width, before+plot+after+1e-9, "a plot %v wide at %v%%", plot, spot.cursor)
 			}
-
-			require.GreaterOrEqual(t, left, -1e-9, "a plot %v wide at %v%%", plot, spot.cursor)
-			require.LessOrEqual(t, left+shared.width, before+plot+after+1e-9, "a plot %v wide at %v%%", plot, spot.cursor)
 		}
 	}
 }

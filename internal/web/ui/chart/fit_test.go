@@ -5,6 +5,7 @@ package chart
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -29,13 +30,22 @@ func TestFits(t *testing.T) {
 }
 
 // TestFitOf covers choosing a width. It is the narrowest one with the room
-// needed, or the widest when none has it.
+// needed. Something wider than all of them never fits. Its names stay below the
+// plot and its hover panels slide at every width.
 func TestFitOf(t *testing.T) {
 	t.Parallel()
 
-	for needed, want := range map[float64]float64{0: 128, 128: 128, 128.1: 192, 1000: 1024, 5000: 1024} {
+	for needed, want := range map[float64]float64{0: 128, 128: 128, 128.1: 192, 1024: 1024} {
 		assert.InDelta(t, want, fitOf(needed).width, 0, "%v pixels", needed)
 	}
+
+	never := fitOf(1024.1)
+	assert.True(t, math.IsInf(never.width, 1))
+	assert.Equal(t, "hidden", never.shownFrom)
+	assert.Empty(t, never.panelFrom)
+	assert.Equal(t, "[&_.beside]:[transform:translateX(0)]", never.panelBelow)
+	assert.Equal(t, "hidden", never.besideFrom)
+	assert.Empty(t, never.belowUnder)
 }
 
 // TestTextWidth covers a text's width. A character counts once however many

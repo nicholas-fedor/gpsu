@@ -3,7 +3,10 @@
 
 package chart
 
-import "unicode/utf8"
+import (
+	"math"
+	"unicode/utf8"
+)
 
 // fit is a width at which what a chart draws changes. The browser compares the
 // classes with the real width, which the server can't know.
@@ -102,13 +105,19 @@ var fits = []fit{
 	},
 }
 
+// neverFits is for something too wide for every width a chart adapts at. A text
+// or a column stays hidden. A hover panel always slides.
+var neverFits = fit{
+	"hidden", "", "[&_.beside]:[transform:translateX(0)]", "hidden", "", math.Inf(1),
+}
+
 // fitOf returns the narrowest width a chart adapts at that holds something.
 //
 // Parameters:
 //   - needed: the room it needs in pixels.
 //
 // Returns:
-//   - *fit: the width, or the widest one when none is wide enough.
+//   - *fit: the width, or one no chart reaches when none is wide enough.
 func fitOf(needed float64) *fit {
 	for i := range fits {
 		if fits[i].width >= needed {
@@ -116,7 +125,7 @@ func fitOf(needed float64) *fit {
 		}
 	}
 
-	return &fits[len(fits)-1]
+	return &neverFits
 }
 
 // textWidth returns how wide a text draws.
