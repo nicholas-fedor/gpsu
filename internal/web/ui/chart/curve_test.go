@@ -22,7 +22,7 @@ func testCurve() Curve {
 	return Curve{
 		Now: &CurvePoint{Temp: 56, Percent: 25}, Unit: "°C",
 		Points:  []CurvePoint{{Temp: 40, Percent: 10}, {Temp: 60, Percent: 30}, {Temp: 74, Percent: 100}},
-		Handoff: 75, MinPercent: 10, Width: 600, Height: 240,
+		Handoff: 75, MinPercent: 10, Height: 240,
 	}
 }
 
@@ -61,24 +61,23 @@ func TestCurveLayout(t *testing.T) {
 	require.Len(t, p.dots, 3)
 	assert.Less(t, p.dots[0].x, p.dots[1].x)
 	assert.Greater(t, p.dots[0].y, p.dots[2].y, "a faster speed sits higher")
-	assert.InDelta(t, p.top, p.dots[2].y, 1e-9, "full speed reaches the top")
+	assert.InDelta(t, p.frame.top, p.dots[2].y, 1e-9, "full speed reaches the top")
 
-	require.Len(t, p.percents, percentTicks+1)
-	assert.Equal(t, "0%", p.percents[0].text)
-	assert.Equal(t, "100%", p.percents[percentTicks].text)
-	assert.Len(t, p.grid, percentTicks+1)
+	require.Len(t, p.speeds.ticks, 5)
+	assert.Equal(t, "0%", p.speeds.ticks[0].text)
+	assert.Equal(t, "100%", p.speeds.ticks[4].text)
 	assert.NotEmpty(t, p.temps)
 	assert.Less(t, p.temps[0].x, p.dots[0].x, "the axis starts before the curve")
 
-	assert.Greater(t, p.floor, p.top)
-	assert.Less(t, p.floor, p.bottom)
+	assert.Greater(t, p.floor, p.frame.top)
+	assert.Less(t, p.floor, p.frame.bottom)
 	assert.Greater(t, p.handoff, p.dots[2].x)
-	assert.LessOrEqual(t, p.handoff, p.right)
+	assert.LessOrEqual(t, p.handoff, 100.0)
 
 	require.NotNil(t, p.now)
 	assert.Equal(t, "now 56\u00a0°C → 25%", p.now.text)
 
-	empty := (&Curve{Width: 600, Height: 240}).layout()
+	empty := (&Curve{Height: 240}).layout()
 	assert.Empty(t, empty.path)
 	assert.Empty(t, empty.dots)
 	assert.Zero(t, empty.handoff)
@@ -92,7 +91,8 @@ func TestCurveSVG(t *testing.T) {
 
 	svg := uitest.Render(t, CurveSVG(testCurve(), "Fan speed for each control temperature"))
 	assert.Contains(t, svg, `aria-label="Fan speed for each control temperature"`)
-	assert.Contains(t, svg, `viewBox="0 0 600 240"`)
+	assert.Equal(t, 1, strings.Count(svg, "viewBox="), "only the curve is stretched")
+	assert.Contains(t, svg, `<svg viewBox="0 0 100 240.0" preserveAspectRatio="none" width="100%" height="240.0"`)
 	assert.Contains(t, svg, "stroke-accent")
 	assert.Contains(t, svg, "stroke-critical")
 	assert.Contains(t, svg, "now 56\u00a0°C → 25%")
@@ -101,7 +101,7 @@ func TestCurveSVG(t *testing.T) {
 
 	assert.NotContains(t, svg, `stroke-dasharray="2 3"`, "the template curve runs, so none is drawn beneath")
 
-	bare := uitest.Render(t, CurveSVG(Curve{Width: 600, Height: 240}, "Empty"))
+	bare := uitest.Render(t, CurveSVG(Curve{Height: 240}, "Empty"))
 	assert.NotContains(t, bare, "stroke-critical")
 	assert.NotContains(t, bare, "now ")
 }
@@ -116,7 +116,7 @@ func TestCurveSVGConfigured(t *testing.T) {
 
 	svg := uitest.Render(t, CurveSVG(curve, "Fan speed"))
 	assert.Contains(t, svg, `stroke-dasharray="2 3"`)
-	assert.Equal(t, 1, strings.Count(svg, `stroke-text-subtle"></path>`))
+	assert.Equal(t, 1, strings.Count(svg, `class="stroke-text-subtle" stroke-dasharray="2 3"></path>`))
 
 	low, high := curve.extent()
 	assert.InDelta(t, 30, low, 0)
@@ -135,17 +135,16 @@ func TestNowLabel(t *testing.T) {
 	p := curve.layout()
 	require.NotNil(t, p.now)
 	assert.Equal(t, "start", p.nowAnchor())
-	assert.InDelta(t, p.now.x+nowGap, p.nowTextX(), 1e-9)
+	assert.InDelta(t, nowGap, p.nowTextX(), 1e-9)
 
 	curve.Now = &CurvePoint{Temp: 74, Percent: 90}
 	p = curve.layout()
 	assert.Equal(t, "end", p.nowAnchor())
-	assert.InDelta(t, p.now.x-nowGap, p.nowTextX(), 1e-9)
+	assert.InDelta(t, -nowGap, p.nowTextX(), 1e-9)
 
 	curve.Now = nil
 	p = curve.layout()
-	assert.Equal(t, "start", p.nowAnchor())
-	assert.Zero(t, p.nowTextX())
+	assert.Nil(t, p.now)
 }
 
 // TestCurveHover covers hovering a curve with an ID. Each whole degree on the

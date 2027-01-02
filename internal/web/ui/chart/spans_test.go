@@ -16,7 +16,7 @@ import (
 )
 
 // TestSpans covers shaded time. Each span draws behind the lines with its
-// shade. An expected load that wasn't ramped for has dashed edges. A span
+// shade. A shade's hatching is defined once. An expected load that wasn't ramped for has dashed edges. A span
 // past the chart's end is cut there. One outside the chart is left out. The
 // legend lists the shades shown in a fixed order with their hatching. A chart
 // without spans lists none.
@@ -33,15 +33,24 @@ func TestSpans(t *testing.T) {
 
 	geometry := chart.layout()
 	require.Len(t, geometry.spans, 3)
-	assert.InDelta(t, geometry.right, geometry.spans[0].left+geometry.spans[0].width, 1e-9, "cut at the chart's end")
+	assert.InDelta(t, 100, geometry.spans[0].left+geometry.spans[0].width, 1e-9, "cut at the chart's end")
 
+	chart.ID = "w1"
 	svg := uitest.Render(t, SVG(chart, "Last 24 hours"))
-	assert.Contains(t, svg, `<g data-shade="ramped"><path d="M`)
+	assert.Equal(t, 1, strings.Count(svg, `<pattern id="chart-w1-hatch-ramped" patternUnits="userSpaceOnUse"`))
+	assert.Equal(t, 2, strings.Count(svg, "<pattern"), "an expected load has no hatching")
+	assert.Contains(t, svg, `<g data-shade="ramped"><rect x="4.17%" y="10.0" width="2.08%" height="166.0" fill="url(#chart-w1-hatch-ramped)">`)
+	assert.Contains(t, svg, `fill="url(#chart-w1-hatch-idrac)"`)
 	assert.Contains(t, svg, `stroke-opacity="0.55" class="stroke-series-fan"`)
 	assert.Contains(t, svg, `stroke-opacity="0.5" class="stroke-warn"`)
 	assert.Contains(t, svg, `data-shade="expected"`)
 	assert.Contains(t, svg, `stroke-dasharray="3 3"`)
-	assert.Less(t, strings.Index(svg, "data-shade"), strings.Index(svg, "stroke-series-fan"), "behind the lines")
+	assert.Less(t, strings.LastIndex(svg, "data-shade"), strings.Index(svg, "vector-effect"), "behind the lines")
+
+	chart.ID = "my (1)"
+	svg = uitest.Render(t, SVG(chart, "Last 24 hours"))
+	assert.Contains(t, svg, `<pattern id="chart-my (1)-hatch-ramped"`)
+	assert.Contains(t, svg, `fill="url(#chart-my%20%281%29-hatch-ramped)"`, "an ID may hold any character")
 
 	legend := uitest.Render(t, Legend(chart))
 	ramped, expected, idrac := strings.Index(legend, "Ramped ahead of load"), strings.Index(legend, "Expected load, not ramped"),

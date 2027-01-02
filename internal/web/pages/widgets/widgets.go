@@ -140,13 +140,13 @@ type seriesStyle struct {
 	dashed bool
 }
 
-// Widget sizes in SVG units.
+// Widget sizes. Heights are in pixels.
 const (
-	// columnWidth is the width of one of twelve columns.
-	columnWidth = 95
-
 	// pointsPerColumn is how many points a chart gets per column it spans.
 	pointsPerColumn = 25
+
+	// hoversPerColumn is how many hover areas a chart gets per column it spans.
+	hoversPerColumn = 7
 
 	// mostShadedStep is the longest point that one reading can shade.
 	mostShadedStep = 10 * time.Minute
@@ -154,10 +154,7 @@ const (
 	// halves splits a point's readings to find half of them.
 	halves = 2
 
-	// sparkWidth is a value widget's sparkline width.
-	sparkWidth = 240
-
-	// sparkHeight is its height.
+	// sparkHeight is the height of a value widget's sparkline.
 	sparkHeight = 48
 
 	// smallChart is the height of a small chart.
@@ -346,7 +343,7 @@ func (b *Builder) Due(widget *dashboards.Widget, drawn time.Time) bool {
 func (b *Builder) chartOf(result *charts.Result, widget *dashboards.Widget) chart.Chart {
 	drawn := chart.Chart{
 		From: result.From, To: result.To, Location: b.location, Lines: make([]chart.Line, 0, len(result.Lines)),
-		Step: result.Step(), Width: columnWidth * float64(widget.Width),
+		Step: result.Step(), MostHovers: hoversPerColumn * widget.Width,
 		Height: chartHeights[widget.Height], Clock12: b.preferences.Clock == users.Clock12,
 		Band: widget.Options.Band, Bare: false, ID: widget.ID, Limits: nil, Spans: nil,
 	}
@@ -905,7 +902,7 @@ func valueOf(drawn *chart.Chart) *overview.Value {
 
 	spark := *drawn
 
-	spark.Width, spark.Height, spark.Bare = sparkWidth, sparkHeight, true
+	spark.Height, spark.Bare = sparkHeight, true
 
 	latest := line.Points[len(line.Points)-1]
 

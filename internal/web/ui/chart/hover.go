@@ -4,14 +4,14 @@
 package chart
 
 import (
-	"math"
+	"cmp"
 	"slices"
 	"time"
-	"unicode/utf8"
 )
 
 // hover is one hover area of a chart. Hovering it shows a cursor, a marker on
-// each line, and a panel of the values there.
+// each line, and a panel of the values there. Positions in the plotting area
+// are in percent of its width.
 type hover struct {
 	// heading heads the panel. It is the time or the temperature.
 	heading string
@@ -32,11 +32,15 @@ type hover struct {
 	// cursor is where the cursor line stands.
 	cursor float64
 
-	// panelX is the panel's left edge.
-	panelX float64
+	// panelBeside moves the panel from the cursor to the side of it with more
+	// room, in pixels. It applies where the panel fits beside the cursor.
+	panelBeside float64
 
-	// panelY is its top.
-	panelY float64
+	// panelAcross moves the panel from the cursor to its place across the whole
+	// chart, in pixels. The panel stands at the chart's left edge for the first
+	// cursor and at its right edge for the last. It applies where the panel
+	// doesn't fit beside the cursor.
+	panelAcross float64
 }
 
 // marker is a dot on a line where the cursor crosses it.
@@ -52,6 +56,9 @@ type marker struct {
 // each series' swatch and label. The SVG draws it once. Each area refers to
 // it.
 type legend struct {
+	// fit is the width from which the panel fits beside the cursor.
+	fit *fit
+
 	// id names it within the page.
 	id string
 
@@ -65,7 +72,7 @@ type legend struct {
 	height float64
 }
 
-// legendRow is one series in a hover panel.
+// legendRow is the name of a line with how the line draws.
 type legendRow struct {
 	// label names the series.
 	label string
@@ -88,34 +95,12 @@ type hoverColumn struct {
 	// markers are the markers on the lines.
 	markers []marker
 
-	// cursor is where the cursor line stands.
+	// cursor is where the cursor line stands in percent.
 	cursor float64
 }
 
-// hoverFrame is the plotting area the hover areas cover.
-type hoverFrame struct {
-	// left is where it starts.
-	left float64
-
-	// right is where it ends.
-	right float64
-
-	// top is its top.
-	top float64
-
-	// bottom is its bottom.
-	bottom float64
-
-	// width is the whole chart's width.
-	width float64
-}
-
-// Layout of a hover panel in SVG units. The chart's text is 11 units of a
-// monospaced font. Each character is thus about 6.6 units wide.
+// Layout of a hover panel in pixels.
 const (
-	// charWidth is the width of one character.
-	charWidth = 6.6
-
 	// panelPad is the room inside the panel's edges.
 	panelPad = 8
 
@@ -146,10 +131,6 @@ const (
 	// markerSize is the side of the square that marks each line at the
 	// cursor.
 	markerSize = 7
-
-	// minHoverWidth is the narrowest a hover area gets. A chart with more
-	// points than fit shows a sample of them.
-	minHoverWidth = 12
 )
 
 // noValue stands for a series without a value at a hover area.
@@ -174,46 +155,45 @@ func (l *legend) valueX() float64 {
 	return l.width - panelPad
 }
 
-// hovers turns columns into hover areas. The areas tile the plotting area
-// with no gaps. Each panel sits right of its cursor. A panel that would pass
-// the right edge sits left of it.
+// hovers turns columns into hover areas. The areas tile the plotting area with
+// no gaps. Each panel sits right of its cursor in the left half and left of it
+// in the right half. Where it doesn't fit there, it slides across the chart.
 //
 // Parameters:
 //   - id: names the legend within the page.
 //   - rows: the series.
 //   - columns: the places from left to right.
-//   - frame: the plotting area.
+//   - before: the room left of the plotting area in pixels.
+//   - after: the room right of it in pixels, without the lines' names.
 //
 // Returns:
 //   - legend: the shared part of the panels.
 //   - []hover: the hover areas.
-func hovers(id string, rows []legendRow, columns []hoverColumn, frame hoverFrame) (legend, []hover) {
-	shared := legend{id: id, rows: rows, width: 0, height: 0}
-
-	labelChars, valueChars, headingChars := 0, 0, 0
+func hovers(id string, rows []legendRow, columns []hoverColumn, before, after float64) (legend, []hover) {
+	labels, values, headings := 0.0, textWidth(noValue), 0.0
 
 	for _, row := range rows {
-		labelChars = max(labelChars, utf8.RuneCountInString(row.label))
+		labels = max(labels, textWidth(row.label))
 	}
 
 	for _, column := range columns {
-		headingChars = max(headingChars, utf8.RuneCountInString(column.heading))
+		headings = max(headings, textWidth(column.heading))
 
 		for _, value := range column.values {
-			valueChars = max(valueChars, utf8.RuneCountInString(value))
+			values = max(values, textWidth(value))
 		}
 	}
 
-	shared.width = panelPad + panelPad + math.Max(
-		swatchWidth+swatchGap+charWidth*float64(labelChars)+columnGap+charWidth*float64(valueChars),
-		charWidth*float64(headingChars),
-	)
-	shared.height = rowY(len(rows)-1) + panelPad
+	width := panelPad + max(swatchWidth+swatchGap+labels+columnGap+values, headings) + panelPad
+	shared := legend{
+		id: id, rows: rows, fit: fitOf(halves * (panelGap + width - min(before, after))), width: width,
+		height: rowY(len(rows)-1) + panelPad,
+	}
 
 	areas := make([]hover, 0, len(columns))
 
 	for i, column := range columns {
-		left, right := frame.left, frame.right
+		left, right := 0.0, float64(wholeWidth)
 		if i > 0 {
 			left = (columns[i-1].cursor + column.cursor) / halves
 		}
@@ -222,33 +202,29 @@ func hovers(id string, rows []legendRow, columns []hoverColumn, frame hoverFrame
 			right = (column.cursor + columns[i+1].cursor) / halves
 		}
 
-		panelX := column.cursor + panelGap
-		if panelX+shared.width > frame.right {
-			panelX = math.Max(column.cursor-panelGap-shared.width, 0)
+		beside := float64(panelGap)
+		if column.cursor > wholeWidth/halves {
+			beside = -panelGap - width
 		}
 
-		values := make([]string, 0, len(column.values))
+		shown := make([]string, 0, len(column.values))
 
 		for _, value := range column.values {
-			if value == "" {
-				value = noValue
-			}
-
-			values = append(values, value)
+			shown = append(shown, cmp.Or(value, noValue))
 		}
 
 		areas = append(areas, hover{
-			heading: column.heading, values: values, markers: column.markers, x: left, width: right - left,
-			cursor: column.cursor, panelX: math.Min(panelX, math.Max(frame.width-shared.width, 0)),
-			panelY: frame.top + swatchRaise,
+			heading: column.heading, values: shown, markers: column.markers, x: left, width: right - left,
+			cursor: column.cursor, panelBeside: beside,
+			panelAcross: (before+after-width)*column.cursor/wholeWidth - before,
 		})
 	}
 
 	return shared, areas
 }
 
-// hoverAreas computes the chart's hover areas. A chart with more points than
-// fit samples them evenly.
+// hoverAreas computes the chart's hover areas. A chart with more points than it
+// may have areas samples them evenly.
 //
 // Parameters:
 //   - geometry: the geometry so far, with the axes.
@@ -268,7 +244,7 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 			continue
 		}
 
-		rows = append(rows, legendRow{label: line.Label, color: line.Color, dashed: line.Dashed})
+		rows = append(rows, line.legendRow())
 		drawn = append(drawn, line)
 
 		values := make(map[time.Time]float64, len(line.Points))
@@ -282,14 +258,14 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 
 	slices.SortFunc(times, time.Time.Compare)
 
-	times = sample(slices.Compact(times), int((geometry.right-geometry.left)/minHoverWidth))
+	times = sample(slices.Compact(times), c.MostHovers)
 
 	columns := make([]hoverColumn, 0, len(times))
 
 	for _, at := range times {
 		column := hoverColumn{
 			heading: c.formatTime(at, 0), values: make([]string, len(drawn)), markers: nil,
-			cursor: geometry.x(c, at.Add(c.Step/halves)),
+			cursor: c.x(at.Add(c.Step / halves)),
 		}
 
 		for row, line := range drawn {
@@ -300,16 +276,16 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 
 			column.values[row] = FormatValue(value) + line.Unit
 			column.markers = append(column.markers, marker{
-				color: line.Color, y: geometry.y(value, geometry.axisOf(line.Unit)),
+				color: line.Color, y: geometry.frame.y(value, geometry.axisOf(line.Unit)),
 			})
 		}
 
 		columns = append(columns, column)
 	}
 
-	return hovers("chart-"+c.ID+"-legend", rows, columns, hoverFrame{
-		left: geometry.left, right: geometry.right, top: geometry.top, bottom: geometry.bottom, width: geometry.width,
-	})
+	before, after := geometry.sides()
+
+	return hovers("chart-"+c.ID+"-legend", rows, columns, before, after)
 }
 
 // sample picks up to limit items spread evenly. It keeps the first and the
@@ -317,7 +293,7 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 //
 // Parameters:
 //   - items: the items in order.
-//   - limit: the most to keep.
+//   - limit: the most to keep, or 0 for all of them.
 //
 // Returns:
 //   - []T: the picked items in order.

@@ -74,7 +74,7 @@ The web UI looks like an instrument. Keep it that way rather than drifting towar
 - IBM Plex Mono is the only typeface. Labels, buttons, tabs, and table headings read in capitals through CSS. The source text stays in sentence case. Sentences, hostnames, and usernames keep their case.
 - Build with the shared utilities in `internal/web/ui/styles/app.css`. `frame` is a panel with its corner mark. `panel-title` numbers a panel's title. `page-title` is a page's title. The buttons are `btn`, `btn-primary`, `btn-critical`, and `btn-danger`. Only a dialog's confirmation uses `btn-danger`.
 - Badges come from `ui.BadgeClass`. A badge is an outline. A dialog's title is a sentence and takes no number.
-- Charts hatch a ramp in the fan color and the iDRAC's time in the warning color, leaning opposite ways. A handoff temperature is a dashed line in the critical color. Fan speed is always dashed. Each line is named at its right end.
+- Charts hatch a ramp in the fan color and the iDRAC's time in the warning color, leaning opposite ways. A handoff temperature is a dashed line in the critical color. Fan speed is always dashed. Each line is named at its right end, or below the plot where a narrow chart has too little room. Chart text keeps its size at every width. Only the lines stretch.
 
 ## UI text
 

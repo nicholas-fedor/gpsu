@@ -3,86 +3,124 @@
 
 package chart
 
-import "fmt"
+import (
+	"fmt"
+	"net/url"
+)
+
+// seriesDash are the dashes of a dashed series' line.
+const seriesDash = "6 4"
 
 // SVG draws a chart with its grid, axes, and series. Shaded spans of time
 // sit behind them. A dashed line marks each limit. Hovering the chart shows a
-// cursor, a marker on each line, and a panel of the values there.
+// cursor, a marker on each line, and a panel of the values there. The chart
+// fills its column. Each line is named at its right end, or below the plot where
+// its name leaves too little room.
 templ SVG(chart Chart, title string) {
 	{{ p := chart.layout() }}
-	<svg
-		xmlns="http://www.w3.org/2000/svg"
-		viewBox={ fmt.Sprintf("0 0 %g %g", p.width, p.height) }
-		class="h-auto w-full font-mono text-[11px]"
-		role="img"
-		aria-label={ title }
-	>
-		for _, span := range p.spans {
-			<g data-shade={ string(span.shade) }>
-				if span.hatch != "" {
-					<path d={ span.hatch } fill="none" stroke-width="1" stroke-opacity={ shadeStyles[span.shade].opacity } class={ shadeStyles[span.shade].stroke }></path>
-				}
-				if shadeStyles[span.shade].edged {
-					for _, edge := range []float64{span.left, span.left + span.width} {
-						<line x1={ number(edge) } y1={ number(p.top) } x2={ number(edge) } y2={ number(p.bottom) } class="stroke-text-subtle" stroke-dasharray="3 3"></line>
-					}
-				}
-			</g>
-		}
-		for i, y := range p.grid {
-			<line
-				x1={ number(p.left) }
-				y1={ number(y) }
-				x2={ number(p.right) }
-				y2={ number(y) }
-				class="stroke-border"
-				if i > 0 && i < len(p.grid)-1 {
-					stroke-dasharray="1 5"
-				}
-			></line>
-		}
-		for i, a := range p.axes {
-			for _, tick := range a.labels {
-				<text
-					x={ number(tick.x) }
-					y={ number(tick.y) }
-					class="fill-text-muted"
-					if i == 0 {
-						text-anchor="end"
-					}
-				>{ tick.text }</text>
+	@figure(title) {
+		if chart.Bare {
+			@area(p.frame.height) {
+				@seriesLines(p.lines, p.frame.height)
 			}
+		} else {
+			<div class="isolate flex">
+				for _, scale := range p.axes {
+					if scale.anchor == anchorEnd {
+						@axisColumn(scale, p.frame.height)
+					}
+				}
+				@area(p.frame.height) {
+					@spanShades(chart, p)
+					for _, scale := range p.axes {
+						if scale.anchor == anchorEnd {
+							@gridLines(scale.ticks)
+						}
+					}
+					for _, limit := range p.limits {
+						<line x1="0" y1={ number(limit.y) } x2="100%" y2={ number(limit.y) } stroke-dasharray="4 4" class={ classesOf(colorLimit).stroke }></line>
+					}
+					@seriesLines(p.lines, p.frame.height)
+					for _, tick := range p.times {
+						<text x={ percent(tick.label.x) } y={ number(tick.label.y) } text-anchor={ tick.anchor } class={ "fill-text-muted", tick.class }>{ tick.label.text }</text>
+					}
+					@hoverLayer(p.legend, p.hovers, p.frame)
+				}
+				for _, scale := range p.axes {
+					if scale.anchor == anchorStart {
+						@axisColumn(scale, p.frame.height)
+					}
+				}
+				<svg width={ number(p.endsWidth) } height={ number(p.frame.height) } class={ "shrink-0", p.endsFit.besideFrom }>
+					for _, end := range p.ends {
+						<text x={ number(labelGap) } y={ number(end.y) } class={ classesOf(end.color).fill, "uppercase" }>{ end.label }</text>
+					}
+				</svg>
+				@edgeColumn(p.endsFit.belowUnder)
+			</div>
+			@namesBelow(p.names, p.endsFit.belowUnder)
 		}
-		for _, limit := range p.limits {
-			<line x1={ number(limit.x) } y1={ number(limit.y) } x2={ number(p.right) } y2={ number(limit.y) } stroke-dasharray="4 4" class={ classesOf(colorLimit).stroke }></line>
+	}
+}
+
+// namesBelow names each line and limit under a chart too narrow for names
+// beside it.
+templ namesBelow(names []lineName, class string) {
+	<ul class={ "mt-2 flex flex-wrap gap-x-4 gap-y-1 text-text-muted uppercase", class }>
+		for _, name := range names {
+			<li class="flex items-center gap-1.5">
+				<svg width={ number(swatchWidth) } height="2" class="shrink-0">
+					@swatch(name.legendRow, 0, 1)
+				</svg>
+				{ name.label }
+			</li>
 		}
-		for _, line := range p.lines {
+	</ul>
+}
+
+// seriesLines draws each series' line over its band.
+templ seriesLines(lines []plotLine, height float64) {
+	@stretched(height) {
+		for _, line := range lines {
 			if line.band != "" {
 				<polygon points={ line.band } class={ classesOf(line.color).fill, "opacity-15" }></polygon>
 			}
-			<path
-				d={ line.path }
-				fill="none"
-				stroke-width={ fmt.Sprint(classesOf(line.color).width) }
-				stroke-linejoin="round"
-				class={ classesOf(line.color).stroke }
-				if line.dashed {
-					stroke-dasharray="6 4"
-				}
-			></path>
+			if line.dashed {
+				@seriesPath(line.path, line.color, seriesDash)
+			} else {
+				@seriesPath(line.path, line.color, "")
+			}
 		}
-		for _, end := range p.ends {
-			<text x={ number(end.label.x) } y={ number(end.label.y) } class={ classesOf(end.color).fill, "uppercase" }>{ end.label.text }</text>
-		}
-		for _, tick := range p.times {
-			<text x={ number(tick.x) } y={ number(tick.y) } text-anchor="middle" class="fill-text-muted">{ tick.text }</text>
-		}
-		@hoverLayer(p.legend, p.hovers, p.top, p.bottom)
-	</svg>
+	}
 }
 
-// Legend lists the kinds of shaded time a chart shows. Each line carries its
-// own name at its right end, so the legend lists no lines.
+// spanShades draws the shaded spans of time. Each shade's hatching is defined
+// once and fills its spans. A widget's ID may hold any character. The reference
+// to its hatching is therefore escaped.
+templ spanShades(chart Chart, p plot) {
+	for _, shade := range chart.Shades() {
+		if style := shadeStyles[shade]; style.hatch != "" {
+			<pattern id={ chart.hatchID(shade) } patternUnits="userSpaceOnUse" width={ fmt.Sprint(hatchTile) } height={ fmt.Sprint(hatchTile) }>
+				<path d={ style.hatch } fill="none" stroke-width="1" stroke-opacity={ style.opacity } class={ style.stroke }></path>
+			</pattern>
+		}
+	}
+	for _, span := range p.spans {
+		<g data-shade={ string(span.shade) }>
+			if shadeStyles[span.shade].hatch != "" {
+				<rect x={ percent(span.left) } y={ number(p.frame.top) } width={ percent(span.width) } height={ number(p.frame.bottom - p.frame.top) } fill={ "url(#" + url.PathEscape(chart.hatchID(span.shade)) + ")" }></rect>
+			}
+			if shadeStyles[span.shade].edged {
+				for _, edge := range []float64{span.left, span.left + span.width} {
+					<line x1={ percent(edge) } y1={ number(p.frame.top) } x2={ percent(edge) } y2={ number(p.frame.bottom) } class="stroke-text-subtle" stroke-dasharray="3 3"></line>
+				}
+			}
+		</g>
+	}
+}
+
+// Legend lists the kinds of shaded time a chart shows. The chart names its own
+// lines, so the legend lists none.
 templ Legend(chart Chart) {
 	if shades := chart.Shades(); len(shades) > 0 {
 		<ul class="flex flex-wrap gap-x-6 gap-y-1 text-xs tracking-wide text-text-muted uppercase">
@@ -94,9 +132,4 @@ templ Legend(chart Chart) {
 			}
 		</ul>
 	}
-}
-
-// number formats an SVG coordinate to one decimal.
-func number(value float64) string {
-	return fmt.Sprintf("%.1f", value)
 }

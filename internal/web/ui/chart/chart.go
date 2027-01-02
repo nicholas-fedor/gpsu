@@ -4,7 +4,6 @@
 package chart
 
 import (
-	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -39,12 +38,13 @@ type Chart struct {
 	// Step is the time each point covers.
 	Step time.Duration
 
-	// Width is the chart's width in SVG units.
-	Width float64
-
-	// Height is the chart's height in SVG units. A chart with more names than
-	// fit beside it is drawn taller.
+	// Height is the chart's height in pixels. A chart with more names than fit
+	// beside it is drawn taller.
 	Height float64
+
+	// MostHovers is how many hover areas the chart has at most, or 0 for one at
+	// each point. Each one adds to the page's size.
+	MostHovers int
 
 	// Clock12 labels times on a 12-hour clock.
 	Clock12 bool
@@ -115,74 +115,50 @@ type seriesClasses struct {
 	// fill colors its band, its end label, and its hover marker.
 	fill string
 
-	// width is its line's stroke width in SVG units.
+	// width is its line's stroke width in pixels.
 	width float64
 }
 
-// plot is a chart's geometry ready to draw.
+// plot is a chart's geometry ready to draw. A horizontal position in the
+// plotting area is a percentage of its width. Every other measure is in
+// pixels. The axes and the names stand in columns beside the plotting area.
 type plot struct {
+	// endsFit is the chart's width from which the names stand beside it.
+	endsFit *fit
+
 	// axes are the value axes. Each unit has one. The first sits on the left.
 	axes []axis
 
 	// lines are the series' paths.
 	lines []plotLine
 
-	// limits are the limits' names. Each one's position is that of its line.
-	limits []label
+	// limits are the limits' names at their lines' heights.
+	limits []level
 
 	// spans are the shaded stretches of time.
 	spans []plotSpan
 
 	// times are the time labels.
-	times []label
+	times []timeLabel
 
-	// ends name each line at its right end.
-	ends []endLabel
+	// names name the lines and the limits in order. A chart too narrow for
+	// names beside it shows them below.
+	names []lineName
+
+	// ends are the names beside the plotting area, from top to bottom.
+	ends []lineName
 
 	// hovers are the hover areas.
 	hovers []hover
 
-	// grid are the y positions of the horizontal grid lines.
-	grid []float64
-
 	// legend is the part every hover panel shares.
 	legend legend
 
-	// left is where the plotting area starts.
-	left float64
+	// frame is where the plotting area stands.
+	frame frame
 
-	// right is where it ends.
-	right float64
-
-	// top is its top.
-	top float64
-
-	// bottom is its bottom.
-	bottom float64
-
-	// width is the chart's width.
-	width float64
-
-	// height is the chart's height.
-	height float64
-}
-
-// axis is one value axis.
-type axis struct {
-	// unit is its unit.
-	unit string
-
-	// labels are its tick labels.
-	labels []label
-
-	// x is where its labels stand.
-	x float64
-
-	// min is the value at the bottom.
-	min float64
-
-	// max is the value at the top.
-	max float64
+	// endsWidth is the width of the names' column.
+	endsWidth float64
 }
 
 // label is a text at a position.
@@ -195,15 +171,6 @@ type label struct {
 
 	// y is its vertical position.
 	y float64
-}
-
-// endLabel names a line beside its last point.
-type endLabel struct {
-	// color is its line's color.
-	color Color
-
-	// label is its text and position.
-	label label
 }
 
 // plotLine is one series' path and its band when drawn.
@@ -258,7 +225,7 @@ const (
 	colorLimit Color = "limit"
 )
 
-// Layout of a chart in SVG units.
+// Layout of a chart in pixels.
 const (
 	// marginTop leaves room for the top tick label.
 	marginTop = 10
@@ -266,21 +233,21 @@ const (
 	// marginBottom leaves room for the time labels.
 	marginBottom = 24
 
-	// marginAxis is the width of each value axis' labels.
-	marginAxis = 44
+	// minAxisWidth is the narrowest column of a value axis' labels.
+	minAxisWidth = 44
 
-	// marginEdge is the room on a side without an axis.
-	marginEdge = 12
-
-	// labelGap is the room between an axis' labels and the plotting area.
+	// labelGap is the room between the plotting area and the text beside it.
 	labelGap = 8
 
 	// labelBaseline lowers a tick label to center it on its grid line.
 	labelBaseline = 4
 
-	// marginEnds is the room right of the plot and its axes for each line's
-	// name.
-	marginEnds = 96
+	// minEndsWidth is the narrowest column of the lines' names.
+	minEndsWidth = 96
+
+	// leastPlot is the narrowest plotting area that leaves room for names
+	// beside it.
+	leastPlot = 256
 
 	// endSpacing is the least distance between two lines' names.
 	endSpacing = 12
@@ -297,9 +264,6 @@ const (
 	// ticks is about how many value ticks an axis gets.
 	ticks = 4
 
-	// timeLabels is about how many time labels a chart gets.
-	timeLabels = 6
-
 	// maxAxes is the most value axes a chart draws.
 	maxAxes = 3
 
@@ -315,11 +279,10 @@ const (
 
 	// halves splits a step to find its middle.
 	halves = 2
-)
 
-// percentUnit is the unit of a percentage. Its axis always spans 0 to 100%
-// so a fan speed reads in proportion to full speed.
-const percentUnit = "%"
+	// wholeWidth is the plotting area's width in percent.
+	wholeWidth = 100
+)
 
 // Decimals of a value by its magnitude.
 const (
@@ -331,15 +294,6 @@ const (
 
 	// fineDecimals are the decimals of the smallest values.
 	fineDecimals = 2
-)
-
-// Ranges that change how times are labeled.
-const (
-	// day is the longest range labeled by clock time alone.
-	day = 24 * time.Hour
-
-	// week is the longest range labeled by weekday and clock time.
-	week = 8 * day
 )
 
 // palette maps each series color to how it draws. The classes are spelled
@@ -357,132 +311,6 @@ var palette = map[Color]seriesClasses{
 	ColorAccent:     {"stroke-accent", "fill-accent", 1.75},
 	ColorSubtle:     {"stroke-text-subtle", "fill-text-subtle", 1.25},
 	colorLimit:      {"stroke-critical", "fill-critical", 1},
-}
-
-// endLabels names each drawn line beside its last point and each limit beside
-// its line. Names closer than 12 units move apart, downward first. Any that
-// would fall below the plot move back up.
-//
-// Parameters:
-//   - geometry: the geometry so far, with the lines and limits.
-//   - axes: how many value axes the chart has.
-//
-// Returns:
-//   - []endLabel: the names from top to bottom.
-func (c *Chart) endLabels(geometry *plot, axes int) []endLabel {
-	ends := make([]endLabel, 0, len(c.Lines)+len(c.Limits))
-	across := geometry.right + marginAxis*float64(max(axes-1, 0)) + labelGap
-
-	for i := range c.Lines {
-		line := &c.Lines[i]
-
-		scale := geometry.axisOf(line.Unit)
-		if scale == nil || len(line.Points) == 0 || geometry.lines[i].path == "" {
-			continue
-		}
-
-		y := geometry.y(line.Points[len(line.Points)-1].Avg, scale) + labelBaseline
-
-		ends = append(ends, endLabel{color: line.Color, label: label{text: line.Label, x: across, y: y}})
-	}
-
-	for _, limit := range geometry.limits {
-		ends = append(ends, endLabel{
-			color: colorLimit, label: label{text: limit.text, x: across, y: limit.y + labelBaseline},
-		})
-	}
-
-	slices.SortStableFunc(ends, func(a, b endLabel) int { return cmp.Compare(a.label.y, b.label.y) })
-
-	for i := 1; i < len(ends); i++ {
-		ends[i].label.y = max(ends[i].label.y, ends[i-1].label.y+endSpacing)
-	}
-
-	lowest := geometry.bottom + labelBaseline
-	for i := len(ends) - 1; i >= 0 && ends[i].label.y > lowest; i-- {
-		ends[i].label.y = lowest
-
-		lowest -= endSpacing
-	}
-
-	return ends
-}
-
-// extent returns the lowest and highest values of a unit's series and limits.
-// It counts the band when it is drawn.
-//
-// Parameters:
-//   - unit: the unit.
-//
-// Returns:
-//   - low: the lowest value, or 0 without values.
-//   - high: the highest value, or 1 without values.
-//
-//nolint:nonamedreturns // Same-type returns need names.
-func (c *Chart) extent(unit string) (low, high float64) {
-	low, high = math.Inf(1), math.Inf(-1)
-
-	for _, line := range c.Lines {
-		if line.Unit != unit {
-			continue
-		}
-
-		for _, point := range line.Points {
-			lowest, highest := point.Avg, point.Avg
-			if c.Band {
-				lowest, highest = point.Min, point.Max
-			}
-
-			low, high = math.Min(low, lowest), math.Max(high, highest)
-		}
-	}
-
-	for _, limit := range c.Limits {
-		if limit.Unit == unit {
-			low, high = math.Min(low, limit.Value), math.Max(high, limit.Value)
-		}
-	}
-
-	if math.IsInf(low, 1) {
-		return 0, 1
-	}
-
-	return low, high
-}
-
-// formatTime formats a time label for a range. A range up to a day shows
-// the clock time. A range up to a week adds the weekday. A longer range
-// shows the date. A zero range formats a tooltip's full time.
-//
-// Parameters:
-//   - at: the time.
-//   - span: the chart's range.
-//
-// Returns:
-//   - string: the label.
-func (c *Chart) formatTime(at time.Time, span time.Duration) string {
-	location := c.Location
-	if location == nil {
-		location = time.UTC
-	}
-
-	clock := "15:04"
-	if c.Clock12 {
-		clock = "3:04 PM"
-	}
-
-	at = at.In(location)
-
-	switch {
-	case span == 0:
-		return at.Format("Mon 2006-01-02 " + clock)
-	case span <= day:
-		return at.Format(clock)
-	case span <= week:
-		return at.Format("Mon " + clock)
-	default:
-		return at.Format("01-02")
-	}
 }
 
 // fullHeight returns the height a chart is drawn at. It leaves room for the
@@ -504,61 +332,54 @@ func (c *Chart) fullHeight() float64 {
 // layout computes a chart's geometry.
 //
 // Returns:
-//   - plot: the geometry.
+//   - plot: the geometry. A sparkline's has only axes and lines.
 func (c *Chart) layout() plot {
 	units := c.units()
+	height := c.fullHeight()
 	geometry := plot{
 		axes: make([]axis, 0, len(units)), lines: make([]plotLine, 0, len(c.Lines)), limits: nil,
-		spans: nil, times: nil, hovers: nil, grid: nil,
-		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: 0,
-		width: c.Width, height: c.fullHeight(), legend: legend{id: "", rows: nil, width: 0, height: 0}, ends: nil,
+		spans: nil, times: nil, names: nil, ends: nil, endsFit: nil, hovers: nil,
+		legend: legend{id: "", rows: nil, fit: nil, width: 0, height: 0},
+		frame:  frame{top: marginTop, bottom: height - marginBottom, height: height}, endsWidth: minEndsWidth,
 	}
 
 	if c.Bare {
-		geometry.left, geometry.right, geometry.top, geometry.bottom = 1, c.Width-1, 1, geometry.height-1
-	} else {
-		geometry.bottom = geometry.height - marginBottom
-		geometry.right = c.Width - marginEnds - marginAxis*float64(max(len(units)-1, 0))
+		geometry.frame.top, geometry.frame.bottom = 1, height-1
 	}
 
 	for i, unit := range units {
+		anchor := anchorStart
+		if i == 0 {
+			anchor = anchorEnd
+		}
+
 		bottom, top, step := c.scale(unit)
 
-		scale := axis{unit: unit, labels: nil, x: geometry.left - labelGap, min: bottom, max: top}
-		if i > 0 {
-			scale.x = geometry.right + labelGap + marginAxis*float64(i-1)
-		}
-
-		for value := bottom; value <= top+step/halves; value += step {
-			at := geometry.y(value, &scale)
-
-			tick := label{text: FormatValue(value) + unit, x: scale.x, y: at + labelBaseline}
-
-			scale.labels = append(scale.labels, tick)
-
-			if i == 0 {
-				geometry.grid = append(geometry.grid, at)
-			}
-		}
-
-		if c.Bare {
-			scale.labels, geometry.grid = nil, nil
-		}
-
-		geometry.axes = append(geometry.axes, scale)
+		geometry.axes = append(geometry.axes, geometry.frame.newAxis(unit, anchor, bottom, top, step))
 	}
 
 	for i := range c.Lines {
 		geometry.lines = append(geometry.lines, c.plotLine(&geometry, &c.Lines[i]))
 	}
 
-	if !c.Bare {
-		geometry.limits = c.plotLimits(&geometry)
-		geometry.spans = c.plotSpans(&geometry)
-		geometry.times = c.timeLabels(&geometry)
-		geometry.ends = c.endLabels(&geometry, len(units))
-		geometry.legend, geometry.hovers = c.hoverAreas(&geometry)
+	if c.Bare {
+		return geometry
 	}
+
+	geometry.limits = c.plotLimits(&geometry)
+	geometry.spans = c.plotSpans()
+	geometry.times = c.timeLabels(height - timeBaseline)
+	geometry.names = c.names(&geometry)
+	geometry.ends = spread(geometry.names, geometry.frame.bottom+labelBaseline)
+
+	for _, name := range geometry.names {
+		geometry.endsWidth = max(geometry.endsWidth, labelGap+textWidth(name.label))
+	}
+
+	before, after := geometry.sides()
+
+	geometry.endsFit = fitOf(before + leastPlot + after - edgeRoom + geometry.endsWidth)
+	geometry.legend, geometry.hovers = c.hoverAreas(&geometry)
 
 	return geometry
 }
@@ -569,14 +390,14 @@ func (c *Chart) layout() plot {
 //   - geometry: the geometry so far, with the axes.
 //
 // Returns:
-//   - []label: each limit's name at the left end of its line. A limit without
-//     an axis is left out.
-func (c *Chart) plotLimits(geometry *plot) []label {
-	placed := make([]label, 0, len(c.Limits))
+//   - []level: each limit's name at its line's height. A limit without an axis
+//     is left out.
+func (c *Chart) plotLimits(geometry *plot) []level {
+	placed := make([]level, 0, len(c.Limits))
 
 	for _, limit := range c.Limits {
 		if scale := geometry.axisOf(limit.Unit); scale != nil {
-			placed = append(placed, label{text: limit.Label, x: geometry.left, y: geometry.y(limit.Value, scale)})
+			placed = append(placed, level{text: limit.Label, y: geometry.frame.y(limit.Value, scale)})
 		}
 	}
 
@@ -609,7 +430,7 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	gap := gapOf(line.Points, func(point Point) time.Time { return point.Time }, c.Step)
 
 	for i, point := range line.Points {
-		across := geometry.x(c, point.Time.Add(c.Step/halves))
+		across := c.x(point.Time.Add(c.Step / halves))
 
 		if i == 0 || point.Time.Sub(last) > gap {
 			path.WriteString("M")
@@ -618,11 +439,11 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 		}
 
 		last = point.Time
-		path.WriteString(coordinates(across, geometry.y(point.Avg, scale)))
+		path.WriteString(coordinates(across, geometry.frame.y(point.Avg, scale)))
 
 		if c.Band {
-			upper = append(upper, coordinates(across, geometry.y(point.Max, scale)))
-			lower = append(lower, coordinates(across, geometry.y(point.Min, scale)))
+			upper = append(upper, coordinates(across, geometry.frame.y(point.Max, scale)))
+			lower = append(lower, coordinates(across, geometry.frame.y(point.Min, scale)))
 		}
 	}
 
@@ -637,114 +458,21 @@ func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
 	return drawn
 }
 
-// scale returns a unit's axis. A percentage runs from 0 to 100%. Any other
-// unit gets round ticks around its series' values.
-//
-// Parameters:
-//   - unit: the unit.
-//
-// Returns:
-//   - bottom: the bottom of the axis.
-//   - top: the top of the axis.
-//   - step: the distance between ticks.
-//
-//nolint:nonamedreturns // Same-type returns need names.
-func (c *Chart) scale(unit string) (bottom, top, step float64) {
-	if strings.TrimSpace(unit) == percentUnit {
-		return 0, fullSpeed, fullSpeed / ticks
-	}
-
-	return niceScale(c.extent(unit))
-}
-
-// timeLabels spaces about timeLabels labels evenly across the range. It
-// formats each one for the range's length.
-//
-// Parameters:
-//   - geometry: the geometry so far.
-//
-// Returns:
-//   - []label: the labels.
-func (c *Chart) timeLabels(geometry *plot) []label {
-	span := c.To.Sub(c.From)
-	if span <= 0 {
-		return nil
-	}
-
-	labels := make([]label, 0, timeLabels+1)
-
-	for i := range timeLabels + 1 {
-		at := c.From.Add(span * time.Duration(i) / timeLabels)
-
-		labels = append(labels, label{
-			text: c.formatTime(at, span), x: geometry.x(c, at), y: geometry.height - timeBaseline,
-		})
-	}
-
-	return labels
-}
-
-// units returns the units of the chart's series in the order they first
-// appear. It returns at most maxAxes.
-//
-// Returns:
-//   - []string: the units.
-func (c *Chart) units() []string {
-	units := []string{}
-
-	for _, line := range c.Lines {
-		if !slices.Contains(units, line.Unit) && len(units) < maxAxes {
-			units = append(units, line.Unit)
-		}
-	}
-
-	return units
-}
-
-// axisOf returns the axis of a unit.
-//
-// Parameters:
-//   - unit: the unit.
-//
-// Returns:
-//   - *axis: the axis, or nil for a unit past the last axis.
-func (p *plot) axisOf(unit string) *axis {
-	for i := range p.axes {
-		if p.axes[i].unit == unit {
-			return &p.axes[i]
-		}
-	}
-
-	return nil
-}
-
 // x returns the horizontal position of a time.
 //
 // Parameters:
-//   - chart: the chart.
 //   - at: the time.
 //
 // Returns:
-//   - float64: the position.
-func (p *plot) x(chart *Chart, at time.Time) float64 {
-	span := chart.To.Sub(chart.From)
+//   - float64: the position in percent of the plotting area's width. It is 0 on
+//     a chart without a range.
+func (c *Chart) x(at time.Time) float64 {
+	span := c.To.Sub(c.From)
 	if span <= 0 {
-		return p.left
+		return 0
 	}
 
-	return p.left + (p.right-p.left)*float64(at.Sub(chart.From))/float64(span)
-}
-
-// y returns the vertical position of a value on an axis.
-//
-// Parameters:
-//   - value: the value.
-//   - scale: the axis.
-//
-// Returns:
-//   - float64: the position.
-func (p *plot) y(value float64, scale *axis) float64 {
-	return p.bottom - (p.bottom-p.top)*(value-scale.min)/(scale.max-scale.min)
+	return wholeWidth * float64(at.Sub(c.From)) / float64(span)
 }
 
 // classesOf returns a series color's classes. An unknown color gets the text
@@ -766,13 +494,14 @@ func classesOf(color Color) seriesClasses {
 // coordinates formats a point for an SVG path.
 //
 // Parameters:
-//   - across: its horizontal position.
-//   - down: its vertical position.
+//   - across: its horizontal position in percent.
+//   - down: its vertical position in pixels.
 //
 // Returns:
-//   - string: "x,y" to one decimal.
+//   - string: "x,y". The percentage has two decimals, which place it within a
+//     tenth of a pixel.
 func coordinates(across, down float64) string {
-	return fmt.Sprintf("%.1f,%.1f", across, down)
+	return fmt.Sprintf("%.2f,%.1f", across, down)
 }
 
 // FormatValue formats a value with no more decimals than it needs. A value
@@ -831,37 +560,4 @@ func gapOf[T any](points []T, timeOf func(T) time.Time, step time.Duration) time
 	}
 
 	return time.Duration(gapSpacing * float64(usual))
-}
-
-// niceScale widens a range to round tick values.
-//
-// Parameters:
-//   - low: the lowest value.
-//   - high: the highest value.
-//
-// Returns:
-//   - bottom: the bottom of the axis.
-//   - top: the top of the axis.
-//   - step: the distance between ticks.
-//
-//nolint:nonamedreturns // Same-type returns need names.
-func niceScale(low, high float64) (bottom, top, step float64) {
-	if high-low < flat {
-		low, high = low-1, high+1
-	}
-
-	raw := (high - low) / ticks
-	magnitude := math.Pow(decade, math.Floor(math.Log10(raw)))
-
-	step = magnitude * decade
-
-	for _, factor := range []float64{1, 2, 2.5, 5} {
-		if raw <= factor*magnitude {
-			step = factor * magnitude
-
-			break
-		}
-	}
-
-	return math.Floor(low/step) * step, math.Ceil(high/step) * step, step
 }

@@ -1,0 +1,125 @@
+// Copyright (c) Nicholas Fedor 2027 <nick@nickfedor.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package chart
+
+import "fmt"
+
+// figure draws a chart's outline around what is in it. It fills its column.
+templ figure(title string) {
+	<div class="@container/chart font-mono text-[11px]" role="img" aria-label={ title }>
+		{ children... }
+	</div>
+}
+
+// area draws a chart's plotting area around what is in it. It fills the room
+// its row leaves. Across it, positions are in percent. Down it, they are in
+// pixels. Text therefore keeps its size at every width. A label or a panel may
+// reach past its edges and lies over the columns beside it.
+templ area(height float64) {
+	<div class="@container/plot relative z-10 min-w-0 flex-1">
+		<svg width="100%" height={ number(height) } class="overflow-visible">
+			{ children... }
+		</svg>
+	</div>
+}
+
+// stretched draws lines stretched to the plotting area's width. Text never goes
+// in it.
+templ stretched(height float64) {
+	<svg
+		viewBox={ fmt.Sprintf("0 0 %d %s", wholeWidth, number(height)) }
+		preserveAspectRatio="none"
+		width="100%"
+		height={ number(height) }
+		class="overflow-visible"
+	>
+		{ children... }
+	</svg>
+}
+
+// seriesPath draws a line within stretched. It keeps its width and its dashes
+// however far it is stretched. A dash of "" draws it solid.
+templ seriesPath(path string, color Color, dash string) {
+	<path
+		d={ path }
+		fill="none"
+		stroke-width={ fmt.Sprint(classesOf(color).width) }
+		stroke-linejoin="round"
+		vector-effect="non-scaling-stroke"
+		class={ classesOf(color).stroke }
+		if dash != "" {
+			stroke-dasharray={ dash }
+		}
+	></path>
+}
+
+// at draws shapes at a place across the plotting area. Within it, positions
+// are in pixels from that place.
+templ at(across float64) {
+	<svg x={ percent(across) } class="overflow-visible">
+		{ children... }
+	</svg>
+}
+
+// square draws a square centered on a height within at.
+templ square(size, y, outline float64, class string) {
+	<rect x={ number(-size / halves) } y={ number(y - size/halves) } width={ number(size) } height={ number(size) } stroke-width={ fmt.Sprint(outline) } class={ class }></rect>
+}
+
+// axisColumn draws a value axis' labels beside the plotting area.
+templ axisColumn(scale axis, height float64) {
+	<svg width={ number(scale.width) } height={ number(height) } class="shrink-0">
+		for _, tick := range scale.ticks {
+			<text x={ number(scale.labelX()) } y={ number(tick.y + labelBaseline) } text-anchor={ scale.anchor } class="fill-text-muted">{ tick.text }</text>
+		}
+	</svg>
+}
+
+// edgeColumn leaves room right of the plotting area for what reaches past it.
+templ edgeColumn(class string) {
+	<svg width={ number(edgeRoom) } height="1" class={ "shrink-0", class }></svg>
+}
+
+// gridLines draws a horizontal line at each tick. The top and bottom ones are
+// solid and the ones between are dotted.
+templ gridLines(ticks []level) {
+	for i, tick := range ticks {
+		<line
+			x1="0"
+			y1={ number(tick.y) }
+			x2="100%"
+			y2={ number(tick.y) }
+			class="stroke-border"
+			if i > 0 && i < len(ticks)-1 {
+				stroke-dasharray="1 5"
+			}
+		></line>
+	}
+}
+
+// swatch draws a short piece of a series' line.
+templ swatch(row legendRow, left, y float64) {
+	<line
+		x1={ number(left) }
+		y1={ number(y) }
+		x2={ number(left + swatchWidth) }
+		y2={ number(y) }
+		stroke-width="2"
+		class={ classesOf(row.color).stroke }
+		if row.dashed {
+			stroke-dasharray="3 2"
+		}
+	></line>
+}
+
+// number formats a length in pixels to one decimal.
+func number(value float64) string {
+	return fmt.Sprintf("%.1f", value)
+}
+
+// percent formats a share of the plotting area's width to two decimals. That
+// places it within a tenth of a pixel.
+func percent(value float64) string {
+	return fmt.Sprintf("%.2f%%", value)
+}
