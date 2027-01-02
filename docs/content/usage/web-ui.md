@@ -127,6 +127,8 @@ A dashboard is a set of widgets. Each widget is one of these kinds:
 
 Hover over a chart to see each series' value at that time. On a touchscreen, tap the chart.
 
+A line breaks where two points are more than two and a half times their usual spacing apart. It continues across a single missing point. A small square marks a single reading between two breaks.
+
 A chart fits the width it has. On a phone or in a narrow widget:
 
 - The name of each line is below the chart instead of at the line's right end.
@@ -141,7 +143,7 @@ A chart's widget editor has these options. The chart on a built-in dashboard wit
 | **Show handoff temperatures** | A dashed line at the [temperature limit](/configuration/limits/#at-a-temperature-limit) of each temperature on the chart |
 | **Shade time under iDRAC control** | Hatching over the time the iDRAC ran the fans |
 | **Shade anticipated load** | Hatching or dashed edges around [anticipated load](#anticipated-load) |
-| **Show the low to high band** | The lowest and highest reading around each line |
+| **Show the low to high band** | The lowest and highest reading around each line. It breaks where the line does. |
 
 #### Handoff temperatures
 

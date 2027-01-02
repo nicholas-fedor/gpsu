@@ -78,17 +78,30 @@ templ namesBelow(names []lineName, class string) {
 	</ul>
 }
 
-// seriesLines draws each series' line over its band.
+// seriesLines draws each series' line over its band. A square marks each reading
+// no line reaches, over a bar from its minimum to its maximum.
 templ seriesLines(lines []plotLine, height float64) {
 	@stretched(height) {
 		for _, line := range lines {
 			if line.band != "" {
-				<polygon points={ line.band } class={ classesOf(line.color).fill, "opacity-15" }></polygon>
+				<path d={ line.band } class={ classesOf(line.color).fill, "opacity-15" }></path>
 			}
-			if line.dashed {
-				@seriesPath(line.path, line.color, seriesDash)
-			} else {
-				@seriesPath(line.path, line.color, "")
+			if line.path != "" {
+				if line.dashed {
+					@seriesPath(line.path, line.color, seriesDash)
+				} else {
+					@seriesPath(line.path, line.color, "")
+				}
+			}
+		}
+	}
+	for _, line := range lines {
+		for _, reading := range line.lone {
+			@at(reading.x) {
+				if reading.bottom > reading.top {
+					<rect x={ number(-loneSize / 2.0) } y={ number(reading.top) } width={ number(loneSize) } height={ number(reading.bottom - reading.top) } class={ classesOf(line.color).fill, "opacity-15" }></rect>
+				}
+				@square(loneSize, reading.y, 0, classesOf(line.color).fill)
 			}
 		}
 	}

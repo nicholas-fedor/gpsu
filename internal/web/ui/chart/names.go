@@ -30,7 +30,7 @@ func (c *Chart) names(geometry *plot) []lineName {
 
 	for i := range c.Lines {
 		line := &c.Lines[i]
-		if geometry.lines[i].path == "" {
+		if len(line.Points) == 0 || geometry.axisOf(line.Unit) == nil {
 			continue
 		}
 

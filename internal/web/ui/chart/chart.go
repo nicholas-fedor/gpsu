@@ -4,9 +4,7 @@
 package chart
 
 import (
-	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -173,21 +171,6 @@ type label struct {
 	y float64
 }
 
-// plotLine is one series' path and its band when drawn.
-type plotLine struct {
-	// color is its color.
-	color Color
-
-	// path is its line as an SVG path. It breaks where readings are missing.
-	path string
-
-	// band is the polygon between its minimum and maximum, or "".
-	band string
-
-	// dashed draws it dashed.
-	dashed bool
-}
-
 // Series colors.
 const (
 	// ColorText is the text color. The control temperature uses it.
@@ -266,10 +249,6 @@ const (
 
 	// maxAxes is the most value axes a chart draws.
 	maxAxes = 3
-
-	// gapSpacing is how many times their usual spacing two points may lie
-	// apart before a chart breaks between them.
-	gapSpacing = 2.5
 
 	// flat is the smallest range an axis spans before it is widened.
 	flat = 1e-9
@@ -404,60 +383,6 @@ func (c *Chart) plotLimits(geometry *plot) []level {
 	return placed
 }
 
-// plotLine computes one series' path. It breaks the path where readings are
-// missing.
-//
-// Parameters:
-//   - geometry: the geometry so far, with the axes.
-//   - line: the series.
-//
-// Returns:
-//   - plotLine: its path.
-func (c *Chart) plotLine(geometry *plot, line *Line) plotLine {
-	scale := geometry.axisOf(line.Unit)
-	drawn := plotLine{color: line.Color, path: "", band: "", dashed: line.Dashed}
-
-	if scale == nil {
-		return drawn
-	}
-
-	var (
-		path         strings.Builder
-		upper, lower []string
-		last         time.Time
-	)
-
-	gap := gapOf(line.Points, func(point Point) time.Time { return point.Time }, c.Step)
-
-	for i, point := range line.Points {
-		across := c.x(point.Time.Add(c.Step / halves))
-
-		if i == 0 || point.Time.Sub(last) > gap {
-			path.WriteString("M")
-		} else {
-			path.WriteString("L")
-		}
-
-		last = point.Time
-		path.WriteString(coordinates(across, geometry.frame.y(point.Avg, scale)))
-
-		if c.Band {
-			upper = append(upper, coordinates(across, geometry.frame.y(point.Max, scale)))
-			lower = append(lower, coordinates(across, geometry.frame.y(point.Min, scale)))
-		}
-	}
-
-	drawn.path = path.String()
-
-	if c.Band && len(upper) > 0 {
-		slices.Reverse(lower)
-
-		drawn.band = strings.Join(append(upper, lower...), " ")
-	}
-
-	return drawn
-}
-
 // x returns the horizontal position of a time.
 //
 // Parameters:
@@ -491,19 +416,6 @@ func classesOf(color Color) seriesClasses {
 	return palette[ColorText]
 }
 
-// coordinates formats a point for an SVG path.
-//
-// Parameters:
-//   - across: its horizontal position in percent.
-//   - down: its vertical position in pixels.
-//
-// Returns:
-//   - string: "x,y". The percentage has two decimals, which place it within a
-//     tenth of a pixel.
-func coordinates(across, down float64) string {
-	return fmt.Sprintf("%.2f,%.1f", across, down)
-}
-
 // FormatValue formats a value with no more decimals than it needs. A value
 // from 100 has none. A value from 1 has one. A smaller value has two.
 //
@@ -531,33 +443,4 @@ func FormatValue(value float64) string {
 	}
 
 	return text
-}
-
-// gapOf returns the longest time two neighboring points may lie apart before a
-// chart breaks between them. It allows for points that usually lie further
-// apart than a step, as those of a long reading interval do.
-//
-// Parameters:
-//   - points: the points, oldest first.
-//   - timeOf: returns a point's time.
-//   - step: the time each point covers.
-//
-// Returns:
-//   - [time.Duration]: the time. It is two and a half times the step or the
-//     points' usual spacing, whichever is longer.
-func gapOf[T any](points []T, timeOf func(T) time.Time, step time.Duration) time.Duration {
-	apart := make([]time.Duration, 0, len(points))
-	for i := 1; i < len(points); i++ {
-		apart = append(apart, timeOf(points[i]).Sub(timeOf(points[i-1])))
-	}
-
-	usual := step
-
-	if len(apart) > 0 {
-		slices.Sort(apart)
-
-		usual = max(step, apart[len(apart)/halves])
-	}
-
-	return time.Duration(gapSpacing * float64(usual))
 }

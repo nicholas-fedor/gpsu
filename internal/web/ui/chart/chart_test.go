@@ -88,7 +88,9 @@ func TestLayout(t *testing.T) {
 
 	chart.Band = true
 	banded := chart.layout()
-	assert.NotEmpty(t, banded.lines[0].band)
+	assert.Equal(t, 2, strings.Count(banded.lines[0].band, "M"), "the gap starts a new band")
+	assert.Equal(t, 2, strings.Count(banded.lines[0].band, "Z"))
+	assert.Empty(t, banded.lines[0].lone)
 	assert.Less(t, banded.axes[0].min, p.axes[0].min, "the band widens the axis")
 }
 
@@ -140,7 +142,7 @@ func TestSVG(t *testing.T) {
 	assert.Contains(t, svg, `</svg> Fan speed</li>`, "a narrow chart names its lines below the plot")
 	assert.Contains(t, svg, `stroke-dasharray="1 5"`)
 	assert.Equal(t, 2, strings.Count(svg, `class="stroke-border"></line>`), "the top and bottom grid lines are solid")
-	assert.Contains(t, svg, "<polygon")
+	assert.Equal(t, 2, strings.Count(svg, `Z" class="fill-`), "each series has a band")
 	assert.Contains(t, svg, `<use href="#chart--legend">`)
 	assert.Contains(t, svg, "[.group:hover_&]:opacity-100")
 	assert.Contains(t, svg, `<g tabindex="-1" class="outline-none @min-`, "a tap hovers an area in Safari on iOS and draws no outline")
