@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **web:** Show missing readings as gaps in chart bands by @nicholas-fedor in [#293](https://github.com/nicholas-fedor/gpsu/pull/293)
 - **web:** Keep charts readable at phone width by @nicholas-fedor in [#291](https://github.com/nicholas-fedor/gpsu/pull/291)
 - **web:** Draw handoff temperatures and iDRAC time on charts by @nicholas-fedor in [#288](https://github.com/nicholas-fedor/gpsu/pull/288)
 - **backup:** Name the entry that keeps a backup from being restored by @nicholas-fedor in [#285](https://github.com/nicholas-fedor/gpsu/pull/285)
