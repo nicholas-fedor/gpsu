@@ -94,7 +94,7 @@ const (
 	MetricFanCommand Metric = "fan_command_percent"
 
 	// MetricFanPolicy is the policy's fan speed in percent before the
-	// governor's limits.
+	// governor's limits. It includes anticipation's ramp.
 	MetricFanPolicy Metric = "fan_policy_percent"
 
 	// MetricFanTrial is the policy's fan speed in percent with every

@@ -68,7 +68,7 @@ gpsu_fan_rpm{fan="Fan1",server="r730xd"} 3600
 # HELP gpsu_power_watts System power the DCMI power reading reports.
 # TYPE gpsu_power_watts gauge
 gpsu_power_watts{server="r730xd"} 112
-# HELP gpsu_policy_percent Fan speed the policy's curve gives, before the hard limits.
+# HELP gpsu_policy_percent Fan speed the policy asks for, with anticipation's ramp, before the hard limits.
 # TYPE gpsu_policy_percent gauge
 gpsu_policy_percent{server="r730xd"} 11
 # HELP gpsu_fan_target_percent Last fan speed gpsu set while it controls the fans. A failed command leaves it unchanged.
@@ -175,6 +175,37 @@ func TestRecordDropsMissing(t *testing.T) {
 	assert.InDelta(t, 1, testutil.ToFloat64(recorder.passive.WithLabelValues("r730xd")), 0)
 }
 
+// TestRecordRamps covers the points anticipation added and expected. Expected
+// load that anticipation leaves alone still shows. A server without anticipation
+// has neither series. A failed read ends both.
+func TestRecordRamps(t *testing.T) {
+	t.Parallel()
+
+	registry := prometheus.NewRegistry()
+	recorder := New(registry)
+	recorder.Record("r720", new(manualSample()))
+
+	skipped := manualSample()
+	skipped.Ramp, skipped.Expected = new(0.0), new(8.0)
+	recorder.Record("r730xd", &skipped)
+
+	require.NoError(t, testutil.GatherAndCompare(registry, strings.NewReader(`
+# HELP gpsu_anticipation_expected_percent Points of fan speed anticipation would add for expected load, whether it added them or not.
+# TYPE gpsu_anticipation_expected_percent gauge
+gpsu_anticipation_expected_percent{server="r730xd"} 8
+# HELP gpsu_anticipation_percent Points of fan speed anticipation added to the policy's speed, before any override.
+# TYPE gpsu_anticipation_percent gauge
+gpsu_anticipation_percent{server="r730xd"} 0
+`), "gpsu_anticipation_percent", "gpsu_anticipation_expected_percent"))
+
+	failed := manualSample()
+	failed.ReadErr = errRead
+	recorder.Record("r730xd", &failed)
+
+	assert.Equal(t, 0, testutil.CollectAndCount(recorder.ramp))
+	assert.Equal(t, 0, testutil.CollectAndCount(recorder.expectedRamp))
+}
+
 // TestHandler covers serving the registry in the text format.
 func TestHandler(t *testing.T) {
 	t.Parallel()
@@ -206,7 +237,10 @@ func TestRecorderForget(t *testing.T) {
 
 	registry := prometheus.NewRegistry()
 	recorder := New(registry)
-	recorder.Record("r730xd", new(manualSample()))
+
+	left := manualSample()
+	left.Ramp, left.Expected = new(8.0), new(8.0)
+	recorder.Record("r730xd", &left)
 	recorder.Record("r720", new(manualSample()))
 
 	recorder.Forget("r730xd")

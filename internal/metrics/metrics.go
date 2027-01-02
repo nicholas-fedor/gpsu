@@ -32,6 +32,12 @@ type Recorder struct {
 	// policyPercent is gpsu_policy_percent.
 	policyPercent *prometheus.GaugeVec
 
+	// ramp is gpsu_anticipation_percent.
+	ramp *prometheus.GaugeVec
+
+	// expectedRamp is gpsu_anticipation_expected_percent.
+	expectedRamp *prometheus.GaugeVec
+
 	// targetPercent is gpsu_fan_target_percent.
 	targetPercent *prometheus.GaugeVec
 
@@ -115,7 +121,11 @@ func New(registerer prometheus.Registerer) *Recorder {
 		controlTemp: factory("control_temperature_celsius",
 			"Temperature the policy's curve is read at, after aggregation and the inlet offset.", labelServer),
 		policyPercent: factory("policy_percent",
-			"Fan speed the policy's curve gives, before the hard limits.", labelServer),
+			"Fan speed the policy asks for, with anticipation's ramp, before the hard limits.", labelServer),
+		ramp: factory("anticipation_percent",
+			"Points of fan speed anticipation added to the policy's speed, before any override.", labelServer),
+		expectedRamp: factory("anticipation_expected_percent",
+			"Points of fan speed anticipation would add for expected load, whether it added them or not.", labelServer),
 		targetPercent: factory("fan_target_percent",
 			"Last fan speed gpsu set while it controls the fans. A failed command leaves it unchanged.", labelServer),
 		mode: factory("mode", "1 for who controls the fans: gpsu (manual), the iDRAC (auto), or unknown.",
@@ -157,8 +167,8 @@ func (r *Recorder) Forget(server string) {
 	labels := prometheus.Labels{labelServer: server}
 
 	for _, gauge := range []*prometheus.GaugeVec{
-		r.temperature, r.fanRPM, r.powerWatts, r.controlTemp, r.policyPercent, r.targetPercent, r.mode,
-		r.passive, r.lastTick, r.lastSuccess,
+		r.temperature, r.fanRPM, r.powerWatts, r.controlTemp, r.policyPercent, r.ramp, r.expectedRamp,
+		r.targetPercent, r.mode, r.passive, r.lastTick, r.lastSuccess,
 	} {
 		gauge.DeletePartialMatch(labels)
 	}
@@ -210,6 +220,8 @@ func (r *Recorder) Record(server string, sample *control.Sample) {
 		r.lastSuccess.With(labels).Set(timestamp)
 	}
 
+	recordRamp(r.ramp, server, sample.Ramp)
+	recordRamp(r.expectedRamp, server, sample.Expected)
 	r.recordMode(server, sample)
 }
 
@@ -277,6 +289,22 @@ func (r *Recorder) recordReadings(server string, sample *control.Sample) {
 	} else {
 		r.policyPercent.With(labels).Set(sample.Decision.Percent)
 	}
+}
+
+// recordRamp sets a server's ramp, or deletes its series when it has none.
+//
+// Parameters:
+//   - gauge: the ramp's gauge.
+//   - server: the server's name.
+//   - points: the ramp in points of fan speed, or nil.
+func recordRamp(gauge *prometheus.GaugeVec, server string, points *float64) {
+	if points == nil {
+		gauge.DeleteLabelValues(server)
+
+		return
+	}
+
+	gauge.WithLabelValues(server).Set(*points)
 }
 
 // boolValue returns 1 for true and 0 for false.
