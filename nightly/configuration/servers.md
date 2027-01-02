@@ -265,6 +265,7 @@ Anticipation learns when load recurs at the same time each day, such as a schedu
 - After that check, the ramp lasts until the load usually ends. A brief dip in power doesn't stop it.
 - An **Anticipation** series records the points added at each reading.
 - An **Expected ramp** series records the points anticipation would add, whether or not it added them.
+- Prometheus gets both as [metrics](/configuration/monitoring/#servers).
 - Charts shade each anticipated load and show whether the fans were ramped for it. See [Anticipated load](/usage/web-ui/#anticipated-load).
 
 > [!NOTE]

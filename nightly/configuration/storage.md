@@ -41,7 +41,9 @@ Each reading records:
 
 - every temperature sensor and fan sensor
 - the power draw
-- the fan speed the curve gave and the fan speed gpsu set
+- the fan speed the curve gave, including any anticipation ramp
+- the fan speed gpsu set
+- the points [anticipation](/configuration/servers/#anticipation) added and would add, while it runs
 - how long the reading took
 
 ## Retention
