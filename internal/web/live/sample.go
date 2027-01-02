@@ -18,7 +18,8 @@ type Sample struct {
 	// sensors read.
 	ControlTemp *float64 `json:"controlTemp"`
 
-	// PolicyPercent is the speed the curve gave before the hard limits.
+	// PolicyPercent is the speed the policy asked for before the hard limits.
+	// It includes anticipation's ramp.
 	PolicyPercent *float64 `json:"policyPercent"`
 
 	// CommandPercent is the speed gpsu last set while it controls the fans. A
