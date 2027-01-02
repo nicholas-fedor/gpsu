@@ -552,7 +552,7 @@ func TestValueOfAsOf(t *testing.T) {
 	start := time.Date(2026, time.October, 23, 1, 30, 0, 0, time.UTC)
 	drawn := &chart.Chart{
 		From: start, To: start.Add(4*time.Minute + 25*time.Second), Location: time.UTC, Step: time.Minute,
-		Width: 600, Height: 200, Lines: []chart.Line{{
+		Height: 200, Lines: []chart.Line{{
 			Label: "Power", Unit: " W", Color: chart.ColorText, Dashed: false, Points: []chart.Point{
 				{Time: start.Add(time.Minute), Min: 170, Avg: 171, Max: 172},
 			},
@@ -584,7 +584,7 @@ func TestValueOfMeter(t *testing.T) {
 	for avg, want := range map[float64]float64{12: 12, -3: 0, 140: 100} {
 		drawn := &chart.Chart{
 			From: start, To: start.Add(2 * time.Minute), Location: time.UTC, Step: time.Minute,
-			Width: 600, Height: 200, Lines: []chart.Line{{
+			Height: 200, Lines: []chart.Line{{
 				Label: "Fan speed", Unit: "%", Color: chart.ColorFan, Dashed: true, Points: []chart.Point{
 					{Time: start.Add(time.Minute), Min: avg, Avg: avg, Max: avg},
 				},

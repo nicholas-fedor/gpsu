@@ -51,7 +51,7 @@ func TestShowEditor(t *testing.T) {
 
 	for _, part := range []string{
 		"Edit curve", `name="temp" value="45"`, `name="percent" value="50"`, `value="remove:1"`,
-		`hx-post="/servers/r730xd/curve/edit"`, `<g id="curve-editor-legend">`, ">Current</text>",
+		`hx-post="/servers/r730xd/curve/edit"`, `<g id="curve-editor-legend"`, ">Current</text>",
 		`href="/servers/r730xd"`,
 	} {
 		assert.Contains(t, body, part)

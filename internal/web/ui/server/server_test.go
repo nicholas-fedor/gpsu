@@ -22,7 +22,7 @@ func testHistory() *chart.Chart {
 	start := time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
 
 	return &chart.Chart{
-		From: start, To: start.Add(time.Hour), Location: time.UTC, Step: time.Minute, Width: 600, Height: 200,
+		From: start, To: start.Add(time.Hour), Location: time.UTC, Step: time.Minute, Height: 200,
 		Lines: []chart.Line{{
 			Label: "Inlet", Unit: "°C", Color: chart.ColorText, Dashed: false,
 			Points: []chart.Point{
@@ -43,7 +43,7 @@ func TestPage(t *testing.T) {
 		Name: "r730xd", Summary: "Curve r730xd-legacy, read every 10 s.", Error: "the BMC refused the command",
 		CSRFToken: "token", History: testHistory(),
 		Curve: &CurveCard{
-			Chart:   &chart.Curve{Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Width: 600, Height: 240},
+			Chart:   &chart.Curve{Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Height: 240},
 			Running: "Current curve: template", Configured: true,
 		},
 		Override: &OverrideForm{Server: "r730xd", CanFixed: true, CanHandOff: true},
@@ -90,7 +90,7 @@ func TestLiveHistory(t *testing.T) {
 	t.Parallel()
 
 	html := uitest.Render(t, LiveHistory("r730xd", &chart.Chart{
-		From: time.Unix(0, 0), To: time.Unix(3600, 0), Location: time.UTC, Step: time.Minute, Width: 600,
+		From: time.Unix(0, 0), To: time.Unix(3600, 0), Location: time.UTC, Step: time.Minute,
 		Height: 200, Lines: nil,
 	}))
 	assert.Contains(t, html, `<hx-partial hx-target="[data-history=&#39;r730xd&#39;]" hx-swap="innerHTML">`)

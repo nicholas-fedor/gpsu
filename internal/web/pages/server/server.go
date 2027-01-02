@@ -236,10 +236,7 @@ type Page struct {
 
 // Server page layout.
 const (
-	// curveWidth is the curve chart's width in SVG units.
-	curveWidth = 760
-
-	// curveHeight is its height.
+	// curveHeight is the curve chart's height in pixels.
 	curveHeight = 240
 
 	// historyColumns is how many of twelve columns the history spans.

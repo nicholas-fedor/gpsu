@@ -4,9 +4,7 @@
 package chart
 
 import (
-	"math"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -35,9 +33,6 @@ type Mark struct {
 	Shade Shade
 }
 
-// slope is which way a span's hatching leans.
-type slope int
-
 // shadeStyle is how a span's shade draws and what its legend says.
 type shadeStyle struct {
 	// label names it in the legend.
@@ -52,20 +47,17 @@ type shadeStyle struct {
 	// swatch styles its legend swatch.
 	swatch string
 
-	// hatch is which way its hatching leans.
-	hatch slope
+	// hatch is one tile of its hatching as an SVG path, or "" for none.
+	hatch string
 
 	// edged draws its edges dashed. A span that changed nothing has them.
 	edged bool
 }
 
-// plotSpan is a span's place in the plotting area.
+// plotSpan is a span's place in the plotting area, in percent of its width.
 type plotSpan struct {
 	// shade is what it marks.
 	shade Shade
-
-	// hatch is its hatching as an SVG path, or "".
-	hatch string
 
 	// left is where it starts.
 	left float64
@@ -74,16 +66,18 @@ type plotSpan struct {
 	width float64
 }
 
-// Leans of a span's hatching.
+// Hatching of a span. A tile is 10 pixels square, so its lines lean at 45
+// degrees and stand 7 pixels apart. Each tile also draws the corners of its
+// neighbors' lines. The lines then join without a notch.
 const (
-	// noHatch draws no hatching.
-	noHatch slope = 0
+	// hatchTile is the side of a tile in pixels.
+	hatchTile = 10
 
 	// leanRight runs from bottom left to top right.
-	leanRight slope = 1
+	leanRight = "M-1,1L1,-1M0,10L10,0M9,11L11,9"
 
 	// leanLeft runs from top left to bottom right.
-	leanLeft slope = -1
+	leanLeft = "M-1,9L1,11M0,0L10,10M9,-1L11,1"
 )
 
 // Shades of a span.
@@ -97,10 +91,6 @@ const (
 	// ShadeIDRAC marks time the iDRAC ran the fans.
 	ShadeIDRAC Shade = "idrac"
 )
-
-// hatchSpacing is the horizontal distance between hatch lines. It sets them 7
-// units apart across their 45 degree lean.
-const hatchSpacing = 7 * math.Sqrt2
 
 // shades are the kinds of span in the order a legend lists them.
 var shades = []Shade{ShadeRamped, ShadeExpected, ShadeIDRAC}
@@ -116,7 +106,7 @@ var shadeStyles = map[Shade]shadeStyle{
 		hatch: leanRight, edged: false,
 	},
 	ShadeExpected: {
-		label: "Expected load, not ramped", stroke: "", opacity: "", hatch: noHatch,
+		label: "Expected load, not ramped", stroke: "", opacity: "", hatch: "",
 		swatch: "outline outline-1 -outline-offset-1 outline-dashed outline-text-subtle", edged: true,
 	},
 	ShadeIDRAC: {
@@ -177,68 +167,31 @@ func (c *Chart) Shades() []Shade {
 	return shown
 }
 
+// hatchID returns the ID of a shade's hatching within the page.
+//
+// Parameters:
+//   - shade: the shade.
+//
+// Returns:
+//   - string: the ID.
+func (c *Chart) hatchID(shade Shade) string {
+	return "chart-" + c.ID + "-hatch-" + string(shade)
+}
+
 // plotSpans places the spans in the plotting area. A span outside the
 // chart's time is left out. One that crosses an edge is cut there.
 //
-// Parameters:
-//   - geometry: the geometry so far.
-//
 // Returns:
 //   - []plotSpan: the placed spans.
-func (c *Chart) plotSpans(geometry *plot) []plotSpan {
+func (c *Chart) plotSpans() []plotSpan {
 	placed := make([]plotSpan, 0, len(c.Spans))
 
 	for _, span := range c.Spans {
-		left := max(geometry.x(c, span.From), geometry.left)
-		right := min(geometry.x(c, span.To), geometry.right)
-
+		left, right := max(c.x(span.From), 0), min(c.x(span.To), wholeWidth)
 		if right > left {
-			placed = append(placed, plotSpan{
-				shade: span.Shade, left: left, width: right - left,
-				hatch: hatching(left, right, geometry.top, geometry.bottom, shadeStyles[span.Shade].hatch),
-			})
+			placed = append(placed, plotSpan{shade: span.Shade, left: left, width: right - left})
 		}
 	}
 
 	return placed
-}
-
-// hatching returns the hatch lines of a span as an SVG path. They lean at
-// 45 degrees and stand 7 units apart across their lean. They are cut at the
-// span's edges.
-//
-// Parameters:
-//   - left: the span's left edge.
-//   - right: its right edge.
-//   - top: the plot's top.
-//   - bottom: the plot's bottom.
-//   - lean: which way the lines lean.
-//
-// Returns:
-//   - string: the path, or "" for a span without hatching.
-func hatching(left, right, top, bottom float64, lean slope) string {
-	if lean == noHatch {
-		return ""
-	}
-
-	var path strings.Builder
-
-	height := bottom - top
-
-	for offset := 0.0; offset < right-left+height; offset += hatchSpacing {
-		from, to := max(0, offset-height), min(right-left, offset)
-		if to <= from {
-			continue
-		}
-
-		// SVG's y grows downward. A line leaning right starts low on its left.
-		rise := func(along float64) float64 { return top + (offset - along) }
-		if lean == leanLeft {
-			rise = func(along float64) float64 { return bottom - (offset - along) }
-		}
-
-		path.WriteString("M" + coordinates(left+from, rise(from)) + "L" + coordinates(left+to, rise(to)))
-	}
-
-	return path.String()
 }

@@ -42,10 +42,7 @@ type Curve struct {
 	// MinPercent is the slowest the fans may run.
 	MinPercent float64
 
-	// Width is the chart's width in SVG units.
-	Width float64
-
-	// Height is the chart's height in SVG units.
+	// Height is the chart's height in pixels.
 	Height float64
 }
 
@@ -58,7 +55,9 @@ type CurvePoint struct {
 	Percent float64
 }
 
-// curvePlot is a fan curve's geometry ready to draw.
+// curvePlot is a fan curve's geometry ready to draw. A horizontal position in
+// the plotting area is a percentage of its width. Every other measure is in
+// pixels.
 type curvePlot struct {
 	// now is the current operating point, or nil.
 	now *label
@@ -72,12 +71,6 @@ type curvePlot struct {
 	// temps are the temperature labels.
 	temps []label
 
-	// percents are the speed labels.
-	percents []label
-
-	// grid are the y positions of the speed grid lines.
-	grid []float64
-
 	// dots are the curve's points.
 	dots []label
 
@@ -87,36 +80,21 @@ type curvePlot struct {
 	// legend is the part every hover panel shares.
 	legend legend
 
+	// speeds is the speed axis.
+	speeds axis
+
+	// frame is where the plotting area stands.
+	frame frame
+
 	// floor is the top of the band below the slowest speed.
 	floor float64
 
 	// handoff is where the limit's line stands, or 0 for none.
 	handoff float64
-
-	// left is where the plotting area starts.
-	left float64
-
-	// right is where it ends.
-	right float64
-
-	// top is its top.
-	top float64
-
-	// bottom is its bottom.
-	bottom float64
-
-	// width is the chart's width.
-	width float64
-
-	// height is the chart's height.
-	height float64
 }
 
 // Spacing of a curve's labels.
 const (
-	// percentTicks is how many speed ticks a curve gets.
-	percentTicks = 4
-
 	// tempPadding widens the temperature axis past the curve's ends.
 	tempPadding = 5
 
@@ -129,6 +107,9 @@ const (
 	// pointSize is the side of the square that marks each of the curve's
 	// points and the operating point.
 	pointSize = 6
+
+	// mostDegrees is how many hover areas a curve has at most.
+	mostDegrees = 60
 )
 
 // extent returns the lowest and highest temperatures a curve shows. The
@@ -168,10 +149,9 @@ func (c *Curve) extent() (low, high float64) {
 }
 
 // hoverAreas computes a curve's hover areas. Each whole degree on the axis
-// has one. A chart with more degrees than fit samples them evenly.
+// has one. A chart with more than 60 degrees samples them evenly.
 //
 // Parameters:
-//   - geometry: the geometry so far.
 //   - bottom: the lowest temperature on the axis.
 //   - top: the highest.
 //   - across: maps a temperature to its x position.
@@ -180,9 +160,7 @@ func (c *Curve) extent() (low, high float64) {
 // Returns:
 //   - legend: the shared part of the panels.
 //   - []hover: the hover areas.
-func (c *Curve) hoverAreas(
-	geometry *curvePlot, bottom, top float64, across, down func(float64) float64,
-) (legend, []hover) {
+func (c *Curve) hoverAreas(bottom, top float64, across, down func(float64) float64) (legend, []hover) {
 	curves := []struct {
 		points []CurvePoint
 		row    legendRow
@@ -204,7 +182,7 @@ func (c *Curve) hoverAreas(
 		temps = append(temps, temp)
 	}
 
-	temps = sample(temps, int((geometry.right-geometry.left)/minHoverWidth))
+	temps = sample(temps, mostDegrees)
 
 	columns := make([]hoverColumn, 0, len(temps))
 
@@ -227,9 +205,7 @@ func (c *Curve) hoverAreas(
 		columns = append(columns, column)
 	}
 
-	return hovers("curve-"+c.ID+"-legend", rows, columns, hoverFrame{
-		left: geometry.left, right: geometry.right, top: geometry.top, bottom: geometry.bottom, width: geometry.width,
-	})
+	return hovers("curve-"+c.ID+"-legend", rows, columns, minAxisWidth, edgeRoom)
 }
 
 // layout computes a fan curve's geometry.
@@ -237,32 +213,21 @@ func (c *Curve) hoverAreas(
 // Returns:
 //   - curvePlot: the geometry.
 func (c *Curve) layout() curvePlot {
+	placed := frame{top: marginTop, bottom: c.Height - marginBottom, height: c.Height}
 	geometry := curvePlot{
-		path: "", configured: "", temps: nil, percents: nil, grid: nil, dots: nil, floor: 0, handoff: 0, now: nil,
-		left: marginAxis, right: c.Width - marginEdge, top: marginTop, bottom: c.Height - marginBottom,
-		width: c.Width, height: c.Height, hovers: nil, legend: legend{id: "", rows: nil, width: 0, height: 0},
+		path: "", configured: "", temps: nil, dots: nil, floor: 0, handoff: 0, now: nil, hovers: nil,
+		speeds: placed.newAxis(percentUnit, anchorEnd, 0, fullSpeed, fullSpeed/ticks), frame: placed,
+		legend: legend{id: "", rows: nil, fit: nil, width: 0, height: 0},
 	}
 
 	low, high := c.extent()
 	bottom, top, step := niceScale(low-tempPadding, high+tempPadding)
-	across := func(temp float64) float64 {
-		return geometry.left + (geometry.right-geometry.left)*(temp-bottom)/(top-bottom)
-	}
-	down := func(percent float64) float64 {
-		return geometry.bottom - (geometry.bottom-geometry.top)*percent/fullSpeed
-	}
+	across := func(temp float64) float64 { return wholeWidth * (temp - bottom) / (top - bottom) }
+	down := func(percent float64) float64 { return geometry.frame.y(percent, &geometry.speeds) }
 
 	for temp := bottom; temp <= top+step/halves; temp += step {
 		geometry.temps = append(geometry.temps,
 			label{text: FormatValue(temp) + "°", x: across(temp), y: c.Height - timeBaseline})
-	}
-
-	for i := range percentTicks + 1 {
-		percent := float64(fullSpeed * i / percentTicks)
-
-		geometry.grid = append(geometry.grid, down(percent))
-		geometry.percents = append(geometry.percents,
-			label{text: FormatValue(percent) + "%", x: geometry.left - labelGap, y: down(percent) + labelBaseline})
 	}
 
 	for _, point := range c.Points {
@@ -278,7 +243,7 @@ func (c *Curve) layout() curvePlot {
 	}
 
 	if c.ID != "" {
-		geometry.legend, geometry.hovers = c.hoverAreas(&geometry, bottom, top, across, down)
+		geometry.legend, geometry.hovers = c.hoverAreas(bottom, top, across, down)
 	}
 
 	if c.Now != nil {
@@ -295,30 +260,26 @@ func (c *Curve) layout() curvePlot {
 // therefore never crosses the line or leaves the chart.
 //
 // Returns:
-//   - string: "start" or "end", for text-anchor.
+//   - string: anchorStart or anchorEnd.
 func (p *curvePlot) nowAnchor() string {
-	if p.now != nil && p.now.x > (p.left+p.right)/2 {
-		return "end"
+	if p.now.x > wholeWidth/halves {
+		return anchorEnd
 	}
 
-	return "start"
+	return anchorStart
 }
 
-// nowTextX returns where the operating point's label stands.
+// nowTextX returns where the operating point's label stands from its line.
 //
 // Returns:
 //   - float64: a little right of the line, or left of it in the plot's
 //     right half.
 func (p *curvePlot) nowTextX() float64 {
-	if p.now == nil {
-		return 0
+	if p.nowAnchor() == anchorEnd {
+		return -nowGap
 	}
 
-	if p.nowAnchor() == "end" {
-		return p.now.x - nowGap
-	}
-
-	return p.now.x + nowGap
+	return nowGap
 }
 
 // linePath draws a line through a curve's points.

@@ -22,7 +22,7 @@ func TestCurveCard(t *testing.T) {
 	html := uitest.Render(t, curveCard(CurveCard{
 		Chart: &chart.Curve{
 			Points: []chart.CurvePoint{{Temp: 40, Percent: 10}}, Configured: []chart.CurvePoint{{Temp: 40, Percent: 20}},
-			Width: 600, Height: 240,
+			Height: 240,
 		},
 		Running: "Current curve: revision 3", CanChange: true, Learning: true,
 		Revisions: []Revision{

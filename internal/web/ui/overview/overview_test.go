@@ -23,7 +23,7 @@ func testSeries() *chart.Chart {
 	start := time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)
 
 	return &chart.Chart{
-		From: start, To: start.Add(time.Hour), Location: time.UTC, Step: time.Minute, Width: 600, Height: 200,
+		From: start, To: start.Add(time.Hour), Location: time.UTC, Step: time.Minute, Height: 200,
 		Lines: []chart.Line{{
 			Label: "Inlet", Unit: "°C", Color: chart.ColorText, Dashed: false,
 			Points: []chart.Point{

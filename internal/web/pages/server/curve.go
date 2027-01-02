@@ -213,7 +213,7 @@ func curveOf(
 	drawn := &chart.Curve{
 		Now: nil, Unit: degrees, Points: points(running.Active, convert), Configured: nil,
 		Handoff: convert(config.Policy.HandoffControlTemp), MinPercent: config.Limits.MinPercent,
-		Width: curveWidth, Height: curveHeight, ID: "curve", Label: "Current", ConfiguredLabel: "Template",
+		Height: curveHeight, ID: "curve", Label: "Current", ConfiguredLabel: "Template",
 	}
 
 	if running.State.RevisionID != 0 {

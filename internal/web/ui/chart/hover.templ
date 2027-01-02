@@ -8,45 +8,51 @@ import "fmt"
 // hoverLayer draws a chart's hover areas. The panel's box, swatches, and
 // labels are drawn once and each area refers to them. Only the areas take
 // the pointer. Their cursors, markers, and panels never do. A panel thus
-// never hides the area under it.
-templ hoverLayer(shared legend, areas []hover, top, bottom float64) {
+// never hides the area under it. It stands beside the cursor where it fits. In
+// a narrower plot it slides across the chart as the cursor does. The hover rule
+// is spelled out because Tailwind's own leaves out touchscreens, where a tap
+// hovers an area until the next one. Safari on iOS ignores a tap on anything that
+// can't take a click or the focus. The areas' group therefore takes the focus.
+// The Tab key skips it, so it needs no outline.
+templ hoverLayer(shared legend, areas []hover, placed frame) {
 	if len(areas) > 0 {
 		<defs>
-			<g id={ shared.id }>
+			<g id={ shared.id } transform={ translate(0, placed.top+swatchRaise) }>
 				<rect width={ number(shared.width) } height={ number(shared.height) } class="fill-surface stroke-border"></rect>
 				for i, row := range shared.rows {
-					<line
-						x1={ number(panelPad) }
-						y1={ number(rowY(i) - swatchRaise) }
-						x2={ number(panelPad + swatchWidth) }
-						y2={ number(rowY(i) - swatchRaise) }
-						stroke-width="2"
-						class={ classesOf(row.color).stroke }
-						if row.dashed {
-							stroke-dasharray="3 2"
-						}
-					></line>
+					@swatch(row, panelPad, rowY(i)-swatchRaise)
 					<text x={ number(panelPad + swatchWidth + swatchGap) } y={ number(rowY(i)) } class="fill-text-muted">{ row.label }</text>
 				}
 			</g>
 		</defs>
-	}
-	for _, area := range areas {
-		<g class="group">
-			<rect x={ number(area.x) } y={ number(top) } width={ number(area.width) } height={ number(bottom - top) } class="fill-transparent"></rect>
-			<g class="pointer-events-none opacity-0 group-hover:opacity-100">
-				<line x1={ number(area.cursor) } y1={ number(top) } x2={ number(area.cursor) } y2={ number(bottom) } stroke-dasharray="3 3" class="stroke-text"></line>
-				for _, dot := range area.markers {
-					<rect x={ number(area.cursor - markerSize/halves) } y={ number(dot.y - markerSize/halves) } width={ number(markerSize) } height={ number(markerSize) } stroke-width="1.5" class={ classesOf(dot.color).fill, "stroke-surface" }></rect>
-				}
-				<g transform={ fmt.Sprintf("translate(%.1f %.1f)", area.panelX, area.panelY) }>
-					<use href={ "#" + shared.id }></use>
-					<text x={ number(panelPad) } y={ number(headingBaseline) } class="fill-text-muted">{ area.heading }</text>
-					for i, value := range area.values {
-						<text x={ number(shared.valueX()) } y={ number(rowY(i)) } text-anchor="end" class="fill-text">{ value }</text>
-					}
+		<g tabindex="-1" class={ "outline-none", shared.fit.panelFrom, shared.fit.panelBelow }>
+			for _, spot := range areas {
+				<g class="group">
+					<rect x={ percent(spot.x) } y={ number(placed.top) } width={ percent(spot.width) } height={ number(placed.bottom - placed.top) } class="fill-transparent"></rect>
+					<g class="pointer-events-none opacity-0 [.group:hover_&]:opacity-100">
+						@at(spot.cursor) {
+							<line y1={ number(placed.top) } y2={ number(placed.bottom) } stroke-dasharray="3 3" class="stroke-text"></line>
+							for _, dot := range spot.markers {
+								@square(markerSize, dot.y, 1.5, classesOf(dot.color).fill+" stroke-surface")
+							}
+							<g transform={ translate(spot.panelAcross, 0) } class="slides">
+								<g transform={ translate(spot.panelBeside, 0) } class="beside">
+									<use href={ "#" + shared.id }></use>
+									<text x={ number(panelPad) } y={ number(placed.top + swatchRaise + headingBaseline) } class="fill-text-muted">{ spot.heading }</text>
+									for i, value := range spot.values {
+										<text x={ number(shared.valueX()) } y={ number(placed.top + swatchRaise + rowY(i)) } text-anchor={ anchorEnd } class="fill-text">{ value }</text>
+									}
+								</g>
+							</g>
+						}
+					</g>
 				</g>
-			</g>
+			}
 		</g>
 	}
+}
+
+// translate formats a transform that moves an element by pixels.
+func translate(across, down float64) string {
+	return fmt.Sprintf("translate(%.1f %.1f)", across, down)
 }
