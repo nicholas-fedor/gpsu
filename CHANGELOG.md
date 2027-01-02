@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **metrics:** Export anticipation's fan speed ramps by @nicholas-fedor in [#297](https://github.com/nicholas-fedor/gpsu/pull/297)
 - **metrics:** Report how store maintenance goes by @nicholas-fedor in [#247](https://github.com/nicholas-fedor/gpsu/pull/247)
 
 ### Fixed
