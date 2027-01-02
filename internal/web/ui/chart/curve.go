@@ -6,7 +6,6 @@ package chart
 import (
 	"math"
 	"slices"
-	"strings"
 )
 
 // Curve is a fan curve. It holds the fan speed for each control temperature.
@@ -292,19 +291,12 @@ func (p *curvePlot) nowTextX() float64 {
 // Returns:
 //   - string: the SVG path, or "" for no points.
 func linePath(points []CurvePoint, across, down func(float64) float64) string {
-	var path strings.Builder
-
-	for i, point := range points {
-		if i == 0 {
-			path.WriteString("M")
-		} else {
-			path.WriteString("L")
-		}
-
-		path.WriteString(coordinates(across(point.Temp), down(point.Percent)))
+	places := make([]string, 0, len(points))
+	for _, point := range points {
+		places = append(places, coordinates(across(point.Temp), down(point.Percent)))
 	}
 
-	return path.String()
+	return pathThrough(places)
 }
 
 // speedAt returns a curve's fan speed at a temperature. It interpolates

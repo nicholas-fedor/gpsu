@@ -265,7 +265,7 @@ func (c *Chart) hoverAreas(geometry *plot) (legend, []hover) {
 	for _, at := range times {
 		column := hoverColumn{
 			heading: c.formatTime(at, 0), values: make([]string, len(drawn)), markers: nil,
-			cursor: c.x(at.Add(c.Step / halves)),
+			cursor: c.middle(at),
 		}
 
 		for row, line := range drawn {
