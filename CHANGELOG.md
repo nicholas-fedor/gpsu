@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Continuous Integration
 
+- **release:** Switch to install-cosign-action by @nicholas-fedor in [#295](https://github.com/nicholas-fedor/gpsu/pull/295)
 - Detect generated files that were never committed by @nicholas-fedor in [#275](https://github.com/nicholas-fedor/gpsu/pull/275)
 
 ### Chores
